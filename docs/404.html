@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No carrier · wmeshd</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Space+Mono&display=swap">
+<style>
+:root{--ground:#eef0ea;--ink:#15181c;--muted:#596069;--line:#d3d7cf;--grid:#dfe2da;--signal:#1f44ff;
+  --f-sans:"Space Grotesk",system-ui,sans-serif;--f-mono:"Space Mono",ui-monospace,monospace}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#0a0e13;--ink:#e9eef2;--muted:#8893a0;--line:#1d2730;--grid:#15202b;--signal:#5aa0ff}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:var(--ground);color:var(--ink);
+  font-family:var(--f-sans);display:flex;flex-direction:column;justify-content:center;
+  padding:clamp(24px,8vw,100px);overflow:hidden;position:relative}
+.graticule{position:absolute;inset:0;z-index:0;opacity:.9}
+.in{position:relative;z-index:1;max-width:720px}
+.tag{font-family:var(--f-mono);font-size:.8rem;letter-spacing:.08em;color:var(--signal);margin-bottom:22px}
+h1{font-size:clamp(3rem,1rem+12vw,8rem);line-height:.86;letter-spacing:-.05em;margin:0 0 .25em;font-weight:700}
+p{color:var(--muted);max-width:46ch;font-size:1.05rem;line-height:1.55;margin:0 0 30px}
+a.back{display:inline-flex;align-items:center;gap:10px;font-family:var(--f-mono);font-size:.85rem;
+  font-weight:700;color:var(--ink);border:1px solid var(--ink);border-radius:4px;padding:13px 20px;text-decoration:none}
+a.back:hover{background:var(--ink);color:var(--ground)}
+.meta{position:absolute;left:clamp(24px,8vw,100px);bottom:28px;z-index:1;font-family:var(--f-mono);font-size:.72rem;color:var(--muted);letter-spacing:.05em}
+</style>
+</head>
+<body>
+<svg class="graticule" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <g stroke="var(--grid)" stroke-width="1">
+    <line x1="120" y1="0" x2="120" y2="700"/><line x1="240" y1="0" x2="240" y2="700"/><line x1="360" y1="0" x2="360" y2="700"/>
+    <line x1="480" y1="0" x2="480" y2="700"/><line x1="600" y1="0" x2="600" y2="700"/><line x1="720" y1="0" x2="720" y2="700"/>
+    <line x1="840" y1="0" x2="840" y2="700"/><line x1="960" y1="0" x2="960" y2="700"/><line x1="1080" y1="0" x2="1080" y2="700"/>
+    <line x1="0" y1="140" x2="1200" y2="140"/><line x1="0" y1="280" x2="1200" y2="280"/><line x1="0" y1="420" x2="1200" y2="420"/><line x1="0" y1="560" x2="1200" y2="560"/>
+  </g>
+  <path d="M0 628 L80 624 L160 631 L240 626 L320 630 L400 623 L480 629 L560 625 L640 632 L720 624 L800 630 L880 626 L960 629 L1040 624 L1120 631 L1200 627"
+    fill="none" stroke="var(--muted)" stroke-width="2" opacity=".6"/>
+</svg>
+<div class="in">
+  <div class="tag">404 · NO CARRIER / OFF CHANNEL</div>
+  <h1>Flat line.</h1>
+  <p>Nothing is transmitting on this path. The page you tuned to is not on the air. Drop back to a channel that is locked.</p>
+  <a class="back" href="/mesh/">← Back to the measured band</a>
+</div>
+<div class="meta">wmeshd · noise floor only · no signal detected</div>
+</body>
+</html>
