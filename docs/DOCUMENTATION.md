@@ -228,7 +228,7 @@ EasyMesh stack retains Multi-AP interoperability; WantasticMesh is an
 independent MIT policy/telemetry coordinator. It is not an EasyMesh
 implementation or certified controller.
 
-<figure><img src="diagrams/mesh-topology.svg" alt="WAN, QCA EasyMesh controller and agent, Wi-Fi backhaul, and WantasticMesh policy channel" width="1200"><figcaption>Reference architecture. Actual device roles and links require readback.</figcaption></figure>
+<figure><picture><source media="(max-width: 640px)" srcset="diagrams/mesh-topology-mobile.svg"><img src="diagrams/mesh-topology.svg" alt="WAN, QCA EasyMesh controller and agent, Wi-Fi backhaul, and WantasticMesh policy channel" width="1200"></picture><figcaption>Reference architecture. Actual device roles and links require readback.</figcaption></figure>
 
 <figure><img src="diagrams/wifi-coverage.svg" alt="Illustrative building floor plan and schematic Wi-Fi coverage zones" width="1000"><figcaption>Illustrative heatmap only; colors are not measured RF data.</figcaption></figure>
 
