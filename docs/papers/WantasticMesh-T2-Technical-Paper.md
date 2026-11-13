@@ -177,7 +177,7 @@ Implementation detail and operator commands: docs/PTMP-AIRTIME-PAPER.md. Apply o
 
 Compare on identical hardware, controlled configurations and reproducible traffic.
 
-Use stock QCA EasyMesh as the primary baseline. Include a licensed, operational third-party-mesh baseline when its build and configuration are available. Record failures and unavailable features explicitly. Never substitute an estimated dashboard capacity for measured traffic.
+Use stock QCA EasyMesh as the primary baseline. Compare any additional licensed baseline only when its build and configuration are available. Record failures and unavailable features explicitly. Never substitute an estimated dashboard capacity for measured traffic.
 
 Topology stages | Two-node baseline; four-node diamond for alternate paths; eleven-node chain for ten physical hops.
 

@@ -75,7 +75,7 @@ python3 tools/bundle-platform.py \
   --profile t2-aarch64-kernel-5.4.213-unvalidated
 ```
 
-The local candidate built from the supplied third-party-mesh 2.0.1 archive contains four
+The local third-party integration candidate contains four
 IPKs: batctl, custom batman-adv, QCA Wi-Fi, and QCA hostapd/supplicant. It is not
 an installable complete firmware dependency closure. In particular:
 

@@ -25,7 +25,7 @@ and requires validation with the current pure-Go adapters.
 The initial release targets **T2 and similar AArch64 Qualcomm IPQ devices**.
 Other architecture builds remain development targets. The PDF covers architecture,
 security, Wi-Fi 7 qualification, adaptive airtime policy, reproducible benchmarks,
-and the evidence required before claiming EasyMesh/third-party-mesh replacement.
+and the evidence required before claiming a replacement for commercial mesh systems.
 It is an engineering draft; no ten-hop throughput or EHT result is asserted.
 
 
@@ -381,7 +381,7 @@ backhaul command building.
 
 WantasticMesh's project-authored userspace source is MIT licensed. It is a
 clean-room implementation over standard Linux and daemon interfaces and does
-not contain third-party-mesh demo/premium binaries or code for bypassing their limits.
+not contain third-party demo binaries or code that bypasses their limits.
 
 Linux, the router firmware, Wi-Fi firmware/driver, hostapd, wpa_supplicant, and
 other separately distributed runtime components retain their own licenses.
