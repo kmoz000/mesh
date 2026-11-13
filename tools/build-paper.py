@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parent.parent
 OUT=ROOT/'docs/papers/WantasticMesh-T2-Technical-Paper.pdf'
 OUT.parent.mkdir(parents=True,exist_ok=True)
 W,H=595.28,841.89
-navy=HexColor('#10243b'); blue=HexColor('#0868d7'); cyan=HexColor('#00b8cf'); gray=HexColor('#516479'); pale=HexColor('#eef4fa')
+navy=HexColor('#24194f'); blue=HexColor('#4a3292'); cyan=HexColor('#168f89'); gray=HexColor('#566174'); pale=HexColor('#f4f0fa'); peach=HexColor('#ffe0ad'); teal=HexColor('#61b9b1')
 c=canvas.Canvas(str(OUT),pagesize=(W,H));c.setTitle('WantasticMesh | T2 Architecture and Validation');c.setAuthor('WantasticMesh engineering');c.setSubject('Technical design and benchmark qualification plan; engineering draft')
 style=ParagraphStyle('body',fontName='Helvetica',fontSize=10.5,leading=16,textColor=navy,spaceAfter=10)
 small=ParagraphStyle('small',parent=style,fontSize=9,leading=13)
@@ -26,16 +26,19 @@ def title(kicker,name,deck):
  global page,y
  if page:c.showPage()
  page+=1
- c.setFillColor(navy);c.rect(0,H-12,W,12,fill=1,stroke=0)
- c.setFillColor(blue);c.setFont('Helvetica-Bold',9);c.drawString(48,H-50,'WANTASTICMESH  /  ENGINEERING')
- c.setFillColor(gray);c.setFont('Helvetica',8);c.drawRightString(W-48,H-50,'T2 PLATFORM  |  REV 0.1')
- c.setFillColor(blue);c.setFont('Helvetica-Bold',10);c.drawString(48,H-92,kicker)
- c.setFillColor(navy);c.setFont('Helvetica-Bold',26);c.drawString(48,H-126,name)
+ c.setFillColor(peach);c.rect(0,H-195,W,195,fill=1,stroke=0)
+ c.setFillColor(blue);c.circle(W-10,H-8,92,fill=0,stroke=1);c.setLineWidth(1.2);c.circle(W+20,H-2,122,fill=0,stroke=1)
+ c.setFillColor(blue);c.circle(51,H-49,21,fill=1,stroke=0);c.setFillColor(white);c.setFont('Helvetica-Bold',11);c.drawCentredString(51,H-53,'WM')
+ c.setFillColor(navy);c.setFont('Helvetica-Bold',9);c.drawString(84,H-46,'WANTASTICMESH')
+ c.setFillColor(gray);c.setFont('Helvetica',8);c.drawRightString(W-48,H-46,'T2 PLATFORM  /  ENGINEERING BRIEF')
+ c.setFillColor(blue);c.setFont('Helvetica-Bold',8);c.drawString(48,H-86,kicker.upper())
+ c.setFillColor(navy);c.setFont('Helvetica-Bold',22 if len(name)>32 else 25);c.drawString(48,H-119,name)
  source.append('\n## '+name+'\n')
  c.bookmarkPage('page'+str(page));c.addOutlineEntry(name,'page'+str(page),0)
- y=H-150;para(deck)
- c.setStrokeColor(HexColor('#d7e2ed'));c.line(48,46,W-48,46)
- c.setFillColor(gray);c.setFont('Helvetica',8);c.drawString(48,31,'WantasticMesh  •  Engineering draft  •  13 November 2026');c.drawRightString(W-48,31,f'{page:02d}')
+ y=H-144;para(deck)
+ c.setStrokeColor(HexColor('#d7e2ed'));c.line(48,49,W-48,49)
+ c.setFillColor(peach);c.rect(0,0,W,38,fill=1,stroke=0);c.setFillColor(teal);c.circle(10,5,27,fill=1,stroke=0);c.setFillColor(blue);c.circle(W-42,10,52,fill=0,stroke=1);c.circle(W-42,10,69,fill=0,stroke=1)
+ c.setFillColor(navy);c.setFont('Helvetica',8);c.drawString(48,16,'WANTASTICMESH  •  ENGINEERING DRAFT  •  13 NOVEMBER 2026');c.drawRightString(W-48,16,f'{page:02d}')
 def section(name,text):
  global y
  source.append('\n### '+name+'\n')
@@ -53,13 +56,19 @@ def table(rows):
  y-=14
 
 title('TECHNICAL PAPER  /  01','Intelligent mesh. Measured proof.','Architecture, platform integration and qualification for an MIT-licensed Go control plane on Qualcomm-based T2 devices.')
-c.setFillColor(navy);c.roundRect(48,360,W-96,215,14,stroke=0,fill=1)
-pts=[(100,465),(210,515),(210,405),(335,465),(470,515),(470,405)]
-c.setStrokeColor(cyan);c.setLineWidth(2)
-for a,b in [(0,1),(0,2),(1,3),(2,3),(3,4),(3,5),(1,2)]:c.line(*pts[a],*pts[b])
-for i,(x,z) in enumerate(pts):
- c.setFillColor(cyan if i==0 else white);c.circle(x,z,9,fill=1,stroke=0)
-c.setFillColor(white);c.setFont('Helvetica-Bold',11);c.drawString(70,380,'Secure control  /  Verified capabilities  /  Recoverable actions')
+c.setFillColor(pale);c.roundRect(48,360,W-96,215,14,stroke=0,fill=1)
+cx,cy=297,467
+for rad,col,width in [(76,blue,13),(58,cyan,2),(35,HexColor('#d6cbea'),1)]:c.setStrokeColor(col);c.setLineWidth(width);c.circle(cx,cy,rad,fill=0,stroke=1)
+c.setFillColor(navy);c.setFont('Helvetica-Bold',12);c.drawCentredString(cx,cy+3,'MEASURED')
+c.setFont('Helvetica-Bold',10);c.drawCentredString(cx,cy-13,'MESH')
+items=[('SECURITY',cx,cy+96),('OBSERVABILITY',cx+150,cy),('SELF-HEALING',cx,cy-96),('BENCHMARKS',cx-150,cy)]
+for i,(label,x,z) in enumerate(items):
+ c.setFillColor(blue);c.circle(x,z,4,fill=1,stroke=0);c.setFillColor(navy);c.setFont('Helvetica-Bold',8)
+ if i==0:c.drawCentredString(x,z+11,label)
+ elif i==1:c.drawString(x+9,z-3,label)
+ elif i==2:c.drawCentredString(x,z-17,label)
+ else:c.drawRightString(x-9,z-3,label)
+c.setFillColor(gray);c.setFont('Helvetica',9);c.drawCentredString(W/2,374,'Architecture  ·  Security  ·  Radio evidence  ·  Reproducible benchmarks')
 y=330
 para('An engineering design and validation plan, not a performance certification. Current evidence includes host tests, static ARM64 builds and T2 capability observations. Full RF qualification, current-build Wi-Fi 7 readback, ten-hop forwarding and standards interoperability remain open.')
 table([('Release target','T2 / AArch64 Qualcomm IPQ firmware'),('Original software','Go userspace control plane, MIT license'),('Platform components','Linux, QCA driver/firmware, hostapd and supplicant retain their own licenses')])
