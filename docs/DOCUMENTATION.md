@@ -1,9 +1,58 @@
 # mesh — Documentation
 
-A compact mesh control plane for Qualcomm **T2** routers. One daemon (`wmeshd`)
-lets nodes discover each other, form their own WPA3 6 GHz wireless backhaul,
-report real telemetry, and self‑heal — **without touching the existing AP
-configuration.**
+A compact, MIT-licensed Go control plane for Qualcomm **T2** routers. The
+current firmware includes a QCA EasyMesh stack available for integration. WantasticMesh
+provides authenticated topology policy and telemetry, and can only activate
+radio features that the installed driver exposes. Its 802.11s path is unavailable on the supplied T2 firmware because the
+driver does not expose mesh-point mode. AP/STA backhaul is a separate path
+and requires validation with the current pure-Go adapters.
+
+> **T2 capability status (2026-11-12):** the supplied T2 firmware exposes QCA
+> EasyMesh/IEEE 1905 packages, but its loaded Wi-Fi driver does not advertise
+> the Linux `mesh point` mode. WantasticMesh's standard 802.11s/HWMP path is
+> therefore unavailable on these devices. Use the vendor QCA EasyMesh stack
+> while integrating WantasticMesh in observe-first mode. Ten-hop and strict
+> TDMA performance are research targets without physical validation. See
+> [T2 architecture and validation paper](papers/WantasticMesh-T2-Technical-Paper.pdf).
+
+## Technical paper and release scope
+
+[Download the designed technical paper (PDF)](papers/WantasticMesh-T2-Technical-Paper.pdf) ·
+[Read the text edition](papers/WantasticMesh-T2-Technical-Paper.md) ·
+[Release and platform guide](RELEASES.md) ·
+[Wi-Fi 7 readback guide](WIFI7.md)
+
+The initial release targets **T2 and similar AArch64 Qualcomm IPQ devices**.
+Other architecture builds remain development targets. The PDF covers architecture,
+security, Wi-Fi 7 qualification, adaptive airtime policy, reproducible benchmarks,
+and the evidence required before claiming EasyMesh/third-party-mesh replacement.
+It is an engineering draft; no ten-hop throughput or EHT result is asserted.
+
+
+## Wi-Fi 7 and benchmark evidence
+
+The earlier T2 test record reports **EHT160** and AP station mode
+**11BEA_EHT160 4×4**. The current dashboard's “Probable / 802.11ax” label is
+not sufficient to identify the present association. The engineering candidate
+adds explicit supplicant generation readback to `wmeshd backhaul status`;
+missing telemetry stays unknown. See the [Wi-Fi 7 guide](WIFI7.md).
+
+Close placement and a 160 MHz channel do not force HE or prove EHT. The displayed
+480 Mbps capacity and 10 m range are estimates. Qualification uses actual traffic
+across the radio link and records negotiated mode at both peers.
+
+| Qualification | Evidence required |
+|---|---|
+| Two-node baseline | Stock QCA EasyMesh and candidate under identical RF and traffic settings |
+| Alternate-path recovery | Four-node diamond, controlled failures, outage and loop measurements |
+| Ten-hop forwarding | Eleven physical nodes; application goodput, latency and loss across the chain |
+| Performance | Repeated trials; p50/p95/p99 latency, jitter, loss, retries, airtime, CPU and RSS |
+| Release | Firmware/driver identity, source and binary hashes, raw results, rollback and acceptance thresholds |
+
+The [paper](papers/WantasticMesh-T2-Technical-Paper.pdf) documents the proposed
+30-second warm-up, 180-second measurement and at least five repetitions per
+condition. No unmeasured throughput uplift or ten-hop capacity is claimed.
+
 
 - [Requirements](#requirements)
 - [Install](#install)
@@ -13,6 +62,7 @@ configuration.**
 - [GPS distance‑aware topology](#gps-distanceaware-topology)
 - [Installer & safety](#installer--safety)
 - [Test results](#test-results)
+- [License & boundaries](#license--boundaries)
 
 ---
 
@@ -26,27 +76,32 @@ configuration.**
 | CPU/libc | `aarch64`, **musl** (the shipped binary is `aarch64/musl`) |
 | Access | `root` on the device (daemon opens packet/netlink sockets, creates vdevs) |
 | Radios | a 6 GHz radio for the backhaul (others may stay production APs) |
-| Runtime libs | `libnl-3`, `libnl-genl-3`, a running `hostapd` with a control socket (both present on stock T2 firmware) |
+| Runtime interfaces | Linux `nl80211`, a running `hostapd`/`wpa_supplicant` control socket, and the platform's kernel/firmware Wi-Fi stack |
 
 **To run a network**
 
 | | requirement |
 |---|---|
-| Network key | one shared 32‑byte key (64 hex), identical on every node, at `/etc/wmeshd/net.key` (mode 600) |
+| Wireless key | required only for the experimental standalone backhaul paths; the current T2 integration should use the existing vendor-managed backhaul |
+| Control keys | one independently generated 32-byte key per leaf at `/etc/wmeshd/control.key`; matching entries live only in the root's mode-600 allowlist |
 | Roles | exactly one **root** (controller); every other node a **leaf** (agent) |
-| Root AP | the root hosts a 6 GHz `wmesh-bh` WPA3‑SAE BSS (stood up once per network) |
+| Root AP | the vendor EasyMesh stack manages the T2 backhaul; standalone `wmesh-bh` AP/STA setup requires validation of the current adapters |
 | GPS (optional) | the board's GPS; a vendor daemon publishing the fix to a text file. Enables distance‑aware features |
 
 **To build from source** (optional — a prebuilt binary ships in `install/bin/`)
 
-- Go toolchain, `zig` on `PATH`, and the device's vendor libraries placed in
-  `vendor-sysroot/` (pulled from a T2; not redistributable). Then
-  `tools/build-cgo.sh install/bin/wmeshd-aarch64`. The pure‑Go parts build and
-  test anywhere: `go test ./...`.
+- Go 1.24 or newer. Run `tools/build.sh install/bin/wmeshd-aarch64`; the
+  Linux/AArch64 build uses `CGO_ENABLED=0` and requires no vendor SDK, sysroot,
+  C compiler, or target shared libraries. Test anywhere with `go test ./...`.
 
 ---
 
 ## Install
+
+> **Engineering candidate:** these instructions describe the updated candidate.
+> This documentation publication does not publish a matching binary release.
+> Confirm the release version and firmware qualification before using the
+> commands below; the previously published installer may contain older code.
 
 ### 1. Put the binary on each node
 
@@ -73,7 +128,7 @@ your laptop:
 For older T2 firmware needing legacy SSH algorithms, set `SSH`/`SCP` (and
 `SSHPASS`) first — see the header of `install/deploy.sh`.
 
-### 2. Provide the network key (every node)
+### 2. Provide wireless and control keys
 
 One shared 32‑byte key (64 hex), identical on every node:
 
@@ -82,13 +137,26 @@ printf '%s' '<64-hex-network-key>' > /etc/wmeshd/net.key
 chmod 600 /etc/wmeshd/net.key
 ```
 
+On each leaf, provision a separate random 32-byte control key. Never reuse it
+on another leaf:
+
+```sh
+printf '%s' '<unique-64-hex-control-key>' > /etc/wmeshd/control.key
+chmod 600 /etc/wmeshd/control.key
+```
+
 ### 3. Configure the role
 
-**Root** (one per network — the controller/portal):
+**Root** (one per network — the controller/portal). Use explicit node IDs and
+allowlist each leaf as `<node-id> <key-id> <that-leaf-control-key>`; key ID 1
+is the default. The allowlist is a controller keystore and must remain mode 600:
 
 ```sh
 uci set wmesh.global.role='root'
 uci set wmesh.global.net='<16-hex-network-id>'
+uci set wmesh.global.id='<32-hex-root-node-id>'
+printf '%s\n' '<32-hex-leaf-node-id> 1 <unique-64-hex-control-key>' > /etc/wmeshd/agents.txt
+chmod 600 /etc/wmeshd/agents.txt
 ```
 
 **Leaf** (every other node — an agent that forms the backhaul):
@@ -96,6 +164,7 @@ uci set wmesh.global.net='<16-hex-network-id>'
 ```sh
 uci set wmesh.global.role='relay'
 uci set wmesh.global.net='<16-hex-network-id>'
+uci set wmesh.global.id='<32-hex-leaf-node-id>'
 uci set wmesh.global.controller_id='<32-hex-root-node-id>'
 uci set wmesh.global.controller_addr='<root-ip>'      # optional, for routed backhauls
 uci set wmesh.global.backhaul_ssid='wmesh-bh'         # enables the wireless backhaul
@@ -104,6 +173,25 @@ uci set wmesh.global.backhaul_bssid='<root-AP-bssid>' # optional lock
 uci set wmesh.global.backhaul_freq='6595'             # optional (channel 129)
 uci set wmesh.global.gps='1'                          # optional GPS distance sync
 ```
+
+**Standard multi-hop alternative** (set these on the root and every relay,
+instead of `backhaul_ssid`). The daemon creates only a runtime mesh vdev; the
+kernel performs 802.11s/HWMP forwarding:
+
+```sh
+uci set wmesh.global.mesh_id='wantastic-mesh'
+uci set wmesh.global.mesh_radio='wifi2'
+uci set wmesh.global.mesh_freq='6595'
+uci set wmesh.global.mesh_if='wmesh0'
+uci set wmesh.global.mesh_forwarding='1'
+uci set wmesh.global.mesh_bridge='br-lan'  # optional: carry LAN L2 traffic
+```
+
+All nodes must use the same mesh ID, frequency, and network master key. Test
+the radio/firmware's mesh-point support without `mesh_bridge` first; attaching
+to `br-lan` extends the LAN broadcast domain across every mesh node. Do not
+also cable two mesh nodes into the same Layer-2 network unless bridge STP and
+its failure behavior have been deliberately configured and tested.
 
 ### 4. Enable and start (every node)
 
@@ -118,6 +206,7 @@ uci commit wmesh
 ```sh
 cat /tmp/wmesh-state.txt      # on the root: nodes, radios, measured links, GPS/distance
 iw dev wmbhsta0 link          # on a leaf: "Connected to <root AP>  signal -44 dBm"
+wmeshd mesh status -if wmesh0 # in 802.11s mode: state and direct peers
 ```
 
 ### Uninstall
@@ -134,57 +223,62 @@ checksum to prove it. The root's `wmesh-bh` AP is stood up once per network — 
 
 ## Architecture
 
-The topology follows the Wi-Fi Alliance **Multi-AP (EasyMesh)** model wmesh
-replaces: one **Controller** at the root (also the network **Portal** to the WAN),
+The topology view below shows the recommended integration boundary. The
+installed QCA EasyMesh stack retains Multi-AP interoperability; WantasticMesh
+is an independent MIT policy/telemetry coordinator. It is not an EasyMesh
+implementation or certified controller. The network has one **Controller** at
+the root (also the network **Portal** to the WAN),
 **Agents** on the mesh nodes, a dedicated **Backhaul BSS/STA** carrying inter-node
 traffic, and per-node **Fronthaul BSS** serving client stations.
 
-```mermaid
-graph TD
-  WAN([Internet / WAN])
-
-  subgraph ROOT["Root node — Multi-AP Controller + Portal"]
-    RC["wmeshd<br/>controller"]
-    RBH(["Backhaul BSS<br/>SSID wmesh-bh · 6 GHz · WPA3-SAE"])
-    RFH(["Fronthaul BSS<br/>2.4 / 5 GHz · clients"])
-  end
-
-  subgraph NODE["Mesh node — Multi-AP Agent"]
-    AC["wmeshd<br/>agent"]
-    ABH(["Backhaul STA<br/>6 GHz · 4-addr"])
-    AFH(["Fronthaul BSS<br/>2.4 / 5 GHz · clients"])
-  end
-
-  C1(["client STA"])
-  C2(["client STA"])
-
-  WAN --- RC
-  ABH ==>|"wireless backhaul<br/>6 GHz · WPA3-SAE"| RBH
-  C1 -.->|associate| RFH
-  C2 -.->|associate| AFH
-  AC <-->|"encrypted report · coordination plan"| RC
+```next
+{
+  "nodes": [
+    {"id":"wan","name":"WAN","x":110,"y":225,"type":"router"},
+    {"id":"qca-root","name":"QCA EasyMesh\nController / 1905","x":330,"y":125,"type":"switch"},
+    {"id":"wm-root","name":"WantasticMesh\nMIT policy · root","x":570,"y":125,"type":"switch"},
+    {"id":"root-radio","name":"Root radio stack\nQCA driver + hostapd","x":810,"y":125,"type":"router"},
+    {"id":"qca-agent","name":"QCA EasyMesh\nAgent / 1905","x":330,"y":325,"type":"switch"},
+    {"id":"wm-agent","name":"WantasticMesh\nMIT policy · leaf","x":570,"y":325,"type":"switch"},
+    {"id":"leaf-radio","name":"Leaf radio stack\nQCA driver + supplicant","x":810,"y":325,"type":"router"},
+    {"id":"client","name":"Wi-Fi clients","x":1030,"y":325,"type":"host"}
+  ],
+  "links": [
+    {"source":"wan","target":"qca-root","name":"WAN"},
+    {"source":"qca-root","target":"root-radio","name":"IEEE 1905 / vendor control"},
+    {"source":"wm-root","target":"qca-root","name":"verified IPC adapter"},
+    {"source":"wm-root","target":"wm-agent","name":"authenticated policy channel"},
+    {"source":"wm-agent","target":"qca-agent","name":"verified IPC adapter"},
+    {"source":"qca-agent","target":"leaf-radio","name":"IEEE 1905 / vendor control"},
+    {"source":"root-radio","target":"leaf-radio","name":"QCA-managed Wi-Fi backhaul"},
+    {"source":"leaf-radio","target":"client","name":"fronthaul"}
+  ]
+}
 ```
 
-Legend — thick line `==>` is the wireless **backhaul** (what the mesh forms and
-heals); dotted lines are client **fronthaul** associations and the encrypted
-control plane. The fronthaul BSSes are the node's existing production APs, left
-untouched.
+The topology is rendered interactively with Cisco NeXt UI Toolkit. The edges
+separate the vendor forwarding/control stack from the WantasticMesh policy
+channel. Existing client AP configuration remains outside the policy daemon's
+ownership.
 
 - The **report** is AES‑256‑GCM encrypted and challenge‑authenticated; it carries
   the node's radios, measured links (with RSSI), and optional GPS position.
-- The **controller** keeps a last‑known‑good graph that survives silence and runs
+- The **WantasticMesh controller** keeps a last-known-good graph that survives silence and runs
   a channel‑planning + self‑heal engine. It computes; each agent applies only its
   own directives.
-- The **backhaul key** is derived from the shared network key
+- In the experimental standalone backhaul mode, the **backhaul key** is derived from the shared network key
   (`HMAC‑SHA256(key, "WMSH‑v0‑backhaul")`), so both ends compute the same WPA3‑SAE
   password with nothing exchanged over the air — no DPP/WPS/onboarding.
 
 ---
 
-## Backhaul formation
+## Experimental standalone backhaul formation
 
-The leaf forms its uplink entirely with standard Linux wireless interfaces — no
-vendor tooling and no edits to the wireless config.
+This section describes the standalone AP/STA path. AP and managed modes are
+advertised on T2; the current pure-Go interface creation, association, and
+four-address forwarding still require device validation. This path does not
+require 802.11s mesh-point support. Vendor EasyMesh integration is a separate
+option whose API and control ownership also require validation.
 
 ```mermaid
 sequenceDiagram
@@ -273,6 +367,11 @@ service, and leaves the AP config untouched (it re‑checks the checksum).
 Measured on two T2 units (IPQ9574, kernel 5.4.213); node addresses and identifiers
 are omitted.
 
+> The RF results below were recorded with the earlier adapter build. The new
+> dependency-free Go netlink/control-socket implementation is wire-compatible
+> by construction and covered by parser/build tests, but must be revalidated on
+> both T2 devices before production rollout.
+
 **Wireless backhaul (end to end)**
 - Leaf STA vdev created at runtime; associated to the root `wmesh-bh` AP over
   6 GHz WPA3‑SAE (CCMP + BIP), **signal −44/−45 dBm**, EHT160 4×4,
@@ -304,3 +403,15 @@ are omitted.
 **Automated tests** — all packages pass (`go test ./...`): protocol codec and
 fuzz, controller/agent exchange, coordination/self‑heal, GPS parse + distance,
 backhaul command building.
+
+---
+
+## License & boundaries
+
+WantasticMesh's project-authored userspace source is MIT licensed. It is a
+clean-room implementation over standard Linux and daemon interfaces and does
+not contain third-party-mesh demo/premium binaries or code for bypassing their limits.
+
+Linux, the router firmware, Wi-Fi firmware/driver, hostapd, wpa_supplicant, and
+other separately distributed runtime components retain their own licenses.
+The WantasticMesh license does not grant rights to those components.
