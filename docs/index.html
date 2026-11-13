@@ -35,19 +35,19 @@
 </script>
 <link rel="stylesheet" media="(prefers-color-scheme: light)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
 <link rel="stylesheet" media="(prefers-color-scheme: dark)" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/NeXt-UI/next-bower@1.0.1/css/next.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" defer></script>
 <style>
   :root{
-    --bg:#ffffff; --fg:#1b2026; --muted:#5a6672; --line:#e6ebf1;
-    --accent:#0969da; --accent-2:#38bdf8; --card:#f7f9fc; --code-bg:#f5f7fa;
-    --side:#fbfcfe; --header:rgba(255,255,255,.82);
+    --bg:#f6f3ed; --fg:#211d1a; --muted:#726d66; --line:#ddd8d0;
+    --accent:#ed7055; --accent-2:#d95b43; --card:#fffdf9; --code-bg:#eeeae3;
+    --side:#f1ede6; --header:rgba(246,243,237,.92); --purple:#39256d;
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --bg:#0b0f14; --fg:#e6edf3; --muted:#8b98a5; --line:#1d2630;
-      --accent:#539bf5; --accent-2:#38bdf8; --card:#111821; --code-bg:#0f151c;
-      --side:#0c1117; --header:rgba(11,15,20,.82);
+      --bg:#211d1a; --fg:#f5f0e8; --muted:#c0b8ad; --line:#494139;
+      --accent:#ff896a; --accent-2:#ff9a7c; --card:#2d2722; --code-bg:#191614;
+      --side:#28231e; --header:rgba(33,29,26,.93); --purple:#d8c7ff;
     }
   }
   *{box-sizing:border-box}
@@ -74,21 +74,45 @@
     border-radius:8px;padding:6px 10px;font-size:1rem;cursor:pointer}
 
   /* hero */
-  .hero{border-bottom:1px solid var(--line);background:
-    radial-gradient(1200px 300px at 20% -40%, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent);}
-  .hero-in{max-width:1200px;margin:0 auto;padding:46px 20px 34px}
-  .hero h1{margin:0 0 10px;font-size:2.1rem;line-height:1.1;letter-spacing:-.3px}
-  .hero p{margin:0;max-width:60ch;color:var(--muted);font-size:1.08rem}
+  .hero{overflow:hidden;background:var(--accent);color:#241c18;border-bottom:1px solid var(--line)}
+  .hero-in{max-width:1440px;margin:0 auto;padding:clamp(48px,8vw,112px) clamp(24px,6vw,88px);display:grid;grid-template-columns:.92fr 1.08fr;align-items:center;gap:clamp(32px,6vw,88px)}
+  .hero-copy{position:relative;z-index:1}
+  .hero-kicker,.eyebrow{font:700 .72rem/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em;text-transform:uppercase}
+  .hero-kicker{display:flex;align-items:center;gap:10px;margin-bottom:28px}
+  .live-dot{width:9px;height:9px;border-radius:50%;background:#164b38;box-shadow:0 0 0 5px #164b3820}
+  .hero h1{margin:0 0 22px;max-width:9ch;font-size:clamp(3.6rem,8vw,7.5rem);font-weight:650;line-height:.88;letter-spacing:-.085em}
+  .hero h1 span{display:block;color:#fff9ef}
+  .hero p{margin:0;max-width:47ch;color:#36241d;font-size:clamp(1rem,1.4vw,1.2rem);line-height:1.55}
+  .hero-visual{position:relative;padding:14px;background:#fbf8f1;border-radius:5px;box-shadow:18px 20px 0 #34233a24;transform:rotate(1.2deg)}
+  .hero-visual img{display:block;width:100%;height:auto;border-radius:2px}
+  .hero-stamp{position:absolute;right:-22px;top:25px;padding:13px 16px;background:#39256d;color:#fff;border-radius:3px;font:700 .68rem/1.4 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;transform:rotate(4deg)}
   .pills{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px}
-  .pill{font-size:.8rem;border:1px solid var(--line);background:var(--card);
-    color:var(--muted);border-radius:999px;padding:5px 11px}
+  .pill{font-size:.8rem;border:1px solid #4d2b2340;background:#fff6ec66;
+    color:#392820;border-radius:999px;padding:5px 11px}
   .pill b{color:var(--fg);font-weight:600}
   .cta{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px}
   .cta a{border-radius:9px;padding:9px 15px;font-size:.92rem;font-weight:600}
-  .cta .primary{background:var(--accent);color:#fff}
+  .cta .primary{background:#241d1a;color:#fff}
   .cta .primary:hover{text-decoration:none;filter:brightness(1.07)}
-  .cta .ghost{border:1px solid var(--line);color:var(--fg)}
+  .cta .ghost{border:1px solid #4d2b2360;color:#241d1a}
   .cta .ghost:hover{text-decoration:none;border-color:var(--accent)}
+
+  .workbench{max-width:1440px;margin:0 auto;padding:44px clamp(24px,6vw,88px) 28px}
+  .workbench-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:18px}
+  .workbench-head h2{margin:6px 0 0;font-size:clamp(1.8rem,3.2vw,3rem);letter-spacing:-.055em;line-height:1}
+  .workbench-head p{margin:0;max-width:44ch;color:var(--muted);font-size:.94rem}
+  .project-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  .project-card{position:relative;display:flex;flex-direction:column;min-height:220px;padding:22px;background:var(--card);border:1px solid var(--line);border-radius:5px;color:var(--fg);text-decoration:none;overflow:hidden;transition:transform .2s ease,border-color .2s ease}
+  .project-card:hover{transform:translateY(-4px);border-color:var(--accent);text-decoration:none}
+  .project-card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  .project-no{font:700 .72rem ui-monospace,monospace;color:var(--accent)}
+  .project-card h3{margin:30px 0 8px;font-size:1.35rem;letter-spacing:-.04em}
+  .project-card p{margin:0 0 22px;color:var(--muted);font-size:.9rem;line-height:1.5}
+  .project-state{margin-top:auto;display:flex;align-items:center;gap:8px;font:700 .68rem ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}
+  .project-state i{width:7px;height:7px;border-radius:50%;background:#d9932e}
+  .project-card:nth-child(2) .project-state i{background:#53906c}
+  .project-card:nth-child(3) .project-state i{background:#d9932e}
+  .docs-wrap{border-top:1px solid var(--line);background:var(--bg)}
 
   /* layout */
   .layout{max-width:1200px;margin:0 auto;display:grid;
@@ -150,8 +174,14 @@
     .menu-btn{display:block}
     .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:25;display:none}
     .scrim.open{display:block}
-    .hero h1{font-size:1.7rem}
+    .hero-in{grid-template-columns:1fr;padding:48px 24px 42px}
+    .hero h1{font-size:clamp(3.3rem,14vw,5.6rem)}
+    .hero-visual{max-width:760px;margin:0 12px 0 0}
+    .project-grid{grid-template-columns:1fr}
+    .project-card{min-height:175px}
+    .workbench-head{align-items:start;flex-direction:column}
   }
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.project-card{transition:none}}
 </style>
 </head>
 <body>
@@ -179,30 +209,43 @@
 
 <section class="hero">
   <div class="hero-in">
-    <h1>A Wi‑Fi mesh control plane for T2 routers</h1>
-    <p>An MIT-licensed Go control plane for T2: authenticated topology,
-       measured radio telemetry, and recoverable policy. Explore the architecture
-       and the hardware benchmarks required for deployment.</p>
+    <div class="hero-copy">
+    <div class="hero-kicker"><i class="live-dot"></i> Field notes  /  T2 mesh lab</div>
+    <h1>Mesh, made <span>measurable.</span></h1>
+    <p>An open engineering notebook for a Go based mesh control plane: what the radios report, how the network recovers, and what still needs proof.</p>
     <div class="pills">
       <span class="pill"><b>T2</b> ARM64 release target</span>
-      <span class="pill"><b>Wi-Fi 7</b> qualification pending</span>
-      <span class="pill"><b>Additive</b> never edits wireless config</span>
-      <span class="pill"><b>aarch64</b> / musl</span>
+      <span class="pill"><b>Wi-Fi 7</b> EHT160 seen on T2</span>
+      <span class="pill"><b>10 hops</b> not yet validated</span>
+      <span class="pill"><b>MIT</b> Go control plane</span>
     </div>
     <div class="cta">
       <a class="primary" href="papers/WantasticMesh-T2-Technical-Paper.pdf">Download technical paper ↓</a>
-      <a class="ghost" href="#install">Installation guide</a>
+      <a class="ghost" href="#architecture">Explore the system ↓</a>
       <a class="ghost" href="https://github.com/kmoz000/mesh">View source</a>
     </div>
+    </div>
+    <div class="hero-visual"><img src="diagrams/mesh-topology.svg" alt="Diagram of QCA EasyMesh radios and WantasticMesh controller and agent roles"><span class="hero-stamp">System map<br>Rev 01 / T2</span></div>
+  </div>
+</section>
+
+<section class="workbench" aria-labelledby="workbench-title">
+  <div class="workbench-head"><div><div class="eyebrow">Open build  /  01—03</div><h2 id="workbench-title">On the bench now.</h2></div><p>Working notes from the T2 devices. Verified observations are separated from the tests still ahead.</p></div>
+  <div class="project-grid">
+    <a class="project-card" href="#architecture"><span class="project-no">01 / CONTROL PLANE</span><h3>Topology & recovery</h3><p>Authenticated node state, measured links, and the boundary with the QCA radio stack.</p><span class="project-state"><i></i> Integration in progress</span></a>
+    <a class="project-card" href="#wi-fi-7-and-benchmark-evidence"><span class="project-no">02 / RADIO EVIDENCE</span><h3>Wi-Fi 7 on T2</h3><p>AP reports EHT160. A dashboard says 802.11ax. Compare both sides before changing the radio.</p><span class="project-state"><i></i> Conflicting readouts</span></a>
+    <a class="project-card" href="#test-results"><span class="project-no">03 / QUALIFICATION</span><h3>Ten-hop proof</h3><p>Repeatable traffic, link failures, latency tails, and an eleven-node physical chain.</p><span class="project-state"><i></i> Lab plan / not yet run</span></a>
   </div>
 </section>
 
 <div class="scrim" id="scrim"></div>
+<div class="docs-wrap">
 <div class="layout">
   <nav class="toc" id="toc"><p class="lbl">On this page</p></nav>
   <main class="doc" id="content"><p class="loading">Loading documentation…</p></main>
 </div>
-<footer>mesh · <a href="https://github.com/kmoz000/mesh">github.com/kmoz000/mesh</a> · Original vector diagrams · MIT</footer>
+<footer>WantasticMesh · <a href="https://github.com/kmoz000/mesh">Open source on GitHub ↗</a> · Independent engineering project · MIT</footer>
+</div>
 
 <script type="module">
   import { marked } from 'https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.esm.js';
@@ -211,6 +254,14 @@
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const content = document.getElementById('content');
   const toc = document.getElementById('toc');
+  if (window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    gsap.from('.hero-copy > *, .hero-visual', {
+      y: 22, autoAlpha: 0, duration: .7, stagger: .08, ease: 'power2.out', delay: .08
+    });
+    gsap.from('.project-card', {
+      y: 18, autoAlpha: 0, duration: .55, stagger: .09, ease: 'power2.out', delay: .25
+    });
+  }
 
   const slug = t => t.toLowerCase().trim()
     .replace(/[^\w\s-]/g,'').replace(/\s+/g,'-');
