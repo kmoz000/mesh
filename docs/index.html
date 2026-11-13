@@ -133,7 +133,7 @@
   .copy:hover{color:var(--fg);border-color:var(--accent)}
   pre.mermaid{background:var(--card);border:1px dashed var(--line);border-radius:12px;
     padding:20px;text-align:center;margin:1.3em 0;overflow:auto}
-  .next-topology{width:100%;height:520px;margin:1.3em 0;border:1px solid var(--line);
+  .next-topology{width:100%;height:480px;margin:1.3em 0;border:1px solid var(--line);
     border-radius:12px;overflow:hidden;background:var(--card)}
   .next-topology-fallback{padding:16px;color:var(--muted)}
   .loading{color:var(--muted)}
@@ -276,8 +276,8 @@
           slot.appendChild(summary);
           const TopologyView = nx.define(nx.ui.Component, {
             view: { content: { type: 'nx.graphic.Topology', props: {
-              width: 1100, height: 520, adaptive: true,
-              nodeConfig: { label: 'model.name' }, showIcon: true, data
+              width: 1200, height: 480, adaptive: true, autoLayout: false,
+              nodeConfig: { label: 'model.name', enableSmartLabel: true }, showIcon: false, data
             } } }
           });
           const app = new nx.ui.Application();

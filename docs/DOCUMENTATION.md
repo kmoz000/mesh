@@ -235,13 +235,13 @@ traffic, and per-node **Fronthaul BSS** serving client stations.
 {
   "nodes": [
     {"id":"wan","name":"WAN","x":110,"y":225,"type":"router"},
-    {"id":"qca-root","name":"QCA EasyMesh\nController / 1905","x":330,"y":125,"type":"switch"},
-    {"id":"wm-root","name":"WantasticMesh\nMIT policy · root","x":570,"y":125,"type":"switch"},
-    {"id":"root-radio","name":"Root radio stack\nQCA driver + hostapd","x":810,"y":125,"type":"router"},
-    {"id":"qca-agent","name":"QCA EasyMesh\nAgent / 1905","x":330,"y":325,"type":"switch"},
-    {"id":"wm-agent","name":"WantasticMesh\nMIT policy · leaf","x":570,"y":325,"type":"switch"},
-    {"id":"leaf-radio","name":"Leaf radio stack\nQCA driver + supplicant","x":810,"y":325,"type":"router"},
-    {"id":"client","name":"Wi-Fi clients","x":1030,"y":325,"type":"host"}
+    {"id":"qca-root","name":"QCA EasyMesh\nController","x":330,"y":125,"type":"switch"},
+    {"id":"wm-root","name":"WantasticMesh\nRoot policy","x":570,"y":125,"type":"switch"},
+    {"id":"root-radio","name":"Root Wi-Fi\nQCA driver / AP","x":810,"y":125,"type":"router"},
+    {"id":"qca-agent","name":"QCA EasyMesh\nAgent","x":330,"y":325,"type":"switch"},
+    {"id":"wm-agent","name":"WantasticMesh\nLeaf policy","x":570,"y":325,"type":"switch"},
+    {"id":"leaf-radio","name":"Leaf Wi-Fi\nQCA driver / STA","x":810,"y":325,"type":"router"},
+    {"id":"client","name":"Clients","x":1030,"y":325,"type":"host"}
   ],
   "links": [
     {"source":"wan","target":"qca-root","name":"WAN"},
