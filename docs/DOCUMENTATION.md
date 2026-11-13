@@ -223,43 +223,14 @@ checksum to prove it. The root's `wmesh-bh` AP is stood up once per network — 
 
 ## Architecture
 
-The topology view below shows the recommended integration boundary. The
-installed QCA EasyMesh stack retains Multi-AP interoperability; WantasticMesh
-is an independent MIT policy/telemetry coordinator. It is not an EasyMesh
-implementation or certified controller. The network has one **Controller** at
-the root (also the network **Portal** to the WAN),
-**Agents** on the mesh nodes, a dedicated **Backhaul BSS/STA** carrying inter-node
-traffic, and per-node **Fronthaul BSS** serving client stations.
+The diagram shows the recommended integration boundary. The installed QCA
+EasyMesh stack retains Multi-AP interoperability; WantasticMesh is an
+independent MIT policy/telemetry coordinator. It is not an EasyMesh
+implementation or certified controller.
 
-```next
-{
-  "nodes": [
-    {"id":"wan","name":"WAN","x":110,"y":225,"type":"router"},
-    {"id":"qca-root","name":"QCA EasyMesh\nController","x":330,"y":125,"type":"switch"},
-    {"id":"wm-root","name":"WantasticMesh\nRoot policy","x":570,"y":125,"type":"switch"},
-    {"id":"root-radio","name":"Root Wi-Fi\nQCA driver / AP","x":810,"y":125,"type":"router"},
-    {"id":"qca-agent","name":"QCA EasyMesh\nAgent","x":330,"y":325,"type":"switch"},
-    {"id":"wm-agent","name":"WantasticMesh\nLeaf policy","x":570,"y":325,"type":"switch"},
-    {"id":"leaf-radio","name":"Leaf Wi-Fi\nQCA driver / STA","x":810,"y":325,"type":"router"},
-    {"id":"client","name":"Clients","x":1030,"y":325,"type":"host"}
-  ],
-  "links": [
-    {"source":"wan","target":"qca-root","name":"WAN"},
-    {"source":"qca-root","target":"root-radio","name":"IEEE 1905 / vendor control"},
-    {"source":"wm-root","target":"qca-root","name":"verified IPC adapter"},
-    {"source":"wm-root","target":"wm-agent","name":"authenticated policy channel"},
-    {"source":"wm-agent","target":"qca-agent","name":"verified IPC adapter"},
-    {"source":"qca-agent","target":"leaf-radio","name":"IEEE 1905 / vendor control"},
-    {"source":"root-radio","target":"leaf-radio","name":"QCA-managed Wi-Fi backhaul"},
-    {"source":"leaf-radio","target":"client","name":"fronthaul"}
-  ]
-}
-```
+<figure><img src="diagrams/mesh-topology.svg" alt="WAN, QCA EasyMesh controller and agent, Wi-Fi backhaul, and WantasticMesh policy channel" width="1200"><figcaption>Reference architecture. Actual device roles and links require readback.</figcaption></figure>
 
-The topology is rendered interactively with Cisco NeXt UI Toolkit. The edges
-separate the vendor forwarding/control stack from the WantasticMesh policy
-channel. Existing client AP configuration remains outside the policy daemon's
-ownership.
+<figure><img src="diagrams/wifi-coverage.svg" alt="Illustrative building floor plan and schematic Wi-Fi coverage zones" width="1000"><figcaption>Illustrative heatmap only; colors are not measured RF data.</figcaption></figure>
 
 - The **report** is AES‑256‑GCM encrypted and challenge‑authenticated; it carries
   the node's radios, measured links (with RSSI), and optional GPS position.
