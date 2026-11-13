@@ -106,8 +106,8 @@ header.bar{position:fixed;top:0;left:0;right:0;z-index:40;
 .bar .spacer{flex:1}
 .nav{display:flex;align-items:center;gap:4px}
 .nav a{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);
-  padding:8px 11px;letter-spacing:.02em;border-radius:4px;
-  display:inline-grid;overflow:hidden;line-height:1.15}
+  padding:8px 13px;letter-spacing:.02em;border-radius:4px;
+  display:inline-grid;overflow:hidden;line-height:1.15;white-space:nowrap}
 .nav a > span{grid-area:1/1;transition:translate .5s cubic-bezier(.16,.84,.44,1),color .3s}
 .nav a > span + span{translate:0 140%}
 /* The roll is a hover affordance; on touch show only the primary label. */
