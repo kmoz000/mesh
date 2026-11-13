@@ -36,6 +36,7 @@ def title(kicker,name,deck):
  source.append('\n## '+name+'\n')
  c.bookmarkPage('page'+str(page));c.addOutlineEntry(name,'page'+str(page),0)
  y=H-144;para(deck)
+ y=min(y,H-210)
  c.setStrokeColor(HexColor('#d7e2ed'));c.line(48,49,W-48,49)
  c.setFillColor(peach);c.rect(0,0,W,38,fill=1,stroke=0);c.setFillColor(teal);c.circle(10,5,27,fill=1,stroke=0);c.setFillColor(blue);c.circle(W-42,10,52,fill=0,stroke=1);c.circle(W-42,10,69,fill=0,stroke=1)
  c.setFillColor(navy);c.setFont('Helvetica',8);c.drawString(48,16,'WANTASTICMESH  •  ENGINEERING DRAFT  •  13 NOVEMBER 2026');c.drawRightString(W-48,16,f'{page:02d}')
@@ -61,14 +62,13 @@ cx,cy=297,467
 for rad,col,width in [(76,blue,13),(58,cyan,2),(35,HexColor('#d6cbea'),1)]:c.setStrokeColor(col);c.setLineWidth(width);c.circle(cx,cy,rad,fill=0,stroke=1)
 c.setFillColor(navy);c.setFont('Helvetica-Bold',12);c.drawCentredString(cx,cy+3,'MEASURED')
 c.setFont('Helvetica-Bold',10);c.drawCentredString(cx,cy-13,'MESH')
-items=[('SECURITY',cx,cy+96),('OBSERVABILITY',cx+150,cy),('SELF-HEALING',cx,cy-96),('BENCHMARKS',cx-150,cy)]
+items=[('SECURITY',cx,cy+96),('OBSERVABILITY',cx+150,cy),('SELF-HEALING',cx,cy-85),('BENCHMARKS',cx-150,cy)]
 for i,(label,x,z) in enumerate(items):
  c.setFillColor(blue);c.circle(x,z,4,fill=1,stroke=0);c.setFillColor(navy);c.setFont('Helvetica-Bold',8)
  if i==0:c.drawCentredString(x,z+11,label)
  elif i==1:c.drawString(x+9,z-3,label)
- elif i==2:c.drawCentredString(x,z-17,label)
+ elif i==2:c.drawCentredString(x,z-12,label)
  else:c.drawRightString(x-9,z-3,label)
-c.setFillColor(gray);c.setFont('Helvetica',9);c.drawCentredString(W/2,374,'Architecture  ·  Security  ·  Radio evidence  ·  Reproducible benchmarks')
 y=330
 para('An engineering design and validation plan, not a performance certification. Current evidence includes host tests, static ARM64 builds and T2 capability observations. Full RF qualification, current-build Wi-Fi 7 readback, ten-hop forwarding and standards interoperability remain open.')
 table([('Release target','T2 / AArch64 Qualcomm IPQ firmware'),('Original software','Go userspace control plane, MIT license'),('Platform components','Linux, QCA driver/firmware, hostapd and supplicant retain their own licenses')])
