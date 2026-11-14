@@ -330,8 +330,9 @@ pre.mermaid{background:#13181f;border:1px solid var(--line);border-radius:6px;
 .stage-rings{position:absolute;top:34%;left:50%;width:64%;aspect-ratio:1;translate:-50% -50%;z-index:0;pointer-events:none}
 .stage-rings span{position:absolute;inset:0;margin:auto;width:40%;aspect-ratio:1;border-radius:50%;
   border:1.5px solid var(--signal);opacity:0}
-.stage-unit{position:relative;z-index:1;width:70%;max-width:340px;aspect-ratio:422/450}
-.unit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;
+.stage-unit{position:relative;z-index:1;width:74%;max-width:360px;aspect-ratio:422/450;
+  background:#fff;border:1px solid #e7e8e3;border-radius:10px;box-shadow:0 20px 40px rgba(20,24,28,.12)}
+.unit-img{position:absolute;inset:7%;width:86%;height:86%;object-fit:contain;opacity:0;
   transition:opacity .45s ease;mix-blend-mode:multiply}
 .unit-img.active{opacity:1}
 .angles{position:absolute;bottom:14px;left:50%;translate:-50% 0;display:flex;gap:8px;z-index:3}
@@ -589,13 +590,13 @@ html.anim .hero .reveal{opacity:1;transform:none}
       </svg>
       <div class="stage-rings" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="stage-unit" id="stageUnit">
-        <img class="unit-img active" src="img/t2-a.avif" alt="T2 Relay, three-quarter view" width="422" height="450" loading="lazy" decoding="async">
-        <img class="unit-img" src="img/t2-b.avif" alt="T2 Relay, front view" width="422" height="450" loading="lazy" decoding="async">
+        <img class="unit-img active" src="img/t2-front.png" alt="T2 Relay, front view" width="422" height="450" loading="lazy" decoding="async">
+        <img class="unit-img" src="img/t2-a.avif" alt="T2 Relay, three-quarter view" width="422" height="450" loading="lazy" decoding="async">
         <img class="unit-img" src="img/t2-c.avif" alt="T2 Relay, alternate view" width="422" height="450" loading="lazy" decoding="async">
       </div>
       <div class="angles" role="group" aria-label="Rotate the unit">
-        <button type="button" class="active" data-i="0" aria-label="Three-quarter view"><img src="img/t2-a.avif" alt="" width="40" height="40"></button>
-        <button type="button" data-i="1" aria-label="Front view"><img src="img/t2-b.avif" alt="" width="40" height="40"></button>
+        <button type="button" class="active" data-i="0" aria-label="Front view"><img src="img/t2-front.png" alt="" width="40" height="40"></button>
+        <button type="button" data-i="1" aria-label="Three-quarter view"><img src="img/t2-a.avif" alt="" width="40" height="40"></button>
         <button type="button" data-i="2" aria-label="Alternate view"><img src="img/t2-c.avif" alt="" width="40" height="40"></button>
       </div>
       <span class="stage-tag mono">LIVE UNIT · 6 GHz</span>
@@ -619,7 +620,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
   <div class="mesh-live reveal">
     <div class="mesh-stage" role="img" aria-label="Two T2 nodes linked by a 6 GHz wireless backhaul carrying traffic">
-      <div class="node"><img src="img/t2-b.avif" alt="" width="72" height="77" loading="lazy"><span class="ntag mono">ROOT</span></div>
+      <div class="node"><img src="img/t2-front.png" alt="" width="72" height="77" loading="lazy"><span class="ntag mono">ROOT</span></div>
       <svg class="mlink" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
         <line x1="8" y1="40" x2="392" y2="40" stroke="var(--line)" stroke-width="2"/>
         <line x1="8" y1="40" x2="392" y2="40" stroke="var(--signal)" stroke-width="2" stroke-dasharray="3 11" opacity="0.55"/>
@@ -627,7 +628,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <circle class="pulse" cy="40" r="4.5" fill="var(--signal)"/>
         <circle class="pulse" cy="40" r="4.5" fill="var(--signal)"/>
       </svg>
-      <div class="node"><img src="img/t2-b.avif" alt="" width="72" height="77" loading="lazy"><span class="ntag mono">LEAF</span></div>
+      <div class="node"><img src="img/t2-front.png" alt="" width="72" height="77" loading="lazy"><span class="ntag mono">LEAF</span></div>
       <span class="mlink-label mono">6 GHz · Wi-Fi 7 backhaul</span>
     </div>
     <ol class="mesh-steps">
