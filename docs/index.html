@@ -264,8 +264,25 @@ a.card{transition:transform .35s cubic-bezier(.16,.84,.44,1),border-color .35s}
 .plate .cap{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;
   border-bottom:1px solid var(--line);font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted)}
 .plate .cap b{color:var(--ink);font-weight:700}
-.plate .img{padding:clamp(14px,3vw,30px)}
+.plate .img{padding:clamp(16px,3vw,34px)}
 .plate .img img{width:100%;height:auto}
+/* inline journal figures: inherit tokens + fonts, follow the theme */
+.fig{display:block;width:100%;height:auto}
+.fig text{fill:var(--ink);font-family:var(--f-sans)}
+.fig .m{fill:var(--muted);font-family:var(--f-mono)}
+.fig .b{font-weight:700}
+.fig .s{fill:var(--signal);font-family:var(--f-mono)}
+.fig .box{fill:var(--panel);stroke:var(--line);stroke-width:1.5}
+.fig .cbox{fill:var(--panel);stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 6}
+.fig .wire{fill:none;stroke:var(--ink);stroke-width:1.5}
+.fig .hop{fill:none;stroke:var(--signal);stroke-width:2.5}
+.fig .ctrl{fill:none;stroke:var(--muted);stroke-width:1.4;stroke-dasharray:5 6}
+.fig .node{fill:var(--signal);stroke:var(--panel);stroke-width:4}
+.fig .wall{fill:none;stroke:var(--muted);stroke-width:2}
+.fig .floor{fill:none;stroke:var(--ink);stroke-width:2.4}
+.fig .cov{fill:var(--signal)}
+.fig-narrow{display:none}
+@media(max-width:640px){.fig-wide{display:none}.fig-narrow{display:block}}
 
 /* ---- docs ---- */
 .docs-wrap{background:var(--ground)}
@@ -562,14 +579,106 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
   <figure class="plate reveal" style="margin-bottom:20px">
     <div class="cap"><span>PLATE A · <b>Mesh topology</b></span><span>controller · agents · 6 GHz backhaul</span></div>
-    <div class="img"><picture>
-      <source media="(max-width:640px)" srcset="diagrams/mesh-topology-mobile.svg">
-      <img src="diagrams/mesh-topology.svg" alt="Controller and agent roles over a 6 GHz mesh backhaul on QCA radios" loading="lazy" width="1200" height="560">
-    </picture></div>
+    <div class="img">
+      <!-- wide -->
+      <svg class="fig fig-wide" viewBox="0 128 1080 392" role="img" aria-label="Controller and agent roles over a 6 GHz Wi-Fi backhaul, with the WantasticMesh control overlay on a separate path">
+        <text class="m" x="300" y="150" font-size="12" letter-spacing="1.5">ROOT / PORTAL</text>
+        <text class="m" x="660" y="150" font-size="12" letter-spacing="1.5">LEAF / AGENT</text>
+        <!-- data path -->
+        <path class="wire" d="M180 230H300"/>
+        <path class="wire" d="M870 230H945"/>
+        <path class="hop"  d="M510 230H660"/>
+        <!-- control overlay -->
+        <path class="ctrl" d="M405 290V350"/>
+        <path class="ctrl" d="M765 290V350"/>
+        <path class="ctrl" d="M510 385H660"/>
+        <!-- nodes -->
+        <rect class="box" x="30"  y="188" width="150" height="84" rx="4"/>
+        <rect class="box" x="300" y="170" width="210" height="120" rx="4"/>
+        <rect class="box" x="660" y="170" width="210" height="120" rx="4"/>
+        <rect class="box" x="945" y="188" width="115" height="84" rx="4"/>
+        <rect class="cbox" x="300" y="350" width="210" height="70" rx="4"/>
+        <rect class="cbox" x="660" y="350" width="210" height="70" rx="4"/>
+        <!-- labels -->
+        <text class="b" x="105"  y="226" text-anchor="middle" font-size="22">WAN</text>
+        <text class="m" x="105"  y="250" text-anchor="middle" font-size="11">Upstream</text>
+        <text class="b" x="405"  y="206" text-anchor="middle" font-size="18">QCA EasyMesh</text>
+        <text class="m" x="405"  y="232" text-anchor="middle" font-size="13">Controller · IEEE 1905</text>
+        <text class="m" x="405"  y="256" text-anchor="middle" font-size="12">Root AP radio</text>
+        <text class="b" x="765"  y="206" text-anchor="middle" font-size="18">QCA EasyMesh</text>
+        <text class="m" x="765"  y="232" text-anchor="middle" font-size="13">Agent · IEEE 1905</text>
+        <text class="m" x="765"  y="256" text-anchor="middle" font-size="12">Leaf STA radio</text>
+        <text class="b" x="1002" y="222" text-anchor="middle" font-size="15">Wi-Fi clients</text>
+        <text class="m" x="1002" y="246" text-anchor="middle" font-size="11">Leaf fronthaul</text>
+        <text class="b" x="405"  y="384" text-anchor="middle" font-size="15">WantasticMesh · root</text>
+        <text class="m" x="405"  y="406" text-anchor="middle" font-size="12">Policy and telemetry</text>
+        <text class="b" x="765"  y="384" text-anchor="middle" font-size="15">WantasticMesh · leaf</text>
+        <text class="m" x="765"  y="406" text-anchor="middle" font-size="12">Policy and telemetry</text>
+        <text class="s" x="585"  y="214" text-anchor="middle" font-size="13">Wi-Fi backhaul</text>
+        <!-- legend -->
+        <path class="hop"  d="M40 466H80"/><text class="m" x="90"  y="470" font-size="12">6 GHz Wi-Fi backhaul</text>
+        <path class="ctrl" d="M320 466H360"/><text class="m" x="370" y="470" font-size="12">WantasticMesh control path</text>
+        <text class="m" x="540" y="502" text-anchor="middle" font-size="11">Illustrative · device roles and active links require readback</text>
+      </svg>
+      <!-- narrow -->
+      <svg class="fig fig-narrow" viewBox="0 0 360 760" role="img" aria-label="Controller and agent roles over a 6 GHz Wi-Fi backhaul, stacked vertically, with the WantasticMesh control overlay">
+        <path class="wire" d="M180 88V120"/>
+        <path class="ctrl" d="M180 212V236"/>
+        <path class="hop"  d="M180 292V330"/>
+        <path class="ctrl" d="M180 422V446"/>
+        <path class="wire" d="M180 502V534"/>
+        <rect class="box"  x="100" y="24"  width="160" height="64" rx="4"/>
+        <rect class="box"  x="70"  y="120" width="220" height="92" rx="4"/>
+        <rect class="cbox" x="80"  y="236" width="200" height="56" rx="4"/>
+        <rect class="box"  x="70"  y="330" width="220" height="92" rx="4"/>
+        <rect class="cbox" x="80"  y="446" width="200" height="56" rx="4"/>
+        <rect class="box"  x="100" y="534" width="160" height="64" rx="4"/>
+        <text class="b" x="180" y="50"  text-anchor="middle" font-size="18">WAN</text>
+        <text class="m" x="180" y="74"  text-anchor="middle" font-size="11">Upstream</text>
+        <text class="b" x="180" y="152" text-anchor="middle" font-size="16">QCA EasyMesh</text>
+        <text class="m" x="180" y="176" text-anchor="middle" font-size="12">Controller · IEEE 1905</text>
+        <text class="m" x="180" y="198" text-anchor="middle" font-size="11">Root AP radio</text>
+        <text class="b" x="180" y="264" text-anchor="middle" font-size="14">WantasticMesh · root</text>
+        <text class="m" x="180" y="284" text-anchor="middle" font-size="11">Policy and telemetry</text>
+        <text class="s" x="198" y="315" text-anchor="start" font-size="11">6 GHz backhaul</text>
+        <text class="b" x="180" y="362" text-anchor="middle" font-size="16">QCA EasyMesh</text>
+        <text class="m" x="180" y="386" text-anchor="middle" font-size="12">Agent · IEEE 1905</text>
+        <text class="m" x="180" y="408" text-anchor="middle" font-size="11">Leaf STA radio</text>
+        <text class="b" x="180" y="474" text-anchor="middle" font-size="14">WantasticMesh · leaf</text>
+        <text class="m" x="180" y="494" text-anchor="middle" font-size="11">Policy and telemetry</text>
+        <text class="b" x="180" y="562" text-anchor="middle" font-size="16">Wi-Fi clients</text>
+        <text class="m" x="180" y="586" text-anchor="middle" font-size="11">Leaf fronthaul</text>
+        <path class="hop"  d="M60 648H96"/><text class="m" x="104" y="652" font-size="11">6 GHz Wi-Fi backhaul</text>
+        <path class="ctrl" d="M60 676H96"/><text class="m" x="104" y="680" font-size="11">WantasticMesh control</text>
+        <text class="m" x="180" y="720" text-anchor="middle" font-size="10">Illustrative · links require readback</text>
+      </svg>
+    </div>
   </figure>
   <figure class="plate reveal">
     <div class="cap"><span>PLATE B · <b>Coverage &amp; airtime</b></span><span>per-radio reach and reuse</span></div>
-    <div class="img"><img src="diagrams/wifi-coverage.svg" alt="Coverage and airtime reuse across mesh radios" loading="lazy" width="1000" height="440"></div>
+    <div class="img">
+      <svg class="fig" viewBox="0 0 1000 440" role="img" aria-label="Schematic floor plan with three mesh nodes and overlapping 6 GHz coverage; colors are illustrative, not measured">
+        <defs><filter id="covblur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+        <g filter="url(#covblur)">
+          <ellipse class="cov" cx="235" cy="205" rx="175" ry="132" opacity="0.18"/>
+          <ellipse class="cov" cx="500" cy="210" rx="175" ry="140" opacity="0.18"/>
+          <ellipse class="cov" cx="765" cy="205" rx="175" ry="132" opacity="0.18"/>
+          <ellipse class="cov" cx="235" cy="205" rx="92"  ry="72"  opacity="0.30"/>
+          <ellipse class="cov" cx="500" cy="210" rx="92"  ry="74"  opacity="0.30"/>
+          <ellipse class="cov" cx="765" cy="205" rx="92"  ry="72"  opacity="0.30"/>
+        </g>
+        <path class="floor" d="M40 70H310V154H450V65H700V145H952V355H740V300H520V378H260V312H40Z"/>
+        <path class="wall" d="M310 70V154M450 65V205M700 65V145M260 154V312M520 205V378M740 145V300M40 235H260M450 205H740M740 300H952"/>
+        <circle class="node" cx="235" cy="205" r="10"/>
+        <circle class="node" cx="500" cy="210" r="10"/>
+        <circle class="node" cx="765" cy="205" r="10"/>
+        <text class="b" x="235" y="246" text-anchor="middle" font-size="14">Mesh node 01</text>
+        <text class="b" x="500" y="251" text-anchor="middle" font-size="14">Mesh node 02</text>
+        <text class="b" x="765" y="246" text-anchor="middle" font-size="14">Mesh node 03</text>
+        <text class="m" x="40"  y="52" font-size="12" letter-spacing="1.5">ILLUSTRATIVE COVERAGE ONLY</text>
+        <text class="m" x="500" y="410" text-anchor="middle" font-size="11">Coverage is schematic · use a calibrated survey for deployment planning</text>
+      </svg>
+    </div>
   </figure>
 </section>
 

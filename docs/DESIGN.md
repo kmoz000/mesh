@@ -100,3 +100,12 @@ concept is derived from the one fact no other project shares: this mesh's measur
 - Dark + light both shipped via tokens (dev audience browses dark); both designed, QA both.
 - Idle motion: the noise-floor trace breathes (concept object, not decoration). Documented here.
 - Docs stay markdown-loaded (DOCUMENTATION.md) for maintainability; restyled, not replaced.
+
+## Figures (added)
+System plates are authored as journal-style figures in the site palette, with one
+meaningful encoding reused everywhere: solid line = data path, electric-blue = the one
+6 GHz Wi-Fi backhaul hop, dashed = the WantasticMesh control overlay. PLATE A/B on the
+home page are inline SVG so they inherit the tokens and self-hosted fonts and follow the
+dark/light switch. The standalone copies in `diagrams/` (used by DOCUMENTATION.md, loaded
+as `<img>`) carry the same design with literal light-paper hex and system fonts, pinned to
+paper in both themes (the figure parallel of the pinned-dark code blocks).

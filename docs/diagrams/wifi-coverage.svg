@@ -1,8 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" role="img" aria-labelledby="title desc">
-<title id="title">Illustrative Wi-Fi coverage heatmap</title><desc id="desc">Schematic building floor plan with colored RF coverage zones and mesh access points. Colors are not measured data.</desc>
-<defs><filter id="blur"><feGaussianBlur stdDeviation="24"/></filter><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#f7faff"/><stop offset="1" stop-color="#eaf1f8"/></linearGradient><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#e7edf4" stroke-width="1"/></pattern></defs>
-<rect width="1000" height="440" rx="22" fill="url(#bg)"/><rect x="18" y="18" width="964" height="404" rx="16" fill="url(#grid)"/>
-<g filter="url(#blur)" opacity=".66"><ellipse cx="170" cy="195" rx="190" ry="142" fill="#ff403c"/><ellipse cx="360" cy="204" rx="190" ry="130" fill="#ffcc22"/><ellipse cx="545" cy="214" rx="170" ry="154" fill="#22d678"/><ellipse cx="728" cy="201" rx="180" ry="135" fill="#00c8d9"/><ellipse cx="873" cy="206" rx="125" ry="115" fill="#ff493d"/></g>
-<g fill="#fff" fill-opacity=".48" stroke="#35506a" stroke-width="5"><path d="M40 70H310V154H450V65H700V145H952V355H740V300H520V378H260V312H40z"/><path d="M310 70V154M450 65V205M700 65V145M260 154V312M520 205V378M740 145V300M40 235H260M310 154H450M450 205H740M740 300H952" fill="none"/></g>
-<g fill="#254765" stroke="#fff" stroke-width="4"><circle cx="175" cy="205" r="11"/><circle cx="475" cy="204" r="11"/><circle cx="770" cy="206" r="11"/></g>
-<g font-family="Inter,ui-sans-serif,system-ui,sans-serif"><g fill="#10243b" font-size="14" font-weight="700"><text x="175" y="246" text-anchor="middle">MESH NODE 01</text><text x="475" y="245" text-anchor="middle">MESH NODE 02</text><text x="770" y="247" text-anchor="middle">MESH NODE 03</text></g><rect x="42" y="36" width="254" height="38" rx="19" fill="#fff" fill-opacity=".9"/><text x="62" y="60" fill="#365674" font-size="13" font-weight="700">ILLUSTRATIVE COVERAGE ONLY</text><text x="500" y="405" text-anchor="middle" fill="#354d64" font-size="12" font-weight="600">Signal colors are schematic; use calibrated survey data for deployment planning.</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 440" role="img" aria-labelledby="t d">
+<title id="t">Illustrative Wi-Fi coverage</title><desc id="d">Schematic floor plan with three mesh nodes and overlapping 6 GHz coverage zones. Colors are illustrative, not measured RF data.</desc>
+<style>
+text{fill:#15181c;font-family:ui-sans-serif,system-ui,sans-serif}
+.m{fill:#596069;font-family:ui-monospace,"SF Mono",monospace}
+.b{font-weight:700}
+.cov{fill:#1f44ff}
+.wall{fill:none;stroke:#596069;stroke-width:2}
+.floor{fill:none;stroke:#15181c;stroke-width:2.4}
+.node{fill:#1f44ff;stroke:#f8f9f5;stroke-width:4}
+</style>
+<rect x="0" y="0" width="1000" height="440" rx="10" fill="#eef0ea"/>
+<defs><filter id="covblur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>
+<g filter="url(#covblur)">
+  <ellipse class="cov" cx="235" cy="205" rx="175" ry="132" opacity="0.18"/>
+  <ellipse class="cov" cx="500" cy="210" rx="175" ry="140" opacity="0.18"/>
+  <ellipse class="cov" cx="765" cy="205" rx="175" ry="132" opacity="0.18"/>
+  <ellipse class="cov" cx="235" cy="205" rx="92"  ry="72"  opacity="0.30"/>
+  <ellipse class="cov" cx="500" cy="210" rx="92"  ry="74"  opacity="0.30"/>
+  <ellipse class="cov" cx="765" cy="205" rx="92"  ry="72"  opacity="0.30"/>
+</g>
+<path class="floor" d="M40 70H310V154H450V65H700V145H952V355H740V300H520V378H260V312H40Z"/>
+<path class="wall" d="M310 70V154M450 65V205M700 65V145M260 154V312M520 205V378M740 145V300M40 235H260M450 205H740M740 300H952"/>
+<circle class="node" cx="235" cy="205" r="10"/>
+<circle class="node" cx="500" cy="210" r="10"/>
+<circle class="node" cx="765" cy="205" r="10"/>
+<text class="b" x="235" y="246" text-anchor="middle" font-size="14">Mesh node 01</text>
+<text class="b" x="500" y="251" text-anchor="middle" font-size="14">Mesh node 02</text>
+<text class="b" x="765" y="246" text-anchor="middle" font-size="14">Mesh node 03</text>
+<text class="m" x="40"  y="52" font-size="12" letter-spacing="1.5">ILLUSTRATIVE COVERAGE ONLY</text>
+<text class="m" x="500" y="414" text-anchor="middle" font-size="11">Coverage is schematic · use a calibrated survey for deployment planning</text>
+</svg>
