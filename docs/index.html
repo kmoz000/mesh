@@ -106,17 +106,16 @@ header.bar{position:fixed;top:0;left:0;right:0;z-index:40;
 .bar .spacer{flex:1}
 .nav{display:flex;align-items:center;gap:4px}
 .nav a{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);
-  padding:8px 13px;letter-spacing:.02em;border-radius:4px;
-  display:inline-grid;overflow:hidden;line-height:1.15;white-space:nowrap}
-.nav a > span{grid-area:1/1;transition:translate .5s cubic-bezier(.16,.84,.44,1),color .3s}
-.nav a > span + span{translate:0 140%}
-/* The roll is a hover affordance; on touch show only the primary label. */
-@media (hover:none){.nav a > span + span{display:none}}
-@media (hover:hover){.nav a:hover > span{translate:0 -140%;color:var(--ink)}
-  .nav a:hover > span + span{translate:0 0;color:var(--ink)}}
-.nav a:focus-visible > span{translate:0 -140%}
-.nav a:focus-visible > span + span{translate:0 0}
+  padding:8px 13px;letter-spacing:.02em;border-radius:4px;white-space:nowrap;
+  transition:color .3s}
+/* Duplicate label (was a roll) is dropped; nav uses a clean underline draw. */
+.nav a > span + span{display:none}
+.nav a > span{background:linear-gradient(currentColor 0 0) left bottom/0% 1.5px no-repeat;
+  transition:background-size .4s cubic-bezier(.16,.84,.44,1)}
+@media (hover:hover){.nav a:hover{color:var(--ink)}.nav a:hover > span{background-size:100% 1.5px}}
+.nav a:focus-visible{color:var(--ink)}.nav a:focus-visible > span{background-size:100% 1.5px}
 .nav a.cta{color:var(--panel);background:var(--ink)}
+.nav a.cta > span{background:none}
 .nav a.cta span{color:var(--panel)}
 .theme-btn,.menu-btn{background:none;border:1px solid var(--line);color:var(--ink);
   width:34px;height:34px;border-radius:4px;cursor:pointer;display:grid;place-items:center;
@@ -220,7 +219,7 @@ a.card{transition:transform .35s cubic-bezier(.16,.84,.44,1),border-color .35s}
 .evlist li{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start;
   font-size:var(--t-s);color:var(--ink)}
 .evlist li .tick{font-family:var(--f-mono);color:var(--lock);font-weight:700}
-.terminal{background:var(--ink);border-radius:6px;overflow:hidden;box-shadow:var(--shadow);
+.terminal{background:#13181f;border-radius:6px;overflow:hidden;box-shadow:var(--shadow);
   font-family:var(--f-mono);font-size:clamp(.66rem,.4rem + .7vw,.8rem);line-height:1.7}
 .terminal .top{display:flex;align-items:center;gap:7px;padding:11px 14px;
   border-bottom:1px solid rgba(255,255,255,.1)}
@@ -231,6 +230,23 @@ a.card{transition:transform .35s cubic-bezier(.16,.84,.44,1),border-color .35s}
 .terminal .body .ok{color:#37d79a}
 .terminal .body .dim{color:#8b93a0}
 .terminal .body b{color:#fff;font-weight:700}
+
+/* ---- measurement readout (abstract proof) ---- */
+.measure{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;
+  box-shadow:var(--shadow);font-family:var(--f-mono)}
+.measure .mh{display:flex;justify-content:space-between;gap:12px;padding:13px 18px;
+  border-bottom:1px solid var(--line);font-size:var(--t-xs);letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted)}
+.measure .mrow{padding:16px 18px;border-bottom:1px solid var(--line-2)}
+.measure .mrow:last-child{border-bottom:none}
+.measure .mtop{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:11px}
+.measure .mrow.text .mtop{margin-bottom:0}
+.measure .mlbl{font-size:var(--t-s);color:var(--ink)}
+.measure .mval{font-size:var(--t-m);font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--ink)}
+.measure .mval.zero{color:var(--muted)}
+.measure .mval.full{color:var(--lock)}
+.measure .mbar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
+.measure .mbar i{display:block;height:100%;background:var(--signal);width:0}
 
 /* ---- plates (diagrams) ---- */
 .plate{margin:0 0 20px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
@@ -287,7 +303,7 @@ main.doc{counter-reset:h2}
   font-size:.86em;border:1px solid var(--line);font-family:var(--f-mono)}
 .doc hr{border:none;border-top:1px solid var(--line);margin:2.6em 0}
 .codewrap{position:relative;margin:1.3em 0}
-.doc pre{background:var(--ink);color:#c7cdd4;border-radius:6px;padding:16px 18px;
+.doc pre{background:#13181f;color:#c7cdd4;border-radius:6px;padding:16px 18px;
   overflow:auto;margin:0;font-size:.82rem;line-height:1.6;font-family:var(--f-mono)}
 .doc pre code{background:none;padding:0;border:none;font-family:var(--f-mono)}
 .copy{position:absolute;top:9px;right:9px;opacity:0;transition:opacity .15s;
@@ -303,6 +319,24 @@ pre.mermaid{background:var(--panel);border:1px solid var(--line);border-radius:6
 .doc figcaption{padding:11px 16px;border-top:1px solid var(--line);color:var(--muted);
   font-family:var(--f-mono);font-size:var(--t-xs)}
 .loading{color:var(--muted);font-family:var(--f-mono);font-size:var(--t-s)}
+
+/* ---- product (T2) ---- */
+.product{border-top:1px solid var(--line);background:var(--panel)}
+.product-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(30px,5vw,70px);align-items:center}
+.product-art{border:1px solid var(--line);border-radius:6px;background:var(--ground);
+  padding:clamp(20px,4vw,40px);box-shadow:var(--shadow)}
+.product-art svg{width:100%;height:auto;color:var(--ink)}
+.product-art .sig{fill:var(--signal)}
+.product-art .stroke{stroke:var(--ink)}
+.product-art .lead{stroke:var(--line);stroke-dasharray:2 4}
+.product-art text{font-family:var(--f-mono);fill:var(--muted)}
+.product-spec h3{font-size:var(--t-l);letter-spacing:-.035em;margin-bottom:14px}
+.product-spec p{color:var(--muted);max-width:46ch;margin:0 0 24px}
+.spec{margin:0 0 26px;border-top:1px solid var(--line)}
+.spec > div{display:grid;grid-template-columns:40% 1fr;gap:16px;padding:13px 0;border-bottom:1px solid var(--line);font-size:var(--t-s)}
+.spec dt{font-family:var(--f-mono);font-size:var(--t-xs);letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin:0}
+.spec dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
+@media (max-width:900px){.product-grid{grid-template-columns:1fr;gap:30px}}
 
 /* ---- footer ---- */
 footer{border-top:1px solid var(--line);background:var(--panel)}
@@ -457,27 +491,23 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="proof-grid">
     <div class="proof-copy reveal">
       <span class="sec-no">/ 03</span>
-      <h2 id="proof-t">The traffic rides the radio, not the wire</h2>
-      <p>Both units also share a wired uplink, so a ping alone proves nothing. We put an address
-        pair that exists <span class="em">only</span> on the 6 GHz link, then watched both interfaces
-        at once during the same burst.</p>
+      <h2 id="proof-t">Measured on the air, isolated from the wire</h2>
+      <p>Because the nodes also share a wired uplink, a successful link is not proof on its own.
+        Traffic was confined to a path that exists <span class="em">only</span> on the wireless
+        backhaul, then observed on the wired and wireless sides at the same moment.</p>
       <ul class="evlist">
-        <li><span class="tick">✓</span><span>The wire (<code>eth0</code>) captured <span class="em">zero</span> of the test packets.</span></li>
-        <li><span class="tick">✓</span><span>The radio (<code>wmbhsta0</code>) captured <span class="em">all</span> of them, 0% loss.</span></li>
-        <li><span class="tick">✓</span><span>Link mode read back as EHT / Wi-Fi 7, not 802.11ax.</span></li>
+        <li><span class="tick">✓</span><span>The wired path carried <span class="em">none</span> of the measured traffic.</span></li>
+        <li><span class="tick">✓</span><span>The backhaul carried <span class="em">all</span> of it, with no loss.</span></li>
+        <li><span class="tick">✓</span><span>The link negotiated Wi-Fi 7, confirmed independently of the dashboard view.</span></li>
       </ul>
       <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
     </div>
-    <div class="terminal reveal" role="img" aria-label="tcpdump showing ICMP echo and reply crossing the 6 GHz backhaul interface while the wired interface sees nothing">
-      <div class="top"><i></i><i></i><i></i><span class="ttl">root@T2-A : tcpdump -ni wmbh0 icmp</span></div>
-      <div class="body"><span class="dim"># only the 6 GHz AP vdev, the wire is silent</span>
-IP <b>10.98.98.2</b> &gt; 10.98.98.1: <span class="c">ICMP echo request</span>, seq 0, len 1408
-IP 10.98.98.1 &gt; <b>10.98.98.2</b>: <span class="c">ICMP echo reply</span>, seq 0, len 1408
-IP <b>10.98.98.2</b> &gt; 10.98.98.1: <span class="c">ICMP echo request</span>, seq 1, len 1408
-IP 10.98.98.1 &gt; <b>10.98.98.2</b>: <span class="c">ICMP echo reply</span>, seq 1, len 1408
-<span class="dim">...</span>
-<span class="ok">12 packets captured · 0 dropped</span>
-<span class="dim"># eth0 capture, same window:</span> <span class="ok">0 packets</span></div>
+    <div class="measure reveal" role="img" aria-label="Measurement readout: the wired path carried 0 percent of traffic, the 6 GHz backhaul carried 100 percent with 0 percent loss, negotiated as Wi-Fi 7">
+      <div class="mh"><span>Verification</span><span>Simultaneous capture</span></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Carried by the wired path</span><span class="mval zero num">0%</span></div><div class="mbar"><i style="width:0"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Carried by the 6 GHz backhaul</span><span class="mval full num">100%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Loss over the backhaul</span><span class="mval full num">0.0%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Negotiated link</span><span class="mval">Wi-Fi&nbsp;7 · 802.11be</span></div></div>
     </div>
   </div>
   </div>
@@ -512,6 +542,74 @@ IP 10.98.98.1 &gt; <b>10.98.98.2</b>: <span class="c">ICMP echo reply</span>, se
   </div>
 </div>
 
+<!-- 06 Product -->
+<section class="wrap product" id="device" aria-labelledby="dev-t">
+  <div class="sec-head">
+    <span class="sec-no">/ 06</span>
+    <h2 id="dev-t">The hardware</h2>
+    <p class="lede">A tri-band QSDK access point. wmeshd runs on it as a single Go binary.</p>
+  </div>
+  <div class="product-grid">
+    <div class="product-art reveal">
+      <svg viewBox="0 0 640 440" role="img" aria-label="Technical illustration of the T2 tri-band access point with a 6 GHz Wi-Fi 7 backhaul">
+        <!-- signal fan (the 6 GHz backhaul) -->
+        <g fill="none" stroke="var(--signal)" stroke-width="2" stroke-linecap="round" opacity="0.9">
+          <path d="M292 150 A 40 40 0 0 1 348 150"/>
+          <path d="M276 150 A 62 62 0 0 1 364 150"/>
+          <path d="M260 150 A 84 84 0 0 1 380 150"/>
+        </g>
+        <circle cx="320" cy="150" r="5" class="sig" fill="var(--signal)"/>
+        <!-- device body -->
+        <rect x="220" y="165" width="200" height="205" rx="16" fill="none" class="stroke" stroke="var(--ink)" stroke-width="2"/>
+        <!-- status LED -->
+        <circle cx="320" cy="212" r="6" class="sig" fill="var(--signal)"/>
+        <circle cx="320" cy="212" r="12" fill="none" class="stroke" stroke="var(--ink)" stroke-width="1" opacity="0.5"/>
+        <!-- wordmark -->
+        <text x="320" y="268" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ink)" letter-spacing="-1">T2</text>
+        <!-- vents -->
+        <g class="stroke" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" opacity="0.4">
+          <line x1="268" y1="300" x2="372" y2="300"/>
+          <line x1="268" y1="312" x2="372" y2="312"/>
+          <line x1="268" y1="324" x2="372" y2="324"/>
+        </g>
+        <!-- ports -->
+        <g fill="none" class="stroke" stroke="var(--ink)" stroke-width="1.5">
+          <rect x="262" y="350" width="22" height="14" rx="2"/>
+          <rect x="294" y="350" width="22" height="14" rx="2"/>
+          <rect x="326" y="350" width="22" height="14" rx="2"/>
+          <rect x="358" y="350" width="22" height="14" rx="2"/>
+        </g>
+        <!-- callouts -->
+        <g class="lead" stroke="var(--line)" stroke-width="1">
+          <line x1="382" y1="105" x2="452" y2="105"/>
+          <line x1="420" y1="268" x2="452" y2="268"/>
+          <line x1="258" y1="358" x2="188" y2="358"/>
+        </g>
+        <circle cx="452" cy="105" r="2.5" class="sig" fill="var(--signal)"/>
+        <circle cx="452" cy="268" r="2.5" fill="var(--ink)"/>
+        <circle cx="188" cy="358" r="2.5" fill="var(--ink)"/>
+        <text x="462" y="102" font-size="13">6 GHz · Wi-Fi 7</text>
+        <text x="462" y="118" font-size="12" opacity="0.7">160 MHz backhaul</text>
+        <text x="462" y="272" font-size="13">tri-band · MLO</text>
+        <text x="180" y="355" text-anchor="end" font-size="13">aarch64 · QSDK</text>
+        <text x="180" y="371" text-anchor="end" font-size="12" opacity="0.7">OpenWrt</text>
+      </svg>
+    </div>
+    <div class="product-spec reveal">
+      <h3>T2 access point</h3>
+      <p>The reference unit for this work. Everything shown here was measured on it, unmodified,
+        with the mesh control plane added as one binary beside the stock radio stack.</p>
+      <dl class="spec">
+        <div><dt>Platform</dt><dd>QSDK · OpenWrt · aarch64</dd></div>
+        <div><dt>Radios</dt><dd>2.4 / 5 / 6 GHz · MLO</dd></div>
+        <div><dt>Backhaul</dt><dd>6 GHz · 160 MHz · Wi-Fi 7</dd></div>
+        <div><dt>Control plane</dt><dd>wmeshd · pure Go · MIT</dd></div>
+      </dl>
+      <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Read the technical paper</a>
+    </div>
+  </div>
+</section>
+
 <footer>
   <div class="foot-in">
     <p class="foot-mark">wmesh<em>d</em></p>
@@ -519,6 +617,7 @@ IP 10.98.98.1 &gt; <b>10.98.98.2</b>: <span class="c">ICMP echo reply</span>, se
       <a href="https://github.com/kmoz000/mesh">Source ↗</a>
       <a href="papers/WantasticMesh-T2-Technical-Paper.pdf">Technical paper ↓</a>
       <a href="#backhaul">Measurements</a>
+      <a href="#device">Hardware</a>
       <a href="#content">Documentation</a>
       <span class="spacer"></span>
       <span>MIT · pure Go · measured on T2</span>
@@ -568,23 +667,43 @@ IP 10.98.98.1 &gt; <b>10.98.98.2</b>: <span class="c">ICMP echo reply</span>, se
   const glow = el('circle',{cx:mhz(6595),cy:floorY,r:5,fill:'var(--signal)'}); svg.appendChild(glow);
 
   const rng = (s => () => (s = Math.sin(s)*43758.5453, s - Math.floor(s)))(12.9898);
-  const base = Array.from({length:N+1}, () => rng());
+  // Pre-smoothed noise floor: a moving average of the random seed so the baseline
+  // reads as a gentle instrument trace rather than a jagged sawtooth.
+  const base = (() => {
+    const raw = Array.from({length:N+1}, () => rng());
+    const s = raw.slice();
+    for (let pass = 0; pass < 3; pass++){
+      const prev = s.slice();
+      for (let i = 1; i < N; i++) s[i] = (prev[i-1] + prev[i]*2 + prev[i+1]) / 4;
+    }
+    return s;
+  })();
+  // Catmull-Rom spline through the points -> cubic beziers, for a smooth line.
+  function smoothPath(p){
+    if (p.length < 2) return '';
+    let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+    for (let i = 0; i < p.length - 1; i++){
+      const p0 = p[i-1] || p[i], p1 = p[i], p2 = p[i+1], p3 = p[i+2] || p[i+1];
+      const c1x = p1[0] + (p2[0]-p0[0])/6, c1y = p1[1] + (p2[1]-p0[1])/6;
+      const c2x = p2[0] - (p3[0]-p1[0])/6, c2y = p2[1] - (p3[1]-p1[1])/6;
+      d += `C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+    }
+    return d;
+  }
   function buildTrace(t, lock){
-    let d = '', fx = mhz(6595), pts = [];
+    const fx = mhz(6595), pts = [];
     for (let i = 0; i <= N; i++){
       const x = (i/N)*W;
-      const fAtX = span0 + (i/N)*(span1-span0);
-      // noise floor: small jitter that breathes with t
-      let y = floorY - (base[i]*10 + Math.sin(t*0.0009 + i*0.5)*4);
-      // carrier peak at 6595, height grows with lock
+      // gentle noise floor that breathes slowly (low amplitude, low frequency)
+      let y = floorY - (base[i]*6 + Math.sin(t*0.0006 + i*0.18)*3);
       const d2 = Math.abs(x - fx);
       const peak = Math.exp(-(d2*d2)/(2*40*40)) * (H*0.56) * lock;
       y -= peak;
       pts.push([x,y]);
-      d += (i===0?'M':'L') + x.toFixed(1) + ' ' + y.toFixed(1);
     }
+    const d = smoothPath(pts);
     trace.setAttribute('d', d);
-    fillTrace.setAttribute('d', d + `L ${W} ${floorY} L 0 ${floorY} Z`);
+    fillTrace.setAttribute('d', d + ` L ${W} ${floorY} L 0 ${floorY} Z`);
     glow.setAttribute('cy', (floorY - (H*0.56)*lock).toFixed(1));
   }
 
