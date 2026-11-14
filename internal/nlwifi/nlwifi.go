@@ -1,47 +1,50 @@
 //go:build linux
 
-// Package nlwifi reads measured Wi-Fi telemetry through the device's own
-// libnl-genl / nl80211 (cgo): associated-station metrics (RSSI, PHY bitrate,
-// inactivity) and per-channel survey (airtime busy/active). It is strictly
-// read-only and issues no QCA vendor nl80211 command. These measurements are the
-// input that lets the controller build a topology from real link quality instead
-// of inferring it from passive 1905 observation.
+// Package nlwifi adapts the generic, dependency-free nl80211 client to the
+// small telemetry API used by the mesh control plane.
 package nlwifi
-
-/*
-#include <stdlib.h>
-#include "nlwifi.h"
-*/
-import "C"
 
 import (
 	"errors"
 	"os"
 	"strconv"
 	"strings"
-	"unsafe"
+
+	"wantasticmesh/internal/nl80211"
 )
 
-// Station is one associated station's measured metrics. HaveSignal/HaveRx/HaveTx
-// report whether the driver supplied that field (zero is otherwise ambiguous).
 type Station struct {
-	MAC              [6]byte
-	SignalDBm        int8
-	RxBitrate100kbps uint32 // RX PHY rate in units of 100 kbps (0 = unknown)
-	TxBitrate100kbps uint32 // TX PHY rate in units of 100 kbps (0 = unknown)
-	InactiveMs       uint32
-	HaveSignal       bool
-	HaveRx           bool
-	HaveTx           bool
+	MAC               [6]byte
+	SignalDBm         int8
+	RxBitrate100kbps  uint32
+	TxBitrate100kbps  uint32
+	InactiveMs        uint32
+	RxBytes           uint64
+	TxBytes           uint64
+	RxPackets         uint32
+	TxPackets         uint32
+	TxRetries         uint32
+	TxFailed          uint32
+	RxDurationUS      uint64
+	TxDurationUS      uint64
+	AirtimeWeight     uint16
+	HaveSignal        bool
+	HaveRx            bool
+	HaveTx            bool
+	HaveRxBytes       bool
+	HaveTxBytes       bool
+	HaveRxPackets     bool
+	HaveTxPackets     bool
+	HaveTxRetries     bool
+	HaveTxFailed      bool
+	HaveRxDuration    bool
+	HaveTxDuration    bool
+	HaveAirtimeWeight bool
 }
 
-// RxMbps returns the RX PHY rate in Mbit/s.
 func (s Station) RxMbps() float64 { return float64(s.RxBitrate100kbps) / 10 }
-
-// TxMbps returns the TX PHY rate in Mbit/s.
 func (s Station) TxMbps() float64 { return float64(s.TxBitrate100kbps) / 10 }
 
-// Survey is the in-use channel's airtime survey. Utilization is busy/active.
 type Survey struct {
 	FreqMHz  uint32
 	NoiseDBm int8
@@ -49,99 +52,85 @@ type Survey struct {
 	BusyMs   uint64
 }
 
-// Utilization returns channel busy fraction in [0,1], or 0 if unmeasured.
 func (s Survey) Utilization() float64 {
 	if s.ActiveMs == 0 {
 		return 0
 	}
 	u := float64(s.BusyMs) / float64(s.ActiveMs)
 	if u > 1 {
-		u = 1
+		return 1
 	}
 	return u
 }
 
-// ErrNL is returned when the nl80211 dump fails. The wrapped code is the C return.
-var ErrNL = errors.New("nlwifi: nl80211 dump failed")
+var ErrNL = errors.New("nlwifi: nl80211 operation failed")
 
-const maxStations = 128
-
-// Stations returns the stations associated on the interface at ifindex.
-func Stations(ifindex int) ([]Station, error) {
-	buf := make([]C.struct_wifi_sta, maxStations)
-	n := int(C.wifi_dump_stations(C.int(ifindex), &buf[0], C.int(len(buf))))
-	if n < 0 {
-		return nil, errCode(n)
+func convert(s nl80211.Station) Station {
+	// Enable this measured T2 firmware quirk explicitly. A generic positive
+	// signal may be a quality scale; do not silently relabel it as dBm.
+	signal := s.SignalDBm
+	if s.Have&nl80211.StationHasSignal != 0 && signal > 0 {
+		if os.Getenv("WMESH_QCA_RSSI_MAGNITUDE") == "1" {
+			signal = -signal
+		} else {
+			signal = 0
+			s.Have &^= nl80211.StationHasSignal
+		}
 	}
-	out := make([]Station, n)
-	for i := 0; i < n; i++ {
-		out[i] = staFromC(buf[i])
+	return Station{
+		MAC: s.MAC, SignalDBm: signal, RxBitrate100kbps: s.RXBitrate100Kbps,
+		TxBitrate100kbps: s.TXBitrate100Kbps, InactiveMs: s.InactiveMs,
+		HaveSignal: s.Have&nl80211.StationHasSignal != 0,
+		HaveRx:     s.Have&nl80211.StationHasRXBitrate != 0,
+		HaveTx:     s.Have&nl80211.StationHasTXBitrate != 0,
+		RxBytes:    s.RXBytes, TxBytes: s.TXBytes, RxPackets: s.RXPackets,
+		TxPackets: s.TXPackets, TxRetries: s.TXRetries, TxFailed: s.TXFailed,
+		RxDurationUS: s.RXDurationUS, TxDurationUS: s.TXDurationUS,
+		AirtimeWeight:     s.AirtimeWeight,
+		HaveRxBytes:       s.Have&nl80211.StationHasRXBytes != 0,
+		HaveTxBytes:       s.Have&nl80211.StationHasTXBytes != 0,
+		HaveRxPackets:     s.Have&nl80211.StationHasRXPackets != 0,
+		HaveTxPackets:     s.Have&nl80211.StationHasTXPackets != 0,
+		HaveTxRetries:     s.Have&nl80211.StationHasTXRetries != 0,
+		HaveTxFailed:      s.Have&nl80211.StationHasTXFailed != 0,
+		HaveRxDuration:    s.Have&nl80211.StationHasRXDuration != 0,
+		HaveTxDuration:    s.Have&nl80211.StationHasTXDuration != 0,
+		HaveAirtimeWeight: s.Have&nl80211.StationHasAirtimeWeight != 0,
+	}
+}
+
+func Stations(ifindex int) ([]Station, error) {
+	got, err := nl80211.Stations(ifindex)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Station, len(got))
+	for i := range got {
+		out[i] = convert(got[i])
 	}
 	return out, nil
 }
 
-// staFromC converts one C wifi_sta into a Station.
-func staFromC(c C.struct_wifi_sta) Station {
-	var s Station
-	for j := 0; j < 6; j++ {
-		s.MAC[j] = byte(c.mac[j])
-	}
-	s.SignalDBm = int8(c.signal_dbm)
-	s.RxBitrate100kbps = uint32(c.rx_bitrate)
-	s.TxBitrate100kbps = uint32(c.tx_bitrate)
-	s.InactiveMs = uint32(c.inactive_ms)
-	have := uint32(c.have)
-	s.HaveSignal = have&1 != 0
-	s.HaveRx = have&2 != 0
-	s.HaveTx = have&4 != 0
-	return s
-}
-
-// GetStation fetches one station's metrics by MAC on ifindex via a doit
-// GET_STATION (read-only). ok is false when the station is not associated. This
-// is the telemetry path that works on QCA AP vaps, where the GET_STATION dump
-// returns nothing but a by-MAC query succeeds; it reads the backhaul peer's RSSI
-// and PHY rate from either end of a link.
 func GetStation(ifindex int, mac [6]byte) (Station, bool, error) {
-	var c C.struct_wifi_sta
-	var m [6]C.uint8_t
-	for i := 0; i < 6; i++ {
-		m[i] = C.uint8_t(mac[i])
+	s, ok, err := nl80211.GetStation(ifindex, mac)
+	if err != nil || !ok {
+		return Station{}, ok, err
 	}
-	rc := int(C.wifi_get_station(C.int(ifindex), &m[0], &c))
-	if rc < 0 {
-		return Station{}, false, errCode(rc)
-	}
-	if rc == 0 {
-		return Station{}, false, nil
-	}
-	return staFromC(c), true, nil
+	return convert(s), true, nil
 }
 
-// SurveyInUse returns the in-use channel's airtime survey for ifindex. ok is
-// false when the driver reports no in-use channel.
-func SurveyInUse(ifindex int) (sv Survey, ok bool, err error) {
-	var c C.struct_wifi_survey
-	rc := int(C.wifi_survey_inuse(C.int(ifindex), &c))
-	if rc < 0 {
-		return Survey{}, false, errCode(rc)
+func SurveyInUse(ifindex int) (Survey, bool, error) {
+	s, ok, err := nl80211.SurveyInUse(ifindex)
+	if err != nil || !ok {
+		return Survey{}, ok, err
 	}
-	if rc == 0 {
-		return Survey{}, false, nil
-	}
-	sv.FreqMHz = uint32(c.freq_mhz)
-	sv.NoiseDBm = int8(c.noise_dbm)
-	sv.ActiveMs = uint64(c.active_ms)
-	sv.BusyMs = uint64(c.busy_ms)
-	return sv, true, nil
+	return Survey{FreqMHz: s.FrequencyMHz, NoiseDBm: s.NoiseDBm, ActiveMs: s.TimeMs, BusyMs: s.BusyMs}, true, nil
 }
 
-func errCode(n int) error {
-	return errors.New(ErrNL.Error() + " (code " + strconv.Itoa(n) + ")")
+func SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16) error {
+	return nl80211.SetStationAirtimeWeight(ifindex, mac, weight)
 }
 
-// IfIndex resolves an interface name to its kernel ifindex via sysfs (no net
-// package, TinyGo/cgo-neutral), matching the rest of the tree.
 func IfIndex(iface string) (int, error) {
 	if iface == "" {
 		return 0, errors.New("nlwifi: empty interface name")
@@ -152,6 +141,3 @@ func IfIndex(iface string) (int, error) {
 	}
 	return strconv.Atoi(strings.TrimSpace(string(b)))
 }
-
-// keep unsafe imported if future helpers need it (CString paths etc.)
-var _ = unsafe.Pointer(nil)

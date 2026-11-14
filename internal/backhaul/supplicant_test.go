@@ -90,6 +90,26 @@ func TestStatusParsing(t *testing.T) {
 	}
 }
 
+func TestStatusMatchesConfiguredBackhaul(t *testing.T) {
+	cfg := Config{SSID: "wmesh-bh", BSSID: "02:00:5e:10:00:01", ScanFreqMHz: 6595}
+	good := "bssid=02:00:5e:10:00:01\nfreq=6595\nssid=wmesh-bh\nwpa_state=COMPLETED\n"
+	if !statusMatches(cfg, good) {
+		t.Fatal("expected active configured backhaul to match")
+	}
+	for name, status := range map[string]string{
+		"ssid":    "bssid=02:00:5e:10:00:01\nfreq=6595\nssid=other\nwpa_state=COMPLETED\n",
+		"bssid":   "bssid=02:00:5e:10:00:02\nfreq=6595\nssid=wmesh-bh\nwpa_state=COMPLETED\n",
+		"channel": "bssid=02:00:5e:10:00:01\nfreq=5975\nssid=wmesh-bh\nwpa_state=COMPLETED\n",
+		"state":   "bssid=02:00:5e:10:00:01\nfreq=6595\nssid=wmesh-bh\nwpa_state=SCANNING\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			if statusMatches(cfg, status) {
+				t.Fatalf("unexpected match for %s status", name)
+			}
+		})
+	}
+}
+
 func TestParseMAC(t *testing.T) {
 	mac, ok := parseMAC("02:00:5e:10:00:01")
 	if !ok || mac != [6]byte{0x02, 0x00, 0x5e, 0x10, 0x00, 0x01} {

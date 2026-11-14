@@ -55,8 +55,16 @@ func TestWrongKeyCannotDecrypt(t *testing.T) {
 	}
 	var buf [MaxDatagram]byte
 	n := encodeReport(t, c, 1, buf[:])
+	if _, _, err := other.Decode(buf[:n], testSender); err != ErrSession {
+		t.Fatalf("wrong key, no session: got %v want ErrSession", err)
+	}
+	other.SetSession(testSession) // even with the right session key input
 	if _, _, err := other.Decode(buf[:n], testSender); err != ErrAuth {
 		t.Fatalf("wrong key: got %v want ErrAuth", err)
+	}
+	n, _ = c.Encode(buf[:], Header{Type: Announce, Network: testNet, Sender: testSender, Boot: testBoot, Sequence: 2, KeyID: 7}, testPub)
+	if _, _, err := other.Decode(buf[:n], testSender); err != ErrAuth {
+		t.Fatalf("wrong key on the static schedule: got %v want ErrAuth", err)
 	}
 }
 
@@ -100,7 +108,7 @@ func TestBootChangeRederivesKey(t *testing.T) {
 	var buf [MaxDatagram]byte
 
 	h := Header{Type: Announce, Network: testNet, Sender: testSender, Boot: testBoot, Sequence: 1, KeyID: 7}
-	n, _ := enc.Encode(buf[:], h, nil)
+	n, _ := enc.Encode(buf[:], h, testPub)
 	if _, _, err := dec.Decode(buf[:n], testSender); err != nil {
 		t.Fatalf("boot1 decode: %v", err)
 	}
@@ -109,7 +117,7 @@ func TestBootChangeRederivesKey(t *testing.T) {
 	boot2[0] = 0x77
 	h.Boot = boot2
 	h.Sequence = 1
-	n, _ = enc.Encode(buf[:], h, nil)
+	n, _ = enc.Encode(buf[:], h, testPub)
 	if _, _, err := dec.Decode(buf[:n], testSender); err != nil {
 		t.Fatalf("boot2 decode after rekey: %v", err)
 	}

@@ -12,6 +12,8 @@ var (
 	testChal    = ExchangeID{0xde, 0xad, 0xbe, 0xef, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 	testKey     = bytes.Repeat([]byte{0x5a}, KeySize)
 	testPeerMAC = [6]byte{0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee}
+	testSession = [KeySize]byte{0x11, 0x22, 0x33}
+	testPub     = bytes.Repeat([]byte{0x42}, PubKeySize)
 )
 
 func newTestCodec(t *testing.T) *Codec {
@@ -20,6 +22,7 @@ func newTestCodec(t *testing.T) *Codec {
 	if err != nil {
 		t.Fatalf("NewCodec: %v", err)
 	}
+	c.SetSession(testSession)
 	return c
 }
 
@@ -36,7 +39,7 @@ func TestAnnounceRoundTrip(t *testing.T) {
 	c := newTestCodec(t)
 	h := Header{Type: Announce, Flags: Urgent, Network: testNet, Sender: testSender, Boot: testBoot, KeyID: 7}
 	var buf [MaxDatagram]byte
-	n, err := c.Encode(buf[:], h, nil)
+	n, err := c.Encode(buf[:], h, testPub)
 	if err != nil {
 		t.Fatalf("Encode: %v", err)
 	}
@@ -44,7 +47,7 @@ func TestAnnounceRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode: %v", err)
 	}
-	if len(body) != 0 || got.Type != Announce || got.Flags != Urgent || got.Sender != testSender {
+	if !bytes.Equal(body, testPub) || got.Type != Announce || got.Flags != Urgent || got.Sender != testSender {
 		t.Fatalf("decoded header mismatch: %+v", got)
 	}
 }
@@ -90,7 +93,7 @@ func TestDecodeRejectsTamperedTag(t *testing.T) {
 	c := newTestCodec(t)
 	h := Header{Type: Announce, Network: testNet, Sender: testSender, Boot: testBoot, KeyID: 7}
 	var buf [MaxDatagram]byte
-	n, _ := c.Encode(buf[:], h, nil)
+	n, _ := c.Encode(buf[:], h, testPub)
 	buf[n-1] ^= 0xff // flip a tag byte
 	if _, _, err := c.Decode(buf[:n], testSender); err != ErrAuth {
 		t.Fatalf("tampered tag: got %v want ErrAuth", err)
@@ -116,7 +119,7 @@ func TestDecodeRejectsWrongSender(t *testing.T) {
 	c := newTestCodec(t)
 	h := Header{Type: Announce, Network: testNet, Sender: testSender, Boot: testBoot, KeyID: 7}
 	var buf [MaxDatagram]byte
-	n, _ := c.Encode(buf[:], h, nil)
+	n, _ := c.Encode(buf[:], h, testPub)
 	other := testSender
 	other[0] ^= 0x01
 	if _, _, err := c.Decode(buf[:n], other); err != ErrIdentity {
@@ -129,7 +132,7 @@ func TestDecodeRejectsWrongKeyID(t *testing.T) {
 	other, _ := NewCodec(testNet, 8, testKey) // same key material, different keyID
 	h := Header{Type: Announce, Network: testNet, Sender: testSender, Boot: testBoot, KeyID: 8}
 	var buf [MaxDatagram]byte
-	n, _ := other.Encode(buf[:], h, nil)
+	n, _ := other.Encode(buf[:], h, testPub)
 	if _, _, err := c.Decode(buf[:n], testSender); err != ErrIdentity {
 		t.Fatalf("wrong keyID: got %v want ErrIdentity", err)
 	}
@@ -198,8 +201,8 @@ func TestEncodeOverlappingDstBody(t *testing.T) {
 func TestEncodeRejectsShortDst(t *testing.T) {
 	c := newTestCodec(t)
 	h := Header{Type: Announce, Network: testNet, Sender: testSender, Boot: testBoot, KeyID: 7}
-	small := make([]byte, HeaderSize+TagSize-1)
-	if _, err := c.Encode(small, h, nil); err != ErrLength {
+	small := make([]byte, HeaderSize+AnnounceBodySize+TagSize-1)
+	if _, err := c.Encode(small, h, testPub); err != ErrLength {
 		t.Fatalf("short dst: got %v want ErrLength", err)
 	}
 }

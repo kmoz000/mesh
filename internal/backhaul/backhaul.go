@@ -14,13 +14,6 @@
 // GET_STATION (the QCA AP-vap dump is empty; the doit-by-MAC query works).
 package backhaul
 
-/*
-#cgo CFLAGS: -I${SRCDIR}/../nlwifi
-#include <stdlib.h>
-#include "vdev.h"
-*/
-import "C"
-
 import (
 	"errors"
 	"fmt"
@@ -28,9 +21,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unsafe"
 
 	"wantasticmesh/internal/hostapd"
+	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/nlwifi"
 )
 
@@ -137,6 +130,20 @@ func (l *Link) Associated() (bool, error) {
 	return statusComplete(st), nil
 }
 
+// Matches reports whether the live supplicant association belongs to the
+// configured backhaul. It is safe for observing an interface created by the
+// platform: it performs STATUS only and never alters or removes the vdev.
+func (l *Link) Matches() (bool, error) {
+	if l == nil || l.g == nil {
+		return false, errors.New("backhaul: link is detached")
+	}
+	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+	if err != nil {
+		return false, err
+	}
+	return statusMatches(l.cfg, st), nil
+}
+
 // PeerBSSID returns the currently-associated AP BSSID, from STATUS, or "".
 func (l *Link) PeerBSSID() string {
 	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
@@ -215,20 +222,14 @@ func (l *Link) Teardown() error {
 	return first
 }
 
-// --- cgo wrappers ---
+// --- standard nl80211 operations ---
 
 func createVdev(phy int, ifname string, fourAddr bool) error {
-	cif := C.CString(ifname)
-	defer C.free(unsafe.Pointer(cif))
-	fa := C.int(0)
-	if fourAddr {
-		fa = 1
+	if err := nl80211.NewStationInterface(phy, ifname, fourAddr); err != nil {
+		return fmt.Errorf("backhaul: create vdev %q on phy%d: %w", ifname, phy, err)
 	}
-	if rc := int(C.bh_new_sta_vdev(C.int(phy), cif, fa)); rc != 0 {
-		return fmt.Errorf("backhaul: create vdev %q on phy%d failed (nl ack %d)", ifname, phy, rc)
-	}
-	if rc := int(C.bh_if_up(cif)); rc != 0 {
-		return fmt.Errorf("backhaul: bring %q up failed (%d)", ifname, rc)
+	if err := nl80211.SetInterfaceUp(ifname); err != nil {
+		return fmt.Errorf("backhaul: bring %q up: %w", ifname, err)
 	}
 	return nil
 }
@@ -238,8 +239,8 @@ func delVdevByName(ifname string) error {
 	if err != nil {
 		return nil // already gone
 	}
-	if rc := int(C.bh_del_vdev(C.int(ifindex))); rc != 0 {
-		return fmt.Errorf("backhaul: delete vdev %q (ifindex %d) failed (nl ack %d)", ifname, ifindex, rc)
+	if err := nl80211.DeleteInterface(ifindex); err != nil {
+		return fmt.Errorf("backhaul: delete vdev %q (ifindex %d): %w", ifname, ifindex, err)
 	}
 	return nil
 }

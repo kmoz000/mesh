@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -37,8 +38,11 @@ const radioRefreshInterval = 30 * time.Second
 var meshGroup = [16]byte{0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x95, 0x35}
 
 const (
-	defaultPort   = 48213
-	tickInterval  = 2 * time.Second
+	defaultPort  = 48213
+	tickInterval = 2 * time.Second
+	// ctrlTick is the controller's scheduling grain: how finely it retries an
+	// unanswered Query and how soon after the stale TTL a dead node is flagged.
+	ctrlTick      = 500 * time.Millisecond
 	neighborTTL   = 90 * time.Second
 	approxLinkBit = 0x01 // LinkRecord.Flags: inferred from 1905 observation, not verified
 	approxConf    = 32   // low confidence for observation-only links
@@ -288,18 +292,48 @@ func parseHexInto(dst []byte, s, what string) error {
 // loadKey reads a 32-byte key from -key-file (hex or raw) or the WMESH_KEY env
 // (hex). It never returns a default; a missing key is an error.
 func loadKey(path string) ([]byte, error) {
-	var raw []byte
 	if path != "" {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("read key file: %w", err)
-		}
-		raw = data
-	} else if env := os.Getenv("WMESH_KEY"); env != "" {
-		raw = []byte(env)
-	} else {
-		return nil, errors.New("no key provided: set -key-file or WMESH_KEY")
+		return loadKeyFile(path)
 	}
+	if env := os.Getenv("WMESH_KEY"); env != "" {
+		return decodeKey([]byte(env))
+	}
+	return nil, errors.New("no key provided: set -key-file or WMESH_KEY")
+}
+
+func readPrivateFile(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() || st.Mode().Perm()&0077 != 0 {
+		return nil, fmt.Errorf("%s must be a regular owner-only file (mode 0600)", path)
+	}
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(b)) > limit {
+		return nil, errors.New("secret file exceeds size limit")
+	}
+	return b, nil
+}
+
+func loadKeyFile(path string) ([]byte, error) {
+	raw, err := readPrivateFile(path, 128)
+	if err != nil {
+		return nil, fmt.Errorf("read key file: %w", err)
+	}
+	defer clear(raw)
+	return decodeKey(raw)
+}
+
+func decodeKey(raw []byte) ([]byte, error) {
 	key := make([]byte, wmproto.KeySize)
 	trimmed := strings.TrimSpace(string(raw))
 	if len(trimmed) == wmproto.KeySize*2 {
@@ -492,6 +526,7 @@ type backhaulManager struct {
 
 	mu      sync.Mutex
 	link    *backhaul.Link
+	owned   bool // true only for a vdev this process created with Form
 	forming bool
 	lastTry time.Time
 }
@@ -500,7 +535,7 @@ type backhaulManager struct {
 // network key. When WMESH_BACKHAUL_SSID is unset the manager is inert
 // (wanted()==false) and reconcile does nothing. key is read here (before the
 // caller wipes it) to derive the SAE password once.
-func newBackhaulManagerFromEnv(key []byte) (*backhaulManager, error) {
+func newBackhaulManagerFromEnv() (*backhaulManager, error) {
 	m := &backhaulManager{interval: 15 * time.Second}
 	ssid := os.Getenv("WMESH_BACKHAUL_SSID")
 	if ssid == "" {
@@ -514,9 +549,17 @@ func newBackhaulManagerFromEnv(key []byte) (*backhaulManager, error) {
 	if err != nil {
 		return nil, fmt.Errorf("backhaul radio %q: %w", radioDev, err)
 	}
-	psk, err := wmproto.BackhaulPSK(key)
-	if err != nil {
-		return nil, fmt.Errorf("derive backhaul key: %w", err)
+	var psk string
+	if path := os.Getenv("WMESH_BACKHAUL_KEY_FILE"); path != "" {
+		wirelessKey, keyErr := loadKeyFile(path)
+		if keyErr != nil {
+			return nil, keyErr
+		}
+		psk, err = wmproto.BackhaulPSK(wirelessKey)
+		clear(wirelessKey)
+		if err != nil {
+			return nil, fmt.Errorf("derive backhaul key: %w", err)
+		}
 	}
 	staIf := os.Getenv("WMESH_BACKHAUL_STA_IF")
 	if staIf == "" {
@@ -571,19 +614,38 @@ func (m *backhaulManager) work() {
 	link := m.link
 	m.mu.Unlock()
 	if link != nil {
-		if ok, _ := link.Associated(); ok {
+		if ok, _ := link.Matches(); ok {
 			return // still healthy
 		}
-		link.Teardown()
+		m.mu.Lock()
+		owned := m.owned
+		m.mu.Unlock()
+		if owned {
+			_ = link.Teardown()
+		} else {
+			link.Detach() // an adopted platform vdev is never removed by this daemon
+		}
 		m.mu.Lock()
 		m.link = nil
+		m.owned = false
 		m.mu.Unlock()
 	}
-	// Clear any stale vdev left by a prior run/attempt before creating afresh.
+	// Adopt a matching platform-created station without reconfiguring it. This
+	// avoids deleting an active QSDK backhaul during daemon startup.
 	if _, e := nlwifi.IfIndex(m.cfg.IfName); e == nil {
-		if l, ae := backhaul.Attach(backhaul.Config{IfName: m.cfg.IfName, GlobalCtrl: m.cfg.GlobalCtrl}); ae == nil {
-			l.Teardown()
+		if l, ae := backhaul.Attach(m.cfg); ae == nil {
+			if matches, me := l.Matches(); me == nil && matches {
+				m.mu.Lock()
+				m.link = l
+				m.owned = false
+				m.mu.Unlock()
+				fmt.Printf("agent backhaul observed: %s <-> %s\n", m.cfg.IfName, l.PeerBSSID())
+				return
+			}
+			l.Detach()
 		}
+		fmt.Fprintf(os.Stderr, "agent backhaul: %s exists but is not associated with the configured AP; leaving it untouched\n", m.cfg.IfName)
+		return
 	}
 	formed, err := backhaul.Form(m.cfg, 20*time.Second)
 	if err != nil {
@@ -592,6 +654,7 @@ func (m *backhaulManager) work() {
 	}
 	m.mu.Lock()
 	m.link = formed
+	m.owned = true
 	m.mu.Unlock()
 	st, ok, _ := formed.PeerSignal()
 	if ok {
@@ -711,7 +774,7 @@ func runController(args []string) error {
 	agentsPath := fs.String("agents", "", "agent keystore file: lines of 'nodeid-hex keyid key-hex'")
 	port := fs.Int("port", defaultPort, "UDP port")
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
-	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 5m); the self-heal engine emits a rejoin for a stale node")
+	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -764,8 +827,15 @@ func runController(args []string) error {
 	var udpBuf [wmproto.MaxDatagram]byte
 	var ackBuf [wmproto.MaxDatagram]byte
 	var qBuf [wmproto.MaxDatagram]byte
+	var probes addrBook // announce sources of boots not yet proven by a Report
+	var agentIDs [controller.MaxAgents]wmproto.NodeID
+	var stateAt time.Time   // last time the state file was written
+	var stateChanges uint64 // ctrl.Changes() at that write
+	var logChanges uint64   // ctrl.Changes() when membership was last logged
+	wasStale := map[wmproto.NodeID]bool{}
+	nodeBuf := make([]controller.Node, controller.MaxAgents)
 
-	loop := transport.NewLoop(tickInterval)
+	loop := transport.NewLoop(ctrlTick)
 	loop.Add(pktFd, func() {
 		for {
 			n, trunc, e := recvPacket(pktFd, frame[:])
@@ -790,9 +860,20 @@ func runController(args []string) error {
 				continue
 			}
 			now := time.Now()
-			sender, ok, ack, herr := ctrl.HandleInbound(udpBuf[:n], ackBuf[:], now)
-			if ok {
+			sender, verdict, ack, herr := ctrl.HandleInbound(udpBuf[:n], ackBuf[:], now)
+			// Only a message proven current may move an agent's address. An
+			// unproven boot gets its own slot: it is worth a Query, but a
+			// recording must not be able to redirect the verified address.
+			switch verdict {
+			case wmproto.VerdictFresh:
 				book.note(sender, from)
+			case wmproto.VerdictProbe:
+				probes.note(sender, from)
+				// Challenge the new boot now rather than at the next tick: a
+				// restarted agent is back in the view one round trip later.
+				if qn, probe, qerr := ctrl.BuildQuery(sender, qBuf[:], now); qerr == nil && probe {
+					_ = udp.SendTo(from, qBuf[:qn])
+				}
 			}
 			if herr != nil {
 				continue
@@ -804,21 +885,44 @@ func runController(args []string) error {
 	})
 	tick := func(now time.Time) {
 		ctrl.Maintain(now)
-		for i := range book.used {
-			if !book.used[i] {
-				continue
+		// Log each node joining, going stale or coming back, once.
+		if ctrl.Changes() != logChanges {
+			logChanges = ctrl.Changes()
+			for _, nd := range nodeBuf[:ctrl.Nodes(nodeBuf)] {
+				was, known := wasStale[nd.ID]
+				switch {
+				case !known && !nd.Stale:
+					fmt.Printf("controller: node %x joined\n", nd.ID)
+				case nd.Stale && !was:
+					fmt.Printf("controller: node %x stale after %ds of silence\n", nd.ID, int(now.Sub(nd.LastSeen).Seconds()))
+				case known && was && !nd.Stale:
+					fmt.Printf("controller: node %x back\n", nd.ID)
+				}
+				wasStale[nd.ID] = nd.Stale
 			}
-			id := book.ids[i]
+		}
+		nIDs := ctrl.Agents(agentIDs[:])
+		for i := 0; i < nIDs; i++ {
+			id := agentIDs[i]
 			if !ctrl.NeedsQuery(id, now) {
 				continue
 			}
-			n, qerr := ctrl.BuildQuery(id, qBuf[:], now)
+			n, probe, qerr := ctrl.BuildQuery(id, qBuf[:], now)
 			if qerr != nil {
 				continue
 			}
-			_ = udp.SendTo(book.addrs[i], qBuf[:n])
+			src := &book
+			if probe {
+				src = &probes
+			}
+			if addr, ok := src.lookup(id); ok {
+				_ = udp.SendTo(addr, qBuf[:n])
+			}
 		}
-		if *statePath != "" {
+		// Publish the view every tickInterval, and at once when a node joined,
+		// restarted, went stale or came back.
+		if *statePath != "" && (ctrl.Changes() != stateChanges || now.Sub(stateAt) >= tickInterval) {
+			stateAt, stateChanges = now, ctrl.Changes()
 			writeState(ctrl, *statePath, now)
 		}
 	}
@@ -837,10 +941,12 @@ func resolveID(idHex string) (wmproto.NodeID, error) {
 }
 
 func loadAgents(ctrl *controller.Controller, path string) error {
-	data, err := os.ReadFile(path)
+	data, err := readPrivateFile(path, 128*1024)
 	if err != nil {
 		return fmt.Errorf("read agents file: %w", err)
 	}
+	defer clear(data)
+	seenKeys := make(map[string]bool)
 	for ln, line := range strings.Split(string(data), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -862,6 +968,10 @@ func loadAgents(ctrl *controller.Controller, path string) error {
 		if err := parseHexInto(key, fields[2], "agent key"); err != nil {
 			return err
 		}
+		if seenKeys[string(key)] {
+			return fmt.Errorf("agents file line %d: control key is reused", ln+1)
+		}
+		seenKeys[string(key)] = true
 		if err := ctrl.AddAgent(id, uint16(keyID), key); err != nil {
 			return fmt.Errorf("agents file line %d: %w", ln+1, err)
 		}
@@ -1017,7 +1127,7 @@ func runAgent(args []string) error {
 	}
 	// Build the backhaul manager from the network key before the key is wiped
 	// below; it derives the SAE password once and keeps no key material after.
-	bhMgr, err := newBackhaulManagerFromEnv(key)
+	bhMgr, err := newBackhaulManagerFromEnv()
 	if err != nil {
 		return err
 	}
@@ -1130,16 +1240,7 @@ func runAgent(args []string) error {
 		bhMgr.reconcile(time.Now()) // best-effort first attempt at startup
 	}
 	lastProbe := time.Now()
-	tick := func(now time.Time) {
-		bhMgr.reconcile(now)
-		if prober != nil && now.Sub(lastProbe) >= radioRefreshInterval {
-			lastProbe = now
-			if caps, e := prober.Probe(); e == nil {
-				applyBackhaul(&caps)
-				bhMgr.markRadio(&caps)
-				radioSrc.Set(caps)
-			}
-		}
+	announce := func(now time.Time) {
 		n, aerr := ag.Announce(annBuf[:], now)
 		if aerr != nil {
 			return
@@ -1153,6 +1254,19 @@ func runAgent(args []string) error {
 			_ = udp.SendTo(ctrlAddr, annBuf[:n])
 		}
 	}
+	tick := func(now time.Time) {
+		bhMgr.reconcile(now)
+		if prober != nil && now.Sub(lastProbe) >= radioRefreshInterval {
+			lastProbe = now
+			if caps, e := prober.Probe(); e == nil {
+				applyBackhaul(&caps)
+				bhMgr.markRadio(&caps)
+				radioSrc.Set(caps)
+			}
+		}
+		announce(now)
+	}
+	announce(time.Now()) // do not wait a tick to be discovered after a restart
 	return loop.Run(time.Now, parseDeadline(*seconds), tick)
 }
 

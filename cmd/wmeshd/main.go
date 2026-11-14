@@ -53,13 +53,13 @@ func main() {
 			os.Exit(1)
 		}
 	case "version", "--version":
-		fmt.Println("wmeshd 0.1.0-dev (IEEE 1905 observer; WantasticMesh v0 wire codec; daemon exchange not wired)")
+		fmt.Println("wmeshd dev (authenticated controller/agent; pure-Go Linux radio and backhaul APIs)")
 	case "selftest":
 		if err := selftest(); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd selftest:", err)
 			os.Exit(1)
 		}
-		fmt.Println("selftest ok: wmproto v0 encode/decode and report round-trip verified")
+		fmt.Println("selftest ok: wmproto v1 encode/decode and report round-trip verified")
 	case "check":
 		if err := checkFrame(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd check:", err)
@@ -122,10 +122,10 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  radio <show|txpower|channel> show radios, or guardedly set tx power / switch channel (txpower & channel need root)")
 	fmt.Fprintln(os.Stderr, "  backhaul <form|status|down>  form/inspect/remove wmeshd's own WPA3-SAE wireless backhaul STA (form/down need root)")
 	fmt.Fprintln(os.Stderr, "  check <ethernet-frame-hex>   validate one IEEE 1905 frame")
-	fmt.Fprintln(os.Stderr, "  selftest                     verify the WantasticMesh v0 codec in-process")
+	fmt.Fprintln(os.Stderr, "  selftest                     verify the WantasticMesh v1 codec in-process")
 }
 
-// selftest exercises the WantasticMesh v0 codec end to end without any I/O so
+// selftest exercises the WantasticMesh v1 codec end to end without any I/O so
 // it can confirm the crypto and codec paths work on the target at runtime. It
 // uses a fixed non-secret key; it authenticates nothing on the wire.
 func selftest() error {
@@ -141,6 +141,9 @@ func selftest() error {
 	if err != nil {
 		return err
 	}
+	// Reports are sealed under a session key; a fixed one stands in for the
+	// X25519 agreement the agent and controller perform on the wire.
+	codec.SetSession(key)
 
 	rb := &wmproto.ReportBody{NumRadios: 1, NumLinks: 1}
 	rb.Radios[0] = wmproto.RadioRecord{Index: 0, Band: 3, Channel: 37, Width: 160, TxPower: 23, Utilization: 42, MLDLink: 0}

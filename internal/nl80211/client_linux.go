@@ -1,0 +1,309 @@
+//go:build linux
+
+package nl80211
+
+import (
+	"encoding/binary"
+	"errors"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const (
+	afNetlink      = 16
+	netlinkGeneric = 16
+	maxStations    = 512
+)
+
+// Client owns one resolved NETLINK_GENERIC socket. It is not safe for
+// concurrent use; callers that need concurrency should open one per goroutine.
+type Client struct {
+	fd     int
+	pid    uint32
+	seq    uint32
+	family uint16
+	open   bool
+}
+
+// Open connects to generic netlink and resolves the nl80211 family by name.
+func Open() (*Client, error) {
+	fd, err := syscall.Socket(afNetlink, syscall.SOCK_RAW, netlinkGeneric)
+	if err != nil {
+		return nil, err
+	}
+	c := &Client{fd: fd, seq: 1, open: true}
+	fail := func(err error) (*Client, error) {
+		syscall.Close(fd)
+		return nil, err
+	}
+	if err := syscall.Bind(fd, &syscall.SockaddrNetlink{Family: afNetlink}); err != nil {
+		return fail(err)
+	}
+	if sa, err := syscall.Getsockname(fd); err == nil {
+		if nl, ok := sa.(*syscall.SockaddrNetlink); ok {
+			c.pid = nl.Pid
+		}
+	}
+	tv := syscall.NsecToTimeval((3 * time.Second).Nanoseconds())
+	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
+		return fail(err)
+	}
+	family, err := c.resolveFamily("nl80211")
+	if err != nil {
+		return fail(err)
+	}
+	c.family = family
+	return c, nil
+}
+
+// Close releases the socket. It is safe to call more than once.
+func (c *Client) Close() error {
+	if c == nil || !c.open {
+		return nil
+	}
+	err := syscall.Close(c.fd)
+	c.fd = -1
+	c.open = false
+	return err
+}
+
+func (c *Client) nextSeq() uint32 {
+	c.seq++
+	if c.seq == 0 {
+		c.seq = 1
+	}
+	return c.seq
+}
+
+func (c *Client) resolveFamily(name string) (uint16, error) {
+	var family uint16
+	err := c.execute(genlIDCtrl, ctrlCmdGetFamily, 1, nlmFRequest, false, false,
+		[]attribute{stringAttr(ctrlAttrFamilyName, name)},
+		func(_ uint8, attrs []byte) error {
+			p, ok, err := findAttr(attrs, ctrlAttrFamilyID)
+			if err != nil {
+				return err
+			}
+			if ok && len(p) >= 2 {
+				family = binary.NativeEndian.Uint16(p)
+			}
+			return nil
+		})
+	if err != nil {
+		return 0, err
+	}
+	if family == 0 {
+		return 0, ErrNoFamily
+	}
+	return family, nil
+}
+
+func (c *Client) execute(family uint16, cmd, version uint8, flags uint16, dump, wantAck bool, attrs []attribute, visit func(cmd uint8, attrs []byte) error) error {
+	if c == nil || !c.open {
+		return ErrClosed
+	}
+	seq := c.nextSeq()
+	var scratch [1024]byte
+	req, err := buildRequest(scratch[:], family, flags, seq, c.pid, cmd, version, attrs...)
+	if err != nil {
+		return err
+	}
+	if err := syscall.Sendto(c.fd, req, 0, &syscall.SockaddrNetlink{Family: afNetlink}); err != nil {
+		return err
+	}
+	buf := make([]byte, 32*1024)
+	for {
+		n, _, err := syscall.Recvfrom(c.fd, buf, 0)
+		if err != nil {
+			return err
+		}
+		done, replied := false, false
+		err = parseMessages(buf[:n], func(m message) error {
+			if m.seq != seq {
+				return nil
+			}
+			switch m.typ {
+			case nlmsgError:
+				if len(m.body) < 4 {
+					return ErrShort
+				}
+				code := int32(binary.NativeEndian.Uint32(m.body[:4]))
+				if code != 0 {
+					return syscall.Errno(-code)
+				}
+				done = true
+			case nlmsgDone:
+				done = true
+			case nlmsgNoop:
+			case nlmsgOverrun:
+				return syscall.ENOBUFS
+			default:
+				replied = true
+				if visit != nil {
+					return visit(m.cmd, m.body)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if done || (!dump && replied && !wantAck) {
+			return nil
+		}
+	}
+}
+
+// Stations returns at most 512 associated stations for ifindex.
+func (c *Client) Stations(ifindex int) ([]Station, error) {
+	if ifindex <= 0 {
+		return nil, ErrInvalid
+	}
+	stations := make([]Station, 0, 16)
+	err := c.execute(c.family, nl80211CmdGetSta, 0, nlmFRequest|nlmFDump, true, false,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex))},
+		func(_ uint8, attrs []byte) error {
+			if len(stations) >= maxStations {
+				return nil
+			}
+			s, ok, err := parseStation(attrs)
+			if err != nil {
+				return err
+			}
+			if ok {
+				stations = append(stations, s)
+			}
+			return nil
+		})
+	return stations, err
+}
+
+// GetStation reads one peer by MAC. ok is false when the peer is absent.
+func (c *Client) GetStation(ifindex int, mac [6]byte) (Station, bool, error) {
+	if ifindex <= 0 || mac == ([6]byte{}) {
+		return Station{}, false, ErrInvalid
+	}
+	var station Station
+	var found bool
+	err := c.execute(c.family, nl80211CmdGetSta, 0, nlmFRequest, false, false,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex)), {typ: nl80211AttrMAC, data: mac[:]}},
+		func(_ uint8, attrs []byte) error {
+			var err error
+			station, found, err = parseStation(attrs)
+			return err
+		})
+	if errors.Is(err, syscall.ENOENT) {
+		return Station{}, false, nil
+	}
+	return station, found, err
+}
+
+// SetStationAirtimeWeight programs the standard cfg80211/mac80211 station
+// scheduler weight. Drivers that do not implement it return EOPNOTSUPP.
+func (c *Client) SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16) error {
+	if ifindex <= 0 || mac == ([6]byte{}) || weight == 0 {
+		return ErrInvalid
+	}
+	return c.execute(c.family, nl80211CmdSetSta, 0, nlmFRequest|nlmFAck, false, true,
+		[]attribute{
+			u32attr(nl80211AttrIfindex, uint32(ifindex)),
+			{typ: nl80211AttrMAC, data: mac[:]},
+			u16attr(nl80211AttrAirtimeWeight, weight),
+		}, nil)
+}
+
+// SurveyInUse returns the active-channel survey, if the driver exposes one.
+func (c *Client) SurveyInUse(ifindex int) (Survey, bool, error) {
+	if ifindex <= 0 {
+		return Survey{}, false, ErrInvalid
+	}
+	var survey Survey
+	var found bool
+	err := c.execute(c.family, nl80211CmdGetSurvey, 0, nlmFRequest|nlmFDump, true, false,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex))},
+		func(_ uint8, attrs []byte) error {
+			if found {
+				return nil
+			}
+			var err error
+			survey, found, err = parseSurvey(attrs)
+			return err
+		})
+	return survey, found, err
+}
+
+// newInterface creates a standard nl80211 virtual interface on phy.
+func (c *Client) newInterface(phy int, ifname string, iftype uint32, fourAddr bool) error {
+	if phy < 0 || ifname == "" || len(ifname) > 15 || strings.IndexByte(ifname, 0) >= 0 {
+		return ErrInvalid
+	}
+	attrs := []attribute{
+		u32attr(nl80211AttrWiphy, uint32(phy)),
+		stringAttr(nl80211AttrIfname, ifname),
+		u32attr(nl80211AttrIftype, iftype),
+	}
+	if fourAddr {
+		attrs = append(attrs, u8attr(nl80211Attr4Addr, 1))
+	}
+	return c.execute(c.family, nl80211CmdNewIf, 0, nlmFRequest|nlmFAck, false, true, attrs, nil)
+}
+
+// NewStationInterface creates a managed station vdev on phy.
+func (c *Client) NewStationInterface(phy int, ifname string, fourAddr bool) error {
+	return c.newInterface(phy, ifname, nl80211IftypeStation, fourAddr)
+}
+
+// NewMeshInterface creates an IEEE 802.11s mesh-point vdev on phy.
+func (c *Client) NewMeshInterface(phy int, ifname string) error {
+	return c.newInterface(phy, ifname, nl80211IftypeMeshPoint, false)
+}
+
+// DeleteInterface deletes a virtual interface by ifindex.
+func (c *Client) DeleteInterface(ifindex int) error {
+	if ifindex <= 0 {
+		return ErrInvalid
+	}
+	return c.execute(c.family, nl80211CmdDelIf, 0, nlmFRequest|nlmFAck, false, true,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex))}, nil)
+}
+
+func withClient(fn func(*Client) error) error {
+	c, err := Open()
+	if err != nil {
+		return err
+	}
+	defer c.Close()
+	return fn(c)
+}
+
+func Stations(ifindex int) (out []Station, err error) {
+	err = withClient(func(c *Client) error { out, err = c.Stations(ifindex); return err })
+	return
+}
+
+func GetStation(ifindex int, mac [6]byte) (out Station, ok bool, err error) {
+	err = withClient(func(c *Client) error { out, ok, err = c.GetStation(ifindex, mac); return err })
+	return
+}
+
+func SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16) error {
+	return withClient(func(c *Client) error { return c.SetStationAirtimeWeight(ifindex, mac, weight) })
+}
+
+func SurveyInUse(ifindex int) (out Survey, ok bool, err error) {
+	err = withClient(func(c *Client) error { out, ok, err = c.SurveyInUse(ifindex); return err })
+	return
+}
+
+func NewStationInterface(phy int, ifname string, fourAddr bool) error {
+	return withClient(func(c *Client) error { return c.NewStationInterface(phy, ifname, fourAddr) })
+}
+
+func NewMeshInterface(phy int, ifname string) error {
+	return withClient(func(c *Client) error { return c.NewMeshInterface(phy, ifname) })
+}
+
+func DeleteInterface(ifindex int) error {
+	return withClient(func(c *Client) error { return c.DeleteInterface(ifindex) })
+}

@@ -2,11 +2,12 @@
 // authenticated query challenges to its configured agents, accepts their
 // reports through wmproto's replay-protected exchange state, and assembles a
 // bounded last-known-good adjacency view. It performs no I/O; the caller wires
-// it to a transport. It is not safe for concurrent use (it reuses one HMAC
-// state per agent codec and a single exchange table).
+// it to a transport. It is not safe for concurrent use (it reuses crypto state
+// per agent codec and a single exchange table).
 package controller
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -18,9 +19,16 @@ import (
 // MaxAgents bounds both the configured-agent list and the node view.
 const MaxAgents = wmproto.MaxAgents
 
-// DefaultStaleTTL is how long a node's last report is retained as last-known-good
-// before it is flagged stale. The entry is kept (for recovery), not dropped.
-const DefaultStaleTTL = 5 * time.Minute
+// MaxKeysPerAgent is how many control keys one agent may have configured at
+// once. Two is what rotation needs: the outgoing key and its replacement.
+const MaxKeysPerAgent = 2
+
+// DefaultStaleTTL is how long a node may be silent before it is flagged stale.
+// The entry is kept (for recovery), not dropped. Agents announce every 2 s and
+// lost Queries are retried within half a second, so 30 s is fifteen missed
+// announces in a row: quick to notice a dead node, far beyond what loss alone
+// produces.
+const DefaultStaleTTL = 30 * time.Second
 
 var (
 	// ErrCapacity is returned when more than MaxAgents agents are configured.
@@ -31,14 +39,50 @@ var (
 	ErrUnknownAgent = errors.New("controller: unknown agent id")
 	// ErrIdentity is returned for an empty self id or network.
 	ErrIdentity = errors.New("controller: empty identity")
+	// ErrNoContact is returned by BuildQuery when the agent has not announced
+	// itself yet, so there is no boot to address and no key to agree on.
+	ErrNoContact = errors.New("controller: agent has not announced")
 )
 
+type agentKey struct {
+	used  bool
+	keyID uint16
+	codec *wmproto.Codec
+}
+
+// agentCfg is one configured agent: its key(s), and the handshake material for
+// the boot the controller has verified (pinned) and for an unproven boot it is
+// probing (candidate).
 type agentCfg struct {
 	used   bool
 	id     wmproto.NodeID
-	keyID  uint16
-	codec  *wmproto.Codec
+	keys   [MaxKeysPerAgent]agentKey
 	outSeq uint64 // controller's own monotonic sequence for Query/Ack to this agent
+
+	havePinned bool
+	pinnedBoot wmproto.BootID
+	pinnedPub  [wmproto.PubKeySize]byte
+	pinnedKey  int // index into keys the agent last proved it holds
+
+	haveCand bool
+	candBoot wmproto.BootID
+	candPub  [wmproto.PubKeySize]byte
+	candKey  int
+
+	// What the installed session key was derived against.
+	haveSess bool
+	sessKey  int
+	sessBoot wmproto.BootID
+	sessPub  [wmproto.PubKeySize]byte
+}
+
+func (a *agentCfg) keyIndex(keyID uint16) int {
+	for i := range a.keys {
+		if a.keys[i].used && a.keys[i].keyID == keyID {
+			return i
+		}
+	}
+	return -1
 }
 
 // Node is a decoded, read-only view of one agent's latest accepted report.
@@ -66,8 +110,11 @@ type Controller struct {
 	self     wmproto.NodeID
 	network  wmproto.NetworkID
 	boot     wmproto.BootID
+	priv     *ecdh.PrivateKey // ephemeral for this run; gone at exit
+	pub      [wmproto.PubKeySize]byte
 	rng      io.Reader
 	staleTTL time.Duration
+	changes  uint64 // bumped whenever a node joins, restarts, or flips stale
 
 	ex      wmproto.Controller
 	agents  [MaxAgents]agentCfg
@@ -94,7 +141,18 @@ func New(network wmproto.NetworkID, self wmproto.NodeID, rng io.Reader) (*Contro
 	if boot == (wmproto.BootID{}) {
 		boot[0] = 1
 	}
-	return &Controller{self: self, network: network, boot: boot, rng: rng, staleTTL: DefaultStaleTTL}, nil
+	var seed [wmproto.PubKeySize]byte
+	if _, err := io.ReadFull(rng, seed[:]); err != nil {
+		return nil, err
+	}
+	priv, err := ecdh.X25519().NewPrivateKey(seed[:])
+	clear(seed[:])
+	if err != nil {
+		return nil, err
+	}
+	c := &Controller{self: self, network: network, boot: boot, priv: priv, rng: rng, staleTTL: DefaultStaleTTL}
+	copy(c.pub[:], priv.PublicKey().Bytes())
+	return c, nil
 }
 
 // SetStaleTTL overrides how long a node is retained before being flagged stale.
@@ -104,9 +162,12 @@ func (c *Controller) SetStaleTTL(d time.Duration) {
 	}
 }
 
-// AddAgent registers an agent id and its shared key. keyID and key identify the
-// per-agent HMAC key; a distinct random 32-byte key per agent is required, as a
-// shared group key would let any member forge another's reports.
+// AddAgent registers an agent id and a control key. A distinct random 32-byte
+// key per agent is required, as a shared group key would let any member forge
+// another's reports. Calling it again for the same id with a different keyID
+// adds a second key, which is how a key is rotated: configure the new key
+// beside the old one, move the agent to it, then drop the old line. The
+// controller answers with whichever key the agent last proved it holds.
 func (c *Controller) AddAgent(id wmproto.NodeID, keyID uint16, key []byte) error {
 	if id == (wmproto.NodeID{}) {
 		return ErrIdentity
@@ -117,18 +178,32 @@ func (c *Controller) AddAgent(id wmproto.NodeID, keyID uint16, key []byte) error
 	}
 	free := -1
 	for i := range c.agents {
-		if c.agents[i].used {
-			if c.agents[i].id == id {
-				return ErrDuplicate
+		a := &c.agents[i]
+		if !a.used {
+			if free < 0 {
+				free = i
 			}
-		} else if free < 0 {
-			free = i
+			continue
 		}
+		if a.id != id {
+			continue
+		}
+		if a.keyIndex(keyID) >= 0 {
+			return ErrDuplicate
+		}
+		for k := range a.keys {
+			if !a.keys[k].used {
+				a.keys[k] = agentKey{used: true, keyID: keyID, codec: codec}
+				return nil
+			}
+		}
+		return ErrCapacity
 	}
 	if free < 0 {
 		return ErrCapacity
 	}
-	c.agents[free] = agentCfg{used: true, id: id, keyID: keyID, codec: codec}
+	c.agents[free] = agentCfg{used: true, id: id}
+	c.agents[free].keys[0] = agentKey{used: true, keyID: keyID, codec: codec}
 	c.nAgents++
 	return nil
 }
@@ -157,60 +232,88 @@ func senderOf(data []byte) (wmproto.NodeID, bool) {
 	return id, true
 }
 
-// HandleInbound authenticates one datagram and, for a Report, accepts it into
-// the view and returns an Ack datagram to send back to the source. ack is nil
-// when the message needs no reply. sender is the authenticated sender when ok
-// is true. ackBuf must be at least wmproto.MaxDatagram bytes and backs ack.
-func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender wmproto.NodeID, ok bool, ack []byte, err error) {
+// HandleInbound authenticates one datagram and says how far to trust it.
+// VerdictFresh means it is proven current: the caller may record its source as
+// the agent's address. VerdictProbe means it is an unproven boot: the caller
+// may send that source a Query but must keep the verified address. VerdictDrop
+// means learn nothing. For an accepted Report it also returns an Ack datagram
+// to send back to the source; ack is nil otherwise. ackBuf must be at least
+// wmproto.MaxDatagram bytes and backs ack.
+func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender wmproto.NodeID, verdict wmproto.Verdict, ack []byte, err error) {
 	claimed, good := senderOf(data)
 	if !good {
-		return wmproto.NodeID{}, false, nil, wmproto.ErrLength
+		return wmproto.NodeID{}, wmproto.VerdictDrop, nil, wmproto.ErrLength
 	}
 	cfg := c.findAgent(claimed)
 	if cfg == nil {
-		return wmproto.NodeID{}, false, nil, ErrUnknownAgent
+		return wmproto.NodeID{}, wmproto.VerdictDrop, nil, ErrUnknownAgent
 	}
-	h, body, decErr := cfg.codec.Decode(data, claimed)
+	keyID, _ := wmproto.PeekKeyID(data)
+	k := cfg.keyIndex(keyID)
+	if k < 0 {
+		return wmproto.NodeID{}, wmproto.VerdictDrop, nil, ErrUnknownAgent
+	}
+	h, body, decErr := cfg.keys[k].codec.Decode(data, claimed)
 	if decErr != nil {
-		return wmproto.NodeID{}, false, nil, decErr
+		return wmproto.NodeID{}, wmproto.VerdictDrop, nil, decErr
 	}
 	switch h.Type {
 	case wmproto.Report:
 		if err := c.ex.AcceptReport(h, now); err != nil {
-			return h.Sender, true, nil, err
+			return h.Sender, wmproto.VerdictDrop, nil, err
 		}
+		// Answering a live challenge is what proves a boot. Promote the
+		// candidate if this is it; either way the boot is now pinned.
+		if cfg.haveCand && cfg.candBoot == h.Boot {
+			cfg.pinnedPub = cfg.candPub
+		}
+		cfg.havePinned, cfg.pinnedBoot, cfg.pinnedKey = true, h.Boot, k
+		cfg.haveCand = false
 		if err := c.storeReport(h, body, now); err != nil {
-			return h.Sender, true, nil, err
+			return h.Sender, wmproto.VerdictFresh, nil, err
 		}
-		n, ackErr := c.buildAck(cfg, h.Exchange, ackBuf)
+		n, ackErr := c.buildAck(cfg, k, h, ackBuf)
 		if ackErr != nil {
-			return h.Sender, true, nil, ackErr
+			return h.Sender, wmproto.VerdictFresh, nil, ackErr
 		}
-		return h.Sender, true, ackBuf[:n], nil
+		return h.Sender, wmproto.VerdictFresh, ackBuf[:n], nil
 	case wmproto.Announce:
-		// Announce carries liveness only; refresh last-seen without a reply.
-		if rec := c.find(h.Sender); rec != nil {
-			rec.LastSeen = now
-			rec.Stale = false
+		v, err := c.ex.ObserveAnnounce(h, now)
+		switch v {
+		case wmproto.VerdictFresh:
+			// Same boot, newer sequence: liveness only.
+			cfg.haveCand = false
+			if rec := c.find(h.Sender); rec != nil {
+				rec.LastSeen = now
+				if rec.Stale {
+					rec.Stale = false
+					c.changes++
+				}
+			}
+		case wmproto.VerdictProbe:
+			cfg.haveCand, cfg.candBoot, cfg.candKey = true, h.Boot, k
+			copy(cfg.candPub[:], body)
 		}
-		return h.Sender, true, nil, nil
+		return h.Sender, v, nil, err
 	default:
-		return h.Sender, true, nil, wmproto.ErrType
+		return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrType
 	}
 }
 
-func (c *Controller) buildAck(cfg *agentCfg, challenge wmproto.ExchangeID, dst []byte) (int, error) {
+func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst []byte) (int, error) {
+	var buf [wmproto.AckBodySize]byte
+	body := wmproto.AppendAck(buf[:0], &wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence})
 	cfg.outSeq++
 	h := wmproto.Header{
 		Type:     wmproto.Ack,
 		Network:  c.network,
 		Sender:   c.self,
 		Boot:     c.boot,
-		Exchange: challenge,
+		Exchange: report.Exchange,
 		Sequence: cfg.outSeq,
-		KeyID:    cfg.keyID,
+		KeyID:    cfg.keys[k].keyID,
 	}
-	return cfg.codec.Encode(dst, h, nil)
+	return cfg.keys[k].codec.Encode(dst, h, body)
 }
 
 func (c *Controller) storeReport(h wmproto.Header, body []byte, now time.Time) error {
@@ -221,6 +324,9 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, now time.Time) e
 	rec := c.slotFor(h.Sender, now)
 	if rec == nil {
 		return ErrCapacity
+	}
+	if !rec.used || rec.Stale || rec.Boot != h.Boot {
+		c.changes++
 	}
 	rec.used = true
 	rec.ID = h.Sender
@@ -280,29 +386,67 @@ func (c *Controller) slotFor(id wmproto.NodeID, now time.Time) *nodeRecord {
 	return nil
 }
 
-// NeedsQuery reports whether agent id has no outstanding unexpired challenge.
+// NeedsQuery reports whether a Query should be sent to agent id now: it has
+// announced itself, and either nothing is outstanding or the last Query has
+// gone unanswered for wmproto.RetryAfter.
 func (c *Controller) NeedsQuery(id wmproto.NodeID, now time.Time) bool {
-	return !c.ex.Pending(id, now)
+	if _, _, _, ok := c.ex.Target(id, now); !ok {
+		return false
+	}
+	return c.ex.QueryDue(id, now)
 }
 
 // BuildQuery issues a fresh challenge for id and encodes a Query datagram into
-// dst, returning its length. dst must be at least wmproto.HeaderSize+TagSize
-// bytes. It fails for an unknown id or if the challenge cannot be issued.
-func (c *Controller) BuildQuery(id wmproto.NodeID, dst []byte, now time.Time) (int, error) {
+// dst, returning its length. probe is true when the Query addresses an unproven
+// boot, in which case it belongs at that boot's announce source rather than
+// the verified address. dst must be at least wmproto.MaxDatagram bytes.
+func (c *Controller) BuildQuery(id wmproto.NodeID, dst []byte, now time.Time) (n int, probe bool, err error) {
 	cfg := c.findAgent(id)
 	if cfg == nil {
-		return 0, ErrUnknownAgent
+		return 0, false, ErrUnknownAgent
+	}
+	boot, seq, probe, ok := c.ex.Target(id, now)
+	if !ok {
+		return 0, false, ErrNoContact
+	}
+	var pub [wmproto.PubKeySize]byte
+	var k int
+	switch {
+	case probe && cfg.haveCand && cfg.candBoot == boot:
+		pub, k = cfg.candPub, cfg.candKey
+	case !probe && cfg.havePinned && cfg.pinnedBoot == boot:
+		pub, k = cfg.pinnedPub, cfg.pinnedKey
+	default:
+		return 0, false, ErrNoContact
+	}
+	codec := cfg.keys[k].codec
+	if !cfg.haveSess || cfg.sessKey != k || cfg.sessBoot != boot || cfg.sessPub != pub {
+		peer, err := ecdh.X25519().NewPublicKey(pub[:])
+		if err != nil {
+			return 0, probe, wmproto.ErrBody
+		}
+		shared, err := c.priv.ECDH(peer)
+		if err != nil {
+			return 0, probe, wmproto.ErrBody
+		}
+		key := codec.DeriveSession(shared, boot, c.boot, &pub, &c.pub)
+		clear(shared)
+		codec.SetSession(key)
+		clear(key[:])
+		cfg.haveSess, cfg.sessKey, cfg.sessBoot, cfg.sessPub = true, k, boot, pub
 	}
 	var chal wmproto.ExchangeID
 	if _, err := io.ReadFull(c.rng, chal[:]); err != nil {
-		return 0, err
+		return 0, probe, err
 	}
 	if chal == (wmproto.ExchangeID{}) {
 		chal[0] = 1 // never issue the zero challenge
 	}
 	if err := c.ex.IssueChallenge(id, chal, now); err != nil {
-		return 0, err
+		return 0, probe, err
 	}
+	var buf [wmproto.QueryBodySize]byte
+	body := wmproto.AppendQuery(buf[:0], &wmproto.QueryBody{AgentBoot: boot, AgentSeq: seq, CtrlPub: c.pub})
 	cfg.outSeq++
 	h := wmproto.Header{
 		Type:     wmproto.Query,
@@ -311,9 +455,10 @@ func (c *Controller) BuildQuery(id wmproto.NodeID, dst []byte, now time.Time) (i
 		Boot:     c.boot,
 		Exchange: chal,
 		Sequence: cfg.outSeq,
-		KeyID:    cfg.keyID,
+		KeyID:    cfg.keys[k].keyID,
 	}
-	return cfg.codec.Encode(dst, h, nil)
+	n, err = codec.Encode(dst, h, body)
+	return n, probe, err
 }
 
 // Maintain flags nodes not seen within the stale TTL as stale, keeping their
@@ -323,9 +468,15 @@ func (c *Controller) Maintain(now time.Time) {
 		r := &c.nodes[i]
 		if r.used && !r.Stale && now.Sub(r.LastSeen) > c.staleTTL {
 			r.Stale = true
+			c.changes++
 		}
 	}
 }
+
+// Changes counts membership events: a node joining, restarting, going stale or
+// coming back. A caller that publishes the view can compare it between ticks
+// to publish at once when something happened instead of on a timer.
+func (c *Controller) Changes() uint64 { return c.changes }
 
 // Agents returns the configured agent ids into dst and the count written.
 func (c *Controller) Agents(dst []wmproto.NodeID) int {

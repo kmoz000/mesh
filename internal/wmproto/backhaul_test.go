@@ -55,7 +55,7 @@ func TestBackhaulPSKDomainSeparated(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	aead, err := c.deriveAEAD(dirAgent, NodeID{}, BootID{})
+	aead, err := c.deriveAEAD(false, dirAgent, NodeID{}, BootID{})
 	if err != nil {
 		t.Fatal(err)
 	}

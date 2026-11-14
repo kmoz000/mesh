@@ -146,6 +146,7 @@ type Sim struct {
 	order  []wmproto.NodeID // stable iteration order for determinism
 
 	chalCtr uint64
+	ctrlSeq uint64
 	chalRng *rand.Rand
 
 	// queryScratch is the controller's per-query encode buffer. One query is
@@ -173,15 +174,30 @@ func NewSim(seed int64) *Sim {
 // AddNode registers an agent with the given id, boot and peer set and returns
 // it. The agent's key is derived deterministically from its id.
 func (s *Sim) AddNode(id wmproto.NodeID, boot wmproto.BootID, peers []wmproto.NodeID) *Node {
+	codec := s.codecFor(id)
+	// The controller keeps its own codec for this agent, as the real one does.
+	ctrlCodec := s.codecFor(id)
+	n := &Node{ID: id, Boot: boot, peers: peers, codec: codec}
+	s.nodes[id] = n
+	s.codecs[id] = ctrlCodec
+	s.order = append(s.order, id)
+	return n
+}
+
+// codecFor builds a fresh agent-side codec for id with the sim's fixed session.
+func (s *Sim) codecFor(id wmproto.NodeID) *wmproto.Codec {
 	codec, err := wmproto.NewCodec(simNet, keyID, deriveKey(id))
 	if err != nil {
 		panic("sim: NewCodec: " + err.Error())
 	}
-	n := &Node{ID: id, Boot: boot, peers: peers, codec: codec}
-	s.nodes[id] = n
-	s.codecs[id] = codec
-	s.order = append(s.order, id)
-	return n
+	// The sim models the exchange layer, not the key handshake (the agent and
+	// controller packages test that), so it installs a fixed session key in
+	// place of the X25519 agreement.
+	var session [wmproto.KeySize]byte
+	copy(session[:], deriveKey(id))
+	session[0] ^= 0xff
+	codec.SetSession(session)
+	return codec
 }
 
 // IDs returns the registered node ids in stable registration order.
@@ -199,6 +215,13 @@ func (s *Sim) nextChallenge() wmproto.ExchangeID {
 	binary.BigEndian.PutUint64(e[0:8], s.chalCtr)
 	binary.BigEndian.PutUint64(e[8:16], s.chalRng.Uint64())
 	return e
+}
+
+// nextSeq is the controller's outbound sequence. One counter across all agents
+// is enough: each agent has its own key, and it only has to increase.
+func (s *Sim) nextSeq() uint64 {
+	s.ctrlSeq++
+	return s.ctrlSeq
 }
 
 // PollAll polls every registered node once at now.
@@ -291,9 +314,11 @@ func (s *Sim) encodeQuery(id wmproto.NodeID, chal wmproto.ExchangeID) ([]byte, e
 		Sender:   s.ctrlID,
 		Boot:     s.ctrlBoot,
 		Exchange: chal,
+		Sequence: s.nextSeq(),
 		KeyID:    keyID,
 	}
-	count, err := s.codecs[id].Encode(s.queryScratch[:], h, nil)
+	var body [wmproto.QueryBodySize]byte // echo and key are not modelled here
+	count, err := s.codecs[id].Encode(s.queryScratch[:], h, body[:])
 	if err != nil {
 		return nil, err
 	}
@@ -309,9 +334,11 @@ func (s *Sim) encodeAck(id wmproto.NodeID, challenge wmproto.ExchangeID) ([]byte
 		Sender:   s.ctrlID,
 		Boot:     s.ctrlBoot,
 		Exchange: challenge,
+		Sequence: s.nextSeq(),
 		KeyID:    keyID,
 	}
-	count, err := s.codecs[id].Encode(s.queryScratch[:], h, nil)
+	var body [wmproto.AckBodySize]byte
+	count, err := s.codecs[id].Encode(s.queryScratch[:], h, body[:])
 	if err != nil {
 		return nil, err
 	}

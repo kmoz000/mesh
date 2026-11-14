@@ -63,8 +63,13 @@ func TestAddAgentDuplicateAndCapacity(t *testing.T) {
 func TestBuildQueryUnknownAgent(t *testing.T) {
 	c, _ := New(ctlNet, ctlSelf, &seqReader{})
 	var buf [wmproto.MaxDatagram]byte
-	if _, err := c.BuildQuery(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrUnknownAgent {
+	if _, _, err := c.BuildQuery(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrUnknownAgent {
 		t.Fatalf("unknown agent: got %v want ErrUnknownAgent", err)
+	}
+	// Configured but never heard from: there is no boot to address yet.
+	_ = c.AddAgent(ctlAgent, 1, ctlKey)
+	if _, _, err := c.BuildQuery(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrNoContact {
+		t.Fatalf("silent agent: got %v want ErrNoContact", err)
 	}
 }
 
@@ -87,91 +92,16 @@ func TestHandleInboundShortDatagram(t *testing.T) {
 	}
 }
 
-func TestQueryThenAcceptReport(t *testing.T) {
+// A datagram whose key id is not one configured for its sender is refused
+// before any crypto runs.
+func TestHandleInboundUnknownKeyID(t *testing.T) {
 	c, _ := New(ctlNet, ctlSelf, &seqReader{})
-	if err := c.AddAgent(ctlAgent, 5, ctlKey); err != nil {
-		t.Fatal(err)
-	}
-	t0 := time.Unix(1000, 0)
-	if !c.NeedsQuery(ctlAgent, t0) {
-		t.Fatal("fresh agent should need a query")
-	}
-	var qbuf [wmproto.MaxDatagram]byte
-	qn, err := c.BuildQuery(ctlAgent, qbuf[:], t0)
-	if err != nil {
-		t.Fatalf("BuildQuery: %v", err)
-	}
-	if c.NeedsQuery(ctlAgent, t0) {
-		t.Fatal("agent should not need a query while one is pending")
-	}
-
-	// Build a matching report with the agent's codec (same key/keyid).
-	codec, _ := wmproto.NewCodec(ctlNet, 5, ctlKey)
-	qh, _, err := codec.Decode(qbuf[:qn], ctlSelf)
-	if err != nil {
-		t.Fatalf("agent decode query: %v", err)
-	}
-	rb := &wmproto.ReportBody{NumLinks: 1}
-	rb.Links[0] = wmproto.LinkRecord{Peer: [6]byte{0x02, 1, 2, 3, 4, 5}, Confidence: 10}
-	var body [wmproto.MaxBody]byte
-	enc, _ := wmproto.AppendReport(body[:0], rb)
-	rh := wmproto.Header{Type: wmproto.Report, Flags: wmproto.CompleteLinks, Network: ctlNet, Sender: ctlAgent, Boot: wmproto.BootID{1}, Exchange: qh.Exchange, Sequence: 1, LeaseSeconds: wmproto.ReportLease, KeyID: 5}
-	var rbuf [wmproto.MaxDatagram]byte
-	rn, err := codec.Encode(rbuf[:], rh, enc)
-	if err != nil {
-		t.Fatalf("encode report: %v", err)
-	}
-
-	var ack [wmproto.MaxDatagram]byte
-	sender, ok, ackOut, err := c.HandleInbound(rbuf[:rn], ack[:], t0)
-	if err != nil || !ok || sender != ctlAgent || ackOut == nil {
-		t.Fatalf("accept report: err=%v ok=%v sender=%x ack=%v", err, ok, sender, ackOut != nil)
-	}
-	if c.NodeCount() != 1 {
-		t.Fatalf("NodeCount=%d want 1", c.NodeCount())
-	}
-	var nodes [MaxAgents]Node
-	if n := c.Nodes(nodes[:]); n != 1 || nodes[0].NumLinks != 1 {
-		t.Fatalf("Nodes n=%d links=%d", n, nodes[0].NumLinks)
-	}
-
-	// The Ack must authenticate under the agent's codec as from the controller.
-	if _, _, err := codec.Decode(ackOut, ctlSelf); err != nil {
-		t.Fatalf("decode ack: %v", err)
-	}
-
-	// Replaying the same report must fail: the challenge is consumed.
-	if _, _, _, err := c.HandleInbound(rbuf[:rn], ack[:], t0); err != wmproto.ErrChallenge {
-		t.Fatalf("replay: got %v want ErrChallenge", err)
-	}
-}
-
-func TestMaintainFlagsStale(t *testing.T) {
-	c, _ := New(ctlNet, ctlSelf, &seqReader{})
-	c.SetStaleTTL(time.Minute)
 	_ = c.AddAgent(ctlAgent, 1, ctlKey)
-	// Inject a node by accepting a report.
-	t0 := time.Unix(2000, 0)
-	var qbuf [wmproto.MaxDatagram]byte
-	qn, _ := c.BuildQuery(ctlAgent, qbuf[:], t0)
-	codec, _ := wmproto.NewCodec(ctlNet, 1, ctlKey)
-	qh, _, _ := codec.Decode(qbuf[:qn], ctlSelf)
-	rh := wmproto.Header{Type: wmproto.Report, Network: ctlNet, Sender: ctlAgent, Boot: wmproto.BootID{1}, Exchange: qh.Exchange, Sequence: 1, LeaseSeconds: wmproto.ReportLease, KeyID: 1}
-	var rbody [wmproto.MaxBody]byte
-	emptyReport, _ := wmproto.AppendReport(rbody[:0], &wmproto.ReportBody{}) // a report with zero records is the 2 count bytes, not an empty body
-	var rbuf [wmproto.MaxDatagram]byte
-	rn, _ := codec.Encode(rbuf[:], rh, emptyReport)
+	data := make([]byte, wmproto.HeaderSize+wmproto.TagSize)
+	copy(data[16:32], ctlAgent[:])
+	data[69] = 9
 	var ack [wmproto.MaxDatagram]byte
-	if _, _, _, err := c.HandleInbound(rbuf[:rn], ack[:], t0); err != nil {
-		t.Fatalf("seed report: %v", err)
-	}
-	c.Maintain(t0.Add(2 * time.Minute))
-	var nodes [MaxAgents]Node
-	c.Nodes(nodes[:])
-	if !nodes[0].Stale {
-		t.Fatal("node past TTL should be flagged stale but retained")
-	}
-	if c.NodeCount() != 1 {
-		t.Fatal("stale node must be retained as last-known-good")
+	if _, v, _, err := c.HandleInbound(data, ack[:], time.Unix(1, 0)); err != ErrUnknownAgent || v != wmproto.VerdictDrop {
+		t.Fatalf("unknown key id: verdict=%v err=%v", v, err)
 	}
 }

@@ -1,9 +1,7 @@
 //go:build linux
 
-// Package hostapd is a cgo binding to a running hostapd's per-interface UNIX
-// control socket (/var/run/hostapd-<radio>/<iface>). The target has no
-// libwpa_client.so (hostapd links it statically), so the client is wmeshd's own
-// compact C over AF_UNIX SOCK_DGRAM (ctrl.c), modeled on hostap's BSD wpa_ctrl.c.
+// Package hostapd speaks the hostapd per-interface UNIX datagram control
+// protocol using only the Go standard library.
 //
 // This is the vendor-aligned control path EasyMesh itself drives: STATUS, the
 // associated-station list (topology input), and CHAN_SWITCH (CSA) with the
@@ -11,23 +9,25 @@
 // by event instead of by a blind sleep. It issues no QCA vendor nl80211 command.
 package hostapd
 
-/*
-#include <stdlib.h>
-#include "ctrl.h"
-*/
-import "C"
-
 import (
 	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
-	"unsafe"
 )
 
 // Conn is an open control connection to one hostapd interface socket.
 type Conn struct {
-	c    *C.struct_hapd_ctrl
-	path string
+	c      *net.UnixConn
+	path   string
+	local  string
+	mu     sync.Mutex
+	dir    string
+	events []string
 }
 
 var (
@@ -44,13 +44,21 @@ var (
 // Open connects to the hostapd control socket at path, e.g.
 // "/var/run/hostapd-wifi0/ath0".
 func Open(path string) (*Conn, error) {
-	cp := C.CString(path)
-	defer C.free(unsafe.Pointer(cp))
-	h := C.hapd_open(cp)
-	if h == nil {
+	if path == "" || len(path) >= 108 {
 		return nil, ErrOpen
 	}
-	return &Conn{c: h, path: path}, nil
+	dir, err := os.MkdirTemp("/tmp", "wmesh-ctrl-")
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrOpen, err)
+	}
+	local := filepath.Join(dir, "socket")
+	c, err := net.DialUnix("unixgram", &net.UnixAddr{Name: local, Net: "unixgram"}, &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		_ = os.Remove(local)
+		_ = os.Remove(dir)
+		return nil, fmt.Errorf("%w: %v", ErrOpen, err)
+	}
+	return &Conn{c: c, path: path, local: local, dir: dir}, nil
 }
 
 // Path returns the control-socket path this connection was opened with.
@@ -58,8 +66,15 @@ func (c *Conn) Path() string { return c.path }
 
 // Close releases the socket. Safe to call more than once.
 func (c *Conn) Close() {
-	if c != nil && c.c != nil {
-		C.hapd_close(c.c)
+	if c != nil {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		if c.c == nil {
+			return
+		}
+		_ = c.c.Close()
+		_ = os.Remove(c.local)
+		_ = os.Remove(c.dir)
 		c.c = nil
 	}
 }
@@ -67,21 +82,40 @@ func (c *Conn) Close() {
 // Request sends a command and returns hostapd's reply (trimmed). Unsolicited
 // event datagrams that arrive while waiting are skipped. timeout bounds the wait.
 func (c *Conn) Request(cmd string, timeout time.Duration) (string, error) {
-	if c == nil || c.c == nil {
+	if c == nil {
 		return "", ErrClosed
 	}
-	ccmd := C.CString(cmd)
-	defer C.free(unsafe.Pointer(ccmd))
-	var buf [4096]byte
-	n := C.hapd_request(c.c, ccmd,
-		(*C.char)(unsafe.Pointer(&buf[0])), C.int(len(buf)), C.int(timeout.Milliseconds()))
-	switch {
-	case int(n) == -11:
-		return "", ErrTimeout
-	case int(n) < 0:
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.c == nil {
+		return "", ErrClosed
+	}
+	if timeout <= 0 {
+		timeout = 2 * time.Second
+	}
+	if err := c.c.SetDeadline(time.Now().Add(timeout)); err != nil {
 		return "", ErrRequest
 	}
-	return string(buf[:int(n)]), nil
+	if _, err := c.c.Write([]byte(cmd)); err != nil {
+		return "", ErrRequest
+	}
+	var buf [4096]byte
+	for {
+		n, err := c.c.Read(buf[:])
+		if err != nil {
+			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+				return "", ErrTimeout
+			}
+			return "", ErrRequest
+		}
+		if n > 0 && buf[0] == '<' {
+			if len(c.events) < 32 {
+				c.events = append(c.events, strings.TrimSpace(string(buf[:n])))
+			}
+			continue
+		}
+		return string(buf[:n]), nil
+	}
 }
 
 // RequestOK sends a command that is expected to answer "OK".
@@ -90,8 +124,8 @@ func (c *Conn) RequestOK(cmd string, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	if !strings.Contains(r, "OK") {
-		return errors.New("hostapd: " + cmd + " not acknowledged: " + strings.TrimSpace(r))
+	if strings.TrimSpace(r) != "OK" {
+		return fmt.Errorf("%w: command not acknowledged", ErrRequest)
 	}
 	return nil
 }
@@ -103,13 +137,25 @@ func (c *Conn) Attach(timeout time.Duration) error { return c.RequestOK("ATTACH"
 func (c *Conn) Detach(timeout time.Duration) error { return c.RequestOK("DETACH", timeout) }
 
 // WaitEvent blocks until an event whose text contains substr arrives, or until
-// deadline elapses. It requires a prior Attach. The wait is sliced so the Go
-// scheduler is never blocked for the whole deadline inside cgo.
+// deadline elapses. It requires a prior Attach and uses bounded socket reads so
+// each wait slice can return to the Go scheduler.
 func (c *Conn) WaitEvent(substr string, deadline time.Duration) (string, error) {
-	if c == nil || c.c == nil {
+	if c == nil {
+		return "", ErrClosed
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.c == nil {
 		return "", ErrClosed
 	}
 	end := time.Now().Add(deadline)
+	for len(c.events) > 0 {
+		ev := c.events[0]
+		c.events = c.events[1:]
+		if strings.Contains(ev, substr) {
+			return ev, nil
+		}
+	}
 	var buf [4096]byte
 	for {
 		remain := time.Until(end)
@@ -120,15 +166,17 @@ func (c *Conn) WaitEvent(substr string, deadline time.Duration) (string, error) 
 		if step > 500*time.Millisecond {
 			step = 500 * time.Millisecond
 		}
-		n := C.hapd_recv_event(c.c,
-			(*C.char)(unsafe.Pointer(&buf[0])), C.int(len(buf)), C.int(step.Milliseconds()))
-		if int(n) < 0 {
+		if err := c.c.SetReadDeadline(time.Now().Add(step)); err != nil {
 			return "", ErrRequest
 		}
-		if int(n) == 0 {
-			continue // timeout slice; keep waiting until the deadline
+		n, err := c.c.Read(buf[:])
+		if err != nil {
+			if ne, ok := err.(net.Error); ok && ne.Timeout() {
+				continue
+			}
+			return "", ErrRequest
 		}
-		ev := strings.TrimSpace(string(buf[:int(n)]))
+		ev := strings.TrimSpace(string(buf[:n]))
 		if strings.Contains(ev, substr) {
 			return ev, nil
 		}
@@ -146,7 +194,7 @@ func (c *Conn) WaitEvent(substr string, deadline time.Duration) (string, error) 
 // issued while the first is still in progress is what hostapd rejects, so the
 // revert must not fire until AP-CSA-FINISHED for the forward switch has arrived.
 func (c *Conn) ChanSwitch(tail []string, settle time.Duration) error {
-	if c == nil || c.c == nil {
+	if c == nil {
 		return ErrClosed
 	}
 	if err := c.Attach(2 * time.Second); err != nil {
@@ -171,6 +219,7 @@ func (c *Conn) ChanSwitch(tail []string, settle time.Duration) error {
 // connected to this radio right now.
 func (c *Conn) Stations(timeout time.Duration) ([]string, error) {
 	var macs []string
+	seen := make(map[string]bool)
 	r, err := c.Request("STA-FIRST", timeout)
 	if err != nil {
 		return nil, err
@@ -180,6 +229,13 @@ func (c *Conn) Stations(timeout time.Duration) ([]string, error) {
 		if mac == "" || strings.HasPrefix(mac, "FAIL") {
 			break
 		}
+		if _, err := net.ParseMAC(mac); err != nil {
+			return nil, ErrRequest
+		}
+		if seen[mac] || len(macs) >= 512 {
+			return nil, ErrRequest
+		}
+		seen[mac] = true
 		macs = append(macs, mac)
 		r, err = c.Request("STA-NEXT "+mac, timeout)
 		if err != nil {

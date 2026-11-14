@@ -283,14 +283,11 @@ func scanReportBody(body []byte) error {
 }
 
 // validateBody enforces the per-type body rules. Announce, Query, and Ack have
-// empty bodies (already checked by validateHeader); Report bodies are scanned
-// for structural validity. It is allocation-free.
+// fixed-size handshake bodies (sizes already checked by validateHeader); Report
+// bodies are scanned for structural validity. It is allocation-free.
 func validateBody(h Header, body []byte) error {
 	switch h.Type {
 	case Announce, Query, Ack:
-		if len(body) != 0 {
-			return ErrBody
-		}
 		return nil
 	case Report:
 		return scanReportBody(body)

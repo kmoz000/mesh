@@ -11,6 +11,7 @@
 package agent
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -26,6 +27,11 @@ var (
 	// configured controller.
 	ErrNotForUs = errors.New("agent: datagram not from controller")
 )
+
+// EchoWindow is how far behind the agent's current sequence a Query's echoed
+// sequence may be. The agent sends at least one message per tick, so this
+// bounds how old a held-back Query can be and still be answered.
+const EchoWindow = 64
 
 // NeighborSource yields the agent's currently observed neighbor links. It fills
 // dst (bounded by the caller to wmproto.MaxLinks) and returns the count. It must
@@ -66,12 +72,27 @@ type Agent struct {
 	controllerAlive bool
 	lastContact     time.Time
 
-	// Inbound replay guard for controller-originated Query/Ack, scoped to the
-	// controller's boot: a datagram at or below the last accepted sequence for
-	// the current boot is a replay. A new boot resets the window.
+	// Inbound freshness guard for controller-originated Query/Ack. Within the
+	// pinned controller boot the sequence must advance. A Query under any other
+	// boot is accepted only if it echoes a newer agent sequence than any Query
+	// accepted so far, which a recording made before now cannot do.
 	ctrlBoot wmproto.BootID
 	ctrlSeq  uint64
 	haveCtrl bool
+	lastEcho uint64
+
+	// Ephemeral X25519 key for this boot, and the controller key the current
+	// session was derived against.
+	priv     *ecdh.PrivateKey
+	pub      [wmproto.PubKeySize]byte
+	sessBoot wmproto.BootID
+	sessPub  [wmproto.PubKeySize]byte
+	haveSess bool
+
+	// The Report awaiting an Ack; an Ack must name exactly this one.
+	reportSeq  uint64
+	reportChal wmproto.ExchangeID
+	haveReport bool
 }
 
 // Config carries the agent's identity and shared key with its controller.
@@ -84,7 +105,7 @@ type Config struct {
 	Neighbors  NeighborSource
 	Radios     RadioSource    // optional; nil means no radio records
 	Position   PositionSource // optional; nil means GPS reporting disabled
-	RNG        io.Reader      // nil uses crypto/rand for the boot id
+	RNG        io.Reader      // nil uses crypto/rand for the boot id and ephemeral key
 }
 
 // New builds an agent. It draws a random per-process boot id so a restart is
@@ -111,7 +132,20 @@ func New(cfg Config) (*Agent, error) {
 	if boot == (wmproto.BootID{}) {
 		boot[0] = 1 // boot id must be non-zero
 	}
+	var seed [wmproto.PubKeySize]byte
+	if _, err := io.ReadFull(rng, seed[:]); err != nil {
+		return nil, err
+	}
+	priv, err := ecdh.X25519().NewPrivateKey(seed[:])
+	clear(seed[:])
+	if err != nil {
+		return nil, err
+	}
+	var pub [wmproto.PubKeySize]byte
+	copy(pub[:], priv.PublicKey().Bytes())
 	return &Agent{
+		priv:       priv,
+		pub:        pub,
 		self:       cfg.Self,
 		controller: cfg.Controller,
 		network:    cfg.Network,
@@ -131,7 +165,8 @@ func (a *Agent) Boot() wmproto.BootID { return a.boot }
 func (a *Agent) ControllerAlive() bool { return a.controllerAlive }
 
 // Announce builds an unsolicited announce datagram into dst so the controller
-// can learn the agent's address and liveness. It returns the datagram length.
+// can learn the agent's address, liveness, and this boot's ephemeral public
+// key. It returns the datagram length.
 func (a *Agent) Announce(dst []byte, now time.Time) (int, error) {
 	a.seq++
 	h := wmproto.Header{
@@ -142,28 +177,57 @@ func (a *Agent) Announce(dst []byte, now time.Time) (int, error) {
 		Sequence: a.seq,
 		KeyID:    a.keyID,
 	}
-	return a.codec.Encode(dst, h, nil)
+	return a.codec.Encode(dst, h, a.pub[:])
 }
 
-// HandleInbound authenticates one datagram from the controller. On a Query it
-// builds and returns a Report datagram into dst; on an Ack it records controller
-// liveness and returns no datagram. out is nil when there is nothing to send.
-// dst must be at least wmproto.MaxDatagram bytes and backs out.
+// HandleInbound authenticates one datagram from the controller. On a fresh
+// Query it builds and returns a Report datagram into dst; on an Ack for the
+// Report it last sent it records controller liveness and returns no datagram.
+// out is nil when there is nothing to send. dst must be at least
+// wmproto.MaxDatagram bytes and backs out. Any error means the datagram proved
+// nothing: the caller must not learn an address or liveness from it.
 func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err error) {
-	h, _, decErr := a.codec.Decode(data, a.controller)
+	h, body, decErr := a.codec.Decode(data, a.controller)
 	if decErr != nil {
 		return nil, decErr
 	}
-	// Reject a replayed controller message within the same boot. A different
-	// boot id is a legitimate controller restart and resets the window.
-	if a.haveCtrl && h.Boot == a.ctrlBoot && h.Sequence <= a.ctrlSeq {
+	pinned := a.haveCtrl && h.Boot == a.ctrlBoot
+	if pinned && h.Sequence <= a.ctrlSeq {
 		return nil, wmproto.ErrReplay
 	}
-	a.ctrlBoot = h.Boot
-	a.ctrlSeq = h.Sequence
-	a.haveCtrl = true
 	switch h.Type {
 	case wmproto.Query:
+		var q wmproto.QueryBody
+		if err := wmproto.ParseQuery(body, &q); err != nil {
+			return nil, err
+		}
+		// The echo must name this boot and a recent sequence of ours, so the
+		// controller has demonstrably heard us since we started.
+		if q.AgentBoot != a.boot || q.AgentSeq > a.seq || a.seq-q.AgentSeq > EchoWindow {
+			return nil, wmproto.ErrStale
+		}
+		if !pinned && q.AgentSeq <= a.lastEcho {
+			return nil, wmproto.ErrStale
+		}
+		if !a.haveSess || a.sessBoot != h.Boot || a.sessPub != q.CtrlPub {
+			peer, err := ecdh.X25519().NewPublicKey(q.CtrlPub[:])
+			if err != nil {
+				return nil, wmproto.ErrBody
+			}
+			shared, err := a.priv.ECDH(peer)
+			if err != nil {
+				return nil, wmproto.ErrBody
+			}
+			key := a.codec.DeriveSession(shared, a.boot, h.Boot, &a.pub, &q.CtrlPub)
+			clear(shared)
+			a.codec.SetSession(key)
+			clear(key[:])
+			a.sessBoot, a.sessPub, a.haveSess = h.Boot, q.CtrlPub, true
+		}
+		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
+		if q.AgentSeq > a.lastEcho {
+			a.lastEcho = q.AgentSeq
+		}
 		a.controllerAlive = true
 		a.lastContact = now
 		n, buildErr := a.buildReport(h.Exchange, dst, now)
@@ -172,6 +236,16 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		}
 		return dst[:n], nil
 	case wmproto.Ack:
+		var ack wmproto.AckBody
+		if err := wmproto.ParseAck(body, &ack); err != nil {
+			return nil, err
+		}
+		if !pinned || !a.haveReport || ack.AgentBoot != a.boot ||
+			ack.ReportSeq != a.reportSeq || h.Exchange != a.reportChal {
+			return nil, wmproto.ErrStale
+		}
+		a.ctrlSeq = h.Sequence
+		a.haveReport = false
 		a.controllerAlive = true
 		a.lastContact = now
 		return nil, nil
@@ -219,5 +293,10 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		LeaseSeconds: wmproto.ReportLease,
 		KeyID:        a.keyID,
 	}
-	return a.codec.Encode(dst, h, encoded)
+	n, err := a.codec.Encode(dst, h, encoded)
+	if err != nil {
+		return 0, err
+	}
+	a.reportSeq, a.reportChal, a.haveReport = a.seq, challenge, true
+	return n, nil
 }

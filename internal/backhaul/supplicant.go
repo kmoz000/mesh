@@ -111,6 +111,22 @@ func statusComplete(status string) bool {
 	return statusField(status, "wpa_state") == "COMPLETED"
 }
 
+func statusMatches(cfg Config, status string) bool {
+	if !statusComplete(status) {
+		return false
+	}
+	if cfg.SSID != "" && statusField(status, "ssid") != cfg.SSID {
+		return false
+	}
+	if cfg.BSSID != "" && !strings.EqualFold(statusField(status, "bssid"), cfg.BSSID) {
+		return false
+	}
+	if cfg.ScanFreqMHz > 0 && statusField(status, "freq") != strconv.Itoa(cfg.ScanFreqMHz) {
+		return false
+	}
+	return true
+}
+
 // parseMAC parses "aa:bb:cc:dd:ee:ff" into 6 bytes. ok=false on malformed input.
 func parseMAC(s string) (mac [6]byte, ok bool) {
 	parts := strings.Split(strings.TrimSpace(s), ":")

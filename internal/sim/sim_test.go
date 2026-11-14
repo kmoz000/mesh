@@ -277,6 +277,16 @@ func TestSequenceRewindWithinBootRejected(t *testing.T) {
 	now = now.Add(time.Second)
 	chal2 := s.nextChallenge()
 	_ = s.ctrl.IssueChallenge(id, chal2, now)
+	// A well-behaved codec refuses to seal a sequence twice, so model the
+	// misbehaving agent as one that lost its codec state too.
+	if _, err := n.makeReport(chal2, nil); err != nil {
+		t.Fatalf("seq 2: %v", err)
+	}
+	n.seq = 1
+	if _, err := n.makeReport(chal2, nil); err != wmproto.ErrSequence {
+		t.Fatalf("resealing a used sequence: got %v want ErrSequence", err)
+	}
+	n.codec = s.codecFor(id)
 	n.seq = 0                           // next makeReport produces seq 1 again
 	rep2, _ := n.makeReport(chal2, nil) // seq 1 <= last accepted, same boot
 	if _, err := s.ingest(Datagram{From: id, To: s.ctrlID, Bytes: append([]byte(nil), rep2...)}, now); err != wmproto.ErrReplay {

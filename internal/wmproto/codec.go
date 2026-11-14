@@ -1,11 +1,16 @@
 // Package wmproto implements the bounded, authenticated-and-encrypted
-// WantasticMesh v0 wire format and its controller-side exchange state. It
-// performs no I/O. The v0 format is private to WantasticMesh; it is not IEEE
+// WantasticMesh v1 wire format and its controller-side exchange state. It
+// performs no I/O. The format is private to WantasticMesh; it is not IEEE
 // 1905 or EasyMesh. A datagram is a 72-byte cleartext header (used as AEAD
 // additional data so routing/identity fields are authenticated) followed by
-// the AES-256-GCM encryption of the body and its 16-byte tag. Only a node
-// holding the per-agent key can read a body, which is the "only wmeshd
-// understands it" property; it comes from the shared key, not from obscurity.
+// the AES-256-GCM encryption of the body and its 16-byte tag.
+//
+// Two key schedules protect a datagram, both rooted in the per-agent control
+// key. Announce and Query, which only carry handshake material, are sealed
+// under a static subkey. Report and Ack, which carry telemetry and liveness,
+// are sealed under a session subkey that additionally mixes in an ephemeral
+// X25519 secret (see DeriveSession), so a control key that leaks later does
+// not open reports recorded earlier.
 package wmproto
 
 import (
@@ -19,9 +24,15 @@ import (
 )
 
 const (
-	Version     = 0
+	// Version is the wire version this build speaks. MinVersion is the oldest
+	// it accepts. Every header also advertises the sender's highest supported
+	// version, so two peers can move to a newer format once both announce it
+	// instead of needing a flag day. v0 is refused: it had no handshake
+	// freshness and no session keys.
+	Version     = 1
+	MinVersion  = 1
 	HeaderSize  = 72
-	TagSize     = 16 // AES-GCM tag; equals the old HMAC tag so the layout is stable
+	TagSize     = 16 // AES-GCM tag
 	MaxDatagram = 1200
 	MaxBody     = MaxDatagram - HeaderSize - TagSize
 	KeySize     = 32
@@ -36,19 +47,29 @@ const (
 	dirController = 0x02 // controller -> agent: Query, Ack
 )
 
-// encLabel* are the domain-separation prefixes for subkey derivation, one per
-// direction, kept as heap-resident slices so derivation allocates nothing for
-// the label. The trailing byte is the direction.
+// Domain-separation prefixes for subkey derivation, one per (schedule,
+// direction), kept as heap-resident slices so derivation allocates nothing
+// for the label. The trailing byte is the direction.
 var (
-	encLabelAgent      = []byte("WMSH-v0-enc\x01")
-	encLabelController = []byte("WMSH-v0-enc\x02")
+	encLabelAgent      = []byte("WMSH-v1-enc\x01")
+	encLabelController = []byte("WMSH-v1-enc\x02")
+	sesLabelAgent      = []byte("WMSH-v1-ses\x01")
+	sesLabelController = []byte("WMSH-v1-ses\x02")
+	sessionLabel       = []byte("WMSH-v1-session")
+	bindLabel          = []byte("WMSH-v1-bind")
 )
 
-func labelFor(dir byte) []byte {
-	if dir == dirController {
+func labelFor(dir byte, session bool) []byte {
+	switch {
+	case session && dir == dirController:
+		return sesLabelController
+	case session:
+		return sesLabelAgent
+	case dir == dirController:
 		return encLabelController
+	default:
+		return encLabelAgent
 	}
-	return encLabelAgent
 }
 
 type NetworkID [8]byte
@@ -76,6 +97,7 @@ var (
 	ErrIdentity  = errors.New("wmproto: wrong or empty identity")
 	ErrLength    = errors.New("wmproto: invalid length")
 	ErrHeader    = errors.New("wmproto: invalid header")
+	ErrVersion   = errors.New("wmproto: unsupported wire version")
 	ErrType      = errors.New("wmproto: unsupported message type")
 	ErrFlags     = errors.New("wmproto: invalid flags")
 	ErrAuth      = errors.New("wmproto: authentication failed")
@@ -83,16 +105,20 @@ var (
 	ErrCapacity  = errors.New("wmproto: capacity exceeded")
 	ErrChallenge = errors.New("wmproto: invalid or expired challenge")
 	ErrReplay    = errors.New("wmproto: duplicate or replayed message")
+	ErrStale     = errors.New("wmproto: handshake does not prove freshness")
+	ErrSequence  = errors.New("wmproto: outbound sequence must increase")
+	ErrSession   = errors.New("wmproto: no session key established")
 	ErrClock     = errors.New("wmproto: clock moved backwards")
 )
 
-// Header is the decoded v0 header. The codec checks Network and KeyID against
+// Header is the decoded header. The codec checks Network and KeyID against
 // its configured values, and Decode additionally pins the expected sender.
 // Sequence is scoped to Sender and Boot and, for nonce safety under GCM, must
 // strictly increase across every message a node sends under one boot (Announce
 // and Report for an agent; Query and Ack for a controller). Exchange is a fresh
 // controller-issued challenge for query, report, and ack; an announce uses the
-// zero value.
+// zero value. MaxVersion is the sender's advertised highest wire version; it
+// is filled by Decode and ignored by Encode, which always advertises Version.
 type Header struct {
 	Type         MessageType
 	Flags        uint16
@@ -103,30 +129,46 @@ type Header struct {
 	Sequence     uint64
 	LeaseSeconds uint16
 	KeyID        uint16
+	MaxVersion   uint8
+}
+
+// aeadSlot caches one derived AEAD. gen ties a session slot to the session
+// key it was derived from, so installing a new session invalidates it.
+type aeadSlot struct {
+	set    bool
+	dir    byte
+	sender NodeID
+	boot   BootID
+	gen    uint32
+	aead   cipher.AEAD
+	// Outbound only: the last sequence sealed under this key, so the same
+	// nonce is never used twice.
+	sealed  bool
+	lastSeq uint64
+}
+
+func (s *aeadSlot) hit(dir byte, sender NodeID, boot BootID, gen uint32) bool {
+	return s.set && s.dir == dir && s.sender == sender && s.boot == boot && s.gen == gen
 }
 
 // Codec authenticates and encrypts messages for one network and one per-agent
 // key. Use a distinct random 32-byte key for each agent, shared only with its
 // configured controller; a group key would let any member read or forge
 // another's traffic. Each codec encodes one direction and decodes the other,
-// so it caches one AEAD per direction, rederiving only when the peer's boot id
-// changes. It reuses crypto state and is therefore not safe for concurrent use.
+// and caches one AEAD per (direction of use, schedule), rederiving only when a
+// boot id or the session changes. It reuses crypto state and is therefore not
+// safe for concurrent use.
 type Codec struct {
 	network NetworkID
 	keyID   uint16
-	kdf     hash.Hash // HMAC-SHA256(masterKey), reused for subkey derivation
+	kdf     hash.Hash // HMAC-SHA256(control key): static subkeys and session keys
 
-	encSender NodeID
-	encBoot   BootID
-	encDir    byte
-	encAEAD   cipher.AEAD
-	encSet    bool
+	sesKDF hash.Hash // HMAC-SHA256(session key); nil until SetSession
+	sesGen uint32
 
-	decSender NodeID
-	decBoot   BootID
-	decDir    byte
-	decAEAD   cipher.AEAD
-	decSet    bool
+	// index 0: static schedule (Announce/Query); index 1: session (Report/Ack)
+	enc [2]aeadSlot
+	dec [2]aeadSlot
 
 	subkey [sha256.Size]byte
 	nonce  [nonceSize]byte
@@ -146,6 +188,55 @@ func NewCodec(network NetworkID, keyID uint16, key []byte) (*Codec, error) {
 	return &Codec{network: network, keyID: keyID, kdf: hmac.New(sha256.New, key)}, nil
 }
 
+// KeyID returns the key id this codec was built with.
+func (c *Codec) KeyID() uint16 { return c.keyID }
+
+// DeriveSession computes the session key for one (agent boot, controller boot)
+// pair from the X25519 shared secret of the two ephemeral public keys carried
+// by Announce and Query. The control key is mixed in, so only a holder of that
+// key can complete the handshake; the ephemeral secret is mixed in, so the
+// control key alone cannot recompute the result once the ephemeral private
+// keys are gone. Both boot ids and both public keys are bound to rule out
+// reuse across pairs.
+func (c *Codec) DeriveSession(shared []byte, agentBoot, ctrlBoot BootID, agentPub, ctrlPub *[PubKeySize]byte) [KeySize]byte {
+	var out [KeySize]byte
+	c.kdf.Reset()
+	c.kdf.Write(sessionLabel)
+	c.kdf.Write(shared)
+	c.kdf.Write(agentBoot[:])
+	c.kdf.Write(ctrlBoot[:])
+	c.kdf.Write(agentPub[:])
+	c.kdf.Write(ctrlPub[:])
+	c.kdf.Sum(out[:0])
+	return out
+}
+
+// SetSession installs the session key that Report and Ack are sealed under and
+// drops any AEAD derived from the previous one. The key is bound to the
+// control key once more here, so the session schedule depends on both even if
+// a caller supplies a key that did not come from DeriveSession.
+func (c *Codec) SetSession(key [KeySize]byte) {
+	var bound [sha256.Size]byte
+	c.kdf.Reset()
+	c.kdf.Write(bindLabel)
+	c.kdf.Write(key[:])
+	c.kdf.Sum(bound[:0])
+	c.sesKDF = hmac.New(sha256.New, bound[:])
+	clear(bound[:])
+	c.sesGen++
+	c.enc[1], c.dec[1] = aeadSlot{}, aeadSlot{}
+}
+
+// ClearSession forgets the session key; Report and Ack then fail with ErrSession.
+func (c *Codec) ClearSession() {
+	c.sesKDF = nil
+	c.sesGen++
+	c.enc[1], c.dec[1] = aeadSlot{}, aeadSlot{}
+}
+
+// HasSession reports whether a session key is installed.
+func (c *Codec) HasSession() bool { return c.sesKDF != nil }
+
 func directionOf(t MessageType) byte {
 	switch t {
 	case Announce, Report:
@@ -157,15 +248,25 @@ func directionOf(t MessageType) byte {
 	}
 }
 
-// deriveAEAD computes the per-(direction, sender, boot) AES-256-GCM subkey. It
-// allocates (NewCipher/NewGCM) and runs only on a cache miss, i.e. once per
-// boot id, so the steady-state Encode/Decode path stays allocation-free.
-func (c *Codec) deriveAEAD(dir byte, sender NodeID, boot BootID) (cipher.AEAD, error) {
-	c.kdf.Reset()
-	c.kdf.Write(labelFor(dir))
-	c.kdf.Write(sender[:])
-	c.kdf.Write(boot[:])
-	c.kdf.Sum(c.subkey[:0])
+// usesSession reports whether a message type is sealed under the session key.
+func usesSession(t MessageType) bool { return t == Report || t == Ack }
+
+// deriveAEAD computes the per-(schedule, direction, sender, boot) AES-256-GCM
+// subkey. It allocates (NewCipher/NewGCM) and runs only on a cache miss, so
+// the steady-state Encode/Decode path stays allocation-free.
+func (c *Codec) deriveAEAD(session bool, dir byte, sender NodeID, boot BootID) (cipher.AEAD, error) {
+	kdf := c.kdf
+	if session {
+		if c.sesKDF == nil {
+			return nil, ErrSession
+		}
+		kdf = c.sesKDF
+	}
+	kdf.Reset()
+	kdf.Write(labelFor(dir, session))
+	kdf.Write(sender[:])
+	kdf.Write(boot[:])
+	kdf.Sum(c.subkey[:0])
 	block, err := aes.NewCipher(c.subkey[:KeySize])
 	if err != nil {
 		return nil, err
@@ -173,28 +274,24 @@ func (c *Codec) deriveAEAD(dir byte, sender NodeID, boot BootID) (cipher.AEAD, e
 	return cipher.NewGCM(block)
 }
 
-func (c *Codec) encAEADFor(dir byte, sender NodeID, boot BootID) (cipher.AEAD, error) {
-	if c.encSet && c.encDir == dir && c.encSender == sender && c.encBoot == boot {
-		return c.encAEAD, nil
+func slotIndex(session bool) int {
+	if session {
+		return 1
 	}
-	aead, err := c.deriveAEAD(dir, sender, boot)
-	if err != nil {
-		return nil, err
-	}
-	c.encDir, c.encSender, c.encBoot, c.encAEAD, c.encSet = dir, sender, boot, aead, true
-	return aead, nil
+	return 0
 }
 
-func (c *Codec) decAEADFor(dir byte, sender NodeID, boot BootID) (cipher.AEAD, error) {
-	if c.decSet && c.decDir == dir && c.decSender == sender && c.decBoot == boot {
-		return c.decAEAD, nil
+func (c *Codec) encSlotFor(session bool, dir byte, sender NodeID, boot BootID) (*aeadSlot, error) {
+	s := &c.enc[slotIndex(session)]
+	if s.hit(dir, sender, boot, c.sesGen) {
+		return s, nil
 	}
-	aead, err := c.deriveAEAD(dir, sender, boot)
+	aead, err := c.deriveAEAD(session, dir, sender, boot)
 	if err != nil {
 		return nil, err
 	}
-	c.decDir, c.decSender, c.decBoot, c.decAEAD, c.decSet = dir, sender, boot, aead, true
-	return aead, nil
+	*s = aeadSlot{set: true, dir: dir, sender: sender, boot: boot, gen: c.sesGen, aead: aead}
+	return s, nil
 }
 
 // setNonce writes a 12-byte nonce of four zero bytes and the 8-byte sequence.
@@ -207,9 +304,10 @@ func (c *Codec) setNonce(seq uint64) {
 // Encode writes one authenticated, encrypted datagram to dst and returns the
 // number of bytes used. dst may overlap body. On an error, dst is unchanged in
 // length (its bytes may be partially written). Caller-generated boot IDs and
-// challenges must be unpredictable and non-repeating, and Sequence must be
-// unique per boot across all message types; the codec does not generate
-// randomness and does not track sequences for Encode.
+// challenges must be unpredictable and non-repeating; the codec does not
+// generate randomness. Sequence must strictly increase per boot across all
+// message types: Encode refuses a sequence at or below the last one it sealed
+// under the same key.
 func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
 	if c == nil || c.kdf == nil {
 		return 0, ErrKey
@@ -231,6 +329,15 @@ func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
 	if len(dst) < total {
 		return 0, ErrLength
 	}
+	slot, err := c.encSlotFor(usesSession(h.Type), dir, h.Sender, h.Boot)
+	if err != nil {
+		return 0, err
+	}
+	// The nonce is the sequence, so sealing a sequence twice under one key
+	// would break GCM. Refuse; a retransmission must resend the same bytes.
+	if slot.sealed && h.Sequence <= slot.lastSeq {
+		return 0, ErrSequence
+	}
 	// Copy the body into place first so it survives even when it overlaps the
 	// region that becomes the header.
 	copy(dst[HeaderSize:HeaderSize+len(body)], body)
@@ -246,26 +353,33 @@ func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
 	binary.BigEndian.PutUint16(dst[64:66], h.LeaseSeconds)
 	binary.BigEndian.PutUint16(dst[66:68], uint16(len(body)))
 	binary.BigEndian.PutUint16(dst[68:70], h.KeyID)
-	dst[70], dst[71] = 0, 0
+	dst[70], dst[71] = Version, 0 // highest version this build supports; reserved
 
-	aead, err := c.encAEADFor(dir, h.Sender, h.Boot)
-	if err != nil {
-		return 0, err
-	}
 	c.setNonce(h.Sequence)
 	// Seal in place: plaintext[:0] as dst so the ciphertext+tag overwrite the
 	// plaintext region with no allocation.
-	ct := aead.Seal(dst[HeaderSize:HeaderSize], c.nonce[:], dst[HeaderSize:HeaderSize+len(body)], dst[:HeaderSize])
+	ct := slot.aead.Seal(dst[HeaderSize:HeaderSize], c.nonce[:], dst[HeaderSize:HeaderSize+len(body)], dst[:HeaderSize])
+	slot.sealed, slot.lastSeq = true, h.Sequence
 	if len(ct) != len(body)+TagSize {
 		return 0, ErrLength
 	}
 	return total, nil
 }
 
+// PeekKeyID reads the unauthenticated key id of a datagram so a receiver that
+// holds more than one key for a sender (during rotation) can pick the codec to
+// try. Decode then authenticates the choice.
+func PeekKeyID(datagram []byte) (uint16, bool) {
+	if len(datagram) < HeaderSize+TagSize {
+		return 0, false
+	}
+	return binary.BigEndian.Uint16(datagram[68:70]), true
+}
+
 // Decode authenticates, decrypts, and validates exactly one datagram from
-// expectedSender. The returned body aliases datagram (the plaintext is written
-// in place over the ciphertext) and is valid only until datagram is reused. Do
-// not select a key solely by trusting the unauthenticated sender field.
+// expectedSender. The returned body aliases the codec's own buffer, not the
+// datagram, and is valid only until the next Decode on this codec. Do not
+// select a key solely by trusting the unauthenticated sender field.
 func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, error) {
 	var h Header
 	if c == nil || c.kdf == nil {
@@ -281,8 +395,11 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	if bodyLen > MaxBody || len(datagram) != HeaderSize+bodyLen+TagSize {
 		return h, nil, ErrLength
 	}
-	if string(datagram[:4]) != "WMSH" || datagram[4] != Version || datagram[70] != 0 || datagram[71] != 0 {
+	if string(datagram[:4]) != "WMSH" || datagram[71] != 0 {
 		return h, nil, ErrHeader
+	}
+	if datagram[4] < MinVersion || datagram[4] > Version || datagram[70] < datagram[4] {
+		return h, nil, ErrVersion
 	}
 	h.Type = MessageType(datagram[5])
 	h.Flags = binary.BigEndian.Uint16(datagram[6:8])
@@ -293,6 +410,7 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	h.Sequence = binary.BigEndian.Uint64(datagram[56:64])
 	h.LeaseSeconds = binary.BigEndian.Uint16(datagram[64:66])
 	h.KeyID = binary.BigEndian.Uint16(datagram[68:70])
+	h.MaxVersion = datagram[70]
 	if h.Network != c.network || h.Sender != expectedSender || h.KeyID != c.keyID {
 		return Header{}, nil, ErrIdentity
 	}
@@ -300,9 +418,18 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	if dir == 0 {
 		return Header{}, nil, ErrType
 	}
-	aead, err := c.decAEADFor(dir, h.Sender, h.Boot)
-	if err != nil {
-		return Header{}, nil, err
+	// A cache miss derives into a local. The slot is only replaced once the tag
+	// verifies, so forged datagrams with made-up boot ids cannot evict the
+	// genuine peer's cached key.
+	session := usesSession(h.Type)
+	slot := &c.dec[slotIndex(session)]
+	aead, miss := slot.aead, false
+	if !slot.hit(dir, h.Sender, h.Boot, c.sesGen) {
+		var err error
+		if aead, err = c.deriveAEAD(session, dir, h.Sender, h.Boot); err != nil {
+			return Header{}, nil, err
+		}
+		miss = true
 	}
 	c.setNonce(h.Sequence)
 	// Open into the codec's own buffer, not over the input: Decode must leave
@@ -312,6 +439,9 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	pt, err := aead.Open(c.plain[:0], c.nonce[:], datagram[HeaderSize:HeaderSize+bodyLen+TagSize], datagram[:HeaderSize])
 	if err != nil {
 		return Header{}, nil, ErrAuth
+	}
+	if miss {
+		*slot = aeadSlot{set: true, dir: dir, sender: h.Sender, boot: h.Boot, gen: c.sesGen, aead: aead}
 	}
 	if err := validateHeader(h, bodyLen); err != nil {
 		return Header{}, nil, err
@@ -334,14 +464,21 @@ func validateHeader(h Header, bodyLen int) error {
 		if h.Flags & ^Urgent != 0 {
 			return ErrFlags
 		}
-		if h.Exchange != (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != 0 {
+		if h.Exchange != (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != AnnounceBodySize {
 			return ErrHeader
 		}
-	case Query, Ack:
+	case Query:
 		if h.Flags != 0 {
 			return ErrFlags
 		}
-		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != 0 {
+		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != QueryBodySize {
+			return ErrHeader
+		}
+	case Ack:
+		if h.Flags != 0 {
+			return ErrFlags
+		}
+		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != AckBodySize {
 			return ErrHeader
 		}
 	case Report:

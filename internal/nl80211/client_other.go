@@ -1,0 +1,32 @@
+//go:build !linux
+
+package nl80211
+
+// Client is present on non-Linux hosts so platform-neutral consumers compile.
+// Every operation returns ErrUnsupported.
+type Client struct{}
+
+func Open() (*Client, error)                      { return nil, ErrUnsupported }
+func (c *Client) Close() error                    { return nil }
+func (c *Client) Stations(int) ([]Station, error) { return nil, ErrUnsupported }
+func (c *Client) GetStation(int, [6]byte) (Station, bool, error) {
+	return Station{}, false, ErrUnsupported
+}
+func (c *Client) SetStationAirtimeWeight(int, [6]byte, uint16) error { return ErrUnsupported }
+func (c *Client) SurveyInUse(int) (Survey, bool, error) {
+	return Survey{}, false, ErrUnsupported
+}
+func (c *Client) NewStationInterface(int, string, bool) error { return ErrUnsupported }
+func (c *Client) NewMeshInterface(int, string) error          { return ErrUnsupported }
+func (c *Client) DeleteInterface(int) error                   { return ErrUnsupported }
+
+func Stations(int) ([]Station, error) { return nil, ErrUnsupported }
+func GetStation(int, [6]byte) (Station, bool, error) {
+	return Station{}, false, ErrUnsupported
+}
+func SetStationAirtimeWeight(int, [6]byte, uint16) error { return ErrUnsupported }
+func SurveyInUse(int) (Survey, bool, error)              { return Survey{}, false, ErrUnsupported }
+func NewStationInterface(int, string, bool) error        { return ErrUnsupported }
+func NewMeshInterface(int, string) error                 { return ErrUnsupported }
+func DeleteInterface(int) error                          { return ErrUnsupported }
+func SetInterfaceUp(string) error                        { return ErrUnsupported }

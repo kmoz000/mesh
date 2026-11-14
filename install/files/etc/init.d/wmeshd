@@ -13,14 +13,17 @@ start_service() {
 	. /lib/functions.sh
 	config_load wmesh
 
-	local enabled role net nodeid controller_id key_file controller_addr port
-	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr gps
+	local enabled role net nodeid controller_id key_file controller_addr port key_id
+	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file gps rssi_magnitude
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
 	config_get net           global net ''
 	config_get nodeid        global id ''
 	config_get controller_id global controller_id ''
-	config_get key_file      global key_file '/etc/wmeshd/net.key'
+	config_get key_file      global key_file '/etc/wmeshd/control.key'
+	config_get key_id        global key_id '1'
+	config_get bh_key_file   global backhaul_key_file ''
+	config_get_bool rssi_magnitude global qca_rssi_magnitude 0
 	config_get controller_addr global controller_addr ''
 	config_get port          global port '48213'
 	config_get bh_ssid       global backhaul_ssid ''
@@ -39,6 +42,7 @@ start_service() {
 	set --
 	if [ "$role" = "root" ]; then
 		apmode=root
+		[ -f /etc/wmeshd/agents.txt ] || { echo 'wmeshd: /etc/wmeshd/agents.txt missing'; return 1; }
 		set -- controller -net "$net" -port "$port" -state /tmp/wmesh-state.txt
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 		[ -f /etc/wmeshd/agents.txt ] && set -- "$@" -agents /etc/wmeshd/agents.txt
@@ -46,22 +50,21 @@ start_service() {
 		apmode=relay
 		[ -f "$key_file" ] || { echo "wmeshd: key file $key_file missing"; return 1; }
 		[ -n "$controller_id" ] || { echo "wmeshd: set wmesh.global.controller_id"; return 1; }
-		set -- agent -net "$net" -controller-id "$controller_id" -key-file "$key_file" -port "$port"
+		set -- agent -net "$net" -controller-id "$controller_id" -key-file "$key_file" -key-id "$key_id" -port "$port"
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 		[ -n "$controller_addr" ] && set -- "$@" -controller-addr "$controller_addr"
 	fi
 
-	# env is word-split into KEY=VAL pairs; values must be space-free (ours are).
-	local env="WMESH_AP_MODE=$apmode"
-	[ -n "$bh_ssid" ] && env="$env WMESH_BACKHAUL_SSID=$bh_ssid WMESH_BACKHAUL_RADIO=$bh_radio WMESH_BACKHAUL_STA_IF=$bh_sta_if"
-	[ -n "$bh_bssid" ] && env="$env WMESH_BACKHAUL_BSSID=$bh_bssid"
-	[ -n "$bh_freq" ] && env="$env WMESH_BACKHAUL_FREQ=$bh_freq"
-	[ "$bh_4addr" = "1" ] && env="$env WMESH_BACKHAUL_4ADDR=1"
-	[ "$gps" = "1" ] && env="$env WMESH_GPS=1"
-
 	procd_open_instance
 	procd_set_param command "$BIN" "$@"
-	procd_set_param env $env
+	procd_set_param env "WMESH_AP_MODE=$apmode"
+	[ -n "$bh_ssid" ] && procd_append_param env "WMESH_BACKHAUL_SSID=$bh_ssid" "WMESH_BACKHAUL_RADIO=$bh_radio" "WMESH_BACKHAUL_STA_IF=$bh_sta_if"
+	[ -n "$bh_key_file" ] && procd_append_param env "WMESH_BACKHAUL_KEY_FILE=$bh_key_file"
+	[ -n "$bh_bssid" ] && procd_append_param env "WMESH_BACKHAUL_BSSID=$bh_bssid"
+	[ -n "$bh_freq" ] && procd_append_param env "WMESH_BACKHAUL_FREQ=$bh_freq"
+	[ "$bh_4addr" = "1" ] && procd_append_param env WMESH_BACKHAUL_4ADDR=1
+	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
+	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	procd_set_param respawn
 	procd_set_param stdout 1
 	procd_set_param stderr 1

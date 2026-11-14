@@ -18,6 +18,7 @@ func TestCodecZeroAlloc(t *testing.T) {
 	var buf [MaxDatagram]byte
 
 	if got := testing.AllocsPerRun(200, func() {
+		h.Sequence++ // a sequence is sealed once
 		if _, err := c.Encode(buf[:], h, encoded); err != nil {
 			t.Fatal(err)
 		}
@@ -25,6 +26,7 @@ func TestCodecZeroAlloc(t *testing.T) {
 		t.Fatalf("Encode allocs/op = %.1f, want 0", got)
 	}
 
+	h.Sequence++
 	n, err := c.Encode(buf[:], h, encoded)
 	if err != nil {
 		t.Fatal(err)
