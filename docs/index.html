@@ -149,14 +149,23 @@ header.bar{position:fixed;top:0;left:0;right:0;z-index:40;
 .cta{display:flex;flex-wrap:wrap;gap:12px}
 .btn{position:relative;isolation:isolate;overflow:clip;font-family:var(--f-mono);
   font-size:var(--t-s);font-weight:700;padding:13px 20px;border-radius:4px;
-  border:1px solid var(--ink);transition:color .3s}
+  border:1px solid var(--ink);background:transparent;color:var(--ink);
+  transition:color .3s,filter .3s}
 .btn .fill{position:absolute;inset:0;z-index:-1;background:var(--ink);
-  clip-path:circle(0% at 50% 50%)}
-.btn.primary{color:var(--panel)}.btn.primary .fill{clip-path:circle(140% at 50% 50%)}
-.btn.primary:active{filter:brightness(1.1)}
-.btn.ghost{color:var(--ink)}
+  clip-path:circle(0% at 50% 50%);transition:clip-path .5s cubic-bezier(.16,.84,.44,1)}
+/* primary is a SOLID button — its label is always visible, no JS required */
+.btn.primary{color:var(--panel);background:var(--ink)}
+.btn.primary .fill{display:none}
+@media (hover:hover){
+  .btn.ghost:hover{color:var(--panel)}
+  .btn.ghost:hover .fill{clip-path:circle(140% at 50% 50%)}
+  .btn.primary:hover{filter:brightness(1.12)}
+}
+.btn.ghost:focus-visible{color:var(--panel)}
+.btn.ghost:focus-visible .fill{clip-path:circle(140% at 50% 50%)}
 .btn.ghost:active .fill{clip-path:circle(140% at 50% 50%)}
 .btn.ghost:active{color:var(--panel)}
+.btn:active{transform:translateY(1px)}
 .scroll-cue{position:absolute;left:var(--pad);bottom:20px;z-index:2;
   font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);
   display:flex;align-items:center;gap:9px;letter-spacing:.08em}
@@ -864,16 +873,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   if (document.readyState === 'complete') whenReady();
   else addEventListener('load', whenReady);
 
-  /* ---------- button fill from pointer ---------- */
-  if (!reduce) document.querySelectorAll('.btn').forEach(btn => {
-    const fill = btn.querySelector('.fill'); if (!fill) return;
-    const at = e => { const r = btn.getBoundingClientRect(); return `${e.clientX-r.left}px ${e.clientY-r.top}px`; };
-    btn.addEventListener('pointerenter', e => window.gsap && gsap.to(fill, {clipPath:`circle(140% at ${at(e)})`, duration:.5, ease:'power3.out', overwrite:true}));
-    btn.addEventListener('pointerleave', e => window.gsap && gsap.to(fill, {clipPath:`circle(0% at ${at(e)})`, duration:.45, ease:'power3.out', overwrite:true}));
-    if (btn.classList.contains('primary')) return;
-    btn.addEventListener('pointerenter', () => btn.style.color = 'var(--panel)');
-    btn.addEventListener('pointerleave', () => btn.style.color = '');
-  });
+  /* Buttons are pure CSS now (primary solid, ghost fills on hover) — no JS, no invisible-text bugs. */
 
   /* ---------- documentation loader (lazy: marked + mermaid only when the docs are approached) ---------- */
   const content = document.getElementById('content');
