@@ -311,7 +311,7 @@ main.doc{counter-reset:h2}
   border-radius:4px;padding:4px 10px;font-size:.7rem;cursor:pointer;font-family:var(--f-mono)}
 .codewrap:hover .copy,.copy:focus-visible{opacity:1}
 .copy:hover{color:#fff;border-color:var(--signal)}
-pre.mermaid{background:var(--panel);border:1px solid var(--line);border-radius:6px;
+pre.mermaid{background:#13181f;border:1px solid var(--line);border-radius:6px;
   padding:22px;text-align:center;margin:1.5em 0;overflow:auto}
 .doc figure{margin:1.6em 0;padding:0;border:1px solid var(--line);border-radius:6px;
   overflow:hidden;background:var(--panel)}
@@ -322,14 +322,42 @@ pre.mermaid{background:var(--panel);border:1px solid var(--line);border-radius:6
 
 /* ---- product (T2) ---- */
 .product{border-top:1px solid var(--line);background:var(--panel)}
-.product-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(30px,5vw,70px);align-items:center}
-.product-art{border:1px solid var(--line);border-radius:6px;background:var(--ground);
-  padding:clamp(20px,4vw,40px);box-shadow:var(--shadow)}
-.product-art svg{width:100%;height:auto;color:var(--ink)}
-.product-art .sig{fill:var(--signal)}
-.product-art .stroke{stroke:var(--ink)}
-.product-art .lead{stroke:var(--line);stroke-dasharray:2 4}
-.product-art text{font-family:var(--f-mono);fill:var(--muted)}
+.product-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(30px,5vw,70px);align-items:center}
+/* product stage — a light lightbox so the white-background shots read in both themes */
+.stage{position:relative;aspect-ratio:4/5;background:#f3f4ef;border:1px solid var(--line);
+  border-radius:8px;overflow:hidden;display:grid;place-items:center;box-shadow:var(--shadow)}
+.stage .grat{position:absolute;inset:0;width:100%;height:100%}
+.stage-rings{position:absolute;top:34%;left:50%;width:64%;aspect-ratio:1;translate:-50% -50%;z-index:0;pointer-events:none}
+.stage-rings span{position:absolute;inset:0;margin:auto;width:40%;aspect-ratio:1;border-radius:50%;
+  border:1.5px solid var(--signal);opacity:0}
+.stage-unit{position:relative;z-index:1;width:70%;max-width:340px;aspect-ratio:422/450}
+.unit-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;
+  transition:opacity .45s ease;mix-blend-mode:multiply}
+.unit-img.active{opacity:1}
+.angles{position:absolute;bottom:14px;left:50%;translate:-50% 0;display:flex;gap:8px;z-index:3}
+.angles button{width:46px;height:46px;border:1px solid #d9dcd4;border-radius:7px;background:#fff;
+  cursor:pointer;padding:5px;overflow:hidden;transition:border-color .2s,transform .2s}
+.angles button:hover{border-color:var(--signal);transform:translateY(-2px)}
+.angles button.active{border-color:var(--signal)}
+.angles button img{width:100%;height:100%;object-fit:contain}
+.stage-tag{position:absolute;top:14px;left:16px;z-index:2;font-size:var(--t-xs);letter-spacing:.06em;color:#596069}
+/* live mesh showcase */
+.mesh-live{margin-top:clamp(30px,5vh,56px);display:grid;grid-template-columns:1.25fr .75fr;
+  gap:clamp(26px,4vw,56px);align-items:center;border-top:1px solid var(--line);padding-top:clamp(30px,5vh,52px)}
+.mesh-stage{position:relative;background:#f3f4ef;border:1px solid var(--line);border-radius:8px;
+  min-height:150px;padding:26px 30px 36px;display:flex;align-items:center;justify-content:space-between;
+  box-shadow:var(--shadow)}
+.mesh-stage .node{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;gap:10px;flex:none}
+.mesh-stage .node img{width:72px;height:auto;mix-blend-mode:multiply}
+.mesh-stage .ntag{font-size:var(--t-xs);letter-spacing:.08em;color:#596069}
+.mlink{position:absolute;left:96px;right:96px;top:50%;translate:0 -60%;height:40px;z-index:1}
+.mlink-label{position:absolute;left:50%;top:50%;translate:-50% 14px;font-size:var(--t-xs);color:#596069;z-index:2;white-space:nowrap;background:#f3f4ef;padding:0 8px}
+.mesh-steps{list-style:none;counter-reset:ms;padding:0;margin:0;display:grid;gap:15px}
+.mesh-steps li{counter-increment:ms;position:relative;padding-left:42px;font-size:var(--t-s);color:var(--muted);line-height:1.5}
+.mesh-steps li b{color:var(--ink);font-weight:600}
+.mesh-steps li::before{content:counter(ms,decimal-leading-zero);position:absolute;left:0;top:1px;
+  font-family:var(--f-mono);font-size:var(--t-xs);color:var(--signal)}
+@media (max-width:900px){.mesh-live{grid-template-columns:1fr;gap:28px}}
 .product-spec h3{font-size:var(--t-l);letter-spacing:-.035em;margin-bottom:14px}
 .product-spec p{color:var(--muted);max-width:46ch;margin:0 0 24px}
 .spec{margin:0 0 26px;border-top:1px solid var(--line)}
@@ -550,53 +578,30 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <p class="lede">A tri-band QSDK access point. wmeshd runs on it as a single Go binary.</p>
   </div>
   <div class="product-grid">
-    <div class="product-art reveal">
-      <svg viewBox="0 0 640 440" role="img" aria-label="Technical illustration of the T2 tri-band access point with a 6 GHz Wi-Fi 7 backhaul">
-        <!-- signal fan (the 6 GHz backhaul) -->
-        <g fill="none" stroke="var(--signal)" stroke-width="2" stroke-linecap="round" opacity="0.9">
-          <path d="M292 150 A 40 40 0 0 1 348 150"/>
-          <path d="M276 150 A 62 62 0 0 1 364 150"/>
-          <path d="M260 150 A 84 84 0 0 1 380 150"/>
+    <div class="stage reveal" id="stage">
+      <svg class="grat" viewBox="0 0 400 480" preserveAspectRatio="none" aria-hidden="true">
+        <g stroke="var(--line)" stroke-width="1" opacity="0.6">
+          <line x1="80" y1="0" x2="80" y2="480"/><line x1="160" y1="0" x2="160" y2="480"/>
+          <line x1="240" y1="0" x2="240" y2="480"/><line x1="320" y1="0" x2="320" y2="480"/>
+          <line x1="0" y1="96" x2="400" y2="96"/><line x1="0" y1="192" x2="400" y2="192"/>
+          <line x1="0" y1="288" x2="400" y2="288"/><line x1="0" y1="384" x2="400" y2="384"/>
         </g>
-        <circle cx="320" cy="150" r="5" class="sig" fill="var(--signal)"/>
-        <!-- device body -->
-        <rect x="220" y="165" width="200" height="205" rx="16" fill="none" class="stroke" stroke="var(--ink)" stroke-width="2"/>
-        <!-- status LED -->
-        <circle cx="320" cy="212" r="6" class="sig" fill="var(--signal)"/>
-        <circle cx="320" cy="212" r="12" fill="none" class="stroke" stroke="var(--ink)" stroke-width="1" opacity="0.5"/>
-        <!-- wordmark -->
-        <text x="320" y="268" text-anchor="middle" font-size="30" font-weight="700" fill="var(--ink)" letter-spacing="-1">T2</text>
-        <!-- vents -->
-        <g class="stroke" stroke="var(--ink)" stroke-width="1.5" stroke-linecap="round" opacity="0.4">
-          <line x1="268" y1="300" x2="372" y2="300"/>
-          <line x1="268" y1="312" x2="372" y2="312"/>
-          <line x1="268" y1="324" x2="372" y2="324"/>
-        </g>
-        <!-- ports -->
-        <g fill="none" class="stroke" stroke="var(--ink)" stroke-width="1.5">
-          <rect x="262" y="350" width="22" height="14" rx="2"/>
-          <rect x="294" y="350" width="22" height="14" rx="2"/>
-          <rect x="326" y="350" width="22" height="14" rx="2"/>
-          <rect x="358" y="350" width="22" height="14" rx="2"/>
-        </g>
-        <!-- callouts -->
-        <g class="lead" stroke="var(--line)" stroke-width="1">
-          <line x1="382" y1="105" x2="452" y2="105"/>
-          <line x1="420" y1="268" x2="452" y2="268"/>
-          <line x1="258" y1="358" x2="188" y2="358"/>
-        </g>
-        <circle cx="452" cy="105" r="2.5" class="sig" fill="var(--signal)"/>
-        <circle cx="452" cy="268" r="2.5" fill="var(--ink)"/>
-        <circle cx="188" cy="358" r="2.5" fill="var(--ink)"/>
-        <text x="462" y="102" font-size="13">6 GHz · Wi-Fi 7</text>
-        <text x="462" y="118" font-size="12" opacity="0.7">160 MHz backhaul</text>
-        <text x="462" y="272" font-size="13">tri-band · MLO</text>
-        <text x="180" y="355" text-anchor="end" font-size="13">aarch64 · QSDK</text>
-        <text x="180" y="371" text-anchor="end" font-size="12" opacity="0.7">OpenWrt</text>
       </svg>
+      <div class="stage-rings" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="stage-unit" id="stageUnit">
+        <img class="unit-img active" src="img/t2-a.avif" alt="T2 Relay, three-quarter view" width="422" height="450" loading="lazy" decoding="async">
+        <img class="unit-img" src="img/t2-b.avif" alt="T2 Relay, front view" width="422" height="450" loading="lazy" decoding="async">
+        <img class="unit-img" src="img/t2-c.avif" alt="T2 Relay, alternate view" width="422" height="450" loading="lazy" decoding="async">
+      </div>
+      <div class="angles" role="group" aria-label="Rotate the unit">
+        <button type="button" class="active" data-i="0" aria-label="Three-quarter view"><img src="img/t2-a.avif" alt="" width="40" height="40"></button>
+        <button type="button" data-i="1" aria-label="Front view"><img src="img/t2-b.avif" alt="" width="40" height="40"></button>
+        <button type="button" data-i="2" aria-label="Alternate view"><img src="img/t2-c.avif" alt="" width="40" height="40"></button>
+      </div>
+      <span class="stage-tag mono">LIVE UNIT · 6 GHz</span>
     </div>
     <div class="product-spec reveal">
-      <h3>T2 access point</h3>
+      <h3>T2 Relay</h3>
       <p>The reference unit for this work. Everything shown here was measured on it, unmodified,
         with the mesh control plane added as one binary beside the stock radio stack.</p>
       <dl class="spec">
@@ -605,8 +610,32 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <div><dt>Backhaul</dt><dd>6 GHz · 160 MHz · Wi-Fi 7</dd></div>
         <div><dt>Control plane</dt><dd>wmeshd · pure Go · MIT</dd></div>
       </dl>
-      <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Read the technical paper</a>
+      <div class="cta">
+        <a class="btn primary" href="https://cyberantennas.com/products/T2-RELAY"><span class="fill" aria-hidden="true"></span>View the T2 Relay ↗</a>
+        <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Read the paper</a>
+      </div>
     </div>
+  </div>
+
+  <div class="mesh-live reveal">
+    <div class="mesh-stage" role="img" aria-label="Two T2 nodes linked by a 6 GHz wireless backhaul carrying traffic">
+      <div class="node"><img src="img/t2-b.avif" alt="" width="72" height="77" loading="lazy"><span class="ntag mono">ROOT</span></div>
+      <svg class="mlink" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="8" y1="40" x2="392" y2="40" stroke="var(--line)" stroke-width="2"/>
+        <line x1="8" y1="40" x2="392" y2="40" stroke="var(--signal)" stroke-width="2" stroke-dasharray="3 11" opacity="0.55"/>
+        <circle class="pulse" cy="40" r="4.5" fill="var(--signal)"/>
+        <circle class="pulse" cy="40" r="4.5" fill="var(--signal)"/>
+        <circle class="pulse" cy="40" r="4.5" fill="var(--signal)"/>
+      </svg>
+      <div class="node"><img src="img/t2-b.avif" alt="" width="72" height="77" loading="lazy"><span class="ntag mono">LEAF</span></div>
+      <span class="mlink-label mono">6 GHz · Wi-Fi 7 backhaul</span>
+    </div>
+    <ol class="mesh-steps">
+      <li><b>Tune &amp; lock</b> a 6 GHz channel under WPA3-SAE.</li>
+      <li><b>Authenticate</b> the control plane between the nodes.</li>
+      <li><b>Carry traffic</b> over the radio, proven independent of the wire.</li>
+      <li><b>Re-form</b> the link on its own when it drops.</li>
+    </ol>
   </div>
 </section>
 
@@ -776,6 +805,53 @@ html.anim .hero .reveal{opacity:1;transform:none}
       cursor.setAttribute('opacity', (0.25*(1-scrollP)).toFixed(2));
       band.setAttribute('opacity', (0.05 + lock*0.05 + Math.sin(ms*0.001)*0.015*lock).toFixed(3));
     });
+
+    initShowcase(g);
+  }
+
+  // Product turntable + live-mesh animation (runs once the engine is up).
+  function initShowcase(g){
+    // angle switcher: cross-fade the unit image, mark the active thumbnail
+    const unit = document.getElementById('stageUnit');
+    if (unit){
+      const imgs = [...unit.querySelectorAll('.unit-img')];
+      document.querySelectorAll('.angles button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = +btn.dataset.i;
+          imgs.forEach((im, k) => im.classList.toggle('active', k === i));
+          document.querySelectorAll('.angles button').forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+      // parallax tilt for a sense of depth (fine pointer only)
+      const stage = document.getElementById('stage');
+      if (stage && !reduce && matchMedia('(hover:hover)').matches){
+        const rx = g.quickTo(unit, 'rotationX', {duration:.5, ease:'power3.out'});
+        const ry = g.quickTo(unit, 'rotationY', {duration:.5, ease:'power3.out'});
+        g.set(unit, {transformPerspective:900, transformOrigin:'center'});
+        stage.addEventListener('pointermove', e => {
+          const r = stage.getBoundingClientRect();
+          ry((e.clientX - r.left)/r.width*20 - 10);
+          rx(-(((e.clientY - r.top)/r.height*14) - 7));
+        });
+        stage.addEventListener('pointerleave', () => { rx(0); ry(0); });
+      }
+    }
+    // idle signal rings behind the unit
+    if (!reduce){
+      g.utils.toArray('.stage-rings span').forEach((s, i) => {
+        g.fromTo(s, {scale:0.4, opacity:0.5}, {scale:1.9, opacity:0, duration:3, ease:'sine.out', repeat:-1, delay:i*1});
+      });
+    }
+    // live-mesh pulses travelling the backhaul = traffic riding the radio
+    if (!reduce){
+      g.utils.toArray('.mlink .pulse').forEach((p, i) => {
+        const tl = g.timeline({repeat:-1, delay:i*0.6});
+        tl.set(p, {attr:{cx:8}, opacity:0})
+          .to(p, {opacity:1, duration:0.3, ease:'none'}, 0)
+          .to(p, {attr:{cx:392}, duration:1.6, ease:'none'}, 0)
+          .to(p, {opacity:0, duration:0.3, ease:'none'}, 1.3);
+      });
+    }
   }
 
   // libs are deferred; wait for them
@@ -833,8 +909,23 @@ html.anim .hero .reveal{opacity:1;transform:none}
         btn.onclick=()=>{ navigator.clipboard.writeText(c.textContent); btn.textContent='copied'; setTimeout(()=>btn.textContent='copy',1200); }; wrap.appendChild(btn); });
       if (content.querySelector('pre.mermaid')){
         const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs')).default;
-        mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme: dark()?'dark':'neutral',
-          themeVariables:{ fontFamily:'Space Mono, monospace' }, flowchart:{ htmlLabels:true, curve:'basis' } });
+        // Diagrams render as a dark technical plate in both themes (matching code blocks),
+        // so they are always legible regardless of the site theme toggle.
+        mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'base',
+          themeVariables:{
+            fontFamily:'Space Mono, monospace', fontSize:'14px',
+            background:'#13181f', mainBkg:'#1b212b',
+            primaryColor:'#1b212b', primaryTextColor:'#e9eef2', primaryBorderColor:'#2b3542',
+            secondaryColor:'#1b212b', tertiaryColor:'#13181f',
+            lineColor:'#6a7686', textColor:'#c7cdd4',
+            actorBkg:'#1b212b', actorBorder:'#2b3542', actorTextColor:'#e9eef2', actorLineColor:'#3a4452',
+            signalColor:'#c7cdd4', signalTextColor:'#c7cdd4',
+            labelBoxBkgColor:'#1b212b', labelBoxBorderColor:'#2b3542', labelTextColor:'#e9eef2',
+            loopTextColor:'#c7cdd4', noteBkgColor:'#223022', noteTextColor:'#e9eef2', noteBorderColor:'#37d79a',
+            activationBkgColor:'#2b3542', activationBorderColor:'#3a4452',
+            nodeBorder:'#2b3542', clusterBkg:'#13181f', clusterBorder:'#2b3542',
+            edgeLabelBackground:'#13181f'
+          }, flowchart:{ htmlLabels:true, curve:'basis' } });
         await mermaid.run({ querySelector:'pre.mermaid' });
       }
       if (window.ScrollTrigger) ScrollTrigger.refresh();
