@@ -17,16 +17,17 @@ and requires validation with the current pure-Go adapters.
 
 ## Technical paper and release scope
 
-[Download the designed technical paper (PDF)](papers/WantasticMesh-T2-Technical-Paper.pdf) ·
-[Read the text edition](papers/WantasticMesh-T2-Technical-Paper.md) ·
+[Download the paper (PDF)](papers/WantasticMesh-T2-Technical-Paper.pdf) ·
+[Read the source text](papers/WantasticMesh-T2-Technical-Paper.md) ·
 [Release and platform guide](RELEASES.md) ·
 [Wi-Fi 7 readback guide](WIFI7.md)
 
 The initial release targets **T2 and similar AArch64 Qualcomm IPQ devices**.
-Other architecture builds remain development targets. The PDF covers architecture,
-security, Wi-Fi 7 qualification, adaptive airtime policy, reproducible benchmarks,
-and the evidence required before claiming a replacement for commercial mesh systems.
-It is an engineering draft; no ten-hop throughput or EHT result is asserted.
+Other architecture builds remain development targets. The paper is written as a
+research paper: the protocol design, its security argument, the failure
+detector, and an evaluation on a three-node test mesh and on two T2 routers,
+followed by the limits of that evidence. It asserts no multi-hop throughput
+and no radio recovery time.
 
 
 ## Wi-Fi 7 and benchmark evidence
@@ -370,6 +371,33 @@ are omitted.
 **Installer safety**
 - `install.sh` reported identical `/etc/config/wireless` checksums before and
   after on a live unit: AP/PMTP configuration unchanged.
+
+**Control-plane validation on a three-node test mesh**
+
+`tools/mesh3-validate.py` runs one controller and two agents, the real `wmeshd`
+binary, in containers joined by simulated links, and checks 21 cases against
+limits fixed in advance. It needs only Docker. There are no radios in it, so it
+measures the control plane, not how fast a Wi-Fi link re-forms. Over six runs
+every case passed every time. The controller was set to call a node failed after
+6 s of silence (the default is 30 s).
+
+| Event | Median | Range | Limit |
+|---|---|---|---|
+| Mesh forms by multicast discovery | 0.5 s | 0.4–0.6 s | 10 s |
+| Node dies → flagged stale | 5.3 s | 5.0–5.6 s | 11 s |
+| Node restarts → new boot verified | 0.4 s | 0.4–0.6 s | 10 s |
+| Controller restarts → both agents back | 1.5 s | 1.1–1.6 s | 10 s |
+| Partition heals → node fresh again | 0.8 s | 0.4–1.2 s | 10 s |
+| Relay node returns → it and the node behind it are back | 0.9 s | 0.8–1.0 s | 10 s |
+
+- 30% loss each way, 150 ms delay, and a lossy second hop raised no false alarm.
+- A wrong-key impostor and an unknown node id were ignored.
+- Recorded traffic replayed after a restart did not roll the node back, and
+  replayed against a dead node did not keep it alive.
+- A relay whose daemon hung was flagged while the node behind it kept reporting.
+
+Raw results: [`validation/mesh3-results.json`](validation/mesh3-results.json).
+Run it yourself with `tools/mesh3-validate.py`.
 
 **Automated tests** — all packages pass (`go test ./...`): protocol codec and
 fuzz, controller/agent exchange, coordination/self‑heal, GPS parse + distance,

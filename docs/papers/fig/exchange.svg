@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 300" width="330" height="300" font-family="Helvetica, Arial, sans-serif" font-size="11">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z"/></marker></defs>
+  <g fill="none" stroke="#000" stroke-width="1.1">
+    <rect x="18" y="8" width="84" height="24"/><rect x="228" y="8" width="84" height="24"/>
+    <path d="M60 32V292M270 32V292" stroke-dasharray="2 3"/>
+    <path d="M60 66H268" marker-end="url(#b)"/>
+    <path d="M270 122H62" marker-end="url(#b)"/>
+    <path d="M60 184H268" marker-end="url(#b)"/>
+    <path d="M270 246H62" marker-end="url(#b)"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="60" y="24" font-weight="bold">Agent</text><text x="270" y="24" font-weight="bold">Controller</text>
+    <text x="165" y="50" font-weight="bold">Announce</text><text x="165" y="61" font-size="9.5">boot, seq, ephemeral key (static subkey)</text>
+    <text x="165" y="94" font-size="9.5" font-style="italic">same boot, newer seq: liveness; new boot: probe</text>
+    <text x="165" y="106" font-weight="bold">Query</text><text x="165" y="117" font-size="9.5">challenge, agent boot and seq, ephemeral key</text>
+    <text x="165" y="156" font-size="9.5" font-style="italic">answered only for the current boot and a recent seq</text>
+    <text x="165" y="168" font-weight="bold">Report</text><text x="165" y="179" font-size="9.5">echoes challenge; radios, links, position (session key)</text>
+    <text x="165" y="218" font-size="9.5" font-style="italic">one-shot challenge consumed; boot pinned; view updated</text>
+    <text x="165" y="230" font-weight="bold">Ack</text><text x="165" y="241" font-size="9.5">names the Report's boot and seq (session key)</text>
+    <text x="165" y="274" font-size="9.5" font-style="italic">unanswered Query: retry after 0.5, 1, 2, 4, 6 s</text>
+  </g>
+</svg>

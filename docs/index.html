@@ -259,6 +259,10 @@ a.card{transition:transform .35s cubic-bezier(.16,.84,.44,1),border-color .35s}
 .measure .mbar{height:3px;background:var(--line);border-radius:2px;overflow:hidden}
 .measure .mbar i{display:block;height:100%;background:var(--signal);width:0}
 
+@media (min-width:901px){.heal .proof-grid{grid-template-columns:.95fr 1.05fr}}
+.heal .proof-copy p{color:var(--muted);max-width:52ch;margin:0 0 18px}
+.heal .proof-copy .heal-note{font-size:var(--t-s);border-left:2px solid var(--line);padding-left:14px}
+
 /* ---- plates (diagrams) ---- */
 .plate{margin:0 0 20px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
 .plate .cap{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;
@@ -481,6 +485,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <nav class="nav" aria-label="Primary">
     <a href="#backhaul" class="hide-sm"><span>Backhaul</span><span aria-hidden="true">Backhaul</span></a>
     <a href="#proof" class="hide-sm"><span>Proof</span><span aria-hidden="true">Proof</span></a>
+    <a href="#healing" class="hide-sm"><span>Healing</span><span aria-hidden="true">Healing</span></a>
     <a href="#architecture" class="hide-sm"><span>System</span><span aria-hidden="true">System</span></a>
     <a href="#device" class="hide-sm"><span>Device</span><span aria-hidden="true">Device</span></a>
     <a href="#docs" class="hide-sm"><span>Docs</span><span aria-hidden="true">Docs</span></a>
@@ -501,9 +506,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <span>REF 02:03:7F:12:CD:CE</span>
     </div>
     <h1 class="hero-rise">A mesh you can <em>measure.</em></h1>
-    <p class="hero-sub reveal">wmeshd is a pure-Go control plane for T2 routers. Its 6 GHz backhaul
-      tunes a channel, locks it under WPA3, and carries real traffic over the air. Here is the proof,
-      the architecture, and what is still unmeasured.</p>
+    <p class="hero-sub reveal">wmeshd is a pure-Go mesh control plane for multi-radio QSDK routers. On the T2 its
+      6 GHz backhaul locks under WPA3 and carries real traffic over the air; on a test mesh it notices
+      a failed node in seconds. Here is the proof, the architecture, and what is still unmeasured.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
@@ -530,17 +535,17 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 02</span>
     <h2 id="bench-t">On the bench</h2>
-    <p class="lede">Two live T2 units. What is measured is separated from what is still a plan.</p>
+    <p class="lede">Two live T2 units and a three-node test mesh. What is measured is separated from what is still a plan.</p>
   </div>
   <div class="bench-grid">
     <a class="card reveal" href="#proof"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">01 · RADIO</span><h3>6 GHz backhaul</h3>
       <p>STA locked to the root AP at 160 MHz under WPA3-SAE. IP proven across the air, not the wire.</p>
       <span class="status proven"><i></i>Proven on hardware</span></a>
-    <a class="card reveal" href="#architecture"><span class="corner tl"></span><span class="corner br"></span>
-      <span class="no">02 · CONTROL</span><h3>Topology &amp; recovery</h3>
-      <p>Authenticated node state and measured links over nl80211, with a self-heal coordinator.</p>
-      <span class="status wip"><i></i>Integration in progress</span></a>
+    <a class="card reveal" href="#healing"><span class="corner tl"></span><span class="corner br"></span>
+      <span class="no">02 · CONTROL</span><h3>Detection &amp; recovery</h3>
+      <p>An authenticated view of every node that notices a failure in seconds and cannot be fooled by a replay.</p>
+      <span class="status proven"><i></i>Validated on a simulated mesh</span></a>
     <a class="card reveal" href="#test-results"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">03 · SCALE</span><h3>Ten-hop field run</h3>
       <p>A repeatable eleven-node chain: traffic, induced link loss, latency tails, recovery time.</p>
@@ -576,10 +581,46 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 04 Architecture -->
-<section class="wrap" id="architecture" aria-labelledby="arch-t">
+<!-- 04 Self-healing validation -->
+<section class="wrap heal" id="healing" aria-labelledby="heal-t">
   <div class="sec-head">
     <span class="sec-no">/ 04</span>
+    <h2 id="heal-t">Self-healing, tested</h2>
+    <p class="lede">Three real daemons on a simulated mesh. Twenty-one cases, each with a pass limit set before the run.</p>
+  </div>
+  <div class="proof-grid">
+    <div class="measure reveal" role="img" aria-label="Median recovery times on the three-node test mesh: forms in 0.5 seconds, failed node noticed in 5.3 seconds, restarted node verified in 0.4 seconds, healed partition rejoins in 0.8 seconds, relay and the node behind it return in 0.9 seconds">
+      <div class="mh"><span>Median of six runs</span><span>21 of 21 cases passed</span></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Mesh forms</span><span class="mval full num">0.5 s</span></div><div class="mbar"><i style="width:5%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Failed node noticed</span><span class="mval num">5.3 s</span></div><div class="mbar"><i style="width:48%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Restarted node trusted again</span><span class="mval full num">0.4 s</span></div><div class="mbar"><i style="width:4%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Healed partition rejoins</span><span class="mval full num">0.8 s</span></div><div class="mbar"><i style="width:8%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Relay returns with the node behind it</span><span class="mval full num">0.9 s</span></div><div class="mbar"><i style="width:9%"></i></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Silence allowed before a node is called failed</span><span class="mval num">6 s</span></div></div>
+    </div>
+    <div class="proof-copy reveal">
+      <p>A mesh heals only as fast as it notices. The controller decides a node is gone after a
+        chosen stretch of silence, and trusts it again the moment it proves it is
+        <span class="em">current</span>, not merely present.</p>
+      <ul class="evlist">
+        <li><span class="tick">✓</span><span>Heavy loss and delay raised <span class="em">no</span> false alarm.</span></li>
+        <li><span class="tick">✓</span><span>Recorded traffic could <span class="em">not</span> keep a failed node alive, or roll a restarted one back.</span></li>
+        <li><span class="tick">✓</span><span>A stalled relay did <span class="em">not</span> hide the node behind it.</span></li>
+      </ul>
+      <p class="heal-note">These are control-plane times on simulated links, without radios. How long the
+        radio link itself takes to re-form is measured on hardware, and is still open.</p>
+      <div class="cta">
+        <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Method in the paper</a>
+        <a class="btn ghost" href="validation/mesh3-results.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 Architecture -->
+<section class="wrap" id="architecture" aria-labelledby="arch-t">
+  <div class="sec-head">
+    <span class="sec-no">/ 05</span>
     <h2 id="arch-t">System plates</h2>
     <p class="lede">Controller and agents over an authenticated overlay; the radios stay QCA-native.</p>
   </div>
@@ -688,10 +729,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </figure>
 </section>
 
-<!-- 05 Product -->
+<!-- 06 Product -->
 <section class="wrap product" id="device" aria-labelledby="dev-t">
   <div class="sec-head">
-    <span class="sec-no">/ 05</span>
+    <span class="sec-no">/ 06</span>
     <h2 id="dev-t">The hardware</h2>
     <p class="lede">A tri-band QSDK access point. wmeshd runs on it as a single Go binary.</p>
   </div>
@@ -758,7 +799,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 06 Docs -->
+<!-- 07 Docs -->
 <div class="scrim" id="scrim"></div>
 <div class="docs-wrap" id="docs">
   <div class="layout">
@@ -767,6 +808,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <p class="lbl">Sections</p>
         <a class="site" href="#backhaul">Backhaul</a>
         <a class="site" href="#proof">Proof</a>
+        <a class="site" href="#healing">Healing</a>
         <a class="site" href="#architecture">System</a>
         <a class="site" href="#device">Device</a>
         <a class="site" href="#docs">Docs</a>
@@ -887,7 +929,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
     // Lenis smooth scroll (skip under reduced motion)
     if (window.Lenis && !reduce){
-      const lenis = new Lenis({ duration:1.1, smoothWheel:true });
+      const lenis = window.__lenis = new Lenis({ duration:1.1, smoothWheel:true });
       g.ticker.add(t => lenis.raf(t*1000));
       g.ticker.lagSmoothing(0);
       if (window.ScrollTrigger) lenis.on('scroll', ScrollTrigger.update);
@@ -1090,12 +1132,54 @@ html.anim .hero .reveal{opacity:1;transform:none}
     const update=()=>{
       const y=scrollY;
       // never hide while the mobile docs index is open
-      if(toc.classList.contains('open')){ bar.classList.remove('hide'); last=y; ticking=false; return; }
+      if(toc.classList.contains('open') || performance.now()<(window.__navHold||0)){ bar.classList.remove('hide'); last=y; ticking=false; return; }
       if(y>last+6 && y>160) bar.classList.add('hide');      // scrolling down, past the hero
       else if(y<last-6 || y<120) bar.classList.remove('hide'); // scrolling up, or near top
       last=y; ticking=false;
     };
     addEventListener('scroll', ()=>{ if(!ticking){ ticking=true; requestAnimationFrame(update); } }, {passive:true});
+  })();
+
+  /* ---------- menu jumps: land below the bar, keep the bar up, settle after late layout ---------- */
+  (function(){
+    const bar=document.querySelector('header.bar');
+    const targetY=el=>el.id==='top'?0:Math.max(0, Math.round(el.getBoundingClientRect().top+scrollY-bar.offsetHeight));
+    const smooth=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let run=0;
+    const jump=(el,animate)=>{
+      const y=targetY(el);
+      if(window.__lenis) window.__lenis.scrollTo(y,{immediate:!animate,force:true});
+      else scrollTo({top:y,behavior:animate?'smooth':'auto'});
+    };
+    function go(el){
+      const id=++run; let still=0, lastY=-1, fixes=0;
+      window.__navHold=performance.now()+4000; bar.classList.remove('hide');
+      jump(el,smooth);
+      // Sections above the target (lazy docs, images) can grow while the scroll is in
+      // flight; once the page has stopped moving, correct the landing without animating.
+      const settle=()=>{
+        if(id!==run) return;
+        still = scrollY===lastY ? still+1 : 0; lastY=scrollY;
+        if(still>=8){
+          if(Math.abs(targetY(el)-scrollY)>2 && fixes++<4 && scrollY+innerHeight<document.documentElement.scrollHeight-2){ jump(el,false); still=0; }
+          else { window.__navHold=performance.now()+400; return; }
+        }
+        if(performance.now()<window.__navHold) requestAnimationFrame(settle);
+      };
+      requestAnimationFrame(settle);
+    }
+    // a wheel or touch during a jump hands control back to the reader
+    ['wheel','touchstart','keydown'].forEach(ev=>addEventListener(ev,e=>{ if(ev==='keydown'&&e.key==='Escape') return; run++; window.__navHold=0; },{passive:true}));
+    document.addEventListener('click',e=>{
+      const a=e.target.closest&&e.target.closest('a[href^="#"]'); if(!a||e.defaultPrevented||e.metaKey||e.ctrlKey||e.shiftKey||e.button) return;
+      const hash=a.getAttribute('href'); if(hash.length<2) return;
+      const el=document.getElementById(decodeURIComponent(hash.slice(1))); if(!el) return;
+      e.preventDefault();
+      if(location.hash!==hash) history.pushState(null,'',hash);
+      if(hash!=='#top') loadDocs();
+      go(el);
+    });
+    addEventListener('popstate',()=>{ const el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1))); if(el) go(el); });
   })();
 
   /* ---------- header: mark the section in view ---------- */

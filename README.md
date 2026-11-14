@@ -177,8 +177,8 @@ tools/build.sh install/bin/wmeshd-aarch64
 ```
 
 Run the complete host-side test suite with `go test ./...`. The bounded
-simulator exercises encrypted controller/agent convergence at 512 nodes; this
-is a software scale test, not a claim that 512 physical radios have been
+simulator exercises encrypted controller/agent convergence at 128 nodes; this
+is a software scale test, not a claim that 128 physical radios have been
 validated.
 
 ## How it works

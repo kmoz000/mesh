@@ -10,8 +10,8 @@ licenses.
 
 | Capability | Implementation and evidence |
 |---|---|
-| Encrypted control plane | AES-256-GCM, independently provisioned per-node control keys, boot-bound subkeys, challenge/sequence replay defence |
-| Bounded scale | Fixed 512-agent/controller and observer bounds; encrypted 512-node ring convergence test |
+| Encrypted control plane | AES-256-GCM, independently provisioned per-node control keys with overlap rotation, boot-bound subkeys, X25519 session keys for reports, challenge/echo replay defence in both directions |
+| Bounded scale | Fixed 128-agent controller and observer bounds; encrypted 128-node convergence test |
 | Topology exchange | Full node snapshots, directional links, age/confidence, stale-state handling, partition merge and reboot tests |
 | Runtime wireless backhaul | Pure-Go `NL80211_CMD_NEW_INTERFACE`, WPA3-SAE configuration over the wpa_supplicant control socket, teardown/rollback |
 | Standards-based multi-hop | Secure IEEE 802.11s/HWMP lifecycle is implemented but unavailable on the current T2 driver, which does not advertise `mesh point`; keep capability-gated |
@@ -38,7 +38,11 @@ licenses.
   real actuation only after device readback, watchdog rollback, and management
   reachability are verified on both firmware variants.
 - The simulator covers loss, duplication, replay, partition merge, simultaneous
-  reboot and 512 agents. It does not establish physical airtime capacity.
+  reboot and 128 agents. It does not establish physical airtime capacity.
+- `tools/mesh3-validate.py` runs 21 pass/fail cases against real daemons on a
+  three-node container mesh (formation, failure, restart, partition, loss,
+  delay, impostors, replay, two-hop relay). It has no radios, so it validates
+  the control plane, not Wi-Fi link recovery.
 
 ## Remaining premium-equivalent work
 

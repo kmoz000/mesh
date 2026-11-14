@@ -1,22 +1,23 @@
 # WantasticMesh technical publications
 
-[Download the T2 architecture and validation paper](WantasticMesh-T2-Technical-Paper.pdf)
+[WantasticMesh: A Challenge-Bound Control Plane for Fast Self-Healing Wi-Fi Mesh on Commodity Multi-Radio Routers (PDF)](WantasticMesh-T2-Technical-Paper.pdf)
 
-Revision 0.1 is an engineering draft: nine A4 pages with vector diagrams,
-capability and acceptance tables, a Wi-Fi 7 qualification section, and a
-reproducible benchmark plan. It uses WantasticMesh branding. It is not a
-Qualcomm publication or a claim of vendor endorsement.
+Revision 0.2 is written as a research paper: abstract, related work, design,
+implementation, evaluation, limitations and references, in a two-column
+layout. It is independent work under WantasticMesh's name. It is not a
+Qualcomm publication, and "MIT" in it refers to the software license only.
 
-The source generator is `tools/build-paper.py`. It also writes a text edition.
-To rebuild from the repository root using an isolated documentation environment:
+The source is [`WantasticMesh-T2-Technical-Paper.md`](WantasticMesh-T2-Technical-Paper.md)
+with figures in `fig/`. To rebuild the PDF from the repository root:
 
 ```sh
-python3 -m venv /tmp/wmesh-paper-env
-/tmp/wmesh-paper-env/bin/pip install reportlab==5.1.0
-/tmp/wmesh-paper-env/bin/python tools/build-paper.py
+python3 tools/build-paper.py
 ```
 
-ReportLab is a documentation build dependency only. It is not added to the Go
-module or router runtime. For pagination QA, render each PDF page and check text
-bounds; inspect the architecture and benchmark tables visually. Update evidence
-and revision identifiers before publishing measured results.
+The build needs only Python 3 and a Chrome or Chromium browser, which prints
+the page to PDF; set `CHROME=/path/to/browser` if it is not found. Nothing is
+added to the Go module or the router runtime.
+
+The evaluation numbers come from `tools/mesh3-validate.py`; its summarized
+output is in [`../validation/mesh3-results.json`](../validation/mesh3-results.json).
+Re-run the suite and update the tables before publishing a new revision.
