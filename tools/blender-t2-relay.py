@@ -196,71 +196,49 @@ cyl(POLE_R, POLE_LEN, (0, 0, PLATE_Z - POLE_LEN/2), (0, 0, 1), m_pole, 48)
 cyl(0.034, POLE_R*2 + 0.006, (0, 0, PLATE_Z - 0.62), (0, 1, 0), m_plastic, 20)   # through-hole
 
 # ---- CYBER ANTENNAS wordmark, printed flat on the lower front of the radome.
-#      Light, widely tracked, left-aligned; the Y is the teal antenna glyph. ----
-BRAND_W, BRAND_Z, PROUD = 0.97, 0.39, 0.004
-try:
-    cu = bpy.data.curves.new("BrandCurve", 'FONT')
-    cu.body = "CYBER\nANTENNAS"
-    cu.align_x = 'LEFT'; cu.align_y = 'TOP'
-    cu.size = 1.0; cu.space_character = 1.5; cu.space_line = 1.08
-    cu.offset = 0.010                         # nudge stroke weight to match the print
-    for fp in ("/System/Library/Fonts/HelveticaNeue.ttc",
-               "/System/Library/Fonts/Supplemental/Arial.ttf"):
-        if os.path.exists(fp):
-            try: cu.font = bpy.data.fonts.load(fp); break
-            except Exception: pass
-    brand = bpy.data.objects.new("Brand", cu)
-    bpy.context.collection.objects.link(brand)
-    bpy.ops.object.select_all(action='DESELECT')
-    bpy.context.view_layer.objects.active = brand; brand.select_set(True)
-    bpy.ops.object.convert(target='MESH')
-    brand = bpy.context.active_object
-    brand.data.materials.append(m_ink); brand.data.materials.append(m_teal)
-
-    bm = bmesh.new(); bm.from_mesh(brand.data)
-    # split into glyph islands
-    seen, islands = set(), []
-    for v in bm.verts:
-        if v in seen: continue
-        stack, isl = [v], []
-        seen.add(v)
-        while stack:
-            u = stack.pop(); isl.append(u)
-            for e in u.link_edges:
-                w = e.other_vert(u)
-                if w not in seen: seen.add(w); stack.append(w)
-        islands.append(isl)
-    ys = [v.co.y for v in bm.verts]; ymid = (min(ys) + max(ys))/2
-    top = sorted([i for i in islands if sum(v.co.y for v in i)/len(i) > ymid],
-                 key=lambda i: min(v.co.x for v in i))
-    # swap the Y (2nd glyph, top line) for the antenna glyph: open triangle on a stem
-    yv = top[1]
-    x0, x1 = min(v.co.x for v in yv), max(v.co.x for v in yv)
-    y0, y1 = min(v.co.y for v in yv), max(v.co.y for v in yv)
-    bmesh.ops.delete(bm, geom=yv, context='VERTS')
-    xc, s, ym = (x0 + x1)/2, 0.11, y0 + (y1 - y0)*0.45
-    def quad(pts):
-        f = bm.faces.new([bm.verts.new((x, y, 0)) for x, y in pts]); f.material_index = 1
-    quad([(xc - s/2, y0), (xc + s/2, y0), (xc + s/2, ym), (xc - s/2, ym)])           # stem
-    quad([(x0, y1), (x1, y1), (x1 - s*0.9, y1 - s), (x0 + s*0.9, y1 - s)])           # top bar
-    quad([(x0, y1), (x0 + s*1.1, y1), (xc + s/2, ym), (xc - s/2, ym)])               # left arm
-    quad([(x1 - s*1.1, y1), (x1, y1), (xc + s/2, ym), (xc - s/2, ym)])               # right arm
-    # scale to the photo's width, centre the block, wrap it onto the cylinder wall
-    xs = [v.co.x for v in bm.verts]; ys = [v.co.y for v in bm.verts]
-    k = BRAND_W/(max(xs) - min(xs))
-    cx, cy = (max(xs) + min(xs))/2, (max(ys) + min(ys))/2
-    Rw = 1.0 + PROUD
-    for v in bm.verts:
-        x, y = (v.co.x - cx)*k, (v.co.y - cy)*k
-        v.co = Vector((Rw*math.sin(x/Rw), -Rw*math.cos(x/Rw), BRAND_Z + y))
-    bm.normal_update()
-    for f in bm.faces:                          # print faces outward
-        if f.normal.dot(Vector((f.calc_center_median().x, f.calc_center_median().y, 0))) < 0:
-            f.normal_flip()
-    bm.to_mesh(brand.data); bm.free()
-    parts.append(brand)
-except Exception as e:
-    print("BRAND SKIPPED:", e)
+#      The real logo is a light, squared, widely tracked face, so the letters are drawn
+#      here as uniform strokes (no font dependency); the Y is the teal antenna glyph. ----
+CAP_H, GLYPH_W, PITCH, LINE, STROKE = 0.100, 0.070, 0.128, 0.209, 0.011
+BRAND_Z, PROUD = 0.39, 0.004
+# strokes per glyph on a unit box (x right, y up)
+GLYPHS = {
+    'C': [[(1, 1), (0, 1), (0, 0), (1, 0)]],
+    'B': [[(0, 0), (0, 1), (1, 1), (1, 0), (0, 0)], [(0, .5), (1, .5)]],
+    'E': [[(1, 1), (0, 1), (0, 0), (1, 0)], [(0, .5), (.85, .5)]],
+    'R': [[(0, 0), (0, 1), (1, 1), (1, .5), (0, .5)], [(.45, .5), (1, 0)]],
+    'A': [[(0, 0), (.5, 1), (1, 0)], [(.2, .36), (.8, .36)]],
+    'N': [[(0, 0), (0, 1), (1, 0), (1, 1)]],
+    'T': [[(0, 1), (1, 1)], [(.5, 1), (.5, 0)]],
+    'S': [[(1, 1), (0, 1), (0, .5), (1, .5), (1, 0), (0, 0)]],
+    'Y': [[(0, 1), (1, 1), (.5, .45), (0, 1)], [(.5, .45), (.5, 0)]],   # antenna
+}
+bme = bpy.data.meshes.new("Brand"); brand = bpy.data.objects.new("Brand", bme)
+bpy.context.collection.objects.link(brand)
+bme.materials.append(m_ink); bme.materials.append(m_teal)
+bm = bmesh.new()
+Rw = 1.0 + PROUD
+def on_wall(x, y):
+    return bm.verts.new((Rw*math.sin(x/Rw), -Rw*math.cos(x/Rw), BRAND_Z + y))
+lines = ["CYBER", "ANTENNAS"]
+x_left = -((len(lines[1]) - 1)*PITCH + GLYPH_W)/2          # left-aligned, block centred
+for li, word in enumerate(lines):
+    y_base = LINE/2 - CAP_H/2 - li*LINE
+    for ci, ch in enumerate(word):
+        for stroke in GLYPHS[ch]:
+            pts = [Vector((x_left + ci*PITCH + px*GLYPH_W, y_base + py*CAP_H)) for px, py in stroke]
+            for a, b in zip(pts, pts[1:]):
+                u = (b - a).normalized(); n = Vector((-u.y, u.x))*(STROKE/2)
+                a2, b2 = a - u*(STROKE/2), b + u*(STROKE/2)   # square caps close the corners
+                f = bm.faces.new([on_wall(*(a2 - n)), on_wall(*(b2 - n)),
+                                  on_wall(*(b2 + n)), on_wall(*(a2 + n))])
+                f.material_index = 1 if ch == 'Y' else 0
+bm.normal_update()
+for f in bm.faces:                              # print faces outward
+    c = f.calc_center_median()
+    if f.normal.dot(Vector((c.x, c.y, 0))) < 0:
+        f.normal_flip()
+bm.to_mesh(bme); bm.free()
+parts.append(brand)
 
 # ---- join, smooth curved surfaces while keeping hard edges crisp ----
 bpy.ops.object.select_all(action='DESELECT')
