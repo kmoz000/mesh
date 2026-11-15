@@ -521,22 +521,35 @@ func applyBackhaul(caps *radio.Capabilities) {
 // manual `backhaul` subcommand. The SAE password is wmproto.BackhaulPSK(key),
 // which both ends derive identically.
 type backhaulManager struct {
-	cfg      backhaul.Config
-	interval time.Duration
+	cfg backhaul.Config
 
 	mu      sync.Mutex
 	link    *backhaul.Link
 	owned   bool // true only for a vdev this process created with Form
 	forming bool
 	lastTry time.Time
+	wait    time.Duration // before the next attempt; grows while formation keeps failing
+	downAt  time.Time     // when the link was first seen down; zero while it is up
+	gen     uint64        // bumped whenever the link comes up or goes away
 }
+
+const (
+	// backhaulCheck is how often a healthy link is re-verified and how soon a
+	// first re-formation is attempted once it is found down.
+	backhaulCheck = 2 * time.Second
+	// backhaulMaxWait caps the backoff between failed formation attempts.
+	backhaulMaxWait = 16 * time.Second
+	// backhaulGrace is how long a supplicant that is visibly reconnecting is
+	// left to it before the interface is torn down and formed from scratch.
+	backhaulGrace = 8 * time.Second
+)
 
 // newBackhaulManagerFromEnv builds a manager from the environment and the
 // network key. When WMESH_BACKHAUL_SSID is unset the manager is inert
 // (wanted()==false) and reconcile does nothing. key is read here (before the
 // caller wipes it) to derive the SAE password once.
 func newBackhaulManagerFromEnv() (*backhaulManager, error) {
-	m := &backhaulManager{interval: 15 * time.Second}
+	m := &backhaulManager{wait: backhaulCheck}
 	ssid := os.Getenv("WMESH_BACKHAUL_SSID")
 	if ssid == "" {
 		return m, nil // backhaul formation not requested
@@ -586,14 +599,16 @@ func (m *backhaulManager) wanted() bool { return m != nil && m.cfg.SSID != "" }
 // link. Forming takes several seconds (vdev create + scan + SAE), so it runs in
 // a background goroutine: the single-threaded agent loop must keep servicing
 // announces and queries meanwhile, or the controller never learns the node. One
-// worker at a time, rate-limited to one attempt per interval.
+// worker at a time. A healthy link is re-checked every backhaulCheck, so a
+// dropped link is noticed within one tick; attempts that fail back off up to
+// backhaulMaxWait so a missing AP is not scanned for continuously.
 func (m *backhaulManager) reconcile(now time.Time) {
 	if !m.wanted() {
 		return
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.forming || now.Sub(m.lastTry) < m.interval {
+	if m.forming || now.Sub(m.lastTry) < m.wait {
 		return
 	}
 	m.forming = true
@@ -604,9 +619,15 @@ func (m *backhaulManager) reconcile(now time.Time) {
 // work runs one (re)formation attempt off the loop goroutine. It verifies an
 // existing link, clears a stale/old vdev, forms afresh and records the result.
 func (m *backhaulManager) work() {
+	up := false
 	defer func() {
 		m.mu.Lock()
 		m.forming = false
+		if up {
+			m.wait = backhaulCheck
+		} else if m.wait *= 2; m.wait > backhaulMaxWait {
+			m.wait = backhaulMaxWait
+		}
 		m.mu.Unlock()
 	}()
 
@@ -615,11 +636,23 @@ func (m *backhaulManager) work() {
 	m.mu.Unlock()
 	if link != nil {
 		if ok, _ := link.Matches(); ok {
+			up = true
+			m.mu.Lock()
+			m.downAt = time.Time{}
+			m.mu.Unlock()
 			return // still healthy
 		}
 		m.mu.Lock()
-		owned := m.owned
+		if m.downAt.IsZero() {
+			m.downAt = time.Now()
+			m.gen++
+		}
+		owned, since := m.owned, time.Since(m.downAt)
 		m.mu.Unlock()
+		if busy, err := link.Reconnecting(); err == nil && busy && since < backhaulGrace {
+			up = true // not up, but being handled: look again next tick without backing off
+			return
+		}
 		if owned {
 			_ = link.Teardown()
 		} else {
@@ -628,7 +661,11 @@ func (m *backhaulManager) work() {
 		m.mu.Lock()
 		m.link = nil
 		m.owned = false
+		m.downAt = time.Time{}
+		m.gen++
+		m.wait = backhaulCheck / 2 // the first re-formation follows at once; failures back off from here
 		m.mu.Unlock()
+		fmt.Printf("agent backhaul down: %s; re-forming\n", m.cfg.IfName)
 	}
 	// Adopt a matching platform-created station without reconfiguring it. This
 	// avoids deleting an active QSDK backhaul during daemon startup.
@@ -638,7 +675,9 @@ func (m *backhaulManager) work() {
 				m.mu.Lock()
 				m.link = l
 				m.owned = false
+				m.gen++
 				m.mu.Unlock()
+				up = true
 				fmt.Printf("agent backhaul observed: %s <-> %s\n", m.cfg.IfName, l.PeerBSSID())
 				return
 			}
@@ -655,7 +694,9 @@ func (m *backhaulManager) work() {
 	m.mu.Lock()
 	m.link = formed
 	m.owned = true
+	m.gen++
 	m.mu.Unlock()
+	up = true
 	st, ok, _ := formed.PeerSignal()
 	if ok {
 		fmt.Printf("agent backhaul up: %s <-> %s signal=%ddBm rx=%.0fMbit/s\n",
@@ -691,6 +732,17 @@ func (m *backhaulManager) MeasuredPeers() []measuredPeer {
 		MAC:        parseMAC(bssid),
 		Backhaul:   true,
 	}}
+}
+
+// generation changes whenever the backhaul link comes up or goes away, so the
+// agent can refresh radio telemetry at once instead of at the next slow probe.
+func (m *backhaulManager) generation() uint64 {
+	if m == nil {
+		return 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.gen
 }
 
 // markRadio flags the backhaul host radio (the phy carrying the STA vdev) as a
@@ -826,14 +878,45 @@ func runController(args []string) error {
 	var frame [maxFrame]byte
 	var udpBuf [wmproto.MaxDatagram]byte
 	var ackBuf [wmproto.MaxDatagram]byte
-	var qBuf [wmproto.MaxDatagram]byte
-	var probes addrBook // announce sources of boots not yet proven by a Report
 	var agentIDs [controller.MaxAgents]wmproto.NodeID
 	var stateAt time.Time   // last time the state file was written
 	var stateChanges uint64 // ctrl.Changes() at that write
 	var logChanges uint64   // ctrl.Changes() when membership was last logged
 	wasStale := map[wmproto.NodeID]bool{}
+	oldTelemetry := map[wmproto.NodeID]bool{}
 	nodeBuf := make([]controller.Node, controller.MaxAgents)
+
+	// reach is where a boot was when it proved itself; it is the place to
+	// query until that boot's first Report puts an address on file.
+	var reach addrBook
+	target := func(id wmproto.NodeID) (transport.Addr, bool) {
+		if addr, ok := book.lookup(id); ok {
+			return addr, true
+		}
+		return reach.lookup(id)
+	}
+	// The newest Query sent to each agent, kept so that it can be repeated
+	// byte for byte to another source of the same Announce.
+	type sentQuery struct {
+		buf [wmproto.MaxDatagram]byte
+		n   int
+		to  transport.Addr
+	}
+	lastQ := map[wmproto.NodeID]*sentQuery{}
+	query := func(id wmproto.NodeID, to transport.Addr, now time.Time) {
+		q := lastQ[id]
+		if q == nil {
+			q = &sentQuery{}
+			lastQ[id] = q
+		}
+		n, err := ctrl.BuildPinned(id, q.buf[:], now)
+		if err != nil {
+			q.n = 0
+			return
+		}
+		q.n, q.to = n, to
+		_ = udp.SendTo(to, q.buf[:n])
+	}
 
 	loop := transport.NewLoop(ctrlTick)
 	loop.Add(pktFd, func() {
@@ -861,20 +944,52 @@ func runController(args []string) error {
 			}
 			now := time.Now()
 			sender, verdict, ack, herr := ctrl.HandleInbound(udpBuf[:n], ackBuf[:], now)
-			// Only a message proven current may move an agent's address. An
-			// unproven boot gets its own slot: it is worth a Query, but a
-			// recording must not be able to redirect the verified address.
 			switch verdict {
-			case wmproto.VerdictFresh:
-				book.note(sender, from)
-			case wmproto.VerdictProbe:
-				probes.note(sender, from)
-				// Challenge the new boot now rather than at the next tick: a
-				// restarted agent is back in the view one round trip later.
-				if qn, probe, qerr := ctrl.BuildQuery(sender, qBuf[:], now); qerr == nil && probe {
-					_ = udp.SendTo(from, qBuf[:qn])
+			case wmproto.VerdictFresh, wmproto.VerdictNudge:
+				// Only a Report, which answers a challenge, may change the
+				// address on file. An Announce is a reason to query: at the
+				// usual cadence, or at once when it echoes nothing we
+				// remember, or when the agent is not answering where we last
+				// queried it and this one came from elsewhere (it has moved,
+				// or the entry is wrong). The Report that
+				// comes back then corrects the book. An Announce cannot be
+				// replayed, so this is at most one Query per genuine Announce.
+				if ack != nil {
+					book.note(sender, from)
+					break
 				}
+				addr, known := target(sender)
+				switch elsewhere := !known || addr != from; {
+				case elsewhere && (verdict == wmproto.VerdictNudge || ctrl.Unanswered(sender)):
+					query(sender, from, now)
+				case verdict == wmproto.VerdictNudge:
+					// It is announcing but echoes nothing we remember: it has
+					// been out of reach (a healed partition, a returning
+					// relay). Do not sit out the backoff a silent node earns.
+					query(sender, addr, now)
+				case known && ctrl.NeedsQuery(sender, now):
+					// On the plain cadence, keep to the address on file, so an
+					// agent heard over two paths does not flap between them.
+					query(sender, addr, now)
+				}
+			case wmproto.VerdictRepeat:
+				// Another copy of the Announce we just queried on, from a
+				// different source, while that Query is still unanswered: the
+				// first copy may not have come from the agent itself. Send
+				// the same Query (same bytes, no new challenge) here as well.
+				if q := lastQ[sender]; q != nil && q.n > 0 && q.to != from && ctrl.Unanswered(sender) {
+					q.to = from
+					_ = udp.SendTo(from, q.buf[:q.n])
+				}
+			case wmproto.VerdictPinned:
+				// A boot just proved itself with a cookie. Query it where it
+				// is; its Report puts that address on file.
+				reach.note(sender, from)
+				query(sender, from, now)
 			}
+			// What is left to send, if anything, goes back to the source: the
+			// Ack of an accepted Report, or the cookie probe for an unproven
+			// boot. The controller holds no state for the latter.
 			if herr != nil {
 				continue
 			}
@@ -898,25 +1013,22 @@ func runController(args []string) error {
 				case known && was && !nd.Stale:
 					fmt.Printf("controller: node %x back\n", nd.ID)
 				}
+				if nd.TelemetryStale != oldTelemetry[nd.ID] {
+					oldTelemetry[nd.ID] = nd.TelemetryStale
+					if nd.TelemetryStale {
+						fmt.Printf("controller: node %x alive but no report accepted for %ds\n", nd.ID, int(now.Sub(nd.LastReport).Seconds()))
+					}
+				}
 				wasStale[nd.ID] = nd.Stale
 			}
 		}
 		nIDs := ctrl.Agents(agentIDs[:])
 		for i := 0; i < nIDs; i++ {
 			id := agentIDs[i]
-			if !ctrl.NeedsQuery(id, now) {
-				continue
-			}
-			n, probe, qerr := ctrl.BuildQuery(id, qBuf[:], now)
-			if qerr != nil {
-				continue
-			}
-			src := &book
-			if probe {
-				src = &probes
-			}
-			if addr, ok := src.lookup(id); ok {
-				_ = udp.SendTo(addr, qBuf[:n])
+			// Look the address up first: issuing a challenge that is never
+			// sent would only age the ones the agent can still answer.
+			if addr, ok := target(id); ok && ctrl.NeedsQuery(id, now) {
+				query(id, addr, now)
 			}
 		}
 		// Publish the view every tickInterval, and at once when a node joined,
@@ -991,8 +1103,8 @@ func writeState(ctrl *controller.Controller, path string, now time.Time) {
 	fmt.Fprintf(&b, "wmeshd controller graph at %s nodes=%d\n", now.UTC().Format(time.RFC3339), n)
 	for i := 0; i < n; i++ {
 		nd := nodes[i]
-		fmt.Fprintf(&b, "node %x boot=%x seq=%d radios=%d links=%d stale=%t age=%ds\n",
-			nd.ID, nd.Boot, nd.Sequence, nd.NumRadios, nd.NumLinks, nd.Stale, int(now.Sub(nd.LastSeen).Seconds()))
+		fmt.Fprintf(&b, "node %x boot=%x seq=%d radios=%d links=%d stale=%t age=%ds reports=%d report_age=%ds telemetry_stale=%t\n",
+			nd.ID, nd.Boot, nd.Sequence, nd.NumRadios, nd.NumLinks, nd.Stale, int(now.Sub(nd.LastSeen).Seconds()), nd.Reports, int(now.Sub(nd.LastReport).Seconds()), nd.TelemetryStale)
 		for j := 0; j < nd.NumRadios; j++ {
 			r := nd.Radios[j]
 			fmt.Fprintf(&b, "  radio idx=%d band=%d ch=%d width=%d util=%d backhaul=%t mlo=%t\n",
@@ -1191,16 +1303,20 @@ func runAgent(args []string) error {
 	var udpBuf [wmproto.MaxDatagram]byte
 	var outBuf [wmproto.MaxDatagram]byte
 	var annBuf [wmproto.MaxDatagram]byte
-	var ctrlAddr transport.Addr
+	var ctrlAddr, seedAddr transport.Addr
 	if *ctrlAddrStr != "" {
 		seed, perr := parseV4Addr(*ctrlAddrStr, uint16(*port))
 		if perr != nil {
 			return perr
 		}
-		ctrlAddr = seed // unicast announces here from the start; discovery still runs in parallel
+		// Unicast announces here from the start, and keep doing so: the
+		// learned address below follows datagram sources, which can be wrong.
+		ctrlAddr, seedAddr = seed, seed
 	}
 
-	loop := transport.NewLoop(tickInterval)
+	var lastAnnounce time.Time
+	var announce func(now time.Time)
+	loop := transport.NewLoop(ctrlTick)
 	loop.Add(pktFd, func() {
 		for {
 			n, trunc, e := recvPacket(pktFd, frame[:])
@@ -1232,6 +1348,12 @@ func runAgent(args []string) error {
 			if out != nil {
 				_ = udp.SendTo(from, out)
 			}
+			// A controller that has not acknowledged this boot yet wants its
+			// challenge echoed in an Announce: send one now, not at the tick.
+			if now := time.Now(); ag.AnnounceDue(now) {
+				lastAnnounce = now
+				announce(now)
+			}
 		}
 	})
 	if bhMgr.wanted() {
@@ -1240,7 +1362,8 @@ func runAgent(args []string) error {
 		bhMgr.reconcile(time.Now()) // best-effort first attempt at startup
 	}
 	lastProbe := time.Now()
-	announce := func(now time.Time) {
+	lastGen := bhMgr.generation()
+	announce = func(now time.Time) {
 		n, aerr := ag.Announce(annBuf[:], now)
 		if aerr != nil {
 			return
@@ -1253,20 +1376,31 @@ func runAgent(args []string) error {
 		if !ctrlAddr.IsZero() {
 			_ = udp.SendTo(ctrlAddr, annBuf[:n])
 		}
+		if !seedAddr.IsZero() && seedAddr != ctrlAddr {
+			_ = udp.SendTo(seedAddr, annBuf[:n])
+		}
 	}
 	tick := func(now time.Time) {
 		bhMgr.reconcile(now)
-		if prober != nil && now.Sub(lastProbe) >= radioRefreshInterval {
-			lastProbe = now
+		// Re-probe on the slow cadence, and at once when the backhaul link
+		// changed: the radio's channel and width follow the link.
+		if gen := bhMgr.generation(); prober != nil && (now.Sub(lastProbe) >= radioRefreshInterval || gen != lastGen) {
+			lastProbe, lastGen = now, gen
 			if caps, e := prober.Probe(); e == nil {
 				applyBackhaul(&caps)
 				bhMgr.markRadio(&caps)
 				radioSrc.Set(caps)
 			}
 		}
-		announce(now)
+		// Announce on the regular cadence, and once early when a Report has
+		// gone unacknowledged: its echo is the proof the lost Report carried.
+		if now.Sub(lastAnnounce) >= tickInterval-ctrlTick/2 || ag.AnnounceDue(now) {
+			lastAnnounce = now
+			announce(now)
+		}
 	}
-	announce(time.Now()) // do not wait a tick to be discovered after a restart
+	lastAnnounce = time.Now()
+	announce(lastAnnounce) // do not wait a tick to be discovered after a restart
 	return loop.Run(time.Now, parseDeadline(*seconds), tick)
 }
 

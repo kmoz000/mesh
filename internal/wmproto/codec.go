@@ -90,6 +90,10 @@ const (
 	CompleteRadios uint16 = 1 << 0
 	CompleteLinks  uint16 = 1 << 1
 	Urgent         uint16 = 1 << 2
+	// Probe marks a Query sent to a boot the controller has not verified. Its
+	// challenge is a cookie: the answer is the agent's next Announce, which
+	// echoes it, and no Report is wanted.
+	Probe uint16 = 1 << 3
 )
 
 var (
@@ -376,6 +380,17 @@ func PeekKeyID(datagram []byte) (uint16, bool) {
 	return binary.BigEndian.Uint16(datagram[68:70]), true
 }
 
+// PeekBoot reads the unauthenticated boot field. Like PeekKeyID it may only
+// select which key to try; Decode then authenticates the whole header.
+func PeekBoot(datagram []byte) (BootID, bool) {
+	var b BootID
+	if len(datagram) < HeaderSize+TagSize {
+		return b, false
+	}
+	copy(b[:], datagram[32:40])
+	return b, true
+}
+
 // Decode authenticates, decrypts, and validates exactly one datagram from
 // expectedSender. The returned body aliases the codec's own buffer, not the
 // datagram, and is valid only until the next Decode on this codec. Do not
@@ -464,11 +479,13 @@ func validateHeader(h Header, bodyLen int) error {
 		if h.Flags & ^Urgent != 0 {
 			return ErrFlags
 		}
-		if h.Exchange != (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != AnnounceBodySize {
+		// Exchange echoes the newest challenge the agent has answered, or is
+		// zero before its first Query: it is what dates an Announce.
+		if h.LeaseSeconds != 0 || bodyLen != AnnounceBodySize {
 			return ErrHeader
 		}
 	case Query:
-		if h.Flags != 0 {
+		if h.Flags & ^Probe != 0 {
 			return ErrFlags
 		}
 		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != QueryBodySize {

@@ -250,6 +250,16 @@ func (s *Sim) Poll(ids []wmproto.NodeID, now time.Time) []Outcome {
 			continue
 		}
 		chal := s.nextChallenge()
+		// A node the controller knows under another boot has restarted. As on
+		// the wire, the new boot proves itself by echoing a probe cookie in an
+		// Announce, which pins it; only then is it queried.
+		if boot, _, ok := s.ctrl.PinnedTarget(id); ok && boot != n.Boot {
+			n.seq++
+			ann := wmproto.Header{Type: wmproto.Announce, Network: simNet, Sender: id, Boot: n.Boot, Sequence: n.seq, Exchange: s.nextChallenge()}
+			if err := s.ctrl.Pin(ann, now, now); err != nil {
+				continue
+			}
+		}
 		if err := s.ctrl.IssueChallenge(id, chal, now); err != nil {
 			continue
 		}

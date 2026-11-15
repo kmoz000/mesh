@@ -63,12 +63,12 @@ func TestAddAgentDuplicateAndCapacity(t *testing.T) {
 func TestBuildQueryUnknownAgent(t *testing.T) {
 	c, _ := New(ctlNet, ctlSelf, &seqReader{})
 	var buf [wmproto.MaxDatagram]byte
-	if _, _, err := c.BuildQuery(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrUnknownAgent {
+	if _, err := c.BuildPinned(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrUnknownAgent {
 		t.Fatalf("unknown agent: got %v want ErrUnknownAgent", err)
 	}
 	// Configured but never heard from: there is no boot to address yet.
 	_ = c.AddAgent(ctlAgent, 1, ctlKey)
-	if _, _, err := c.BuildQuery(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrNoContact {
+	if _, err := c.BuildPinned(ctlAgent, buf[:], time.Unix(1, 0)); err != ErrNoContact {
 		t.Fatalf("silent agent: got %v want ErrNoContact", err)
 	}
 }

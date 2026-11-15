@@ -144,6 +144,22 @@ func (l *Link) Matches() (bool, error) {
 	return statusMatches(l.cfg, st), nil
 }
 
+// Reconnecting reports whether the supplicant is itself working to bring the
+// configured network back (scanning, authenticating, associating or in the key
+// handshake). After a deauthentication or a brief loss of the AP it normally
+// recovers within seconds, which is faster than removing and re-creating the
+// interface. An error means the supplicant or the interface is gone.
+func (l *Link) Reconnecting() (bool, error) {
+	if l == nil || l.g == nil {
+		return false, errors.New("backhaul: link is detached")
+	}
+	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+	if err != nil {
+		return false, err
+	}
+	return statusReconnecting(st), nil
+}
+
 // PeerBSSID returns the currently-associated AP BSSID, from STATUS, or "".
 func (l *Link) PeerBSSID() string {
 	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)

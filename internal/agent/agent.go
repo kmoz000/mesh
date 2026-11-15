@@ -89,8 +89,26 @@ type Agent struct {
 	sessPub  [wmproto.PubKeySize]byte
 	haveSess bool
 
+	// The newest controller challenge this agent has answered. Every Announce
+	// echoes it, which lets the controller date the Announce by its own clock.
+	lastChal wmproto.ExchangeID
+
 	// The Report awaiting an Ack; an Ack must name exactly this one.
-	reportSeq  uint64
+	reportSeq   uint64
+	reportAt    time.Time
+	reannounced bool // an Announce has gone out since the unacknowledged Report
+
+	urgent bool // announce now: a controller that has not verified this boot is waiting for its cookie
+
+	// Until the controller sends this boot a normal Query it has not
+	// verified us, and each lost Announce, probe or echo would otherwise cost
+	// a full announce interval. So the first few Announces of an unverified
+	// boot go out at FastAnnounce spacing.
+	verified   bool
+	fast       uint8
+	lastAnnAt  time.Time
+	probeChal  wmproto.ExchangeID // the cookie last echoed
+	haveProbe  bool
 	reportChal wmproto.ExchangeID
 	haveReport bool
 }
@@ -164,16 +182,53 @@ func (a *Agent) Boot() wmproto.BootID { return a.boot }
 // ControllerAlive reports whether the controller has been heard from recently.
 func (a *Agent) ControllerAlive() bool { return a.controllerAlive }
 
+// FastAnnounce is the Announce spacing of a boot the controller has not yet
+// verified, and FastAnnounces how many go out at that spacing before the
+// regular cadence takes over.
+const (
+	FastAnnounce  = 500 * time.Millisecond
+	FastAnnounces = 8
+)
+
+// AckWait is how long an agent waits for the Ack of a Report before it assumes
+// the Report or the Ack was lost.
+const AckWait = 400 * time.Millisecond
+
+// AnnounceDue reports whether an Announce should go out ahead of the regular
+// cadence: the last Report has gone unacknowledged for AckWait and nothing has
+// been announced since. That Announce echoes the challenge the lost Report
+// answered, so the controller gets its proof of life one datagram later
+// instead of one exchange later. It asks for at most one extra Announce per
+// Report, and none at all when nothing is being lost.
+//
+// It is also true straight after a probe: a controller that has not verified
+// this boot is waiting for its cookie to come back in an Announce.
+//
+// And it is true every FastAnnounce, up to FastAnnounces times, while the
+// controller has not verified this boot.
+func (a *Agent) AnnounceDue(now time.Time) bool {
+	if a.urgent || a.haveReport && !a.reannounced && now.Sub(a.reportAt) >= AckWait {
+		return true
+	}
+	return !a.verified && a.fast < FastAnnounces && now.Sub(a.lastAnnAt) >= FastAnnounce
+}
+
 // Announce builds an unsolicited announce datagram into dst so the controller
 // can learn the agent's address, liveness, and this boot's ephemeral public
 // key. It returns the datagram length.
 func (a *Agent) Announce(dst []byte, now time.Time) (int, error) {
+	a.reannounced, a.urgent = true, false
+	if !a.verified && a.fast < FastAnnounces && !a.lastAnnAt.IsZero() {
+		a.fast++
+	}
+	a.lastAnnAt = now
 	a.seq++
 	h := wmproto.Header{
 		Type:     wmproto.Announce,
 		Network:  a.network,
 		Sender:   a.self,
 		Boot:     a.boot,
+		Exchange: a.lastChal,
 		Sequence: a.seq,
 		KeyID:    a.keyID,
 	}
@@ -230,6 +285,22 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		}
 		a.controllerAlive = true
 		a.lastContact = now
+		a.lastChal = h.Exchange
+		if h.Flags&wmproto.Probe != 0 {
+			// Not a request for telemetry: the controller cannot open a
+			// Report from a boot it has not verified. Echo the cookie, once
+			// per cookie: several copies of one Announce draw several probes
+			// carrying the same one.
+			if !a.haveProbe || a.probeChal != h.Exchange {
+				a.urgent = true
+				a.probeChal, a.haveProbe = h.Exchange, true
+			}
+			if a.verified {
+				a.verified, a.fast = false, 0
+			}
+			return nil, nil
+		}
+		a.verified = true
 		n, buildErr := a.buildReport(h.Exchange, dst, now)
 		if buildErr != nil {
 			return nil, buildErr
@@ -298,5 +369,6 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		return 0, err
 	}
 	a.reportSeq, a.reportChal, a.haveReport = a.seq, challenge, true
+	a.reportAt, a.reannounced = now, false
 	return n, nil
 }

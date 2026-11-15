@@ -9,6 +9,14 @@ func announceHeader(seq uint64, boot BootID) Header {
 	return Header{Type: Announce, Network: testNet, Sender: testSender, Boot: boot, Sequence: seq, KeyID: 7}
 }
 
+// echoing returns an Announce header that names a challenge, as an agent's
+// does once it has answered a Query.
+func echoing(seq uint64, boot BootID, chal ExchangeID) Header {
+	h := announceHeader(seq, boot)
+	h.Exchange = chal
+	return h
+}
+
 func TestReportAndAckNeedSession(t *testing.T) {
 	c, _ := NewCodec(testNet, 7, testKey)
 	var buf [MaxDatagram]byte
@@ -156,8 +164,8 @@ func TestQueryRetriesLongBeforeTheChallengeExpires(t *testing.T) {
 func TestRequeryBacksOffToRetryAfter(t *testing.T) {
 	var c Controller
 	at := time.Unix(1000, 0)
-	// Each unanswered Query doubles the wait before the next, capped at RetryAfter.
-	for i, want := range []time.Duration{RetryMin, 2 * RetryMin, 4 * RetryMin, 8 * RetryMin, RetryAfter, RetryAfter} {
+	// The first re-queries follow at RetryMin; then each doubles the wait, capped at RetryAfter.
+	for i, want := range []time.Duration{RetryMin, RetryMin, RetryMin, RetryMin, 2 * RetryMin, 4 * RetryMin, 8 * RetryMin, RetryAfter, RetryAfter} {
 		if err := c.IssueChallenge(testSender, ExchangeID{byte(i + 1)}, at); err != nil {
 			t.Fatal(err)
 		}
@@ -187,68 +195,160 @@ func TestAnnounceFreshness(t *testing.T) {
 	var c Controller
 	t0 := time.Unix(1000, 0)
 	boot2 := BootID{2}
+	cookie := ExchangeID{0xc0}
 
-	// First contact is unproven: probe it, and it gives a target to echo.
+	// First contact is unproven: it draws a probe and leaves nothing pinned.
 	if v, _ := c.ObserveAnnounce(announceHeader(1, testBoot), t0); v != VerdictProbe {
 		t.Fatalf("first announce: got %v want probe", v)
 	}
-	if b, seq, probe, ok := c.Target(testSender, t0); !ok || !probe || b != testBoot || seq != 1 {
-		t.Fatalf("target after first announce: %v %d %v %v", b, seq, probe, ok)
+	if _, _, ok := c.PinnedTarget(testSender); ok {
+		t.Fatal("an unproven announce pinned a boot")
 	}
-	// A Report answering a challenge pins the boot.
-	if err := c.IssueChallenge(testSender, testChal, t0); err != nil {
+	// Echoing a cookie the caller verified pins the boot.
+	if err := c.Pin(echoing(2, testBoot, cookie), t0, t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.AcceptReport(reportHeader(2, testBoot, testChal), t0); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, probe, ok := c.Target(testSender, t0); !ok || probe {
-		t.Fatal("boot should be pinned after an accepted report")
+	if b, seq, ok := c.PinnedTarget(testSender); !ok || b != testBoot || seq != 2 {
+		t.Fatalf("pinned target: %v %d %v", b, seq, ok)
 	}
 	// Pinned boot: the sequence must advance; a recording is dropped.
-	if v, err := c.ObserveAnnounce(announceHeader(3, testBoot), t0.Add(time.Second)); v != VerdictFresh || err != nil {
+	if v, err := c.ObserveAnnounce(echoing(3, testBoot, cookie), t0.Add(time.Second)); v != VerdictFresh || err != nil {
 		t.Fatalf("newer announce: %v %v", v, err)
 	}
-	for _, seq := range []uint64{1, 3} {
-		if v, err := c.ObserveAnnounce(announceHeader(seq, testBoot), t0.Add(2*time.Second)); v != VerdictDrop || err != ErrReplay {
-			t.Fatalf("replayed announce seq %d: %v %v", seq, v, err)
+	// An older one is dropped; another copy of the newest is a repeat, which
+	// refreshes nothing either.
+	if v, err := c.ObserveAnnounce(announceHeader(1, testBoot), t0.Add(2*time.Second)); v != VerdictDrop || err != ErrReplay {
+		t.Fatalf("replayed announce seq 1: %v %v", v, err)
+	}
+	if v, err := c.ObserveAnnounce(announceHeader(3, testBoot), t0.Add(2*time.Second)); v != VerdictRepeat || err != ErrReplay {
+		t.Fatalf("repeated announce seq 3: %v %v", v, err)
+	}
+	// Another boot is only ever probed, however often it announces, and
+	// leaves the pinned boot where it is.
+	quiet := t0.Add(2 * time.Second)
+	for i := 0; i < 3; i++ {
+		if v, _ := c.ObserveAnnounce(announceHeader(1, boot2), quiet); v != VerdictProbe {
+			t.Fatalf("other boot: got %v want probe", v)
 		}
 	}
-	// Another boot is probed at once, never trusted.
-	quiet := t0.Add(2 * time.Second)
-	if v, _ := c.ObserveAnnounce(announceHeader(1, boot2), quiet); v != VerdictProbe {
-		t.Fatalf("other boot: got %v want probe", v)
+	if b, _, _ := c.PinnedTarget(testSender); b != testBoot {
+		t.Fatal("an unproven boot displaced the pinned one")
 	}
-	if b, _, probe, _ := c.Target(testSender, quiet); !probe || b != boot2 {
-		t.Fatal("candidate boot not targeted")
-	}
-	if v, err := c.ObserveAnnounce(announceHeader(1, boot2), quiet.Add(time.Second)); v != VerdictDrop || err != ErrReplay {
-		t.Fatalf("replayed candidate announce: %v %v", v, err)
-	}
-	// An unanswered candidate stops being probed and falls back to the pin.
-	if b, _, probe, _ := c.Target(testSender, quiet.Add(candidateTTL+time.Second)); probe || b != testBoot {
-		t.Fatal("expired candidate still targeted")
-	}
-	// A live Announce from the pinned boot cancels a candidate immediately.
-	if v, _ := c.ObserveAnnounce(announceHeader(2, boot2), quiet.Add(2*time.Second)); v != VerdictProbe {
-		t.Fatal("newer candidate announce should be probed")
-	}
-	if v, _ := c.ObserveAnnounce(announceHeader(4, testBoot), quiet.Add(3*time.Second)); v != VerdictFresh {
+	// It cannot take the pin with a cookie issued before the pinned boot last
+	// proved it was alive...
+	later := ExchangeID{0x44}
+	_ = c.IssueChallenge(testSender, later, quiet.Add(time.Second))
+	if v, _ := c.ObserveAnnounce(echoing(5, testBoot, later), quiet.Add(time.Second)); v != VerdictFresh {
 		t.Fatal("pinned boot announce should be fresh")
 	}
-	if _, _, probe, _ := c.Target(testSender, quiet.Add(3*time.Second)); probe {
-		t.Fatal("candidate survived a fresh announce from the pinned boot")
+	if err := c.Pin(echoing(2, boot2, ExchangeID{0xc1}), quiet, quiet.Add(time.Second)); err != ErrChallenge {
+		t.Fatalf("cookie older than the pinned boot's last proof: got %v want ErrChallenge", err)
 	}
-	// Once the agent really moves to boot2, boot 1 is retired for good.
-	if v, _ := c.ObserveAnnounce(announceHeader(3, boot2), quiet.Add(4*time.Second)); v != VerdictProbe {
-		t.Fatal("candidate should be probed again")
-	}
-	_ = c.IssueChallenge(testSender, testChal, quiet.Add(4*time.Second))
-	if err := c.AcceptReport(reportHeader(4, boot2, testChal), quiet.Add(4*time.Second)); err != nil {
+	// ...only with one issued after it.
+	if err := c.Pin(echoing(3, boot2, ExchangeID{0xc2}), quiet.Add(2*time.Second), quiet.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
+	// The boot it replaced is retired for good.
 	if v, err := c.ObserveAnnounce(announceHeader(99, testBoot), quiet.Add(time.Hour)); v != VerdictDrop || err != ErrStale {
 		t.Fatalf("retired boot: %v %v", v, err)
+	}
+	if err := c.Pin(echoing(100, testBoot, ExchangeID{0xc3}), quiet.Add(time.Hour), quiet.Add(time.Hour)); err != ErrStale {
+		t.Fatalf("retired boot pin: %v", err)
+	}
+}
+
+func TestAnnounceIsDatedByTheChallengeItEchoes(t *testing.T) {
+	var c Controller
+	t0 := time.Unix(1000, 0)
+	chal2 := ExchangeID{2}
+	_, _ = c.ObserveAnnounce(announceHeader(1, testBoot), t0)
+	_ = c.IssueChallenge(testSender, testChal, t0)
+	if at, err := c.AcceptReportAt(reportHeader(2, testBoot, testChal), t0.Add(time.Second)); err != nil || !at.Equal(t0) {
+		t.Fatalf("a report vouches for its challenge's issue time: %v %v", at, err)
+	}
+	_ = c.IssueChallenge(testSender, chal2, t0.Add(2*time.Second))
+
+	// Held back for an hour, an Announce still only vouches for the moment
+	// the challenge it names was issued.
+	late := t0.Add(time.Hour)
+	v, at, err := c.ObserveAnnounceAt(echoing(3, testBoot, chal2), late)
+	if v != VerdictFresh || err != nil || !at.Equal(t0.Add(2*time.Second)) {
+		t.Fatalf("withheld announce: verdict %v at %v err %v", v, at, err)
+	}
+	// One that names no challenge, or one the controller never issued, dates
+	// nothing: it is only a reason to query now.
+	for i, h := range []Header{announceHeader(4, testBoot), echoing(5, testBoot, ExchangeID{0xee})} {
+		if v, at, err := c.ObserveAnnounceAt(h, late); v != VerdictNudge || err != nil || !at.IsZero() {
+			t.Fatalf("undated announce %d: verdict %v at %v err %v", i, v, at, err)
+		}
+	}
+	// An in-order Announce shows the agent is reachable, so a pending Query is
+	// retried at RetryMin again rather than at the backed-off wait.
+	if !c.QueryDue(testSender, late.Add(RetryMin)) {
+		t.Fatal("an in-order announce should reset the re-query backoff")
+	}
+}
+
+func TestUnprovenBootsLeaveNoState(t *testing.T) {
+	var c Controller
+	t0 := time.Unix(1000, 0)
+	if err := c.Pin(echoing(1, testBoot, testChal), t0, t0); err != nil {
+		t.Fatal(err)
+	}
+	// A long flood of recorded Announces from many boots the controller never
+	// pinned, far faster than the exchange runs.
+	at := t0
+	for i := 0; i < 1000; i++ {
+		at = t0.Add(time.Duration(i) * 10 * time.Millisecond)
+		if v, _ := c.ObserveAnnounce(announceHeader(uint64(i+1), BootID{0xd0, byte(i % 50)}), at); v != VerdictProbe {
+			t.Fatalf("recorded announce %d: verdict %v", i, v)
+		}
+	}
+	// The pinned boot's exchange never noticed: its Query is due on schedule,
+	// to the pinned boot, and its Report is accepted.
+	if b, _, ok := c.PinnedTarget(testSender); !ok || b != testBoot {
+		t.Fatal("pinned target lost during a flood")
+	}
+	if !c.QueryDue(testSender, at) {
+		t.Fatal("pinned Query not due after a flood")
+	}
+	chal := ExchangeID{0xc1}
+	_ = c.IssueChallenge(testSender, chal, at)
+	if got, err := c.AcceptReportAt(reportHeader(3, testBoot, chal), at); err != nil || !got.Equal(at) {
+		t.Fatalf("pinned report during a flood: %v %v", got, err)
+	}
+}
+
+func TestReportOvertakenByAnAnnounceStillCounts(t *testing.T) {
+	var c Controller
+	t0 := time.Unix(1000, 0)
+	_ = c.Pin(echoing(2, testBoot, testChal), t0, t0)
+	// Query -> Report (seq 3) is delayed; the agent's next Announce (seq 4)
+	// and three re-queries arrive first.
+	slow := ExchangeID{0x51}
+	_ = c.IssueChallenge(testSender, slow, t0.Add(2*time.Second))
+	if v, _ := c.ObserveAnnounce(echoing(4, testBoot, slow), t0.Add(2500*time.Millisecond)); v != VerdictFresh {
+		t.Fatalf("echoing announce: %v", v)
+	}
+	if !c.Unanswered(testSender) {
+		t.Fatal("an echo dates liveness but must leave the challenge answerable")
+	}
+	for i := 0; i < 3; i++ {
+		_ = c.IssueChallenge(testSender, ExchangeID{0x60, byte(i)}, t0.Add(time.Duration(3+i)*time.Second))
+	}
+	if at, err := c.AcceptReportAt(reportHeader(3, testBoot, slow), t0.Add(6*time.Second)); err != nil || !at.Equal(t0.Add(2*time.Second)) {
+		t.Fatalf("slow report: %v %v", at, err)
+	}
+	// It is still one-shot, and it spent nothing issued after it.
+	if err := c.AcceptReport(reportHeader(5, testBoot, slow), t0.Add(6*time.Second)); err != ErrChallenge {
+		t.Fatalf("second answer to one challenge: %v", err)
+	}
+	if err := c.AcceptReport(reportHeader(6, testBoot, ExchangeID{0x60, 2}), t0.Add(6*time.Second)); err != nil {
+		t.Fatalf("answer to the newest challenge: %v", err)
+	}
+	// A Report answering an older challenge than one already answered is spent.
+	if err := c.AcceptReport(reportHeader(7, testBoot, ExchangeID{0x60, 0}), t0.Add(6*time.Second)); err != ErrChallenge {
+		t.Fatalf("answer to a challenge older than an answered one: %v", err)
 	}
 }
 

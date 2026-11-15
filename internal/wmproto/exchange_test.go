@@ -108,9 +108,30 @@ func TestExchangeNewBootResetsSequence(t *testing.T) {
 	newBoot[0] = 0x42
 	chal2 := testChal
 	chal2[0] = 0x22
+	// It cannot answer a challenge issued to the boot it replaced.
 	_ = c.IssueChallenge(testSender, chal2, t0.Add(time.Second))
-	if err := c.AcceptReport(reportHeader(1, newBoot, chal2), t0.Add(2*time.Second)); err != nil {
+	if err := c.AcceptReport(reportHeader(1, newBoot, chal2), t0.Add(time.Second)); err != ErrChallenge {
+		t.Fatalf("new boot answering the old boot's challenge: got %v want ErrChallenge", err)
+	}
+	// It announces, is probed with a cookie, and echoes it: that pins it.
+	h := Header{Type: Announce, Network: testNet, Sender: testSender, Boot: newBoot, Sequence: 1, KeyID: 7}
+	if v, err := c.ObserveAnnounce(h, t0.Add(time.Second)); v != VerdictProbe || err != nil {
+		t.Fatalf("new boot announce: %v %v", v, err)
+	}
+	h.Sequence, h.Exchange = 2, ExchangeID{0x33}
+	if err := c.Pin(h, t0.Add(time.Second), t0.Add(2*time.Second)); err != nil {
+		t.Fatalf("pin new boot: %v", err)
+	}
+	chal3 := testChal
+	chal3[0] = 0x34
+	_ = c.IssueChallenge(testSender, chal3, t0.Add(2*time.Second))
+	if err := c.AcceptReport(reportHeader(1, newBoot, chal3), t0.Add(2*time.Second)); err != nil {
 		t.Fatalf("new boot seq 1: %v", err)
+	}
+	// The boot it left is retired: its Reports are refused even for a live challenge.
+	_ = c.IssueChallenge(testSender, chal2, t0.Add(3*time.Second))
+	if err := c.AcceptReport(reportHeader(10, testBoot, chal2), t0.Add(3*time.Second)); err != ErrStale {
+		t.Fatalf("retired boot report: got %v want ErrStale", err)
 	}
 }
 

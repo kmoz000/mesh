@@ -111,6 +111,16 @@ func statusComplete(status string) bool {
 	return statusField(status, "wpa_state") == "COMPLETED"
 }
 
+// statusReconnecting reports whether a STATUS reply shows the supplicant
+// actively trying to (re)join a network on this interface.
+func statusReconnecting(status string) bool {
+	switch statusField(status, "wpa_state") {
+	case "SCANNING", "AUTHENTICATING", "ASSOCIATING", "ASSOCIATED", "4WAY_HANDSHAKE", "GROUP_HANDSHAKE":
+		return true
+	}
+	return false
+}
+
 func statusMatches(cfg Config, status string) bool {
 	if !statusComplete(status) {
 		return false

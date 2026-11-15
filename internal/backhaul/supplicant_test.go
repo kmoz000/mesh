@@ -121,3 +121,14 @@ func TestParseMAC(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusReconnecting(t *testing.T) {
+	for state, want := range map[string]bool{
+		"SCANNING": true, "AUTHENTICATING": true, "ASSOCIATING": true, "4WAY_HANDSHAKE": true,
+		"COMPLETED": false, "DISCONNECTED": false, "INACTIVE": false, "INTERFACE_DISABLED": false, "": false,
+	} {
+		if got := statusReconnecting("bssid=02:00:00:00:00:01\nwpa_state=" + state + "\n"); got != want {
+			t.Errorf("wpa_state=%q: reconnecting=%v want %v", state, got, want)
+		}
+	}
+}

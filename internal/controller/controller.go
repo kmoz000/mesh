@@ -8,7 +8,10 @@ package controller
 
 import (
 	"crypto/ecdh"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"io"
 	"time"
@@ -50,9 +53,9 @@ type agentKey struct {
 	codec *wmproto.Codec
 }
 
-// agentCfg is one configured agent: its key(s), and the handshake material for
-// the boot the controller has verified (pinned) and for an unproven boot it is
-// probing (candidate).
+// agentCfg is one configured agent: its key(s) and the handshake material for
+// the boot the controller has verified (pinned). Nothing is kept for boots
+// that have not proved themselves.
 type agentCfg struct {
 	used   bool
 	id     wmproto.NodeID
@@ -63,11 +66,6 @@ type agentCfg struct {
 	pinnedBoot wmproto.BootID
 	pinnedPub  [wmproto.PubKeySize]byte
 	pinnedKey  int // index into keys the agent last proved it holds
-
-	haveCand bool
-	candBoot wmproto.BootID
-	candPub  [wmproto.PubKeySize]byte
-	candKey  int
 
 	// What the installed session key was derived against.
 	haveSess bool
@@ -96,8 +94,13 @@ type Node struct {
 	NumLinks    int
 	Position    wmproto.PositionRecord
 	HasPosition bool
-	LastSeen    time.Time
+	LastSeen    time.Time // newest moment the node is proven to have been alive
+	LastReport  time.Time // the same for the newest accepted Report: the age of the telemetry above
 	Stale       bool
+	// TelemetryStale: the node is alive, but no Report has been accepted from
+	// it within the stale TTL, so Radios, Links and Position are old.
+	TelemetryStale bool
+	Reports        uint64 // Reports accepted from this node since it was first seen
 }
 
 type nodeRecord struct {
@@ -115,6 +118,9 @@ type Controller struct {
 	rng      io.Reader
 	staleTTL time.Duration
 	changes  uint64 // bumped whenever a node joins, restarts, or flips stale
+
+	cookieKey [32]byte  // secret for probe cookies; gone at exit
+	started   time.Time // origin of the cookie clock, set on first use
 
 	ex      wmproto.Controller
 	agents  [MaxAgents]agentCfg
@@ -152,6 +158,9 @@ func New(network wmproto.NetworkID, self wmproto.NodeID, rng io.Reader) (*Contro
 	}
 	c := &Controller{self: self, network: network, boot: boot, priv: priv, rng: rng, staleTTL: DefaultStaleTTL}
 	copy(c.pub[:], priv.PublicKey().Bytes())
+	if _, err := io.ReadFull(rng, c.cookieKey[:]); err != nil {
+		return nil, err
+	}
 	return c, nil
 }
 
@@ -259,17 +268,16 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 	}
 	switch h.Type {
 	case wmproto.Report:
-		if err := c.ex.AcceptReport(h, now); err != nil {
+		// The session vouches only for the boot it was derived against.
+		if !cfg.havePinned || h.Boot != cfg.pinnedBoot {
+			return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrChallenge
+		}
+		provenAt, err := c.ex.AcceptReportAt(h, now)
+		if err != nil {
 			return h.Sender, wmproto.VerdictDrop, nil, err
 		}
-		// Answering a live challenge is what proves a boot. Promote the
-		// candidate if this is it; either way the boot is now pinned.
-		if cfg.haveCand && cfg.candBoot == h.Boot {
-			cfg.pinnedPub = cfg.candPub
-		}
-		cfg.havePinned, cfg.pinnedBoot, cfg.pinnedKey = true, h.Boot, k
-		cfg.haveCand = false
-		if err := c.storeReport(h, body, now); err != nil {
+		cfg.pinnedKey = k
+		if err := c.storeReport(h, body, provenAt, now); err != nil {
 			return h.Sender, wmproto.VerdictFresh, nil, err
 		}
 		n, ackErr := c.buildAck(cfg, k, h, ackBuf)
@@ -278,26 +286,102 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 		}
 		return h.Sender, wmproto.VerdictFresh, ackBuf[:n], nil
 	case wmproto.Announce:
-		v, err := c.ex.ObserveAnnounce(h, now)
+		v, provenAt, err := c.ex.ObserveAnnounceAt(h, now)
 		switch v {
 		case wmproto.VerdictFresh:
-			// Same boot, newer sequence: liveness only.
-			cfg.haveCand = false
+			// Same boot, newer sequence, and it names a challenge we issued:
+			// the agent was alive when that challenge went out.
 			if rec := c.find(h.Sender); rec != nil {
-				rec.LastSeen = now
-				if rec.Stale {
-					rec.Stale = false
-					c.changes++
-				}
+				c.alive(rec, provenAt, now)
 			}
 		case wmproto.VerdictProbe:
-			cfg.haveCand, cfg.candBoot, cfg.candKey = true, h.Boot, k
-			copy(cfg.candPub[:], body)
+			// An unproven boot. If it echoes a cookie we minted for exactly
+			// this boot and public key, that is its proof; pin it. Otherwise
+			// answer with a fresh cookie and remember nothing.
+			var pub [wmproto.PubKeySize]byte
+			copy(pub[:], body)
+			if at, ok := c.cookieIssued(h.Exchange, h.Sender, h.Boot, &pub, now); ok {
+				if c.ex.Pin(h, at, now) == nil {
+					cfg.havePinned, cfg.pinnedBoot, cfg.pinnedKey, cfg.pinnedPub = true, h.Boot, k, pub
+					cfg.haveSess = false
+					return h.Sender, wmproto.VerdictPinned, nil, nil
+				}
+			}
+			n, perr := c.buildProbe(cfg, k, h, &pub, ackBuf, now)
+			if perr != nil {
+				return h.Sender, wmproto.VerdictProbe, nil, perr
+			}
+			return h.Sender, wmproto.VerdictProbe, ackBuf[:n], nil
 		}
 		return h.Sender, v, nil, err
 	default:
 		return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrType
 	}
+}
+
+// cookieLife is how long a probe cookie may be echoed. It bounds how slow a
+// path a restarted agent can be verified over.
+const cookieLife = 15 * time.Second
+
+// cookieTimeSize is the width of the issue time carried in a cookie:
+// milliseconds since this controller started, 48 bits.
+const cookieTimeSize = 6
+
+var cookieLabel = []byte("WMSH-v1-cookie")
+
+// cookie mints the probe challenge for one unproven boot: the issue time, and
+// a MAC over it with the agent, boot and public key under a secret that lives
+// only in this run. It is the whole of the controller's memory of that boot.
+func (c *Controller) cookie(id wmproto.NodeID, boot wmproto.BootID, pub *[wmproto.PubKeySize]byte, ms uint64) wmproto.ExchangeID {
+	var out wmproto.ExchangeID
+	var t [8]byte
+	binary.BigEndian.PutUint64(t[:], ms)
+	copy(out[:cookieTimeSize], t[8-cookieTimeSize:])
+	m := hmac.New(sha256.New, c.cookieKey[:])
+	m.Write(cookieLabel)
+	m.Write(id[:])
+	m.Write(boot[:])
+	m.Write(pub[:])
+	m.Write(out[:cookieTimeSize])
+	var sum [sha256.Size]byte
+	copy(out[cookieTimeSize:], m.Sum(sum[:0]))
+	return out
+}
+
+// cookieClock maps a time to milliseconds since this controller started. It
+// never returns 0, so a cookie is never the zero challenge.
+func (c *Controller) cookieClock(now time.Time) uint64 {
+	if c.started.IsZero() || now.Before(c.started) {
+		c.started = now.Add(-time.Millisecond)
+	}
+	return uint64(now.Sub(c.started) / time.Millisecond)
+}
+
+// cookieIssued verifies an echoed cookie and returns when it was issued.
+func (c *Controller) cookieIssued(echo wmproto.ExchangeID, id wmproto.NodeID, boot wmproto.BootID, pub *[wmproto.PubKeySize]byte, now time.Time) (time.Time, bool) {
+	var t [8]byte
+	copy(t[8-cookieTimeSize:], echo[:cookieTimeSize])
+	ms := binary.BigEndian.Uint64(t[:])
+	if ms == 0 || ms > c.cookieClock(now) {
+		return time.Time{}, false
+	}
+	at := c.started.Add(time.Duration(ms) * time.Millisecond)
+	if now.Sub(at) > cookieLife {
+		return time.Time{}, false
+	}
+	want := c.cookie(id, boot, pub, ms)
+	if !hmac.Equal(want[:], echo[:]) {
+		return time.Time{}, false
+	}
+	return at, true
+}
+
+// buildProbe encodes a Query to an unproven boot, flagged as a probe, with a
+// cookie as its challenge. The agent does not report to it; it announces
+// again at once, and the cookie coming back in that Announce is the proof.
+func (c *Controller) buildProbe(cfg *agentCfg, k int, ann wmproto.Header, pub *[wmproto.PubKeySize]byte, dst []byte, now time.Time) (int, error) {
+	chal := c.cookie(cfg.id, ann.Boot, pub, c.cookieClock(now))
+	return c.encodeQuery(cfg, cfg.keys[k].codec, k, wmproto.Probe, ann.Boot, ann.Sequence, chal, dst)
 }
 
 func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst []byte) (int, error) {
@@ -316,7 +400,20 @@ func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst [
 	return cfg.keys[k].codec.Encode(dst, h, body)
 }
 
-func (c *Controller) storeReport(h wmproto.Header, body []byte, now time.Time) error {
+// alive moves a node's liveness forward to a time the controller itself
+// vouches for (the issue time of a challenge the agent echoed), and clears the
+// stale flag only if that time is still within the stale TTL.
+func (c *Controller) alive(n *Node, provenAt, now time.Time) {
+	if provenAt.After(n.LastSeen) {
+		n.LastSeen = provenAt
+	}
+	if n.Stale && now.Sub(n.LastSeen) <= c.staleTTL {
+		n.Stale = false
+		c.changes++
+	}
+}
+
+func (c *Controller) storeReport(h wmproto.Header, body []byte, provenAt, now time.Time) error {
 	var rb wmproto.ReportBody
 	if err := wmproto.ParseReport(body, &rb); err != nil {
 		return err
@@ -325,8 +422,9 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, now time.Time) e
 	if rec == nil {
 		return ErrCapacity
 	}
-	if !rec.used || rec.Stale || rec.Boot != h.Boot {
+	if !rec.used || rec.Boot != h.Boot {
 		c.changes++
+		rec.LastSeen = time.Time{}
 	}
 	rec.used = true
 	rec.ID = h.Sender
@@ -343,8 +441,11 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, now time.Time) e
 		rec.Position = wmproto.PositionRecord{}
 		rec.HasPosition = false
 	}
-	rec.LastSeen = now
-	rec.Stale = false
+	rec.Reports++
+	if provenAt.After(rec.LastReport) {
+		rec.LastReport = provenAt
+	}
+	c.alive(&rec.Node, provenAt, now)
 	return nil
 }
 
@@ -386,70 +487,84 @@ func (c *Controller) slotFor(id wmproto.NodeID, now time.Time) *nodeRecord {
 	return nil
 }
 
-// NeedsQuery reports whether a Query should be sent to agent id now: it has
-// announced itself, and either nothing is outstanding or the last Query has
-// gone unanswered for wmproto.RetryAfter.
+// NeedsQuery reports whether a Query should be sent to agent id's verified
+// boot now: one is pinned, and the steady cadence or the retry schedule says so.
 func (c *Controller) NeedsQuery(id wmproto.NodeID, now time.Time) bool {
-	if _, _, _, ok := c.ex.Target(id, now); !ok {
+	if _, _, ok := c.ex.PinnedTarget(id); !ok {
 		return false
 	}
 	return c.ex.QueryDue(id, now)
 }
 
-// BuildQuery issues a fresh challenge for id and encodes a Query datagram into
-// dst, returning its length. probe is true when the Query addresses an unproven
-// boot, in which case it belongs at that boot's announce source rather than
-// the verified address. dst must be at least wmproto.MaxDatagram bytes.
-func (c *Controller) BuildQuery(id wmproto.NodeID, dst []byte, now time.Time) (n int, probe bool, err error) {
+// Unanswered reports whether the newest Query to id's verified boot is still
+// waiting for its Report.
+func (c *Controller) Unanswered(id wmproto.NodeID) bool { return c.ex.Unanswered(id) }
+
+// BuildPinned issues a fresh challenge to id's verified boot and encodes the
+// Query into dst.
+func (c *Controller) BuildPinned(id wmproto.NodeID, dst []byte, now time.Time) (int, error) {
 	cfg := c.findAgent(id)
 	if cfg == nil {
-		return 0, false, ErrUnknownAgent
+		return 0, ErrUnknownAgent
 	}
-	boot, seq, probe, ok := c.ex.Target(id, now)
-	if !ok {
-		return 0, false, ErrNoContact
+	boot, seq, ok := c.ex.PinnedTarget(id)
+	if !ok || !cfg.havePinned || cfg.pinnedBoot != boot {
+		return 0, ErrNoContact
 	}
-	var pub [wmproto.PubKeySize]byte
-	var k int
-	switch {
-	case probe && cfg.haveCand && cfg.candBoot == boot:
-		pub, k = cfg.candPub, cfg.candKey
-	case !probe && cfg.havePinned && cfg.pinnedBoot == boot:
-		pub, k = cfg.pinnedPub, cfg.pinnedKey
-	default:
-		return 0, false, ErrNoContact
-	}
+	k := cfg.pinnedKey
 	codec := cfg.keys[k].codec
-	if !cfg.haveSess || cfg.sessKey != k || cfg.sessBoot != boot || cfg.sessPub != pub {
-		peer, err := ecdh.X25519().NewPublicKey(pub[:])
-		if err != nil {
-			return 0, probe, wmproto.ErrBody
+	if !cfg.haveSess || cfg.sessKey != k || cfg.sessBoot != boot || cfg.sessPub != cfg.pinnedPub {
+		if err := c.deriveSession(codec, boot, &cfg.pinnedPub); err != nil {
+			return 0, err
 		}
-		shared, err := c.priv.ECDH(peer)
-		if err != nil {
-			return 0, probe, wmproto.ErrBody
-		}
-		key := codec.DeriveSession(shared, boot, c.boot, &pub, &c.pub)
-		clear(shared)
-		codec.SetSession(key)
-		clear(key[:])
-		cfg.haveSess, cfg.sessKey, cfg.sessBoot, cfg.sessPub = true, k, boot, pub
+		cfg.haveSess, cfg.sessKey, cfg.sessBoot, cfg.sessPub = true, k, boot, cfg.pinnedPub
 	}
+	chal, err := c.challenge()
+	if err != nil {
+		return 0, err
+	}
+	if err := c.ex.IssueChallenge(id, chal, now); err != nil {
+		return 0, err
+	}
+	return c.encodeQuery(cfg, codec, k, 0, boot, seq, chal, dst)
+}
+
+// deriveSession installs on codec the session key for one agent boot, from
+// this run's ephemeral key and the public key that boot announced.
+func (c *Controller) deriveSession(codec *wmproto.Codec, boot wmproto.BootID, pub *[wmproto.PubKeySize]byte) error {
+	peer, err := ecdh.X25519().NewPublicKey(pub[:])
+	if err != nil {
+		return wmproto.ErrBody
+	}
+	shared, err := c.priv.ECDH(peer)
+	if err != nil {
+		return wmproto.ErrBody
+	}
+	key := codec.DeriveSession(shared, boot, c.boot, pub, &c.pub)
+	clear(shared)
+	codec.SetSession(key)
+	clear(key[:])
+	return nil
+}
+
+func (c *Controller) challenge() (wmproto.ExchangeID, error) {
 	var chal wmproto.ExchangeID
 	if _, err := io.ReadFull(c.rng, chal[:]); err != nil {
-		return 0, probe, err
+		return chal, err
 	}
 	if chal == (wmproto.ExchangeID{}) {
 		chal[0] = 1 // never issue the zero challenge
 	}
-	if err := c.ex.IssueChallenge(id, chal, now); err != nil {
-		return 0, probe, err
-	}
+	return chal, nil
+}
+
+func (c *Controller) encodeQuery(cfg *agentCfg, codec *wmproto.Codec, k int, flags uint16, boot wmproto.BootID, seq uint64, chal wmproto.ExchangeID, dst []byte) (int, error) {
 	var buf [wmproto.QueryBodySize]byte
 	body := wmproto.AppendQuery(buf[:0], &wmproto.QueryBody{AgentBoot: boot, AgentSeq: seq, CtrlPub: c.pub})
 	cfg.outSeq++
 	h := wmproto.Header{
 		Type:     wmproto.Query,
+		Flags:    flags,
 		Network:  c.network,
 		Sender:   c.self,
 		Boot:     c.boot,
@@ -457,8 +572,7 @@ func (c *Controller) BuildQuery(id wmproto.NodeID, dst []byte, now time.Time) (n
 		Sequence: cfg.outSeq,
 		KeyID:    cfg.keys[k].keyID,
 	}
-	n, err = codec.Encode(dst, h, body)
-	return n, probe, err
+	return codec.Encode(dst, h, body)
 }
 
 // Maintain flags nodes not seen within the stale TTL as stale, keeping their
@@ -468,6 +582,10 @@ func (c *Controller) Maintain(now time.Time) {
 		r := &c.nodes[i]
 		if r.used && !r.Stale && now.Sub(r.LastSeen) > c.staleTTL {
 			r.Stale = true
+			c.changes++
+		}
+		if old := r.used && !r.Stale && now.Sub(r.LastReport) > c.staleTTL; old != r.TelemetryStale {
+			r.TelemetryStale = old
 			c.changes++
 		}
 	}

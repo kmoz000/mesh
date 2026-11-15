@@ -25,7 +25,7 @@ func TestAllowlistUniqueControlKeyExchange(t *testing.T) {
 	agentID := wmproto.NodeID{0xa0, 1}
 	controlKey := bytes.Repeat([]byte{0x6b}, wmproto.KeySize)
 
-	ctrl, err := controller.New(network, controllerID, bytes.NewReader(bytes.Repeat([]byte{1}, 64)))
+	ctrl, err := controller.New(network, controllerID, bytes.NewReader(bytes.Repeat([]byte{1}, 128)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,10 +51,19 @@ func TestAllowlistUniqueControlKeyExchange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, v, _, err := ctrl.HandleInbound(query[:an], ack[:], now); err != nil || v != wmproto.VerdictProbe {
+	// An unproven boot is answered with a cookie probe; echoing it pins the boot.
+	_, v, probe, err := ctrl.HandleInbound(query[:an], ack[:], now)
+	if err != nil || v != wmproto.VerdictProbe || len(probe) == 0 {
 		t.Fatalf("controller rejected the announce: verdict=%v err=%v", v, err)
 	}
-	qn, _, err := ctrl.BuildQuery(agentID, query[:], now)
+	if _, err := ag.HandleInbound(probe, report[:], now); err != nil {
+		t.Fatalf("agent rejected the probe: %v", err)
+	}
+	an, _ = ag.Announce(query[:], now)
+	if _, v, _, err := ctrl.HandleInbound(query[:an], ack[:], now); err != nil || v != wmproto.VerdictPinned {
+		t.Fatalf("cookie echo: verdict=%v err=%v", v, err)
+	}
+	qn, err := ctrl.BuildPinned(agentID, query[:], now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +80,7 @@ func TestAllowlistUniqueControlKeyExchange(t *testing.T) {
 // Rotating a control key means listing the replacement beside the old one for
 // the same agent until the agent has been moved over.
 func TestLoadAgentsAcceptsTwoKeysForRotation(t *testing.T) {
-	ctrl, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 64)))
+	ctrl, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 128)))
 	id := "a0010000000000000000000000000000"
 	oldKey := fmt.Sprintf("%x", bytes.Repeat([]byte{0x6b}, wmproto.KeySize))
 	newKey := fmt.Sprintf("%x", bytes.Repeat([]byte{0x6c}, wmproto.KeySize))
@@ -90,14 +99,14 @@ func TestLoadAgentsAcceptsTwoKeysForRotation(t *testing.T) {
 	if err := os.WriteFile(allowlist, []byte(id+" 1 "+oldKey+"\n"+id+" 1 "+newKey+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ctrl2, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 64)))
+	ctrl2, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 128)))
 	if err := loadAgents(ctrl2, allowlist); err == nil {
 		t.Fatal("duplicate key id for one agent accepted")
 	}
 }
 
 func TestLoadAgentsRejectsLegacyDerivedFormat(t *testing.T) {
-	ctrl, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 64)))
+	ctrl, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 128)))
 	allowlist := filepath.Join(t.TempDir(), "agents.txt")
 	if err := os.WriteFile(allowlist, []byte("a0010000000000000000000000000000 1\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -124,7 +133,7 @@ func TestSecretFilesRequireOwnerOnlyPermissions(t *testing.T) {
 }
 
 func TestLoadAgentsRejectsDuplicateControlKeys(t *testing.T) {
-	ctrl, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 64)))
+	ctrl, _ := controller.New(wmproto.NetworkID{1}, wmproto.NodeID{1}, bytes.NewReader(bytes.Repeat([]byte{1}, 128)))
 	keyHex := fmt.Sprintf("%x", bytes.Repeat([]byte{0x44}, wmproto.KeySize))
 	contents := "a0010000000000000000000000000000 1 " + keyHex + "\n" +
 		"a0020000000000000000000000000000 1 " + keyHex + "\n"
