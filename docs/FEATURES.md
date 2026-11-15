@@ -48,6 +48,36 @@ licenses.
   delay, impostors, replay, two-hop relay). It has no radios, so it validates
   the control plane, not Wi-Fi link recovery.
 
+## Next steps
+
+State on 2026-11-15: the control protocol and station-link repair pass every
+case on both test meshes (`docs/validation/`); none of it has run on hardware
+since the protocol and repair changes. In order:
+
+1. **Hardware re-run.** Install the current build on both T2s together (the
+   wire format changed; old and new nodes ignore each other) and repeat the
+   radio cases there: formation, deauthentication, destroyed interface, daemon
+   restart, root AP restart. The simulated channel is ideal, so those times
+   are a floor.
+2. **Backhaul access points.** `wmeshd` forms and repairs station links but
+   does not create or persist the backhaul AP on the root or a relay. Until it
+   does, a root reboot needs outside provisioning. Largest gap in unattended
+   healing.
+3. **Alternate parent.** A node joins one configured radio and network and
+   waits for that parent. Let it choose another reachable AP on its other
+   radio when the parent is gone, and test it on a four-node diamond.
+4. **Bridge attachment.** The station interface is added to the bridge by a
+   hotplug-style helper in the lab; decide whether the daemon should own that.
+5. **Apply directives.** Heal and channel directives are computed and
+   published but not sent to agents.
+6. **Per-node wireless credentials.** Depends on item 2.
+7. **Protocol follow-ups.** One more independent review of the last round of
+   fixes; widen the one-byte radio index if hosts with many transient radios
+   matter; a rate limit ahead of authentication; persist retired boots across
+   a controller restart; decide whether the 30 s stale default stays.
+8. **Paper.** Pick the target venue and format to its template; replace the
+   simulated-radio figures with hardware measurements once item 1 is done.
+
 ## Remaining premium-equivalent work
 
 1. **T2 integration:** map and validate the installed QCA EasyMesh/IEEE 1905
