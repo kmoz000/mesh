@@ -34,6 +34,10 @@ licenses.
   path cannot currently be activated on those devices. Use the installed QCA
   EasyMesh stack for T2 backhaul until supported firmware exposes another
   validated forwarding path.
+- A radio is identified on the wire by its kernel phy number in one byte. A
+  router's radios are numbered from zero and never get near that, but a host
+  that creates and destroys radios repeatedly (the simulated-radio lab does)
+  must reboot before the number passes 255; `tools/vlab/vlab.py` does so.
 - Channel and transmit-power transactions are extensively mock-tested. Enable
   real actuation only after device readback, watchdog rollback, and management
   reachability are verified on both firmware variants.

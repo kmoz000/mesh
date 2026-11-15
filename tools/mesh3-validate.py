@@ -114,8 +114,8 @@ def view():
         time.sleep(0.1)
     out = r.stdout
     nodes = {}
-    for m in re.finditer(r"^node (\w+) boot=(\w+) seq=(\d+) .*stale=(\w+) age=(\d+)s", out, re.M):
-        nodes[m[1]] = {"boot": m[2], "seq": int(m[3]), "stale": m[4] == "true", "age": int(m[5])}
+    for m in re.finditer(r"^node (\w+) boot=(\w+) seq=(\d+) .*stale=(\w+) age=(\d+)s(?: reports=(\d+))?", out, re.M):
+        nodes[m[1]] = {"boot": m[2], "seq": int(m[3]), "stale": m[4] == "true", "age": int(m[5]), "reports": int(m[6] or 0)}
     heals = re.findall(r"^\s+heal node=(\w+) kind=(\S+)", out, re.M)
     return nodes, heals
 
@@ -333,6 +333,69 @@ def shared(only):
         t = wait(lambda n, h: n.get(AID, {}).get("stale"), STALE_BOUND + 15)
         record("S12", f"replay of {len(rec)} live datagrams cannot fake liveness", t is not None and t <= STALE_BOUND and len(rec) >= 4,
                secs(t), f"dead A stale <= {STALE_BOUND} s", seconds=t)
+
+    if want("S13"):
+        # Late delivery: the controller stalls with A's last announces queued
+        # at its socket, A dies, and the queue is delivered once A has been
+        # dead for longer than the stale TTL. Arrival time must not count.
+        run_a()
+        if wait(lambda n, h: fresh(n, AID)) is not None:
+            time.sleep(3)
+            sh("docker", "pause", "wml-ctrl")
+            time.sleep(4)
+            sh("docker", "rm", "-f", "wml-a")
+            time.sleep(STALE_TTL + 2)
+            sh("docker", "unpause", "wml-ctrl")
+            t = wait(lambda n, h: n.get(AID, {}).get("stale"), 6)
+            revived = False
+            t0 = time.monotonic()
+            while time.monotonic() - t0 < 8:
+                revived = revived or not view()[0].get(AID, {}).get("stale")
+                time.sleep(0.2)
+            record("S13", "announces delivered after the node died do not revive it", t is not None and t <= 2 and not revived,
+                   f"stale {secs(t)} after delivery" + (", then revived" if revived else ""), "stale <= 2 s, never revived", seconds=t)
+        else:
+            record("S13", "announces delivered after the node died do not revive it", False, "A did not rejoin", "stale, never revived")
+    if want("S14"):
+        # Flood of recorded announces from two boots this controller never
+        # verified, alternated at ten per second. They may each draw a probe,
+        # but must not disturb the exchange with the live boot.
+        run_a()
+        if wait(lambda n, h: fresh(n, AID)) is not None:
+            time.sleep(3)
+            first = min(capture_from(AID, 5), key=len)
+            old = view()[0][AID]["boot"]
+            run_a()
+            wait(lambda n, h: fresh(n, AID) and n[AID]["boot"] != old)
+            time.sleep(3)
+            second = min(capture_from(AID, 5), key=len)
+            run_ctrl()                       # the controller forgets both boots
+            run_a()
+            attacker("wmlab-s", x_ip)
+            if wait(lambda n, h: fresh(n, AID, BID)) is not None:
+                time.sleep(3)
+                before = view()[0][AID]
+                replay([first, second], c_ip, rounds=100, gap=0.2)
+                worst, adv, bad = watch(20, ids=(AID,))
+                after = view()[0][AID]
+                got = after["reports"] - before["reports"]
+                record("S14", "flood of recorded announces from two unverified boots", not bad[AID] and after["boot"] == before["boot"] and got >= 6,
+                       f"age<={worst[AID]}s, {got} reports in 20 s", "never stale, reports keep arriving")
+                # The same recordings at forty per second while the agent
+                # restarts: they compete with the new boot for the controller's
+                # attention, and must not keep it from being verified.
+                time.sleep(6)
+                replay([first, second], c_ip, rounds=400, gap=0.05)
+                time.sleep(1)
+                old = view()[0][AID]["boot"]
+                run_a()
+                t = wait(lambda n, h: fresh(n, AID) and n[AID]["boot"] != old, 40)
+                record("S15", "agent restarts during a flood of recorded announces", t is not None and t <= JOIN_BOUND,
+                       secs(t), f"<= {JOIN_BOUND} s", seconds=t)
+            else:
+                record("S14", "flood of recorded announces from two unverified boots", False, "mesh did not re-form", "never stale")
+        else:
+            record("S14", "flood of recorded announces from two unverified boots", False, "A did not rejoin", "never stale")
     cleanup()
 
 
@@ -394,17 +457,17 @@ def soak(loss, seconds):
         sys.exit("soak: mesh did not form")
     for c in ("wml-ctrl", "wml-a", "wml-b"):
         netem(c, f"loss {loss}%")
-    start_seq = {i: view()[0][i]["seq"] for i in (AID, BID)}
+    before = {i: view()[0][i]["reports"] for i in (AID, BID)}
     time.sleep(seconds)
     nodes, _ = view()
-    adv = sum(nodes[i]["seq"] - start_seq[i] for i in (AID, BID))
+    accepted = sum(nodes[i]["reports"] - before[i] for i in (AID, BID))
     # The controller logs every stale flag; both agents were alive throughout,
     # so each one is a false alarm.
     log = sh("docker", "logs", "wml-ctrl")
     flags = len(re.findall(r"^controller: node \w+ stale", log, re.M))
     cleanup()
     print(f"soak {loss}% loss each way, {seconds} s, stale-ttl {STALE_TTL} s: "
-          f"false stale flags={flags} in {2 * seconds} node-seconds, sequence advance={adv}", flush=True)
+          f"false stale flags={flags} in {2 * seconds} node-seconds, reports accepted={accepted}", flush=True)
 
 
 def merge(paths, out):

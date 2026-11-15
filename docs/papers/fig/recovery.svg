@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 461" width="680" height="461" font-family="Helvetica, Arial, sans-serif">
+<text x="250" y="20" font-weight="bold" font-size="11">Emulated links</text>
+<line x1="250.0" y1="30" x2="250.0" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="300.5" y1="30" x2="300.5" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="351.0" y1="30" x2="351.0" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="401.5" y1="30" x2="401.5" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="452.0" y1="30" x2="452.0" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="502.5" y1="30" x2="502.5" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="553.0" y1="30" x2="553.0" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="603.5" y1="30" x2="603.5" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="654.0" y1="30" x2="654.0" y2="217" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="553.0" y1="27" x2="553.0" y2="217" stroke="#000" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="553.0" y="25" text-anchor="middle" font-size="9" font-style="italic">T = 6 s</text>
+<text x="206" y="42.0" text-anchor="end" font-size="10">Mesh forms (multicast discovery)</text>
+<text x="242" y="42.0" text-anchor="end" font-size="9" fill="#555">S1</text>
+<line x1="260.1" y1="38.5" x2="281.8" y2="38.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="271.2" cy="38.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="290.8" y="42.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">0.4</text>
+<text x="206" y="59.0" text-anchor="end" font-size="10">Node restarts: new boot verified</text>
+<text x="242" y="59.0" text-anchor="end" font-size="9" fill="#555">S4</text>
+<line x1="260.6" y1="55.5" x2="271.7" y2="55.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="266.7" cy="55.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="280.7" y="59.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">0.3</text>
+<text x="206" y="76.0" text-anchor="end" font-size="10">Controller restarts: agents back</text>
+<text x="242" y="76.0" text-anchor="end" font-size="9" fill="#555">S5</text>
+<line x1="300.5" y1="72.5" x2="329.8" y2="72.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="327.3" cy="72.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="338.8" y="76.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">1.5</text>
+<text x="206" y="93.0" text-anchor="end" font-size="10">Outbound cut heals: node fresh</text>
+<text x="242" y="93.0" text-anchor="end" font-size="9" fill="#555">S8b</text>
+<line x1="292.4" y1="89.5" x2="351.0" y2="89.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="298.0" cy="89.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="360.0" y="93.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">0.9</text>
+<text x="206" y="110.0" text-anchor="end" font-size="10">Relay daemon resumes</text>
+<text x="242" y="110.0" text-anchor="end" font-size="9" fill="#555">L3</text>
+<line x1="260.1" y1="106.5" x2="270.2" y2="106.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="260.6" cy="106.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="279.2" y="110.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">0.2</text>
+<text x="206" y="127.0" text-anchor="end" font-size="10">Relay node returns: both fresh</text>
+<text x="242" y="127.0" text-anchor="end" font-size="9" fill="#555">L5</text>
+<line x1="267.2" y1="123.5" x2="309.1" y2="123.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="295.4" cy="123.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="318.1" y="127.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">0.9</text>
+<text x="206" y="144.0" text-anchor="end" font-size="10">Node dies: flagged</text>
+<text x="242" y="144.0" text-anchor="end" font-size="9" fill="#555">S3a</text>
+<line x1="459.1" y1="140.5" x2="558.6" y2="140.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="519.2" cy="140.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="567.6" y="144.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">5.3</text>
+<text x="206" y="161.0" text-anchor="end" font-size="10">Outbound traffic cut: flagged</text>
+<text x="242" y="161.0" text-anchor="end" font-size="9" fill="#555">S8a</text>
+<line x1="459.6" y1="157.5" x2="549.5" y2="157.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="514.6" cy="157.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="558.5" y="161.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">5.2</text>
+<text x="206" y="178.0" text-anchor="end" font-size="10">Relay daemon hangs: flagged</text>
+<text x="242" y="178.0" text-anchor="end" font-size="9" fill="#555">L2</text>
+<line x1="500.5" y1="174.5" x2="533.3" y2="174.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="527.8" cy="174.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="542.3" y="178.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">5.5</text>
+<text x="206" y="195.0" text-anchor="end" font-size="10">Relay cut off: both flagged</text>
+<text x="242" y="195.0" text-anchor="end" font-size="9" fill="#555">L4</text>
+<line x1="475.2" y1="191.5" x2="554.0" y2="191.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="495.9" cy="191.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="563.0" y="195.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">4.9</text>
+<text x="206" y="212.0" text-anchor="end" font-size="10">Dead node under replay: flagged</text>
+<text x="242" y="212.0" text-anchor="end" font-size="9" fill="#555">S12</text>
+<line x1="475.7" y1="208.5" x2="529.3" y2="208.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="512.6" cy="208.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="538.3" y="212.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">5.2</text>
+<line x1="250" y1="217" x2="654" y2="217" stroke="#000" stroke-width="0.9"/>
+<text x="250" y="245" font-weight="bold" font-size="11">Simulated 6 GHz radios</text>
+<line x1="250.0" y1="255" x2="250.0" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="300.5" y1="255" x2="300.5" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="351.0" y1="255" x2="351.0" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="401.5" y1="255" x2="401.5" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="452.0" y1="255" x2="452.0" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="502.5" y1="255" x2="502.5" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="553.0" y1="255" x2="553.0" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="603.5" y1="255" x2="603.5" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="654.0" y1="255" x2="654.0" y2="425" stroke="#d0d0d0" stroke-width="0.6"/>
+<line x1="553.0" y1="252" x2="553.0" y2="425" stroke="#000" stroke-width="0.9" stroke-dasharray="4 3"/>
+<text x="553.0" y="250" text-anchor="middle" font-size="9" font-style="italic">T = 6 s</text>
+<text x="206" y="267.0" text-anchor="end" font-size="10">Both radio hops form, agents verified</text>
+<text x="242" y="267.0" text-anchor="end" font-size="9" fill="#555">W1</text>
+<line x1="349.5" y1="263.5" x2="376.2" y2="263.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="375.7" cy="263.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="385.2" y="267.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">2.5</text>
+<text x="206" y="284.0" text-anchor="end" font-size="10">Leaf deauthenticated: traffic back</text>
+<text x="242" y="284.0" text-anchor="end" font-size="9" fill="#555">W5</text>
+<line x1="329.3" y1="280.5" x2="368.7" y2="280.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="330.8" cy="280.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="377.7" y="284.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">1.6</text>
+<text x="206" y="301.0" text-anchor="end" font-size="10">Station interface destroyed: rebuilt</text>
+<text x="242" y="301.0" text-anchor="end" font-size="9" fill="#555">W7</text>
+<line x1="348.5" y1="297.5" x2="401.0" y2="297.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="365.6" cy="297.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="410.0" y="301.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">2.3</text>
+<text x="206" y="318.0" text-anchor="end" font-size="10">Supplicant killed: link rebuilt</text>
+<text x="242" y="318.0" text-anchor="end" font-size="9" fill="#555">W8</text>
+<line x1="397.0" y1="314.5" x2="400.0" y2="314.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="399.5" cy="314.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="409.0" y="318.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">3.0</text>
+<text x="206" y="335.0" text-anchor="end" font-size="10">Leaf daemon restarts: control back</text>
+<text x="242" y="335.0" text-anchor="end" font-size="9" fill="#555">W9</text>
+<line x1="251.5" y1="331.5" x2="261.1" y2="331.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="253.0" cy="331.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="270.1" y="335.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">0.1</text>
+<text x="206" y="352.0" text-anchor="end" font-size="10">Root AP restarts: both fresh</text>
+<text x="242" y="352.0" text-anchor="end" font-size="9" fill="#555">W6b</text>
+<line x1="321.7" y1="348.5" x2="399.0" y2="348.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="363.1" cy="348.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="408.0" y="352.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">2.2</text>
+<text x="206" y="369.0" text-anchor="end" font-size="10">Relay node restarts: leaf reachable</text>
+<text x="242" y="369.0" text-anchor="end" font-size="9" fill="#555">W10b</text>
+<line x1="301.0" y1="365.5" x2="379.3" y2="365.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="326.3" cy="365.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="388.3" y="369.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">1.5</text>
+<text x="206" y="386.0" text-anchor="end" font-size="10">Longest ping gap across a deauth</text>
+<text x="242" y="386.0" text-anchor="end" font-size="9" fill="#555">W11</text>
+<line x1="310.6" y1="382.5" x2="315.6" y2="382.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="313.1" cy="382.5" r="4" fill="#000" stroke="#000" stroke-width="1.3"/>
+<text x="324.6" y="386.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">1.2</text>
+<text x="206" y="403.0" text-anchor="end" font-size="10">Root AP dies: both flagged</text>
+<text x="242" y="403.0" text-anchor="end" font-size="9" fill="#555">W6a</text>
+<line x1="503.5" y1="399.5" x2="530.8" y2="399.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="513.1" cy="399.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="539.8" y="403.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">5.2</text>
+<text x="206" y="420.0" text-anchor="end" font-size="10">Relay node dies: both flagged</text>
+<text x="242" y="420.0" text-anchor="end" font-size="9" fill="#555">W10a</text>
+<line x1="466.6" y1="416.5" x2="526.7" y2="416.5" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
+<circle cx="505.0" cy="416.5" r="4" fill="#fff" stroke="#000" stroke-width="1.3"/>
+<text x="535.7" y="420.0" font-size="9" stroke="#fff" stroke-width="3" paint-order="stroke">5.0</text>
+<line x1="250" y1="425" x2="654" y2="425" stroke="#000" stroke-width="0.9"/>
+<text x="250.0" y="438" text-anchor="middle" font-size="9.5">0</text>
+<text x="300.5" y="438" text-anchor="middle" font-size="9.5">1</text>
+<text x="351.0" y="438" text-anchor="middle" font-size="9.5">2</text>
+<text x="401.5" y="438" text-anchor="middle" font-size="9.5">3</text>
+<text x="452.0" y="438" text-anchor="middle" font-size="9.5">4</text>
+<text x="502.5" y="438" text-anchor="middle" font-size="9.5">5</text>
+<text x="553.0" y="438" text-anchor="middle" font-size="9.5">6</text>
+<text x="603.5" y="438" text-anchor="middle" font-size="9.5">7</text>
+<text x="654.0" y="438" text-anchor="middle" font-size="9.5">8</text>
+<text x="452.0" y="453" text-anchor="middle" font-size="10">Seconds from the fault, or from the fault clearing</text>
+</svg>

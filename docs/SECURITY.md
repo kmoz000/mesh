@@ -28,12 +28,28 @@ ends advertise it.
   must reuse the already encoded bytes.
 - Reports are accepted only for a fresh, one-shot controller challenge. Only an
   accepted Report pins an agent's boot.
-- An Announce under the pinned boot must advance the sequence. An Announce
-  under any other boot is an unverified hint: it is probed with a Query at
-  once, so a restarted node returns within one round trip, but it never updates
-  liveness or the agent's address by itself. The controller remembers eight
-  retired boot IDs per node and never probes them again, and a fresh Announce
-  from the pinned boot cancels a pending probe.
+- Liveness is dated by the controller's own clock, never by arrival. A Report
+  advances a node's liveness to the time its challenge was issued. An Announce
+  under the pinned boot must advance the sequence and echoes the newest
+  challenge the agent has answered; if the controller remembers issuing it
+  (the last eight per agent), liveness advances to that issue time, and
+  otherwise the Announce only prompts a Query. A datagram held back and
+  released after its sender died is therefore accepted but revives nothing.
+- Only an accepted Report changes the address the controller uses for an
+  agent. An Announce from another address draws a Query to that address.
+- An Announce under any other boot is an unverified hint, and the controller
+  stores nothing for it. It answers the source with a probe Query whose
+  challenge is a cookie: a MAC over the agent id, boot, announced public key
+  and issue time, under a secret that lives only in the running controller.
+  The agent announces again at once, echoing the cookie; that Announce pins
+  the boot, provided the cookie is at most 15 s old and was issued after the
+  previously pinned boot was last proven alive. A restarted node returns
+  within one round trip. Recorded Announces from old boots cannot exhaust,
+  displace or misdirect anything, because there is no per-boot state; each
+  costs one MAC and one reply. The controller remembers eight retired boot
+  IDs per node and never accepts them again.
+- A node that is alive but has had no Report accepted within the stale TTL is
+  flagged as having stale telemetry.
 - A Query names the agent's boot and the newest agent sequence the controller
   has authenticated. The agent answers only if that is its current boot and a
   recent sequence, and, for a controller boot it has not pinned, only if the
@@ -41,10 +57,12 @@ ends advertise it.
   Report once either side has moved on.
 - An Ack names the boot and sequence of the Report it acknowledges, and the
   agent accepts it once, for its most recent Report only.
-- A lost Query or Report is retried after half a second, then with doubling
-  waits up to six seconds. A re-query supersedes the pending challenge but the
-  superseded one stays answerable, so a slow Report is not stranded; accepting
-  a Report for either consumes both. A challenge is valid for 90 seconds.
+- A lost Query or Report is retried every half second four times, then with
+  doubling waits up to six seconds; an Announce echoing a remembered challenge
+  restarts the fast retries. The last eight challenges stay answerable, once
+  each, so a slow Report is not stranded by the re-queries. An agent whose
+  Report goes unacknowledged for 0.4 s sends one early Announce echoing the
+  same challenge. A challenge is valid for 90 seconds.
 - The controller accepts up to two control keys per agent at once, selected by
   key id, so a key can be replaced without a gap (see below).
 - The wire size is capped at 1200 bytes. Report radio, link, and position counts
@@ -104,11 +122,12 @@ ends advertise it.
 Run `go test ./...` on the build host. Security-focused tests cover ciphertext
 and header tampering, wrong keys and senders, wire-version rejection, outbound
 nonce reuse, report, Announce, Query and Ack replay across agent and controller
-restarts, challenge expiry/reuse, retry backoff and superseded challenges,
+restarts, traffic withheld and released after its sender died, challenge
+expiry/reuse, retry backoff and superseded challenges,
 retired-boot rollback, Ack correlation, key rotation overlap, session-key
 separation, malformed lengths/counts, and fuzzed decoder inputs.
 
 `tools/mesh3-validate.py` repeats the adversarial cases against real daemons
 on a three-node container mesh: an impostor with a wrong key, an unknown node
-id, recorded traffic replayed after a restart, and recorded traffic replayed
-to keep a dead node alive. Results are in `docs/validation/`.
+id, recorded traffic replayed after a restart, recorded traffic replayed to
+keep a dead node alive, and announces delivered only after their sender died. Results are in `docs/validation/`.

@@ -372,32 +372,54 @@ are omitted.
 - `install.sh` reported identical `/etc/config/wireless` checksums before and
   after on a live unit: AP/PMTP configuration unchanged.
 
-**Control-plane validation on a three-node test mesh**
+**Validation on two three-node test meshes**
 
-`tools/mesh3-validate.py` runs one controller and two agents, the real `wmeshd`
-binary, in containers joined by simulated links, and checks 21 cases against
-limits fixed in advance. It needs only Docker. There are no radios in it, so it
-measures the control plane, not how fast a Wi-Fi link re-forms. Over six runs
-every case passed every time. The controller was set to call a node failed after
-6 s of silence (the default is 30 s).
+Both suites run the real `wmeshd` binary as one controller and two agents and
+check each case against a limit written into the script. The controller was set
+to call a node failed after 6 s of silence (the default is 30 s). Every case
+passed in every run.
+
+*Simulated links* (`tools/mesh3-validate.py`, needs Docker; 24 cases, six runs).
+Containers joined by virtual links with injected loss and delay. No radios:
+this isolates the control protocol.
 
 | Event | Median | Range | Limit |
 |---|---|---|---|
-| Mesh forms by multicast discovery | 0.5 s | 0.4–0.6 s | 10 s |
-| Node dies → flagged stale | 5.3 s | 5.0–5.6 s | 11 s |
-| Node restarts → new boot verified | 0.4 s | 0.4–0.6 s | 10 s |
-| Controller restarts → both agents back | 1.5 s | 1.1–1.6 s | 10 s |
-| Partition heals → node fresh again | 0.8 s | 0.4–1.2 s | 10 s |
-| Relay node returns → it and the node behind it are back | 0.9 s | 0.8–1.0 s | 10 s |
+| Mesh forms by multicast discovery | 0.4 s | 0.2–0.6 s | 10 s |
+| Node dies → flagged stale | 5.3 s | 4.1–6.1 s | 11 s |
+| Node restarts → new boot verified | 0.3 s | 0.2–0.4 s | 10 s |
+| Controller restarts → both agents back | 1.5 s | 1.0–1.6 s | 10 s |
+| Relay node returns → it and the node behind it are back | 0.9 s | 0.3–1.2 s | 10 s |
 
 - 30% loss each way, 150 ms delay, and a lossy second hop raised no false alarm.
 - A wrong-key impostor and an unknown node id were ignored.
-- Recorded traffic replayed after a restart did not roll the node back, and
-  replayed against a dead node did not keep it alive.
-- A relay whose daemon hung was flagged while the node behind it kept reporting.
+- Replayed traffic did not roll a restarted node back or keep a dead one alive;
+  announces delivered only after their sender died did not revive it; a flood
+  of recorded announces from old boots did not disturb a live node.
 
-Raw results: [`validation/mesh3-results.json`](validation/mesh3-results.json).
-Run it yourself with `tools/mesh3-validate.py`.
+*Simulated 6 GHz radios* (`tools/vlab/vlab.py`, needs QEMU; 13 cases, six runs).
+An OpenWrt 24.10 virtual machine with six `mac80211_hwsim` radios and three
+OpenWrt containers, each holding a low-band and a high-band 6 GHz radio. The
+access points are stock `hostapd` under WPA3-SAE; the station links are created
+and kept by `wmeshd`. No wire joins the nodes, so the control plane rides the
+radio links and the leaf is two radio hops from the controller. The simulated
+channel is ideal, so these times are a floor for real hardware.
+
+| Event | Median | Range | Limit |
+|---|---|---|---|
+| Agents start → both radio hops form, both verified | 2.5 s | 2.0–2.5 s | 20 s |
+| Leaf deauthenticated by its AP → traffic flows again | 1.6 s | 1.6–2.4 s | 10 s |
+| Leaf station interface destroyed → link rebuilt | 2.3 s | 1.9–3.0 s | 10 s |
+| Leaf supplicant killed and respawned → link rebuilt | 3.0 s | 2.9–3.0 s | 10 s |
+| Root AP restarts → both agents fresh | 2.2 s | 1.4–3.0 s | 10 s |
+| Relay node restarts → both hops form, leaf reachable | 1.5 s | 1.0–2.6 s | 20 s |
+
+- The controller saw each backhaul as a measured link with signal strength, and
+  each radio on its real band and channel.
+- Restarting the leaf's daemon lost no ping: it adopts the existing link.
+
+Summaries: [`validation/mesh3-results.json`](validation/mesh3-results.json),
+[`validation/vlab-results.json`](validation/vlab-results.json).
 
 **Automated tests** — all packages pass (`go test ./...`): protocol codec and
 fuzz, controller/agent exchange, coordination/self‑heal, GPS parse + distance,

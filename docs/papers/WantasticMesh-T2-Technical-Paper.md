@@ -2,13 +2,13 @@
 
 The WantasticMesh Project
 
-Revision 0.2, 14 November 2026
+Revision 0.3, 15 November 2026
 
 *Independent open-source work. "MIT" in this paper refers to the MIT software license; no institutional affiliation or vendor endorsement is implied.*
 
 ## Abstract
 
-Multi-radio Wi-Fi routers built on Qualcomm's QSDK ship with a capable radio stack but a closed mesh controller, which makes it hard to see why a mesh healed slowly or to change how it heals. We present WantasticMesh, a small control plane that runs beside the vendor radio stack as one static binary. A controller keeps an authenticated view of every node, detects failures, and computes repair directives; agents report radio and link state and keep their own backhaul associated. The protocol's central rule is that liveness and identity are only ever granted to a message that answers a fresh, one-shot challenge, so neither a recording nor an impostor without the node's key can keep a dead node alive or move a live node's address. We describe the wire format, the boot-pinning exchange, a key schedule that gives recorded reports forward secrecy, and a failure detector that retries a lost exchange in half a second while costing a dead node one datagram every six seconds. On a three-node testbed of real daemons over emulated links, all 21 validation cases passed in each of six runs: a mesh forms in a median of 0.5 s, a failed node is flagged in 5.3 s with a 6 s silence threshold, a restarted node is re-verified in 0.4 s, and a healed partition rejoins in 0.8 s. Replaying recorded traffic neither displaced a restarted node nor delayed detection of a dead one. On two production routers, the 6 GHz backhaul that this control plane manages carried traffic at a Wi-Fi 7 physical rate of 6,376 Mbit/s with no loss. We state plainly what is not yet shown: recovery time of the radio link itself, and multi-hop forwarding on hardware.
+Multi-radio Wi-Fi routers built on Qualcomm's QSDK ship with a capable radio stack but a closed mesh controller, which makes it hard to see why a mesh healed slowly or to change how it heals. We present WantasticMesh, a small control plane that runs beside the vendor radio stack as one static binary. A controller keeps an authenticated view of every node, detects failures, and computes repair directives; agents report radio and link state and keep their own backhaul associated. The protocol's central rule is that identity and liveness are always dated by a challenge the controller itself issued: a report answers one, an announcement echoes one, and each vouches only for the moment that challenge went out. Neither a recording, nor traffic held back and released later, nor an impostor without the node's key can keep a dead node alive or pass off an old boot as current. We describe the wire format, the boot-pinning exchange, a key schedule that gives recorded reports forward secrecy, and a failure detector that retries a lost exchange in half a second while costing a dead node one datagram every six seconds. We evaluate real daemons on two three-node testbeds. Over emulated links, all 24 validation cases passed in each of six runs: a mesh forms in a median of 0.4 s, a failed node is flagged in 5.3 s with a 6 s silence threshold, and a restarted node is re-verified in 0.3 s; replayed and late-delivered traffic neither displaced a restarted node nor revived a dead one. Over simulated 6 GHz radios under WPA3-SAE, with the control plane riding the links it manages, all 13 cases passed in each of six runs: two radio hops form in 2.5 s, a station knocked off its access point is carrying traffic again in 1.6 s, and a destroyed station interface is rebuilt in 2.3 s. On two production routers, the 6 GHz backhaul that this control plane manages carried traffic at a Wi-Fi 7 physical rate of 6,376 Mbit/s with no loss. We state plainly what is not yet shown: recovery over a real radio channel, and multi-hop forwarding on hardware.
 
 ## 1 Introduction
 
@@ -20,12 +20,12 @@ WantasticMesh is a control plane built to be small enough to read and safe enoug
 
 This paper makes four contributions:
 
-1. A control protocol in which **only a reply to a fresh one-shot challenge grants liveness or identity**. Announcements are hints; a recorded or forged announcement costs the controller one wasted query and gains the sender nothing (Section 3.3).
-2. A **key schedule with forward secrecy for telemetry**: reports and acknowledgements are sealed under a session key that mixes an ephemeral X25519 exchange into a per-node long-term key, so a key that leaks later does not open reports recorded earlier (Section 3.4).
-3. A **failure detector that separates loss from death**: an unanswered query is retried after 0.5 s with exponential backoff to 6 s, a superseded challenge stays answerable so slow links are not penalized, and announcements carry liveness in between (Section 3.5).
-4. A **reproducible three-node validation suite** of 21 pass/fail cases over emulated links, covering formation, failure, restart, partition, loss, delay, impostors, replay and a two-hop relay, together with hardware evidence for the backhaul it manages (Section 5).
+1. A control protocol in which **identity and liveness are dated by the controller's own challenges**. A boot is trusted only after it answers a fresh one-shot challenge, and every later sign of life names a challenge and counts only from that challenge's issue time, so recorded and delayed traffic gain the sender nothing (Section 3.3).
+2. **Stateless verification of restarts**: an unproven boot is answered with a cookie and nothing is remembered, so recorded announces cannot exhaust, displace or misdirect the controller (Section 3.3), and a **key schedule with forward secrecy for telemetry**: reports and acknowledgements are sealed under a session key that mixes an ephemeral X25519 exchange into a per-node long-term key, so a key that leaks later does not open reports recorded earlier (Section 3.4).
+3. A **failure detector that separates loss from death**: an unanswered query is retried every 0.5 s and then with exponential backoff to 6 s, an unacknowledged report is backed by an early announcement, a superseded challenge stays answerable so slow links are not penalized, and any authentic announcement restarts the fast retries (Section 3.5).
+4. **Two reproducible three-node testbeds**: 24 pass/fail cases over emulated links (formation, failure, restart, partition, loss, delay, impostors, replay, late delivery, a two-hop relay) and 13 over simulated 6 GHz radios with real `hostapd` and `wpa_supplicant` (formation, telemetry, and repair after access-point, station, daemon and node faults), together with hardware evidence for the backhaul (Section 5).
 
-We also report what the evaluation does not establish. The testbed has no radios, so it measures the control plane and not how quickly a Wi-Fi link re-forms. Hardware evidence covers one two-node link. Section 6 lists these limits.
+We also report what the evaluation does not establish. The simulated radios share an ideal medium, so recovery times exclude everything a real channel adds. Hardware evidence covers one two-node link. Section 6 lists these limits.
 
 ## 2 Background and Related Work
 
@@ -47,31 +47,35 @@ The attacker can read, drop, delay, reorder and replay any control datagram, and
 
 ### 3.2 Architecture
 
-One node is the controller, normally the root that owns the uplink. Every other node runs an agent (Figure 1). The agent gathers its radios' channel, width and utilization, its measured links with signal strength, and an optional GPS position. The controller assembles these into a last-known-good graph that survives silence: a node that stops reporting is flagged stale, not deleted, so its last state is available for repair.
+One node is the controller, normally the root that owns the uplink. Every other node runs an agent (Figure 1). The agent gathers its radios' band, channel and width, its measured links with signal strength, and an optional GPS position. The controller assembles these into a last-known-good graph that survives silence: a node that stops reporting is flagged stale, not deleted, so its last state is available for repair.
 
 <figure class="wide"><img src="fig/architecture.svg" alt="Three routers, each running a wmeshd process above the standard radio interfaces and the vendor Wi-Fi stack. Control messages flow between the wmeshd processes; the backhaul links join the vendor stacks." width="640"><figcaption><b>Figure 1.</b> WantasticMesh runs beside the vendor radio stack. The controller and agents exchange authenticated control datagrams (dashed); frames are carried by the platform's own backhaul (solid). The daemon reads and acts on radios only through standard Linux interfaces.</figcaption></figure>
 
-On each change the controller runs a coordination engine over the graph. It emits per-node heal directives (a silent node, a missing backhaul link, a backhaul weaker than −75 dBm) and channel moves that reduce co-channel interference while leaving backhaul radios alone. Each agent also runs a local backhaul manager that re-forms its own station link if it drops, so basic repair does not depend on the controller being reachable.
+Each time it publishes the graph the controller runs a coordination engine over it. It emits per-node heal directives (a silent node, a missing backhaul link, a backhaul weaker than −75 dBm) and channel moves that reduce co-channel interference while leaving backhaul radios alone. Each agent also runs a local backhaul manager that checks its own station link every 2 s and re-forms it if it has dropped, so basic repair does not depend on the controller being reachable (Section 3.6).
 
-Agents find the controller without configuration by announcing to a link-local IPv6 multicast group; the controller learns an agent's address from a verified message and the agent learns the controller's from its query. On routed backhauls, where multicast does not reach, an agent is given the controller's address.
+Agents find the controller without configuration by announcing to a link-local IPv6 multicast group; the controller learns an agent's address from an accepted Report and the agent learns the controller's from its Query. On routed backhauls, where multicast does not reach, an agent is given the controller's address.
 
 ### 3.3 The challenge-bound exchange
 
 <figure><img src="fig/exchange.svg" alt="Sequence diagram: the agent sends Announce, the controller replies with Query carrying a challenge, the agent sends Report echoing the challenge, the controller sends Ack." width="320"><figcaption><b>Figure 2.</b> The exchange. Only the Report, which echoes a fresh challenge, grants liveness and pins the agent's boot.</figcaption></figure>
 
-A datagram is a 72-byte cleartext header followed by an encrypted body and a 16-byte tag, at most 1,200 bytes in total. The header carries the wire version, message type, network identifier, sender node identifier, a random per-process *boot* identifier, a 16-byte exchange identifier, a sequence number and a key identifier. The whole header is authenticated as associated data.
+A datagram is a 72-byte cleartext header followed by an encrypted body and a 16-byte tag, at most 1,200 bytes in total. The header carries, among other fields, the wire version, message type, network identifier, sender node identifier, a random per-process *boot* identifier, a 16-byte exchange identifier, a sequence number and a key identifier. The whole header is authenticated as associated data.
 
 There are four messages (Figure 2). An agent sends an **Announce** every 2 s. The controller answers with a **Query** containing a fresh random challenge. The agent returns a **Report** that echoes the challenge and carries its telemetry. The controller confirms with an **Ack**.
 
-The rule that gives the protocol its name is that *only an accepted Report proves anything*. The controller stores one challenge per agent and consumes it on the first matching Report, so a Report can be accepted once. An accepted Report *pins* the agent's boot. After that:
+The rule that gives the protocol its name is that *every claim is dated by a challenge*. The controller remembers the last eight challenges it issued to an agent. Each can be answered by one Report, and a Report also spends every challenge issued before the one it answers, so the stored telemetry never moves backwards. An accepted Report proves the agent was alive at some point after its challenge was issued, and the first one *pins* the agent's boot. The controller therefore advances the agent's liveness to the challenge's issue time, not to the Report's arrival time. After that:
 
-- An Announce under the pinned boot with a newer sequence refreshes liveness. It cannot be replayed, because the sequence must advance.
-- An Announce under any other boot is a hint, whether it comes from a restarted agent or from a recording. The controller sends that source a Query at once, but changes neither liveness nor the agent's address until a Report answers. A genuine restart is therefore back within one round trip; a recording earns one wasted Query.
-- The controller remembers the last eight boots an agent has left and never probes them again. A fresh Announce from the pinned boot cancels a pending probe.
+- An Announce under the pinned boot must advance the sequence, so one the controller has already seen is dropped. It carries, in its exchange field, the newest challenge the agent has answered. If the controller still remembers issuing that challenge, the Announce advances liveness to that issue time. If not, the Announce dates nothing and only prompts a Query.
+- An Announce under any other boot is a hint, whether it comes from a restarted agent or from a recording, and the controller keeps no state for it. It answers the source with a *probe*: a Query whose challenge is a cookie, a keyed hash over the agent, the boot, the public key it announced and the time of issue, under a secret that exists only in the running controller. An agent that receives a probe announces again at once, echoing the cookie. That Announce is the proof: it shows a holder of the agent's key, running that boot, heard the controller within the cookie's 15 s life. The controller pins the boot if the cookie was issued after the last moment the previously pinned boot is known to have been alive, and from then on exchanges Queries and Reports with it. A genuine restart is verified in one round trip, and until it is, the new boot announces every 0.5 s instead of every 2 s, up to eight times, so that a lost datagram costs half a second.
+- The controller remembers the last eight boots an agent has left and never accepts them again while it runs.
 
-The same reasoning protects agents from recorded controller traffic. A Query names the agent's boot and the newest agent sequence the controller has verified; the agent answers only if that is its current boot and a recent sequence. An Ack names the boot and sequence of the Report it acknowledges, and is accepted once.
+Because nothing is stored for an unproven boot, a flood of recorded Announces has nothing to exhaust, displace or misdirect; each costs the controller one keyed hash and one reply. And because a cookie is bound to the boot and its public key, it is useless to any other boot or to an attacker without the key.
 
-The controller records an agent's network address only from a message proven current. Unproven boots are probed at a separate address, so an attacker who can inject datagrams cannot redirect the controller's queries away from the real node.
+Dating by issue time is what defeats an attacker who can delay traffic as well as replay it. A datagram held back and released after its sender died is authentic and in order, and it is accepted, but the challenge it names is as old as the moment it was really sent, so the node's silence is still counted from then. Arrival time never counts.
+
+The same reasoning protects agents from recorded controller traffic. A Query names the agent's boot and the newest agent sequence the controller has authenticated; the agent answers only if that is its current boot and a recent sequence. An Ack names the boot and sequence of the Report it acknowledges, and is accepted once.
+
+Only an accepted Report changes the address the controller holds for an agent. When an agent is not answering at that address and an authentic Announce arrives from another one, the controller sends a Query there; if the agent really has moved, its Report moves the entry. A probe goes only to the source of the Announce that drew it. An attacker who releases a held Announce can therefore draw one Query its way, but cannot move the address the periodic exchange uses.
 
 ### 3.4 Keys and forward secrecy
 
@@ -83,61 +87,69 @@ The controller accepts two keys per agent at once, selected by key identifier, s
 
 ### 3.5 Failure detection and repair
 
-Detection speed is set by one parameter, the stale threshold *T*: a node silent for longer than *T* is flagged. The default is 30 s; the evaluation uses 6 s to stress accuracy. The controller schedules on a 0.5 s grain, so a dead node is flagged between *T* and *T* + 0.5 s after its last accepted message, and the view is published immediately on any membership change.
+Detection speed is set by one parameter, the stale threshold *T*: a node silent for longer than *T* is flagged. The default is 30 s; the evaluation uses 6 s to stress accuracy. The controller schedules on a 0.5 s grain, so a dead node is flagged between *T* and *T* + 0.5 s after the last moment it proved it was alive, and the view is published at the next 0.5 s tick after any membership change.
 
-Accuracy under loss comes from having two independent sources of liveness and from retrying the expensive one quickly. Announces arrive every 2 s and cost one datagram. The Query/Report exchange runs every 2 s and costs a round trip. If a Query goes unanswered the controller re-queries with exponential backoff [14]: after 0.5 s, then 1, 2 and 4 s, and thereafter every 6 s. In the first six seconds of silence a node therefore gets four chances to answer and three to announce. A dead node costs the controller one datagram every 6 s.
+Accuracy under loss comes from having two carriers of liveness and from retrying quickly. An agent announces every 2 s, by multicast on each interface and by unicast to the controller it knows. The Query/Report exchange runs every 2 s and costs a round trip. Liveness needs a round trip: a challenge out, and its echo back in a Report or an Announce. If a Query goes unanswered the controller re-queries every 0.5 s four times and then backs off exponentially [14] to one Query every 6 s. On the agent's side, a Report that is not acknowledged within 0.4 s is followed by one early Announce, which echoes the same challenge and so carries the same proof one datagram later. An Announce that echoes a remembered challenge shows the agent is hearing the controller, so it resets the backoff. One that echoes nothing the controller remembers comes from a node that has been out of reach, and draws a Query at once, so a node behind a healed link does not wait out the backoff its silence earned. A node whose reports are being lost is thus re-queried about as often as it announces, while a dead node, which announces nothing, costs the controller one datagram every 6 s.
 
-Re-querying replaces the pending challenge, which would penalize a link that is slow instead of lossy: the Report for the first Query would arrive after the second was issued and be rejected. The controller therefore keeps the superseded challenge answerable. Accepting a Report for either challenge consumes both, so the one-shot property is preserved.
+Re-querying must not penalize a link that is slow instead of lossy, where the Report for the first Query arrives after later ones were issued. Because the last eight challenges stay answerable, a Report up to several seconds late is still accepted, once.
 
-When a node is flagged, the coordination engine emits a rejoin directive for it and the view shows it as stale with its last-known state. When it returns, one accepted Report clears the flag and the directive.
+When a node is flagged, the coordination engine emits a rejoin directive for it and the view shows it as stale with its last-known state. When it returns, one accepted Report, or an Announce that echoes a challenge issued within the threshold, clears the flag and the directive.
 
-### 3.6 Radio actions
+### 3.6 Radio actions and link repair
 
-The daemon creates backhaul interfaces at run time through `nl80211` and configures WPA3-SAE through the supplicant control socket; it never writes the router's wireless configuration and never reloads Wi-Fi. Channel, width and power changes are transactions: capability check, validation of channel, width and power, persisted rollback state, readback, and a watchdog that reverts a change that is not confirmed. On platforms whose driver advertises 802.11s mesh-point mode the daemon can also manage a secured mesh interface; the reference device does not advertise that mode, so that path is capability-gated and unused there.
+The daemon creates backhaul station interfaces at run time through `nl80211` and configures WPA3-SAE with protected management frames through the supplicant control socket; it never writes the router's wireless configuration and never reloads Wi-Fi. An interface the platform created is observed and never removed.
+
+The backhaul manager verifies its link every 2 s. When the link is down but the supplicant is visibly reconnecting (scanning, authenticating, associating or in the key handshake), it is left to finish for up to 8 s, because a supplicant that still holds the network usually recovers faster than a rebuild. Otherwise, or if the interface or the supplicant itself has gone, the manager tears the interface down and forms it again at once: create, hand to the supplicant, authenticate, associate. Attempts that fail back off from 2 s to 16 s. Each change of link state triggers an immediate refresh of radio telemetry, so the controller sees the new channel in the next report.
+
+Channel, width and power changes are transactions: capability check, validation of channel, width and power, readback, and, where a change could cut the node's only backhaul, persisted rollback state and a watchdog that reverts an unconfirmed change. The tree also contains code to form a WPA3-SAE-secured 802.11s mesh-point interface; it is not yet wired into the daemon and is unused on the reference device, whose driver does not offer mesh-point mode.
 
 ## 4 Implementation
 
-WantasticMesh is about 12,700 lines of Go with no cgo and no module dependencies outside the standard library, plus about 4,900 lines of tests (193 test and fuzz functions). It cross-compiles to a static Linux/AArch64 binary of roughly 2.8 MB stripped. Netlink, the `hostapd` and supplicant control protocols, and IEEE 1905 topology parsing are implemented directly, so the binary needs no vendor SDK, sysroot or shared library on the device.
+WantasticMesh is about 13,200 lines of Go with no cgo and no module dependencies outside the standard library, plus about 5,400 lines of tests (203 tests and one fuzz target). It cross-compiles to a static Linux/AArch64 binary of roughly 2.8 MB stripped. Netlink, the `hostapd` and supplicant control protocols, and IEEE 1905 topology parsing are implemented directly, so the binary needs no vendor SDK, sysroot or shared library on the device.
 
-State is bounded by construction. The controller holds at most 128 agents in fixed arrays with oldest-entry eviction; a report carries a bounded number of radios and links, and counts are checked before decoding. The datagram hot path does not allocate. Each daemon is a single-threaded event loop over its sockets and a timer.
+State is bounded by construction. The controller holds at most 128 agents in fixed arrays; a report carries at most 8 radios and 32 links, and counts are checked before decoding. The codec's encode and decode paths do not allocate. Each daemon's protocol loop is single-threaded over its sockets and a timer; backhaul formation, which blocks for seconds, runs on one worker.
 
-The installer is a shell script that checks the architecture, verifies the binary's SHA-256, installs a disabled service, and prints the checksum of the wireless configuration before and after to show it did not change. In a stock OpenWrt AArch64 root filesystem, install, upgrade and uninstall each completed cleanly and the upgrade preserved operator settings.
+The installer is a shell script that warns on an unexpected architecture, sanity-checks the downloaded binary, installs the service with a configuration that keeps the daemon off until the operator enables it, and prints the SHA-256 of the wireless configuration before and after, aborting if it changed. It does not yet verify a checksum or signature of the binary. In a stock OpenWrt AArch64 root filesystem, install, upgrade and uninstall each completed cleanly and the upgrade preserved operator settings.
 
 ## 5 Evaluation
 
-We ask four questions. How quickly does the control plane form, detect failures and recover? Does loss or delay cause false alarms? Do recorded or forged datagrams change the view? Does the backhaul this control plane manages carry traffic on real hardware?
+We ask five questions. How quickly does the control plane form, detect failures and recover? Does loss or delay cause false alarms? Can recorded, forged or delayed datagrams change the view? When a radio link breaks, how long until the daemon has it carrying traffic again? Does the backhaul this control plane manages carry traffic on real hardware?
 
 ### 5.1 Method
 
-<figure><img src="fig/testbed.svg" alt="Two testbed topologies: three nodes on one shared segment, and a line where node A forwards between the controller and node B." width="320"><figcaption><b>Figure 3.</b> Testbed topologies. C is the controller; A and B are agents.</figcaption></figure>
+<figure><img src="fig/testbed.svg" alt="Three testbed topologies: three nodes on one shared segment; a line where node A forwards between the controller and node B; and three nodes joined only by two simulated 6 GHz radio links." width="320"><figcaption><b>Figure 3.</b> Testbed topologies. C is the controller; A and B are agents. In (c) each node has a low-band and a high-band 6 GHz radio and no wire joins the nodes.</figcaption></figure>
 
-**Three-node testbed.** Three unmodified `wmeshd` processes, one controller and two agents, run in separate Linux containers with their own network namespaces. Links are virtual Ethernet segments shaped with `netem` [20] for loss and delay. We use two topologies (Figure 3). In the *shared* topology all three nodes are on one segment and agents discover the controller by multicast, as on a bridged backhaul. In the *line* topology the controller and B are on different segments and A forwards between them, so B is two hops out and every datagram between B and the controller crosses A.
+**Emulated-link testbed.** Three unmodified `wmeshd` processes, one controller and two agents, run in separate Linux containers with their own network namespaces. Links are virtual Ethernet segments shaped with `netem` [20] for loss and delay. In the *shared* topology (Figure 3a) all three nodes are on one segment and agents discover the controller by multicast, as on a bridged backhaul. In the *line* topology (Figure 3b) A forwards between the controller and B, so every datagram between them crosses A. This testbed isolates the protocol: it has no radios.
 
-The stale threshold is *T* = 6 s, one fifth of the default, so that accuracy is tested where it is hardest. Each case has a pass bound fixed before the run: 10 s for a node to be verified in the view, and *T* + 5 s for a dead node to be flagged. Times are read from the controller's published view, polled every 0.1 s. The suite is one script, `tools/mesh3-validate.py`, and was run six times; we report the median and the range.
+**Simulated-radio testbed.** A QEMU virtual machine runs stock OpenWrt 24.10 (Linux 6.6) with the kernel's `mac80211_hwsim` driver providing six simulated radios. Three containers, each an overlay of the OpenWrt root with its own network and mount namespaces, hold two radios each: one on a low 6 GHz channel (37, 6135 MHz) and one on a high channel (149, 6695 MHz), both 80 MHz wide (Figure 3c). The controller node runs an access point on its low radio; agent A joins it with a station on its low radio and runs an access point on its high radio; agent B joins A on its high radio. Access points are stock `hostapd` with WPA3-SAE and protected management frames; the stations are created, authenticated and kept by `wmeshd` through the same `nl80211` and `wpa_supplicant` interfaces it uses on a router. The links are bridged in four-address mode. Nothing but the radios joins the containers, so discovery, every control datagram and all test traffic cross simulated Wi-Fi, and B is two radio hops from the controller.
+
+The simulated medium is ideal: every frame is delivered, with no path loss, interference or contention. Times on this testbed therefore include scanning, SAE, association, bridging and the control exchange, exactly as the real software performs them, but none of the delay a real channel adds.
+
+**Procedure.** The stale threshold is *T* = 6 s on both testbeds, one fifth of the default, so that accuracy is tested where it is hardest. Each case has a pass bound written into the test script: 10 s for a node to be verified in the view or for a broken link to carry traffic again, 20 s for a link formed from nothing, and *T* + 5 s for a dead node to be flagged. Times are read from the controller's published view and from the interfaces themselves, polled every 0.05 to 0.1 s, and start when the fault-injection command returns. The suites are `tools/mesh3-validate.py` (24 cases, run six times) and `tools/vlab/vlab.py` (13 cases, run six times); we report the median and the range.
 
 **Hardware.** Two T2 routers (Qualcomm IPQ9574, tri-band, Linux 5.4, QSDK-based OpenWrt) in production use, with the daemon installed additively.
 
-**What this does not measure.** The testbed emulates links, not radios. It establishes control-plane behavior and timing. It says nothing about how long a Wi-Fi association takes to re-form, about airtime, or about multi-hop forwarding performance.
-
-### 5.2 Formation, failure and recovery
+### 5.2 Formation, failure and recovery of the control plane
 
 | Case | Event | Median (s) | Range (s) | Bound (s) |
 |---|---|---:|---:|---:|
-| S1 | Mesh forms by multicast discovery | 0.5 | 0.4–0.6 | 10 |
-| S3 | Node dies: flagged stale | 5.3 | 5.0–5.6 | 11 |
-| S4 | Node restarts: new boot verified | 0.4 | 0.4–0.6 | 10 |
-| S5 | Controller restarts: both agents back | 1.5 | 1.1–1.6 | 10 |
-| S8a | Node partitioned: flagged stale | 5.6 | 5.4–6.4 | 11 |
-| S8b | Partition heals: node fresh, same boot | 0.8 | 0.4–1.2 | 10 |
-| L1 | Two-hop line forms through relay | 0.4 | 0.4–0.6 | 10 |
-| L2 | Relay daemon hangs: relay flagged | 5.5 | 5.4–5.5 | 11 |
-| L3 | Relay daemon resumes: fresh again | 0.3 | 0.2–0.4 | 10 |
-| L4 | Relay node cut off: both flagged | 4.8 | 4.7–4.9 | 11 |
-| L5 | Relay node returns: both fresh | 0.9 | 0.8–1.0 | 10 |
+| S1 | Mesh forms by multicast discovery | 0.4 | 0.2–0.6 | 10 |
+| S3 | Node dies: flagged stale | 5.3 | 4.1–6.1 | 11 |
+| S4 | Node restarts: new boot verified | 0.3 | 0.2–0.4 | 10 |
+| S5 | Controller restarts: both agents back | 1.5 | 1.0–1.6 | 10 |
+| S8a | Node's outbound traffic cut: flagged stale | 5.2 | 4.2–5.9 | 11 |
+| S8b | Cut heals: node fresh, same boot | 0.9 | 0.8–2.0 | 10 |
+| L1 | Two-hop line forms through relay | 0.4 | 0.2–0.7 | 10 |
+| L2 | Relay daemon hangs: relay flagged | 5.5 | 5.0–5.6 | 11 |
+| L3 | Relay daemon resumes: fresh again | 0.2 | 0.2–0.4 | 10 |
+| L4 | Relay node cut off: both flagged | 4.9 | 4.5–6.0 | 11 |
+| L5 | Relay node returns: both fresh | 0.9 | 0.3–1.2 | 10 |
 
-*Table 1. Control-plane formation and recovery times on the three-node testbed, T = 6 s, over six runs. Every run met every bound.*
+*Table 1. Control-plane formation and recovery on the emulated-link testbed, T = 6 s, over six runs. Every run met every bound.*
 
-Table 1 gives the timed cases. Formation and re-verification take well under two seconds because a new boot is challenged the moment it announces. Detection tracks the configured threshold: a dead or partitioned node is flagged *T* after its last accepted message. The table times detection from the moment of the fault, which falls up to a second after that message, so the figures sit a little under *T*. When a node dies, the engine emits a rejoin directive for it (S3b) while the surviving node's reports continue uninterrupted (S3c); when it returns, the directive is withdrawn.
+Table 1 and Figure 4 give the timed cases. Formation and re-verification take well under two seconds because a new boot is challenged the moment it announces. Detection tracks the configured threshold: a node is flagged *T* after the last challenge it is known to have answered, which in steady state was issued up to two seconds before the fault, so the measured figures sit at or a little under *T*. When a node dies, the engine emits a rejoin directive for it (S3b) while the surviving node's reports continue uninterrupted (S3c); when it returns, the directive is withdrawn.
+
+<figure class="wide"><img src="fig/recovery.svg" alt="Dot-and-range chart of recovery and detection times for both testbeds. Formation and rejoin cluster below two seconds; detection clusters near the six-second threshold." width="660"><figcaption><b>Figure 4.</b> Median (dot) and range (bar) of each timed case. Open dots are detection cases, which track the silence threshold <i>T</i> = 6 s (dashed) by design; filled dots are formation and repair, which the system should make as short as it can. Emulated links: six runs. Simulated radios: six runs.</figcaption></figure>
 
 The line topology separates the daemon from the data path. When the relay's daemon is frozen but its kernel keeps forwarding (L2), the relay is flagged and the node behind it keeps reporting through it: a control-plane fault on a relay does not take its subtree out of the view. When the relay node itself is cut off (L4), both it and the node behind it are flagged within the bound, and both return without restarts when the link is restored (L5).
 
@@ -145,67 +157,100 @@ The line topology separates the daemon from the data path. When the relay's daem
 
 | Case | Condition | Result |
 |---|---|---|
-| S2 | No impairment, 30 s | View age stayed under 1 s |
-| S6 | 30% loss each way, 60 s | No node flagged in any run |
+| S2 | No impairment, 30 s | No node flagged in any run |
+| S6 | 30% loss each way on every node, 60 s | No node flagged in any run |
 | S7 | 150 ± 50 ms delay each way, 30 s | No node flagged in any run |
-| L6 | Second hop: 25% loss, 40 ms, 45 s | No node flagged in any run |
+| L6 | B's outbound hop: 25% loss, 40 ± 10 ms, 45 s | No node flagged in any run |
 
 *Table 2. Accuracy under impairment, T = 6 s. A flag here would be a false alarm, since no node was stopped.*
 
-No impairment case produced a false alarm in any run (Table 2). To measure the retry policy on its own, we ran a soak with both agents alive and counted stale flags in the controller log, comparing the shipped backoff against an otherwise identical build that retries only every 6 s.
+No impairment case produced a false alarm in any run (Table 2). To measure the retry policy on its own, we ran a ten-minute soak with both agents alive and counted stale flags in the controller log, comparing the shipped policy against a build that differs only in retrying an unanswered Query every 6 s.
 
-| Loss each way | Policy | False flags | Sequence advance |
+| Loss each way | Policy | False flags | Reports accepted |
 |---:|---|---:|---:|
-| 30% | Fixed 6 s retry | 0 | 773 |
-| 30% | Backoff from 0.5 s | 0 | 1,121 |
-| 40% | Fixed 6 s retry | 2 | 744 |
-| 40% | Backoff from 0.5 s | 1 | 968 |
+| 30% | Fixed 6 s retry | 102 | 175 |
+| 30% | Backoff from 0.5 s | 1 | 473 |
+| 40% | Fixed 6 s retry | 100 | 90 |
+| 40% | Backoff from 0.5 s | 2 | 413 |
 
-*Table 3. Ten-minute soak per row, two live agents (1,200 node-seconds), T = 6 s. A false flag is a live node reported stale. Sequence advance counts authenticated agent messages accepted.*
+*Table 3. Ten-minute soak per row, two live agents (1,200 node-seconds), T = 6 s. A false flag is a live node reported stale. Reports accepted is the controller's count of Reports it accepted from the two agents.*
 
-Table 3 shows the effect. With backoff the controller accepted 45% more agent messages at 30% loss and 30% more at 40%, because a lost Query or Report is retried in half a second instead of six. Neither policy raised a false flag at 30% loss. At 40% loss each way, with a threshold of only three announce intervals, the fixed policy raised 2 false flags and backoff raised 1. A ten-minute soak is too short to rank the two policies on rare false alarms; what it shows is that fast retry does not buy its extra reports with extra alarms. At the default threshold of 30 s a false flag needs fifteen consecutive announces and every retry to be lost.
+Table 3 shows the effect. Because liveness is dated by a round trip, a controller that waits six seconds to retry a lost Query cannot keep a 6 s threshold under loss: the fixed policy flagged live nodes 102 times at 30% loss and 100 times at 40%, against 1 and 2 with fast retry, which also got 2.7 and 4.6 times as many reports through. The few flags that remain are the cost of the stress setting: the threshold here is three announce intervals, and at 40% loss in each direction a live node will occasionally go six seconds without a completed round trip. At the default threshold of 30 s that would take fifteen consecutive intervals of loss.
 
-### 5.4 Impostors and replay
+### 5.4 Impostors, replay and late delivery
 
-Four cases attack the view from a fourth container on the shared segment. An impostor that claims a live node's identifier with a wrong key (S9) and a node whose identifier is not configured (S10) are both ignored: the view kept exactly two nodes, the real node's boot was unchanged, and its reports kept arriving at its real address.
+Seven cases attack the view on the shared segment. An impostor that claims a live node's identifier with a wrong key (S9) and a node whose identifier is not configured (S10) are both ignored: the view kept exactly two nodes, the real node's boot was unchanged, and its reports kept arriving.
 
-For replay, we captured every datagram a live agent sent the controller over 12 s. In S11 the agent was then restarted and, once its new boot was verified, the recording was replayed at the controller for 15 s from the attacker's address. The view kept the new boot and the real agent kept reporting. In S12 the agent was killed and its own most recent traffic replayed continuously for 30 s. The dead agent was flagged in a median of 5.2 s, in line with the 5.3 s measured with no attacker (S3). Recorded traffic can neither roll a node back nor counterfeit liveness.
+For replay, we captured every datagram the controller received from a live agent over 12 s. In S11 the agent was then restarted and, once its new boot was verified, the recording was replayed at the controller for 15 s from another address. The view kept the new boot and the real agent kept reporting. In S12 the agent was killed and its own most recent traffic replayed continuously for 30 s. The dead agent was flagged in a median of 5.2 s, in line with the 5.3 s measured with no attacker (S3).
 
-### 5.5 Backhaul on hardware
+Replay uses datagrams the controller has already seen. S13 tests the harder case of datagrams it has not: the controller is frozen with an agent's last announces queued at its socket, the agent is killed, and the queue is delivered only after the agent has been dead for longer than *T*. Every queued announce is authentic and in order. The controller flagged the agent within 0.1 s of resuming and it stayed flagged in every run, because each announce vouched only for the challenge it named. The same test against the previous build, which dated liveness by arrival, fails: it treats the late announces as fresh and reports the dead node alive.
+
+S14 floods the controller with recorded announces from two boots it never verified, alternated at ten per second for 20 s, after a controller restart has erased its memory of them. Each is authentic, so each draws a probe; the question is whether that disturbs the live boot. It does not: the live agent was never flagged, its boot was kept, and its reports kept arriving throughout. S15 raises the rate to forty per second and restarts the agent in the middle of it, so that the recordings arrive interleaved with the genuine new boot's announces. The new boot was verified in a median of 0.5 s.
+
+### 5.5 Radio links
+
+| Case | Event | Median (s) | Range (s) | Bound (s) |
+|---|---|---:|---:|---:|
+| W1 | Agents start: both radio hops form, both verified | 2.5 | 2.0–2.5 | 20 |
+| W5 | Leaf deauthenticated by its AP: traffic flows again | 1.6 | 1.6–2.4 | 10 |
+| W6a | Root AP dies: both agents flagged | 5.2 | 5.0–5.6 | 11 |
+| W6b | Root AP restarts: both agents fresh | 2.2 | 1.4–3.0 | 10 |
+| W7 | Leaf station interface destroyed: link rebuilt | 2.3 | 1.9–3.0 | 10 |
+| W8 | Leaf supplicant killed, respawned after 1 s: link rebuilt | 3.0 | 2.9–3.0 | 10 |
+| W9 | Leaf daemon restarts: control back | 0.1 | 0.0–0.2 | 10 |
+| W10a | Relay node dies: it and the leaf flagged | 5.0 | 4.3–5.5 | 11 |
+| W10b | Relay node restarts: both hops form, leaf reachable | 1.5 | 1.0–2.6 | 20 |
+| W11 | Longest gap in a 50 ms ping stream across a leaf deauthentication | 1.2 | 1.2–1.3 | 3 |
+
+*Table 4. Formation and repair on the simulated-radio testbed (6 GHz, 80 MHz, WPA3-SAE, four-address bridging), T = 6 s, over six runs. Every run met every bound.*
+
+Table 4 and Figure 4 give the results with radios in the loop. From a cold start, the two agents created their station interfaces, completed SAE on channels 37 and 149, were bridged, discovered the controller by multicast over the radio and were verified in a median of 2.5 s (W1). The controller's view then showed each backhaul as a measured link with signal strength and no heal directive (W2), each agent's two 6 GHz radios with the backhaul radio on the right channel (W4), and a ping stream from the leaf to the controller crossed both radio hops without loss while the containers had no other interface (W3).
+
+Repair is local and fast. A leaf deauthenticated by its access point was carrying traffic again in 1.6 s, with the supplicant reconnecting and the daemon standing back (W5); a continuous ping stream across the same fault lost at most 1.2 s (W11). When the station interface was deleted outright, the daemon noticed at its next check and rebuilt the link in 2.3 s (W7); when the supplicant process itself was killed and respawned, 3.0 s (W8). Restarting the leaf's daemon did not disturb the link at all: no ping was lost and the control plane was back in 0.1 s (W9), because a restarted daemon adopts a matching station interface instead of re-creating it.
+
+Faults upstream propagate as they should. With the root's access point down, both agents were flagged (W6a) and both were fresh 2.2 s after it was restarted, including the leaf two hops away (W6b). With the relay node's whole stack killed, it and the leaf behind it were flagged (W10a), and 1.5 s after the relay's access point, supplicant and daemon were started again both radio hops had re-formed and the leaf was reachable (W10b).
+
+This testbed also found two defects that no emulated link could. Radios reported channel 0, because the daemon read the channel from one named interface per radio instead of from whichever interface was active; and a destroyed station interface took up to 15 s to rebuild, because link health was checked on a 15 s timer. Both are fixed in the version measured here; the repair times above are after the fix.
+
+### 5.6 Backhaul on hardware
 
 On the two routers, a leaf station interface created by the daemon associated to the root's backhaul BSS on 6 GHz with a 160 MHz channel under WPA3-SAE with protected management frames. Both ends confirmed the association, at −44 dBm. The link negotiated 802.11be (EHT) with four spatial streams and reported a receive physical rate of 6,376 Mbit/s, which no 802.11ax mode at that width reaches.
 
 Because the routers also share a wired network, association alone does not show that traffic used the radio. We assigned addresses that exist only on the backhaul interfaces and captured on the wired and wireless interfaces at once: 20 of 20 probes crossed the radio with no loss and a round trip near 5 ms, and none appeared on the wire. With the link up, the controller's view showed it as a measured backhaul link and the engine emitted no heal directive.
 
-These results were recorded with the daemon's earlier radio adapters; the current dependency-free adapters speak the same interfaces and pass their own tests but have not yet been re-run on the devices. The root-side backhaul BSS was provisioned by hand.
+These results were recorded with the daemon's earlier radio adapters and before the protocol and repair changes evaluated above; the current build has not yet been re-run on the devices. The root-side backhaul BSS was provisioned by hand.
 
-### 5.6 Tests and simulation
+### 5.7 Tests and simulation
 
-All packages pass `go test`. Protocol tests cover tampering with ciphertext and header, wrong keys and senders, version rejection, nonce reuse, replay of each message type across restarts of either side, challenge expiry and retry, key-rotation overlap, session-key separation, and fuzzed decoder input. A discrete simulator drives real protocol objects through loss, duplication, reordering, partition and merge, simultaneous reboot, and a 128-node network.
+All packages pass `go test` on Linux. Protocol tests cover tampering with the ciphertext, tag and authenticated header fields, wrong keys and senders, version rejection, nonce reuse, replay of each message type across restarts of either side, traffic withheld and released after its sender died, challenge expiry, retry backoff and superseded challenges, key-rotation overlap, session-key separation, and a fuzzed report parser. A discrete simulator drives real protocol objects through loss, duplication, reordering, partition and merge, simultaneous reboot, and a 128-node network.
 
 ## 6 Limitations and Future Work
 
-**No radio recovery times.** The testbed has no radios. The time for a backhaul association to re-form after a node or link fails on hardware is not measured, and it will add to every recovery figure in Table 1.
+**An ideal radio medium.** The simulated radios never lose a frame. Repair times in Table 4 are a floor: a real channel adds scan time on busy channels, retries, and rate adaptation. Measuring the same cases on hardware is the next step.
 
-**Hardware coverage.** Hardware evidence is one two-node link, recorded with earlier adapters. A four-node diamond with an alternate path and a multi-hop chain are the next experiments, with goodput, latency tails and outage time under load.
+**Hardware coverage.** Hardware evidence is one two-node link, recorded with an earlier build. A four-node diamond with an alternate path and a multi-hop chain are the next experiments, with goodput, latency tails and outage time under load.
 
-**Root backhaul lifecycle.** The controller does not yet create or persist the root's backhaul BSS, so a root reboot needs manual provisioning. This is the largest gap in unattended self-healing.
+**Access points are not managed.** The daemon forms and repairs station links. It does not yet create or persist the backhaul access points, on the root or on a relay; in both testbeds and on hardware they were provisioned outside it. A root reboot therefore needs the platform, or an operator, to bring the access point back. This is the largest gap in unattended self-healing.
 
-**Wireless credentials.** The backhaul passphrase is still derived from one network-wide key, so one compromised node exposes the wireless data plane of the others. Per-node backhaul credentials are future work.
+**One uplink per node.** An agent is configured with one radio and one network to join. When its parent disappears it waits for that parent; it does not yet pick another reachable access point on another radio. Alternate-parent selection is the main piece of mesh behavior still missing.
+
+**Wireless credentials.** The backhaul passphrase is derived from one network-wide key, so one compromised node exposes the wireless data plane of the others. Per-node backhaul credentials are future work.
 
 **Controller as a single point.** There is one controller. Agents keep forwarding and keep their backhaul associated without it, but nothing recomputes directives until it returns. Controller election is not designed.
 
-**Denial of service and dishonest nodes.** There is no per-source rate limit on the control port, and a node with a valid key can misreport its own telemetry.
+**State kept in memory.** Replay state, including the list of retired boots, is lost when the controller restarts. A recorded Announce from an old boot then draws a Query again; it still cannot produce the Report that would be needed to be believed.
 
-**Directives are computed, not yet enforced.** Channel and heal directives are published by the controller; automatic application by agents remains gated behind per-device validation of the radio transaction path.
+**Denial of service and dishonest nodes.** There is no per-source rate limit on the control port. An attacker who replays recorded announces from unproven boots makes the controller answer each with a probe of about the same size, to an address of the attacker's choosing: a reflector without amplification. An attacker who only delays an agent's reports by more than about four seconds stops its telemetry from updating while the agent still counts as alive; the controller flags such a node as having stale telemetry but cannot prevent it. An attacker who can observe an agent's announces and deliver copies ahead of the originals, from its own address, can draw the controller's first Queries to itself; the controller repeats an unanswered Query to each further source of the same announce, which defeats this unless the attacker also suppresses the original. A flood large enough to fill the controller's socket buffer is outside what the protocol can answer. A node with a valid key can misreport its own telemetry, including links it claims to other nodes.
+
+**Directives are computed, not yet enforced.** Channel and heal directives are published by the controller; they are not yet sent to agents, and automatic application remains gated behind per-device validation of the radio transaction path.
 
 ## 7 Conclusion
 
-A mesh control plane can be small, inspectable and safe to add to a production router. Requiring a fresh challenge before granting liveness or identity makes replay and impersonation ineffective without persistent state, and pairing cheap announcements with fast-retried challenges detects failures at the configured threshold without mistaking loss for death. On a three-node testbed every one of 21 validation cases passed in every run, with formation and rejoin in about a second and detection tracking the threshold. The remaining work is on the radio side: automating the root backhaul and measuring recovery on hardware across more than one hop.
+A mesh control plane can be small, inspectable and safe to add to a production router. Dating every sign of life by a challenge the controller issued makes replay, late delivery and impersonation ineffective without persistent state or synchronized clocks, and pairing cheap announcements with fast-retried challenges detects failures at the configured threshold without mistaking loss for death. On emulated links every one of 24 cases passed in every run, with formation and rejoin in about a second. On simulated 6 GHz radios, with the control plane riding the links it manages, every one of 13 cases passed, and a broken link was carrying traffic again within a few seconds. The remaining work is on the radio side: managing the access points, choosing an alternate parent, and repeating these measurements over a real channel and more than one hop.
 
 ## Availability
 
-WantasticMesh is MIT-licensed. The source, the validation suite (`tools/mesh3-validate.py`), the raw results (`docs/validation/mesh3-results.json`) and this paper's source are in the project repository at https://github.com/kmoz000/mesh. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
+WantasticMesh is MIT-licensed. The source, both validation suites (`tools/mesh3-validate.py`, `tools/vlab/`), their summarized results (`docs/validation/`), the script that draws Figure 4 from them and this paper's source are in the project repository at https://github.com/kmoz000/mesh. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
 
 ## References
 
