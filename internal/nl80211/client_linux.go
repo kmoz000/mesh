@@ -213,6 +213,22 @@ func (c *Client) SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16
 		}, nil)
 }
 
+// SetPowerSave turns 802.11 power save on or off for a station interface with
+// the standard NL80211_CMD_SET_POWER_SAVE. A backhaul station must not doze:
+// with power save on, the access point buffers frames for it until the next
+// beacon, which adds up to a beacon interval of delay to everything sent to it.
+func (c *Client) SetPowerSave(ifindex int, on bool) error {
+	if ifindex <= 0 {
+		return ErrInvalid
+	}
+	state := uint32(0)
+	if on {
+		state = 1
+	}
+	return c.execute(c.family, nl80211CmdSetPS, 0, nlmFRequest|nlmFAck, false, true,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex)), u32attr(nl80211AttrPSState, state)}, nil)
+}
+
 // SurveyInUse returns the active-channel survey, if the driver exposes one.
 func (c *Client) SurveyInUse(ifindex int) (Survey, bool, error) {
 	if ifindex <= 0 {
@@ -289,6 +305,10 @@ func GetStation(ifindex int, mac [6]byte) (out Station, ok bool, err error) {
 
 func SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16) error {
 	return withClient(func(c *Client) error { return c.SetStationAirtimeWeight(ifindex, mac, weight) })
+}
+
+func SetPowerSave(ifindex int, on bool) error {
+	return withClient(func(c *Client) error { return c.SetPowerSave(ifindex, on) })
 }
 
 func SurveyInUse(ifindex int) (out Survey, ok bool, err error) {

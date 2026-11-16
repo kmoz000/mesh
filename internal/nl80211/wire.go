@@ -31,6 +31,7 @@ const (
 	nl80211CmdSetSta    = 16
 	nl80211CmdGetSta    = 17
 	nl80211CmdGetSurvey = 50
+	nl80211CmdSetPS     = 61
 
 	nl80211AttrWiphy         = 1
 	nl80211AttrIfindex       = 3
@@ -40,6 +41,7 @@ const (
 	nl80211AttrStaInfo       = 21
 	nl80211Attr4Addr         = 83
 	nl80211AttrSurveyInfo    = 84
+	nl80211AttrPSState       = 93
 	nl80211AttrAirtimeWeight = 273
 
 	nl80211IftypeStation   = 2

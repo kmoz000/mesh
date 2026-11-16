@@ -18,8 +18,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"wantasticmesh/internal/hostapd"
@@ -158,6 +160,67 @@ func (l *Link) Reconnecting() (bool, error) {
 		return false, err
 	}
 	return statusReconnecting(st), nil
+}
+
+// vendorPowerSaveTool is the QSDK utility that sets a QCA interface's own
+// power-save mode. On that driver the standard nl80211 switch reads "off"
+// while the vendor mode still dozes the station.
+const vendorPowerSaveTool = "cfg80211tool"
+
+// KeepAwake turns power save off on the backhaul station, by the standard
+// nl80211 command and, where the platform has it, by the vendor's own tool.
+// A dozing backhaul station makes its access point hold every frame for it
+// until the next beacon: on the reference device that turned a 2 ms hop into
+// one that swung between 2 and 115 ms. It is best effort and returns the
+// first error only for logging; a driver without power save has nothing to do.
+func (l *Link) KeepAwake() error {
+	if l == nil {
+		return errors.New("backhaul: link is detached")
+	}
+	var first error
+	if ifindex, err := nlwifi.IfIndex(l.cfg.IfName); err != nil {
+		first = err
+	} else if err := nl80211.SetPowerSave(ifindex, false); err != nil {
+		first = err
+	}
+	if tool := findTool(vendorPowerSaveTool); tool != "" {
+		if err := runTool(tool, l.cfg.IfName, "powersave", "0"); err != nil && first == nil {
+			first = err
+		} else if err == nil {
+			first = nil
+		}
+	}
+	return first
+}
+
+// runTool runs a platform utility with a usable PATH. Some are shell scripts
+// shipped without an interpreter line, which the kernel refuses to execute
+// directly; those are handed to the shell, as an interactive shell would.
+func runTool(tool string, args ...string) error {
+	env := []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
+	cmd := exec.Command(tool, args...)
+	cmd.Env = env
+	err := cmd.Run()
+	if errors.Is(err, syscall.ENOEXEC) {
+		cmd = exec.Command("/bin/sh", append([]string{tool}, args...)...)
+		cmd.Env = env
+		err = cmd.Run()
+	}
+	return err
+}
+
+// findTool locates a platform utility. A service manager may start the daemon
+// with an empty PATH, so the usual system directories are tried as well.
+func findTool(name string) string {
+	if p, err := exec.LookPath(name); err == nil {
+		return p
+	}
+	for _, dir := range []string{"/usr/sbin", "/usr/bin", "/sbin", "/bin"} {
+		if st, err := os.Stat(dir + "/" + name); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+			return dir + "/" + name
+		}
+	}
+	return ""
 }
 
 // PeerBSSID returns the currently-associated AP BSSID, from STATUS, or "".

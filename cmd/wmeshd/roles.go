@@ -678,6 +678,7 @@ func (m *backhaulManager) work() {
 				m.gen++
 				m.mu.Unlock()
 				up = true
+				_ = l.KeepAwake()
 				fmt.Printf("agent backhaul observed: %s <-> %s\n", m.cfg.IfName, l.PeerBSSID())
 				return
 			}
@@ -697,6 +698,9 @@ func (m *backhaulManager) work() {
 	m.gen++
 	m.mu.Unlock()
 	up = true
+	if err := formed.KeepAwake(); err != nil {
+		fmt.Fprintln(os.Stderr, "agent backhaul: could not turn power save off:", err)
+	}
 	st, ok, _ := formed.PeerSignal()
 	if ok {
 		fmt.Printf("agent backhaul up: %s <-> %s signal=%ddBm rx=%.0fMbit/s\n",

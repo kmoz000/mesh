@@ -13,6 +13,7 @@ func (c *Client) GetStation(int, [6]byte) (Station, bool, error) {
 	return Station{}, false, ErrUnsupported
 }
 func (c *Client) SetStationAirtimeWeight(int, [6]byte, uint16) error { return ErrUnsupported }
+func (c *Client) SetPowerSave(int, bool) error                       { return ErrUnsupported }
 func (c *Client) SurveyInUse(int) (Survey, bool, error) {
 	return Survey{}, false, ErrUnsupported
 }
@@ -26,6 +27,7 @@ func GetStation(int, [6]byte) (Station, bool, error) {
 }
 func SetStationAirtimeWeight(int, [6]byte, uint16) error { return ErrUnsupported }
 func SurveyInUse(int) (Survey, bool, error)              { return Survey{}, false, ErrUnsupported }
+func SetPowerSave(int, bool) error                       { return ErrUnsupported }
 func NewStationInterface(int, string, bool) error        { return ErrUnsupported }
 func NewMeshInterface(int, string) error                 { return ErrUnsupported }
 func DeleteInterface(int) error                          { return ErrUnsupported }
