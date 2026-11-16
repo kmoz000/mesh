@@ -263,6 +263,15 @@ a.card{transition:transform .35s cubic-bezier(.16,.84,.44,1),border-color .35s}
 .heal .proof-copy p{color:var(--muted);max-width:52ch;margin:0 0 18px}
 .heal .proof-copy .heal-note{font-size:var(--t-s);border-left:2px solid var(--line);padding-left:14px}
 
+.onair .hw-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;margin-bottom:clamp(28px,5vh,52px)}
+.onair .hw-grid .plate{margin:0}
+.onair .proof-copy .heal-note{font-size:var(--t-s);border-left:2px solid var(--line);padding-left:14px}
+.fig .bar{fill:var(--signal)}
+.fig .bar2{fill:var(--signal);opacity:.42}
+.fig .gl{stroke:var(--line);stroke-width:1}
+.fig .rng{stroke:var(--ink);stroke-width:2.5;stroke-linecap:round}
+@media (max-width:900px){.onair .hw-grid{grid-template-columns:1fr}}
+
 /* ---- plates (diagrams) ---- */
 .plate{margin:0 0 20px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
 .plate .cap{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;
@@ -507,8 +516,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <h1 class="hero-rise">A mesh you can <em>measure.</em></h1>
     <p class="hero-sub reveal">wmeshd is a pure-Go mesh control plane for multi-radio QSDK routers. On the T2 its
-      6 GHz backhaul locks under WPA3 and carries real traffic over the air; on a test mesh it notices
-      a failed node in seconds. Here is the proof, the architecture, and what is still unmeasured.</p>
+      6 GHz backhaul locks under WPA3 and carries real traffic over the air; it notices a failed node in seconds
+      and rebuilds a broken link without help. Here is the proof, the architecture, and what is still unmeasured.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
@@ -524,8 +533,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
     <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">PHY rate, measured</div><div class="v num" data-count="6376">6376<small>Mbit/s</small></div><div class="note">EHT · 4 spatial streams</div></div>
-    <div class="stat reveal"><div class="k">Over-air packet loss</div><div class="v num" data-count="0">0<small>%</small></div><div class="note">20/20 ICMP, ~5 ms rtt</div></div>
+    <div class="stat reveal"><div class="k">Throughput, measured</div><div class="v num" data-count="1568">1568<small>Mbit/s</small></div><div class="note">TCP over the air · Wi-Fi 7 · 4 streams</div></div>
+    <div class="stat reveal"><div class="k">Frames failed or dropped</div><div class="v num" data-count="0">0</div><div class="note">7 loaded runs · 2 ms round trip</div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>MIT</small></div><div class="note">no cgo · one binary</div></div>
   </div>
 </section>
@@ -538,14 +547,14 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <p class="lede">Two live T2 units and a three-node test mesh. What is measured is separated from what is still a plan.</p>
   </div>
   <div class="bench-grid">
-    <a class="card reveal" href="#proof"><span class="corner tl"></span><span class="corner br"></span>
+    <a class="card reveal" href="#onair"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">01 · RADIO</span><h3>6 GHz backhaul</h3>
-      <p>STA locked to the root AP at 160 MHz under WPA3-SAE. IP proven across the air, not the wire.</p>
+      <p>Wi-Fi 7 at 160 MHz under WPA3-SAE, carrying up to 1.57 Gbit/s over the air with nothing lost.</p>
       <span class="status proven"><i></i>Proven on hardware</span></a>
     <a class="card reveal" href="#healing"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">02 · CONTROL</span><h3>Detection &amp; recovery</h3>
       <p>An authenticated view of every node that notices a failure in seconds and rebuilds a broken radio link on its own.</p>
-      <span class="status proven"><i></i>Validated on simulated radios</span></a>
+      <span class="status proven"><i></i>Validated in simulation and on hardware</span></a>
     <a class="card reveal" href="#test-results"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">03 · SCALE</span><h3>Ten-hop field run</h3>
       <p>A repeatable eleven-node chain: traffic, induced link loss, latency tails, recovery time.</p>
@@ -618,10 +627,58 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 05 Architecture -->
-<section class="wrap" id="architecture" aria-labelledby="arch-t">
+<!-- 05 On the real link -->
+<section class="proof onair" id="onair" aria-labelledby="onair-t">
+  <div class="wrap">
   <div class="sec-head">
     <span class="sec-no">/ 05</span>
+    <h2 id="onair-t">On the real link</h2>
+    <p class="lede">The same build on two T2 units, with the mesh control riding the 6 GHz link it manages. Measured 2026-11-16.</p>
+  </div>
+  <div class="hw-grid">
+    <figure class="plate reveal">
+      <div class="cap"><span>FIG. A · <b>Throughput</b></span><span>0 failed · 0 dropped · 0 TCP retransmits</span></div>
+      <div class="img"><svg class="fig" viewBox="0 0 640 328" role="img" aria-label="Throughput of seven iperf3 runs across the 6 GHz backhaul, between 1,273 and 1,568 megabits per second, with no failed or dropped frames"><line class="gl" x1="150" y1="40" x2="150" y2="278"/><text class="m" x="150" y="298" text-anchor="middle" font-size="12">0</text><line class="gl" x1="255" y1="40" x2="255" y2="278"/><text class="m" x="255" y="298" text-anchor="middle" font-size="12">500</text><line class="gl" x1="360" y1="40" x2="360" y2="278"/><text class="m" x="360" y="298" text-anchor="middle" font-size="12">1000</text><line class="gl" x1="465" y1="40" x2="465" y2="278"/><text class="m" x="465" y="298" text-anchor="middle" font-size="12">1500</text><line class="gl" x1="570" y1="40" x2="570" y2="278"/><text class="m" x="570" y="298" text-anchor="middle" font-size="12">2000</text><text class="m" x="140" y="61" text-anchor="end" font-size="12">leaf → root · TCP×1</text><rect class="bar" x="150" y="48" width="280" height="18" rx="2"><title>leaf -> root, TCP 1 stream(s): 1,334 Mbit/s, 2.06% of frames retried, 0 failed or dropped</title></rect><text class="b" x="438" y="61" font-size="13">1,334</text><text class="m" x="140" y="95" text-anchor="end" font-size="12">root → leaf · TCP×1</text><rect class="bar2" x="150" y="82" width="267" height="18" rx="2"><title>root -> leaf, TCP 1 stream(s): 1,273 Mbit/s, 4.0% of frames retried, 0 failed or dropped</title></rect><text class="b" x="425" y="95" font-size="13">1,273</text><text class="m" x="140" y="129" text-anchor="end" font-size="12">leaf → root · TCP×4</text><rect class="bar" x="150" y="116" width="279" height="18" rx="2"><title>leaf -> root, TCP 4 stream(s): 1,329 Mbit/s, 2.68% of frames retried, 0 failed or dropped</title></rect><text class="b" x="437" y="129" font-size="13">1,329</text><text class="m" x="140" y="163" text-anchor="end" font-size="12">root → leaf · TCP×4</text><rect class="bar2" x="150" y="150" width="311" height="18" rx="2"><title>root -> leaf, TCP 4 stream(s): 1,483 Mbit/s, 4.51% of frames retried, 0 failed or dropped</title></rect><text class="b" x="469" y="163" font-size="13">1,483</text><text class="m" x="140" y="197" text-anchor="end" font-size="12">leaf → root · TCP×8</text><rect class="bar" x="150" y="184" width="297" height="18" rx="2"><title>leaf -> root, TCP 8 stream(s): 1,416 Mbit/s, 2.12% of frames retried, 0 failed or dropped</title></rect><text class="b" x="455" y="197" font-size="13">1,416</text><text class="m" x="140" y="231" text-anchor="end" font-size="12">root → leaf · TCP×8</text><rect class="bar2" x="150" y="218" width="329" height="18" rx="2"><title>root -> leaf, TCP 8 stream(s): 1,568 Mbit/s, 4.71% of frames retried, 0 failed or dropped</title></rect><text class="b" x="487" y="231" font-size="13">1,568</text><text class="m" x="140" y="265" text-anchor="end" font-size="12">leaf → root · UDP×4</text><rect class="bar" x="150" y="252" width="270" height="18" rx="2"><title>leaf -> root, UDP 4 stream(s): 1,286 Mbit/s, 2.07% of frames retried, 0 failed or dropped</title></rect><text class="b" x="428" y="265" font-size="13">1,286</text><rect class="bar" x="150" y="10" width="14" height="12" rx="2"/><text class="m" x="170" y="20" font-size="12">leaf → root</text><rect class="bar2" x="280" y="10" width="14" height="12" rx="2"/><text class="m" x="300" y="20" font-size="12">root → leaf</text><text class="m" x="360" y="318" text-anchor="middle" font-size="12">Mbit/s · 20 s per run · iperf3 on the routers themselves</text></svg></div>
+    </figure>
+    <figure class="plate reveal">
+      <div class="cap"><span>FIG. B · <b>Latency</b></span><span>a dozing radio, found and fixed</span></div>
+      <div class="img"><svg class="fig" viewBox="0 0 420 182" role="img" aria-label="Ping round trip from root to leaf: mean 56 milliseconds with swings to 115 before the fix, 2.0 milliseconds after"><line class="gl" x1="96" y1="30" x2="96" y2="130"/><text class="m" x="96" y="150" text-anchor="middle" font-size="12">0</text><line class="gl" x1="184" y1="30" x2="184" y2="130"/><text class="m" x="184" y="150" text-anchor="middle" font-size="12">40</text><line class="gl" x1="272" y1="30" x2="272" y2="130"/><text class="m" x="272" y="150" text-anchor="middle" font-size="12">80</text><line class="gl" x1="360" y1="30" x2="360" y2="130"/><text class="m" x="360" y="150" text-anchor="middle" font-size="12">120</text><text class="m" x="86" y="59" text-anchor="end" font-size="12">Before</text><line class="rng" x1="100" y1="55" x2="348" y2="55"><title>Before: 1.7 to 114.5 ms, mean 56.2 ms</title></line><circle class="bar2" cx="220" cy="55" r="7"><title>Before: mean 56.2 ms</title></circle><text class="b" x="358" y="59" font-size="13">56.2 ms</text><text class="m" x="86" y="109" text-anchor="end" font-size="12">After</text><line class="rng" x1="100" y1="105" x2="100" y2="105"><title>After: 1.7 to 2.9 ms, mean 2.0 ms</title></line><circle class="bar" cx="100" cy="105" r="7"><title>After: mean 2.0 ms</title></circle><text class="b" x="110" y="109" font-size="13">2.0 ms</text><text class="m" x="228" y="172" text-anchor="middle" font-size="12">ping root → leaf · mean (dot) and range · ms</text></svg></div>
+    </figure>
+  </div>
+  <div class="proof-grid">
+    <div class="measure reveal" role="img" aria-label="Repair on hardware: link back 0.36 seconds after being knocked off, destroyed link rebuilt in a median of 2.4 seconds, no ping lost across a daemon restart">
+      <div class="mh"><span>Repair on hardware</span><span>real 6 GHz channel</span></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Knocked off its access point: link back</span><span class="mval full num">0.4 s</span></div><div class="mbar"><i style="width:4%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">The same fault: traffic flowing again</span><span class="mval full num">≤ 1.47 s</span></div><div class="mbar"><i style="width:15%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Link destroyed: rebuilt by the daemon</span><span class="mval full num">2.4 s</span></div><div class="mbar"><i style="width:24%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Daemon restarted: pings lost</span><span class="mval full num">0</span></div><div class="mbar"><i style="width:2%"></i></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Link</span><span class="mval">Wi-Fi&nbsp;7 · 160&nbsp;MHz · 4 streams</span></div></div>
+    </div>
+    <div class="proof-copy reveal">
+      <p>The repair times on real radios landed where the simulation said they would. The hardware
+        also showed what a simulation cannot: a radio that reported itself <span class="em">awake</span>
+        while its driver let it doze, turning a 2&nbsp;ms hop into one that swung past 100&nbsp;ms.
+        The daemon now keeps the link awake by itself.</p>
+      <ul class="evlist">
+        <li><span class="tick">✓</span><span>Every frame delivered: <span class="em">none</span> failed, dropped or corrupted in any run.</span></li>
+        <li><span class="tick">✓</span><span>The routers' processors set the throughput limit, <span class="em">not</span> the radio.</span></li>
+        <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
+      </ul>
+      <p class="heal-note">Two nodes, one clean link, a handful of trials each. More nodes, more hops and
+        traffic from outside the routers are the next measurements.</p>
+      <div class="cta">
+        <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
+        <a class="btn ghost" href="validation/t2-hardware-2026-11-16.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
+      </div>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- 06 Architecture -->
+<section class="wrap" id="architecture" aria-labelledby="arch-t">
+  <div class="sec-head">
+    <span class="sec-no">/ 06</span>
     <h2 id="arch-t">System plates</h2>
     <p class="lede">Controller and agents over an authenticated overlay; the radios stay QCA-native.</p>
   </div>
@@ -730,10 +787,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </figure>
 </section>
 
-<!-- 06 Product -->
+<!-- 07 Product -->
 <section class="wrap product" id="device" aria-labelledby="dev-t">
   <div class="sec-head">
-    <span class="sec-no">/ 06</span>
+    <span class="sec-no">/ 07</span>
     <h2 id="dev-t">The hardware</h2>
     <p class="lede">A tri-band QSDK access point. wmeshd runs on it as a single Go binary.</p>
   </div>
@@ -800,7 +857,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 07 Docs -->
+<!-- 08 Docs -->
 <div class="scrim" id="scrim"></div>
 <div class="docs-wrap" id="docs">
   <div class="layout">
@@ -810,6 +867,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <a class="site" href="#backhaul">Backhaul</a>
         <a class="site" href="#proof">Proof</a>
         <a class="site" href="#healing">Healing</a>
+        <a class="site" href="#onair">On the real link</a>
         <a class="site" href="#architecture">System</a>
         <a class="site" href="#device">Device</a>
         <a class="site" href="#docs">Docs</a>

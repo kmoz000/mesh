@@ -2,13 +2,13 @@
 
 The WantasticMesh Project
 
-Revision 0.3, 15 November 2026
+Revision 0.4, 16 November 2026
 
 *Independent open-source work. "MIT" in this paper refers to the MIT software license; no institutional affiliation or vendor endorsement is implied.*
 
 ## Abstract
 
-Multi-radio Wi-Fi routers built on Qualcomm's QSDK ship with a capable radio stack but a closed mesh controller, which makes it hard to see why a mesh healed slowly or to change how it heals. We present WantasticMesh, a small control plane that runs beside the vendor radio stack as one static binary. A controller keeps an authenticated view of every node, detects failures, and computes repair directives; agents report radio and link state and keep their own backhaul associated. The protocol's central rule is that identity and liveness are always dated by a challenge the controller itself issued: a report answers one, an announcement echoes one, and each vouches only for the moment that challenge went out. Neither a recording, nor traffic held back and released later, nor an impostor without the node's key can keep a dead node alive or pass off an old boot as current. We describe the wire format, the boot-pinning exchange, a key schedule that gives recorded reports forward secrecy, and a failure detector that retries a lost exchange in half a second while costing a dead node one datagram every six seconds. We evaluate real daemons on two three-node testbeds. Over emulated links, all 24 validation cases passed in each of six runs: a mesh forms in a median of 0.4 s, a failed node is flagged in 5.3 s with a 6 s silence threshold, and a restarted node is re-verified in 0.3 s; replayed and late-delivered traffic neither displaced a restarted node nor revived a dead one. Over simulated 6 GHz radios under WPA3-SAE, with the control plane riding the links it manages, all 13 cases passed in each of six runs: two radio hops form in 2.5 s, a station knocked off its access point is carrying traffic again in 1.6 s, and a destroyed station interface is rebuilt in 2.3 s. On two production routers, the 6 GHz backhaul that this control plane manages carried traffic at a Wi-Fi 7 physical rate of 6,376 Mbit/s with no loss. We state plainly what is not yet shown: recovery over a real radio channel, and multi-hop forwarding on hardware.
+Multi-radio Wi-Fi routers built on Qualcomm's QSDK ship with a capable radio stack but a closed mesh controller, which makes it hard to see why a mesh healed slowly or to change how it heals. We present WantasticMesh, a small control plane that runs beside the vendor radio stack as one static binary. A controller keeps an authenticated view of every node, detects failures, and computes repair directives; agents report radio and link state and keep their own backhaul associated. The protocol's central rule is that identity and liveness are always dated by a challenge the controller itself issued: a report answers one, an announcement echoes one, and each vouches only for the moment that challenge went out. Neither a recording, nor traffic held back and released later, nor an impostor without the node's key can keep a dead node alive or pass off an old boot as current. We describe the wire format, the boot-pinning exchange, a key schedule that gives recorded reports forward secrecy, and a failure detector that retries a lost exchange in half a second while costing a dead node one datagram every six seconds. We evaluate real daemons on two three-node testbeds. Over emulated links, all 24 validation cases passed in each of six runs: a mesh forms in a median of 0.4 s, a failed node is flagged in 5.3 s with a 6 s silence threshold, and a restarted node is re-verified in 0.3 s; replayed and late-delivered traffic neither displaced a restarted node nor revived a dead one. Over simulated 6 GHz radios under WPA3-SAE, with the control plane riding the links it manages, all 13 cases passed in each of six runs: two radio hops form in 2.5 s, a station knocked off its access point is carrying traffic again in 1.6 s, and a destroyed station interface is rebuilt in 2.3 s. On two production routers over a real 6 GHz Wi-Fi 7 link, the same build re-associated a deauthenticated station in 0.4 s, rebuilt a destroyed one in a median of 2.4 s, and carried 1.3 to 1.6 Gbit/s with no failed or dropped frames. We state plainly what is not yet shown: more than two nodes on hardware, and multi-hop forwarding.
 
 ## 1 Introduction
 
@@ -113,7 +113,7 @@ The installer is a shell script that warns on an unexpected architecture, sanity
 
 ## 5 Evaluation
 
-We ask five questions. How quickly does the control plane form, detect failures and recover? Does loss or delay cause false alarms? Can recorded, forged or delayed datagrams change the view? When a radio link breaks, how long until the daemon has it carrying traffic again? Does the backhaul this control plane manages carry traffic on real hardware?
+We ask five questions. How quickly does the control plane form, detect failures and recover? Does loss or delay cause false alarms? Can recorded, forged or delayed datagrams change the view? When a radio link breaks, how long until the daemon has it carrying traffic again? Do those results hold on real hardware, and what does the link it manages deliver?
 
 ### 5.1 Method
 
@@ -127,7 +127,7 @@ The simulated medium is ideal: every frame is delivered, with no path loss, inte
 
 **Procedure.** The stale threshold is *T* = 6 s on both testbeds, one fifth of the default, so that accuracy is tested where it is hardest. Each case has a pass bound written into the test script: 10 s for a node to be verified in the view or for a broken link to carry traffic again, 20 s for a link formed from nothing, and *T* + 5 s for a dead node to be flagged. Times are read from the controller's published view and from the interfaces themselves, polled every 0.05 to 0.1 s, and start when the fault-injection command returns. The suites are `tools/mesh3-validate.py` (24 cases, run six times) and `tools/vlab/vlab.py` (13 cases, run six times); we report the median and the range.
 
-**Hardware.** Two T2 routers (Qualcomm IPQ9574, tri-band, Linux 5.4, QSDK-based OpenWrt) in production use, with the daemon installed additively.
+**Hardware.** Two T2 routers (Qualcomm IPQ9574, two 6 GHz radios plus 2.4 and 5 GHz, Linux 5.4, QSDK-based OpenWrt) in production use, with the daemon installed additively: their wireless configuration was byte-identical before and after. Counters come from the vendor's statistics tool and are read as differences around each run.
 
 ### 5.2 Formation, failure and recovery of the control plane
 
@@ -212,13 +212,41 @@ Faults upstream propagate as they should. With the root's access point down, bot
 
 This testbed also found two defects that no emulated link could. Radios reported channel 0, because the daemon read the channel from one named interface per radio instead of from whichever interface was active; and a destroyed station interface took up to 15 s to rebuild, because link health was checked on a 15 s timer. Both are fixed in the version measured here; the repair times above are after the fix.
 
-### 5.6 Backhaul on hardware
+### 5.6 Hardware
 
-On the two routers, a leaf station interface created by the daemon associated to the root's backhaul BSS on 6 GHz with a 160 MHz channel under WPA3-SAE with protected management frames. Both ends confirmed the association, at −44 dBm. The link negotiated 802.11be (EHT) with four spatial streams and reported a receive physical rate of 6,376 Mbit/s, which no 802.11ax mode at that width reaches.
+The build evaluated above was then installed on the two routers, one as controller and one as agent, with the control plane carried over the backhaul it manages. The link is 6 GHz channel 129 with a 160 MHz channel under WPA3-SAE with protected management frames. It negotiated 802.11be (EHT) with four spatial streams in each direction at 22 dBm, with a noise floor of −92 dBm and a per-chain signal-to-noise ratio of 26 to 39 dB at the agent; about 90% of frames went at EHT MCS 11 (1024-QAM 5/6), an average physical rate of 4,804 Mbit/s.
 
-Because the routers also share a wired network, association alone does not show that traffic used the radio. We assigned addresses that exist only on the backhaul interfaces and captured on the wired and wireless interfaces at once: 20 of 20 probes crossed the radio with no loss and a round trip near 5 ms, and none appeared on the wire. With the link up, the controller's view showed it as a measured backhaul link and the engine emitted no heal directive.
+| Case | Event | Trials | Result |
+|---|---|---:|---|
+| H1 | Controller verifies the agent over the radio | 1 | 5 radios reported with band and channel; backhaul link measured; no heal directive |
+| H5 | Access point deauthenticates the station | 5 | Link back in 0.36–0.41 s; traffic back in 0.38–1.47 s |
+| H7 | Station interface destroyed | 6 | Rebuilt and re-associated in 1.4–3.0 s (median 2.4 s) |
+| H9 | Agent daemon restarted | 3 | 0 of 70 pings lost in each; new boot verified each time |
+| H13 | Round-trip time, controller to agent | 50 | 1.7 / 2.0 / 2.9 ms (min / mean / max) |
 
-These results were recorded with the daemon's earlier radio adapters and before the protocol and repair changes evaluated above; the current build has not yet been re-run on the devices. The root-side backhaul BSS was provisioned by hand.
+*Table 5. Repair and latency on two T2 routers over a real 6 GHz channel. Times were polled every 50 ms on the agent and are counted from the moment the link was seen down.*
+
+The repair times in Table 5 are close to those on the simulated radios (Table 4): 0.4 s for the link and at most 1.5 s for traffic after a deauthentication against 1.6 s simulated, and a median of 2.4 s to rebuild a destroyed station interface against 2.3 s. H7 is also the first time the dependency-free adapters created an interface and completed SAE on the Qualcomm driver. As in the simulation, restarting the daemon did not disturb the link.
+
+| Direction | Traffic | Mbit/s | Retried | Lost |
+|---|---|---:|---:|---:|
+| A → C | TCP, 1 stream | 1,334 | 2.1% | 0 |
+| C → A | TCP, 1 stream | 1,273 | 4.0% | 0 |
+| A → C | TCP, 4 streams | 1,329 | 2.7% | 0 |
+| C → A | TCP, 4 streams | 1,483 | 4.5% | 0 |
+| A → C | TCP, 8 streams | 1,416 | 2.1% | 0 |
+| C → A | TCP, 8 streams | 1,568 | 4.7% | 0 |
+| A → C | UDP, 4 × 400 Mbit/s | 1,286 | 2.1% | 0 |
+
+*Table 6. iperf3 across the backhaul between agent (A) and controller (C), 20 s per run, endpoints on the routers themselves. Retried and Lost are the sending radio's own counters around each run: frames it had to resend, and frames it failed to deliver or dropped.*
+
+<figure><img src="fig/hardware.svg" alt="Bar chart of iperf3 throughput for seven runs on the hardware link, between 1,273 and 1,568 Mbit/s." width="320"><figcaption><b>Figure 5.</b> Throughput of each run in Table 6. The runs differ little because the routers' processors, not the radio, set the limit.</figcaption></figure>
+
+Table 6 and Figure 5 give throughput and the radio's delivery counters. No run had a TCP retransmission, a failed or dropped frame, or a receive, CRC or decryption error; the UDP run lost 0.03% of datagrams with 0.04 ms of jitter. The retried frames are link-layer retransmissions that succeeded, the cost of running at the second-highest modulation the standard defines; an earlier series the same day, with the signal 4 to 5 dB stronger, retried 0.6%. Throughput here is bounded by the routers' processors, which generate and sink the traffic (the receiving controller sat at about 60%), not by the radio. Measuring the radio's ceiling needs traffic from separate hosts behind each router.
+
+The hardware also exposed a defect that neither testbed could. Round-trip time from controller to agent first measured 1.7 to 115 ms in a sawtooth, although the standard interface reported power save off: the driver's own power-save mode was dozing the station, so the access point held each frame until its next beacon. The daemon now turns power save off on the backhaul station, by the standard command and the platform's own tool, whenever it forms or adopts the link; H13 is measured after that change, and the frames dropped at the agent's interface in the earlier series went to zero with it.
+
+Three things were outside the daemon in these runs: the root's backhaul BSS was provisioned through the platform's own configuration, the station interface carried a hand-set address, and a firewall rule for the control port was added by hand on each router. A reverse-direction UDP run was not completed.
 
 ### 5.7 Tests and simulation
 
@@ -226,9 +254,9 @@ All packages pass `go test` on Linux. Protocol tests cover tampering with the ci
 
 ## 6 Limitations and Future Work
 
-**An ideal radio medium.** The simulated radios never lose a frame. Repair times in Table 4 are a floor: a real channel adds scan time on busy channels, retries, and rate adaptation. Measuring the same cases on hardware is the next step.
+**An ideal radio medium.** The simulated radios never lose a frame. On the one real link we measured, repair times matched the simulation, but that link was short and clean; a busy or marginal channel will add scan time, retries and rate adaptation.
 
-**Hardware coverage.** Hardware evidence is one two-node link, recorded with an earlier build. A four-node diamond with an alternate path and a multi-hop chain are the next experiments, with goodput, latency tails and outage time under load.
+**Hardware coverage.** Hardware evidence is one two-node link with few trials per case, and the access-point and supplicant faults of Table 4 were not injected there because they would have disturbed the routers' production networks. Throughput was measured with the routers as traffic endpoints. A four-node diamond with an alternate path and a multi-hop chain are the next experiments, with traffic from external hosts and latency tails under load.
 
 **Access points are not managed.** The daemon forms and repairs station links. It does not yet create or persist the backhaul access points, on the root or on a relay; in both testbeds and on hardware they were provisioned outside it. A root reboot therefore needs the platform, or an operator, to bring the access point back. This is the largest gap in unattended self-healing.
 
@@ -246,11 +274,11 @@ All packages pass `go test` on Linux. Protocol tests cover tampering with the ci
 
 ## 7 Conclusion
 
-A mesh control plane can be small, inspectable and safe to add to a production router. Dating every sign of life by a challenge the controller issued makes replay, late delivery and impersonation ineffective without persistent state or synchronized clocks, and pairing cheap announcements with fast-retried challenges detects failures at the configured threshold without mistaking loss for death. On emulated links every one of 24 cases passed in every run, with formation and rejoin in about a second. On simulated 6 GHz radios, with the control plane riding the links it manages, every one of 13 cases passed, and a broken link was carrying traffic again within a few seconds. The remaining work is on the radio side: managing the access points, choosing an alternate parent, and repeating these measurements over a real channel and more than one hop.
+A mesh control plane can be small, inspectable and safe to add to a production router. Dating every sign of life by a challenge the controller issued makes replay, late delivery and impersonation ineffective without persistent state or synchronized clocks, and pairing cheap announcements with fast-retried challenges detects failures at the configured threshold without mistaking loss for death. On emulated links every one of 24 cases passed in every run, with formation and rejoin in about a second. On simulated 6 GHz radios, with the control plane riding the links it manages, every one of 13 cases passed, and a broken link was carrying traffic again within a few seconds. On two routers over a real 6 GHz link the repair times held. The remaining work is on the radio side: managing the access points, choosing an alternate parent, multi-link operation across both 6 GHz radios, and repeating these measurements on more than two nodes and more than one hop.
 
 ## Availability
 
-WantasticMesh is MIT-licensed. The source, both validation suites (`tools/mesh3-validate.py`, `tools/vlab/`), their summarized results (`docs/validation/`), the script that draws Figure 4 from them and this paper's source are in the project repository at https://github.com/kmoz000/mesh. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
+WantasticMesh is MIT-licensed. The source, both validation suites (`tools/mesh3-validate.py`, `tools/vlab/`), their summarized results and the hardware measurements (`docs/validation/`), the script that draws Figure 4 from them and this paper's source are in the project repository at https://github.com/kmoz000/mesh. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
 
 ## References
 

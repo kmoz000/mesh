@@ -50,15 +50,15 @@ licenses.
 
 ## Next steps
 
-State on 2026-11-15: the control protocol and station-link repair pass every
-case on both test meshes (`docs/validation/`); none of it has run on hardware
-since the protocol and repair changes. In order:
+State on 2026-11-16: the control protocol and station-link repair pass every
+case on both test meshes, and the same build has now run on two T2 routers
+over a real 6 GHz link (`docs/validation/`). In order:
 
-1. **Hardware re-run.** Install the current build on both T2s together (the
-   wire format changed; old and new nodes ignore each other) and repeat the
-   radio cases there: formation, deauthentication, destroyed interface, daemon
-   restart, root AP restart. The simulated channel is ideal, so those times
-   are a floor.
+1. **Finish the hardware picture.** Done on two nodes: formation, repair after
+   deauthentication and after a destroyed interface, daemon restart, latency
+   and throughput. Not done: root AP restart and supplicant kill (they touch
+   the production hostapd and supplicant), reverse-direction UDP, traffic from
+   hosts behind the routers, and anything with more than two nodes.
 2. **Backhaul access points.** `wmeshd` forms and repairs station links but
    does not create or persist the backhaul AP on the root or a relay. Until it
    does, a root reboot needs outside provisioning. Largest gap in unattended
@@ -71,12 +71,22 @@ since the protocol and repair changes. In order:
 5. **Apply directives.** Heal and channel directives are computed and
    published but not sent to agents.
 6. **Per-node wireless credentials.** Depends on item 2.
-7. **Protocol follow-ups.** One more independent review of the last round of
+7. **What the hardware run showed is missing.**
+   - The installer adds no firewall allowance: the LAN zone on these units
+     rejects the control port, and an interface the daemon creates is in no
+     zone at all.
+   - The station interface's address is not managed, so a rebuilt link has no
+     address until someone adds it; bridging the link is the real fix.
+   - `wmeshd backhaul status` cannot say the link is Wi-Fi 7 because the
+     standard interfaces do not; the vendor mode (`cfg80211tool get_mode`) can.
+   - MLO across the low and high 6 GHz radios, controlled by the mesh: the
+     driver supports it, nothing configures it, and the daemon cannot yet
+     create a multi-link device.
+8. **Protocol follow-ups.** One more independent review of the last round of
    fixes; widen the one-byte radio index if hosts with many transient radios
    matter; a rate limit ahead of authentication; persist retired boots across
    a controller restart; decide whether the 30 s stale default stays.
-8. **Paper.** Pick the target venue and format to its template; replace the
-   simulated-radio figures with hardware measurements once item 1 is done.
+9. **Paper.** Pick the target venue and format to its template.
 
 ## Remaining premium-equivalent work
 

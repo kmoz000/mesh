@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the paper's Figure 4 from the validation summaries.
+"""Draw the paper's Figures 4 and 5 from the validation data.
 
 Reads docs/validation/mesh3-results.json and docs/validation/vlab-results.json
 (both written by `tools/mesh3-validate.py --merge`) and writes
@@ -59,7 +59,45 @@ def panel(out, y, title, rows, data):
     return bottom
 
 
+HW = "t2-hardware-2026-11-16.json"
+
+
+def hardware():
+    """Figure 5: throughput per iperf3 run on the hardware link, by direction."""
+    with open(os.path.join(VAL, HW)) as f:
+        runs = next(r for r in json.load(f)["results"] if r["case"] == "H14")["runs"]
+    w, left, right, row, xmax = 330, 96, 44, 19, 2000
+    x = lambda v: left + (w - left - right) * v / xmax
+    out = ['<defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+           '<rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#000" stroke-width="2"/></pattern></defs>']
+    top = 26
+    bottom = top + row * len(runs)
+    for v in range(0, xmax + 1, 500):
+        out.append(f'<line x1="{x(v):.1f}" y1="{top}" x2="{x(v):.1f}" y2="{bottom}" stroke="#d0d0d0" stroke-width="0.6"/>')
+        out.append(f'<text x="{x(v):.1f}" y="{bottom + 12}" text-anchor="middle" font-size="9">{v}</text>')
+    for i, r in enumerate(runs):
+        cy = top + row * i + row / 2
+        up = r["direction"].startswith("23A")
+        label = f'{r["proto"]} x{r["streams"]}'
+        out.append(f'<text x="{left - 6}" y="{cy + 3.5:.1f}" text-anchor="end" font-size="9.5">{"A to C" if up else "C to A"}, {label}</text>')
+        fill = "#000" if up else "url(#h)"
+        out.append(f'<rect x="{left}" y="{cy - 5.5:.1f}" width="{x(r["mbit_s"]) - left:.1f}" height="11" fill="{fill}" stroke="#000" stroke-width="0.8"/>')
+        out.append(f'<text x="{x(r["mbit_s"]) + 4:.1f}" y="{cy + 3.5:.1f}" font-size="9">{r["mbit_s"]:,}</text>')
+    out.append(f'<line x1="{left}" y1="{top}" x2="{left}" y2="{bottom}" stroke="#000" stroke-width="0.9"/>')
+    out.append(f'<line x1="{left}" y1="{bottom}" x2="{w - right}" y2="{bottom}" stroke="#000" stroke-width="0.9"/>')
+    out.append(f'<text x="{(left + w - right) / 2:.1f}" y="{bottom + 26}" text-anchor="middle" font-size="10">Throughput (Mbit/s)</text>')
+    out.append(f'<rect x="{left}" y="6" width="12" height="9" fill="#000"/><text x="{left + 16}" y="14" font-size="9">agent to controller</text>')
+    out.append(f'<rect x="{left + 112}" y="6" width="12" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/><text x="{left + 128}" y="14" font-size="9">controller to agent</text>')
+    h = bottom + 34
+    path = os.path.join(ROOT, "docs", "papers", "fig", "hardware.svg")
+    with open(path, "w") as f:
+        f.write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+                f'font-family="Helvetica, Arial, sans-serif">\n' + "\n".join(out) + "\n</svg>\n")
+    print("wrote", path)
+
+
 def main():
+    hardware()
     emu, rad = load("mesh3-results.json"), load("vlab-results.json")
     out = []
     b = panel(out, 14, "Emulated links", EMU, emu)

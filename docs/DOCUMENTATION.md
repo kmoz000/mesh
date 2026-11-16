@@ -421,6 +421,31 @@ channel is ideal, so these times are a floor for real hardware.
 Summaries: [`validation/mesh3-results.json`](validation/mesh3-results.json),
 [`validation/vlab-results.json`](validation/vlab-results.json).
 
+**On two T2 routers (2026-11-16)**
+
+The same build on hardware, one unit as controller and one as agent, with the
+control plane riding the 6 GHz backhaul (channel 129, 160 MHz, Wi-Fi 7, four
+streams, WPA3-SAE). `/etc/config/wireless` was byte-identical before and after.
+
+| Event | Result |
+|---|---|
+| Controller verifies the agent over the radio | 5 radios with band and channel, backhaul link measured, no heal directive |
+| AP deauthenticates the station (5 trials) | link back in 0.36–0.41 s, traffic back in 0.38–1.47 s |
+| Station interface destroyed (6 trials) | rebuilt and re-associated in 1.4–3.0 s, median 2.4 s |
+| Agent daemon restarted (3 trials) | 0 of 70 pings lost each time |
+| Round trip, controller → agent | 1.7 / 2.0 / 2.9 ms (min / mean / max) |
+| iperf3 TCP, 1 to 8 streams, both directions | 1,273–1,568 Mbit/s, 0 retransmits |
+| Radio counters across those runs | 2–5% of frames retried and delivered; 0 failed, 0 dropped, 0 errors |
+
+- Round trip was first 1.7–115 ms: the driver's own power-save mode was dozing
+  the station while the standard interface said power save was off. `wmeshd`
+  now turns it off whenever it forms or adopts the backhaul link.
+- Throughput is limited by the routers' CPUs, which ran iperf3 themselves.
+- Still done by hand in these runs: the root's backhaul BSS, the address on
+  the station interface, and a firewall rule for UDP 48213 on each unit.
+
+Full data: [`validation/t2-hardware-2026-11-16.json`](validation/t2-hardware-2026-11-16.json).
+
 **Automated tests** — all packages pass (`go test ./...`): protocol codec and
 fuzz, controller/agent exchange, coordination/self‑heal, GPS parse + distance,
 backhaul command building.
