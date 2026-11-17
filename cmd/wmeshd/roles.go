@@ -18,7 +18,6 @@ import (
 	"wantasticmesh/internal/agent"
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/controller"
-	"wantasticmesh/internal/coord"
 	"wantasticmesh/internal/gnss"
 	"wantasticmesh/internal/ieee1905"
 	"wantasticmesh/internal/nlwifi"
@@ -740,6 +739,16 @@ func (m *backhaulManager) MeasuredPeers() []measuredPeer {
 
 // generation changes whenever the backhaul link comes up or goes away, so the
 // agent can refresh radio telemetry at once instead of at the next slow probe.
+// up reports whether the managed backhaul link is currently associated.
+func (m *backhaulManager) up() bool {
+	if m == nil {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.link != nil && m.downAt.IsZero()
+}
+
 func (m *backhaulManager) generation() uint64 {
 	if m == nil {
 		return 0
@@ -830,6 +839,7 @@ func runController(args []string) error {
 	agentsPath := fs.String("agents", "", "agent keystore file: lines of 'nodeid-hex keyid key-hex'")
 	port := fs.Int("port", defaultPort, "UDP port")
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
+	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
@@ -883,6 +893,7 @@ func runController(args []string) error {
 	var udpBuf [wmproto.MaxDatagram]byte
 	var ackBuf [wmproto.MaxDatagram]byte
 	var agentIDs [controller.MaxAgents]wmproto.NodeID
+	started := time.Now()
 	var stateAt time.Time   // last time the state file was written
 	var stateChanges uint64 // ctrl.Changes() at that write
 	var logChanges uint64   // ctrl.Changes() when membership was last logged
@@ -1037,9 +1048,15 @@ func runController(args []string) error {
 		}
 		// Publish the view every tickInterval, and at once when a node joined,
 		// restarted, went stale or came back.
-		if *statePath != "" && (ctrl.Changes() != stateChanges || now.Sub(stateAt) >= tickInterval) {
+		if (*statePath != "" || *statusPath != "") && (ctrl.Changes() != stateChanges || now.Sub(stateAt) >= tickInterval) {
 			stateAt, stateChanges = now, ctrl.Changes()
-			writeState(ctrl, *statePath, now)
+			if *statePath != "" {
+				writeState(ctrl, *statePath, now)
+			}
+			if *statusPath != "" {
+				n := ctrl.Nodes(nodeBuf)
+				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), now, started))
+			}
 		}
 	}
 	return loop.Run(time.Now, parseDeadline(*seconds), tick)
@@ -1157,41 +1174,9 @@ func writeState(ctrl *controller.Controller, path string, now time.Time) {
 		}
 	}
 	// Run the coordination + self-heal engine on the live graph and record its
-	// plan. This is the controller "doing the thinking" on real device data:
-	// interference-reducing channel moves (backhaul radios left alone) plus
-	// per-node heal actions (silent node, missing/weak backhaul). The controller
-	// only computes; each agent would apply its own directives.
-	states := make([]coord.NodeState, 0, n)
-	for i := 0; i < n; i++ {
-		nd := nodes[i]
-		radios := make([]coord.Radio, 0, nd.NumRadios)
-		hasBHRadio := false
-		for j := 0; j < nd.NumRadios; j++ {
-			r := nd.Radios[j]
-			bh := r.Flags&wmproto.RadioBackhaul != 0
-			hasBHRadio = hasBHRadio || bh
-			radios = append(radios, coord.Radio{
-				Node: nd.ID, Index: r.Index, Band: r.Band,
-				Channel: r.Channel, Width: r.Width, Backhaul: bh,
-			})
-		}
-		hasBHLink := false
-		var bestDBm int8
-		for j := 0; j < nd.NumLinks; j++ {
-			l := nd.Links[j]
-			if l.Flags&wmproto.LinkBackhaul != 0 {
-				hasBHLink = true
-				if bestDBm == 0 || l.RSSI > bestDBm {
-					bestDBm = l.RSSI
-				}
-			}
-		}
-		states = append(states, coord.NodeState{
-			ID: nd.ID, Radios: radios, Stale: nd.Stale,
-			HasBackhaulRadio: hasBHRadio, HasBackhaulLink: hasBHLink, BackhaulDBm: bestDBm,
-		})
-	}
-	plan := coord.Engine{WeakBackhaulDBm: -75}.Tick(states, coord.AllAdjacent{})
+	// plan: interference-reducing channel moves (backhaul radios left alone)
+	// plus per-node heal actions (silent node, missing/weak backhaul).
+	plan := planFor(nodes[:n])
 	fmt.Fprintf(&b, "coordination: %d channel directives, %d heals\n", len(plan.Channels), len(plan.Heals))
 	for _, d := range plan.Channels {
 		fmt.Fprintf(&b, "  chan node=%x radio=%d band=%d %d->%d\n", d.Node, d.Index, d.Band, d.From, d.To)
@@ -1217,6 +1202,7 @@ func runAgent(args []string) error {
 	keyFile := fs.String("key-file", "", "file holding this agent's 32-byte key (hex or raw); or set WMESH_KEY")
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
 	port := fs.Int("port", defaultPort, "UDP port")
+	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	ctrlAddrStr := fs.String("controller-addr", "", "optional controller IPv4 address to unicast announces to, for routed/tunnel backhauls where multicast discovery cannot reach")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
@@ -1267,13 +1253,14 @@ func runAgent(args []string) error {
 			fmt.Fprintln(os.Stderr, "agent: radio probe:", e)
 		}
 	}
+	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr}, observed: neigh}
 	ag, err := agent.New(agent.Config{
 		Network:    network,
 		Self:       self,
 		Controller: ctrlID,
 		KeyID:      uint16(*keyID),
 		Key:        key,
-		Neighbors:  &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr}, observed: neigh},
+		Neighbors:  neighbors,
 		Radios:     radioSrc,
 		Position:   positionSourceOrNil(gpsSrc),
 	})
@@ -1384,6 +1371,10 @@ func runAgent(args []string) error {
 			_ = udp.SendTo(seedAddr, annBuf[:n])
 		}
 	}
+	started := time.Now()
+	var statusAt time.Time
+	var statusRadios [wmproto.MaxRadios]wmproto.RadioRecord
+	var statusLinks [wmproto.MaxLinks]wmproto.LinkRecord
 	tick := func(now time.Time) {
 		bhMgr.reconcile(now)
 		// Re-probe on the slow cadence, and at once when the backhaul link
@@ -1401,6 +1392,23 @@ func runAgent(args []string) error {
 		if now.Sub(lastAnnounce) >= tickInterval-ctrlTick/2 || ag.AnnounceDue(now) {
 			lastAnnounce = now
 			announce(now)
+		}
+		if *statusPath != "" && now.Sub(statusAt) >= tickInterval {
+			statusAt = now
+			st := agentStatus{
+				Self: self, Network: network, Controller: ctrlID, Boot: ag.Boot(),
+				ControllerAlive: ag.ControllerAlive(),
+				BackhaulWanted:  bhMgr.wanted(), BackhaulUp: bhMgr.up(),
+			}
+			if bhMgr.wanted() {
+				st.BackhaulSSID, st.BackhaulIface = bhMgr.cfg.SSID, bhMgr.cfg.IfName
+			}
+			st.Radios = statusRadios[:radioSrc.Radios(statusRadios[:], now)]
+			st.Links = statusLinks[:neighbors.Links(statusLinks[:], now)]
+			if gpsSrc != nil {
+				st.Position, st.HasPosition = gpsSrc.Position(now)
+			}
+			writeStatusFile(*statusPath, agentStatusJSON(st, now, started))
 		}
 	}
 	lastAnnounce = time.Now()

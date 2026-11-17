@@ -43,14 +43,14 @@ start_service() {
 	if [ "$role" = "root" ]; then
 		apmode=root
 		[ -f /etc/wmeshd/agents.txt ] || { echo 'wmeshd: /etc/wmeshd/agents.txt missing'; return 1; }
-		set -- controller -net "$net" -port "$port" -state /tmp/wmesh-state.txt
+		set -- controller -net "$net" -port "$port" -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 		[ -f /etc/wmeshd/agents.txt ] && set -- "$@" -agents /etc/wmeshd/agents.txt
 	else
 		apmode=relay
 		[ -f "$key_file" ] || { echo "wmeshd: key file $key_file missing"; return 1; }
 		[ -n "$controller_id" ] || { echo "wmeshd: set wmesh.global.controller_id"; return 1; }
-		set -- agent -net "$net" -controller-id "$controller_id" -key-file "$key_file" -key-id "$key_id" -port "$port"
+		set -- agent -net "$net" -controller-id "$controller_id" -key-file "$key_file" -key-id "$key_id" -port "$port" -status /tmp/wmesh-status.json
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 		[ -n "$controller_addr" ] && set -- "$@" -controller-addr "$controller_addr"
 	fi
