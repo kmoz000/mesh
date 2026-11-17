@@ -1,33 +1,43 @@
-// Package transport provides the WantasticMesh daemon's syscall-level UDP
+// Package transport provides the WantasticMesh daemon's syscall-level
 // transport and a bounded ppoll event loop. The socket code is Linux-only; the
 // address helpers here are pure so they can be unit-tested on any host.
 //
-// The daemon deliberately uses raw AF_INET6 sockets instead of the Go net
-// package: the target builds with TinyGo, whose net package is a netdev fork
-// rather than OS sockets, so net.ListenUDP is unavailable there.
+// The daemon uses AF_PACKET SOCK_DGRAM sockets with a private EtherType so the
+// control plane rides layer 2: it works before IP is configured, stays below the
+// bridge, and needs no routing table. The target builds with TinyGo, whose net
+// package is unavailable, so all socket calls are raw syscalls.
 package transport
 
-// Addr is an IPv6 socket address. Zone is the sin6_scope_id (the interface
-// index for a link-local address); Port is host byte order.
+// EtherType is the IEEE 802 Local Experimental EtherType 1 (0x88B5) used for
+// WantasticMesh control frames. It is distinct from IEEE 1905.1 (0x893A) so the
+// two can coexist on the same interface.
+const EtherType = 0x88B5
+
+// Addr is a layer-2 socket address: the peer's MAC and the interface it was
+// seen on (or should be sent to). Ifindex 0 is the zero value and is never a
+// valid Linux ifindex.
 type Addr struct {
-	IP   [16]byte
-	Zone uint32
-	Port uint16
+	MAC     [6]byte
+	Ifindex int32
 }
 
-const sockaddrInet6Len = 28 // sa_family(2) port(2) flowinfo(4) addr(16) scope(4)
+// sockaddrLLLen is sizeof(struct sockaddr_ll):
+//
+//	sll_family(2) sll_protocol(2) sll_ifindex(4) sll_hatype(2)
+//	sll_pkttype(1) sll_halen(1) sll_addr(8) = 20 bytes
+const sockaddrLLLen = 20
 
-// parseInet6 decodes a kernel sockaddr_in6 (at least 28 bytes) into an Addr.
-// The port is big-endian on the wire; the scope id is native byte order, which
-// is little-endian on the arm64/amd64 targets.
-func parseInet6(sa []byte) (Addr, bool) {
-	if len(sa) < sockaddrInet6Len {
+// parseLL decodes a kernel sockaddr_ll into an Addr.
+func parseLL(sa []byte) (Addr, bool) {
+	if len(sa) < sockaddrLLLen {
 		return Addr{}, false
 	}
 	var a Addr
-	a.Port = uint16(sa[2])<<8 | uint16(sa[3])
-	copy(a.IP[:], sa[8:24])
-	a.Zone = uint32(sa[24]) | uint32(sa[25])<<8 | uint32(sa[26])<<16 | uint32(sa[27])<<24
+	a.Ifindex = int32(sa[4]) | int32(sa[5])<<8 | int32(sa[6])<<16 | int32(sa[7])<<24
+	halen := sa[11]
+	if halen >= 6 {
+		copy(a.MAC[:], sa[12:18])
+	}
 	return a, true
 }
 
@@ -36,28 +46,7 @@ func (a Addr) IsZero() bool {
 	return a == Addr{}
 }
 
-// V4Mapped builds an IPv4-mapped IPv6 address (::ffff:a.b.c.d) so the daemon's
-// AF_INET6 socket can reach an IPv4 peer, such as a controller across a routed
-// point-to-point backhaul or management tunnel where link-local multicast
-// discovery cannot reach. The socket must be dual-stack (IPV6_V6ONLY off).
-func V4Mapped(a, b, c, d byte, port uint16) Addr {
-	var out Addr
-	out.IP[10] = 0xff
-	out.IP[11] = 0xff
-	out.IP[12] = a
-	out.IP[13] = b
-	out.IP[14] = c
-	out.IP[15] = d
-	out.Port = port
-	return out
-}
-
-// IsV4Mapped reports whether the address is an IPv4-mapped IPv6 address.
-func (a Addr) IsV4Mapped() bool {
-	for i := 0; i < 10; i++ {
-		if a.IP[i] != 0 {
-			return false
-		}
-	}
-	return a.IP[10] == 0xff && a.IP[11] == 0xff
+// IsMulticast reports whether the MAC is a multicast address (group bit set).
+func (a Addr) IsMulticast() bool {
+	return a.MAC[0]&0x01 != 0
 }

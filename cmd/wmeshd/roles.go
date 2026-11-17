@@ -30,14 +30,14 @@ import (
 // state changes rarely, so this stays well above the announce cadence.
 const radioRefreshInterval = 30 * time.Second
 
-// meshGroup is the link-local IPv6 multicast group agents announce to and
-// controllers join (ff02::1:9535). Announce-based discovery means neither role
-// needs a pre-configured peer address: the controller learns an agent's address
-// from its announce, and the agent learns the controller's from the query.
-var meshGroup = [16]byte{0xff, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01, 0x95, 0x35}
+// meshGroup is the locally-administered multicast MAC for WantasticMesh control
+// discovery. Bytes 1-4 encode "WMSH" (0x57 0x4d 0x53 0x48); byte 0 is 0x03
+// (multicast + locally administered). Announce-based discovery means neither
+// role needs a pre-configured peer address: the controller learns an agent's
+// MAC from its announce, and the agent learns the controller's from the query.
+var meshGroup = [6]byte{0x03, 0x57, 0x4d, 0x53, 0x48, 0x01}
 
 const (
-	defaultPort  = 48213
 	tickInterval = 2 * time.Second
 	// ctrlTick is the controller's scheduling grain: how finely it retries an
 	// unanswered Query and how soon after the stale TTL a dead node is flagged.
@@ -394,24 +394,6 @@ func parseMAC(s string) [6]byte {
 	return mac
 }
 
-// parseV4Addr parses a dotted-quad IPv4 string into an IPv4-mapped transport
-// address on the given port, for unicast to a controller over a routed/tunnel
-// backhaul. It rejects anything that is not four 0-255 octets.
-func parseV4Addr(s string, port uint16) (transport.Addr, error) {
-	parts := strings.Split(strings.TrimSpace(s), ".")
-	if len(parts) != 4 {
-		return transport.Addr{}, fmt.Errorf("controller-addr %q: want IPv4 a.b.c.d", s)
-	}
-	var o [4]byte
-	for i, p := range parts {
-		v, err := strconv.ParseUint(p, 10, 8)
-		if err != nil {
-			return transport.Addr{}, fmt.Errorf("controller-addr %q: bad octet %q", s, p)
-		}
-		o[i] = byte(v)
-	}
-	return transport.V4Mapped(o[0], o[1], o[2], o[3], port), nil
-}
 
 // usableIfindexes returns the indexes of Ethernet-type, non-loopback interfaces.
 func usableIfindexes() []uint32 {
@@ -868,7 +850,6 @@ func runController(args []string) error {
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
 	idHex := fs.String("id", "", "controller node id, 32 hex chars (16 bytes); derived from a MAC if empty")
 	agentsPath := fs.String("agents", "", "agent keystore file: lines of 'nodeid-hex keyid key-hex'")
-	port := fs.Int("port", defaultPort, "UDP port")
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
@@ -877,7 +858,7 @@ func runController(args []string) error {
 		return err
 	}
 	if os.Geteuid() != 0 {
-		return errors.New("need root or CAP_NET_RAW for the packet observer")
+		return errors.New("need root or CAP_NET_RAW for the packet socket")
 	}
 	var network wmproto.NetworkID
 	if err := parseHexInto(network[:], *netHex, "-net"); err != nil {
@@ -901,13 +882,14 @@ func runController(args []string) error {
 		return err
 	}
 
-	udp, err := transport.ListenUDP(uint16(*port))
+	raw, err := transport.ListenRaw(transport.EtherType)
 	if err != nil {
 		return err
 	}
-	defer udp.Close()
-	for _, idx := range usableIfindexes() {
-		if err := udp.JoinMulticast(meshGroup, idx); err != nil {
+	defer raw.Close()
+	ifindexes := usableIfindexes()
+	for _, idx := range ifindexes {
+		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
 			fmt.Fprintln(os.Stderr, "controller:", err)
 		}
 	}
@@ -917,11 +899,11 @@ func runController(args []string) error {
 	}
 	defer syscall.Close(pktFd)
 
-	fmt.Printf("wmeshd controller started port=%d multicast-joins=%d observer-joins=%d agents=%d\n", *port, len(usableIfindexes()), joined, agentCount(ctrl))
+	fmt.Printf("wmeshd controller started ether=0x%04x multicast-joins=%d observer-joins=%d agents=%d\n", transport.EtherType, len(ifindexes), joined, agentCount(ctrl))
 
 	var book addrBook
 	var frame [maxFrame]byte
-	var udpBuf [wmproto.MaxDatagram]byte
+	var rawBuf [wmproto.MaxDatagram]byte
 	var ackBuf [wmproto.MaxDatagram]byte
 	var agentIDs [controller.MaxAgents]wmproto.NodeID
 	started := time.Now()
@@ -961,7 +943,7 @@ func runController(args []string) error {
 			return
 		}
 		q.n, q.to = n, to
-		_ = udp.SendTo(to, q.buf[:n])
+		_ = raw.SendTo(to, q.buf[:n])
 	}
 
 	loop := transport.NewLoop(ctrlTick)
@@ -979,9 +961,9 @@ func runController(args []string) error {
 			}
 		}
 	})
-	loop.Add(udp.Fd(), func() {
+	loop.Add(raw.Fd(), func() {
 		for {
-			n, from, trunc, e := udp.Recv(udpBuf[:])
+			n, from, trunc, e := raw.Recv(rawBuf[:])
 			if e != 0 {
 				return
 			}
@@ -989,17 +971,9 @@ func runController(args []string) error {
 				continue
 			}
 			now := time.Now()
-			sender, verdict, ack, herr := ctrl.HandleInbound(udpBuf[:n], ackBuf[:], now)
+			sender, verdict, ack, herr := ctrl.HandleInbound(rawBuf[:n], ackBuf[:], now)
 			switch verdict {
 			case wmproto.VerdictFresh, wmproto.VerdictNudge:
-				// Only a Report, which answers a challenge, may change the
-				// address on file. An Announce is a reason to query: at the
-				// usual cadence, or at once when it echoes nothing we
-				// remember, or when the agent is not answering where we last
-				// queried it and this one came from elsewhere (it has moved,
-				// or the entry is wrong). The Report that
-				// comes back then corrects the book. An Announce cannot be
-				// replayed, so this is at most one Query per genuine Announce.
 				if ack != nil {
 					book.note(sender, from)
 					break
@@ -1009,38 +983,24 @@ func runController(args []string) error {
 				case elsewhere && (verdict == wmproto.VerdictNudge || ctrl.Unanswered(sender)):
 					query(sender, from, now)
 				case verdict == wmproto.VerdictNudge:
-					// It is announcing but echoes nothing we remember: it has
-					// been out of reach (a healed partition, a returning
-					// relay). Do not sit out the backoff a silent node earns.
 					query(sender, addr, now)
 				case known && ctrl.NeedsQuery(sender, now):
-					// On the plain cadence, keep to the address on file, so an
-					// agent heard over two paths does not flap between them.
 					query(sender, addr, now)
 				}
 			case wmproto.VerdictRepeat:
-				// Another copy of the Announce we just queried on, from a
-				// different source, while that Query is still unanswered: the
-				// first copy may not have come from the agent itself. Send
-				// the same Query (same bytes, no new challenge) here as well.
 				if q := lastQ[sender]; q != nil && q.n > 0 && q.to != from && ctrl.Unanswered(sender) {
 					q.to = from
-					_ = udp.SendTo(from, q.buf[:q.n])
+					_ = raw.SendTo(from, q.buf[:q.n])
 				}
 			case wmproto.VerdictPinned:
-				// A boot just proved itself with a cookie. Query it where it
-				// is; its Report puts that address on file.
 				reach.note(sender, from)
 				query(sender, from, now)
 			}
-			// What is left to send, if anything, goes back to the source: the
-			// Ack of an accepted Report, or the cookie probe for an unproven
-			// boot. The controller holds no state for the latter.
 			if herr != nil {
 				continue
 			}
 			if ack != nil {
-				_ = udp.SendTo(from, ack)
+				_ = raw.SendTo(from, ack)
 			}
 		}
 	})
@@ -1232,9 +1192,7 @@ func runAgent(args []string) error {
 	ctrlHex := fs.String("controller-id", "", "controller node id, 32 hex chars (16 bytes)")
 	keyFile := fs.String("key-file", "", "file holding this agent's 32-byte key (hex or raw); or set WMESH_KEY")
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
-	port := fs.Int("port", defaultPort, "UDP port")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
-	ctrlAddrStr := fs.String("controller-addr", "", "optional controller IPv4 address to unicast announces to, for routed/tunnel backhauls where multicast discovery cannot reach")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -1302,14 +1260,14 @@ func runAgent(args []string) error {
 		return err
 	}
 
-	udp, err := transport.ListenUDP(uint16(*port))
+	raw, err := transport.ListenRaw(transport.EtherType)
 	if err != nil {
 		return err
 	}
-	defer udp.Close()
+	defer raw.Close()
 	ifindexes := usableIfindexes()
 	for _, idx := range ifindexes {
-		if err := udp.JoinMulticast(meshGroup, idx); err != nil {
+		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
 			fmt.Fprintln(os.Stderr, "agent:", err)
 		}
 	}
@@ -1319,22 +1277,13 @@ func runAgent(args []string) error {
 	}
 	defer syscall.Close(pktFd)
 
-	fmt.Printf("wmeshd agent started port=%d observer-joins=%d boot=%x\n", *port, joined, ag.Boot())
+	fmt.Printf("wmeshd agent started ether=0x%04x observer-joins=%d boot=%x\n", transport.EtherType, joined, ag.Boot())
 
 	var frame [maxFrame]byte
-	var udpBuf [wmproto.MaxDatagram]byte
+	var rawBuf [wmproto.MaxDatagram]byte
 	var outBuf [wmproto.MaxDatagram]byte
 	var annBuf [wmproto.MaxDatagram]byte
-	var ctrlAddr, seedAddr transport.Addr
-	if *ctrlAddrStr != "" {
-		seed, perr := parseV4Addr(*ctrlAddrStr, uint16(*port))
-		if perr != nil {
-			return perr
-		}
-		// Unicast announces here from the start, and keep doing so: the
-		// learned address below follows datagram sources, which can be wrong.
-		ctrlAddr, seedAddr = seed, seed
-	}
+	var ctrlAddr transport.Addr
 
 	var lastAnnounce time.Time
 	var announce func(now time.Time)
@@ -1353,25 +1302,23 @@ func runAgent(args []string) error {
 			}
 		}
 	})
-	loop.Add(udp.Fd(), func() {
+	loop.Add(raw.Fd(), func() {
 		for {
-			n, from, trunc, e := udp.Recv(udpBuf[:])
+			n, from, trunc, e := raw.Recv(rawBuf[:])
 			if e != 0 {
 				return
 			}
 			if trunc {
 				continue
 			}
-			out, herr := ag.HandleInbound(udpBuf[:n], outBuf[:], time.Now())
+			out, herr := ag.HandleInbound(rawBuf[:n], outBuf[:], time.Now())
 			if herr != nil {
 				continue
 			}
-			ctrlAddr = from // learn the controller address from its query/ack source
+			ctrlAddr = from
 			if out != nil {
-				_ = udp.SendTo(from, out)
+				_ = raw.SendTo(from, out)
 			}
-			// A controller that has not acknowledged this boot yet wants its
-			// challenge echoed in an Announce: send one now, not at the tick.
 			if now := time.Now(); ag.AnnounceDue(now) {
 				lastAnnounce = now
 				announce(now)
@@ -1381,7 +1328,7 @@ func runAgent(args []string) error {
 	if bhMgr.wanted() {
 		fmt.Printf("agent: backhaul formation enabled (radio phy%d if=%s ssid=%q)\n",
 			bhMgr.cfg.Phy, bhMgr.cfg.IfName, bhMgr.cfg.SSID)
-		bhMgr.reconcile(time.Now()) // best-effort first attempt at startup
+		bhMgr.reconcile(time.Now())
 	}
 	lastProbe := time.Now()
 	lastGen := bhMgr.generation()
@@ -1390,16 +1337,11 @@ func runAgent(args []string) error {
 		if aerr != nil {
 			return
 		}
-		// Multicast the announce for discovery, and also unicast to a known
-		// controller so re-contact after silence does not wait for a query.
 		for _, idx := range ifindexes {
-			_ = udp.SendTo(transport.Addr{IP: meshGroup, Zone: idx, Port: uint16(*port)}, annBuf[:n])
+			_ = raw.SendTo(transport.Addr{MAC: meshGroup, Ifindex: int32(idx)}, annBuf[:n])
 		}
 		if !ctrlAddr.IsZero() {
-			_ = udp.SendTo(ctrlAddr, annBuf[:n])
-		}
-		if !seedAddr.IsZero() && seedAddr != ctrlAddr {
-			_ = udp.SendTo(seedAddr, annBuf[:n])
+			_ = raw.SendTo(ctrlAddr, annBuf[:n])
 		}
 	}
 	started := time.Now()
@@ -1410,7 +1352,12 @@ func runAgent(args []string) error {
 		bhMgr.reconcile(now)
 		// Re-probe on the slow cadence, and at once when the backhaul link
 		// changed: the radio's channel and width follow the link.
-		if gen := bhMgr.generation(); prober != nil && (now.Sub(lastProbe) >= radioRefreshInterval || gen != lastGen) {
+		gen := bhMgr.generation()
+		genChanged := gen != lastGen
+		if genChanged {
+			ag.MarkUrgent(wmproto.Urgent)
+		}
+		if prober != nil && (now.Sub(lastProbe) >= radioRefreshInterval || genChanged) {
 			lastProbe, lastGen = now, gen
 			if caps, e := prober.Probe(); e == nil {
 				applyBackhaul(&caps)

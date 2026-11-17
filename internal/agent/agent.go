@@ -98,7 +98,8 @@ type Agent struct {
 	reportAt    time.Time
 	reannounced bool // an Announce has gone out since the unacknowledged Report
 
-	urgent bool // announce now: a controller that has not verified this boot is waiting for its cookie
+	urgent    bool   // announce now: a controller that has not verified this boot is waiting for its cookie
+	urgentAnn uint16 // flags OR'd into the next Announce header (e.g. wmproto.Urgent on link-state change)
 
 	// Until the controller sends this boot a normal Query it has not
 	// verified us, and each lost Announce, probe or echo would otherwise cost
@@ -213,6 +214,12 @@ func (a *Agent) AnnounceDue(now time.Time) bool {
 	return !a.verified && a.fast < FastAnnounces && now.Sub(a.lastAnnAt) >= FastAnnounce
 }
 
+// MarkUrgent sets flags on the next Announce and makes it due immediately.
+func (a *Agent) MarkUrgent(flags uint16) {
+	a.urgentAnn |= flags
+	a.urgent = true
+}
+
 // Announce builds an unsolicited announce datagram into dst so the controller
 // can learn the agent's address, liveness, and this boot's ephemeral public
 // key. It returns the datagram length.
@@ -231,7 +238,9 @@ func (a *Agent) Announce(dst []byte, now time.Time) (int, error) {
 		Exchange: a.lastChal,
 		Sequence: a.seq,
 		KeyID:    a.keyID,
+		Flags:    a.urgentAnn,
 	}
+	a.urgentAnn = 0
 	return a.codec.Encode(dst, h, a.pub[:])
 }
 
