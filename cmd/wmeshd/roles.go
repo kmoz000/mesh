@@ -478,6 +478,55 @@ func usableIfindexes() []uint32 {
 	return out
 }
 
+// busyPollUS reads the WMESH_BUSY_POLL_US environment variable and returns the
+// SO_BUSY_POLL budget in microseconds, or 0 (disabled) if unset. Busy-polling
+// tells the kernel to poll the NIC driver for the given duration before sleeping
+// in ppoll, trading CPU time for lower wakeup latency. It is effective only on
+// NAPI-capable drivers with CONFIG_NET_RX_BUSY_POLL; often a no-op on wifi. It
+// is opt-in because embedded routers have limited CPU headroom.
+func busyPollUS() int {
+	v := os.Getenv("WMESH_BUSY_POLL_US")
+	if v == "" {
+		return 0
+	}
+	us, err := strconv.Atoi(v)
+	if err != nil || us <= 0 {
+		return 0
+	}
+	return us
+}
+
+// usableIfaces returns the name and ifindex of Ethernet-type, non-loopback
+// interfaces. It extends usableIfindexes with names for callers that need them
+// (e.g. ethtool ioctl requires the name).
+func usableIfaces() []transport.IfaceInfo {
+	var out []transport.IfaceInfo
+	entries, err := os.ReadDir("/sys/class/net")
+	if err != nil {
+		return out
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if name == "lo" {
+			continue
+		}
+		kind, err := os.ReadFile("/sys/class/net/" + name + "/type")
+		if err != nil || stringTrimSpace(kind) != "1" {
+			continue
+		}
+		idxRaw, err := os.ReadFile("/sys/class/net/" + name + "/ifindex")
+		if err != nil {
+			continue
+		}
+		idx, err := strconv.Atoi(stringTrimSpace(idxRaw))
+		if err != nil || idx <= 0 {
+			continue
+		}
+		out = append(out, transport.IfaceInfo{Name: name, Ifindex: idx})
+	}
+	return out
+}
+
 func openPacketObserver() (int, int, error) {
 	protocol := htons(ieee1905.EtherType)
 	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW, int(protocol))
@@ -936,11 +985,15 @@ func runController(args []string) error {
 		return err
 	}
 
-	raw, err := transport.ListenRaw(transport.EtherType)
+	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
+	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {
 		return err
 	}
 	defer raw.Close()
+	for _, w := range rawWarnings {
+		fmt.Fprintln(os.Stderr, "controller transport:", w)
+	}
 	ifindexes := usableIfindexes()
 	for _, idx := range ifindexes {
 		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
@@ -952,8 +1005,10 @@ func runController(args []string) error {
 		return err
 	}
 	defer syscall.Close(pktFd)
-
-	fmt.Printf("wmeshd controller started ether=0x%04x multicast-joins=%d observer-joins=%d agents=%d\n", transport.EtherType, len(ifindexes), joined, agentCount(ctrl))
+	feat := raw.Features()
+	fmt.Printf("wmeshd controller started ether=0x%04x multicast-joins=%d observer-joins=%d agents=%d rx_timestamp=%v wmm_vo=%v busy_poll=%dµs\n",
+		transport.EtherType, len(ifindexes), joined, agentCount(ctrl),
+		feat.RxTimestamp, feat.Priority, feat.BusyPollUS)
 
 	var book addrBook
 	var frame [maxFrame]byte
@@ -978,13 +1033,22 @@ func runController(args []string) error {
 		return reach.lookup(id)
 	}
 	// The newest Query sent to each agent, kept so that it can be repeated
-	// byte for byte to another source of the same Announce.
+	// byte for byte to another source of the same Announce. sentAt records the
+	// userspace TX timestamp for the most recent send; matched against the
+	// kernel RX timestamp of the returned Report to compute RTT.
 	type sentQuery struct {
-		buf [wmproto.MaxDatagram]byte
-		n   int
-		to  transport.Addr
+		buf    [wmproto.MaxDatagram]byte
+		n      int
+		to     transport.Addr
+		sentAt time.Time // time.Now() immediately before sendto
 	}
 	lastQ := map[wmproto.NodeID]*sentQuery{}
+	// rttUS tracks the most recent control-plane RTT per agent (microseconds).
+	// RTT = rx_time(Report) - tx_time(Query), where rx_time is the kernel
+	// SO_TIMESTAMPNS timestamp (or time.Now() fallback) and tx_time is a
+	// time.Now() taken immediately before sendto. Both timestamps are
+	// CLOCK_REALTIME; at the sub-second control cadence, NTP drift is negligible.
+	rttUS := map[wmproto.NodeID]int64{}
 	query := func(id wmproto.NodeID, to transport.Addr, now time.Time) {
 		q := lastQ[id]
 		if q == nil {
@@ -997,6 +1061,7 @@ func runController(args []string) error {
 			return
 		}
 		q.n, q.to = n, to
+		q.sentAt = time.Now() // userspace TX timestamp, taken as close to sendto as possible
 		_ = raw.SendTo(to, q.buf[:n])
 	}
 
@@ -1017,7 +1082,7 @@ func runController(args []string) error {
 	})
 	loop.Add(raw.Fd(), func() {
 		for {
-			n, from, trunc, e := raw.Recv(rawBuf[:])
+			n, from, rxTime, trunc, e := raw.Recv(rawBuf[:])
 			if e != 0 {
 				return
 			}
@@ -1030,6 +1095,17 @@ func runController(args []string) error {
 			case wmproto.VerdictFresh, wmproto.VerdictNudge:
 				if ack != nil {
 					book.note(sender, from)
+					// RTT: a Report (verdict Fresh with an ack) answers the
+					// Query whose Exchange it echoes. Match by Exchange bytes
+					// [40:56] in the inbound datagram vs the sent Query.
+					if q := lastQ[sender]; q != nil && q.n >= 56 && n >= 56 && !q.sentAt.IsZero() {
+						if string(rawBuf[40:56]) == string(q.buf[40:56]) {
+							rtt := rxTime.Sub(q.sentAt)
+							if rtt > 0 {
+								rttUS[sender] = rtt.Microseconds()
+							}
+						}
+					}
 					break
 				}
 				addr, known := target(sender)
@@ -1100,7 +1176,7 @@ func runController(args []string) error {
 			}
 			if *statusPath != "" {
 				n := ctrl.Nodes(nodeBuf)
-				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), now, started))
+				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started))
 			}
 		}
 	}
@@ -1314,11 +1390,15 @@ func runAgent(args []string) error {
 		return err
 	}
 
-	raw, err := transport.ListenRaw(transport.EtherType)
+	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
+	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {
 		return err
 	}
 	defer raw.Close()
+	for _, w := range rawWarnings {
+		fmt.Fprintln(os.Stderr, "agent transport:", w)
+	}
 	ifindexes := usableIfindexes()
 	for _, idx := range ifindexes {
 		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
@@ -1330,14 +1410,27 @@ func runAgent(args []string) error {
 		return err
 	}
 	defer syscall.Close(pktFd)
-
-	fmt.Printf("wmeshd agent started ether=0x%04x observer-joins=%d boot=%x\n", transport.EtherType, joined, ag.Boot())
+	feat := raw.Features()
+	fmt.Printf("wmeshd agent started ether=0x%04x observer-joins=%d boot=%x rx_timestamp=%v wmm_vo=%v busy_poll=%dµs\n",
+		transport.EtherType, joined, ag.Boot(), feat.RxTimestamp, feat.Priority, feat.BusyPollUS)
 
 	var frame [maxFrame]byte
 	var rawBuf [wmproto.MaxDatagram]byte
 	var outBuf [wmproto.MaxDatagram]byte
 	var annBuf [wmproto.MaxDatagram]byte
 	var ctrlAddr transport.Addr
+
+	// Agent-side RTT: when the agent sends a Report, it records the TX
+	// timestamp; when the matching Ack arrives (same Exchange), the RTT is
+	// rx_time(Ack) - tx_time(Report). The last measurement is surfaced in the
+	// status JSON as rtt_us and the timestamp source as rx_ts_source.
+	var agentRTTUS int64     // most recent RTT in microseconds, 0 = no measurement
+	var reportSentAt time.Time // time.Now() just before sending the Report
+	var reportExchange [16]byte
+	rxTsSrc := "user" // "kernel_sw" when SO_TIMESTAMPNS is active
+	if feat.RxTimestamp {
+		rxTsSrc = "kernel_sw"
+	}
 
 	var lastAnnounce time.Time
 	var announce func(now time.Time)
@@ -1358,7 +1451,7 @@ func runAgent(args []string) error {
 	})
 	loop.Add(raw.Fd(), func() {
 		for {
-			n, from, trunc, e := raw.Recv(rawBuf[:])
+			n, from, rxTime, trunc, e := raw.Recv(rawBuf[:])
 			if e != 0 {
 				return
 			}
@@ -1371,7 +1464,21 @@ func runAgent(args []string) error {
 			}
 			ctrlAddr = from
 			if out != nil {
+				// out[5] == Report (3): record TX time and Exchange for RTT matching.
+				if len(out) >= 56 && out[5] == byte(wmproto.Report) {
+					reportSentAt = time.Now()
+					copy(reportExchange[:], out[40:56])
+				}
 				_ = raw.SendTo(from, out)
+			}
+			// Inbound Ack (type 4): match Exchange to compute RTT.
+			if n >= 56 && rawBuf[5] == byte(wmproto.Ack) && herr == nil && !reportSentAt.IsZero() {
+				if string(rawBuf[40:56]) == string(reportExchange[:]) {
+					rtt := rxTime.Sub(reportSentAt)
+					if rtt > 0 {
+						agentRTTUS = rtt.Microseconds()
+					}
+				}
 			}
 			if now := time.Now(); ag.AnnounceDue(now) {
 				lastAnnounce = now
@@ -1460,6 +1567,22 @@ func runAgent(args []string) error {
 			}
 			st.Surveys = surveys
 			st.TransportIfaces = len(ifindexes)
+			st.RTTUS = agentRTTUS
+			st.RxTsSource = rxTsSrc
+			st.TxTsSource = "user"
+			st.TransportFeat = feat
+			// Coalesce detection: read per-interface NIC interrupt coalescing.
+			ifaces := usableIfaces()
+			var coals []ifaceCoalesce
+			for _, ifc := range ifaces {
+				c, cerr := raw.GetCoalesce(ifc.Name)
+				if cerr != nil {
+					fmt.Fprintf(os.Stderr, "agent: coalesce %s: %v\n", ifc.Name, cerr)
+					continue
+				}
+				coals = append(coals, ifaceCoalesce{Name: ifc.Name, Coalesce: c})
+			}
+			st.Coalesce = coals
 			if gpsSrc != nil {
 				st.Position, st.HasPosition = gpsSrc.Position(now)
 			}

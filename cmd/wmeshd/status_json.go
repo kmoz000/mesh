@@ -10,6 +10,7 @@ import (
 	"wantasticmesh/internal/coord"
 	"wantasticmesh/internal/gnss"
 	"wantasticmesh/internal/radio"
+	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -194,16 +195,56 @@ func writeSurveys(w *jsonWriter, surveys []surveyInfo) {
 	w.close(']')
 }
 
-// writeTransport emits the transport descriptor. The ethertype and type are
-// constants matching transport.EtherType (0x88B5) and the layer-2 AF_PACKET
-// transport; they are inlined to avoid importing the transport package, which
-// would pull in linux-only dependencies on other platforms.
-func writeTransport(w *jsonWriter, ifaces int) {
+// writeTransport emits the agent's transport descriptor with latency
+// diagnostics: RTT, timestamp sources, socket features, and NIC coalesce.
+func writeTransport(w *jsonWriter, s agentStatus) {
 	w.open("transport", '{')
 	w.str("type", "l2")
 	w.str("ethertype", "0x88b5")
-	w.num("interfaces", int64(ifaces))
+	w.num("interfaces", int64(s.TransportIfaces))
+	w.flag("rx_timestamp", s.TransportFeat.RxTimestamp)
+	w.flag("wmm_vo", s.TransportFeat.Priority)
+	w.num("busy_poll_us", int64(s.TransportFeat.BusyPollUS))
+	if s.RTTUS > 0 {
+		w.num("rtt_us", s.RTTUS)
+	}
+	w.str("rx_ts_source", s.RxTsSource)
+	w.str("tx_ts_source", s.TxTsSource)
+	writeCoalesce(w, s.Coalesce)
 	w.close('}')
+}
+
+// writeTransportFeat emits a transport block for the controller (no RTT
+// per se — that is per-node — but the socket features are diagnostic).
+func writeTransportFeat(w *jsonWriter, feat transport.Features) {
+	w.open("transport", '{')
+	w.str("type", "l2")
+	w.str("ethertype", "0x88b5")
+	w.flag("rx_timestamp", feat.RxTimestamp)
+	w.flag("wmm_vo", feat.Priority)
+	w.num("busy_poll_us", int64(feat.BusyPollUS))
+	w.close('}')
+}
+
+// writeCoalesce emits the per-interface NIC interrupt coalescing parameters.
+// High coalesce values add receive latency that the daemon cannot remove.
+func writeCoalesce(w *jsonWriter, coals []ifaceCoalesce) {
+	w.open("coalesce", '[')
+	for _, ic := range coals {
+		w.open("", '{')
+		w.str("interface", ic.Name)
+		w.flag("supported", ic.Coalesce.Supported)
+		if ic.Coalesce.Supported {
+			w.num("rx_usecs", int64(ic.Coalesce.RxUsecs))
+			w.num("rx_max_frames", int64(ic.Coalesce.RxMaxFrames))
+			w.flag("rx_adaptive", ic.Coalesce.RxUseAdaptive)
+			w.num("tx_usecs", int64(ic.Coalesce.TxUsecs))
+			w.num("tx_max_frames", int64(ic.Coalesce.TxMaxFrames))
+			w.flag("tx_adaptive", ic.Coalesce.TxUseAdaptive)
+		}
+		w.close('}')
+	}
+	w.close(']')
 }
 
 func writePosition(w *jsonWriter, has bool, p wmproto.PositionRecord) {
@@ -264,9 +305,15 @@ func planFor(nodes []controller.Node) coord.Plan {
 }
 
 // meshConnected reports whether every non-stale node can reach every other
-// non-stale node through links: a BFS over the bipartite node-MAC graph.
-// NodeID embeds the node's MAC in its first six bytes (see deriveNodeID), so a
-// link's peer MAC can be matched to a node by comparing those bytes.
+// non-stale node through links. It builds an undirected adjacency graph so
+// the result is order-independent: if node A reports a link whose peer MAC
+// matches node B, an edge is added in both directions.
+//
+// Matching assumes that deriveNodeID places the node's MAC in NodeID[:6]; an
+// operator-supplied -id that does not follow this convention will not match.
+// On hardware where nl80211 reports radio MACs that differ from the Ethernet
+// MAC used by deriveNodeID, links will not resolve to nodes and the check
+// will under-report connectivity.
 func meshConnected(nodes []controller.Node) bool {
 	// Collect non-stale node indices.
 	active := make([]int, 0, len(nodes))
@@ -286,6 +333,19 @@ func meshConnected(nodes []controller.Node) bool {
 		copy(m[:], nodes[idx].ID[:6])
 		macToIdx[m] = idx
 	}
+	// Build undirected adjacency: if node i has a link to node j's MAC,
+	// add edges i->j and j->i so BFS works regardless of report direction.
+	adj := make(map[int][]int, len(active))
+	for _, idx := range active {
+		nd := &nodes[idx]
+		for j := 0; j < nd.NumLinks; j++ {
+			peer := nd.Links[j].Peer
+			if pidx, ok := macToIdx[peer]; ok && pidx != idx {
+				adj[idx] = append(adj[idx], pidx)
+				adj[pidx] = append(adj[pidx], idx)
+			}
+		}
+	}
 	// BFS from the first active node.
 	visited := make([]bool, len(nodes))
 	visited[active[0]] = true
@@ -293,12 +353,10 @@ func meshConnected(nodes []controller.Node) bool {
 	for len(queue) > 0 {
 		cur := queue[0]
 		queue = queue[1:]
-		nd := &nodes[cur]
-		for j := 0; j < nd.NumLinks; j++ {
-			peer := nd.Links[j].Peer
-			if idx, ok := macToIdx[peer]; ok && !visited[idx] {
-				visited[idx] = true
-				queue = append(queue, idx)
+		for _, nb := range adj[cur] {
+			if !visited[nb] {
+				visited[nb] = true
+				queue = append(queue, nb)
 			}
 		}
 	}
@@ -312,21 +370,21 @@ func meshConnected(nodes []controller.Node) bool {
 
 // bandStats aggregates per-band radio information across all nodes.
 type bandStats struct {
-	band        uint8
-	nodeCount   int
-	channels    []uint16 // distinct, sorted ascending, channel 0 excluded
-	utilSum     int
-	radioCount  int
-	nodeSeen    map[int]bool // node indices already counted
-	channelSet  map[uint16]bool
-	// channelNodes tracks per-channel node count for conflict detection.
-	channelNodes map[uint16]int
+	band       uint8
+	nodeCount  int
+	channels   []uint16 // distinct, sorted ascending, channel 0 excluded
+	utilSum    int
+	radioCount int
+	nodeSeen   map[int]bool // node indices already counted
+	channelSet map[uint16]bool
+	// channelNodes tracks distinct nodes per channel for conflict detection.
+	channelNodes map[uint16]map[int]bool
 }
 
 // controllerStatusJSON is the controller's whole view: every node it has
 // heard, its radios, links and position, pairwise GPS distances, topology,
-// environment and the plan.
-func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, now, started time.Time) []byte {
+// environment, transport diagnostics and the plan.
+func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, rttUS map[wmproto.NodeID]int64, feat transport.Features, now, started time.Time) []byte {
 	// --- pre-pass: compute summary stats ---
 	var activeNodes, staleNodes, totalLinks, backhaulLinks, mloRadios, gpsFixes int64
 	for i := range nodes {
@@ -364,7 +422,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 					band:         r.Band,
 					nodeSeen:     map[int]bool{},
 					channelSet:   map[uint16]bool{},
-					channelNodes: map[uint16]int{},
+					channelNodes: map[uint16]map[int]bool{},
 				}
 				bandMap[r.Band] = bs
 			}
@@ -376,7 +434,10 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 				bs.channelSet[r.Channel] = true
 			}
 			if r.Channel != 0 {
-				bs.channelNodes[r.Channel]++
+				if bs.channelNodes[r.Channel] == nil {
+					bs.channelNodes[r.Channel] = map[int]bool{}
+				}
+				bs.channelNodes[r.Channel][i] = true
 			}
 			bs.utilSum += int(r.Utilization)
 			bs.radioCount++
@@ -396,10 +457,12 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 		}
 		sort.Slice(bs.channels, func(i, j int) bool { return bs.channels[i] < bs.channels[j] })
 	}
-	// Count channel conflicts: pairs of nodes sharing the same channel on the same band.
+	// Count channel conflicts: pairs of distinct nodes sharing the same channel
+	// on the same band. A node with two radios on the same channel counts once.
 	var channelConflicts int64
 	for _, bs := range bandMap {
-		for _, n := range bs.channelNodes {
+		for _, nodeSet := range bs.channelNodes {
+			n := len(nodeSet)
 			if n > 1 {
 				channelConflicts += int64(n * (n - 1) / 2)
 			}
@@ -434,6 +497,9 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 		writeRadios(w, nd.Radios[:nd.NumRadios])
 		writeLinks(w, nd.Links[:nd.NumLinks])
 		writePosition(w, nd.HasPosition, nd.Position)
+		if rtt, ok := rttUS[nd.ID]; ok && rtt > 0 {
+			w.num("rtt_us", rtt)
+		}
 		w.close('}')
 	}
 	w.close(']')
@@ -530,6 +596,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	}
 	w.close(']')
 	w.close('}')
+	writeTransportFeat(w, feat)
 	w.close('}')
 	return append(w.b, '\n')
 }
@@ -559,6 +626,12 @@ type surveyInfo struct {
 	BusyMs   uint64
 }
 
+// ifaceCoalesce pairs an interface name with its ethtool coalesce result.
+type ifaceCoalesce struct {
+	Name     string
+	Coalesce transport.EthtoolCoalesce
+}
+
 // agentStatus is what a leaf knows about itself.
 type agentStatus struct {
 	Self            wmproto.NodeID
@@ -577,6 +650,11 @@ type agentStatus struct {
 	BackhaulSSID    string
 	BackhaulIface   string
 	TransportIfaces int
+	TransportFeat   transport.Features
+	RTTUS           int64  // most recent control-plane RTT in microseconds
+	RxTsSource      string // "kernel_sw" or "user"
+	TxTsSource      string // "user" (kernel TX timestamps not used)
+	Coalesce        []ifaceCoalesce
 }
 
 func agentStatusJSON(s agentStatus, now, started time.Time) []byte {
@@ -600,7 +678,7 @@ func agentStatusJSON(s agentStatus, now, started time.Time) []byte {
 	writeLinks(w, s.Links)
 	writeLinkTelemetry(w, s.LinkTelemetry)
 	writeSurveys(w, s.Surveys)
-	writeTransport(w, s.TransportIfaces)
+	writeTransport(w, s)
 	writePosition(w, s.HasPosition, s.Position)
 	w.close('}')
 	return append(w.b, '\n')

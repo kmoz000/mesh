@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -22,7 +23,8 @@ func TestControllerStatusJSON(t *testing.T) {
 	leaf.HasPosition = true
 	leaf.Position = wmproto.PositionRecord{Lat: 260365000, Lon: -983442500, Flags: wmproto.PositionValid}
 
-	raw := controllerStatusJSON(wmproto.NodeID{0xaa}, wmproto.NetworkID{0x11}, []controller.Node{root, leaf}, 1, now, now.Add(-time.Hour))
+	rttUS := map[wmproto.NodeID]int64{}
+	raw := controllerStatusJSON(wmproto.NodeID{0xaa}, wmproto.NetworkID{0x11}, []controller.Node{root, leaf}, 1, rttUS, transport.Features{}, now, now.Add(-time.Hour))
 	var doc struct {
 		Schema        int    `json:"schema"`
 		Role          string `json:"role"`

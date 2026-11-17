@@ -50,3 +50,13 @@ func (a Addr) IsZero() bool {
 func (a Addr) IsMulticast() bool {
 	return a.MAC[0]&0x01 != 0
 }
+
+// Features records which best-effort socket options were successfully applied.
+// All features degrade gracefully: a missing capability logs a warning and the
+// daemon continues.
+type Features struct {
+	RxTimestamp bool // SO_TIMESTAMPNS accepted; Recv returns kernel timestamps
+	Priority    bool // SO_PRIORITY set for WMM AC_VO
+	BusyPollUS  int  // SO_BUSY_POLL microseconds (0 = not set)
+	BoundIface  int  // non-zero when bound to a single interface
+}
