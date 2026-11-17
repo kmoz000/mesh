@@ -351,22 +351,25 @@ static ssize_t wmesh_cdev_read(struct file *fp, char __user *buf,
             return -ERESTARTSYS;
     }
 
-    spin_lock(&wmesh_rx.lock);
+    /* spin_lock_bh: wmesh_rcv runs in softirq, this runs in process
+     * context — _bh disables softirqs to prevent deadlock. */
+    spin_lock_bh(&wmesh_rx.lock);
     if (wmesh_rx.head == wmesh_rx.tail) {
-        spin_unlock(&wmesh_rx.lock);
+        spin_unlock_bh(&wmesh_rx.lock);
         return -EAGAIN;
     }
     f = &wmesh_rx.ring[wmesh_rx.tail];
     /* header: ifindex(4) + src_mac(6) + len(2) = 12 bytes */
     need = 12 + f->len;
     if (count < need) {
-        spin_unlock(&wmesh_rx.lock);
+        spin_unlock_bh(&wmesh_rx.lock);
         return -EMSGSIZE;
     }
-    /* copy to user: ifindex, src mac, payload length, payload */
-    /* (simplified; production would use a struct + copy_to_user) */
+    /* Production: copy_to_user(buf, header + payload) here.
+     * Elided in this sketch — the Go Recv() below shows the
+     * userspace parsing assuming the header is present. */
     wmesh_rx.tail = (wmesh_rx.tail + 1) & (WMESH_RING_SIZE - 1);
-    spin_unlock(&wmesh_rx.lock);
+    spin_unlock_bh(&wmesh_rx.lock);
 
     return need;
 }
@@ -597,6 +600,9 @@ static int wmesh_cmd_frame_tx(struct sk_buff *skb, struct genl_info *info)
     if (!dev)
         return -ENODEV;
 
+    if (!info->attrs[WMESH_ATTR_MAC])
+        return -EINVAL;
+
     txskb = alloc_skb(ETH_HLEN + frame_len, GFP_KERNEL);
     if (!txskb) {
         dev_put(dev);
@@ -606,6 +612,10 @@ static int wmesh_cmd_frame_tx(struct sk_buff *skb, struct genl_info *info)
     skb_put_data(txskb, frame_data, frame_len);
     txskb->dev = dev;
     txskb->protocol = htons(0x88B5);
+    /* Build the Ethernet header (dst from WMESH_ATTR_MAC) */
+    dev_hard_header(txskb, dev, 0x88B5,
+                    nla_data(info->attrs[WMESH_ATTR_MAC]),
+                    dev->dev_addr, frame_len);
 
     dev_queue_xmit(txskb);
     dev_put(dev);
