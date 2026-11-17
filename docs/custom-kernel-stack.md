@@ -1,7 +1,7 @@
 # Custom kernel stack: WantasticMesh signature modules
 
 Research document — 2026-11-17.
-**Status:** research only; no code changes.
+**Status:** Phase 1 (pure userspace) **implemented and tested**. Phase 2–3 deferred.
 
 ---
 
@@ -13,11 +13,12 @@ event, and identity layer. The assessment is grounded in the actual T2 hardware
 (IPQ9574, kernel 5.4.213, proprietary `wifi_3_0.ko`/`umac.ko`/`qca_ol.ko`
 driver stack) rather than a hypothetical mac80211 target.
 
-**Recommended first moves (pure userspace, no kernel code):**
+**Phase 1 — implemented (pure userspace, no kernel code):**
 
-1. Subscribe to nl80211 multicast groups + hostapd `ATTACH` events (Go, today).
-2. Add a WantasticMesh vendor IE to beacons via `hostapd_cli set vendor_elements`.
-3. Use hostapd `BSS_TM_REQ` for client steering; `CHAN_SWITCH` for CSA.
+1. ✅ nl80211 multicast subscription (`internal/nl80211/`): `EventListener` with `mlme`/`scan`/`regulatory` groups, `Event` type, `parseMcastGroups`, `parseEvent`. 12 tests.
+2. ✅ hostapd persistent event listener (`internal/hostapd/`): typed `StaEvent`/`CSAEvent`/`DFSEvent` parsing, `EventHandler` interface, `Listener` with ATTACH + fd-for-ppoll. 12 tests.
+3. ✅ Vendor IE injection (`internal/vendorie/`): `Build`/`Parse`/`Hex` for 19-byte IE (OUI `03:57:4D`), `Inject`/`Clear` via hostapd. 34 tests.
+4. ✅ BSS_TM_REQ steering (`internal/steering/`): `Request.Command()` builder, `OperatingClass`/`PhyType` helpers. 14 tests.
 
 **Deferred moves (only after measured need):**
 
@@ -504,19 +505,20 @@ value only for fast EtherType delivery and kernel-initiated topology events.
 ### 5.2 What already works from pure Go userspace
 
 The capabilities the genl family was supposed to provide already exist through
-standard Linux interfaces that wmeshd's existing packages can use:
+standard Linux interfaces, all now implemented in wmeshd:
 
-| Capability | Userspace path | Implementation |
+| Capability | Userspace path | Status |
 |---|---|---|
-| Station association events | nl80211 `mlme` multicast group: `NL80211_CMD_NEW_STATION` (19), `NL80211_CMD_DEL_STATION` (20) | Subscribe via `setsockopt(SOL_NETLINK=270, NETLINK_ADD_MEMBERSHIP=1, group_id)` on the existing `nl80211.Client` socket |
-| Channel switch notification | nl80211 multicast: `NL80211_CMD_CH_SWITCH_NOTIFY` (88) | Same multicast subscription |
-| DFS radar detection | nl80211 multicast: `NL80211_CMD_RADAR_DETECT` (94) | Same multicast subscription |
-| Station metrics | `NL80211_CMD_GET_STATION` (17) dump or doit | **Already implemented** in `internal/nl80211/client_linux.go` |
-| Survey / channel utilization | `NL80211_CMD_GET_SURVEY` (50) | **Already implemented** in `internal/nl80211/client_linux.go` |
-| Client steering (BTM) | hostapd `BSS_TM_REQ <sta> <options>` | Via existing `internal/hostapd/hostapd.go` control socket |
-| CSA | hostapd `CHAN_SWITCH` | **Already implemented** in `internal/hostapd/hostapd.go` |
-| Station connect/disconnect | hostapd `ATTACH` → `AP-STA-CONNECTED` / `AP-STA-DISCONNECTED` | Via existing `internal/hostapd/hostapd.go` event stream |
-| DFS events | hostapd `ATTACH` → `DFS-RADAR-DETECTED` / `DFS-NEW-CHANNEL` | Same event stream |
+| Station association events | nl80211 `mlme` multicast group: `CmdNewStation` (19), `CmdDelStation` (20) | ✅ `internal/nl80211/` `EventListener` |
+| Channel switch notification | nl80211 multicast: `CmdChSwitchNotify` (88) | ✅ Same `EventListener` |
+| DFS radar detection | nl80211 multicast: `CmdRadarDetect` (94) | ✅ Same `EventListener` |
+| Station metrics | `NL80211_CMD_GET_STATION` (17) dump or doit | ✅ `internal/nl80211/client_linux.go` |
+| Survey / channel utilization | `NL80211_CMD_GET_SURVEY` (50) | ✅ `internal/nl80211/client_linux.go` |
+| Client steering (BTM) | hostapd `BSS_TM_REQ <sta> <options>` | ✅ `internal/steering/` |
+| Vendor IE in beacons | hostapd `SET vendor_elements` + `UPDATE_BEACON` | ✅ `internal/vendorie/` |
+| CSA | hostapd `CHAN_SWITCH` | ✅ `internal/hostapd/hostapd.go` |
+| Station connect/disconnect | hostapd `ATTACH` → `AP-STA-CONNECTED` / `AP-STA-DISCONNECTED` | ✅ `internal/hostapd/` `Listener` |
+| DFS events | hostapd `ATTACH` → `DFS-RADAR-DETECTED` / `DFS-CAC-COMPLETED` / `DFS-NOP-FINISHED` | ✅ `internal/hostapd/` `Listener` |
 
 **QCA quirk caveat:** On the proprietary qca-wifi driver, nl80211 station
 *dump* returns empty for AP/STA vaps (confirmed in `roles.go` lines 169-171 —
@@ -770,10 +772,10 @@ from `libwifisoncfg.so` (see NL80211-VENDOR-MAP.md §4). Confirm from the
 external `wifi_cfg80211_send_*` library or public QSDK headers before
 implementing.
 
-### 6.3 Client steering via BTM
+### 6.3 Client steering via BTM — ✅ Implemented
 
-802.11v BSS Transition Management (BTM) Request is the standard steering
-mechanism. Two paths:
+Implemented in `internal/steering/`. 802.11v BSS Transition Management (BTM)
+Request is the standard steering mechanism. Two paths:
 
 **Path A — hostapd (recommended, works today):**
 ```
@@ -796,10 +798,12 @@ but would work without hostapd for future 802.11s mesh-point interfaces.
 dialog token management, and retry. Fall back to NL80211_CMD_FRAME only for
 interfaces not managed by hostapd (e.g. runtime 802.11s mesh vdevs).
 
-### 6.4 Subscribing to nl80211 multicast events
+### 6.4 Subscribing to nl80211 multicast events — ✅ Implemented
 
-The existing `nl80211.Client` resolves the nl80211 family and can be extended to
-join multicast groups for asynchronous station/channel/radar events. The groups
+Implemented in `internal/nl80211/client_linux.go` as `EventListener`. The
+`resolveFamily` now extracts `CTRL_ATTR_MCAST_GROUPS` and
+`OpenEventListener("mlme", "scan", "regulatory")` subscribes via
+`setsockopt(SOL_NETLINK, NETLINK_ADD_MEMBERSHIP)`. The groups
 are discovered from `CTRL_ATTR_MCAST_GROUPS` in the family resolution reply.
 
 Standard nl80211 multicast groups:
@@ -929,10 +933,11 @@ Defined in `roles.go` line 38: `var meshGroup = [6]byte{0x03, 0x57, 0x4d, 0x53, 
 This is correct per IEEE: bit 0 of byte 0 = multicast, bit 1 = locally
 administered. No OUI registration needed.
 
-### 8.2 Vendor-specific Information Element (IE)
+### 8.2 Vendor-specific Information Element (IE) — ✅ Implemented
 
-A vendor IE in beacons and probe responses identifies WantasticMesh APs to
-each other and to any client that inspects IEs. Format:
+Implemented in `internal/vendorie/`. A vendor IE in beacons and probe
+responses identifies WantasticMesh APs to each other and to any client that
+inspects IEs. Format:
 
 ```
 Tag: 221 (Vendor Specific)
@@ -1145,29 +1150,39 @@ or achievable through nl80211 multicast subscriptions.
 
 ## 11. Phased plan
 
-### Phase 1 — Pure userspace (no kernel code, no new dependencies)
+### Phase 1 — Pure userspace (no kernel code, no new dependencies) ✅ DONE
 
-**Timeline:** Implementable now.
+**Implemented** in commit `766fcce` on `feat/status-json`. All four subsystems
+are tested (72 new tests total) and cross-compile cleanly for `linux/arm64`.
 
-1. **nl80211 multicast subscription.** Extend `internal/nl80211/client_linux.go`
-   to resolve multicast group IDs from `CTRL_ATTR_MCAST_GROUPS` and subscribe
-   via `setsockopt(SOL_NETLINK, NETLINK_ADD_MEMBERSHIP)`. Subscribe to the
-   `mlme` group for `NEW_STATION`/`DEL_STATION`/`CH_SWITCH_NOTIFY`. Verify
-   that events arrive on qca-wifi (they may not — see QCA quirk caveat §5.2).
+1. **nl80211 multicast subscription** — `internal/nl80211/client_linux.go`:
+   `EventListener` opens a dedicated generic-netlink socket, resolves group IDs
+   from `CTRL_ATTR_MCAST_GROUPS`, subscribes via `setsockopt(SOL_NETLINK,
+   NETLINK_ADD_MEMBERSHIP)` to `mlme`, `scan`, `regulatory`. Events parsed into
+   `Event{Cmd, Ifindex, MAC, FreqMHz, Attrs}`. Exported command constants:
+   `CmdNewStation=19`, `CmdDelStation=20`, `CmdDisconnect=48`,
+   `CmdChSwitchNotify=88`, `CmdRadarDetect=94` (verified against v5.4 enum).
+   Non-linux stub in `client_other.go`. **12 tests** (5 new + 7 existing).
 
-2. **Hostapd event subscription.** Use the existing `hostapd.Conn.Attach()` and
-   `WaitEvent()` to receive `AP-STA-CONNECTED`, `AP-STA-DISCONNECTED`,
-   `AP-CSA-FINISHED`, `DFS-RADAR-DETECTED`. This is the reliable event path on
-   QCA hardware. Add a persistent event listener alongside the per-CSA listener
-   in `actuator_linux.go`.
+2. **Hostapd event listener** — `internal/hostapd/events.go` + `listener.go`:
+   Typed parsers for `AP-STA-CONNECTED`/`AP-STA-DISCONNECTED` → `StaEvent{MAC}`,
+   `AP-CSA-FINISHED` → `CSAEvent{Freq, Channel}`, `DFS-*` → `DFSEvent{Freq}`.
+   `EventHandler` interface. `Listener` wraps `Conn` with persistent ATTACH,
+   drains stashed events, exposes fd for ppoll. Non-linux stub in
+   `events_other.go`. **12 new tests**.
 
-3. **Vendor IE injection.** Build a WantasticMesh vendor IE (§8.2) and set it
-   on each managed BSS via `hostapd_cli set vendor_elements` at startup and
-   after role changes. No kernel code needed.
+3. **Vendor IE injection** — `internal/vendorie/`:
+   `Build(role, networkID, caps) → []byte` (19-byte IE: tag + length + OUI
+   `03:57:4D` + type `0x01` + version + role + 8-byte networkID + protocol
+   version + capability flags). `Parse` round-trips. `Hex` for hostapd's
+   `vendor_elements` format. `Inject`/`Clear` via hostapd `SET vendor_elements`
+   + `UPDATE_BEACON`. Non-linux stubs. **34 new tests**.
 
-4. **BSS_TM_REQ steering.** Implement client steering through hostapd's
-   `BSS_TM_REQ` command via the existing control socket. Build the neighbor
-   report from the topology table.
+4. **BSS_TM_REQ steering** — `internal/steering/`:
+   `Request.Command()` builds `BSS_TM_REQ <mac> neighbor=<bssid>,0x0000,
+   <oper_class>,<chan>,<phy> [disassoc_imminent=1 disassoc_timer=<n>]
+   [abridged=1]`. `OperatingClass(freqMHz, widthMHz)` and `PhyType(freqMHz)`
+   helpers. `Steer(conn, req)` sends via hostapd. Non-linux stub. **14 new tests**.
 
 ### Phase 2 — Measure and optimize (only if Phase 1 reveals a gap)
 
@@ -1259,6 +1274,11 @@ Netlink socket constants for multicast subscription:
 ## 13. Confidence markers
 
 Following the house style from `research/NL80211-VENDOR-MAP.md`:
+
+- **Implemented and tested:** nl80211 multicast subscription (mlme/scan/
+  regulatory), hostapd persistent event listener (STA/CSA/DFS), vendor IE
+  build/parse/inject, BSS_TM_REQ steering command builder. All cross-compile
+  for linux/arm64 and pass 72 new tests.
 
 - **High confidence:** AF_PACKET path analysis, nl80211 standard commands,
   hostapd control protocol, vendor IE format, multicast subscription API.

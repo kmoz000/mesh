@@ -101,3 +101,42 @@ func TestEventListenerCloseIdempotent(t *testing.T) {
 		t.Fatalf("nil Close: %v", err)
 	}
 }
+
+// --- benchmarks (paper hot-path numbers) ---
+
+func BenchmarkParseEvent(b *testing.B) {
+	b.ReportAllocs()
+	mac := [6]byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff}
+	// Build attrs the same way encodedAttrs does, but without *testing.T.
+	var raw [512]byte
+	attrs := []attribute{
+		u32attr(nl80211AttrIfindex, 42),
+		{typ: nl80211AttrMAC, data: mac[:]},
+		u32attr(nl80211AttrWiphyFreq, 5180),
+	}
+	m, err := buildRequest(raw[:], 42, nlmFRequest, 7, 9, 1, 0, attrs...)
+	if err != nil {
+		b.Fatal(err)
+	}
+	encoded := append([]byte(nil), m[nlHeaderLen+genlHeaderLen:]...)
+	for b.Loop() {
+		parseEvent(CmdNewStation, encoded)
+	}
+}
+
+func BenchmarkParseMcastGroups(b *testing.B) {
+	b.ReportAllocs()
+	grp1 := nestedAttr(1,
+		stringAttr(ctrlAttrMcastGrpName, "mlme"),
+		u32attr(ctrlAttrMcastGrpID, 7))
+	grp2 := nestedAttr(2,
+		stringAttr(ctrlAttrMcastGrpName, "scan"),
+		u32attr(ctrlAttrMcastGrpID, 8))
+	grp3 := nestedAttr(3,
+		stringAttr(ctrlAttrMcastGrpName, "regulatory"),
+		u32attr(ctrlAttrMcastGrpID, 9))
+	outer := nestedAttr(ctrlAttrMcastGroups, grp1, grp2, grp3)
+	for b.Loop() {
+		parseMcastGroups(outer.data)
+	}
+}

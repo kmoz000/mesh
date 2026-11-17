@@ -253,3 +253,22 @@ func TestErrUnsupported(t *testing.T) {
 		t.Errorf("unexpected error message: %q", ErrUnsupported.Error())
 	}
 }
+
+// --- benchmarks (paper hot-path numbers) ---
+
+func BenchmarkCommand(b *testing.B) {
+	b.ReportAllocs()
+	r := Request{
+		StaMAC: [6]byte{0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff},
+		Targets: []Target{
+			{BSSID: [6]byte{0x00, 0x11, 0x22, 0x33, 0x44, 0x55}, OperClass: 81, Channel: 6, PhyType: 7},
+			{BSSID: [6]byte{0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb}, OperClass: 128, Channel: 36, PhyType: 9},
+		},
+		Preferred:     true,
+		DisassocTimer: 10,
+		Abridged:      true,
+	}
+	for b.Loop() {
+		r.Command()
+	}
+}

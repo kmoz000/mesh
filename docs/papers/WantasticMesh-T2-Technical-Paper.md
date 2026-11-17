@@ -107,7 +107,36 @@ Channel, width and power changes are transactions: capability check, validation 
 
 ## 4 Implementation
 
-WantasticMesh is about 14,400 lines of Go with no cgo and no module dependencies outside the standard library, plus about 5,600 lines of tests (209 tests and one fuzz target). It cross-compiles to a static Linux/AArch64 binary of roughly 3.0 MB stripped. Netlink, the `hostapd` and supplicant control protocols, and IEEE 1905 topology parsing are implemented directly, so the binary needs no vendor SDK, sysroot or shared library on the device. It runs two platform tools where the standard interfaces fall short: the vendor's power-save utility, and the platform's `iw` to create multi-link interfaces.
+WantasticMesh is about 16,500 lines of Go with no cgo and no module dependencies outside the standard library, plus about 6,800 lines of tests (283 tests, 12 benchmarks and one fuzz target). It cross-compiles to a static Linux/AArch64 binary of roughly 3.0 MB stripped. Netlink, the `hostapd` and supplicant control protocols, and IEEE 1905 topology parsing are implemented directly, so the binary needs no vendor SDK, sysroot or shared library on the device. It runs two platform tools where the standard interfaces fall short: the vendor's power-save utility, and the platform's `iw` to create multi-link interfaces.
+
+Since revision 0.5 the daemon has gained four subsystems that replace its dependence on vendor primitives with direct, dependency-free implementations:
+
+- **nl80211 event subscription.** An `EventListener` opens a dedicated generic-netlink socket, resolves the nl80211 family's multicast groups from the `CTRL_ATTR_MCAST_GROUPS` response, and subscribes via `NETLINK_ADD_MEMBERSHIP` to the `mlme`, `scan` and `regulatory` groups. Each received event is parsed into a typed `Event` carrying the nl80211 command, interface index, source MAC and frequency. The listener exposes its file descriptor for the daemon's ppoll loop.
+
+- **hostapd event listener.** A persistent `Listener` ATTACHes to a hostapd control socket and dispatches typed events (station connect/disconnect, CSA-finished with frequency and channel, DFS radar/CAC/NOP) through an `EventHandler` interface. It drains events stashed by concurrent control requests and exposes its file descriptor for ppoll.
+
+- **Vendor IE injection.** A `vendorie` package builds, parses and hex-encodes a 19-byte WantasticMesh Information Element (OUI `03:57:4D`, type `0x01`) carrying the node's role, network identity, protocol version and capability flags. `Inject` and `Clear` write the IE into beacons through `hostapd`'s `SET vendor_elements` command followed by `UPDATE_BEACON`.
+
+- **802.11v BSS Transition Management.** A `steering` package constructs `BSS_TM_REQ` commands for hostapd, with the target BSS's BSSID, operating class (derived from frequency and width) and channel, an optional disassociation timer, and abridged-bit support. The command is sent through the same hostapd control interface.
+
+The hot-path functions in these packages are benchmarked on each build (Apple M1, Go 1.23, `darwin/arm64`; production target is `linux/arm64` on IPQ9574):
+
+| Function | ns/op | B/op | allocs/op |
+|---|---:|---:|---:|
+| `vendorie.Build` | 8.9 | 24 | 1 |
+| `vendorie.Parse` | 2.7 | 0 | 0 |
+| `vendorie.Hex` | 27 | 48 | 1 |
+| `vendorie.Build`+`Hex` | 38 | 72 | 2 |
+| `hostapd.ParseStaEvent` | 29 | 0 | 0 |
+| `hostapd.ParseCSAEvent` | 80 | 64 | 1 |
+| `hostapd.ParseDFSEvent` | 148 | 112 | 1 |
+| `steering.Command` | 95 | 416 | 2 |
+| `nl80211.parseEvent` | 13 | 0 | 0 |
+| `nl80211.parseMcastGroups` | 133 | 189 | 6 |
+| `wmproto.Encode` (AES-256-GCM, 2 radios + 3 links) | 134 | 0 | 0 |
+| `wmproto.Decode` (AES-256-GCM, 2 radios + 3 links) | 143 | 0 | 0 |
+
+All event parsers (`ParseStaEvent`, `parseEvent`), `vendorie.Parse`, and the protocol codec (`Encode`/`Decode` with AES-256-GCM) are zero-allocation. The vendor IE build-and-hex cycle completes in under 40 ns with two allocations. `parseMcastGroups` (6 allocations) runs once at startup.
 
 State is bounded by construction. The controller holds at most 128 agents in fixed arrays; a report carries at most 8 radios and 32 links, and counts are checked before decoding. The codec's encode and decode paths do not allocate. Each daemon's protocol loop is single-threaded over its sockets and a timer; backhaul formation, which blocks for seconds, runs on one worker.
 
@@ -310,7 +339,7 @@ All packages pass `go test` on Linux. Protocol tests cover tampering with the ci
 
 **Denial of service and dishonest nodes.** There is no per-source rate limit on the control port. An attacker who replays recorded announces from unproven boots makes the controller answer each with a probe of about the same size, to an address of the attacker's choosing: a reflector without amplification. An attacker who only delays an agent's reports by more than about four seconds stops its telemetry from updating while the agent still counts as alive; the controller flags such a node as having stale telemetry but cannot prevent it. An attacker who can observe an agent's announces and deliver copies ahead of the originals, from its own address, can draw the controller's first Queries to itself; the controller repeats an unanswered Query to each further source of the same announce, which defeats this unless the attacker also suppresses the original. A flood large enough to fill the controller's socket buffer is outside what the protocol can answer. A node with a valid key can misreport its own telemetry, including links it claims to other nodes.
 
-**Directives are computed, not yet enforced.** Channel and heal directives are published by the controller; they are not yet sent to agents, and automatic application remains gated behind per-device validation of the radio transaction path.
+**Directives are computed, not yet enforced.** Channel and heal directives are published by the controller; they are not yet sent to agents. The steering command builder (802.11v BSS Transition Management) and vendor IE injector are implemented and tested, but automatic application remains gated behind per-device validation of the radio transaction path.
 
 ## 7 Conclusion
 

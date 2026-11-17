@@ -145,3 +145,29 @@ func TestParseDFSEventGarbage(t *testing.T) {
 		}
 	}
 }
+
+// --- benchmarks (paper hot-path numbers) ---
+
+func BenchmarkParseStaEvent(b *testing.B) {
+	b.ReportAllocs()
+	line := "<3>AP-STA-CONNECTED aa:bb:cc:dd:ee:ff keyid=foo"
+	for b.Loop() {
+		ParseStaEvent(line)
+	}
+}
+
+func BenchmarkParseCSAEvent(b *testing.B) {
+	b.ReportAllocs()
+	line := "<3>AP-CSA-FINISHED freq=5180 dfs=0 chan=36"
+	for b.Loop() {
+		ParseCSAEvent(line)
+	}
+}
+
+func BenchmarkParseDFSEvent(b *testing.B) {
+	b.ReportAllocs()
+	line := "<3>DFS-RADAR-DETECTED freq=5260 ht_enabled=1 chan_offset=0 chan_width=1 cf1=5280 cf2=0"
+	for b.Loop() {
+		ParseDFSEvent(line)
+	}
+}

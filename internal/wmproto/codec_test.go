@@ -268,3 +268,88 @@ func TestMaxReportBodyFitsDatagram(t *testing.T) {
 		t.Fatalf("MaxReportBody=%d exceeds MaxBody=%d", MaxReportBody, MaxBody)
 	}
 }
+
+// --- benchmarks (paper hot-path numbers) ---
+
+func BenchmarkEncode(b *testing.B) {
+	b.ReportAllocs()
+	c, err := NewCodec(testNet, 7, testKey)
+	if err != nil {
+		b.Fatal(err)
+	}
+	c.SetSession(testSession)
+
+	rb := &ReportBody{NumRadios: 2, NumLinks: 3}
+	rb.Radios[0] = RadioRecord{Index: 0, Band: 3, Channel: 37, Width: 160, TxPower: 23, Utilization: 40, MLDLink: 0}
+	rb.Radios[1] = RadioRecord{Index: 1, Band: 3, Channel: 100, Width: 160, TxPower: 20, Utilization: 10, MLDLink: 0xff}
+	rb.Links[0] = LinkRecord{LocalRadio: 0, Peer: testPeerMAC, RSSI: -55, AgeMs: 1200, Confidence: 200, Flags: LinkBackhaul}
+	rb.Links[1] = LinkRecord{LocalRadio: 0, Peer: [6]byte{0x03, 0xaa, 0xbb, 0xcc, 0xdd, 0xee}, RSSI: -62, AgeMs: 800, Confidence: 150}
+	rb.Links[2] = LinkRecord{LocalRadio: 1, Peer: [6]byte{0x04, 0xaa, 0xbb, 0xcc, 0xdd, 0xee}, RSSI: -70, AgeMs: 2000, Confidence: 100}
+	var body [MaxBody]byte
+	encoded, err := AppendReport(body[:0], rb)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	h := Header{
+		Type: Report, Flags: CompleteRadios | CompleteLinks,
+		Network: testNet, Sender: testSender, Boot: testBoot,
+		Exchange: testChal, Sequence: 0, LeaseSeconds: ReportLease, KeyID: 7,
+	}
+	var buf [MaxDatagram]byte
+
+	// Warm the AEAD cache so the loop measures steady state.
+	h.Sequence++
+	if _, err := c.Encode(buf[:], h, encoded); err != nil {
+		b.Fatal(err)
+	}
+
+	for b.Loop() {
+		h.Sequence++
+		c.Encode(buf[:], h, encoded)
+	}
+}
+
+func BenchmarkDecode(b *testing.B) {
+	b.ReportAllocs()
+	c, err := NewCodec(testNet, 7, testKey)
+	if err != nil {
+		b.Fatal(err)
+	}
+	c.SetSession(testSession)
+
+	rb := &ReportBody{NumRadios: 2, NumLinks: 3}
+	rb.Radios[0] = RadioRecord{Index: 0, Band: 3, Channel: 37, Width: 160, TxPower: 23, Utilization: 40, MLDLink: 0}
+	rb.Radios[1] = RadioRecord{Index: 1, Band: 3, Channel: 100, Width: 160, TxPower: 20, Utilization: 10, MLDLink: 0xff}
+	rb.Links[0] = LinkRecord{LocalRadio: 0, Peer: testPeerMAC, RSSI: -55, AgeMs: 1200, Confidence: 200, Flags: LinkBackhaul}
+	rb.Links[1] = LinkRecord{LocalRadio: 0, Peer: [6]byte{0x03, 0xaa, 0xbb, 0xcc, 0xdd, 0xee}, RSSI: -62, AgeMs: 800, Confidence: 150}
+	rb.Links[2] = LinkRecord{LocalRadio: 1, Peer: [6]byte{0x04, 0xaa, 0xbb, 0xcc, 0xdd, 0xee}, RSSI: -70, AgeMs: 2000, Confidence: 100}
+	var body [MaxBody]byte
+	encoded, err := AppendReport(body[:0], rb)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	h := Header{
+		Type: Report, Flags: CompleteRadios | CompleteLinks,
+		Network: testNet, Sender: testSender, Boot: testBoot,
+		Exchange: testChal, Sequence: 1, LeaseSeconds: ReportLease, KeyID: 7,
+	}
+	var buf [MaxDatagram]byte
+	n, err := c.Encode(buf[:], h, encoded)
+	if err != nil {
+		b.Fatal(err)
+	}
+	datagram := append([]byte(nil), buf[:n]...)
+
+	// Warm the AEAD cache.
+	if _, _, err := c.Decode(datagram, testSender); err != nil {
+		b.Fatal(err)
+	}
+
+	var out ReportBody
+	for b.Loop() {
+		_, b2, _ := c.Decode(datagram, testSender)
+		ParseReport(b2, &out)
+	}
+}

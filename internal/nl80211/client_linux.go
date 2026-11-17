@@ -383,7 +383,9 @@ func OpenEventListener(groups ...string) (*EventListener, error) {
 
 // Recv blocks until an nl80211 multicast event arrives and parses it into an
 // Event. The returned Event.Attrs aliases buf and is only valid until the
-// next call to Recv.
+// next call to Recv. EAGAIN means the receive timeout expired with no event;
+// ENOBUFS means the kernel dropped events because the socket queue overflowed.
+// Both are recoverable.
 func (l *EventListener) Recv(buf []byte) (Event, error) {
 	if l == nil || !l.open {
 		return Event{}, ErrClosed

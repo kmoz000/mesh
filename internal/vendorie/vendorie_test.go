@@ -295,3 +295,41 @@ func TestParseTrailingBytes(t *testing.T) {
 		t.Fatal("Parse rejected IE with trailing bytes")
 	}
 }
+
+// --- benchmarks (paper hot-path numbers) ---
+
+func BenchmarkBuild(b *testing.B) {
+	b.ReportAllocs()
+	nid := [8]byte{0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44}
+	caps := Capabilities{Backhaul: true, MLO: true, SixGHz: true}
+	for b.Loop() {
+		Build(RoleController, nid, caps)
+	}
+}
+
+func BenchmarkHex(b *testing.B) {
+	b.ReportAllocs()
+	ie := Build(RoleAgent, [8]byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08},
+		Capabilities{Backhaul: true, MLO: true})
+	for b.Loop() {
+		Hex(ie)
+	}
+}
+
+func BenchmarkParse(b *testing.B) {
+	b.ReportAllocs()
+	ie := Build(RoleAgent, [8]byte{0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08},
+		Capabilities{Backhaul: true, MLO: true, SixGHz: true})
+	for b.Loop() {
+		Parse(ie)
+	}
+}
+
+func BenchmarkBuildHex(b *testing.B) {
+	b.ReportAllocs()
+	nid := [8]byte{0xAA, 0xBB, 0xCC, 0xDD, 0x11, 0x22, 0x33, 0x44}
+	caps := Capabilities{Backhaul: true, MLO: true, SixGHz: true}
+	for b.Loop() {
+		Hex(Build(RoleController, nid, caps))
+	}
+}
