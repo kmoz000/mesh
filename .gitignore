@@ -5,6 +5,8 @@
 /vendor-sysroot/
 .DS_Store
 /research/
-wmeshd
+/wmeshd
 .agents/
 skills-lock.json
+web/node_modules/
+web/dist/

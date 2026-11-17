@@ -34,7 +34,7 @@ const (
 	nl80211CmdSetSta        = 18
 	nl80211CmdGetSta        = 17
 	nl80211CmdGetSurvey     = 50
-	nl80211CmdRegisterFrame = 56
+	nl80211CmdRegisterFrame = 58 // NL80211_CMD_REGISTER_FRAME (56 is CANCEL_REMAIN_ON_CHANNEL)
 	nl80211CmdSetPS         = 61
 
 	nl80211AttrWiphy         = 1
@@ -45,15 +45,15 @@ const (
 	nl80211AttrStaInfo       = 21
 	nl80211AttrWiphyFreq     = 38
 	nl80211AttrFrame         = 51
-	nl80211AttrFrameMatch    = 75
 	nl80211Attr4Addr         = 83
 	nl80211AttrSurveyInfo    = 84
-	nl80211AttrCookie        = 88
 	nl80211AttrDuration      = 87
+	nl80211AttrCookie        = 88
+	nl80211AttrFrameMatch    = 91 // NL80211_ATTR_FRAME_MATCH (75 is WPA_VERSIONS)
 	nl80211AttrPSState       = 93
 	nl80211AttrFrameType     = 101
-	nl80211AttrNoAck         = 115
-	nl80211AttrAirtimeWeight = 273
+	nl80211AttrDontWaitAck   = 142 // NL80211_ATTR_DONT_WAIT_FOR_ACK
+	nl80211AttrAirtimeWeight = 274 // NL80211_ATTR_AIRTIME_WEIGHT (273 is PEER_MEASUREMENTS)
 
 	nl80211IftypeStation   = 2
 	nl80211IftypeMeshPoint = 7

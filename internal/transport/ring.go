@@ -27,7 +27,7 @@ type Ring struct {
 	protocol uint16 // network byte order
 
 	// frame-iteration state within the current block
-	frameOff int // byte offset of the next frame inside the current block
+	frameOff  int // byte offset of the next frame inside the current block
 	framesRem int // frames remaining in the current block
 }
 
@@ -58,34 +58,37 @@ func marshalTpacketReq3(r *tpacketReq3) [tpacketReq3Len]byte {
 }
 
 // Block descriptor layout (tpacket_hdr_v1 inside tpacket_block_desc):
-//   +0  version (u32)
-//   +4  offset_to_priv (u32)
-//   +8  block_status (u32, at hdr+8 relative to block start)
-//  +12  num_pkts (u32)
-//  +16  offset_to_first_pkt (u32)
-//  +20  blk_len (u32)
-//  +24  seq_num (u64)
-//  +32  ts_first_pkt sec (u32) + nsec (u32)
-//  +40  ts_last_pkt sec (u32) + nsec (u32)
-//  Total: 48 bytes.
+//
+//	 +0  version (u32)
+//	 +4  offset_to_priv (u32)
+//	 +8  block_status (u32, at hdr+8 relative to block start)
+//	+12  num_pkts (u32)
+//	+16  offset_to_first_pkt (u32)
+//	+20  blk_len (u32)
+//	+24  seq_num (u64)
+//	+32  ts_first_pkt sec (u32) + nsec (u32)
+//	+40  ts_last_pkt sec (u32) + nsec (u32)
+//	Total: 48 bytes.
 const (
-	bdBlockStatusOff  = 8
-	bdNumPktsOff      = 12
-	bdFirstPktOff     = 16
-	bdLen             = 48
+	bdBlockStatusOff = 8
+	bdNumPktsOff     = 12
+	bdFirstPktOff    = 16
+	bdLen            = 48
 )
 
 // tpacket3_hdr layout (48 bytes, then TPACKET_ALIGN'd to 48):
-//   +0  tp_next_offset (u32)
-//   +4  tp_sec (u32)
-//   +8  tp_nsec (u32)
-//  +12  tp_snaplen (u32)
-//  +16  tp_len (u32)
-//  +20  tp_status (u32)
-//  +24  tp_mac (u16)
-//  +26  tp_net (u16)
-//  +28  union hv1 (20 bytes)
-//  Total: 48 bytes.
+//
+//	 +0  tp_next_offset (u32)
+//	 +4  tp_sec (u32)
+//	 +8  tp_nsec (u32)
+//	+12  tp_snaplen (u32)
+//	+16  tp_len (u32)
+//	+20  tp_status (u32)
+//	+24  tp_mac (u16)
+//	+26  tp_net (u16)
+//	+28  union hv1 (20 bytes)
+//	Total: 48 bytes.
+//
 // sockaddr_ll starts at TPACKET_ALIGN(sizeof(tpacket3_hdr)) = 48.
 const (
 	tp3NextOffsetOff = 0

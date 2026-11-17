@@ -18,6 +18,12 @@ const (
 
 // Client owns one resolved NETLINK_GENERIC socket connected to the WMESH
 // family. It is not safe for concurrent use.
+//
+// Use separate Clients for request/reply (SendFrame) and for event
+// subscription (SubscribeEvents + RecvEvent). A request waits for the reply
+// whose sequence number matches and discards everything else that arrives on
+// the socket meanwhile, including multicast events (which carry sequence 0),
+// so a SendFrame on a subscribed Client silently loses events.
 type Client struct {
 	fd       int
 	pid      uint32
@@ -191,7 +197,9 @@ func (c *Client) execute(family uint16, cmd, version uint8, flags uint16, wantAc
 	}
 }
 
-// SendFrame injects a frame via the kernel module's FRAME_TX command.
+// SendFrame injects a frame via the kernel module's FRAME_TX command. The
+// payload is at most 1500 bytes (WMESH_MAX_FRAME in the kernel policy). Do not
+// call it on a Client that has joined the events group: see the Client doc.
 func (c *Client) SendFrame(ifindex int, dstMAC [6]byte, payload []byte) error {
 	if ifindex <= 0 || len(payload) == 0 || len(payload) > 1500 {
 		return ErrInvalid
@@ -205,7 +213,8 @@ func (c *Client) SendFrame(ifindex int, dstMAC [6]byte, payload []byte) error {
 		}, nil)
 }
 
-// SubscribeEvents joins the "events" multicast group.
+// SubscribeEvents joins the "events" multicast group. A subscribed Client
+// should only be used with RecvEvent; see the Client doc.
 func (c *Client) SubscribeEvents() error {
 	if c == nil || !c.open {
 		return ErrClosed
@@ -219,6 +228,11 @@ func (c *Client) SubscribeEvents() error {
 // RecvEvent blocks until a WMESH event arrives. The returned Event.Frame is
 // copied and safe to retain. EAGAIN means the receive timeout expired; ENOBUFS
 // means the kernel dropped events. Both are recoverable.
+//
+// buf must hold a whole netlink datagram: 4096 bytes is enough for a FRAME_RX
+// event carrying a 1500-byte payload. A smaller buffer makes the kernel
+// truncate the datagram, which surfaces as ErrMalformed rather than a clean
+// size error.
 func (c *Client) RecvEvent(buf []byte) (Event, error) {
 	if c == nil || !c.open {
 		return Event{}, ErrClosed

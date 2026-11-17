@@ -41,7 +41,6 @@ func VendorCmd(int, uint32, uint32, []byte) ([]byte, error) { return nil, ErrUns
 func (c *Client) SendFrame(int, uint32, []byte) (uint64, error) { return 0, ErrUnsupported }
 func (c *Client) RegisterFrame(int, uint16, []byte) error       { return ErrUnsupported }
 func SendFrame(int, uint32, []byte) (uint64, error)             { return 0, ErrUnsupported }
-func RegisterFrame(int, uint16, []byte) error                   { return ErrUnsupported }
 
 type EventListener struct{}
 

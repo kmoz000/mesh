@@ -192,6 +192,105 @@ func TestMalformedInputRejected(t *testing.T) {
 	}
 }
 
+// TestParseMessagesMulti walks a buffer holding a genl message followed by an
+// NLMSG_ERROR ack, as the kernel returns them, and checks that the header
+// fields, the genl cmd byte and the body slices come back intact.
+func TestParseMessagesMulti(t *testing.T) {
+	var raw [512]byte
+	first, err := buildRequest(raw[:], 42, nlmFRequest, 7, 9, CmdFrameRX, 1,
+		u32attr(AttrIfindex, 3),
+		u8attr(AttrEventType, EvIfUp))
+	if err != nil {
+		t.Fatal(err)
+	}
+	buf := append([]byte(nil), first...)
+
+	// NLMSG_ERROR with code 0 (an ack): 16-byte header + 4-byte errno +
+	// echoed 16-byte request header.
+	ack := make([]byte, nlHeaderLen+4+nlHeaderLen)
+	binary.NativeEndian.PutUint32(ack[0:4], uint32(len(ack)))
+	binary.NativeEndian.PutUint16(ack[4:6], nlmsgError)
+	binary.NativeEndian.PutUint32(ack[8:12], 7)
+	binary.NativeEndian.PutUint32(ack[12:16], 9)
+	binary.NativeEndian.PutUint32(ack[16:20], 0)
+	buf = append(buf, ack...)
+
+	var got []message
+	if err := parseMessages(buf, func(m message) error {
+		got = append(got, m)
+		return nil
+	}); err != nil {
+		t.Fatalf("parseMessages: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d messages, want 2", len(got))
+	}
+	m0, m1 := got[0], got[1]
+	if m0.typ != 42 || m0.flags != nlmFRequest || m0.seq != 7 || m0.pid != 9 {
+		t.Fatalf("message[0] header: %+v", m0)
+	}
+	if m0.cmd != CmdFrameRX {
+		t.Fatalf("message[0].cmd = %d, want %d", m0.cmd, CmdFrameRX)
+	}
+	ev := parseEvent(m0.cmd, m0.body)
+	if ev.Ifindex != 3 || ev.EvType != EvIfUp {
+		t.Fatalf("message[0] body did not decode: %+v", ev)
+	}
+	if m1.typ != nlmsgError || m1.seq != 7 {
+		t.Fatalf("message[1] header: %+v", m1)
+	}
+	if len(m1.body) < 4 || int32(binary.NativeEndian.Uint32(m1.body[:4])) != 0 {
+		t.Fatalf("message[1] errno body: %x", m1.body)
+	}
+}
+
+// TestParseMessagesErrnoBody checks the negative-errno layout the client
+// relies on when it turns an NLMSG_ERROR into a syscall.Errno.
+func TestParseMessagesErrnoBody(t *testing.T) {
+	msg := make([]byte, nlHeaderLen+4)
+	binary.NativeEndian.PutUint32(msg[0:4], uint32(len(msg)))
+	binary.NativeEndian.PutUint16(msg[4:6], nlmsgError)
+	binary.NativeEndian.PutUint32(msg[16:20], uint32(0xffffffff-19+1)) // -ENODEV (19)
+	var code int32
+	if err := parseMessages(msg, func(m message) error {
+		code = int32(binary.NativeEndian.Uint32(m.body[:4]))
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if code != -19 {
+		t.Fatalf("errno code = %d, want -19", code)
+	}
+}
+
+// TestBuildRequestAttrPadding checks that a 6-byte attribute is padded to a
+// 4-byte boundary and that the attribute after it still decodes.
+func TestBuildRequestAttrPadding(t *testing.T) {
+	var raw [256]byte
+	mac := [6]byte{1, 2, 3, 4, 5, 6}
+	m, err := buildRequest(raw[:], 42, 0, 1, 1, CmdFrameTX, 1,
+		attribute{typ: AttrMAC, data: mac[:]},
+		u16attr(AttrFrameLen, 0x1234))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// nl(16)+genl(4) + MAC attr 4+6=10 padded to 12 + u16 attr 4+2=6 padded to 8
+	if want := 20 + 12 + 8; len(m) != want {
+		t.Fatalf("len=%d want %d", len(m), want)
+	}
+	attrs := m[20:]
+	if binary.NativeEndian.Uint16(attrs[0:2]) != 10 {
+		t.Fatalf("MAC nla_len=%d want 10", binary.NativeEndian.Uint16(attrs[0:2]))
+	}
+	if attrs[10] != 0 || attrs[11] != 0 {
+		t.Fatalf("padding bytes not zero: %x", attrs[10:12])
+	}
+	p, ok, err := findAttr(attrs, AttrFrameLen)
+	if err != nil || !ok || len(p) != 2 || binary.NativeEndian.Uint16(p) != 0x1234 {
+		t.Fatalf("attr after padded MAC: p=%x ok=%v err=%v", p, ok, err)
+	}
+}
+
 func TestParseMessagesShort(t *testing.T) {
 	if err := parseMessages([]byte{1, 2, 3}, func(message) error { return nil }); !errors.Is(err, ErrShort) {
 		t.Fatalf("expected ErrShort, got %v", err)

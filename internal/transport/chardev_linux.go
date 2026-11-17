@@ -81,8 +81,11 @@ func (c *CharDev) Send(buf []byte, to Addr) error {
 	return nil
 }
 
+// Fd returns the device file descriptor for ppoll integration, or -1 when the
+// device is nil, closed, or a zero value (whose fd field would otherwise read
+// as 0, i.e. stdin).
 func (c *CharDev) Fd() int {
-	if c == nil {
+	if c == nil || !c.open {
 		return -1
 	}
 	return c.fd

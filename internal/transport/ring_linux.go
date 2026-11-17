@@ -95,6 +95,10 @@ func OpenRing(ifname string, ethertype uint16, blockSize, blockCount int) (*Ring
 // no frames are ready, it returns syscall.EAGAIN so the caller can go back
 // to ppoll. The payload starts at tp_net (after the Ethernet header) and
 // extends to tp_mac + tp_snaplen, matching Raw.Recv's payload-only contract.
+// A payload longer than buf is truncated to len(buf) without indication;
+// size buf for the largest control frame (ringFrameSz is a safe bound).
+// Ring is not safe for concurrent use: Recv and Close must run on the
+// single event-loop goroutine.
 func (r *Ring) Recv(buf []byte) (int, Addr, error) {
 	if r == nil || r.fd < 0 {
 		return 0, Addr{}, ErrRingClosed

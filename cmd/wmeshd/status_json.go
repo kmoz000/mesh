@@ -66,6 +66,9 @@ func (w *jsonWriter) unum(k string, v uint64) { w.key(k); w.b = strconv.AppendUi
 
 // item writes a bare integer value inside an array (no key).
 func (w *jsonWriter) item(v int64) { w.sep(); w.b = strconv.AppendInt(w.b, v, 10) }
+
+// strItem writes a bare string value inside an array (no key).
+func (w *jsonWriter) strItem(v string) { w.sep(); w.b = appendJSONString(w.b, v) }
 func (w *jsonWriter) float(k string, v float64, prec int) {
 	w.key(k)
 	w.b = strconv.AppendFloat(w.b, v, 'f', prec, 64)
@@ -393,7 +396,7 @@ type bandStats struct {
 // controllerStatusJSON is the controller's whole view: every node it has
 // heard, its radios, links and position, pairwise GPS distances, topology,
 // environment, transport diagnostics and the plan.
-func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, rttUS map[wmproto.NodeID]int64, feat transport.Features, now, started time.Time, met *ctrlMetrics, nrtt map[wmproto.NodeID]*nodeRTTBuf) []byte {
+func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, rttUS map[wmproto.NodeID]int64, feat transport.Features, now, started time.Time, met *ctrlMetrics, nrtt map[wmproto.NodeID]*nodeRTTBuf, kst *kstackMetrics, hub *eventHubState) []byte {
 	// --- pre-pass: compute summary stats ---
 	var activeNodes, staleNodes, totalLinks, backhaulLinks, mloRadios, gpsFixes int64
 	for i := range nodes {
@@ -616,6 +619,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	w.close('}')
 	writeTransportFeat(w, feat)
 	writeMetrics(w, met, "controller", now, nrtt)
+	writeKernelStackStatus(w, kst, hub)
 	w.close('}')
 	return append(w.b, '\n')
 }
@@ -676,7 +680,7 @@ type agentStatus struct {
 	Coalesce        []ifaceCoalesce
 }
 
-func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics) []byte {
+func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, kst *kstackMetrics, hub *eventHubState) []byte {
 	w := &jsonWriter{}
 	w.open("", '{')
 	statusHeader(w, "agent", s.Self, s.Network, now, started)
@@ -700,6 +704,7 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics) []
 	writeTransport(w, s)
 	writePosition(w, s.HasPosition, s.Position)
 	writeMetrics(w, met, "agent", now, nil)
+	writeKernelStackStatus(w, kst, hub)
 	w.close('}')
 	return append(w.b, '\n')
 }
@@ -878,6 +883,93 @@ func writeMetrics(w *jsonWriter, met *ctrlMetrics, role string, now time.Time, n
 		w.float("frames_per_sec", 0, 1)
 	}
 	w.close('}')
+}
+
+// writeKernelStackStatus emits the "kernelStack" JSON section describing the
+// kernel-stack subsystem state: nl80211 events, hostapd listener, vendor IE,
+// steering (phase 1) and TPACKET_V3 ring, CMD_FRAME, vendor cmd, chardev,
+// wmeshgenl (phase 2). If either argument is nil the section is omitted.
+func writeKernelStackStatus(w *jsonWriter, m *kstackMetrics, hub *eventHubState) {
+	if m == nil || hub == nil {
+		return
+	}
+	w.open("kernelStack", '{')
+
+	// --- phase 1 ---
+	w.open("phase1", '{')
+
+	w.open("nl80211Events", '{')
+	w.flag("enabled", hub.NL80211Open)
+	w.open("groups", '[')
+	for _, g := range hub.NL80211Groups {
+		w.strItem(g)
+	}
+	w.close(']')
+	w.num("eventsReceived", m.NL80211Events.Load())
+	w.close('}')
+
+	w.open("hostapdListener", '{')
+	w.flag("enabled", len(hub.HostapdInterfaces) > 0)
+	w.open("interfaces", '[')
+	for _, iface := range hub.HostapdInterfaces {
+		w.strItem(iface)
+	}
+	w.close(']')
+	w.num("staConnects", m.StaConnects.Load())
+	w.num("staDisconnects", m.StaDisconnects.Load())
+	w.num("csaEvents", m.CSAEvents.Load())
+	w.num("dfsEvents", m.DFSEvents.Load())
+	w.close('}')
+
+	w.open("vendorIE", '{')
+	w.flag("injected", hub.VendorIECount > 0)
+	w.num("interfaces", int64(hub.VendorIECount))
+	w.str("role", hub.VendorIERole)
+	w.str("oui", "03:57:4d")
+	w.close('}')
+
+	w.open("steering", '{')
+	// Steering is a userspace-only capability; available whenever the daemon runs.
+	w.flag("available", true)
+	w.num("requestsSent", m.SteeringSent.Load())
+	w.close('}')
+
+	w.close('}') // phase1
+
+	// --- phase 2 ---
+	w.open("phase2", '{')
+
+	w.open("tpacketRing", '{')
+	// TPACKET_V3 ring is a userspace-only capability; available on any Linux kernel.
+	w.flag("available", true)
+	w.flag("enabled", false)
+	w.close('}')
+
+	w.open("cmdFrame", '{')
+	// CMD_FRAME is a userspace-only capability via nl80211.
+	w.flag("available", true)
+	w.num("framesSent", m.CmdFramesSent.Load())
+	w.close('}')
+
+	w.open("vendorCmd", '{')
+	// Vendor commands are a userspace-only capability via nl80211.
+	w.flag("available", true)
+	w.num("requestsSent", m.VendorCmdsSent.Load())
+	w.close('}')
+
+	w.open("chardev", '{')
+	w.flag("available", hub.ChardevAvailable)
+	w.str("path", "/dev/wmesh")
+	w.close('}')
+
+	w.open("wmeshGenl", '{')
+	w.flag("available", hub.WmeshGenlAvailable)
+	w.str("family", "WMESH")
+	w.close('}')
+
+	w.close('}') // phase2
+
+	w.close('}') // kernelStack
 }
 
 // writeStatusFile replaces path atomically so a reader never sees half a document.

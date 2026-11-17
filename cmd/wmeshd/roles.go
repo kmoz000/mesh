@@ -18,11 +18,16 @@ import (
 	"wantasticmesh/internal/agent"
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/coord"
 	"wantasticmesh/internal/gnss"
+	"wantasticmesh/internal/hostapd"
 	"wantasticmesh/internal/ieee1905"
+	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/nlwifi"
 	"wantasticmesh/internal/radio"
+	"wantasticmesh/internal/steering"
 	"wantasticmesh/internal/transport"
+	"wantasticmesh/internal/vendorie"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -1202,6 +1207,106 @@ func runController(args []string) error {
 			}
 		}
 	})
+	// Open event listeners for nl80211 multicast and hostapd events.
+	kmet := &kstackMetrics{}
+	hubState := &eventHubState{}
+
+	// STA association tracking: maps a station MAC to the hostapd socket
+	// path it connected through, so steering can target the right control
+	// socket. The map lives in the single-threaded ppoll loop, no mutex.
+	staSocket := map[[6]byte]string{}
+
+	// Steering dispatch: when the coordination engine emits HealRelocate
+	// for a node, send a BSS_TM_REQ to the node's station. The request
+	// carries no targets (the Plan has none); it asks the station to leave.
+	// A per-node cooldown prevents flooding a persistently weak link.
+	steerCooldown := map[wmproto.NodeID]time.Time{}
+	const steerCooldownDur = 60 * time.Second
+	var steerFromPlan func(coord.Plan, time.Time)
+	var steerAt time.Time
+
+	hub, hubErr := openEventHub()
+	if hubErr != nil {
+		fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", hubErr)
+	}
+	if hub != nil {
+		defer hub.close()
+		hubState.NL80211Open = hub.nl != nil
+		if hub.nl != nil {
+			hubState.NL80211Groups = []string{"mlme", "scan", "regulatory"}
+		}
+		hubState.HostapdInterfaces = hub.ifaceNames
+
+		hub.onStaConnect = func(ev hostapd.StaEvent) {
+			kmet.StaConnects.Add(1)
+			// Look up the socket path from the cached iface map (populated
+			// once at open time), avoiding a directory walk on every event.
+			if path, ok := hub.ifacePath[ev.Iface]; ok {
+				staSocket[ev.MAC] = path
+			}
+			fmt.Fprintf(os.Stderr, "sta-connect: %x iface=%s\n", ev.MAC, ev.Iface)
+		}
+		hub.onStaDisconnect = func(ev hostapd.StaEvent) {
+			kmet.StaDisconnects.Add(1)
+			delete(staSocket, ev.MAC)
+			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
+		}
+		hub.onCSAFinished = func(ev hostapd.CSAEvent) {
+			kmet.CSAEvents.Add(1)
+			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)
+		}
+		hub.onDFS = func(ev hostapd.DFSEvent) {
+			kmet.DFSEvents.Add(1)
+			fmt.Fprintf(os.Stderr, "dfs: freq=%d iface=%s\n", ev.Freq, ev.Iface)
+		}
+		hub.onNL80211Event = func(ev nl80211.Event) {
+			kmet.NL80211Events.Add(1)
+			switch ev.Cmd {
+			case nl80211.CmdNewStation, nl80211.CmdDelStation:
+				fmt.Fprintf(os.Stderr, "nl80211: cmd=%d ifindex=%d mac=%x\n", ev.Cmd, ev.Ifindex, ev.MAC)
+			}
+		}
+		hub.addToLoop(loop)
+
+		steerFromPlan = func(plan coord.Plan, now time.Time) {
+			for _, h := range plan.Heals {
+				if h.Kind != coord.HealRelocate {
+					continue
+				}
+				if last, ok := steerCooldown[h.Node]; ok && now.Sub(last) < steerCooldownDur {
+					continue
+				}
+				// Derive the station MAC from the node ID: the first 6 bytes
+				// are the Ethernet MAC per deriveNodeID.
+				var mac [6]byte
+				copy(mac[:], h.Node[:6])
+				sock, found := staSocket[mac]
+				if !found {
+					fmt.Fprintf(os.Stderr, "steering: no hostapd socket for node %x (sta not associated via hostapd)\n", h.Node)
+					continue
+				}
+				req := steering.Request{StaMAC: mac}
+				if err := dispatchSteering(sock, req); err != nil {
+					fmt.Fprintf(os.Stderr, "steering: %v\n", err)
+					continue
+				}
+				steerCooldown[h.Node] = now
+				kmet.SteeringSent.Add(1)
+				fmt.Fprintf(os.Stderr, "steering: sent BTM to %x via %s reason=%q\n", mac, sock, h.Reason)
+			}
+		}
+	}
+
+	// Inject vendor IE into AP beacons.
+	var netID [8]byte
+	copy(netID[:], network[:8])
+	if n := injectVendorIE(vendorie.RoleController, netID, vendorie.Capabilities{}); n > 0 {
+		kmet.VendorIEInjected.Store(int64(n))
+		hubState.VendorIECount = n
+		hubState.VendorIERole = "controller"
+		fmt.Fprintf(os.Stderr, "vendor-ie: injected on %d interfaces\n", n)
+	}
+
 	tick := func(now time.Time) {
 		ctrl.Maintain(now)
 		// Log each node joining, going stale or coming back, once.
@@ -1244,8 +1349,14 @@ func runController(args []string) error {
 			}
 			if *statusPath != "" {
 				n := ctrl.Nodes(nodeBuf)
-				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started, met, nodeRTTs))
+				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started, met, nodeRTTs, kmet, hubState))
 			}
+		}
+		// Run the coordination engine and dispatch steering on the tickInterval
+		// cadence, independent of whether -state/-status are set.
+		if steerFromPlan != nil && now.Sub(steerAt) >= tickInterval {
+			steerAt = now
+			steerFromPlan(planFor(nodeBuf[:ctrl.Nodes(nodeBuf)]), now)
 		}
 	}
 	return loop.Run(time.Now, parseDeadline(*seconds), tick)
@@ -1582,6 +1693,56 @@ func runAgent(args []string) error {
 			}
 		}
 	})
+	// Open event listeners for nl80211 multicast and hostapd events.
+	agentKmet := &kstackMetrics{}
+	agentHubState := &eventHubState{}
+	agentHub, agentHubErr := openEventHub()
+	if agentHubErr != nil {
+		fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", agentHubErr)
+	}
+	if agentHub != nil {
+		defer agentHub.close()
+		agentHubState.NL80211Open = agentHub.nl != nil
+		if agentHub.nl != nil {
+			agentHubState.NL80211Groups = []string{"mlme", "scan", "regulatory"}
+		}
+		agentHubState.HostapdInterfaces = agentHub.ifaceNames
+		agentHub.onStaConnect = func(ev hostapd.StaEvent) {
+			agentKmet.StaConnects.Add(1)
+			fmt.Fprintf(os.Stderr, "sta-connect: %x iface=%s\n", ev.MAC, ev.Iface)
+		}
+		agentHub.onStaDisconnect = func(ev hostapd.StaEvent) {
+			agentKmet.StaDisconnects.Add(1)
+			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
+		}
+		agentHub.onCSAFinished = func(ev hostapd.CSAEvent) {
+			agentKmet.CSAEvents.Add(1)
+			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)
+		}
+		agentHub.onDFS = func(ev hostapd.DFSEvent) {
+			agentKmet.DFSEvents.Add(1)
+			fmt.Fprintf(os.Stderr, "dfs: freq=%d iface=%s\n", ev.Freq, ev.Iface)
+		}
+		agentHub.onNL80211Event = func(ev nl80211.Event) {
+			agentKmet.NL80211Events.Add(1)
+			switch ev.Cmd {
+			case nl80211.CmdNewStation, nl80211.CmdDelStation:
+				fmt.Fprintf(os.Stderr, "nl80211: cmd=%d ifindex=%d mac=%x\n", ev.Cmd, ev.Ifindex, ev.MAC)
+			}
+		}
+		agentHub.addToLoop(loop)
+	}
+
+	// Inject vendor IE into AP beacons.
+	var netID [8]byte
+	copy(netID[:], network[:8])
+	if n := injectVendorIE(vendorie.RoleAgent, netID, vendorie.Capabilities{}); n > 0 {
+		agentKmet.VendorIEInjected.Store(int64(n))
+		agentHubState.VendorIECount = n
+		agentHubState.VendorIERole = "agent"
+		fmt.Fprintf(os.Stderr, "vendor-ie: injected on %d interfaces\n", n)
+	}
+
 	if bhMgr.wanted() {
 		fmt.Printf("agent: backhaul formation enabled (radio phy%d if=%s ssid=%q)\n",
 			bhMgr.cfg.Phy, bhMgr.cfg.IfName, bhMgr.cfg.SSID)
@@ -1690,7 +1851,7 @@ func runAgent(args []string) error {
 			if gpsSrc != nil {
 				st.Position, st.HasPosition = gpsSrc.Position(now)
 			}
-			writeStatusFile(*statusPath, agentStatusJSON(st, now, started, agentMet))
+			writeStatusFile(*statusPath, agentStatusJSON(st, now, started, agentMet, agentKmet, agentHubState))
 		}
 	}
 	lastAnnounce = time.Now()

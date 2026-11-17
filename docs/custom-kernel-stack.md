@@ -865,11 +865,12 @@ a 30-second backoff, so this would not crash but would silently fail to program
 airtime weights. DEVICE EXECUTION IS PENDING — this code path has not been
 tested on hardware.
 
-Additionally, `NL80211_ATTR_AIRTIME_WEIGHT` is defined as 273 in `wire.go`
-(line 46). The WebFetch extraction of the kernel header suggests the value may
-be 274 — this is **PENDING verification** against a local copy of the header
-or a small C program that prints the enum value. If 274 is correct, it would
-compound the SET_STATION issue.
+Additionally, `NL80211_ATTR_AIRTIME_WEIGHT` was defined as 273 in `wire.go`.
+A C program compiled against the vendored `internal/nlwifi/legacy-cgo/nl80211.h`
+prints `NL80211_ATTR_AIRTIME_WEIGHT = 274` (273 is `NL80211_ATTR_PEER_MEASUREMENTS`);
+`wire.go` now uses 274. The same check found `NL80211_CMD_REGISTER_FRAME = 58`
+(was 56, `CANCEL_REMAIN_ON_CHANNEL`) and `NL80211_ATTR_FRAME_MATCH = 91` (was
+75, `WPA_VERSIONS`); both are fixed.
 
 **This is a research finding only. No code changes are made in this document.**
 
@@ -1204,10 +1205,15 @@ are tested (72 new tests total) and cross-compile cleanly for `linux/arm64`.
 6. **NL80211_CMD_FRAME + raw BTM** — `internal/nl80211/client_linux.go` +
    `internal/steering/btmframe.go`:
    `SendFrame(ifindex, freqMHz, buf)` transmits raw 802.11 frames via
-   CMD_FRAME (59). `RegisterFrame` subscribes to frame subtypes.
+   CMD_FRAME (59); freqMHz 0 uses the current channel. `Client.RegisterFrame`
+   subscribes to frame subtypes on that client's socket (the registration
+   lives only as long as the socket, so there is no one-shot wrapper).
    `BTMFrame(dialogToken, reqMode, disassocTimer, validityInterval, neighbors)`
-   builds 802.11v BSS Transition Management Request action frame body.
-   `SteerRaw` combines both for hostapd-independent steering.
+   builds 802.11v BSS Transition Management Request action frame body;
+   `BTMActionFrame(ownMAC, staMAC, dialogToken, req)` adds the MAC header
+   with SA/BSSID = ownMAC (cfg80211 rejects any other SA).
+   `SteerRaw(ifindex, freqMHz, ownMAC, dialogToken, req)` combines both for
+   hostapd-independent steering.
    Non-linux stubs. **5 tests, 1 benchmark**.
 
 7. **QCA vendor commands** — `internal/nl80211/`:

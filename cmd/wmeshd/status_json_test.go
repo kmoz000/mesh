@@ -24,7 +24,7 @@ func TestControllerStatusJSON(t *testing.T) {
 	leaf.Position = wmproto.PositionRecord{Lat: 260365000, Lon: -983442500, Flags: wmproto.PositionValid}
 
 	rttUS := map[wmproto.NodeID]int64{}
-	raw := controllerStatusJSON(wmproto.NodeID{0xaa}, wmproto.NetworkID{0x11}, []controller.Node{root, leaf}, 1, rttUS, transport.Features{}, now, now.Add(-time.Hour), nil, nil)
+	raw := controllerStatusJSON(wmproto.NodeID{0xaa}, wmproto.NetworkID{0x11}, []controller.Node{root, leaf}, 1, rttUS, transport.Features{}, now, now.Add(-time.Hour), nil, nil, nil, nil)
 	var doc struct {
 		Schema        int    `json:"schema"`
 		Role          string `json:"role"`
@@ -183,7 +183,7 @@ func TestAgentStatusJSONEscapesAndOmitsSecrets(t *testing.T) {
 	raw := agentStatusJSON(agentStatus{
 		Self: wmproto.NodeID{0xbb}, Controller: wmproto.NodeID{0xaa}, ControllerAlive: true,
 		BackhaulWanted: true, BackhaulUp: true, BackhaulSSID: "wmesh\"bh\n", BackhaulIface: "wmbhsta0",
-	}, now, now, nil)
+	}, now, now, nil, nil, nil)
 	var doc struct {
 		Role       string `json:"role"`
 		Controller struct {
