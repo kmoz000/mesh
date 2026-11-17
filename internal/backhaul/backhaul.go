@@ -162,6 +162,36 @@ func (l *Link) Reconnecting() (bool, error) {
 	return statusReconnecting(st), nil
 }
 
+// Scan asks the supplicant to scan the given frequencies (the whole band when
+// none are given) without changing the association.
+func (l *Link) Scan(freqsMHz []int) error {
+	if l == nil || l.g == nil {
+		return errors.New("backhaul: link is detached")
+	}
+	cmd := "SCAN"
+	for i, f := range freqsMHz {
+		if i == 0 {
+			cmd += " freq="
+		} else {
+			cmd += ","
+		}
+		cmd += strconv.Itoa(f)
+	}
+	return l.g.RequestOK(l.ifpfx+cmd, 2*time.Second)
+}
+
+// Sees reports whether the last scan found a network with this SSID.
+func (l *Link) Sees(ssid string) (bool, error) {
+	if l == nil || l.g == nil {
+		return false, errors.New("backhaul: link is detached")
+	}
+	res, err := l.g.Request(l.ifpfx+"SCAN_RESULTS", 3*time.Second)
+	if err != nil {
+		return false, err
+	}
+	return scanResultsHave(res, ssid), nil
+}
+
 // vendorPowerSaveTool is the QSDK utility that sets a QCA interface's own
 // power-save mode. On that driver the standard nl80211 switch reads "off"
 // while the vendor mode still dozes the station.

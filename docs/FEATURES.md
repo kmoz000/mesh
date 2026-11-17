@@ -50,7 +50,7 @@ licenses.
 
 ## Next steps
 
-State on 2026-11-16: the control protocol and station-link repair pass every
+State on 2026-11-17: the control protocol and station-link repair pass every
 case on both test meshes, and the same build has now run on two T2 routers
 over a real 6 GHz link (`docs/validation/`). In order:
 
@@ -79,9 +79,22 @@ over a real 6 GHz link (`docs/validation/`). In order:
      address until someone adds it; bridging the link is the real fix.
    - `wmeshd backhaul status` cannot say the link is Wi-Fi 7 because the
      standard interfaces do not; the vendor mode (`cfg80211tool get_mode`) can.
-   - MLO across the low and high 6 GHz radios, controlled by the mesh: the
-     driver supports it, nothing configures it, and the daemon cannot yet
-     create a multi-link device.
+   - MLO across the low and high 6 GHz radios: done for the station on
+     2026-11-17 (`docs/validation/t2-mlo-2026-11-17.json`). The daemon forms,
+     supervises and reports a two-link association; up to 2.9 Gbit/s against
+     1.6 on one link. Set `backhaul_mlo_ssid`, `backhaul_mlo_radios` and
+     `backhaul_mlo_freqs` in `/etc/config/wmesh`.
+   - Still open for MLO: the multi-link access point is built by hand and does
+     not survive losing one link (restart both links); four fault cases were
+     not run (idle station restart, fallback to the single link, return to
+     multi-link, daemon restart under traffic); rejoin is held to about 1.4 s
+     by a fixed 1 s handshake timer in the vendor hostapd.
+   - Uplink failover: with the agent's cable disabled and a standby route
+     through the controller, the agent did not come back online. Cause not
+     found; both units dropped off the management VPN at the same moment.
+   - Firmware traps to keep away from: deleting a multi-link device reboots
+     the router; adding a station link to a radio that already has a station
+     interface hung it once.
 8. **Protocol follow-ups.** One more independent review of the last round of
    fixes; widen the one-byte radio index if hosts with many transient radios
    matter; a rate limit ahead of authentication; persist retired boots across

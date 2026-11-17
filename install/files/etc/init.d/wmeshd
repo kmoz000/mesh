@@ -15,6 +15,7 @@ start_service() {
 
 	local enabled role net nodeid controller_id key_file controller_addr port key_id
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file gps rssi_magnitude
+	local mlo_ssid mlo_radios mlo_freqs
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
 	config_get net           global net ''
@@ -32,6 +33,9 @@ start_service() {
 	config_get bh_bssid      global backhaul_bssid ''
 	config_get bh_freq       global backhaul_freq ''
 	config_get_bool bh_4addr global backhaul_4addr 0
+	config_get mlo_ssid      global backhaul_mlo_ssid ''
+	config_get mlo_radios    global backhaul_mlo_radios ''
+	config_get mlo_freqs     global backhaul_mlo_freqs ''
 	config_get_bool gps      global gps 0
 
 	[ "$enabled" = "1" ] || { echo "wmeshd: disabled (uci set wmesh.global.enabled=1)"; return 0; }
@@ -63,6 +67,8 @@ start_service() {
 	[ -n "$bh_bssid" ] && procd_append_param env "WMESH_BACKHAUL_BSSID=$bh_bssid"
 	[ -n "$bh_freq" ] && procd_append_param env "WMESH_BACKHAUL_FREQ=$bh_freq"
 	[ "$bh_4addr" = "1" ] && procd_append_param env WMESH_BACKHAUL_4ADDR=1
+	[ -n "$mlo_ssid" ] && procd_append_param env "WMESH_BACKHAUL_MLO_SSID=$mlo_ssid" "WMESH_BACKHAUL_MLO_RADIOS=$mlo_radios"
+	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	procd_set_param respawn

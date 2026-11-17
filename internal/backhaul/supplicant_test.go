@@ -132,3 +132,10 @@ func TestStatusReconnecting(t *testing.T) {
 		}
 	}
 }
+
+func TestScanResultsHave(t *testing.T) {
+	res := "bssid / frequency / signal level / flags / ssid\n02:03:7f:12:56:56\t5955\t-51\t[WPA2-EAP-SHA256-CCMP][ESS]\tguest\n02:03:7f:12:56:57\t5955\t-51\t[WPA2-SAE-CCMP][SAE-H2E][ESS]\twmesh-mlo\n"
+	if !scanResultsHave(res, "wmesh-mlo") || scanResultsHave(res, "wmesh") || scanResultsHave("", "wmesh-mlo") {
+		t.Error("scan results must match the whole SSID field only")
+	}
+}

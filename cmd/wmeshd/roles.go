@@ -530,6 +530,8 @@ type backhaulManager struct {
 	wait    time.Duration // before the next attempt; grows while formation keeps failing
 	downAt  time.Time     // when the link was first seen down; zero while it is up
 	gen     uint64        // bumped whenever the link comes up or goes away
+
+	mlo mloManager // multi-link association, preferred over the single link when configured
 }
 
 const (
@@ -588,6 +590,9 @@ func newBackhaulManagerFromEnv() (*backhaulManager, error) {
 		FourAddr:    os.Getenv("WMESH_BACKHAUL_4ADDR") == "1",
 		ScanFreqMHz: freq,
 	}
+	if err := m.mlo.configure(psk); err != nil {
+		return nil, err
+	}
 	return m, nil
 }
 
@@ -630,6 +635,12 @@ func (m *backhaulManager) work() {
 		m.mu.Unlock()
 	}()
 
+	if m.mlo.wanted() {
+		if handled, ok := m.workMLO(); handled {
+			up = ok
+			return
+		}
+	}
 	m.mu.Lock()
 	link := m.link
 	m.mu.Unlock()
@@ -718,6 +729,11 @@ func (m *backhaulManager) MeasuredPeers() []measuredPeer {
 	}
 	m.mu.Lock()
 	link := m.link
+	if m.mlo.link != nil {
+		peers := m.mloPeers()
+		m.mu.Unlock()
+		return peers
+	}
 	m.mu.Unlock()
 	if link == nil {
 		return nil
@@ -746,7 +762,17 @@ func (m *backhaulManager) up() bool {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.link != nil && m.downAt.IsZero()
+	return (m.link != nil || m.mlo.link != nil) && m.downAt.IsZero()
+}
+
+// iface names the interface that carries backhaul traffic right now.
+func (m *backhaulManager) iface() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.mlo.link != nil {
+		return m.mlo.cfg.MLDIfName
+	}
+	return m.cfg.IfName
 }
 
 func (m *backhaulManager) generation() uint64 {
@@ -770,6 +796,11 @@ func (m *backhaulManager) markRadio(caps *radio.Capabilities) {
 	for i := range caps.Radios {
 		if int(caps.Radios[i].Index) == m.cfg.Phy {
 			caps.Radios[i].Backhaul = true
+		}
+		for _, l := range m.mlo.cfg.Links {
+			if int(caps.Radios[i].Index) == l.Phy {
+				caps.Radios[i].Backhaul = true
+			}
 		}
 	}
 }
@@ -1401,7 +1432,7 @@ func runAgent(args []string) error {
 				BackhaulWanted:  bhMgr.wanted(), BackhaulUp: bhMgr.up(),
 			}
 			if bhMgr.wanted() {
-				st.BackhaulSSID, st.BackhaulIface = bhMgr.cfg.SSID, bhMgr.cfg.IfName
+				st.BackhaulSSID, st.BackhaulIface = bhMgr.cfg.SSID, bhMgr.iface()
 			}
 			st.Radios = statusRadios[:radioSrc.Radios(statusRadios[:], now)]
 			st.Links = statusLinks[:neighbors.Links(statusLinks[:], now)]

@@ -1,0 +1,355 @@
+{
+ "date": "2026-11-17",
+ "build": "working tree after 6640048 with multi-link backhaul support (internal/backhaul/mlo.go, cmd/wmeshd/backhaul_mlo.go); binary run from the agent's RAM disk",
+ "devices": {
+  "controller": "T2 G1TK7EY000506: multi-link access point made at runtime by hand (multi-link device wmmld0, links wmml2 on wifi2 and wmml3 on wifi3), added to the running hostapd with its own configuration; /etc/config/wireless untouched",
+  "agent": "T2 G1TK7EY00023A: multi-link station (device wmbhmld0, links wmbhml0 on wifi2 and wmbhml1 on wifi3), created, joined and supervised by wmeshd"
+ },
+ "link": "one WPA3-SAE association over two 6 GHz radios: 6595 MHz (channel 129) and 5955 MHz (channel 1), 160 MHz each, 802.11be EHT, simultaneous transmit and receive (STR)",
+ "results": [
+  {
+   "case": "M0",
+   "title": "vendor configuration path (UCI wifi-mld) for the multi-link access point",
+   "pass": false,
+   "measured": "multi-link device and link interfaces are created, but hostapd fails every added 6 GHz BSS with 'Failed to set beacon parameters' and the production 6 GHz BSSes on both radios stay down until the configuration is rolled back"
+  },
+  {
+   "case": "M1",
+   "title": "multi-link association formed at runtime, both links carry traffic",
+   "pass": true,
+   "measured": "access point reports MLO: Yes, 1 partner link, STR capable; per-link packet counters split 46-50 % / 50-54 % in both directions",
+   "tcp_runs_by_hand": [
+    {
+     "run": "tcp_1_up",
+     "mbit_s": 1216,
+     "tcp_retransmits": 0
+    },
+    {
+     "run": "tcp_1_down",
+     "mbit_s": 1063,
+     "tcp_retransmits": 0
+    },
+    {
+     "run": "tcp_4_up",
+     "mbit_s": 2431,
+     "tcp_retransmits": 0
+    },
+    {
+     "run": "tcp_4_down",
+     "mbit_s": 1158,
+     "tcp_retransmits": 0
+    },
+    {
+     "run": "tcp_8_up",
+     "mbit_s": 1930,
+     "tcp_retransmits": 19
+    },
+    {
+     "run": "tcp_8_down",
+     "mbit_s": 2872,
+     "tcp_retransmits": 0
+    }
+   ],
+   "tcp_runs_with_radio_counters": [
+    {
+     "run": "tcp_1_up",
+     "direction": "23A -> 506",
+     "streams": 1,
+     "seconds": 15,
+     "mbit_s": 1226,
+     "tcp_retransmits": 11,
+     "link_packets": {
+      "high_6595": 731863,
+      "low_5955": 856807
+     },
+     "agent_tx": {
+      "high_6595": {
+       "msdu": 731863,
+       "retried": 14552,
+       "retried_more_than_once": 831,
+       "failed": 0,
+       "dropped": 0
+      },
+      "low_5955": {
+       "msdu": 856807,
+       "retried": 5644,
+       "retried_more_than_once": 184,
+       "failed": 0,
+       "dropped": 0
+      }
+     },
+     "agent_rx": {
+      "rx_errors": 0,
+      "mic_errors": 0,
+      "netdev_rx_errors": 99,
+      "netdev_dropped": 0
+     },
+     "share_high_percent": 46.1,
+     "agent_tx_retried_percent": 1.27,
+     "netdev_errors_dropped": 99,
+     "failed_dropped": 0
+    },
+    {
+     "run": "tcp_1_down",
+     "direction": "506 -> 23A",
+     "streams": 1,
+     "seconds": 15,
+     "mbit_s": 1004,
+     "tcp_retransmits": 0,
+     "link_packets": {
+      "high_6595": 623452,
+      "low_5955": 677444
+     },
+     "agent_tx": {
+      "high_6595": {
+       "msdu": 195986,
+       "retried": 2816,
+       "retried_more_than_once": 8,
+       "failed": 0,
+       "dropped": 0
+      },
+      "low_5955": {
+       "msdu": 210292,
+       "retried": 2473,
+       "retried_more_than_once": 3,
+       "failed": 0,
+       "dropped": 0
+      }
+     },
+     "agent_rx": {
+      "rx_errors": 0,
+      "mic_errors": 0,
+      "netdev_rx_errors": 183,
+      "netdev_dropped": 0
+     },
+     "share_high_percent": 47.9,
+     "agent_tx_retried_percent": 1.3,
+     "netdev_errors_dropped": 183,
+     "failed_dropped": 0
+    },
+    {
+     "run": "tcp_4_up",
+     "direction": "23A -> 506",
+     "streams": 4,
+     "seconds": 15,
+     "mbit_s": 1648,
+     "tcp_retransmits": 0,
+     "link_packets": {
+      "high_6595": 1015768,
+      "low_5955": 1118575
+     },
+     "agent_tx": {
+      "high_6595": {
+       "msdu": 1015768,
+       "retried": 14741,
+       "retried_more_than_once": 452,
+       "failed": 0,
+       "dropped": 0
+      },
+      "low_5955": {
+       "msdu": 1118575,
+       "retried": 6075,
+       "retried_more_than_once": 76,
+       "failed": 0,
+       "dropped": 0
+      }
+     },
+     "agent_rx": {
+      "rx_errors": 0,
+      "mic_errors": 0,
+      "netdev_rx_errors": 13,
+      "netdev_dropped": 0
+     },
+     "share_high_percent": 47.6,
+     "agent_tx_retried_percent": 0.98,
+     "netdev_errors_dropped": 13,
+     "failed_dropped": 0
+    },
+    {
+     "run": "tcp_4_down",
+     "direction": "506 -> 23A",
+     "streams": 4,
+     "seconds": 15,
+     "mbit_s": 2615,
+     "tcp_retransmits": 178,
+     "link_packets": {
+      "high_6595": 1674795,
+      "low_5955": 1711714
+     },
+     "agent_tx": {
+      "high_6595": {
+       "msdu": 578670,
+       "retried": 11429,
+       "retried_more_than_once": 318,
+       "failed": 0,
+       "dropped": 0
+      },
+      "low_5955": {
+       "msdu": 763010,
+       "retried": 15767,
+       "retried_more_than_once": 280,
+       "failed": 0,
+       "dropped": 0
+      }
+     },
+     "agent_rx": {
+      "rx_errors": 0,
+      "mic_errors": 0,
+      "netdev_rx_errors": 45,
+      "netdev_dropped": 0
+     },
+     "share_high_percent": 49.5,
+     "agent_tx_retried_percent": 2.03,
+     "netdev_errors_dropped": 45,
+     "failed_dropped": 0
+    },
+    {
+     "run": "tcp_8_up",
+     "direction": "23A -> 506",
+     "streams": 8,
+     "seconds": 15,
+     "mbit_s": 2704,
+     "tcp_retransmits": 12,
+     "link_packets": {
+      "high_6595": 1718946,
+      "low_5955": 1787486
+     },
+     "agent_tx": {
+      "high_6595": {
+       "msdu": 1718946,
+       "retried": 41888,
+       "retried_more_than_once": 2984,
+       "failed": 0,
+       "dropped": 0
+      },
+      "low_5955": {
+       "msdu": 1787486,
+       "retried": 14440,
+       "retried_more_than_once": 1263,
+       "failed": 0,
+       "dropped": 0
+      }
+     },
+     "agent_rx": {
+      "rx_errors": 0,
+      "mic_errors": 0,
+      "netdev_rx_errors": 208,
+      "netdev_dropped": 0
+     },
+     "share_high_percent": 49.0,
+     "agent_tx_retried_percent": 1.61,
+     "netdev_errors_dropped": 208,
+     "failed_dropped": 0
+    },
+    {
+     "run": "tcp_8_down",
+     "direction": "506 -> 23A",
+     "streams": 8,
+     "seconds": 15,
+     "mbit_s": 2817,
+     "tcp_retransmits": 0,
+     "link_packets": {
+      "high_6595": 1783581,
+      "low_5955": 1866597
+     },
+     "agent_tx": {
+      "high_6595": {
+       "msdu": 839554,
+       "retried": 17118,
+       "retried_more_than_once": 346,
+       "failed": 0,
+       "dropped": 0
+      },
+      "low_5955": {
+       "msdu": 917895,
+       "retried": 26528,
+       "retried_more_than_once": 782,
+       "failed": 0,
+       "dropped": 0
+      }
+     },
+     "agent_rx": {
+      "rx_errors": 0,
+      "mic_errors": 0,
+      "netdev_rx_errors": 330,
+      "netdev_dropped": 0
+     },
+     "share_high_percent": 48.9,
+     "agent_tx_retried_percent": 2.48,
+     "netdev_errors_dropped": 330,
+     "failed_dropped": 0
+    }
+   ],
+   "single_link_reference_mbit_s": "1273-1568 (2026-11-16, same devices, 6595 MHz only)"
+  },
+  {
+   "case": "M2",
+   "title": "wmeshd forms the multi-link association by itself and reports it",
+   "pass": true,
+   "measured": "daemon replaced its own single-link station, created the device and both links, joined in under 8 s; controller shows the agent with two backhaul radios and two measured backhaul links (-44 and -45 dBm)"
+  },
+  {
+   "case": "M3",
+   "title": "scan strategy of the station links",
+   "pass": true,
+   "rejoin_link_back_s": {
+    "full_band_scan": [
+     1.76,
+     1.75
+    ],
+    "each_link_scans_only_its_own_channel": [
+     0.52,
+     0.54,
+     0.54,
+     0.52
+    ]
+   },
+   "measured": "a link told to scan its partner's channel as well never joins (station stays DISCONNECTED); first join 3.83 s with a full-band scan, 1.61 s with pinned channels"
+  },
+  {
+   "case": "M4",
+   "title": "access point deauthenticates the multi-link station: traffic gap at 100 ms resolution (2 Mbit/s UDP, agent to controller)",
+   "pass": true,
+   "traffic_gap_s": {
+    "by_hand_supplicant_only": [
+     3.0,
+     1.4,
+     1.4,
+     1.4,
+     1.4,
+     1.4,
+     1.4,
+     1.4
+    ],
+    "daemon_first_build": [
+     1.5,
+     1.5,
+     1.5,
+     5.4,
+     5.2
+    ],
+    "daemon_waits_for_supplicant": [
+     1.4,
+     2.9,
+     3.0,
+     1.5,
+     1.5,
+     1.5
+    ]
+   },
+   "measured": "both radio links are back 0.48-0.55 s after the kick (kernel log); traffic waits for the key handshake, whose first message the access point sends before the station's links are up and repeats only after a fixed 1 s. The first daemon build restarted the station when it caught it between two steps (5.2-5.4 s); it now waits 3 s of no activity before restarting"
+  },
+  {
+   "case": "M5",
+   "title": "one access point link administratively disabled",
+   "pass": false,
+   "measured": "the whole multi-link association drops, the partner access point link goes down with it, and nothing recovers until both access point links are re-enabled; after that the station rejoins by itself. Needs an access-point-side supervisor"
+  },
+  {
+   "case": "M6",
+   "title": "interface lifecycle on the station",
+   "pass": true,
+   "measured": "deleting the link interfaces is safe; deleting the multi-link device itself crashes the kernel (NULL dereference after 'Destroying bond as no slaves are present') and the unit reboots; adding a link to a radio that already carries a station interface hung the unit once. The daemon never deletes the device and removes its single-link station before creating links"
+  }
+ ]
+}

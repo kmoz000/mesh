@@ -444,6 +444,39 @@ streams, WPA3-SAE). `/etc/config/wireless` was byte-identical before and after.
 - Still done by hand in these runs: the root's backhaul BSS, the address on
   the station interface, and a firewall rule for UDP 48213 on each unit.
 
+**Multi-link backhaul on the same routers (2026-11-17)**
+
+Both 6 GHz radios joined into one Wi-Fi 7 multi-link association (5955 MHz and
+6595 MHz, 160 MHz each, WPA3-SAE). The station side is created, joined and
+supervised by `wmeshd`; the access point side was built by hand at run time.
+Enable it on an agent in `/etc/config/wmesh`; the single link stays configured
+as the fallback:
+
+```
+option backhaul_mlo_ssid   'wmesh-mlo'
+option backhaul_mlo_radios 'wifi2,wifi3'
+option backhaul_mlo_freqs  '6595,5955'
+```
+
+| Event | Result |
+|---|---|
+| iperf3 TCP, 8 streams, both directions | 1,930–2,872 Mbit/s (one link: 1,416–1,568) |
+| iperf3 TCP, 1 stream | 1,004–1,226 Mbit/s, no gain: one CPU core is the limit |
+| Share of frames on the upper link | 46–50% in every run |
+| Radio counters | 1.0–2.5% of frames retried; 0 failed, 0 dropped |
+| AP deauthenticates the station (6 trials) | both links back in 0.5 s; traffic back in 1.4–1.5 s (4) or 2.9–3.0 s (2) |
+| One AP link disabled | whole association lost until both AP links are restarted |
+
+- Each station link scans only its own channel: rejoin 0.53 s against 1.75 s
+  with a full-band scan. A link told to scan its partner's channel never joins.
+- Traffic returns about 1 s after the radios because the vendor `hostapd`
+  repeats the first handshake message only after a fixed 1 s.
+- On this firmware, deleting a multi-link device reboots the router. `wmeshd`
+  deletes only the links and reuses the device.
+- Not yet measured: restart of an idle station, fallback to the single link
+  and return, daemon restart under traffic. Not working yet: moving a node
+  from its wired uplink to the mesh.
+
 Full data: [`validation/t2-hardware-2026-11-16.json`](validation/t2-hardware-2026-11-16.json).
 
 **Automated tests** — all packages pass (`go test ./...`): protocol codec and

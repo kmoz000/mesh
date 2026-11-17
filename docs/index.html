@@ -633,7 +633,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 05</span>
     <h2 id="onair-t">On the real link</h2>
-    <p class="lede">The same build on two T2 units, with the mesh control riding the 6 GHz link it manages. Measured 2026-11-16.</p>
+    <p class="lede">The same build on two T2 units, with the mesh control riding the 6 GHz link it manages. Measured 2026-11-16 and 2026-11-17.</p>
   </div>
   <div class="hw-grid">
     <figure class="plate reveal">
@@ -669,6 +669,33 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
         <a class="btn ghost" href="validation/t2-hardware-2026-11-16.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
+      </div>
+    </div>
+  </div>
+  <div class="proof-grid">
+    <div class="measure reveal" role="img" aria-label="Both 6 GHz radios joined into one multi-link association: up to 2,872 megabits per second against 1,568 on one link, traffic split 49 to 51 across the links, no failed or dropped frames, traffic back 1.4 seconds after being knocked off">
+      <div class="mh"><span>Two radios, one link</span><span>Wi-Fi&nbsp;7 multi-link · measured 2026-11-17</span></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">One 6 GHz link, 8 TCP streams</span><span class="mval full num">1,568 Mbit/s</span></div><div class="mbar"><i style="width:52%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Both 6 GHz links, 8 TCP streams</span><span class="mval full num">2,872 Mbit/s</span></div><div class="mbar"><i style="width:96%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Share of frames on the upper link</span><span class="mval full num">46–50%</span></div><div class="mbar"><i style="width:49%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Knocked off: traffic flowing again</span><span class="mval full num">1.4 s</span></div><div class="mbar"><i style="width:14%"></i></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Frames failed or dropped</span><span class="mval">0</span></div></div>
+    </div>
+    <div class="proof-copy reveal">
+      <p>Each T2 has two 6&nbsp;GHz radios. The daemon now joins them into <span class="em">one</span>
+        association that uses both at once, and falls back to a single radio when that cannot be had.
+        With several streams the link carried nearly twice as much; a single stream gained nothing,
+        because one processor core on the router is the limit.</p>
+      <ul class="evlist">
+        <li><span class="tick">✓</span><span>Built at run time: the vendor's own configuration path <span class="em">failed</span> and took the 6&nbsp;GHz networks down with it.</span></li>
+        <li><span class="tick">✓</span><span>Each link scans only its own channel: rejoin fell from 1.75&nbsp;s to <span class="em">0.53&nbsp;s</span>.</span></li>
+        <li><span class="tick">✓</span><span>The controller sees <span class="em">both</span> backhaul radios and measures both links.</span></li>
+      </ul>
+      <p class="heal-note">Not done yet: the access point side is still set up by hand and does not survive losing
+        one of its links, four fault cases were not run, and moving a node from its cable to the mesh did not work
+        on the first attempt.</p>
+      <div class="cta">
+        <a class="btn ghost" href="validation/t2-mlo-2026-11-17.json"><span class="fill" aria-hidden="true"></span>Raw multi-link results</a>
       </div>
     </div>
   </div>

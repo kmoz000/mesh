@@ -137,6 +137,18 @@ func statusMatches(cfg Config, status string) bool {
 	return true
 }
 
+// scanResultsHave reports whether a SCAN_RESULTS reply (tab-separated: bssid,
+// frequency, signal, flags, ssid) lists the SSID.
+func scanResultsHave(results, ssid string) bool {
+	for _, ln := range strings.Split(results, "\n") {
+		f := strings.Split(ln, "\t")
+		if len(f) >= 5 && f[4] == ssid {
+			return true
+		}
+	}
+	return false
+}
+
 // parseMAC parses "aa:bb:cc:dd:ee:ff" into 6 bytes. ok=false on malformed input.
 func parseMAC(s string) (mac [6]byte, ok bool) {
 	parts := strings.Split(strings.TrimSpace(s), ":")

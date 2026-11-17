@@ -15,6 +15,11 @@ config wmesh 'global'
 	option backhaul_bssid ''
 	option backhaul_freq ''
 	option backhaul_4addr '0'
+	# --- optional multi-link backhaul (802.11be MLO): one association over several
+	#     radios, preferred over the single link above, which stays the fallback ---
+	option backhaul_mlo_ssid ''
+	option backhaul_mlo_radios ''
+	option backhaul_mlo_freqs ''
 
 	# --- optional GPS distance sync ---
 	option gps '0'
