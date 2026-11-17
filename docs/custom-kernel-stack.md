@@ -961,14 +961,14 @@ socket. The IE is specified as a hex-encoded TLV.
 
 **Static config (in hostapd.conf):**
 ```
-vendor_elements=dd11035734d01010100000000000000000100
-#               ^^ ^^ ^^^^^^^^ ^^ ^^^^^^^^^^^^^^ ^^ ^^
-#               tag len OUI+type ver role  netid   proto caps
+vendor_elements=dd1103574d0101010000000000000000010000
+#               ^^ ^^ ^^^^^^^^ ^^ ^^ ^^^^^^^^^^^^^^^^ ^^^^ ^^
+#               tag len OUI+type ver role  netid(8B)   proto caps
 ```
 
 **Runtime via hostapd_cli:**
 ```sh
-hostapd_cli -i ath0 set vendor_elements dd11035734d01010100000000000000000100
+hostapd_cli -i ath0 set vendor_elements dd1103574d0101010000000000000000010000
 hostapd_cli -i ath0 update_beacon
 ```
 
@@ -1026,13 +1026,13 @@ define KernelPackage/wmesh-ethertype
   TITLE:=WantasticMesh EtherType 0x88B5 fast path
   FILES:=$(PKG_BUILD_DIR)/wmesh_ethertype.ko
   AUTOLOAD:=$(call AutoLoad,90,wmesh_ethertype)
-  DEPENDS:=+kmod-nf-conntrack
+  DEPENDS:=
 endef
 
 define KernelPackage/wmesh-ethertype/description
   Kernel protocol handler for WantasticMesh control frames
   (EtherType 0x88B5). Provides /dev/wmesh character device
-  for sub-microsecond frame injection and capture.
+  for low-latency frame injection and capture.
 endef
 
 # --- wmesh-genl module ---
@@ -1052,7 +1052,6 @@ define Build/Compile
 	$(MAKE) -C "$(LINUX_DIR)" \
 		$(KERNEL_MAKE_FLAGS) \
 		M="$(PKG_BUILD_DIR)" \
-		EXTRA_CFLAGS="-DMODULE -DKBUILD_MODNAME=\\\"wmesh\\\"" \
 		modules
 endef
 
