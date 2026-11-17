@@ -64,6 +64,29 @@ func Open(path string) (*Conn, error) {
 // Path returns the control-socket path this connection was opened with.
 func (c *Conn) Path() string { return c.path }
 
+// RawFd returns the underlying socket file descriptor via SyscallConn so it
+// can be added to a ppoll set. The fd is valid only while the Conn is open.
+func (c *Conn) RawFd() (int, error) {
+	if c == nil {
+		return -1, ErrClosed
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.c == nil {
+		return -1, ErrClosed
+	}
+	raw, err := c.c.SyscallConn()
+	if err != nil {
+		return -1, err
+	}
+	fd := -1
+	cerr := raw.Control(func(f uintptr) { fd = int(f) })
+	if cerr != nil {
+		return -1, cerr
+	}
+	return fd, nil
+}
+
 // Close releases the socket. Safe to call more than once.
 func (c *Conn) Close() {
 	if c != nil {

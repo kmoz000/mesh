@@ -22,16 +22,19 @@ const (
 	nlmsgDone    = 3
 	nlmsgOverrun = 4
 
-	genlIDCtrl          = 0x10
-	ctrlCmdGetFamily    = 3
-	ctrlAttrFamilyID    = 1
-	ctrlAttrFamilyName  = 2
-	nl80211CmdNewIf     = 7
-	nl80211CmdDelIf     = 8
-	nl80211CmdSetSta    = 18
-	nl80211CmdGetSta    = 17
-	nl80211CmdGetSurvey = 50
-	nl80211CmdSetPS     = 61
+	genlIDCtrl           = 0x10
+	ctrlCmdGetFamily     = 3
+	ctrlAttrFamilyID     = 1
+	ctrlAttrFamilyName   = 2
+	ctrlAttrMcastGroups  = 7
+	ctrlAttrMcastGrpName = 1
+	ctrlAttrMcastGrpID   = 2
+	nl80211CmdNewIf      = 7
+	nl80211CmdDelIf      = 8
+	nl80211CmdSetSta     = 18
+	nl80211CmdGetSta     = 17
+	nl80211CmdGetSurvey  = 50
+	nl80211CmdSetPS      = 61
 
 	nl80211AttrWiphy         = 1
 	nl80211AttrIfindex       = 3
@@ -39,6 +42,7 @@ const (
 	nl80211AttrIftype        = 5
 	nl80211AttrMAC           = 6
 	nl80211AttrStaInfo       = 21
+	nl80211AttrWiphyFreq     = 38
 	nl80211Attr4Addr         = 83
 	nl80211AttrSurveyInfo    = 84
 	nl80211AttrPSState       = 93
@@ -95,6 +99,15 @@ const (
 	SurveyHasBusy
 )
 
+// nl80211 command values carried by multicast events.
+const (
+	CmdNewStation     uint8 = 19
+	CmdDelStation     uint8 = 20
+	CmdDisconnect     uint8 = 48
+	CmdChSwitchNotify uint8 = 88
+	CmdRadarDetect    uint8 = 94
+)
+
 var (
 	ErrUnsupported = errors.New("nl80211: unsupported platform")
 	ErrClosed      = errors.New("nl80211: client closed")
@@ -103,6 +116,7 @@ var (
 	ErrMalformed   = errors.New("nl80211: malformed netlink message")
 	ErrOverflow    = errors.New("nl80211: message buffer full")
 	ErrNoFamily    = errors.New("nl80211: generic-netlink family not found")
+	ErrNoGroup     = errors.New("nl80211: multicast group not found")
 )
 
 // Station is the bounded subset of NL80211_ATTR_STA_INFO used by the control
@@ -132,6 +146,24 @@ type Survey struct {
 	Have         uint8
 	TimeMs       uint64
 	BusyMs       uint64
+}
+
+// Event is a parsed nl80211 multicast notification. Attrs aliases the
+// receive buffer and is only valid until the next Recv call. For
+// NEW_STATION/DEL_STATION events the full attribute set (including
+// NL80211_ATTR_STA_INFO) is available via Attrs and can be fed to
+// parseStation.
+type Event struct {
+	Cmd     uint8
+	Ifindex int
+	MAC     [6]byte
+	FreqMHz uint32
+	Attrs   []byte
+}
+
+type mcastGroup struct {
+	name string
+	id   uint32
 }
 
 type attribute struct {
@@ -405,4 +437,56 @@ func parseSurvey(attrs []byte) (Survey, bool, error) {
 		return nil
 	})
 	return s, true, err
+}
+
+func parseMcastGroups(data []byte) ([]mcastGroup, error) {
+	var groups []mcastGroup
+	err := walkAttrs(data, func(_ uint16, entry []byte) error {
+		var g mcastGroup
+		if err := walkAttrs(entry, func(typ uint16, payload []byte) error {
+			switch typ {
+			case ctrlAttrMcastGrpName:
+				if len(payload) > 0 && payload[len(payload)-1] == 0 {
+					payload = payload[:len(payload)-1]
+				}
+				g.name = string(payload)
+			case ctrlAttrMcastGrpID:
+				if len(payload) >= 4 {
+					g.id = binary.NativeEndian.Uint32(payload)
+				}
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if g.name != "" && g.id != 0 {
+			groups = append(groups, g)
+		}
+		return nil
+	})
+	return groups, err
+}
+
+func parseEvent(cmd uint8, attrs []byte) Event {
+	var e Event
+	e.Cmd = cmd
+	e.Attrs = attrs
+	walkAttrs(attrs, func(typ uint16, payload []byte) error {
+		switch typ {
+		case nl80211AttrIfindex:
+			if len(payload) >= 4 {
+				e.Ifindex = int(binary.NativeEndian.Uint32(payload))
+			}
+		case nl80211AttrMAC:
+			if len(payload) >= 6 {
+				copy(e.MAC[:], payload[:6])
+			}
+		case nl80211AttrWiphyFreq:
+			if len(payload) >= 4 {
+				e.FreqMHz = binary.NativeEndian.Uint32(payload)
+			}
+		}
+		return nil
+	})
+	return e
 }

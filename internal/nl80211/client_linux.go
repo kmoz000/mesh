@@ -11,9 +11,11 @@ import (
 )
 
 const (
-	afNetlink      = 16
-	netlinkGeneric = 16
-	maxStations    = 512
+	afNetlink            = 16
+	netlinkGeneric       = 16
+	maxStations          = 512
+	solNetlink           = 270
+	netlinkAddMembership = 1
 )
 
 // Client owns one resolved NETLINK_GENERIC socket. It is not safe for
@@ -23,6 +25,7 @@ type Client struct {
 	pid    uint32
 	seq    uint32
 	family uint16
+	groups []mcastGroup
 	open   bool
 }
 
@@ -87,6 +90,17 @@ func (c *Client) resolveFamily(name string) (uint16, error) {
 			}
 			if ok && len(p) >= 2 {
 				family = binary.NativeEndian.Uint16(p)
+			}
+			g, ok, err := findAttr(attrs, ctrlAttrMcastGroups)
+			if err != nil {
+				return err
+			}
+			if ok {
+				groups, err := parseMcastGroups(g)
+				if err != nil {
+					return err
+				}
+				c.groups = groups
 			}
 			return nil
 		})
@@ -326,4 +340,99 @@ func NewMeshInterface(phy int, ifname string) error {
 
 func DeleteInterface(ifindex int) error {
 	return withClient(func(c *Client) error { return c.DeleteInterface(ifindex) })
+}
+
+// EventListener receives nl80211 multicast events on a dedicated netlink
+// socket. It is not safe for concurrent use.
+type EventListener struct {
+	fd     int
+	family uint16
+	open   bool
+}
+
+// OpenEventListener opens a dedicated generic-netlink socket, resolves the
+// nl80211 family, and subscribes to the named multicast groups (e.g. "mlme",
+// "scan", "regulatory").
+func OpenEventListener(groups ...string) (*EventListener, error) {
+	c, err := Open()
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range groups {
+		var id uint32
+		for _, g := range c.groups {
+			if g.name == name {
+				id = g.id
+				break
+			}
+		}
+		if id == 0 {
+			c.Close()
+			return nil, ErrNoGroup
+		}
+		if err := syscall.SetsockoptInt(c.fd, solNetlink, netlinkAddMembership, int(id)); err != nil {
+			c.Close()
+			return nil, err
+		}
+	}
+	l := &EventListener{fd: c.fd, family: c.family, open: true}
+	c.fd = -1
+	c.open = false
+	return l, nil
+}
+
+// Recv blocks until an nl80211 multicast event arrives and parses it into an
+// Event. The returned Event.Attrs aliases buf and is only valid until the
+// next call to Recv.
+func (l *EventListener) Recv(buf []byte) (Event, error) {
+	if l == nil || !l.open {
+		return Event{}, ErrClosed
+	}
+	for {
+		n, _, err := syscall.Recvfrom(l.fd, buf, 0)
+		if err != nil {
+			return Event{}, err
+		}
+		var ev Event
+		var found bool
+		err = parseMessages(buf[:n], func(m message) error {
+			if found {
+				return nil
+			}
+			switch m.typ {
+			case nlmsgNoop, nlmsgDone, nlmsgError, nlmsgOverrun:
+				return nil
+			}
+			if m.typ == l.family {
+				ev = parseEvent(m.cmd, m.body)
+				found = true
+			}
+			return nil
+		})
+		if err != nil {
+			return Event{}, err
+		}
+		if found {
+			return ev, nil
+		}
+	}
+}
+
+// Fd returns the underlying file descriptor for use with ppoll(2).
+func (l *EventListener) Fd() int {
+	if l == nil {
+		return -1
+	}
+	return l.fd
+}
+
+// Close releases the socket. It is safe to call more than once.
+func (l *EventListener) Close() error {
+	if l == nil || !l.open {
+		return nil
+	}
+	err := syscall.Close(l.fd)
+	l.fd = -1
+	l.open = false
+	return err
 }

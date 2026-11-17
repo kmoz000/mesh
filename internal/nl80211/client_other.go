@@ -32,3 +32,10 @@ func NewStationInterface(int, string, bool) error        { return ErrUnsupported
 func NewMeshInterface(int, string) error                 { return ErrUnsupported }
 func DeleteInterface(int) error                          { return ErrUnsupported }
 func SetInterfaceUp(string) error                        { return ErrUnsupported }
+
+type EventListener struct{}
+
+func OpenEventListener(...string) (*EventListener, error) { return nil, ErrUnsupported }
+func (l *EventListener) Recv([]byte) (Event, error)       { return Event{}, ErrUnsupported }
+func (l *EventListener) Fd() int                          { return -1 }
+func (l *EventListener) Close() error                     { return nil }
