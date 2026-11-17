@@ -58,7 +58,7 @@ func (w *jsonWriter) close(c byte) {
 	w.first = w.first[:len(w.first)-1]
 }
 
-func (w *jsonWriter) str(k, v string)  { w.key(k); w.b = appendJSONString(w.b, v) }
+func (w *jsonWriter) str(k, v string)       { w.key(k); w.b = appendJSONString(w.b, v) }
 func (w *jsonWriter) num(k string, v int64) { w.key(k); w.b = strconv.AppendInt(w.b, v, 10) }
 func (w *jsonWriter) float(k string, v float64, prec int) {
 	w.key(k)
