@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"sort"
 	"strconv"
 	"time"
 
@@ -60,6 +61,9 @@ func (w *jsonWriter) close(c byte) {
 
 func (w *jsonWriter) str(k, v string)       { w.key(k); w.b = appendJSONString(w.b, v) }
 func (w *jsonWriter) num(k string, v int64) { w.key(k); w.b = strconv.AppendInt(w.b, v, 10) }
+
+// item writes a bare integer value inside an array (no key).
+func (w *jsonWriter) item(v int64) { w.sep(); w.b = strconv.AppendInt(w.b, v, 10) }
 func (w *jsonWriter) float(k string, v float64, prec int) {
 	w.key(k)
 	w.b = strconv.AppendFloat(w.b, v, 'f', prec, 64)
@@ -148,6 +152,60 @@ func writeLinks(w *jsonWriter, links []wmproto.LinkRecord) {
 	w.close(']')
 }
 
+func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
+	w.open("link_telemetry", '[')
+	for _, t := range telem {
+		w.open("", '{')
+		w.hex("peer_mac", t.Peer[:])
+		w.num("radio", int64(t.LocalRadio))
+		w.num("signal_dbm", int64(t.SignalDBm))
+		w.float("tx_mbps", t.TxMbps, 1)
+		w.float("rx_mbps", t.RxMbps, 1)
+		w.num("tx_bytes", int64(t.TxBytes))
+		w.num("rx_bytes", int64(t.RxBytes))
+		w.num("tx_packets", int64(t.TxPackets))
+		w.num("rx_packets", int64(t.RxPackets))
+		w.num("tx_retries", int64(t.TxRetries))
+		w.num("tx_failed", int64(t.TxFailed))
+		w.num("inactive_ms", int64(t.InactiveMs))
+		w.close('}')
+	}
+	w.close(']')
+}
+
+func writeSurveys(w *jsonWriter, surveys []surveyInfo) {
+	w.open("surveys", '[')
+	for _, s := range surveys {
+		w.open("", '{')
+		w.num("freq_mhz", int64(s.FreqMHz))
+		w.num("noise_dbm", int64(s.NoiseDBm))
+		w.num("active_ms", int64(s.ActiveMs))
+		w.num("busy_ms", int64(s.BusyMs))
+		var pct float64
+		if s.ActiveMs > 0 {
+			pct = float64(s.BusyMs) / float64(s.ActiveMs) * 100
+			if pct > 100 {
+				pct = 100
+			}
+		}
+		w.float("utilization_pct", pct, 1)
+		w.close('}')
+	}
+	w.close(']')
+}
+
+// writeTransport emits the transport descriptor. The ethertype and type are
+// constants matching transport.EtherType (0x88B5) and the layer-2 AF_PACKET
+// transport; they are inlined to avoid importing the transport package, which
+// would pull in linux-only dependencies on other platforms.
+func writeTransport(w *jsonWriter, ifaces int) {
+	w.open("transport", '{')
+	w.str("type", "l2")
+	w.str("ethertype", "0x88b5")
+	w.num("interfaces", int64(ifaces))
+	w.close('}')
+}
+
 func writePosition(w *jsonWriter, has bool, p wmproto.PositionRecord) {
 	w.open("position", '{')
 	w.flag("gps", has)
@@ -205,13 +263,162 @@ func planFor(nodes []controller.Node) coord.Plan {
 	return coord.Engine{WeakBackhaulDBm: -75}.Tick(states, coord.AllAdjacent{})
 }
 
+// meshConnected reports whether every non-stale node can reach every other
+// non-stale node through links: a BFS over the bipartite node-MAC graph.
+// NodeID embeds the node's MAC in its first six bytes (see deriveNodeID), so a
+// link's peer MAC can be matched to a node by comparing those bytes.
+func meshConnected(nodes []controller.Node) bool {
+	// Collect non-stale node indices.
+	active := make([]int, 0, len(nodes))
+	for i := range nodes {
+		if !nodes[i].Stale {
+			active = append(active, i)
+		}
+	}
+	if len(active) <= 1 {
+		return true
+	}
+	// Map the first 6 bytes of each active NodeID to the node's index.
+	type mac6 = [6]byte
+	macToIdx := make(map[mac6]int, len(active))
+	for _, idx := range active {
+		var m mac6
+		copy(m[:], nodes[idx].ID[:6])
+		macToIdx[m] = idx
+	}
+	// BFS from the first active node.
+	visited := make([]bool, len(nodes))
+	visited[active[0]] = true
+	queue := []int{active[0]}
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		nd := &nodes[cur]
+		for j := 0; j < nd.NumLinks; j++ {
+			peer := nd.Links[j].Peer
+			if idx, ok := macToIdx[peer]; ok && !visited[idx] {
+				visited[idx] = true
+				queue = append(queue, idx)
+			}
+		}
+	}
+	for _, idx := range active {
+		if !visited[idx] {
+			return false
+		}
+	}
+	return true
+}
+
+// bandStats aggregates per-band radio information across all nodes.
+type bandStats struct {
+	band        uint8
+	nodeCount   int
+	channels    []uint16 // distinct, sorted ascending, channel 0 excluded
+	utilSum     int
+	radioCount  int
+	nodeSeen    map[int]bool // node indices already counted
+	channelSet  map[uint16]bool
+	// channelNodes tracks per-channel node count for conflict detection.
+	channelNodes map[uint16]int
+}
+
 // controllerStatusJSON is the controller's whole view: every node it has
-// heard, its radios, links and position, pairwise GPS distances and the plan.
+// heard, its radios, links and position, pairwise GPS distances, topology,
+// environment and the plan.
 func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, now, started time.Time) []byte {
+	// --- pre-pass: compute summary stats ---
+	var activeNodes, staleNodes, totalLinks, backhaulLinks, mloRadios, gpsFixes int64
+	for i := range nodes {
+		nd := &nodes[i]
+		if nd.Stale {
+			staleNodes++
+		} else {
+			activeNodes++
+		}
+		totalLinks += int64(nd.NumLinks)
+		for j := 0; j < nd.NumLinks; j++ {
+			if nd.Links[j].Flags&wmproto.LinkBackhaul != 0 {
+				backhaulLinks++
+			}
+		}
+		for j := 0; j < nd.NumRadios; j++ {
+			if nd.Radios[j].Flags&wmproto.RadioMLO != 0 {
+				mloRadios++
+			}
+		}
+		if nd.HasPosition && nd.Position.Valid() {
+			gpsFixes++
+		}
+	}
+
+	// --- pre-pass: band stats for environment ---
+	bandMap := map[uint8]*bandStats{} // band code -> stats
+	for i := range nodes {
+		nd := &nodes[i]
+		for j := 0; j < nd.NumRadios; j++ {
+			r := nd.Radios[j]
+			bs, ok := bandMap[r.Band]
+			if !ok {
+				bs = &bandStats{
+					band:         r.Band,
+					nodeSeen:     map[int]bool{},
+					channelSet:   map[uint16]bool{},
+					channelNodes: map[uint16]int{},
+				}
+				bandMap[r.Band] = bs
+			}
+			if !bs.nodeSeen[i] {
+				bs.nodeSeen[i] = true
+				bs.nodeCount++
+			}
+			if r.Channel != 0 && !bs.channelSet[r.Channel] {
+				bs.channelSet[r.Channel] = true
+			}
+			if r.Channel != 0 {
+				bs.channelNodes[r.Channel]++
+			}
+			bs.utilSum += int(r.Utilization)
+			bs.radioCount++
+		}
+	}
+	// Sorted band codes for deterministic output.
+	bandCodes := make([]uint8, 0, len(bandMap))
+	for code := range bandMap {
+		bandCodes = append(bandCodes, code)
+	}
+	sort.Slice(bandCodes, func(i, j int) bool { return bandCodes[i] < bandCodes[j] })
+	// Build sorted channel lists.
+	for _, bs := range bandMap {
+		bs.channels = make([]uint16, 0, len(bs.channelSet))
+		for ch := range bs.channelSet {
+			bs.channels = append(bs.channels, ch)
+		}
+		sort.Slice(bs.channels, func(i, j int) bool { return bs.channels[i] < bs.channels[j] })
+	}
+	// Count channel conflicts: pairs of nodes sharing the same channel on the same band.
+	var channelConflicts int64
+	for _, bs := range bandMap {
+		for _, n := range bs.channelNodes {
+			if n > 1 {
+				channelConflicts += int64(n * (n - 1) / 2)
+			}
+		}
+	}
+
 	w := &jsonWriter{}
 	w.open("", '{')
 	statusHeader(w, "controller", self, network, now, started)
 	w.num("agents_configured", int64(configured))
+
+	// --- summary stats ---
+	w.num("active_nodes", activeNodes)
+	w.num("stale_nodes", staleNodes)
+	w.num("total_links", totalLinks)
+	w.num("backhaul_links", backhaulLinks)
+	w.num("mlo_radios", mloRadios)
+	w.num("gps_fixes", gpsFixes)
+
 	w.open("nodes", '[')
 	for i := range nodes {
 		nd := &nodes[i]
@@ -247,6 +454,59 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 		}
 	}
 	w.close(']')
+
+	// --- topology ---
+	w.open("topology", '{')
+	w.open("edges", '[')
+	for i := range nodes {
+		nd := &nodes[i]
+		for j := 0; j < nd.NumLinks; j++ {
+			l := nd.Links[j]
+			w.open("", '{')
+			w.hex("node_id", nd.ID[:])
+			w.hex("peer_mac", l.Peer[:])
+			w.num("radio", int64(l.LocalRadio))
+			w.num("rssi_dbm", int64(l.RSSI))
+			w.flag("backhaul", l.Flags&wmproto.LinkBackhaul != 0)
+			w.flag("bidirectional", l.Flags&wmproto.LinkBidirectional != 0)
+			w.flag("mlo", l.Flags&wmproto.LinkMLO != 0)
+			w.flag("approximate", l.Flags&wmproto.LinkApprox != 0)
+			w.close('}')
+		}
+	}
+	w.close(']')
+	w.flag("mesh_connected", meshConnected(nodes))
+	w.num("stale_count", staleNodes)
+	w.num("active_count", activeNodes)
+	w.close('}')
+
+	// --- environment ---
+	w.open("environment", '{')
+	w.open("bands", '[')
+	for _, code := range bandCodes {
+		bs := bandMap[code]
+		w.open("", '{')
+		w.num("band_code", int64(bs.band))
+		if label := radioBandName(bs.band); label != "" {
+			w.str("band", label)
+		}
+		w.num("nodes", int64(bs.nodeCount))
+		w.open("channels", '[')
+		for _, ch := range bs.channels {
+			w.item(int64(ch))
+		}
+		w.close(']')
+		var avgUtil int64
+		if bs.radioCount > 0 {
+			avgUtil = int64(bs.utilSum / bs.radioCount)
+		}
+		w.num("avg_utilization", avgUtil)
+		w.close('}')
+	}
+	w.close(']')
+	w.num("channel_conflicts", channelConflicts)
+	w.close('}')
+
 	plan := planFor(nodes)
 	w.open("plan", '{')
 	w.open("channels", '[')
@@ -274,6 +534,31 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	return append(w.b, '\n')
 }
 
+// linkTelemetry holds per-station counters from nl80211 that are too heavy for
+// the wire protocol but valuable in the local status file.
+type linkTelemetry struct {
+	Peer       [6]byte
+	LocalRadio uint8
+	SignalDBm  int8
+	TxMbps     float64
+	RxMbps     float64
+	TxBytes    uint64
+	RxBytes    uint64
+	TxPackets  uint32
+	RxPackets  uint32
+	TxRetries  uint32
+	TxFailed   uint32
+	InactiveMs uint32
+}
+
+// surveyInfo holds channel utilisation data from nl80211 survey results.
+type surveyInfo struct {
+	FreqMHz  uint32
+	NoiseDBm int8
+	ActiveMs uint64
+	BusyMs   uint64
+}
+
 // agentStatus is what a leaf knows about itself.
 type agentStatus struct {
 	Self            wmproto.NodeID
@@ -283,12 +568,15 @@ type agentStatus struct {
 	ControllerAlive bool
 	Radios          []wmproto.RadioRecord
 	Links           []wmproto.LinkRecord
+	LinkTelemetry   []linkTelemetry
+	Surveys         []surveyInfo
 	HasPosition     bool
 	Position        wmproto.PositionRecord
 	BackhaulWanted  bool
 	BackhaulUp      bool
 	BackhaulSSID    string
 	BackhaulIface   string
+	TransportIfaces int
 }
 
 func agentStatusJSON(s agentStatus, now, started time.Time) []byte {
@@ -310,6 +598,9 @@ func agentStatusJSON(s agentStatus, now, started time.Time) []byte {
 	w.close('}')
 	writeRadios(w, s.Radios)
 	writeLinks(w, s.Links)
+	writeLinkTelemetry(w, s.LinkTelemetry)
+	writeSurveys(w, s.Surveys)
+	writeTransport(w, s.TransportIfaces)
 	writePosition(w, s.HasPosition, s.Position)
 	w.close('}')
 	return append(w.b, '\n')

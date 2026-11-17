@@ -260,6 +260,61 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 	return n
 }
 
+// Telemetry returns rich per-station counters for every associated peer. It
+// mirrors the Links loop but collects the full nlwifi.Station payload. Errors
+// are silently skipped so the status write stays best-effort.
+func (m *measuredNeighbors) Telemetry() []linkTelemetry {
+	if m == nil || m.src == nil {
+		return nil
+	}
+	caps := m.src.Snapshot()
+	var out []linkTelemetry
+	for _, r := range caps.Radios {
+		if r.Netdev == "" {
+			continue
+		}
+		idx, err := nlwifi.IfIndex(r.Netdev)
+		if err != nil {
+			continue
+		}
+		stas, err := nlwifi.Stations(idx)
+		if err != nil {
+			continue
+		}
+		for _, s := range stas {
+			out = append(out, linkTelemetry{
+				Peer: s.MAC, LocalRadio: r.Index, SignalDBm: s.SignalDBm,
+				TxMbps: s.TxMbps(), RxMbps: s.RxMbps(),
+				TxBytes: s.TxBytes, RxBytes: s.RxBytes,
+				TxPackets: s.TxPackets, RxPackets: s.RxPackets,
+				TxRetries: s.TxRetries, TxFailed: s.TxFailed,
+				InactiveMs: s.InactiveMs,
+			})
+		}
+	}
+	if m.peers != nil {
+		for _, pr := range m.peers.MeasuredPeers() {
+			idx, err := nlwifi.IfIndex(pr.StaIfName)
+			if err != nil {
+				continue
+			}
+			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
+			if err != nil || !ok {
+				continue
+			}
+			out = append(out, linkTelemetry{
+				Peer: pr.MAC, LocalRadio: pr.LocalRadio, SignalDBm: st.SignalDBm,
+				TxMbps: st.TxMbps(), RxMbps: st.RxMbps(),
+				TxBytes: st.TxBytes, RxBytes: st.RxBytes,
+				TxPackets: st.TxPackets, RxPackets: st.RxPackets,
+				TxRetries: st.TxRetries, TxFailed: st.TxFailed,
+				InactiveMs: st.InactiveMs,
+			})
+		}
+	}
+	return out
+}
+
 // combinedNeighbors reports measured links first (real RSSI), then fills any
 // remaining room with the 1905-observed approximate links.
 type combinedNeighbors struct {
@@ -393,7 +448,6 @@ func parseMAC(s string) [6]byte {
 	}
 	return mac
 }
-
 
 // usableIfindexes returns the indexes of Ethernet-type, non-loopback interfaces.
 func usableIfindexes() []uint32 {
@@ -1383,6 +1437,29 @@ func runAgent(args []string) error {
 			}
 			st.Radios = statusRadios[:radioSrc.Radios(statusRadios[:], now)]
 			st.Links = statusLinks[:neighbors.Links(statusLinks[:], now)]
+			st.LinkTelemetry = neighbors.measured.Telemetry()
+			// Survey: one entry per radio's operating channel (SurveyInUse).
+			caps := radioSrc.Snapshot()
+			var surveys []surveyInfo
+			for _, r := range caps.Radios {
+				if r.Netdev == "" {
+					continue
+				}
+				idx, serr := nlwifi.IfIndex(r.Netdev)
+				if serr != nil {
+					continue
+				}
+				sv, ok, serr := nlwifi.SurveyInUse(idx)
+				if serr != nil || !ok {
+					continue
+				}
+				surveys = append(surveys, surveyInfo{
+					FreqMHz: sv.FreqMHz, NoiseDBm: sv.NoiseDBm,
+					ActiveMs: sv.ActiveMs, BusyMs: sv.BusyMs,
+				})
+			}
+			st.Surveys = surveys
+			st.TransportIfaces = len(ifindexes)
 			if gpsSrc != nil {
 				st.Position, st.HasPosition = gpsSrc.Position(now)
 			}

@@ -24,13 +24,19 @@ func TestControllerStatusJSON(t *testing.T) {
 
 	raw := controllerStatusJSON(wmproto.NodeID{0xaa}, wmproto.NetworkID{0x11}, []controller.Node{root, leaf}, 1, now, now.Add(-time.Hour))
 	var doc struct {
-		Schema    int    `json:"schema"`
-		Role      string `json:"role"`
-		NodeID    string `json:"node_id"`
-		NetworkID string `json:"network_id"`
-		At        string `json:"at"`
-		UptimeS   int    `json:"uptime_s"`
-		Nodes     []struct {
+		Schema        int    `json:"schema"`
+		Role          string `json:"role"`
+		NodeID        string `json:"node_id"`
+		NetworkID     string `json:"network_id"`
+		At            string `json:"at"`
+		UptimeS       int    `json:"uptime_s"`
+		ActiveNodes   int    `json:"active_nodes"`
+		StaleNodes    int    `json:"stale_nodes"`
+		TotalLinks    int    `json:"total_links"`
+		BackhaulLinks int    `json:"backhaul_links"`
+		MLORadios     int    `json:"mlo_radios"`
+		GPSFixes      int    `json:"gps_fixes"`
+		Nodes         []struct {
 			ID     string `json:"id"`
 			Stale  bool   `json:"stale"`
 			AgeS   int    `json:"age_s"`
@@ -56,6 +62,31 @@ func TestControllerStatusJSON(t *testing.T) {
 		Distances []struct {
 			Meters float64 `json:"meters"`
 		} `json:"distances"`
+		Topology struct {
+			Edges []struct {
+				NodeID        string `json:"node_id"`
+				PeerMAC       string `json:"peer_mac"`
+				Radio         int    `json:"radio"`
+				RSSI          int    `json:"rssi_dbm"`
+				Backhaul      bool   `json:"backhaul"`
+				Bidirectional bool   `json:"bidirectional"`
+				MLO           bool   `json:"mlo"`
+				Approximate   bool   `json:"approximate"`
+			} `json:"edges"`
+			MeshConnected bool `json:"mesh_connected"`
+			StaleCount    int  `json:"stale_count"`
+			ActiveCount   int  `json:"active_count"`
+		} `json:"topology"`
+		Environment struct {
+			Bands []struct {
+				BandCode       int    `json:"band_code"`
+				Band           string `json:"band"`
+				Nodes          int    `json:"nodes"`
+				Channels       []int  `json:"channels"`
+				AvgUtilization int    `json:"avg_utilization"`
+			} `json:"bands"`
+			ChannelConflicts int `json:"channel_conflicts"`
+		} `json:"environment"`
 		Plan struct {
 			Heals []struct {
 				Node   string `json:"node"`
@@ -89,6 +120,59 @@ func TestControllerStatusJSON(t *testing.T) {
 	}
 	if len(doc.Plan.Heals) == 0 {
 		t.Fatalf("a stale node must appear in the heal plan: %s", raw)
+	}
+
+	// --- summary stats ---
+	// root is active (not stale), leaf is stale. root has 1 link (backhaul), 1 radio (MLO), 1 GPS fix.
+	// leaf has no radios/links but has a GPS fix.
+	if doc.ActiveNodes != 1 {
+		t.Fatalf("active_nodes: got %d, want 1", doc.ActiveNodes)
+	}
+	if doc.StaleNodes != 1 {
+		t.Fatalf("stale_nodes: got %d, want 1", doc.StaleNodes)
+	}
+	if doc.TotalLinks != 1 {
+		t.Fatalf("total_links: got %d, want 1", doc.TotalLinks)
+	}
+	if doc.BackhaulLinks != 1 {
+		t.Fatalf("backhaul_links: got %d, want 1", doc.BackhaulLinks)
+	}
+	if doc.MLORadios != 1 {
+		t.Fatalf("mlo_radios: got %d, want 1", doc.MLORadios)
+	}
+	if doc.GPSFixes != 2 {
+		t.Fatalf("gps_fixes: got %d, want 2", doc.GPSFixes)
+	}
+
+	// --- topology ---
+	if len(doc.Topology.Edges) != 1 {
+		t.Fatalf("topology edges: got %d, want 1", len(doc.Topology.Edges))
+	}
+	edge := doc.Topology.Edges[0]
+	if edge.PeerMAC != "00037f12c3c3" || edge.RSSI != -44 || !edge.Backhaul || !edge.Bidirectional {
+		t.Fatalf("topology edge: %+v", edge)
+	}
+	// Only root is active; one active node is vacuously connected.
+	if !doc.Topology.MeshConnected {
+		t.Fatalf("mesh_connected: got false, want true (1 active node)")
+	}
+	if doc.Topology.StaleCount != 1 || doc.Topology.ActiveCount != 1 {
+		t.Fatalf("topology counts: stale=%d active=%d", doc.Topology.StaleCount, doc.Topology.ActiveCount)
+	}
+
+	// --- environment ---
+	if len(doc.Environment.Bands) != 1 {
+		t.Fatalf("environment bands: got %d, want 1", len(doc.Environment.Bands))
+	}
+	b := doc.Environment.Bands[0]
+	if b.BandCode != 3 || b.Band != "6GHz" || b.Nodes != 1 || b.AvgUtilization != 9 {
+		t.Fatalf("environment band: %+v", b)
+	}
+	if len(b.Channels) != 1 || b.Channels[0] != 129 {
+		t.Fatalf("environment channels: %+v", b.Channels)
+	}
+	if doc.Environment.ChannelConflicts != 0 {
+		t.Fatalf("channel_conflicts: got %d, want 0", doc.Environment.ChannelConflicts)
 	}
 }
 
