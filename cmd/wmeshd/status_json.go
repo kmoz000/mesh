@@ -60,8 +60,9 @@ func (w *jsonWriter) close(c byte) {
 	w.first = w.first[:len(w.first)-1]
 }
 
-func (w *jsonWriter) str(k, v string)       { w.key(k); w.b = appendJSONString(w.b, v) }
-func (w *jsonWriter) num(k string, v int64) { w.key(k); w.b = strconv.AppendInt(w.b, v, 10) }
+func (w *jsonWriter) str(k, v string)         { w.key(k); w.b = appendJSONString(w.b, v) }
+func (w *jsonWriter) num(k string, v int64)   { w.key(k); w.b = strconv.AppendInt(w.b, v, 10) }
+func (w *jsonWriter) unum(k string, v uint64) { w.key(k); w.b = strconv.AppendUint(w.b, v, 10) }
 
 // item writes a bare integer value inside an array (no key).
 func (w *jsonWriter) item(v int64) { w.sep(); w.b = strconv.AppendInt(w.b, v, 10) }
@@ -203,7 +204,8 @@ func writeTransport(w *jsonWriter, s agentStatus) {
 	w.str("ethertype", "0x88b5")
 	w.num("interfaces", int64(s.TransportIfaces))
 	w.flag("rx_timestamp", s.TransportFeat.RxTimestamp)
-	w.flag("wmm_vo", s.TransportFeat.Priority)
+	w.flag("vo_requested", s.TransportFeat.Priority)
+	w.num("so_priority", 262) // 256+6 → UP 6 → AC_VO in mac80211; verify on-air AC with tx stats
 	w.num("busy_poll_us", int64(s.TransportFeat.BusyPollUS))
 	if s.RTTUS > 0 {
 		w.num("rtt_us", s.RTTUS)
@@ -221,7 +223,14 @@ func writeTransportFeat(w *jsonWriter, feat transport.Features) {
 	w.str("type", "l2")
 	w.str("ethertype", "0x88b5")
 	w.flag("rx_timestamp", feat.RxTimestamp)
-	w.flag("wmm_vo", feat.Priority)
+	if feat.RxTimestamp {
+		w.str("rx_ts_source", "kernel_sw")
+	} else {
+		w.str("rx_ts_source", "user")
+	}
+	w.str("tx_ts_source", "user")
+	w.flag("vo_requested", feat.Priority)
+	w.num("so_priority", 262)
 	w.num("busy_poll_us", int64(feat.BusyPollUS))
 	w.close('}')
 }
@@ -384,7 +393,7 @@ type bandStats struct {
 // controllerStatusJSON is the controller's whole view: every node it has
 // heard, its radios, links and position, pairwise GPS distances, topology,
 // environment, transport diagnostics and the plan.
-func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, rttUS map[wmproto.NodeID]int64, feat transport.Features, now, started time.Time) []byte {
+func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes []controller.Node, configured int, rttUS map[wmproto.NodeID]int64, feat transport.Features, now, started time.Time, met *ctrlMetrics, nrtt map[wmproto.NodeID]*nodeRTTBuf) []byte {
 	// --- pre-pass: compute summary stats ---
 	var activeNodes, staleNodes, totalLinks, backhaulLinks, mloRadios, gpsFixes int64
 	for i := range nodes {
@@ -497,8 +506,17 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 		writeRadios(w, nd.Radios[:nd.NumRadios])
 		writeLinks(w, nd.Links[:nd.NumLinks])
 		writePosition(w, nd.HasPosition, nd.Position)
-		if rtt, ok := rttUS[nd.ID]; ok && rtt > 0 {
+		if rtt, ok := rttUS[nd.ID]; ok && rtt > 0 && !nd.Stale {
 			w.num("rtt_us", rtt)
+		}
+		if nrtt != nil {
+			if nr, ok := nrtt[nd.ID]; ok && nr.count > 0 {
+				p := ringPercentiles(nr.buf[:], nr.count)
+				w.open("rtt_ns", '{')
+				w.unum("p50", p.p50)
+				w.unum("p95", p.p95)
+				w.close('}')
+			}
 		}
 		w.close('}')
 	}
@@ -597,6 +615,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	w.close(']')
 	w.close('}')
 	writeTransportFeat(w, feat)
+	writeMetrics(w, met, "controller", now, nrtt)
 	w.close('}')
 	return append(w.b, '\n')
 }
@@ -657,7 +676,7 @@ type agentStatus struct {
 	Coalesce        []ifaceCoalesce
 }
 
-func agentStatusJSON(s agentStatus, now, started time.Time) []byte {
+func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics) []byte {
 	w := &jsonWriter{}
 	w.open("", '{')
 	statusHeader(w, "agent", s.Self, s.Network, now, started)
@@ -680,8 +699,185 @@ func agentStatusJSON(s agentStatus, now, started time.Time) []byte {
 	writeSurveys(w, s.Surveys)
 	writeTransport(w, s)
 	writePosition(w, s.HasPosition, s.Position)
+	writeMetrics(w, met, "agent", now, nil)
 	w.close('}')
 	return append(w.b, '\n')
+}
+
+// --- control-plane metrics types and helpers (portable: no build tag) ---
+
+// ctrlMetrics tracks control-plane performance counters for the status JSON.
+// All fields are updated from the single-threaded event loop, so no
+// synchronization is needed. Counter increments and timestamp captures are the
+// only operations on the hot path.
+type ctrlMetrics struct {
+	// Frame counters
+	TxFrames uint64
+	RxFrames uint64
+	TxBytes  uint64
+	RxBytes  uint64
+
+	// Per-message-type counters
+	AnnouncesSent uint64
+	AnnouncesRecv uint64
+	QueriesSent   uint64
+	QueriesRecv   uint64
+	ReportsSent   uint64
+	ReportsRecv   uint64
+	AcksSent      uint64
+	AcksRecv      uint64
+
+	// Error counters
+	DecodeErrors uint64
+	AuthFailures uint64
+	Truncated    uint64
+
+	// Latency ring buffers (nanoseconds)
+	AnnounceToQueryNs [64]uint64 // controller: Announce recv → Query send
+	AnnToQueryIdx     int
+	AnnToQueryN       int        // entries filled (up to 64)
+	FullRoundTripNs   [64]uint64 // controller: Announce recv → Ack send
+	FullRTIdx         int
+	FullRTN           int
+	QueryToReportNs   [64]uint64 // agent: Query recv → Report send
+	QToRIdx           int
+	QToRN             int
+
+	// Exchange success rate
+	ExchangesStarted  uint64
+	ExchangesComplete uint64
+
+	// Timing
+	LastRxAt  time.Time
+	LastTxAt  time.Time
+	StartedAt time.Time
+}
+
+func (m *ctrlMetrics) recordAnnToQuery(ns int64) {
+	if ns > 0 {
+		m.AnnounceToQueryNs[m.AnnToQueryIdx%64] = uint64(ns)
+		m.AnnToQueryIdx++
+		if m.AnnToQueryN < 64 {
+			m.AnnToQueryN++
+		}
+	}
+}
+
+func (m *ctrlMetrics) recordFullRTT(ns int64) {
+	if ns > 0 {
+		m.FullRoundTripNs[m.FullRTIdx%64] = uint64(ns)
+		m.FullRTIdx++
+		if m.FullRTN < 64 {
+			m.FullRTN++
+		}
+	}
+}
+
+func (m *ctrlMetrics) recordQueryToReport(ns int64) {
+	if ns > 0 {
+		m.QueryToReportNs[m.QToRIdx%64] = uint64(ns)
+		m.QToRIdx++
+		if m.QToRN < 64 {
+			m.QToRN++
+		}
+	}
+}
+
+// nodeRTTBuf tracks the last 16 query→report round-trip times for one node.
+type nodeRTTBuf struct {
+	buf   [16]uint64
+	idx   int
+	count int
+}
+
+func (r *nodeRTTBuf) add(ns uint64) {
+	r.buf[r.idx%16] = ns
+	r.idx++
+	if r.count < 16 {
+		r.count++
+	}
+}
+
+// pctResult holds percentile values computed from a latency ring buffer.
+type pctResult struct{ p50, p95, p99 uint64 }
+
+// ringPercentiles sorts the filled prefix of a latency ring buffer and returns
+// p50/p95/p99. Only the first n entries of ring are used; zero values in that
+// range are included. It uses sort.Slice (the ring is at most 64 entries, and
+// this runs on the cold status-write path).
+func ringPercentiles(ring []uint64, n int) pctResult {
+	if n <= 0 {
+		return pctResult{}
+	}
+	if n > len(ring) {
+		n = len(ring)
+	}
+	var tmp [64]uint64
+	copy(tmp[:n], ring[:n])
+	sort.Slice(tmp[:n], func(i, j int) bool { return tmp[i] < tmp[j] })
+	pct := func(p float64) uint64 {
+		idx := int(p/100.0*float64(n-1) + 0.5)
+		if idx >= n {
+			idx = n - 1
+		}
+		return tmp[idx]
+	}
+	return pctResult{p50: pct(50), p95: pct(95), p99: pct(99)}
+}
+
+// writeMetrics emits the "metrics" JSON object for a controller or agent
+// status document. If met is nil the section is omitted entirely.
+func writeMetrics(w *jsonWriter, met *ctrlMetrics, role string, now time.Time, nrtt map[wmproto.NodeID]*nodeRTTBuf) {
+	if met == nil {
+		return
+	}
+	w.open("metrics", '{')
+	w.unum("tx_frames", met.TxFrames)
+	w.unum("rx_frames", met.RxFrames)
+	w.unum("tx_bytes", met.TxBytes)
+	w.unum("rx_bytes", met.RxBytes)
+	w.unum("announces_sent", met.AnnouncesSent)
+	w.unum("announces_recv", met.AnnouncesRecv)
+	w.unum("queries_sent", met.QueriesSent)
+	w.unum("queries_recv", met.QueriesRecv)
+	w.unum("reports_sent", met.ReportsSent)
+	w.unum("reports_recv", met.ReportsRecv)
+	w.unum("acks_sent", met.AcksSent)
+	w.unum("acks_recv", met.AcksRecv)
+	w.unum("decode_errors", met.DecodeErrors)
+	w.unum("auth_failures", met.AuthFailures)
+	w.unum("truncated", met.Truncated)
+	w.unum("exchanges_started", met.ExchangesStarted)
+	w.unum("exchanges_complete", met.ExchangesComplete)
+	if met.ExchangesStarted > 0 {
+		w.float("exchange_success_pct", float64(met.ExchangesComplete)/float64(met.ExchangesStarted)*100, 1)
+	} else {
+		w.float("exchange_success_pct", 0, 1)
+	}
+	w.open("latency_ns", '{')
+	if role == "controller" {
+		a2q := ringPercentiles(met.AnnounceToQueryNs[:], met.AnnToQueryN)
+		w.unum("announce_to_query_p50", a2q.p50)
+		w.unum("announce_to_query_p95", a2q.p95)
+		w.unum("announce_to_query_p99", a2q.p99)
+		rtt := ringPercentiles(met.FullRoundTripNs[:], met.FullRTN)
+		w.unum("full_rtt_p50", rtt.p50)
+		w.unum("full_rtt_p95", rtt.p95)
+		w.unum("full_rtt_p99", rtt.p99)
+	} else {
+		q2r := ringPercentiles(met.QueryToReportNs[:], met.QToRN)
+		w.unum("query_to_report_p50", q2r.p50)
+		w.unum("query_to_report_p95", q2r.p95)
+	}
+	w.close('}')
+	uptime := now.Sub(met.StartedAt).Seconds()
+	w.num("uptime_s", int64(uptime))
+	if uptime > 0 {
+		w.float("frames_per_sec", float64(met.TxFrames+met.RxFrames)/uptime, 1)
+	} else {
+		w.float("frames_per_sec", 0, 1)
+	}
+	w.close('}')
 }
 
 // writeStatusFile replaces path atomically so a reader never sees half a document.

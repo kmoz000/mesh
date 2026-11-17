@@ -1016,6 +1016,9 @@ func runController(args []string) error {
 	var ackBuf [wmproto.MaxDatagram]byte
 	var agentIDs [controller.MaxAgents]wmproto.NodeID
 	started := time.Now()
+	met := &ctrlMetrics{StartedAt: started}
+	exchangeStartNs := map[wmproto.NodeID]int64{} // Announce recv ns → for full round-trip
+	nodeRTTs := map[wmproto.NodeID]*nodeRTTBuf{}
 	var stateAt time.Time   // last time the state file was written
 	var stateChanges uint64 // ctrl.Changes() at that write
 	var logChanges uint64   // ctrl.Changes() when membership was last logged
@@ -1045,9 +1048,11 @@ func runController(args []string) error {
 	lastQ := map[wmproto.NodeID]*sentQuery{}
 	// rttUS tracks the most recent control-plane RTT per agent (microseconds).
 	// RTT = rx_time(Report) - tx_time(Query), where rx_time is the kernel
-	// SO_TIMESTAMPNS timestamp (or time.Now() fallback) and tx_time is a
-	// time.Now() taken immediately before sendto. Both timestamps are
-	// CLOCK_REALTIME; at the sub-second control cadence, NTP drift is negligible.
+	// SO_TIMESTAMPNS software timestamp (or time.Now() fallback) and tx_time
+	// is a time.Now() taken immediately before sendto. Both are
+	// CLOCK_REALTIME; at the sub-second control cadence, NTP drift is
+	// negligible. An NTP step can produce a negative or absurdly large value,
+	// so samples outside (0, 10s) are discarded.
 	rttUS := map[wmproto.NodeID]int64{}
 	query := func(id wmproto.NodeID, to transport.Addr, now time.Time) {
 		q := lastQ[id]
@@ -1063,6 +1068,11 @@ func runController(args []string) error {
 		q.n, q.to = n, to
 		q.sentAt = time.Now() // userspace TX timestamp, taken as close to sendto as possible
 		_ = raw.SendTo(to, q.buf[:n])
+		met.TxFrames++
+		met.TxBytes += uint64(n)
+		met.QueriesSent++
+		met.ExchangesStarted++
+		met.LastTxAt = q.sentAt
 	}
 
 	loop := transport.NewLoop(ctrlTick)
@@ -1086,10 +1096,25 @@ func runController(args []string) error {
 			if e != 0 {
 				return
 			}
+			met.RxFrames++
+			met.RxBytes += uint64(n)
 			if trunc {
+				met.Truncated++
 				continue
 			}
+			// Per-type recv counter (peek the wire type byte before decode).
+			if n >= 6 {
+				switch wmproto.MessageType(rawBuf[5]) {
+				case wmproto.Announce:
+					met.AnnouncesRecv++
+				case wmproto.Report:
+					met.ReportsRecv++
+				}
+			}
 			now := time.Now()
+			met.LastRxAt = now
+			nowNs := now.UnixNano()
+			qBefore := met.QueriesSent // snapshot to detect announce→query
 			sender, verdict, ack, herr := ctrl.HandleInbound(rawBuf[:n], ackBuf[:], now)
 			switch verdict {
 			case wmproto.VerdictFresh, wmproto.VerdictNudge:
@@ -1098,16 +1123,29 @@ func runController(args []string) error {
 					// RTT: a Report (verdict Fresh with an ack) answers the
 					// Query whose Exchange it echoes. Match by Exchange bytes
 					// [40:56] in the inbound datagram vs the sent Query.
+					// Only the first match per Query is recorded; retransmits
+					// under VerdictRepeat do not reset sentAt, so this is an
+					// upper bound from the original send.
 					if q := lastQ[sender]; q != nil && q.n >= 56 && n >= 56 && !q.sentAt.IsZero() {
 						if string(rawBuf[40:56]) == string(q.buf[40:56]) {
 							rtt := rxTime.Sub(q.sentAt)
-							if rtt > 0 {
+							if rtt > 0 && rtt < 10*time.Second {
 								rttUS[sender] = rtt.Microseconds()
+								// Push into the per-node ring buffer.
+								nr := nodeRTTs[sender]
+								if nr == nil {
+									nr = &nodeRTTBuf{}
+									nodeRTTs[sender] = nr
+								}
+								nr.add(uint64(rtt.Nanoseconds()))
 							}
+							q.sentAt = time.Time{} // consume: a later retransmit must not overwrite
 						}
 					}
 					break
 				}
+				// Announce received — record for round-trip tracking.
+				exchangeStartNs[sender] = nowNs
 				addr, known := target(sender)
 				switch elsewhere := !known || addr != from; {
 				case elsewhere && (verdict == wmproto.VerdictNudge || ctrl.Unanswered(sender)):
@@ -1121,16 +1159,46 @@ func runController(args []string) error {
 				if q := lastQ[sender]; q != nil && q.n > 0 && q.to != from && ctrl.Unanswered(sender) {
 					q.to = from
 					_ = raw.SendTo(from, q.buf[:q.n])
+					met.TxFrames++
+					met.TxBytes += uint64(q.n)
+					met.QueriesSent++ // retransmit
+					met.LastTxAt = time.Now()
 				}
 			case wmproto.VerdictPinned:
+				exchangeStartNs[sender] = nowNs
 				reach.note(sender, from)
 				query(sender, from, now)
 			}
+			// Announce→Query latency: if a query was sent during this iteration.
+			if met.QueriesSent > qBefore {
+				met.recordAnnToQuery(time.Now().UnixNano() - nowNs)
+			}
 			if herr != nil {
+				if herr == wmproto.ErrAuth {
+					met.AuthFailures++
+				} else {
+					met.DecodeErrors++
+				}
 				continue
 			}
 			if ack != nil {
 				_ = raw.SendTo(from, ack)
+				ackT := time.Now()
+				met.TxFrames++
+				met.TxBytes += uint64(len(ack))
+				met.LastTxAt = ackT
+				// Classify outbound by its type byte.
+				if len(ack) >= 6 && ack[5] == byte(wmproto.Ack) {
+					met.AcksSent++
+					met.ExchangesComplete++
+					// Full round-trip: Announce recv → Ack send.
+					if startNs, ok := exchangeStartNs[sender]; ok {
+						met.recordFullRTT(ackT.UnixNano() - startNs)
+						delete(exchangeStartNs, sender)
+					}
+				} else if len(ack) >= 6 && ack[5] == byte(wmproto.Query) {
+					met.QueriesSent++ // probe query
+				}
 			}
 		}
 	})
@@ -1176,7 +1244,7 @@ func runController(args []string) error {
 			}
 			if *statusPath != "" {
 				n := ctrl.Nodes(nodeBuf)
-				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started))
+				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started, met, nodeRTTs))
 			}
 		}
 	}
@@ -1424,13 +1492,15 @@ func runAgent(args []string) error {
 	// timestamp; when the matching Ack arrives (same Exchange), the RTT is
 	// rx_time(Ack) - tx_time(Report). The last measurement is surfaced in the
 	// status JSON as rtt_us and the timestamp source as rx_ts_source.
-	var agentRTTUS int64     // most recent RTT in microseconds, 0 = no measurement
+	var agentRTTUS int64       // most recent RTT in microseconds, 0 = no measurement
 	var reportSentAt time.Time // time.Now() just before sending the Report
 	var reportExchange [16]byte
 	rxTsSrc := "user" // "kernel_sw" when SO_TIMESTAMPNS is active
 	if feat.RxTimestamp {
 		rxTsSrc = "kernel_sw"
 	}
+
+	agentMet := &ctrlMetrics{StartedAt: time.Now()}
 
 	var lastAnnounce time.Time
 	var announce func(now time.Time)
@@ -1455,11 +1525,30 @@ func runAgent(args []string) error {
 			if e != 0 {
 				return
 			}
+			agentMet.RxFrames++
+			agentMet.RxBytes += uint64(n)
 			if trunc {
+				agentMet.Truncated++
 				continue
 			}
+			// Per-type recv counter.
+			if n >= 6 {
+				switch wmproto.MessageType(rawBuf[5]) {
+				case wmproto.Query:
+					agentMet.QueriesRecv++
+				case wmproto.Ack:
+					agentMet.AcksRecv++
+				}
+			}
+			agentMet.LastRxAt = time.Now()
+			rxNs := rxTime.UnixNano()
 			out, herr := ag.HandleInbound(rawBuf[:n], outBuf[:], time.Now())
 			if herr != nil {
+				if herr == wmproto.ErrAuth {
+					agentMet.AuthFailures++
+				} else {
+					agentMet.DecodeErrors++
+				}
 				continue
 			}
 			ctrlAddr = from
@@ -1468,8 +1557,14 @@ func runAgent(args []string) error {
 				if len(out) >= 56 && out[5] == byte(wmproto.Report) {
 					reportSentAt = time.Now()
 					copy(reportExchange[:], out[40:56])
+					agentMet.ReportsSent++
+					// Query→Report latency: kernel RX of the query to now.
+					agentMet.recordQueryToReport(reportSentAt.UnixNano() - rxNs)
 				}
 				_ = raw.SendTo(from, out)
+				agentMet.TxFrames++
+				agentMet.TxBytes += uint64(len(out))
+				agentMet.LastTxAt = time.Now()
 			}
 			// Inbound Ack (type 4): match Exchange to compute RTT.
 			if n >= 56 && rawBuf[5] == byte(wmproto.Ack) && herr == nil && !reportSentAt.IsZero() {
@@ -1478,6 +1573,7 @@ func runAgent(args []string) error {
 					if rtt > 0 {
 						agentRTTUS = rtt.Microseconds()
 					}
+					agentMet.ExchangesComplete++
 				}
 			}
 			if now := time.Now(); ag.AnnounceDue(now) {
@@ -1498,14 +1594,33 @@ func runAgent(args []string) error {
 		if aerr != nil {
 			return
 		}
+		sends := 0
 		for _, idx := range ifindexes {
 			_ = raw.SendTo(transport.Addr{MAC: meshGroup, Ifindex: int32(idx)}, annBuf[:n])
+			sends++
 		}
 		if !ctrlAddr.IsZero() {
 			_ = raw.SendTo(ctrlAddr, annBuf[:n])
+			sends++
 		}
+		agentMet.AnnouncesSent += uint64(sends)
+		agentMet.TxFrames += uint64(sends)
+		agentMet.TxBytes += uint64(sends) * uint64(n)
+		agentMet.ExchangesStarted++
+		agentMet.LastTxAt = now
 	}
 	started := time.Now()
+	// Coalesce detection: read once at startup; NIC interrupt coalescing
+	// parameters do not change at runtime.
+	var cachedCoalesce []ifaceCoalesce
+	for _, ifc := range usableIfaces() {
+		c, cerr := raw.GetCoalesce(ifc.Name)
+		if cerr != nil {
+			fmt.Fprintf(os.Stderr, "agent: coalesce %s: %v\n", ifc.Name, cerr)
+			continue
+		}
+		cachedCoalesce = append(cachedCoalesce, ifaceCoalesce{Name: ifc.Name, Coalesce: c})
+	}
 	var statusAt time.Time
 	var statusRadios [wmproto.MaxRadios]wmproto.RadioRecord
 	var statusLinks [wmproto.MaxLinks]wmproto.LinkRecord
@@ -1571,22 +1686,11 @@ func runAgent(args []string) error {
 			st.RxTsSource = rxTsSrc
 			st.TxTsSource = "user"
 			st.TransportFeat = feat
-			// Coalesce detection: read per-interface NIC interrupt coalescing.
-			ifaces := usableIfaces()
-			var coals []ifaceCoalesce
-			for _, ifc := range ifaces {
-				c, cerr := raw.GetCoalesce(ifc.Name)
-				if cerr != nil {
-					fmt.Fprintf(os.Stderr, "agent: coalesce %s: %v\n", ifc.Name, cerr)
-					continue
-				}
-				coals = append(coals, ifaceCoalesce{Name: ifc.Name, Coalesce: c})
-			}
-			st.Coalesce = coals
+			st.Coalesce = cachedCoalesce
 			if gpsSrc != nil {
 				st.Position, st.HasPosition = gpsSrc.Position(now)
 			}
-			writeStatusFile(*statusPath, agentStatusJSON(st, now, started))
+			writeStatusFile(*statusPath, agentStatusJSON(st, now, started, agentMet))
 		}
 	}
 	lastAnnounce = time.Now()

@@ -12,10 +12,10 @@ import (
 // Socket option constants that may be absent from older syscall packages.
 // Values are from asm-generic (used by arm64, mips64, riscv64, etc.).
 const (
-	soTimestampNS = 35 // SO_TIMESTAMPNS
+	soTimestampNS  = 35 // SO_TIMESTAMPNS
 	scmTimestampNS = 35 // SCM_TIMESTAMPNS (same value as the sockopt)
-	soBusyPoll    = 46 // SO_BUSY_POLL
-	soPriority    = 12 // SO_PRIORITY
+	soBusyPoll     = 46 // SO_BUSY_POLL
+	soPriority     = 12 // SO_PRIORITY
 
 	// 802.11e WMM: socket priority 262 (256+6) maps to UP 6 → AC_VO in
 	// mac80211's cfg80211_classify8021d. A bare 6 only works when skb->priority
@@ -177,12 +177,15 @@ func (r *Raw) JoinMulticast(group [6]byte, ifindex int) error {
 // timestamp (falls back to time.Now() if unavailable), whether the payload was
 // truncated, and a raw errno (0 on success, EAGAIN when empty).
 //
-// The kernel RX timestamp (from SO_TIMESTAMPNS) is the moment the frame arrived
-// at the NIC or was delivered to the socket, not when ppoll returned. This
-// removes event-loop scheduling jitter from latency measurements. The timestamp
-// is CLOCK_REALTIME; using it in time.Sub with a time.Now() TX timestamp gives
-// wall-clock RTT, which is correct at the sub-second cadence of the control
-// plane (NTP drift is negligible at this scale).
+// The kernel RX timestamp (from SO_TIMESTAMPNS) is a software timestamp taken
+// at netif_receive_skb entry — after the wifi driver/firmware delay but before
+// socket queueing and ppoll wakeup. It is NOT the NIC hardware arrival time
+// (that would need SOF_TIMESTAMPING_RX_HARDWARE, which wifi drivers do not
+// provide). It removes event-loop scheduling jitter from latency measurements
+// but includes driver IRQ-to-softirq latency. The timestamp is CLOCK_REALTIME;
+// using it in time.Sub with a time.Now() TX timestamp gives wall-clock RTT,
+// which is correct at the sub-second cadence of the control plane (NTP drift is
+// negligible at this scale).
 func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bool, errno syscall.Errno) {
 	if len(buf) == 0 {
 		return 0, Addr{}, time.Time{}, false, syscall.EINVAL
@@ -274,7 +277,7 @@ func (r *Raw) GetCoalesce(ifname string) (EthtoolCoalesce, error) {
 // getCoalesce performs the SIOCETHTOOL ioctl for ETHTOOL_GCOALESCE.
 func getCoalesce(fd int, ifname string) (EthtoolCoalesce, error) {
 	const (
-		siocEthtool     = 0x8946
+		siocEthtool      = 0x8946
 		ethtoolGCoalesce = 0x0000000e
 	)
 

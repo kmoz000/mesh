@@ -16,11 +16,11 @@ func TestParseTimestampNS(t *testing.T) {
 		scmTimestampNS int32 = 35
 	)
 	var buf [32]byte
-	putNativeU64(buf[0:8], 32)                   // cmsg_len = header + data
-	putNativeU32(buf[8:12], uint32(solSocket))    // cmsg_level
+	putNativeU64(buf[0:8], 32)                       // cmsg_len = header + data
+	putNativeU32(buf[8:12], uint32(solSocket))       // cmsg_level
 	putNativeU32(buf[12:16], uint32(scmTimestampNS)) // cmsg_type
-	putNativeU64(buf[16:24], 1700000000)          // tv_sec
-	putNativeU64(buf[24:32], 123456789)           // tv_nsec
+	putNativeU64(buf[16:24], 1700000000)             // tv_sec
+	putNativeU64(buf[24:32], 123456789)              // tv_nsec
 
 	got, ok := ParseTimestampNS(buf[:], solSocket, scmTimestampNS)
 	if !ok {
@@ -35,7 +35,7 @@ func TestParseTimestampNS(t *testing.T) {
 func TestParseTimestampNSWrongType(t *testing.T) {
 	var buf [32]byte
 	putNativeU64(buf[0:8], 32)
-	putNativeU32(buf[8:12], 1)  // SOL_SOCKET
+	putNativeU32(buf[8:12], 1)   // SOL_SOCKET
 	putNativeU32(buf[12:16], 99) // wrong type
 	putNativeU64(buf[16:24], 1700000000)
 	putNativeU64(buf[24:32], 0)
@@ -56,13 +56,13 @@ func TestParseTimestampNSEmpty(t *testing.T) {
 
 func TestParseEthtoolCoalesce(t *testing.T) {
 	var buf [92]byte
-	putNativeU32(buf[0:4], 0x0e)   // ETHTOOL_GCOALESCE
-	putNativeU32(buf[4:8], 100)     // rx_coalesce_usecs
-	putNativeU32(buf[8:12], 64)     // rx_max_coalesced_frames
-	putNativeU32(buf[20:24], 200)   // tx_coalesce_usecs
-	putNativeU32(buf[24:28], 128)   // tx_max_coalesced_frames
-	putNativeU32(buf[40:44], 1)     // use_adaptive_rx
-	putNativeU32(buf[44:48], 0)     // use_adaptive_tx
+	putNativeU32(buf[0:4], 0x0e)  // ETHTOOL_GCOALESCE
+	putNativeU32(buf[4:8], 100)   // rx_coalesce_usecs
+	putNativeU32(buf[8:12], 64)   // rx_max_coalesced_frames
+	putNativeU32(buf[20:24], 200) // tx_coalesce_usecs
+	putNativeU32(buf[24:28], 128) // tx_max_coalesced_frames
+	putNativeU32(buf[40:44], 1)   // use_adaptive_rx
+	putNativeU32(buf[44:48], 0)   // use_adaptive_tx
 
 	c, ok := ParseEthtoolCoalesce(buf[:])
 	if !ok {

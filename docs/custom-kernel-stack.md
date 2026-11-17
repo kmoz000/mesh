@@ -507,7 +507,7 @@ standard Linux interfaces that wmeshd's existing packages can use:
 |---|---|---|
 | Station association events | nl80211 `mlme` multicast group: `NL80211_CMD_NEW_STATION` (19), `NL80211_CMD_DEL_STATION` (20) | Subscribe via `setsockopt(SOL_NETLINK=270, NETLINK_ADD_MEMBERSHIP=1, group_id)` on the existing `nl80211.Client` socket |
 | Channel switch notification | nl80211 multicast: `NL80211_CMD_CH_SWITCH_NOTIFY` (88) | Same multicast subscription |
-| DFS radar detection | nl80211 multicast: `NL80211_CMD_RADAR_DETECT` (93) | Same multicast subscription |
+| DFS radar detection | nl80211 multicast: `NL80211_CMD_RADAR_DETECT` (94) | Same multicast subscription |
 | Station metrics | `NL80211_CMD_GET_STATION` (17) dump or doit | **Already implemented** in `internal/nl80211/client_linux.go` |
 | Survey / channel utilization | `NL80211_CMD_GET_SURVEY` (50) | **Already implemented** in `internal/nl80211/client_linux.go` |
 | Client steering (BTM) | hostapd `BSS_TM_REQ <sta> <options>` | Via existing `internal/hostapd/hostapd.go` control socket |
@@ -612,7 +612,7 @@ static int wmesh_cmd_frame_tx(struct sk_buff *skb, struct genl_info *info)
     return 0;
 }
 
-static const struct genl_small_ops wmesh_ops[] = {
+static const struct genl_ops wmesh_ops[] = {
     {
         .cmd    = WMESH_CMD_FRAME_TX,
         .doit   = wmesh_cmd_frame_tx,
@@ -620,20 +620,27 @@ static const struct genl_small_ops wmesh_ops[] = {
     },
 };
 
-/* Family registration — handles 5.4 vs 6.1 ABI differences */
+/* Family registration — builds on 5.4, 5.15, and 6.1.
+ *
+ * ABI timeline:
+ *   5.2+   .policy is family-level (moved FROM per-op TO family)
+ *   5.10+  .small_ops added (lighter ops struct); full .ops still works
+ *   6.1+   .resv_start_op required (validation of future command numbers)
+ *
+ * We use .ops/.n_ops (not .small_ops) so the module builds on 5.4 without
+ * ifdefs for the ops struct. Only .resv_start_op needs a version guard.
+ */
 static struct genl_family wmesh_family = {
     .name       = "WMESH",
     .version    = 1,
     .maxattr    = WMESH_ATTR_MAX,
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
-    .policy     = wmesh_policy,  /* family-level in 5.10+ */
-#endif
+    .policy     = wmesh_policy,  /* family-level since 5.2 */
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
     .resv_start_op = __WMESH_CMD_MAX,
 #endif
     .module     = THIS_MODULE,
-    .small_ops  = wmesh_ops,
-    .n_small_ops = ARRAY_SIZE(wmesh_ops),
+    .ops        = wmesh_ops,
+    .n_ops      = ARRAY_SIZE(wmesh_ops),
     .mcgrps     = wmesh_mcgrps,
     .n_mcgrps   = ARRAY_SIZE(wmesh_mcgrps),
 };
@@ -715,16 +722,17 @@ are marked.
 | `NL80211_CMD_NEW_INTERFACE` | 7 | Create STA/mesh vdev | **Implemented** (`nl80211/client_linux.go`) |
 | `NL80211_CMD_DEL_INTERFACE` | 8 | Delete vdev | **Implemented** (`nl80211/client_linux.go`) |
 | `NL80211_CMD_GET_INTERFACE` | 5 | Operating channel, MLD state | **Implemented** (`radio/probe_linux.go`, `actuator_linux.go`) |
-| `NL80211_CMD_SET_STATION` | 16 | Set airtime weight | **Implemented** (`nl80211/client_linux.go`) |
 | `NL80211_CMD_GET_STATION` | 17 | Per-peer RSSI, bitrate, counters | **Implemented** (`nl80211/client_linux.go`) |
-| `NL80211_CMD_GET_SURVEY` | 50 | Channel utilization, noise floor | **Implemented** (`nl80211/client_linux.go`) |
-| `NL80211_CMD_SET_POWER_SAVE` | 61 | Disable power save on backhaul STA | **Implemented** (`nl80211/client_linux.go`) |
+| `NL80211_CMD_SET_STATION` | 18 | Set airtime weight | See §6.5 — `wire.go` uses 16 |
 | `NL80211_CMD_NEW_STATION` | 19 | Multicast: station associated | **Not subscribed** |
 | `NL80211_CMD_DEL_STATION` | 20 | Multicast: station disassociated | **Not subscribed** |
+| `NL80211_CMD_GET_SURVEY` | 50 | Channel utilization, noise floor | **Implemented** (`nl80211/client_linux.go`) |
 | `NL80211_CMD_FRAME` | 59 | Send raw management frame (BTM, etc.) | **Not implemented** |
 | `NL80211_CMD_FRAME_TX_STATUS` | 60 | TX completion for CMD_FRAME | **Not implemented** |
+| `NL80211_CMD_SET_POWER_SAVE` | 61 | Disable power save on backhaul STA | **Implemented** (`nl80211/client_linux.go`) |
 | `NL80211_CMD_CH_SWITCH_NOTIFY` | 88 | Multicast: channel switch completed | **Not subscribed** |
-| `NL80211_CMD_RADAR_DETECT` | 93 | Multicast: DFS radar detected | **Not subscribed** |
+| `NL80211_CMD_RADAR_DETECT` | 94 | Multicast: DFS radar detected | **Not subscribed** |
+| `NL80211_CMD_CHANNEL_SWITCH` | 102 | Trigger CSA (conflicts with hostapd) | Not recommended |
 | `NL80211_CMD_VENDOR` | 103 | QCA vendor commands | **Not implemented** (see §6.2) |
 | `NL80211_CMD_SET_WIPHY` | 2 | Set TX power | **Implemented** (`radio/actuator_linux.go`) |
 
@@ -803,6 +811,46 @@ messages. The existing `internal/nl80211/wire.go` parsing infrastructure handles
 these — the message carries the command number in the genl header, so
 `NL80211_CMD_NEW_STATION` (19) vs `NL80211_CMD_CH_SWITCH_NOTIFY` (88) are
 distinguished by the same `m.cmd` field.
+
+### 6.5 Finding: `wire.go` SET_STATION command number
+
+**Verified against `include/uapi/linux/nl80211.h` v5.4** (fetched from
+`raw.githubusercontent.com/torvalds/linux/v5.4/...`):
+
+`internal/nl80211/wire.go` line 31 defines:
+
+```go
+nl80211CmdSetSta    = 16
+nl80211CmdGetSta    = 17
+```
+
+The correct values from the kernel header are:
+
+```
+NL80211_CMD_STOP_AP     = 16   (alias: NL80211_CMD_DEL_BEACON)
+NL80211_CMD_GET_STATION = 17   ← correct in wire.go
+NL80211_CMD_SET_STATION = 18   ← wire.go says 16 (STOP_AP)
+```
+
+The `NL80211_CMD_NEW_BEACON` and `NL80211_CMD_DEL_BEACON` aliases use
+`= NL80211_CMD_START_AP` / `= NL80211_CMD_STOP_AP` syntax, which in C enum
+semantics does not increment the counter. Therefore STOP_AP = 16 and
+GET_STATION = 17 (START_AP + 2, not + 3).
+
+**Impact:** `SetStationAirtimeWeight` (used by the TDMA manager when
+`WMESH_TDMA_ENABLE=1`) sends command 16 (`STOP_AP`) with station attributes.
+The kernel would likely return an error. The TDMA manager handles errors with
+a 30-second backoff, so this would not crash but would silently fail to program
+airtime weights. DEVICE EXECUTION IS PENDING — this code path has not been
+tested on hardware.
+
+Additionally, `NL80211_ATTR_AIRTIME_WEIGHT` is defined as 273 in `wire.go`
+(line 46). The WebFetch extraction of the kernel header suggests the value may
+be 274 — this is **PENDING verification** against a local copy of the header
+or a small C program that prints the enum value. If 274 is correct, it would
+compound the SET_STATION issue.
+
+**This is a research finding only. No code changes are made in this document.**
 
 ---
 
@@ -1167,8 +1215,8 @@ marked with a checkmark.
 | `NL80211_CMD_GET_INTERFACE` | 5 | Yes (via `radio/`) |
 | `NL80211_CMD_NEW_INTERFACE` | 7 | Yes |
 | `NL80211_CMD_DEL_INTERFACE` | 8 | Yes |
-| `NL80211_CMD_SET_STATION` | 16 | Yes |
 | `NL80211_CMD_GET_STATION` | 17 | Yes |
+| `NL80211_CMD_SET_STATION` | 18 | **wire.go says 16 — see §6.5** |
 | `NL80211_CMD_NEW_STATION` | 19 | No — add for event subscription |
 | `NL80211_CMD_DEL_STATION` | 20 | No — add for event subscription |
 | `NL80211_CMD_GET_SURVEY` | 50 | Yes |
@@ -1176,7 +1224,7 @@ marked with a checkmark.
 | `NL80211_CMD_FRAME_TX_STATUS` | 60 | No — add for frame TX tracking |
 | `NL80211_CMD_SET_POWER_SAVE` | 61 | Yes |
 | `NL80211_CMD_CH_SWITCH_NOTIFY` | 88 | No — add for event subscription |
-| `NL80211_CMD_RADAR_DETECT` | 93 | No — add for DFS events |
+| `NL80211_CMD_RADAR_DETECT` | 94 | No — add for DFS events |
 | `NL80211_CMD_VENDOR` | 103 | No — add for QCA telemetry (Phase 2+) |
 
 nl80211 attribute numbers for new features:

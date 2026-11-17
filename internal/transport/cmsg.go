@@ -2,7 +2,10 @@
 
 package transport
 
-import "time"
+import (
+	"encoding/binary"
+	"time"
+)
 
 // cmsg header layout: Len(8) Level(4) Type(4) followed by data. LP64/arm64.
 const (
@@ -21,16 +24,16 @@ func cmsgAlign(n int) int { return (n + cmsgAlignMask) &^ cmsgAlignMask }
 // passed in so this file stays platform-neutral.
 func ParseTimestampNS(buf []byte, level, typ int32) (time.Time, bool) {
 	for len(buf) >= cmsghdrLen {
-		cLen := int(nativeU64(buf[0:8]))
+		cLen := int(binary.NativeEndian.Uint64(buf[0:8]))
 		if cLen < cmsghdrLen || cLen > len(buf) {
 			break
 		}
-		cLevel := int32(nativeU32(buf[8:12]))
-		cType := int32(nativeU32(buf[12:16]))
+		cLevel := int32(binary.NativeEndian.Uint32(buf[8:12]))
+		cType := int32(binary.NativeEndian.Uint32(buf[12:16]))
 		data := buf[cmsghdrLen:cLen]
 		if cLevel == level && cType == typ && len(data) >= 16 {
-			sec := int64(nativeU64(data[0:8]))
-			nsec := int64(nativeU64(data[8:16]))
+			sec := int64(binary.NativeEndian.Uint64(data[0:8]))
+			nsec := int64(binary.NativeEndian.Uint64(data[8:16]))
 			return time.Unix(sec, nsec), true
 		}
 		buf = buf[cmsgAlign(cLen):]
@@ -38,40 +41,17 @@ func ParseTimestampNS(buf []byte, level, typ int32) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// nativeU64 reads a uint64 in the host's native byte order. The kernel writes
-// control messages in native order, and so does the struct timespec.
-func nativeU64(b []byte) uint64 {
-	_ = b[7]
-	// Detect endianness at compile time via a constant that the compiler folds.
-	const isLittle = ^uint8(0x01)&0x01 == 0
-	if isLittle {
-		return uint64(b[0]) | uint64(b[1])<<8 | uint64(b[2])<<16 | uint64(b[3])<<24 |
-			uint64(b[4])<<32 | uint64(b[5])<<40 | uint64(b[6])<<48 | uint64(b[7])<<56
-	}
-	return uint64(b[7]) | uint64(b[6])<<8 | uint64(b[5])<<16 | uint64(b[4])<<24 |
-		uint64(b[3])<<32 | uint64(b[2])<<40 | uint64(b[1])<<48 | uint64(b[0])<<56
-}
-
-func nativeU32(b []byte) uint32 {
-	_ = b[3]
-	const isLittle = ^uint8(0x01)&0x01 == 0
-	if isLittle {
-		return uint32(b[0]) | uint32(b[1])<<8 | uint32(b[2])<<16 | uint32(b[3])<<24
-	}
-	return uint32(b[3]) | uint32(b[2])<<8 | uint32(b[1])<<16 | uint32(b[0])<<24
-}
-
 // EthtoolCoalesce represents the fields of struct ethtool_coalesce that matter
 // for latency analysis. The full struct is cmd(4) + 22*u32 = 92 bytes; we
 // decode only the interrupt-coalescing fields that add receive latency.
 type EthtoolCoalesce struct {
-	Supported       bool
-	RxUsecs         uint32 // rx-usecs: delay before an RX interrupt
-	RxMaxFrames     uint32 // rx-frames: frames before an RX interrupt
-	RxUseAdaptive   bool   // adaptive-rx: driver tunes RX coalescing
-	TxUsecs         uint32
-	TxMaxFrames     uint32
-	TxUseAdaptive   bool
+	Supported     bool
+	RxUsecs       uint32 // rx-usecs: delay before an RX interrupt
+	RxMaxFrames   uint32 // rx-frames: frames before an RX interrupt
+	RxUseAdaptive bool   // adaptive-rx: driver tunes RX coalescing
+	TxUsecs       uint32
+	TxMaxFrames   uint32
+	TxUseAdaptive bool
 }
 
 // ParseEthtoolCoalesce decodes the 92-byte struct ethtool_coalesce returned by
@@ -97,12 +77,12 @@ func ParseEthtoolCoalesce(buf []byte) (EthtoolCoalesce, bool) {
 	}
 	return EthtoolCoalesce{
 		Supported:     true,
-		RxUsecs:       nativeU32(buf[4:8]),
-		RxMaxFrames:   nativeU32(buf[8:12]),
-		TxUsecs:       nativeU32(buf[20:24]),
-		TxMaxFrames:   nativeU32(buf[24:28]),
-		RxUseAdaptive: nativeU32(buf[40:44]) != 0,
-		TxUseAdaptive: nativeU32(buf[44:48]) != 0,
+		RxUsecs:       binary.NativeEndian.Uint32(buf[4:8]),
+		RxMaxFrames:   binary.NativeEndian.Uint32(buf[8:12]),
+		TxUsecs:       binary.NativeEndian.Uint32(buf[20:24]),
+		TxMaxFrames:   binary.NativeEndian.Uint32(buf[24:28]),
+		RxUseAdaptive: binary.NativeEndian.Uint32(buf[40:44]) != 0,
+		TxUseAdaptive: binary.NativeEndian.Uint32(buf[44:48]) != 0,
 	}, true
 }
 
