@@ -28,7 +28,7 @@ const (
 	ctrlAttrFamilyName  = 2
 	nl80211CmdNewIf     = 7
 	nl80211CmdDelIf     = 8
-	nl80211CmdSetSta    = 16
+	nl80211CmdSetSta    = 18
 	nl80211CmdGetSta    = 17
 	nl80211CmdGetSurvey = 50
 	nl80211CmdSetPS     = 61
