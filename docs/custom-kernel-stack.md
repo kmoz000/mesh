@@ -1,7 +1,7 @@
 # Custom kernel stack: WantasticMesh signature modules
 
 Research document — 2026-11-17.
-**Status:** Phase 1 (pure userspace) **implemented and tested**. Phase 2–3 deferred.
+**Status:** Phase 1–2 (pure userspace) **implemented and tested**. Phase 3 kernel module code written (pending QSDK headers to build).
 
 ---
 
@@ -20,14 +20,21 @@ driver stack) rather than a hypothetical mac80211 target.
 3. ✅ Vendor IE injection (`internal/vendorie/`): `Build`/`Parse`/`Hex` for 19-byte IE (OUI `03:57:4D`), `Inject`/`Clear` via hostapd. 34 tests.
 4. ✅ BSS_TM_REQ steering (`internal/steering/`): `Request.Command()` builder, `OperatingClass`/`PhyType` helpers. 14 tests.
 
-**Deferred moves (only after measured need):**
+**Phase 2 — implemented (pure userspace optimizations):**
 
-4. AF_PACKET TPACKET_V3 mmap ring if the TDMA scheduler proves a latency gap.
-5. Custom kernel module only after kernel headers + vermagic are proven buildable.
+5. ✅ TPACKET_V3 mmap ring (`internal/transport/ring_linux.go`): zero-copy AF_PACKET ring with 10 ms retire timeout. Pure Go syscalls.
+6. ✅ NL80211_CMD_FRAME for BTM (`internal/nl80211/` + `internal/steering/btmframe.go`): raw 802.11v action frame builder + nl80211 frame TX. Hostapd-independent steering for mesh-point interfaces.
+7. ✅ QCA vendor commands (`internal/nl80211/`): CMD_VENDOR (103) wrapper with QCA OUI and known subcmd IDs.
+8. ✅ CharDev client (`internal/transport/chardev_linux.go`): Go client for `/dev/wmesh` character device.
+
+**Phase 3 — code written, pending QSDK kernel headers to build:**
+
+9. `kernel/wmesh_ethertype/`: EtherType 0x88B5 protocol handler + `/dev/wmesh` chardev. OpenWrt package.
+10. `kernel/wmesh_genl/`: WMESH genetlink family + Go client (`internal/wmeshgenl/`). OpenWrt package.
 
 **Not recommended at this time:**
 
-6. eBPF/XDP — no driver-native XDP on qca-wifi; generic mode has no advantage.
+11. eBPF/XDP — no driver-native XDP on qca-wifi; generic mode has no advantage.
 7. Forking the proprietary driver — no source, no ABI contract.
 
 ---
@@ -736,16 +743,16 @@ are marked.
 | `NL80211_CMD_GET_INTERFACE` | 5 | Operating channel, MLD state | **Implemented** (`radio/probe_linux.go`, `actuator_linux.go`) |
 | `NL80211_CMD_GET_STATION` | 17 | Per-peer RSSI, bitrate, counters | **Implemented** (`nl80211/client_linux.go`) |
 | `NL80211_CMD_SET_STATION` | 18 | Set airtime weight | See §6.5 — `wire.go` uses 16 |
-| `NL80211_CMD_NEW_STATION` | 19 | Multicast: station associated | **Not subscribed** |
-| `NL80211_CMD_DEL_STATION` | 20 | Multicast: station disassociated | **Not subscribed** |
+| `NL80211_CMD_NEW_STATION` | 19 | Multicast: station associated | ✅ `EventListener` (`CmdNewStation`) |
+| `NL80211_CMD_DEL_STATION` | 20 | Multicast: station disassociated | ✅ `EventListener` (`CmdDelStation`) |
 | `NL80211_CMD_GET_SURVEY` | 50 | Channel utilization, noise floor | **Implemented** (`nl80211/client_linux.go`) |
-| `NL80211_CMD_FRAME` | 59 | Send raw management frame (BTM, etc.) | **Not implemented** |
-| `NL80211_CMD_FRAME_TX_STATUS` | 60 | TX completion for CMD_FRAME | **Not implemented** |
+| `NL80211_CMD_FRAME` | 59 | Send raw management frame (BTM, etc.) | ✅ `SendFrame` + `RegisterFrame` |
+| `NL80211_CMD_FRAME_TX_STATUS` | 60 | TX completion for CMD_FRAME | Received via `EventListener` |
 | `NL80211_CMD_SET_POWER_SAVE` | 61 | Disable power save on backhaul STA | **Implemented** (`nl80211/client_linux.go`) |
-| `NL80211_CMD_CH_SWITCH_NOTIFY` | 88 | Multicast: channel switch completed | **Not subscribed** |
-| `NL80211_CMD_RADAR_DETECT` | 94 | Multicast: DFS radar detected | **Not subscribed** |
+| `NL80211_CMD_CH_SWITCH_NOTIFY` | 88 | Multicast: channel switch completed | ✅ `EventListener` (`CmdChSwitchNotify`) |
+| `NL80211_CMD_RADAR_DETECT` | 94 | Multicast: DFS radar detected | ✅ `EventListener` (`CmdRadarDetect`) |
 | `NL80211_CMD_CHANNEL_SWITCH` | 102 | Trigger CSA (conflicts with hostapd) | Not recommended |
-| `NL80211_CMD_VENDOR` | 103 | QCA vendor commands | **Not implemented** (see §6.2) |
+| `NL80211_CMD_VENDOR` | 103 | QCA vendor commands | ✅ `VendorCmd` (see §6.2) |
 | `NL80211_CMD_SET_WIPHY` | 2 | Set TX power | **Implemented** (`radio/actuator_linux.go`) |
 
 ### 6.2 QCA vendor commands
@@ -1184,33 +1191,56 @@ are tested (72 new tests total) and cross-compile cleanly for `linux/arm64`.
    [abridged=1]`. `OperatingClass(freqMHz, widthMHz)` and `PhyType(freqMHz)`
    helpers. `Steer(conn, req)` sends via hostapd. Non-linux stub. **14 new tests**.
 
-### Phase 2 — Measure and optimize (only if Phase 1 reveals a gap)
+### Phase 2 — Pure userspace optimizations ✅ DONE
 
-**Prerequisite:** Measured evidence of a latency or throughput bottleneck in the
-AF_PACKET path.
+**Implemented** alongside Phase 1. All cross-compile cleanly for `linux/arm64`.
 
-5. **TPACKET_V3 mmap ring.** Implement the zero-copy AF_PACKET ring (§3.3) as
-   an alternative to the current `SOCK_DGRAM` path. Pure Go, no kernel code.
-   Profile on-device: if the TDMA scheduler's airtime-weight updates are
-   delayed by socket overhead, this closes the gap.
+5. **TPACKET_V3 mmap ring** — `internal/transport/ring_linux.go` + `ring.go`:
+   `OpenRing(ifname, ethertype, blockSize, blockCount)` creates AF_PACKET
+   SOCK_RAW socket, sets TPACKET_V3, mmaps the ring, binds to interface.
+   `Recv` iterates frames within blocks using atomic status checks.
+   10 ms block retire timeout. Non-linux stub. **15 tests, 3 benchmarks**.
 
-6. **NL80211_CMD_FRAME for BTM.** For mesh-point interfaces not managed by
-   hostapd, implement raw 802.11v BTM Request via `NL80211_CMD_FRAME` (59).
-   Build the action frame body in Go.
+6. **NL80211_CMD_FRAME + raw BTM** — `internal/nl80211/client_linux.go` +
+   `internal/steering/btmframe.go`:
+   `SendFrame(ifindex, freqMHz, buf)` transmits raw 802.11 frames via
+   CMD_FRAME (59). `RegisterFrame` subscribes to frame subtypes.
+   `BTMFrame(dialogToken, reqMode, disassocTimer, validityInterval, neighbors)`
+   builds 802.11v BSS Transition Management Request action frame body.
+   `SteerRaw` combines both for hostapd-independent steering.
+   Non-linux stubs. **5 tests, 1 benchmark**.
 
-### Phase 3 — Kernel modules (only after headers are proven buildable)
+7. **QCA vendor commands** — `internal/nl80211/`:
+   `VendorCmd(ifindex, vendorID, subcmd, data)` wraps CMD_VENDOR (103).
+   Exported constants: `QCAVendorID` (0x001374), subcmd IDs for generic (0x4a),
+   get/set param (0xc8), special (0xce). **1 new test**.
 
-**Prerequisites:**
+8. **CharDev client** — `internal/transport/chardev_linux.go` + `chardev.go`:
+   `OpenCharDev()` opens `/dev/wmesh`. `Recv`/`Send` with 12-byte header
+   (ifindex + MAC + length). Non-linux stub. **4 tests, 2 benchmarks**.
+
+### Phase 3 — Kernel modules (code written, pending QSDK headers)
+
+**Prerequisites (still blocking build):**
 - QSDK build tree or extracted kernel headers for 5.4.213
 - Verified `vermagic` match
-- Demonstrated latency gap that Phase 2 did not close
 
-7. **wmesh_ethertype.ko** — fast-path EtherType handler with `/dev/wmesh`
-   character device. Test on idle device before any AP workload.
+Go clients and kernel C source are written and committed. OpenWrt package
+definitions included. Build requires the prerequisites above.
 
-8. **wmesh_genl.ko** — WMESH genetlink family for kernel-initiated events
-   (interface state changes, potential future hooks). Deploy alongside the
-   existing userspace event paths, not replacing them.
+9. **wmesh_ethertype.ko** — `kernel/wmesh_ethertype/wmesh_ethertype.c`:
+   Fast-path EtherType 0x88B5 handler with `/dev/wmesh` character device.
+   Ring buffer (configurable via module param), per-open bounce buffer,
+   `LL_RESERVED_SPACE` for wifi headroom, `net_xmit_errno` handling.
+   Go client: `internal/transport/chardev_linux.go`.
+   OpenWrt package: `kernel/wmesh_ethertype/openwrt/`.
+
+10. **wmesh_genl.ko** — `kernel/wmesh_genl/wmesh_genl.c`:
+   WMESH genetlink family with EtherType 0x88B5 frame-RX multicast,
+   netdevice event multicast, and FRAME_TX injection. `genl_has_listeners`
+   early-out avoids skb allocation when nobody is subscribed.
+   Go client: `internal/wmeshgenl/` (18 tests, 3 benchmarks).
+   OpenWrt package: `kernel/wmesh_genl/openwrt/`.
 
 ### Phase 4 — Driver-level integration (future hardware only)
 
@@ -1218,10 +1248,10 @@ AF_PACKET path.
 - Hardware running `ath11k` or `ath12k` (mac80211-based)
 - Open-source driver with `ieee80211_ops`
 
-9. **Vendor nl80211 commands.** Register WantasticMesh-specific vendor commands
-   in the driver for direct station steering and channel management.
+11. **Vendor nl80211 commands.** Register WantasticMesh-specific vendor commands
+    in the driver for direct station steering and channel management.
 
-10. **XDP/eBPF.** Only on hardware with driver-native XDP support and a kernel
+12. **XDP/eBPF.** Only on hardware with driver-native XDP support and a kernel
     with BTF. Not viable on current T2 devices.
 
 ---
@@ -1275,10 +1305,16 @@ Netlink socket constants for multicast subscription:
 
 Following the house style from `research/NL80211-VENDOR-MAP.md`:
 
-- **Implemented and tested:** nl80211 multicast subscription (mlme/scan/
-  regulatory), hostapd persistent event listener (STA/CSA/DFS), vendor IE
-  build/parse/inject, BSS_TM_REQ steering command builder. All cross-compile
-  for linux/arm64 and pass 72 new tests.
+- **Implemented and tested (Phase 1–2):** nl80211 multicast subscription,
+  hostapd event listener, vendor IE injection, BSS_TM_REQ steering (hostapd +
+  raw CMD_FRAME), TPACKET_V3 mmap ring, QCA vendor command wrapper, chardev
+  client, WMESH genetlink client. All cross-compile for linux/arm64 and pass
+  with 326 tests and 22 benchmarks across 22 packages.
+
+- **Code written, pending build (Phase 3):** wmesh_ethertype.ko (EtherType
+  0x88B5 fast path, /dev/wmesh chardev) and wmesh_genl.ko (WMESH genetlink
+  family). C source and OpenWrt packaging complete; blocked on QSDK kernel
+  headers for compilation and vermagic match.
 
 - **High confidence:** AF_PACKET path analysis, nl80211 standard commands,
   hostapd control protocol, vendor IE format, multicast subscription API.

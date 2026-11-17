@@ -190,6 +190,41 @@ func TestMeshPointInterfaceType(t *testing.T) {
 	}
 }
 
+func TestBuildVendorCmdShape(t *testing.T) {
+	vendorPayload := []byte{0xde, 0xad, 0xbe, 0xef}
+	var b [256]byte
+	m, err := buildRequest(b[:], 42, nlmFRequest|nlmFAck, 11, 12, CmdVendor, 0,
+		u32attr(nl80211AttrIfindex, 9),
+		u32attr(nl80211AttrVendorID, QCAVendorID),
+		u32attr(nl80211AttrVendorSubcmd, QCASubcmdGeneric),
+		attribute{typ: nl80211AttrVendorData, data: vendorPayload})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m[16] != CmdVendor {
+		t.Fatalf("command=%d want %d", m[16], CmdVendor)
+	}
+	seen := map[uint16]bool{}
+	var gotVendorID uint32
+	if err := walkAttrs(m[20:], func(typ uint16, p []byte) error {
+		seen[typ] = true
+		if typ == nl80211AttrVendorID && len(p) >= 4 {
+			gotVendorID = binary.NativeEndian.Uint32(p)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, typ := range []uint16{nl80211AttrIfindex, nl80211AttrVendorID, nl80211AttrVendorSubcmd, nl80211AttrVendorData} {
+		if !seen[typ] {
+			t.Fatalf("attribute %d missing", typ)
+		}
+	}
+	if gotVendorID != QCAVendorID {
+		t.Fatalf("vendorID=%#x want %#x", gotVendorID, QCAVendorID)
+	}
+}
+
 func TestMalformedInputRejected(t *testing.T) {
 	if err := walkAttrs([]byte{3, 0, 1, 0}, func(uint16, []byte) error { return nil }); !errors.Is(err, ErrMalformed) {
 		t.Fatalf("walkAttrs error=%v", err)

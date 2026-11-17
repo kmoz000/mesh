@@ -22,19 +22,20 @@ const (
 	nlmsgDone    = 3
 	nlmsgOverrun = 4
 
-	genlIDCtrl           = 0x10
-	ctrlCmdGetFamily     = 3
-	ctrlAttrFamilyID     = 1
-	ctrlAttrFamilyName   = 2
-	ctrlAttrMcastGroups  = 7
-	ctrlAttrMcastGrpName = 1
-	ctrlAttrMcastGrpID   = 2
-	nl80211CmdNewIf      = 7
-	nl80211CmdDelIf      = 8
-	nl80211CmdSetSta     = 18
-	nl80211CmdGetSta     = 17
-	nl80211CmdGetSurvey  = 50
-	nl80211CmdSetPS      = 61
+	genlIDCtrl              = 0x10
+	ctrlCmdGetFamily        = 3
+	ctrlAttrFamilyID        = 1
+	ctrlAttrFamilyName      = 2
+	ctrlAttrMcastGroups     = 7
+	ctrlAttrMcastGrpName    = 1
+	ctrlAttrMcastGrpID      = 2
+	nl80211CmdNewIf         = 7
+	nl80211CmdDelIf         = 8
+	nl80211CmdSetSta        = 18
+	nl80211CmdGetSta        = 17
+	nl80211CmdGetSurvey     = 50
+	nl80211CmdRegisterFrame = 56
+	nl80211CmdSetPS         = 61
 
 	nl80211AttrWiphy         = 1
 	nl80211AttrIfindex       = 3
@@ -43,13 +44,30 @@ const (
 	nl80211AttrMAC           = 6
 	nl80211AttrStaInfo       = 21
 	nl80211AttrWiphyFreq     = 38
+	nl80211AttrFrame         = 51
+	nl80211AttrFrameMatch    = 75
 	nl80211Attr4Addr         = 83
 	nl80211AttrSurveyInfo    = 84
+	nl80211AttrCookie        = 88
+	nl80211AttrDuration      = 87
 	nl80211AttrPSState       = 93
+	nl80211AttrFrameType     = 101
+	nl80211AttrNoAck         = 115
 	nl80211AttrAirtimeWeight = 273
 
 	nl80211IftypeStation   = 2
 	nl80211IftypeMeshPoint = 7
+
+	CmdVendor               = 103
+	nl80211AttrVendorID     = 195
+	nl80211AttrVendorSubcmd = 196
+	nl80211AttrVendorData   = 197
+
+	QCAVendorID = 0x001374
+
+	QCASubcmdGeneric     = 0x4a // station info, channel info, stats
+	QCASubcmdGetSetParam = 0xc8 // frequency, channel width, ACS state
+	QCASubcmdSpecial     = 0xce // special-case generic
 
 	staInfoInactive      = 1
 	staInfoRXPackets     = 9
@@ -104,6 +122,8 @@ const (
 	CmdNewStation     uint8 = 19
 	CmdDelStation     uint8 = 20
 	CmdDisconnect     uint8 = 48
+	CmdFrame          uint8 = 59
+	CmdFrameTxStatus  uint8 = 60
 	CmdChSwitchNotify uint8 = 88
 	CmdRadarDetect    uint8 = 94
 )

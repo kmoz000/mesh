@@ -6,3 +6,7 @@ package steering
 func Steer(_ any, _ Request) error {
 	return ErrUnsupported
 }
+
+func SteerRaw(int, uint32, [6]byte, byte, Request) error {
+	return ErrUnsupported
+}

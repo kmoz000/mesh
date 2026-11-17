@@ -107,7 +107,7 @@ Channel, width and power changes are transactions: capability check, validation 
 
 ## 4 Implementation
 
-WantasticMesh is about 16,500 lines of Go with no cgo and no module dependencies outside the standard library, plus about 6,800 lines of tests (283 tests, 12 benchmarks and one fuzz target). It cross-compiles to a static Linux/AArch64 binary of roughly 3.0 MB stripped. Netlink, the `hostapd` and supplicant control protocols, and IEEE 1905 topology parsing are implemented directly, so the binary needs no vendor SDK, sysroot or shared library on the device. It runs two platform tools where the standard interfaces fall short: the vendor's power-save utility, and the platform's `iw` to create multi-link interfaces.
+WantasticMesh is about 17,800 lines of Go with no cgo and no module dependencies outside the standard library, plus about 7,700 lines of tests (326 tests, 22 benchmarks and one fuzz target). Two kernel modules (about 1,200 lines of C, GPL-2.0) provide an optional fast-path EtherType handler and a genetlink control family; they require the QSDK kernel headers to build and are not needed for normal operation. The daemon cross-compiles to a static Linux/AArch64 binary of roughly 3.0 MB stripped. Netlink, the `hostapd` and supplicant control protocols, and IEEE 1905 topology parsing are implemented directly, so the binary needs no vendor SDK, sysroot or shared library on the device. It runs two platform tools where the standard interfaces fall short: the vendor's power-save utility, and the platform's `iw` to create multi-link interfaces.
 
 Since revision 0.5 the daemon has gained four subsystems that replace its dependence on vendor primitives with direct, dependency-free implementations:
 
@@ -117,7 +117,19 @@ Since revision 0.5 the daemon has gained four subsystems that replace its depend
 
 - **Vendor IE injection.** A `vendorie` package builds, parses and hex-encodes a 19-byte WantasticMesh Information Element (OUI `03:57:4D`, type `0x01`) carrying the node's role, network identity, protocol version and capability flags. `Inject` and `Clear` write the IE into beacons through `hostapd`'s `SET vendor_elements` command followed by `UPDATE_BEACON`.
 
-- **802.11v BSS Transition Management.** A `steering` package constructs `BSS_TM_REQ` commands for hostapd, with the target BSS's BSSID, operating class (derived from frequency and width) and channel, an optional disassociation timer, and abridged-bit support. The command is sent through the same hostapd control interface.
+- **802.11v BSS Transition Management.** A `steering` package constructs `BSS_TM_REQ` commands for hostapd, with the target BSS's BSSID, operating class (derived from frequency and width) and channel, an optional disassociation timer, and abridged-bit support. The command is sent through the same hostapd control interface. A raw 802.11v BTM Request action frame builder (`BTMFrame`) and `SteerRaw` path via `NL80211_CMD_FRAME` provide a hostapd-independent alternative for mesh-point interfaces.
+
+Additionally, the transport and control layers gained four further subsystems:
+
+- **NL80211_CMD_FRAME.** `SendFrame` transmits raw 802.11 management frames via the nl80211 `CMD_FRAME` command (59). `RegisterFrame` subscribes to specific frame subtypes. These enable direct frame injection and reception without hostapd for mesh-point interfaces.
+
+- **TPACKET_V3 mmap ring.** A zero-copy AF_PACKET transport (`Ring`) using the kernel's TPACKET_V3 ring buffer. The ring is memory-mapped for frame delivery without socket-layer copies, with a 10 ms retire timeout for block handoff. Pure Go implementation using raw syscalls.
+
+- **QCA vendor commands.** `VendorCmd` wraps `NL80211_CMD_VENDOR` (103) for sending QCA vendor-specific requests (OUI `0x001374`). Known subcmd IDs for station info, channel parameters, and device stats are exported as constants.
+
+- **WMESH genetlink client.** A `wmeshgenl` package resolves the custom WMESH genetlink family, subscribes to its `events` multicast group, and receives `FRAME_RX` and `IFACE_EVENT` notifications from the kernel module. `SendFrame` injects frames through the kernel module's fast path.
+
+Two optional kernel modules (`kernel/wmesh_ethertype/`, `kernel/wmesh_genl/`) provide the kernel-side counterparts: an EtherType 0x88B5 protocol handler with `/dev/wmesh` character device, and the WMESH genetlink family with interface and frame-RX event multicast. Both include OpenWrt package definitions. They require QSDK kernel headers and are not needed for normal operation.
 
 The hot-path functions in these packages are benchmarked on each build (Apple M1, Go 1.23, `darwin/arm64`; production target is `linux/arm64` on IPQ9574):
 

@@ -342,6 +342,96 @@ func DeleteInterface(ifindex int) error {
 	return withClient(func(c *Client) error { return c.DeleteInterface(ifindex) })
 }
 
+// VendorCmd sends an NL80211_CMD_VENDOR command. vendorID is the vendor OUI
+// (e.g. QCAVendorID = 0x001374). subcmd is the vendor subcommand. data is the
+// vendor-specific payload (may be nil). Returns the response payload.
+func (c *Client) VendorCmd(ifindex int, vendorID uint32, subcmd uint32, data []byte) ([]byte, error) {
+	if ifindex <= 0 {
+		return nil, ErrInvalid
+	}
+	attrs := []attribute{
+		u32attr(nl80211AttrIfindex, uint32(ifindex)),
+		u32attr(nl80211AttrVendorID, vendorID),
+		u32attr(nl80211AttrVendorSubcmd, subcmd),
+	}
+	if data != nil {
+		attrs = append(attrs, attribute{typ: nl80211AttrVendorData, data: data})
+	}
+	var resp []byte
+	err := c.execute(c.family, CmdVendor, 0, nlmFRequest|nlmFAck, false, true, attrs,
+		func(_ uint8, body []byte) error {
+			p, ok, perr := findAttr(body, nl80211AttrVendorData)
+			if perr != nil {
+				return perr
+			}
+			if ok {
+				resp = append([]byte(nil), p...)
+			}
+			return nil
+		})
+	return resp, err
+}
+
+func VendorCmd(ifindex int, vendorID uint32, subcmd uint32, data []byte) (resp []byte, err error) {
+	err = withClient(func(c *Client) error { resp, err = c.VendorCmd(ifindex, vendorID, subcmd, data); return err })
+	return
+}
+
+// SendFrame sends a raw management frame via NL80211_CMD_FRAME.
+// buf is the full 802.11 frame (MAC header + body, no radiotap).
+// freqMHz is the channel frequency. Returns the cookie for correlating
+// with CMD_FRAME_TX_STATUS events.
+func (c *Client) SendFrame(ifindex int, freqMHz uint32, buf []byte) (uint64, error) {
+	if ifindex <= 0 || freqMHz == 0 || len(buf) == 0 {
+		return 0, ErrInvalid
+	}
+	var cookie uint64
+	err := c.execute(c.family, CmdFrame, 0, nlmFRequest, false, false,
+		[]attribute{
+			u32attr(nl80211AttrIfindex, uint32(ifindex)),
+			u32attr(nl80211AttrWiphyFreq, freqMHz),
+			{typ: nl80211AttrFrame, data: buf},
+		},
+		func(_ uint8, attrs []byte) error {
+			p, ok, perr := findAttr(attrs, nl80211AttrCookie)
+			if perr != nil {
+				return perr
+			}
+			if ok && len(p) >= 8 {
+				cookie = binary.NativeEndian.Uint64(p)
+			}
+			return nil
+		})
+	return cookie, err
+}
+
+// RegisterFrame registers interest in receiving specific management frame
+// subtypes. frameType is the IEEE 802.11 frame type/subtype field (e.g.
+// 0x00d0 for action frames). match is an optional prefix matched against
+// the frame body after the frame type.
+func (c *Client) RegisterFrame(ifindex int, frameType uint16, match []byte) error {
+	if ifindex <= 0 {
+		return ErrInvalid
+	}
+	attrs := []attribute{
+		u32attr(nl80211AttrIfindex, uint32(ifindex)),
+		u16attr(nl80211AttrFrameType, frameType),
+	}
+	if len(match) > 0 {
+		attrs = append(attrs, attribute{typ: nl80211AttrFrameMatch, data: match})
+	}
+	return c.execute(c.family, nl80211CmdRegisterFrame, 0, nlmFRequest|nlmFAck, false, true, attrs, nil)
+}
+
+func SendFrame(ifindex int, freqMHz uint32, buf []byte) (cookie uint64, err error) {
+	err = withClient(func(c *Client) error { cookie, err = c.SendFrame(ifindex, freqMHz, buf); return err })
+	return
+}
+
+func RegisterFrame(ifindex int, frameType uint16, match []byte) error {
+	return withClient(func(c *Client) error { return c.RegisterFrame(ifindex, frameType, match) })
+}
+
 // EventListener receives nl80211 multicast events on a dedicated netlink
 // socket. It is not safe for concurrent use.
 type EventListener struct {
