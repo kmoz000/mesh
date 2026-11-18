@@ -10,13 +10,16 @@ const DISPLAY_TITLES: Record<string, string> = {
   'security': 'Security Model',
   'releases': 'Releases',
   'wifi7': 'Wi-Fi 7',
-  'ptmp-airtime-paper': 'PTMP Airtime',
   'custom-kernel-stack': 'Kernel Stack',
-  'easymesh-removal-plan': 'EasyMesh Removal',
-  'nn-implementation-plan': 'Neural Network Plan',
   'readme': 'Publications',
   'wantasticmesh-t2-technical-paper': 'T2 Technical Paper',
 };
+
+const HIDDEN_SLUGS = new Set([
+  'easymesh-removal-plan',
+  'nn-implementation-plan',
+  'ptmp-airtime-paper',
+]);
 
 function displayTitle(slug: string, title: string): string {
   return DISPLAY_TITLES[slug] || title;
@@ -24,8 +27,8 @@ function displayTitle(slug: string, title: string): string {
 
 export function Sidebar(props: { onNavigate?: () => void }) {
   const location = useLocation();
-  const docs = docsByCategory('docs');
-  const papers = docsByCategory('papers');
+  const docs = () => docsByCategory('docs').filter(d => !HIDDEN_SLUGS.has(d.slug));
+  const papers = () => docsByCategory('papers');
 
   const isActive = (href: string) => location.pathname === href;
 
@@ -35,7 +38,7 @@ export function Sidebar(props: { onNavigate?: () => void }) {
 
       <div class="doc-sidebar__section">
         <h3 class="doc-sidebar__heading">Documentation</h3>
-        <For each={docs}>
+        <For each={docs()}>
           {(doc) => (
             <A
               href={`/docs/${doc.slug}`}
@@ -49,10 +52,10 @@ export function Sidebar(props: { onNavigate?: () => void }) {
         </For>
       </div>
 
-      <Show when={papers.length > 0}>
+      <Show when={papers().length > 0}>
         <div class="doc-sidebar__section">
           <h3 class="doc-sidebar__heading">Papers</h3>
-          <For each={papers}>
+          <For each={papers()}>
             {(doc) => (
               <A
                 href={`/docs/papers/${doc.slug}`}
@@ -64,6 +67,18 @@ export function Sidebar(props: { onNavigate?: () => void }) {
               </A>
             )}
           </For>
+          <a
+            href="/WantasticMesh-T2-Technical-Paper.pdf"
+            class="doc-sidebar__link doc-sidebar__link--pdf"
+            target="_blank"
+            rel="noopener"
+            onClick={props.onNavigate}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style={{ 'vertical-align': '-2px', 'margin-right': '0.4em' }}>
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            Download PDF
+          </a>
         </div>
       </Show>
 
