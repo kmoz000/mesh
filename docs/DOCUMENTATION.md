@@ -93,18 +93,42 @@ condition. No unmeasured throughput uplift or ten-hop capacity is claimed.
 
 ## Install
 
-### 1. Put the binary on each node
+### Quick install (one line)
 
-Download the prebuilt binary from the [install page](https://wmesh.wantastic.app/install)
-and copy it to the device:
+On the device:
 
 ```sh
-scp wmeshd-aarch64 root@NODE:/usr/sbin/wmeshd
-chmod +x /usr/sbin/wmeshd
+curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
+```
+
+No `curl`? Most OpenWrt firmware ships `wget` or `uclient-fetch`:
+
+```sh
+wget -qO- https://wmesh.wantastic.app/install/get.sh | sh
+```
+
+The installer detects the platform, downloads the binary and optional kernel
+modules (`wmesh_ethertype`, `wmesh_genl`), writes a default config at
+`/etc/wmesh/wmesh.conf`, and registers the service (procd on OpenWrt, systemd
+elsewhere). It never edits `/etc/config/wireless`.
+
+Flags: `--uninstall` removes everything, `--no-service` skips service setup.
+
+### Manual install
+
+```sh
+wget https://wmesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz
+tar xzf wmeshd-linux-arm64.tar.gz
+cp bin/wmeshd /usr/bin/wmeshd && chmod 0755 /usr/bin/wmeshd
+cp files/etc/init.d/wmeshd /etc/init.d/ && chmod 0755 /etc/init.d/wmeshd
+cp files/etc/config/wmesh /etc/config/wmesh
 ```
 
 For older T2 firmware needing legacy SSH algorithms, set `SSH`/`SCP` (and
 `SSHPASS`) first — see the header of `install/deploy.sh`.
+
+Release tarballs are built for: `arm64`, `armv7`, `armv5`, `mips`, `mipsle`,
+`mips64`, `mips64le`, and `amd64`.
 
 ### 2. Provide wireless and control keys
 
