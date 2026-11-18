@@ -1,6 +1,7 @@
 name = "wmesh-docs"
 compatibility_date = "2026-11-01"
 workers_dev = true
+main = "src/worker.js"
 
 routes = [
   { pattern = "wmesh.wantastic.app/*", zone_name = "wantastic.app" }
@@ -9,3 +10,10 @@ routes = [
 [assets]
 directory = "./dist"
 not_found_handling = "404-page"
+
+# Create the KV namespace before first deploy:
+#   cd web && npx wrangler kv namespace create INQUIRIES
+# Then replace the id below with the returned namespace ID.
+[[kv_namespaces]]
+binding = "INQUIRIES"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

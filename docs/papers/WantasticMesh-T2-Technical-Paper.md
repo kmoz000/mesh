@@ -2,7 +2,7 @@
 
 The WantasticMesh Project
 
-Revision 0.5, 17 November 2026
+Revision 0.6, 18 November 2026
 
 *Independent open-source work, licensed under GPL-3.0. No institutional affiliation or vendor endorsement is implied.*
 
@@ -31,7 +31,7 @@ We also report what the evaluation does not establish. The simulated radios shar
 
 **Wireless mesh routing.** Roofnet demonstrated an unplanned 802.11 mesh at city scale and found that link-quality measurement dominated performance [1]; the ETX metric came from the same effort [6]. Multi-radio routing extended the idea to nodes with several radios [8]. Routing protocols such as OLSR [3], B.A.T.M.A.N. [16] and Babel [4], and the 802.11s amendment with its HWMP protocol [11], decide paths inside the mesh. WantasticMesh is complementary to all of them: it does not choose forwarding paths. It supervises nodes and backhaul links and leaves forwarding to whatever the platform provides.
 
-**Vendor mesh control.** Wi-Fi EasyMesh [18] standardizes a controller and agents over IEEE 1905.1 [12] and is what QSDK routers ship. It targets multi-vendor interoperability and client steering. WantasticMesh is not an EasyMesh implementation and does not claim interoperability; it is a separately authenticated overlay that can run beside an EasyMesh stack and observe the same radios.
+**Vendor mesh control.** Wi-Fi EasyMesh [18, 22] standardizes a controller and agents over IEEE 1905.1 [12] and is what QSDK routers ship. It targets multi-vendor interoperability and client steering, and its specification defines backhaul switchover design targets of under 5 s for Ethernet, under 10 s for dedicated 5 GHz Wi-Fi, and under 15 s for multi-hop routes. In enterprise deployments, Cisco's Catalyst 9800 controller [21] documents mesh convergence times of 21 s in its Standard profile and 4 s in its Very Fast profile, depending on the uplink-failure timer and the number of candidate parents. No independent published benchmark of EasyMesh backhaul throughput or controlled recovery time under a stated methodology was found in the literature at the time of writing; the figures above are specification targets and vendor documentation, not measured results from a common testbed. WantasticMesh is not an EasyMesh implementation and does not claim interoperability; it is a separately authenticated overlay that can run beside an EasyMesh stack and observe the same radios. Section 5.9 compares the convergence targets above with the times measured in this paper.
 
 **Failure detection.** Chandra and Toueg showed that a failure detector can only trade speed for accuracy [2]. SWIM [5] separates suspicion from confirmation and probes suspected members before declaring them dead; the φ accrual detector [10] adapts its threshold to observed arrival times. Our detector is deliberately simpler because the topology is a star of agents around one controller: periodic announcements bound detection time, and fast challenge retries keep accuracy under loss.
 
@@ -207,7 +207,7 @@ The line topology separates the daemon from the data path. When the relay's daem
 
 *Table 2. Accuracy under impairment, T = 6 s. A flag here would be a false alarm, since no node was stopped.*
 
-No impairment case produced a false alarm in any run (Table 2). To measure the retry policy on its own, we ran a ten-minute soak with both agents alive and counted stale flags in the controller log, comparing the shipped policy against a build that differs only in retrying an unanswered Query every 6 s.
+No impairment case produced a false alarm in any run (Table 2). To isolate the effect of the fast-retry policy, we ran a ten-minute ablation with both agents alive and counted stale flags in the controller log, comparing the production policy against an ablation build that differs only in retrying an unanswered Query every 6 s instead of starting at 0.5 s.
 
 | Loss each way | Policy | False flags | Reports accepted |
 |---:|---|---:|---:|
@@ -329,6 +329,25 @@ Four cases were not measured because the site lost its management connection dur
 
 All packages pass `go test` on Linux. Protocol tests cover tampering with the ciphertext, tag and authenticated header fields, wrong keys and senders, version rejection, nonce reuse, replay of each message type across restarts of either side, traffic withheld and released after its sender died, challenge expiry, retry backoff and superseded challenges, key-rotation overlap, session-key separation, and a fuzzed report parser. A discrete simulator drives real protocol objects through loss, duplication, reordering, partition and merge, simultaneous reboot, and a 128-node network.
 
+### 5.9 Comparison with EasyMesh convergence targets
+
+Table 9 places the recovery times measured in Sections 5.2–5.7 beside the EasyMesh specification's design targets [22] and the convergence figures documented by Cisco for the Catalyst 9800 enterprise controller [21]. These are not results from a controlled experiment under identical conditions: the EasyMesh column is a specification target, the Cisco column is vendor documentation for a different hardware and software stack, and the WantasticMesh column is a measurement on two IPQ9574 routers with one 6 GHz link and a 6 s stale threshold. The comparison is offered to situate the measured values against the only published reference points available, not to claim equivalence of testbeds.
+
+| Metric | EasyMesh Spec Target | Cisco 9800 (Std / Very Fast) | WantasticMesh (Measured) |
+|---|---|---|---|
+| Wi-Fi backhaul switchover | < 10 s (dedicated 5 GHz) | 21 s / 4 s | 0.4 s link; 1.6 s traffic (W5, H5) |
+| Ethernet backhaul switchover | < 5 s | — | — (not tested) |
+| Multi-hop switchover | < 15 s | — | 1.5 s, two hops (W10b) |
+| Failure detection | Not specified | Not specified | 5.3 s at *T* = 6 s (S3) |
+| Node re-verification after restart | Not specified | — | 0.3 s (S4) |
+| Link rebuild after destruction | Not specified | — | 2.4 s (H7) |
+| Throughput (iperf3, single link) | No published benchmark | No published benchmark | 1,273–1,568 Mbit/s (Table 6) |
+| Throughput (iperf3, MLO two-link) | No published benchmark | No published benchmark | Up to 2,872 Mbit/s (Table 7) |
+
+*Table 9. Convergence targets and measured values. EasyMesh targets are from the specification [22]; Cisco figures are from the IOS XE 17.12 documentation [21]. WantasticMesh values are medians from the evaluation in this paper, with the case identifier in parentheses. A dash indicates that the metric was not applicable or not documented for that system.*
+
+Three observations bear emphasis. First, no independent, peer-reviewed throughput benchmark for an EasyMesh backhaul was found in the literature. The throughput figures in Table 6 and Table 7 therefore stand without a direct comparison; they are bounded by the routers' processors, not by the radio (Section 5.6). Second, the EasyMesh specification targets are stated without a methodology, stale threshold, or trial count, so the degree to which a conforming implementation meets them under loss or contention is unknown. Third, all WantasticMesh hardware measurements are from one two-node link on a short, clean 6 GHz channel; whether the same times hold at the multi-node, multi-hop scale that EasyMesh targets is an open question (Section 6).
+
 ## 6 Limitations and Future Work
 
 **An ideal radio medium.** The simulated radios never lose a frame. On the one real link we measured, repair times matched the simulation, but that link was short and clean; a busy or marginal channel will add scan time, retries and rate adaptation.
@@ -397,8 +416,12 @@ WantasticMesh is GPL-3.0-licensed. The validation results and hardware measureme
 
 [17] T. Perrin. The Noise Protocol Framework. Revision 34, 2018.
 
-[18] Wi-Fi Alliance. Wi-Fi EasyMesh Specification.
+[18] Wi-Fi Alliance. Wi-Fi EasyMesh Specification, version 5.0, 2023.
 
 [19] D. Harkins. Simultaneous Authentication of Equals: A secure, password-based key exchange for mesh networks. In *Proc. SENSORCOMM*, 2008.
 
 [20] S. Hemminger. Network emulation with NetEm. In *Proc. linux.conf.au*, 2005.
+
+[21] Cisco Systems. Mesh Access Points. In *Cisco Catalyst 9800 Series Wireless Controller Software Configuration Guide, IOS XE Dublin 17.12.x*, 2024.
+
+[22] Wi-Fi Alliance. Wi-Fi EasyMesh Specification, version 6.1, 2025.

@@ -409,6 +409,27 @@ pre.mermaid{background:#13181f;border:1px solid var(--line);border-radius:6px;
 .spec dd{margin:0;color:var(--ink);font-variant-numeric:tabular-nums}
 @media (max-width:900px){.product-grid{grid-template-columns:1fr;gap:30px}}
 
+/* ---- inquiry form ---- */
+.inquiry{border-top:1px solid var(--line);background:var(--panel)}
+.inquiry-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(30px,5vw,70px);align-items:start}
+.inquiry-copy p{color:var(--muted);max-width:52ch;margin:0 0 18px}
+.inquiry-copy a{color:var(--signal)}
+.form-group{margin-bottom:16px}
+.form-group label{display:block;font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);
+  letter-spacing:.04em;text-transform:uppercase;margin-bottom:6px}
+.form-group input,.form-group select,.form-group textarea{width:100%;padding:11px 14px;
+  background:var(--ground);border:1px solid var(--line);border-radius:4px;color:var(--ink);
+  font-family:var(--f-sans);font-size:var(--t-s);transition:border-color .2s}
+.form-group input:focus,.form-group select:focus,.form-group textarea:focus{border-color:var(--signal);outline:none}
+.form-group textarea{min-height:90px;resize:vertical}
+.form-group select{cursor:pointer;-webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23596069' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 12px center;padding-right:36px}
+.form-msg{font-family:var(--f-mono);font-size:var(--t-xs);margin-top:12px;min-height:1.5em}
+.form-msg.ok{color:var(--lock)}
+.form-msg.err{color:#c44}
+@media (max-width:900px){.inquiry-grid{grid-template-columns:1fr}}
+
 /* ---- footer ---- */
 footer{border-top:1px solid var(--line);background:var(--panel)}
 .foot-in{max-width:var(--maxw);margin:0 auto;padding:clamp(60px,9vh,110px) var(--pad) 50px}
@@ -498,8 +519,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <a href="#architecture" class="hide-sm"><span>System</span><span aria-hidden="true">System</span></a>
     <a href="#device" class="hide-sm"><span>Device</span><span aria-hidden="true">Device</span></a>
     <a href="#docs" class="hide-sm"><span>Docs</span><span aria-hidden="true">Docs</span></a>
-    <a href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span>Paper</span><span aria-hidden="true">Paper</span></a>
-    <a href="papers/WantasticMesh-T2-Technical-Paper.pdf" class="cta"><span>Paper ↓</span><span aria-hidden="true">Paper ↓</span></a>
+    <a href="papers/WantasticMesh-T2-Technical-Paper.pdf" class="hide-sm"><span>Paper</span><span aria-hidden="true">Paper</span></a>
+    <a href="#contact" class="cta"><span>Contact</span><span aria-hidden="true">Contact</span></a>
   </nav>
   <button class="theme-btn" id="themeBtn" aria-label="Toggle colour theme" title="Toggle theme">◐</button>
   <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-controls="toc" aria-expanded="false">≡</button>
@@ -515,9 +536,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <span>REF 02:03:7F:12:CD:CE</span>
     </div>
     <h1 class="hero-rise">A mesh you can <em>measure.</em></h1>
-    <p class="hero-sub reveal">wmeshd is a pure-Go mesh control plane for multi-radio QSDK routers. On the T2 its
-      6 GHz backhaul locks under WPA3 and carries real traffic over the air; it notices a failed node in seconds
-      and rebuilds a broken link without help. Here is the proof, the architecture, and what is still unmeasured.</p>
+    <p class="hero-sub reveal">A challenge-bound mesh control plane for multi-radio QSDK routers. On two T2 units its
+      6 GHz backhaul negotiated 802.11be at 160 MHz, carried 1.3 to 1.6 Gbit/s with no failed frames,
+      and recovered a broken link in 0.4 s. This page presents the measurements, the protocol, and what remains open.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
@@ -544,16 +565,16 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 02</span>
     <h2 id="bench-t">On the bench</h2>
-    <p class="lede">Two live T2 units and a three-node test mesh. What is measured is separated from what is still a plan.</p>
+    <p class="lede">Two T2 units on a real 6 GHz link and a three-node test mesh under simulation. Measurements are separated from open work, and compared against published EasyMesh convergence targets.</p>
   </div>
   <div class="bench-grid">
     <a class="card reveal" href="#onair"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">01 · RADIO</span><h3>6 GHz backhaul</h3>
-      <p>Wi-Fi 7 at 160 MHz under WPA3-SAE, carrying up to 1.57 Gbit/s over the air with nothing lost.</p>
+      <p>802.11be at 160 MHz under WPA3-SAE, 1,273–1,568 Mbit/s measured with iperf3, zero failed or dropped frames.</p>
       <span class="status proven"><i></i>Proven on hardware</span></a>
     <a class="card reveal" href="#healing"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">02 · CONTROL</span><h3>Detection &amp; recovery</h3>
-      <p>An authenticated view of every node that notices a failure in seconds and rebuilds a broken radio link on its own.</p>
+      <p>Challenge-bound failure detection at 5.3 s (T = 6 s), link recovery in 0.4–2.4 s, zero false alarms under 40% loss.</p>
       <span class="status proven"><i></i>Validated in simulation and on hardware</span></a>
     <a class="card reveal" href="#test-results"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">03 · SCALE</span><h3>Ten-hop field run</h3>
@@ -569,9 +590,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="proof-copy reveal">
       <span class="sec-no">/ 03</span>
       <h2 id="proof-t">Measured on the air, isolated from the wire</h2>
-      <p>Because the nodes also share a wired uplink, a successful link is not proof on its own.
-        Traffic was confined to a path that exists <span class="em">only</span> on the wireless
-        backhaul, then observed on the wired and wireless sides at the same moment.</p>
+      <p>Because both nodes share a wired uplink, a successful link does not by itself prove the traffic
+        crossed the radio. Traffic was routed through a path that exists <span class="em">only</span> on the wireless
+        backhaul, then captured simultaneously on the wired and wireless interfaces.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>The wired path carried <span class="em">none</span> of the measured traffic.</span></li>
         <li><span class="tick">✓</span><span>The backhaul carried <span class="em">all</span> of it, with no loss.</span></li>
@@ -595,7 +616,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 04</span>
     <h2 id="heal-t">Self-healing, tested</h2>
-    <p class="lede">The real daemon on two three-node test meshes: simulated links, then simulated 6 GHz radios. 37 cases, each with a pass limit set before the run.</p>
+    <p class="lede">The production daemon on two three-node testbeds: emulated links (24 cases) and simulated 6 GHz radios under WPA3-SAE (13 cases). Each case has a pre-registered pass bound. Six runs per case.</p>
   </div>
   <div class="proof-grid">
     <div class="measure reveal" role="img" aria-label="Median recovery times on the test meshes: forms over radio in 2.5 seconds, failed node noticed in 5.3 seconds, restarted node trusted in 0.3 seconds, knocked-off radio link carrying traffic in 1.6 seconds, destroyed link rebuilt in 2.3 seconds, relay node and the hop behind it back in 1.5 seconds">
@@ -609,9 +630,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="mrow text"><div class="mtop"><span class="mlbl">Silence allowed before a node is called failed</span><span class="mval num">6 s</span></div></div>
     </div>
     <div class="proof-copy reveal">
-      <p>A mesh heals only as fast as it notices. The controller decides a node is gone after a
-        chosen stretch of silence, and counts a sign of life only from the moment it can
-        <span class="em">date</span> it itself, never from when it happened to arrive.</p>
+      <p>Detection bounds recovery: repair cannot begin before the failure is known. The controller
+        declares a node failed after a configurable silence threshold, and dates each sign of life
+        by the challenge it <span class="em">issued</span>, never by when the response arrived.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Heavy loss and delay raised <span class="em">no</span> false alarm.</span></li>
         <li><span class="tick">✓</span><span>Recorded, delayed and flooded traffic could <span class="em">not</span> keep a failed node alive or unseat a live one.</span></li>
@@ -633,7 +654,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 05</span>
     <h2 id="onair-t">On the real link</h2>
-    <p class="lede">The same build on two T2 units, with the mesh control riding the 6 GHz link it manages. Measured 2026-11-16 and 2026-11-17.</p>
+    <p class="lede">The same build on two T2 units, control plane riding the 6 GHz link it manages. Recovery times compared against EasyMesh specification targets. Measured 2026-11-16 and 2026-11-17.</p>
   </div>
   <div class="hw-grid">
     <figure class="plate reveal">
@@ -641,8 +662,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="img"><svg class="fig" viewBox="0 0 640 328" role="img" aria-label="Throughput of seven iperf3 runs across the 6 GHz backhaul, between 1,273 and 1,568 megabits per second, with no failed or dropped frames"><line class="gl" x1="150" y1="40" x2="150" y2="278"/><text class="m" x="150" y="298" text-anchor="middle" font-size="12">0</text><line class="gl" x1="255" y1="40" x2="255" y2="278"/><text class="m" x="255" y="298" text-anchor="middle" font-size="12">500</text><line class="gl" x1="360" y1="40" x2="360" y2="278"/><text class="m" x="360" y="298" text-anchor="middle" font-size="12">1000</text><line class="gl" x1="465" y1="40" x2="465" y2="278"/><text class="m" x="465" y="298" text-anchor="middle" font-size="12">1500</text><line class="gl" x1="570" y1="40" x2="570" y2="278"/><text class="m" x="570" y="298" text-anchor="middle" font-size="12">2000</text><text class="m" x="140" y="61" text-anchor="end" font-size="12">leaf → root · TCP×1</text><rect class="bar" x="150" y="48" width="280" height="18" rx="2"><title>leaf -> root, TCP 1 stream(s): 1,334 Mbit/s, 2.06% of frames retried, 0 failed or dropped</title></rect><text class="b" x="438" y="61" font-size="13">1,334</text><text class="m" x="140" y="95" text-anchor="end" font-size="12">root → leaf · TCP×1</text><rect class="bar2" x="150" y="82" width="267" height="18" rx="2"><title>root -> leaf, TCP 1 stream(s): 1,273 Mbit/s, 4.0% of frames retried, 0 failed or dropped</title></rect><text class="b" x="425" y="95" font-size="13">1,273</text><text class="m" x="140" y="129" text-anchor="end" font-size="12">leaf → root · TCP×4</text><rect class="bar" x="150" y="116" width="279" height="18" rx="2"><title>leaf -> root, TCP 4 stream(s): 1,329 Mbit/s, 2.68% of frames retried, 0 failed or dropped</title></rect><text class="b" x="437" y="129" font-size="13">1,329</text><text class="m" x="140" y="163" text-anchor="end" font-size="12">root → leaf · TCP×4</text><rect class="bar2" x="150" y="150" width="311" height="18" rx="2"><title>root -> leaf, TCP 4 stream(s): 1,483 Mbit/s, 4.51% of frames retried, 0 failed or dropped</title></rect><text class="b" x="469" y="163" font-size="13">1,483</text><text class="m" x="140" y="197" text-anchor="end" font-size="12">leaf → root · TCP×8</text><rect class="bar" x="150" y="184" width="297" height="18" rx="2"><title>leaf -> root, TCP 8 stream(s): 1,416 Mbit/s, 2.12% of frames retried, 0 failed or dropped</title></rect><text class="b" x="455" y="197" font-size="13">1,416</text><text class="m" x="140" y="231" text-anchor="end" font-size="12">root → leaf · TCP×8</text><rect class="bar2" x="150" y="218" width="329" height="18" rx="2"><title>root -> leaf, TCP 8 stream(s): 1,568 Mbit/s, 4.71% of frames retried, 0 failed or dropped</title></rect><text class="b" x="487" y="231" font-size="13">1,568</text><text class="m" x="140" y="265" text-anchor="end" font-size="12">leaf → root · UDP×4</text><rect class="bar" x="150" y="252" width="270" height="18" rx="2"><title>leaf -> root, UDP 4 stream(s): 1,286 Mbit/s, 2.07% of frames retried, 0 failed or dropped</title></rect><text class="b" x="428" y="265" font-size="13">1,286</text><rect class="bar" x="150" y="10" width="14" height="12" rx="2"/><text class="m" x="170" y="20" font-size="12">leaf → root</text><rect class="bar2" x="280" y="10" width="14" height="12" rx="2"/><text class="m" x="300" y="20" font-size="12">root → leaf</text><text class="m" x="360" y="318" text-anchor="middle" font-size="12">Mbit/s · 20 s per run · iperf3 on the routers themselves</text></svg></div>
     </figure>
     <figure class="plate reveal">
-      <div class="cap"><span>FIG. B · <b>Latency</b></span><span>a dozing radio, found and fixed</span></div>
-      <div class="img"><svg class="fig" viewBox="0 0 420 182" role="img" aria-label="Ping round trip from root to leaf: mean 56 milliseconds with swings to 115 before the fix, 2.0 milliseconds after"><line class="gl" x1="96" y1="30" x2="96" y2="130"/><text class="m" x="96" y="150" text-anchor="middle" font-size="12">0</text><line class="gl" x1="184" y1="30" x2="184" y2="130"/><text class="m" x="184" y="150" text-anchor="middle" font-size="12">40</text><line class="gl" x1="272" y1="30" x2="272" y2="130"/><text class="m" x="272" y="150" text-anchor="middle" font-size="12">80</text><line class="gl" x1="360" y1="30" x2="360" y2="130"/><text class="m" x="360" y="150" text-anchor="middle" font-size="12">120</text><text class="m" x="86" y="59" text-anchor="end" font-size="12">Before</text><line class="rng" x1="100" y1="55" x2="348" y2="55"><title>Before: 1.7 to 114.5 ms, mean 56.2 ms</title></line><circle class="bar2" cx="220" cy="55" r="7"><title>Before: mean 56.2 ms</title></circle><text class="b" x="358" y="59" font-size="13">56.2 ms</text><text class="m" x="86" y="109" text-anchor="end" font-size="12">After</text><line class="rng" x1="100" y1="105" x2="100" y2="105"><title>After: 1.7 to 2.9 ms, mean 2.0 ms</title></line><circle class="bar" cx="100" cy="105" r="7"><title>After: mean 2.0 ms</title></circle><text class="b" x="110" y="109" font-size="13">2.0 ms</text><text class="m" x="228" y="172" text-anchor="middle" font-size="12">ping root → leaf · mean (dot) and range · ms</text></svg></div>
+      <div class="cap"><span>FIG. B · <b>Recovery comparison</b></span><span>wmeshd measured vs. specification targets</span></div>
+      <div class="img"><svg class="fig" viewBox="0 0 640 290" role="img" aria-label="Recovery time comparison: wmeshd measured recovery is 0.4 to 2.4 seconds versus EasyMesh specification targets of 10 to 15 seconds and Cisco enterprise mesh convergence of 4 to 21 seconds"><line class="gl" x1="160" y1="30" x2="160" y2="240"/><text class="m" x="160" y="258" text-anchor="middle" font-size="12">0</text><line class="gl" x1="250" y1="30" x2="250" y2="240"/><text class="m" x="250" y="258" text-anchor="middle" font-size="12">5</text><line class="gl" x1="340" y1="30" x2="340" y2="240"/><text class="m" x="340" y="258" text-anchor="middle" font-size="12">10</text><line class="gl" x1="430" y1="30" x2="430" y2="240"/><text class="m" x="430" y="258" text-anchor="middle" font-size="12">15</text><line class="gl" x1="520" y1="30" x2="520" y2="240"/><text class="m" x="520" y="258" text-anchor="middle" font-size="12">20</text><line class="gl" x1="610" y1="30" x2="610" y2="240"/><text class="m" x="610" y="258" text-anchor="middle" font-size="12">25</text><text class="m" x="150" y="52" text-anchor="end" font-size="11">EasyMesh spec (Wi-Fi)</text><rect class="bar2" x="160" y="40" width="180" height="17" rx="2"><title>EasyMesh specification target: &lt;10 s Wi-Fi backhaul switchover</title></rect><text class="b" x="348" y="53" font-size="13">&lt; 10 s</text><text class="m" x="150" y="84" text-anchor="end" font-size="11">EasyMesh spec (multi-hop)</text><rect class="bar2" x="160" y="72" width="270" height="17" rx="2"><title>EasyMesh specification target: &lt;15 s multi-hop switchover</title></rect><text class="b" x="438" y="85" font-size="13">&lt; 15 s</text><text class="m" x="150" y="116" text-anchor="end" font-size="11">Cisco enterprise (Std)</text><rect class="bar2" x="160" y="104" width="378" height="17" rx="2"><title>Cisco Catalyst 9800 Standard convergence: 21 s</title></rect><text class="b" x="546" y="117" font-size="13">21 s</text><text class="m" x="150" y="148" text-anchor="end" font-size="11">Cisco enterprise (Fast)</text><rect class="bar2" x="160" y="136" width="72" height="17" rx="2"><title>Cisco Catalyst 9800 Very Fast convergence: 4 s</title></rect><text class="b" x="240" y="149" font-size="13">4 s</text><text class="m" x="150" y="184" text-anchor="end" font-size="11">wmeshd link recovery</text><rect class="bar" x="160" y="172" width="7" height="17" rx="2"><title>WantasticMesh measured: link back in 0.4 s after deauthentication</title></rect><text class="b" x="175" y="185" font-size="13">0.4 s</text><text class="m" x="150" y="216" text-anchor="end" font-size="11">wmeshd traffic recovery</text><rect class="bar" x="160" y="204" width="29" height="17" rx="2"><title>WantasticMesh measured: traffic flowing in 1.6 s after deauthentication</title></rect><text class="b" x="197" y="217" font-size="13">1.6 s</text><rect class="bar" x="160" y="6" width="14" height="12" rx="2"/><text class="m" x="180" y="16" font-size="11">wmeshd (measured on hardware)</text><rect class="bar2" x="340" y="6" width="14" height="12" rx="2"/><text class="m" x="360" y="16" font-size="11">specification target or vendor documentation</text><text class="m" x="385" y="280" text-anchor="middle" font-size="11">seconds · lower is better · sources: Wi-Fi EasyMesh Specification v6.1, Cisco IOS XE 17.12</text></svg></div>
     </figure>
   </div>
   <div class="proof-grid">
@@ -655,10 +676,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="mrow text"><div class="mtop"><span class="mlbl">Link</span><span class="mval">Wi-Fi&nbsp;7 · 160&nbsp;MHz · 4 streams</span></div></div>
     </div>
     <div class="proof-copy reveal">
-      <p>The repair times on real radios landed where the simulation said they would. The hardware
-        also showed what a simulation cannot: a radio that reported itself <span class="em">awake</span>
-        while its driver let it doze, turning a 2&nbsp;ms hop into one that swung past 100&nbsp;ms.
-        The daemon now keeps the link awake by itself.</p>
+      <p>Repair times on real radios matched the simulated predictions within measurement tolerance. The hardware
+        also exposed a defect invisible to simulation: the driver's power-save mode held frames for up to
+        115&nbsp;ms while the standard interface reported power save <span class="em">off</span>.
+        The daemon now disables power save on the backhaul station at link formation.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Every frame delivered: <span class="em">none</span> failed, dropped or corrupted in any run.</span></li>
         <li><span class="tick">✓</span><span>The routers' processors set the throughput limit, <span class="em">not</span> the radio.</span></li>
@@ -682,18 +703,18 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="mrow text"><div class="mtop"><span class="mlbl">Frames failed or dropped</span><span class="mval">0</span></div></div>
     </div>
     <div class="proof-copy reveal">
-      <p>Each T2 has two 6&nbsp;GHz radios. The daemon now joins them into <span class="em">one</span>
-        association that uses both at once, and falls back to a single radio when that cannot be had.
-        With several streams the link carried nearly twice as much; a single stream gained nothing,
-        because one processor core on the router is the limit.</p>
+      <p>Each T2 has two 6&nbsp;GHz radios on a shared multi-link wiphy. The daemon joins them into
+        <span class="em">one</span> 802.11be association that transmits and receives on both links simultaneously.
+        With eight TCP streams, throughput nearly doubled; a single stream showed no gain,
+        bounded by one processor core on the router.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Built at run time: the vendor's own configuration path <span class="em">failed</span> and took the 6&nbsp;GHz networks down with it.</span></li>
         <li><span class="tick">✓</span><span>Each link scans only its own channel: rejoin fell from 1.75&nbsp;s to <span class="em">0.53&nbsp;s</span>.</span></li>
         <li><span class="tick">✓</span><span>The controller sees <span class="em">both</span> backhaul radios and measures both links.</span></li>
       </ul>
-      <p class="heal-note">Not done yet: the access point side is still set up by hand and does not survive losing
-        one of its links, four fault cases were not run, and moving a node from its cable to the mesh did not work
-        on the first attempt.</p>
+      <p class="heal-note">Open limitations: the multi-link access point is provisioned outside the daemon and does not survive
+        losing one of its links; four fault cases were not run; failover from a wired uplink to the mesh
+        was attempted once and did not succeed.</p>
       <div class="cta">
         <a class="btn ghost" href="validation/t2-mlo-2026-11-17.json"><span class="fill" aria-hidden="true"></span>Raw multi-link results</a>
       </div>
@@ -847,8 +868,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <div class="product-spec reveal">
       <h3>T2 Relay</h3>
-      <p>The reference unit for this work. Everything shown here was measured on it, unmodified,
-        with the mesh control plane added as one binary beside the stock radio stack.</p>
+      <p>The reference hardware for all measurements presented here. The daemon was installed
+        additively: the production wireless configuration was byte-identical before and after.</p>
       <dl class="spec">
         <div><dt>Platform</dt><dd>QSDK · OpenWrt · aarch64</dd></div>
         <div><dt>Radios</dt><dd>2.4 / 5 / 6 GHz · MLO</dd></div>
@@ -884,7 +905,54 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 08 Docs -->
+<!-- 08 Inquiries -->
+<section class="wrap inquiry" id="contact" aria-labelledby="contact-t">
+  <div class="sec-head">
+    <span class="sec-no">/ 08</span>
+    <h2 id="contact-t">Inquiries</h2>
+    <p class="lede">Request a demo, discuss deployment, or purchase the T2 Relay hardware.</p>
+  </div>
+  <div class="inquiry-grid">
+    <div class="inquiry-copy reveal">
+      <p>WantasticMesh is available for evaluation and deployment on supported Qualcomm QSDK hardware.
+        For T2 Relay hardware, visit the <a href="https://cyberantennas.com/products/T2-RELAY">CyberAntennas store ↗</a>.</p>
+      <p>For demo access, technical questions, or deployment inquiries, submit the form.
+        We respond within two business days.</p>
+    </div>
+    <form id="inquiryForm" class="reveal" novalidate>
+      <div class="form-group">
+        <label for="inq-name">Name *</label>
+        <input type="text" id="inq-name" name="name" required autocomplete="name">
+      </div>
+      <div class="form-group">
+        <label for="inq-email">Email *</label>
+        <input type="email" id="inq-email" name="email" required autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label for="inq-company">Company</label>
+        <input type="text" id="inq-company" name="company" autocomplete="organization">
+      </div>
+      <div class="form-group">
+        <label for="inq-type">Inquiry type *</label>
+        <select id="inq-type" name="type" required>
+          <option value="">Select…</option>
+          <option value="demo">Request a demo</option>
+          <option value="purchase">Purchase T2 hardware</option>
+          <option value="technical">Technical question</option>
+          <option value="partnership">Deployment or partnership</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="inq-msg">Message</label>
+        <textarea id="inq-msg" name="message" rows="4"></textarea>
+      </div>
+      <button type="submit" class="btn primary" style="width:100%"><span class="fill" aria-hidden="true"></span>Submit inquiry</button>
+      <div class="form-msg" id="formMsg"></div>
+    </form>
+  </div>
+</section>
+
+<!-- 09 Docs -->
 <div class="scrim" id="scrim"></div>
 <div class="docs-wrap" id="docs">
   <div class="layout">
@@ -897,6 +965,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <a class="site" href="#onair">On the real link</a>
         <a class="site" href="#architecture">System</a>
         <a class="site" href="#device">Device</a>
+        <a class="site" href="#contact">Contact</a>
         <a class="site" href="#docs">Docs</a>
       </div>
       <p class="lbl">Frequency list</p></nav>
@@ -911,9 +980,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <a href="papers/WantasticMesh-T2-Technical-Paper.pdf">Technical paper ↓</a>
       <a href="#backhaul">Measurements</a>
       <a href="#device">Hardware</a>
+      <a href="#contact">Contact</a>
       <a href="#content">Documentation</a>
       <span class="spacer"></span>
-      <span>GPL-3.0 · pure Go · measured on T2</span>
+      <span>GPL-3.0 · measured on T2</span>
     </div>
   </div>
 </footer>
@@ -1130,6 +1200,46 @@ html.anim .hero .reveal{opacity:1;transform:none}
   else addEventListener('load', whenReady);
 
   /* Buttons are pure CSS now (primary solid, ghost fills on hover) — no JS, no invisible-text bugs. */
+
+  /* ---------- inquiry form ---------- */
+  const inqForm = document.getElementById('inquiryForm');
+  const formMsg = document.getElementById('formMsg');
+  if (inqForm) {
+    inqForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      formMsg.textContent = '';
+      formMsg.className = 'form-msg';
+      const fd = new FormData(inqForm);
+      const data = Object.fromEntries(fd);
+      if (!data.name || !data.email || !data.type) {
+        formMsg.textContent = 'Please fill in all required fields.';
+        formMsg.className = 'form-msg err';
+        return;
+      }
+      if (data.type === 'purchase') {
+        window.open('https://cyberantennas.com/products/T2-RELAY', '_blank');
+      }
+      try {
+        const r = await fetch('/api/inquiry', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(data)
+        });
+        if (r.ok) {
+          formMsg.textContent = 'Inquiry received. We will respond within two business days.';
+          formMsg.className = 'form-msg ok';
+          inqForm.reset();
+        } else {
+          const j = await r.json().catch(() => ({}));
+          formMsg.textContent = j.error || 'Could not submit. Please try again.';
+          formMsg.className = 'form-msg err';
+        }
+      } catch {
+        formMsg.textContent = 'Could not reach the server. Please try again later.';
+        formMsg.className = 'form-msg err';
+      }
+    });
+  }
 
   /* ---------- documentation loader (lazy: marked + mermaid only when the docs are approached) ---------- */
   const content = document.getElementById('content');

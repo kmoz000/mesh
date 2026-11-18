@@ -18,7 +18,6 @@ and requires validation with the current pure-Go adapters.
 ## Technical paper and release scope
 
 [Download the paper (PDF)](papers/WantasticMesh-T2-Technical-Paper.pdf) ·
-[Read the source text](papers/WantasticMesh-T2-Technical-Paper.md) ·
 [Release and platform guide](RELEASES.md) ·
 [Wi-Fi 7 readback guide](WIFI7.md)
 
