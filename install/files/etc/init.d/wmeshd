@@ -15,7 +15,9 @@ start_service() {
 
 	local enabled role net nodeid controller_id key_file controller_addr port key_id
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file gps rssi_magnitude
-	local mlo_ssid mlo_radios mlo_freqs
+	local mlo_ssid mlo_radios mlo_freqs gps_file steering busy_poll_us
+	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
+	local tdma tdma_ifaces tdma_interval
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
 	config_get net           global net ''
@@ -37,6 +39,19 @@ start_service() {
 	config_get mlo_radios    global backhaul_mlo_radios ''
 	config_get mlo_freqs     global backhaul_mlo_freqs ''
 	config_get_bool gps      global gps 0
+	config_get gps_file      global gps_file ''
+	config_get_bool steering global steering 1
+	config_get busy_poll_us  global busy_poll_us ''
+	config_get_bool mesh11s  global mesh11s 0
+	config_get m11s_id       global mesh11s_id ''
+	config_get m11s_radio    global mesh11s_radio ''
+	config_get m11s_if       global mesh11s_if ''
+	config_get m11s_freq     global mesh11s_freq ''
+	config_get_bool m11s_fwd global mesh11s_forwarding 1
+	config_get m11s_bridge   global mesh11s_bridge ''
+	config_get_bool tdma     global tdma 0
+	config_get tdma_ifaces   global tdma_interfaces ''
+	config_get tdma_interval global tdma_interval_ms ''
 
 	[ "$enabled" = "1" ] || { echo "wmeshd: disabled (uci set wmesh.global.enabled=1)"; return 0; }
 	[ -x "$BIN" ] || { echo "wmeshd: $BIN missing"; return 1; }
@@ -71,6 +86,23 @@ start_service() {
 	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
+	[ -n "$gps_file" ] && procd_append_param env "WMESH_GPS_FILE=$gps_file"
+	[ "$steering" = "0" ] && procd_append_param env WMESH_STEERING=0
+	[ -n "$busy_poll_us" ] && procd_append_param env "WMESH_BUSY_POLL_US=$busy_poll_us"
+	if [ "$mesh11s" = "1" ]; then
+		if [ -n "$m11s_id" ]; then
+			procd_append_param env "WMESH_11S_ID=$m11s_id" "WMESH_11S_RADIO=$m11s_radio" "WMESH_11S_FREQ=$m11s_freq" "WMESH_11S_FORWARDING=$m11s_fwd"
+			[ -n "$m11s_if" ] && procd_append_param env "WMESH_11S_IF=$m11s_if"
+			[ -n "$m11s_bridge" ] && procd_append_param env "WMESH_11S_BRIDGE=$m11s_bridge"
+		else
+			echo "wmeshd: mesh11s=1 but mesh11s_id is empty; 802.11s path not started"
+		fi
+	fi
+	if [ "$tdma" = "1" ]; then
+		procd_append_param env WMESH_TDMA_ENABLE=1
+		[ -n "$tdma_ifaces" ] && procd_append_param env "WMESH_TDMA_INTERFACES=$tdma_ifaces"
+		[ -n "$tdma_interval" ] && procd_append_param env "WMESH_TDMA_INTERVAL_MS=$tdma_interval"
+	fi
 	procd_set_param respawn
 	procd_set_param stdout 1
 	procd_set_param stderr 1

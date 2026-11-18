@@ -23,3 +23,25 @@ config wmesh 'global'
 
 	# --- optional GPS distance sync ---
 	option gps '0'
+	option gps_file ''
+
+	# --- client steering (BSS-transition requests from the root; '0' disables) ---
+	option steering '1'
+
+	# --- optional 802.11s mesh path (runtime vdev; used only when mesh11s is '1') ---
+	option mesh11s '0'
+	option mesh11s_id ''
+	option mesh11s_radio ''
+	option mesh11s_if ''
+	option mesh11s_freq ''
+	option mesh11s_forwarding '1'
+	option mesh11s_bridge ''
+
+	# --- optional TDMA airtime scheduling (used only when tdma is '1';
+	#     tdma_interval_ms is the re-plan period, 1000..60000, empty = 2000) ---
+	option tdma '0'
+	option tdma_interfaces ''
+	option tdma_interval_ms ''
+
+	# --- socket busy-poll in microseconds (empty or 0 = off) ---
+	option busy_poll_us ''
