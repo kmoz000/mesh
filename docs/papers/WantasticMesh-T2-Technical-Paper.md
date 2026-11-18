@@ -4,7 +4,7 @@ The WantasticMesh Project
 
 Revision 0.5, 17 November 2026
 
-*Independent open-source work. "MIT" in this paper refers to the MIT software license; no institutional affiliation or vendor endorsement is implied.*
+*Independent open-source work, licensed under GPL-3.0. No institutional affiliation or vendor endorsement is implied.*
 
 ## Abstract
 
@@ -168,7 +168,7 @@ We ask five questions. How quickly does the control plane form, detect failures 
 
 The simulated medium is ideal: every frame is delivered, with no path loss, interference or contention. Times on this testbed therefore include scanning, SAE, association, bridging and the control exchange, exactly as the real software performs them, but none of the delay a real channel adds.
 
-**Procedure.** The stale threshold is *T* = 6 s on both testbeds, one fifth of the default, so that accuracy is tested where it is hardest. Each case has a pass bound written into the test script: 10 s for a node to be verified in the view or for a broken link to carry traffic again, 20 s for a link formed from nothing, and *T* + 5 s for a dead node to be flagged. Times are read from the controller's published view and from the interfaces themselves, polled every 0.05 to 0.1 s, and start when the fault-injection command returns. The suites are `tools/mesh3-validate.py` (24 cases, run six times) and `tools/vlab/vlab.py` (13 cases, run six times); we report the median and the range.
+**Procedure.** The stale threshold is *T* = 6 s on both testbeds, one fifth of the default, so that accuracy is tested where it is hardest. Each case has a pass bound written into the test script: 10 s for a node to be verified in the view or for a broken link to carry traffic again, 20 s for a link formed from nothing, and *T* + 5 s for a dead node to be flagged. Times are read from the controller's published view and from the interfaces themselves, polled every 0.05 to 0.1 s, and start when the fault-injection command returns. The validation suites run 24 emulated-link cases and 13 simulated-radio cases, each six times; we report the median and the range.
 
 **Hardware.** Two T2 routers (Qualcomm IPQ9574, two 6 GHz radios plus 2.4 and 5 GHz, Linux 5.4, QSDK-based OpenWrt) in production use, with the daemon installed additively: their wireless configuration was byte-identical before and after. Counters come from the vendor's statistics tool and are read as differences around each run.
 
@@ -359,7 +359,7 @@ A mesh control plane can be small, inspectable and safe to add to a production r
 
 ## Availability
 
-WantasticMesh is MIT-licensed. The source, both validation suites (`tools/mesh3-validate.py`, `tools/vlab/`), their summarized results and the hardware measurements (`docs/validation/`), the script that draws Figures 4 to 6 from them and this paper's source are in the project repository at https://github.com/kmoz000/mesh. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
+WantasticMesh is GPL-3.0-licensed. The validation results and hardware measurements are published alongside this paper at [wmesh.wantastic.app](https://wmesh.wantastic.app/). Prebuilt binaries are available on the project site. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
 
 ## References
 
