@@ -1,40 +1,43 @@
-import { CodeBlock } from './CodeBlock';
+import { Title, Meta } from "@solidjs/meta";
+import { CodeBlock } from "../components/CodeBlock";
 
-export function InstallPage() {
+export default function InstallPage() {
   return (
     <div class="install-page">
-      <h1>Install WantasticMesh</h1>
+      <Title>Install — WantasticMesh</Title>
+      <Meta name="description" content="Install wmeshd on Qualcomm IPQ routers running QSDK 12+ or OpenWrt. Single static binary, AArch64." />
+
+      <h1>Install</h1>
       <p>
-        WantasticMesh ships as a single static binary (<code>wmeshd</code>) for
-        AArch64 Qualcomm IPQ routers running QSDK 12+ or OpenWrt.
+        <code>wmeshd</code> is a single static binary for AArch64 Qualcomm IPQ
+        routers. Supported platforms: QSDK 12+ and OpenWrt.
       </p>
 
       <section class="install-section">
-        <h2 id="quick-install">Quick install</h2>
-        <p>Run this on your target router:</p>
+        <h2 id="quick-install">Quick Install</h2>
         <CodeBlock
           code="curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh"
           language="bash"
         />
         <p class="install-note">
-          The script detects your architecture, downloads the latest release
-          archive, extracts <code>wmeshd</code> to <code>/usr/bin/</code>, and
-          installs the init script.
+          Detects architecture, downloads the latest release, installs
+          <code>wmeshd</code> to <code>/usr/bin/</code>, and registers the
+          init script.
         </p>
       </section>
 
       <section class="install-section">
-        <h2 id="manual-install">Manual install</h2>
+        <h2 id="manual-install">Manual Install</h2>
         <ol class="install-steps">
           <li>
-            <strong>Download the release archive</strong>
+            <strong>Download</strong>
             <CodeBlock
               code="wget https://wmesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz"
               language="bash"
             />
           </li>
           <li>
-            <strong>Extract</strong>
+            <strong>Extract and place the binary</strong>
             <CodeBlock
               code={`tar xzf wmeshd-linux-arm64.tar.gz
 cp wmeshd /usr/bin/wmeshd
@@ -49,10 +52,10 @@ chmod +x /usr/bin/wmeshd`}
           <li>
             <strong>Start the daemon</strong>
             <CodeBlock
-              code={`# Controller mode
+              code={`# Controller node
 wmeshd -role controller -listen :9735
 
-# Agent mode
+# Agent node
 wmeshd -role agent -controller 10.0.0.1:9735`}
               language="bash"
             />
@@ -63,13 +66,12 @@ wmeshd -role agent -controller 10.0.0.1:9735`}
       <section class="install-section">
         <h2 id="requirements">Requirements</h2>
         <ul>
-          <li>AArch64 (ARM64) Qualcomm IPQ router (IPQ5332, IPQ9574, etc.)</li>
-          <li>QSDK 12+ or OpenWrt with cfg80211/mac80211 Wi-Fi drivers</li>
-          <li>hostapd and wpa_supplicant installed (for radio management)</li>
-          <li>Linux 5.4+ kernel</li>
+          <li>AArch64 Qualcomm IPQ SoC (IPQ5332, IPQ9574, or compatible)</li>
+          <li>QSDK 12+ or OpenWrt with cfg80211/mac80211 drivers</li>
+          <li>hostapd and wpa_supplicant</li>
+          <li>Linux kernel 5.4 or later</li>
         </ul>
       </section>
-
     </div>
   );
 }
