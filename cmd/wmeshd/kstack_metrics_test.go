@@ -141,7 +141,7 @@ func TestWriteKernelStackStatus(t *testing.T) {
 					Family    string `json:"family"`
 				} `json:"wmeshGenl"`
 			} `json:"phase2"`
-		} `json:"kernelStack"`
+		} `json:"kernel_stack"`
 	}
 	if err := json.Unmarshal(w.b, &doc); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w.b)
@@ -222,8 +222,8 @@ func TestWriteKernelStackStatusNil(t *testing.T) {
 	if err := json.Unmarshal(w.b, &doc); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w.b)
 	}
-	if _, exists := doc["kernelStack"]; exists {
-		t.Fatalf("kernelStack should be absent when args are nil: %s", w.b)
+	if _, exists := doc["kernel_stack"]; exists {
+		t.Fatalf("kernel_stack should be absent when args are nil: %s", w.b)
 	}
 
 	// nil metrics, non-nil hub: also absent.
@@ -235,8 +235,8 @@ func TestWriteKernelStackStatusNil(t *testing.T) {
 	if err := json.Unmarshal(w2.b, &doc2); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w2.b)
 	}
-	if _, exists := doc2["kernelStack"]; exists {
-		t.Fatal("kernelStack should be absent when metrics is nil")
+	if _, exists := doc2["kernel_stack"]; exists {
+		t.Fatal("kernel_stack should be absent when metrics is nil")
 	}
 
 	// non-nil metrics, nil hub: also absent (second guard).
@@ -248,8 +248,8 @@ func TestWriteKernelStackStatusNil(t *testing.T) {
 	if err := json.Unmarshal(w3.b, &doc3); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w3.b)
 	}
-	if _, exists := doc3["kernelStack"]; exists {
-		t.Fatal("kernelStack should be absent when hub is nil")
+	if _, exists := doc3["kernel_stack"]; exists {
+		t.Fatal("kernel_stack should be absent when hub is nil")
 	}
 }
 
@@ -272,7 +272,7 @@ func TestWriteKernelStackStatusOUIMatchesVendorIE(t *testing.T) {
 					OUI string `json:"oui"`
 				} `json:"vendorIE"`
 			} `json:"phase1"`
-		} `json:"kernelStack"`
+		} `json:"kernel_stack"`
 	}
 	if err := json.Unmarshal(w.b, &doc); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w.b)
@@ -304,7 +304,7 @@ func TestWriteKernelStackStatusEscapesNames(t *testing.T) {
 					Interfaces []string `json:"interfaces"`
 				} `json:"hostapdListener"`
 			} `json:"phase1"`
-		} `json:"kernelStack"`
+		} `json:"kernel_stack"`
 	}
 	if err := json.Unmarshal(w.b, &doc); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w.b)
@@ -330,7 +330,7 @@ func TestWriteKernelStackStatusEmptySlices(t *testing.T) {
 	if err := json.Unmarshal(w.b, &raw); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, w.b)
 	}
-	ks := raw["kernelStack"].(map[string]any)
+	ks := raw["kernel_stack"].(map[string]any)
 	p1 := ks["phase1"].(map[string]any)
 	nl := p1["nl80211Events"].(map[string]any)
 	groups := nl["groups"]
@@ -396,7 +396,7 @@ func TestControllerStatusJSONWithKernelStack(t *testing.T) {
 					Available bool `json:"available"`
 				} `json:"wmeshGenl"`
 			} `json:"phase2"`
-		} `json:"kernelStack"`
+		} `json:"kernel_stack"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, raw)
@@ -444,7 +444,7 @@ func TestAgentStatusJSONWithKernelStack(t *testing.T) {
 					EventsReceived int64 `json:"eventsReceived"`
 				} `json:"nl80211Events"`
 			} `json:"phase1"`
-		} `json:"kernelStack"`
+		} `json:"kernel_stack"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("not valid JSON: %v\n%s", err, raw)

@@ -2,10 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
 )
@@ -207,5 +210,137 @@ func TestAgentStatusJSONEscapesAndOmitsSecrets(t *testing.T) {
 	}
 	if doc.Radios == nil || doc.Links == nil {
 		t.Fatalf("empty lists must be [] not null: %s", raw)
+	}
+}
+
+// TestAgentStatusRadiosCarryMACAndIface checks that the agent's own radios
+// carry "mac" (12 lowercase hex, from sysfs) and "iface", with the phy MAC as
+// the fallback when the radio has no netdev.
+func TestAgentStatusRadiosCarryMACAndIface(t *testing.T) {
+	root := t.TempDir()
+	mustWrite := func(rel, body string) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustWrite("sys/class/net/ath0/address", "E0:5D:54:12:34:56\n")
+	mustWrite("sys/class/ieee80211/phy1/macaddress", "e0:5d:54:ab:cd:ef\n")
+
+	recs := []wmproto.RadioRecord{{Index: 0, Band: 2, Channel: 36, Width: 80}, {Index: 1, Band: 1, Channel: 6, Width: 20}, {Index: 7}}
+	radios := []radio.Radio{{Index: 1, Phy: "phy1"}, {Index: 0, Phy: "phy0", Netdev: "ath0"}}
+	idents := radioIdentsFor(root, recs, radios)
+
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	raw := agentStatusJSON(agentStatus{Self: wmproto.NodeID{0xbb}, Radios: recs, RadioIdents: idents},
+		now, now, nil, &kstackMetrics{}, &eventHubState{})
+	var doc struct {
+		Radios []map[string]any `json:"radios"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("status is not valid JSON: %v\n%s", err, raw)
+	}
+	want := []struct{ iface, mac string }{{"ath0", "e05d54123456"}, {"", "e05d54abcdef"}, {"", ""}}
+	if len(doc.Radios) != len(want) {
+		t.Fatalf("radios: %s", raw)
+	}
+	for i, w := range want {
+		r := doc.Radios[i]
+		iface, ok1 := r["iface"].(string)
+		mac, ok2 := r["mac"].(string)
+		if !ok1 || !ok2 || iface != w.iface || mac != w.mac {
+			t.Fatalf("radio %d: iface=%v mac=%v, want %q %q", i, r["iface"], r["mac"], w.iface, w.mac)
+		}
+	}
+}
+
+func TestControllerStatusNodeRadiosHaveEmptyMAC(t *testing.T) {
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	nd := controller.Node{ID: wmproto.NodeID{0xbb}, LastSeen: now, LastReport: now}
+	nd.Radios[0] = wmproto.RadioRecord{Index: 0, Band: 2, Channel: 36}
+	nd.NumRadios = 1
+	raw := controllerStatusJSON(wmproto.NodeID{0xaa}, wmproto.NetworkID{0x11}, []controller.Node{nd}, 1, nil, transport.Features{}, now, now, nil, nil, nil, nil)
+	var doc struct {
+		Nodes []struct {
+			Radios []map[string]any `json:"radios"`
+		} `json:"nodes"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("status is not valid JSON: %v\n%s", err, raw)
+	}
+	r := doc.Nodes[0].Radios[0]
+	if r["mac"] != "" || r["iface"] != "" {
+		t.Fatalf("controller node radio must carry empty mac/iface keys: %v", r)
+	}
+}
+
+func TestNormalizeMAC(t *testing.T) {
+	cases := map[string]string{
+		"E0:5D:54:12:34:56\n": "e05d54123456",
+		"e0-5d-54-12-34-56":   "e05d54123456",
+		"e05d54123456":        "e05d54123456",
+		"00:00:00:00:00:00":   "",
+		"e0:5d:54:12:34":      "",
+		"e0:5d:54:12:34:56:7": "",
+		"zz:5d:54:12:34:56":   "",
+		"":                    "",
+	}
+	for in, want := range cases {
+		if got := normalizeMAC(in); got != want {
+			t.Errorf("normalizeMAC(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestKernelStackSummaryKeys pins the stable "kernel_stack" summary the
+// management agent reads.
+func TestKernelStackSummaryKeys(t *testing.T) {
+	m := &kstackMetrics{}
+	m.SteeringSent.Store(3)
+	m.VendorIEInjected.Store(2)
+	for _, enabled := range []bool{true, false} {
+		hub := &eventHubState{HostapdInterfaces: []string{"ath0"}, SteeringEnabled: enabled, VendorIECount: 2}
+		now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+		raw := agentStatusJSON(agentStatus{}, now, now, nil, m, hub)
+		var doc struct {
+			KernelStack *struct {
+				Steering *struct {
+					Available *bool   `json:"available"`
+					Enabled   *bool   `json:"enabled"`
+					Sent      *uint64 `json:"sent"`
+				} `json:"steering"`
+				VendorIE *struct {
+					Injected *uint64 `json:"injected"`
+				} `json:"vendor_ie"`
+				Phase1 map[string]any `json:"phase1"`
+				Phase2 map[string]any `json:"phase2"`
+			} `json:"kernel_stack"`
+		}
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatalf("status is not valid JSON: %v\n%s", err, raw)
+		}
+		ks := doc.KernelStack
+		if ks == nil || ks.Steering == nil || ks.VendorIE == nil || ks.Phase1 == nil || ks.Phase2 == nil {
+			t.Fatalf("kernel_stack sections missing: %s", raw)
+		}
+		s := ks.Steering
+		if s.Available == nil || !*s.Available || s.Enabled == nil || *s.Enabled != enabled || s.Sent == nil || *s.Sent != 3 {
+			t.Fatalf("kernel_stack.steering: %s", raw)
+		}
+		if ks.VendorIE.Injected == nil || *ks.VendorIE.Injected != 2 {
+			t.Fatalf("kernel_stack.vendor_ie: %s", raw)
+		}
+	}
+}
+
+func TestSteeringEnabledEnv(t *testing.T) {
+	for v, want := range map[string]bool{"": true, "1": true, "0": false, "off": false, "FALSE": false} {
+		t.Setenv("WMESH_STEERING", v)
+		if got := steeringEnabled(); got != want {
+			t.Errorf("WMESH_STEERING=%q: got %v, want %v", v, got, want)
+		}
 	}
 }

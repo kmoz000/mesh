@@ -116,11 +116,29 @@ func radioBandName(band uint8) string {
 	return ""
 }
 
-func writeRadios(w *jsonWriter, radios []wmproto.RadioRecord) {
+// radioIdent names a radio locally: the interface carrying it and the MAC
+// (BSSID) it uses, as 12 lowercase hex digits without separators. The wire
+// Report carries neither, so only a node's own radios have them; both are ""
+// when unknown.
+type radioIdent struct {
+	Iface string
+	MAC   string
+}
+
+// writeRadios emits radios; idents, when non-nil, is aligned with radios by
+// position and supplies "iface" and "mac". Every radio object carries both
+// keys ("" when unknown) so readers need not test for their presence.
+func writeRadios(w *jsonWriter, radios []wmproto.RadioRecord, idents []radioIdent) {
 	w.open("radios", '[')
-	for _, r := range radios {
+	for i, r := range radios {
+		var id radioIdent
+		if i < len(idents) {
+			id = idents[i]
+		}
 		w.open("", '{')
 		w.num("index", int64(r.Index))
+		w.str("iface", id.Iface)
+		w.str("mac", id.MAC)
 		w.num("band_code", int64(r.Band))
 		if label := radioBandName(r.Band); label != "" {
 			w.str("band", label)
@@ -506,7 +524,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 		w.num("age_s", int64(now.Sub(nd.LastSeen).Seconds()))
 		w.num("reports", int64(nd.Reports))
 		w.num("report_age_s", int64(now.Sub(nd.LastReport).Seconds()))
-		writeRadios(w, nd.Radios[:nd.NumRadios])
+		writeRadios(w, nd.Radios[:nd.NumRadios], nil)
 		writeLinks(w, nd.Links[:nd.NumLinks])
 		writePosition(w, nd.HasPosition, nd.Position)
 		if rtt, ok := rttUS[nd.ID]; ok && rtt > 0 && !nd.Stale {
@@ -663,6 +681,7 @@ type agentStatus struct {
 	Boot            wmproto.BootID
 	ControllerAlive bool
 	Radios          []wmproto.RadioRecord
+	RadioIdents     []radioIdent // aligned with Radios by position
 	Links           []wmproto.LinkRecord
 	LinkTelemetry   []linkTelemetry
 	Surveys         []surveyInfo
@@ -697,7 +716,7 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 		w.str("interface", s.BackhaulIface)
 	}
 	w.close('}')
-	writeRadios(w, s.Radios)
+	writeRadios(w, s.Radios, s.RadioIdents)
 	writeLinks(w, s.Links)
 	writeLinkTelemetry(w, s.LinkTelemetry)
 	writeSurveys(w, s.Surveys)
@@ -885,15 +904,29 @@ func writeMetrics(w *jsonWriter, met *ctrlMetrics, role string, now time.Time, n
 	w.close('}')
 }
 
-// writeKernelStackStatus emits the "kernelStack" JSON section describing the
-// kernel-stack subsystem state: nl80211 events, hostapd listener, vendor IE,
-// steering (phase 1) and TPACKET_V3 ring, CMD_FRAME, vendor cmd, chardev,
-// wmeshgenl (phase 2). If either argument is nil the section is omitted.
+// writeKernelStackStatus emits the "kernel_stack" JSON section describing the
+// kernel-stack subsystem state. Its stable summary comes first: "steering"
+// {available, enabled, sent} and "vendor_ie" {injected}. The detailed
+// breakdown follows: nl80211 events, hostapd listener, vendor IE, steering
+// (phase 1) and TPACKET_V3 ring, CMD_FRAME, vendor cmd, chardev, wmeshgenl
+// (phase 2). If either argument is nil the section is omitted.
 func writeKernelStackStatus(w *jsonWriter, m *kstackMetrics, hub *eventHubState) {
 	if m == nil || hub == nil {
 		return
 	}
-	w.open("kernelStack", '{')
+	w.open("kernel_stack", '{')
+
+	// --- stable summary ---
+	w.open("steering", '{')
+	// Steering reaches stations through hostapd control sockets, so it is
+	// available only when the hostapd listener found at least one.
+	w.flag("available", len(hub.HostapdInterfaces) > 0)
+	w.flag("enabled", hub.SteeringEnabled)
+	w.unum("sent", nonNeg(m.SteeringSent.Load()))
+	w.close('}')
+	w.open("vendor_ie", '{')
+	w.unum("injected", nonNeg(m.VendorIEInjected.Load()))
+	w.close('}')
 
 	// --- phase 1 ---
 	w.open("phase1", '{')
@@ -969,7 +1002,14 @@ func writeKernelStackStatus(w *jsonWriter, m *kstackMetrics, hub *eventHubState)
 
 	w.close('}') // phase2
 
-	w.close('}') // kernelStack
+	w.close('}') // kernel_stack
+}
+
+func nonNeg(v int64) uint64 {
+	if v < 0 {
+		return 0
+	}
+	return uint64(v)
 }
 
 // writeStatusFile replaces path atomically so a reader never sees half a document.

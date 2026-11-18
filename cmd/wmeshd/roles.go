@@ -1267,7 +1267,9 @@ func runController(args []string) error {
 			}
 		}
 		hub.addToLoop(loop)
-
+	}
+	if hub != nil && steeringEnabled() {
+		hubState.SteeringEnabled = true
 		steerFromPlan = func(plan coord.Plan, now time.Time) {
 			for _, h := range plan.Heals {
 				if h.Kind != coord.HealRelocate {
@@ -1295,6 +1297,8 @@ func runController(args []string) error {
 				fmt.Fprintf(os.Stderr, "steering: sent BTM to %x via %s reason=%q\n", mac, sock, h.Reason)
 			}
 		}
+	} else if !steeringEnabled() {
+		fmt.Fprintln(os.Stderr, "steering: disabled (WMESH_STEERING=0)")
 	}
 
 	// Inject vendor IE into AP beacons.
@@ -1819,10 +1823,11 @@ func runAgent(args []string) error {
 				st.BackhaulSSID, st.BackhaulIface = bhMgr.cfg.SSID, bhMgr.iface()
 			}
 			st.Radios = statusRadios[:radioSrc.Radios(statusRadios[:], now)]
+			caps := radioSrc.Snapshot()
+			st.RadioIdents = radioIdentsFor("/", st.Radios, caps.Radios)
 			st.Links = statusLinks[:neighbors.Links(statusLinks[:], now)]
 			st.LinkTelemetry = neighbors.measured.Telemetry()
 			// Survey: one entry per radio's operating channel (SurveyInUse).
-			caps := radioSrc.Snapshot()
 			var surveys []surveyInfo
 			for _, r := range caps.Radios {
 				if r.Netdev == "" {

@@ -1,6 +1,10 @@
 package main
 
-import "sync/atomic"
+import (
+	"os"
+	"strings"
+	"sync/atomic"
+)
 
 // kstackMetrics tracks counters for the kernel-stack subsystems.
 // Fields are accessed atomically from event callbacks (ppoll goroutines)
@@ -26,6 +30,18 @@ type eventHubState struct {
 	HostapdInterfaces  []string
 	VendorIECount      int
 	VendorIERole       string
+	SteeringEnabled    bool // steering dispatch is wired (controller, WMESH_STEERING not 0)
 	ChardevAvailable   bool
 	WmeshGenlAvailable bool
+}
+
+// steeringEnabled reports whether the controller may send BSS-transition
+// requests. It is on unless WMESH_STEERING is "0", "false" or "off" (UCI
+// wmesh.global.steering).
+func steeringEnabled() bool {
+	switch v := strings.TrimSpace(os.Getenv("WMESH_STEERING")); {
+	case v == "0", strings.EqualFold(v, "false"), strings.EqualFold(v, "off"):
+		return false
+	}
+	return true
 }
