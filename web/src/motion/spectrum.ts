@@ -9,8 +9,8 @@ interface Colors {
   muted: string;
 }
 
-const LIGHT: Colors = { line: '#e5e7eb', signal: '#1a56db', lock: '#059669', bg: '#fafaf8', muted: '#6b7280' };
-const DARK: Colors = { line: '#1e2530', signal: '#60a5fa', lock: '#34d399', bg: '#0c0f14', muted: '#8b95a5' };
+const LIGHT: Colors = { line: '#d3d7cf', signal: '#1f44ff', lock: '#0e7a52', bg: '#eef0ea', muted: '#596069' };
+const DARK: Colors = { line: '#1d2730', signal: '#5aa0ff', lock: '#37d79a', bg: '#0a0e13', muted: '#8893a0' };
 
 const BAND_START = 5925;
 const BAND_END = 7125;

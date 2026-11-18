@@ -63,8 +63,8 @@ export function runLoader(opts: LoaderOptions = {}): Promise<void> {
     return Promise.resolve();
   }
 
-  const floor = opts.floor ?? 600;
-  const cap = opts.cap ?? 1200;
+  const floor = opts.floor ?? 1100;
+  const cap = opts.cap ?? 2600;
   const from = opts.from ?? 5000;
   const to = opts.to ?? 6595;
   const format = opts.format ?? ((v: number) => `${Math.round(v)}`);
