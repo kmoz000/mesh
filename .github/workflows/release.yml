@@ -1,10 +1,15 @@
-name: Release
+name: CI / Release
+
 on:
   push:
+    branches: ['feat/status-json']
     tags: ['v*']
+  pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -15,13 +20,44 @@ jobs:
           go-version-file: go.mod
       - run: go test ./...
       - run: go vet ./...
+
   build:
     needs: test
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        arch: [arm64]
+        include:
+          # aarch64 — Qualcomm IPQ9574, IPQ8074, IPQ6018, IPQ5332
+          - arch: arm64
+            goarch: arm64
+          # ARMv7 — Qualcomm IPQ4019, MediaTek MT7622
+          - arch: armv7
+            goarch: arm
+            goarm: "7"
+          # ARMv5 — legacy dual-radio ARM platforms
+          - arch: armv5
+            goarch: arm
+            goarm: "5"
+          # MIPS big-endian — Atheros QCA955x, QCA956x
+          - arch: mips
+            goarch: mips
+            gomips: softfloat
+          # MIPS little-endian — MediaTek MT7621, RT3883
+          - arch: mipsle
+            goarch: mipsle
+            gomips: softfloat
+          # MIPS64 big-endian — Cavium Octeon
+          - arch: mips64
+            goarch: mips64
+            gomips64: softfloat
+          # MIPS64 little-endian — newer MediaTek, Loongson
+          - arch: mips64le
+            goarch: mips64le
+            gomips64: softfloat
+          # x86_64 — PC Engines APU, development and testing
+          - arch: amd64
+            goarch: amd64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -32,6 +68,7 @@ jobs:
         with:
           name: wmeshd-${{ matrix.arch }}
           path: build/release/*.tar.gz
+
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
