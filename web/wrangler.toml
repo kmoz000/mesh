@@ -11,9 +11,6 @@ routes = [
 directory = "./dist"
 not_found_handling = "404-page"
 
-# Create the KV namespace before first deploy:
-#   cd web && npx wrangler kv namespace create INQUIRIES
-# Then replace the id below with the returned namespace ID.
 [[kv_namespaces]]
 binding = "INQUIRIES"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "7e26749c6e264185a8581ce52e946772"
