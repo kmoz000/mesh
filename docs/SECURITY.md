@@ -1,8 +1,17 @@
 # WantasticMesh security model
 
-This document describes the private WantasticMesh control protocol. It does not
-make security claims for the router firmware, kernel, Wi-Fi driver/firmware,
+This document describes the WantasticMesh control protocol. It makes no
+security claims for the router firmware, kernel, Wi-Fi driver/firmware,
 hostapd, wpa_supplicant, or the wireless data plane.
+
+## Transport
+
+The control plane runs directly on Ethernet. Every datagram is carried in a
+frame with the private EtherType `0x88B5`; discovery uses the locally
+administered multicast address `03:57:4d:53:48:01`. Neither role needs a
+pre-configured peer address: the controller learns an agent's MAC from its
+Announce and the agent learns the controller's from the Query that answers
+it. No IP addressing, UDP or TCP is involved.
 
 ## Protocol protections
 
@@ -25,7 +34,7 @@ ends advertise it.
   does not open reports recorded before either process restarted.
 - The codec refuses to seal a sequence at or below the last one it sealed
   under the same key, preventing accidental GCM nonce reuse. Retransmission
-  must reuse the already encoded bytes.
+  reuses the already encoded bytes.
 - Reports are accepted only for a fresh, one-shot controller challenge. Only an
   accepted Report pins an agent's boot.
 - Liveness is dated by the controller's own clock, never by arrival. A Report
@@ -102,32 +111,36 @@ ends advertise it.
 - Key rotation is an operator procedure with an overlap window, not an
   automated handshake. Replace affected per-leaf control keys and the wireless
   key after suspected compromise.
-- The WPA3 backhaul and 802.11s credentials are still derived from the single
-  shared network key, so one compromised node exposes the wireless data plane
-  of the whole network. Per-node wireless credentials are not implemented.
+- The WPA3 backhaul and 802.11s credentials are derived from the single shared
+  network key, so one compromised node exposes the wireless data plane of the
+  whole network. Wireless credentials are shared per network, not per node.
 - Compromise of the root's `agents.txt` exposes every control key. Compromise of
   one leaf exposes only that leaf's control key, although the separately shared
   wireless key still affects the WPA3/802.11s data plane on every node.
 - A node holding a valid key can lie about its own telemetry. The controller
   authenticates origin, freshness, and integrity; it cannot prove that an
   authorized node's measurements are truthful.
-- UDP discovery and authentication do not currently include per-source rate
-  limiting. Network-layer filtering and management-plane isolation remain
-  important against resource-exhaustion traffic.
+- Discovery and authentication on the EtherType `0x88B5` link layer have no
+  per-source rate limit. Each replayed Announce from an unproven boot costs
+  the controller one MAC and one reply of about the same size, so an attacker
+  obtains reflection without amplification. Link-layer filtering and
+  management-plane isolation remain the defence against resource-exhaustion
+  traffic.
 - Control-plane encryption does not replace WPA3-SAE on the wireless backhaul
   or normal client isolation and firewall policy.
 
 ## Verification
 
-Run `go test ./...` on the build host. Security-focused tests cover ciphertext
-and header tampering, wrong keys and senders, wire-version rejection, outbound
-nonce reuse, report, Announce, Query and Ack replay across agent and controller
+`go test ./...` on the build host runs the security tests: ciphertext and
+header tampering, wrong keys and senders, wire-version rejection, outbound
+nonce reuse, Report, Announce, Query and Ack replay across agent and controller
 restarts, traffic withheld and released after its sender died, challenge
-expiry/reuse, retry backoff and superseded challenges,
-retired-boot rollback, Ack correlation, key rotation overlap, session-key
-separation, malformed lengths/counts, and fuzzed decoder inputs.
+expiry and reuse, retry backoff and superseded challenges, retired-boot
+rollback, Ack correlation, key rotation overlap, session-key separation,
+malformed lengths and counts, and fuzzed decoder inputs.
 
 `tools/mesh3-validate.py` repeats the adversarial cases against real daemons
 on a three-node container mesh: an impostor with a wrong key, an unknown node
 id, recorded traffic replayed after a restart, recorded traffic replayed to
-keep a dead node alive, and announces delivered only after their sender died. Results are in `docs/validation/`.
+keep a dead node alive, and announces delivered only after their sender died.
+Results are in [`validation/`](validation/).

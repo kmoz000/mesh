@@ -1,11 +1,14 @@
-import { createEffect, createSignal, Show, For, onCleanup } from 'solid-js';
+import { createEffect, Show, For, onMount } from 'solid-js';
 import { useParams, useLocation, A } from '@solidjs/router';
 import { getDoc, type DocEntry, type TocEntry } from '../docs';
+import { onPage } from '../engine/index';
+import { Sidebar } from './Sidebar';
 
 export function DocPage() {
   const params = useParams<{ slug: string }>();
   const location = useLocation();
   let contentRef: HTMLDivElement | undefined;
+  let pageRef: HTMLDivElement | undefined;
 
   const category = () =>
     location.pathname.includes('/papers/') ? 'papers' : 'docs';
@@ -13,23 +16,20 @@ export function DocPage() {
   const doc = (): DocEntry | undefined =>
     getDoc(params.slug, category());
 
-  // Inject copy buttons into rendered code blocks
   createEffect(() => {
     const d = doc();
     if (!d || !contentRef) return;
 
-    // Wait for DOM update
     requestAnimationFrame(() => {
       const pres = contentRef!.querySelectorAll('pre');
       pres.forEach((pre) => {
-        // Skip if already has a copy button
-        if (pre.querySelector('.copy-btn')) return;
+        if (pre.parentElement?.classList.contains('code-block')) return;
 
         const wrapper = document.createElement('div');
         wrapper.className = 'code-block';
 
         const btn = document.createElement('button');
-        btn.className = 'copy-btn';
+        btn.className = 'code-block__copy';
         btn.textContent = 'Copy';
         btn.addEventListener('click', () => {
           const code = pre.querySelector('code');
@@ -48,7 +48,6 @@ export function DocPage() {
     });
   });
 
-  // Scroll to hash on navigation
   createEffect(() => {
     const hash = location.hash;
     if (hash) {
@@ -59,38 +58,45 @@ export function DocPage() {
     }
   });
 
+  onMount(() => {
+    if (pageRef) {
+      onPage(pageRef);
+    }
+  });
+
   return (
     <Show
       when={doc()}
       fallback={
-        <div class="doc-not-found">
-          <h1>Page not found</h1>
-          <p>
-            The document <code>{params.slug}</code> does not exist.
-          </p>
-          <A href="/">Back to home</A>
+        <div class="doc-layout">
+          <div class="doc-content">
+            <h1>Page not found</h1>
+            <p>The document <code>{params.slug}</code> does not exist.</p>
+            <A href="/">Back to home</A>
+          </div>
         </div>
       }
     >
       {(d) => (
-        <div class="doc-page">
-          <article class="doc-article" ref={contentRef} innerHTML={d().html} />
-          <Show when={d().toc.length > 2}>
-            <aside class="doc-toc">
-              <h4 class="toc-heading">On this page</h4>
-              <ul class="toc-list">
+        <div class="doc-layout" ref={pageRef}>
+          <aside class="doc-sidebar">
+            <Sidebar />
+            <Show when={d().toc.length > 2}>
+              <nav class="doc-toc" aria-label="On this page">
                 <For each={d().toc.filter((t: TocEntry) => t.level >= 2 && t.level <= 3)}>
                   {(entry: TocEntry) => (
-                    <li class={`toc-item toc-item--${entry.level}`}>
-                      <a href={`#${entry.id}`} class="toc-link">
-                        {entry.text}
-                      </a>
-                    </li>
+                    <a
+                      href={`#${entry.id}`}
+                      class={`doc-toc__link doc-toc__link--${entry.level}`}
+                    >
+                      {entry.text}
+                    </a>
                   )}
                 </For>
-              </ul>
-            </aside>
-          </Show>
+              </nav>
+            </Show>
+          </aside>
+          <article class="doc-content" ref={contentRef} innerHTML={d().html} />
         </div>
       )}
     </Show>

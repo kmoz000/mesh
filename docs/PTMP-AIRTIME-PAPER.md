@@ -1,7 +1,7 @@
 # Adaptive Airtime Allocation for WantasticMesh PTMP Networks
 
 **Technical paper and implementation note**  
-Status: software implementation and tests complete; T2 driver enforcement and RF qualification pending. Project-authored code is MIT licensed.
+Status: software implementation and tests complete; T2 driver enforcement and RF qualification pending. Project-authored code is GPL-3.0 licensed.
 
 ## Abstract
 

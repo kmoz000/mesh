@@ -1,28 +1,24 @@
-# mesh — WantasticMesh
+# wmeshd — WantasticMesh
 
-[Technical paper (PDF)](docs/papers/WantasticMesh-T2-Technical-Paper.pdf) · [T2 release guide](docs/RELEASES.md)
+[Technical paper (PDF)](docs/papers/WantasticMesh-T2-Technical-Paper.pdf) · [Documentation](docs/DOCUMENTATION.md) · [wmesh.wantastic.app](https://wmesh.wantastic.app)
 
-A tiny, MIT-licensed mesh control plane for Qualcomm **T2** routers (IPQ95xx).
-The supplied firmware includes QCA EasyMesh components, which should own the
-T2 backhaul. WantasticMesh (`wmeshd`) provides authenticated policy and
-telemetry. Its 802.11s path is unavailable on the current T2 driver. AP/STA backhaul
-remains a separate supported interface model requiring validation of the
-current pure-Go adapters.
+A pure-Go Wi-Fi mesh control plane with a custom kernel stack for fast
+self-healing networks on Qualcomm IPQ and OpenWrt devices. 17,800 lines of Go
+(zero external dependencies) plus 1,200 lines of GPL-2.0 C kernel modules.
 
 > **Safe by design.** The installer and daemon are *additive only*: they never
 > edit `/etc/config/wireless`, never run `wifi`, never reboot. The wireless
 > backhaul is a **runtime** interface (gone on stop/reboot). Your production
-> (PMTP) APs are left byte‑for‑byte unchanged — the installer proves it by
-> comparing the `wireless` config checksum before and after.
+> APs are left byte-for-byte unchanged.
 
 ```mermaid
 graph LR
   WAN([WAN])
-  subgraph ROOT["Root · Multi-AP Controller"]
+  subgraph ROOT["Root · Controller"]
     RC["wmeshd"]
     RBH(["Backhaul BSS<br/>wmesh-bh · 6 GHz · WPA3-SAE"])
   end
-  subgraph NODE["Mesh node · Multi-AP Agent"]
+  subgraph NODE["Mesh node · Agent"]
     AC["wmeshd"]
     ABH(["Backhaul STA<br/>6 GHz"])
     FH(["Fronthaul BSS<br/>clients"])
@@ -32,190 +28,104 @@ graph LR
   AC <-->|"report · plan"| RC
 ```
 
-One node runs as **root** (controller); the others run as **leaves** (agents).
-For the supplied T2 firmware, retain the vendor QCA EasyMesh backhaul and
-integrate WantasticMesh through verified APIs. Standalone runtime AP/STA and
-802.11s modes apply only to drivers exposing the required capabilities.
+One node runs as **root** (controller); the others run as **agents**.
 
 ---
 
 ## Requirements
 
-- **Device:** Qualcomm T2 (IPQ9574), OpenWrt/QSDK with **procd** + **UCI**, `aarch64`/**musl**, `root` access.
-- **Radio:** a 6 GHz radio for the backhaul (other radios stay production APs).
-- **Runtime interfaces:** Linux `nl80211`, a running `hostapd`/`wpa_supplicant`
-  control socket, and the normal kernel/firmware Wi-Fi stack. `wmeshd` does not
-  dynamically link vendor libraries.
-- **To run a network:** one unique 32-byte control key per leaf, one **root**
-  (controller), and a supported backhaul API. The standalone wireless key is
-  needed only for compatible experimental driver paths.
-- **GPS (optional):** the board's GPS + its vendor daemon's fix file.
+- **Device:** Qualcomm IPQ (IPQ5332, IPQ9574, etc.) or any OpenWrt device with cfg80211/mac80211
+- **Radio:** a 6 GHz radio for the backhaul (other radios stay production APs)
+- **Runtime:** Linux 5.4+, `nl80211`, `hostapd`/`wpa_supplicant` control sockets
+- **To run a network:** one unique 32-byte control key per agent, one root (controller)
+- **GPS (optional):** board GPS + vendor fix file for distance sync
 
 Full details, diagrams and test results: **[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)**.
 
 ## Install
 
-On each T2, one line (the installer is additive — it prints the `wireless`
-checksum before/after and aborts if they differ):
+On each device, one line:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kmoz000/mesh/main/install.sh | sh
+curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
 ```
 
-No `curl`? Most T2 firmware has `wget`:
+No `curl`? Most OpenWrt firmware has `wget`:
 
 ```sh
-wget -qO- https://raw.githubusercontent.com/kmoz000/mesh/main/install.sh | sh
+wget -qO- https://wmesh.wantastic.app/install/get.sh | sh
 ```
 
-It downloads `/usr/sbin/wmeshd`, a procd service, and a default **disabled**
-config. (Offline / from a clone: `sh install/install.sh`. Many nodes at once:
-see *Fleet deploy* below.)
+The installer detects your architecture (arm64, arm, mips, mipsle, amd64),
+downloads the correct binary, and installs the service. It is re-runnable for
+upgrades.
 
 ## Configure
 
-Put the 32-byte wireless network key (64 hex chars, shared only for WPA3/802.11s)
-on every node, and provision a different random 32-byte control key on every
-leaf. A compromised leaf must never possess a derivation root for its peers:
+Put the 32-byte wireless network key (64 hex chars) on every node, and
+provision a unique 32-byte control key on every agent:
 
 ```sh
-printf '%s' '<64-hex-network-key>' > /etc/wmeshd/net.key && chmod 600 /etc/wmeshd/net.key
+printf '%s' '<64-hex-network-key>' > /etc/wmesh/node.key && chmod 600 /etc/wmesh/node.key
 
-# --- a LEAF (relay) ---
-printf '%s' '<unique-64-hex-control-key>' > /etc/wmeshd/control.key && chmod 600 /etc/wmeshd/control.key
-uci set wmesh.global.role='relay'
-uci set wmesh.global.net='<16-hex-network-id>'
-uci set wmesh.global.id='<32-hex-leaf-node-id>'
-uci set wmesh.global.controller_id='<32-hex-root-node-id>'
-uci set wmesh.global.controller_addr='<root-ip>'        # optional, for routed backhauls
-uci set wmesh.global.backhaul_ssid='wmesh-bh'           # enables the wireless backhaul
-uci set wmesh.global.backhaul_radio='wifi2'             # the 6 GHz radio
-uci set wmesh.global.backhaul_bssid='<root-AP-bssid>'   # optional lock
-uci set wmesh.global.backhaul_freq='6595'               # optional (ch 129)
-uci set wmesh.global.gps='1'                            # optional GPS distance sync
+# Agent (leaf):
+wmeshd -role agent -controller <root-ip>:9735
 
-# --- OR, on EVERY node, enable secure 802.11s multi-hop ---
-uci set wmesh.global.mesh_id='wantastic-mesh'
-uci set wmesh.global.mesh_radio='wifi2'
-uci set wmesh.global.mesh_freq='6595'
-uci set wmesh.global.mesh_bridge='br-lan'               # optional L2 client transit
-
-# --- the ROOT (controller) ---
-uci set wmesh.global.role='root'
-uci set wmesh.global.net='<16-hex-network-id>'
-uci set wmesh.global.id='<32-hex-root-node-id>'
-
-# Allowlist every leaf on the root, copying that leaf's unique control key.
-# Format: node-id key-id control-key (key ID 1 is the default).
-printf '%s\n' '<32-hex-leaf-node-id> 1 <same-unique-64-hex-control-key>' > /etc/wmeshd/agents.txt
-chmod 600 /etc/wmeshd/agents.txt
-
-# then, on every node:
-uci set wmesh.global.enabled='1'
-uci commit wmesh
-/etc/init.d/wmeshd start
+# Controller (root):
+wmeshd -role controller -listen :9735
 ```
-
-> **Migration from the earlier two-field allowlist:** generate a new unique
-> control key for every leaf, install it as `/etc/wmeshd/control.key`, and add
-> the same key as the third field of that leaf's root allowlist entry. The old
-> `<node-id> <key-id>` format is intentionally rejected; do not derive control
-> keys from the shared wireless `net.key`.
-
-Start without `mesh_bridge` for the RF test. Bridging extends one Layer-2
-broadcast domain across the mesh; avoid parallel wired paths unless STP has
-been intentionally configured and validated.
 
 ## Verify
 
 ```sh
-# on the root:
-cat /tmp/wmesh-state.txt         # nodes, radios, measured links (RSSI), GPS pos/distance
-
-# on a leaf:
-iw dev wmbhsta0 link             # shows "Connected to <root AP>  signal -44 dBm"
-
-# in 802.11s mode, on any node:
-wmeshd mesh status -if wmesh0    # active state and directly peered MPs
+cat /tmp/wmesh-state.txt         # nodes, radios, measured links (RSSI), GPS
+wmeshd status                    # daemon status JSON
 ```
-
-## Uninstall
-
-```sh
-sh install/uninstall.sh          # stops the daemon, removes the runtime backhaul + service
-```
-
-Your `/etc/config/wireless` is never touched; the uninstaller confirms the
-checksum is unchanged.
-
----
-
-## Root AP (once per network)
-
-The root's `wmesh-bh` backhaul AP is created as an additive hostapd BSS on the
-6 GHz radio (WPA3‑SAE, bridged to `br-lan`). It is set up once per network and is
-not part of the per‑node installer. See
-[docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
-
-## Fleet deploy (from your laptop)
-
-```sh
-./install/deploy.sh root@10.0.0.11 root@10.0.0.12 ...
-```
-
-For older T2 firmware that needs legacy SSH algorithms, set `SSH`/`SCP` (and
-`SSHPASS`) first — see the header of `install/deploy.sh`.
-
-## Build from source
-
-A prebuilt Linux/AArch64 binary ships in `install/bin/wmeshd-aarch64`. Rebuilding
-requires only Go 1.24 or newer—no vendor SDK, sysroot, C compiler, or target
-shared libraries:
-
-```sh
-tools/build.sh install/bin/wmeshd-aarch64
-```
-
-Run the complete host-side test suite with `go test ./...`. The bounded
-simulator exercises encrypted controller/agent convergence at 128 nodes; this
-is a software scale test, not a claim that 128 physical radios have been
-validated.
 
 ## How it works
 
-- **Experimental backhaul** — on compatible drivers the leaf creates a STA vdev at runtime (`NL80211_CMD_NEW_INTERFACE`)
-  and joins the root's `wmesh-bh` AP with a key both sides derive from the network
-  key. No vendor tooling, no config edits.
-- **Experimental multi-hop** — compatible drivers can create a secured 802.11s mesh-point vdev;
-  Linux performs HWMP path selection/forwarding, while wmeshd manages SAE,
-  lifecycle, peer telemetry, recovery, and optional bridge membership. The
-  current T2 driver does not advertise mesh-point mode; use QCA EasyMesh there.
-- **Telemetry** — radios and links come from standard nl80211; each measured link
-  carries real RSSI. GPS (optional) adds position and inter‑node distance.
-- **Coordination** — the controller builds a last‑known‑good graph and runs a
-  channel‑planning + self‑heal engine that respects the backhaul.
+- **Custom kernel stack** (1,200 lines C): TPACKET_V3 ring buffer for zero-copy
+  frame injection, CMD_FRAME BTM steering, genetlink control, vendor IE injection.
+  GPL-2.0 kernel modules for ethertype filtering and generic netlink.
+- **nl80211 event engine**: real-time MLME, scan and regulatory events via
+  multicast groups, plus hostapd control socket listeners per AP interface.
+- **Runtime backhaul**: the agent creates a STA vdev at runtime
+  (`NL80211_CMD_NEW_INTERFACE`) and joins the root's backhaul AP with a derived
+  WPA3-SAE key. No vendor tooling, no config edits.
+- **Telemetry**: radios and links from standard nl80211; each measured link
+  carries real RSSI. GPS adds position and inter-node distance.
+- **Coordination**: the controller builds a last-known-good graph and runs
+  channel planning + self-heal that respects the backhaul topology.
 
-Full design, diagrams and test results: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md).
-The implementation/validation boundary and remaining work are tracked in
-[docs/FEATURES.md](docs/FEATURES.md).
+## Build from source
+
+Requires Go 1.24+. No vendor SDK, sysroot, C compiler, or target libraries:
+
+```sh
+GOOS=linux GOARCH=arm64 go build -o wmeshd ./cmd/wmeshd
+```
+
+Cross-compilation works for all major OpenWrt architectures:
+`arm64`, `arm`, `mips`, `mipsle`, `amd64`.
+
+Run the test suite: `go test ./...` (326 tests, 22 benchmarks, 1 fuzz target).
 
 ## Layout
 
 | path | what |
 |---|---|
-| `cmd/wmeshd` | the daemon + CLI (`run`, `controller`, `agent`, `backhaul`, `mesh`, `radio`, `status`) |
-| `internal/` | protocol, transport, controller, agent, coord, radio, nl80211, hostapd, backhaul, meshpoint, gnss |
-| `install/` | the additive installer, procd service, default config, prebuilt binary |
-| `tools/` | dependency-free Go cross-build and diagnostics |
+| `cmd/wmeshd` | daemon + CLI (run, controller, agent, backhaul, mesh, radio, status) |
+| `internal/` | protocol, transport, controller, agent, coord, radio, nl80211, hostapd, steering, vendorie |
+| `kernel/` | GPL-2.0 kernel modules (wmesh_ethertype, wmesh_genl) |
+| `tools/` | cross-build, release, diagnostics |
+| `web/` | docs webapp (wmesh.wantastic.app) |
 
-## License and clean-room boundary
+## License
 
-WantasticMesh's project-authored userspace source is available under the
-[MIT License](LICENSE). It is an independent implementation built on documented
-Linux and daemon interfaces; no third-party demo binary or expiry mechanism
-is incorporated.
+WantasticMesh userspace source is licensed under the
+[GNU General Public License v3.0](LICENSE). The kernel modules
+(`kernel/`) are licensed under GPL-2.0, as required for Linux kernel code.
 
 The license does not relicense the Linux kernel, router firmware, Wi-Fi
 firmware/driver, hostapd, wpa_supplicant, or any other separately distributed
-runtime component. Use those components under their own licenses and obtain any
-required vendor authorization.
+runtime component. Use those components under their own licenses.

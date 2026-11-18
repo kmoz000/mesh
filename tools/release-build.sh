@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build original MIT userspace artifacts; platform drivers remain external.
+# Build original GPL-3.0 userspace artifacts; platform drivers remain external.
 set -eu
 cd "$(dirname "$0")/.."
 arch=${1:?usage: release-build.sh arm64|armv7|armv5|mips|mipsle|mips64|mips64le|amd64}

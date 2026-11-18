@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 120 1080 400" role="img" aria-labelledby="t d">
+<title id="t">Mesh control and Wi-Fi data paths</title><desc id="d">A WAN feeds a QCA EasyMesh controller; a 6 GHz Wi-Fi backhaul links it to the agent, which serves Wi-Fi clients. The WantasticMesh control overlay runs on a separate, dashed path.</desc>
+<style>
+text{fill:#15181c;font-family:ui-sans-serif,system-ui,sans-serif}
+.m{fill:#596069;font-family:ui-monospace,"SF Mono",monospace}
+.b{font-weight:700}
+.s{fill:#1f44ff;font-family:ui-monospace,"SF Mono",monospace}
+.box{fill:#f8f9f5;stroke:#d3d7cf;stroke-width:1.5}
+.cbox{fill:#f8f9f5;stroke:#596069;stroke-width:1.4;stroke-dasharray:5 6}
+.wire{fill:none;stroke:#15181c;stroke-width:1.5}
+.hop{fill:none;stroke:#1f44ff;stroke-width:2.5}
+.ctrl{fill:none;stroke:#596069;stroke-width:1.4;stroke-dasharray:5 6}
+</style>
+<rect x="0" y="120" width="1080" height="400" rx="10" fill="#eef0ea"/>
+<text class="m" x="300" y="158" font-size="12" letter-spacing="1.5">ROOT / PORTAL</text>
+<text class="m" x="660" y="158" font-size="12" letter-spacing="1.5">LEAF / AGENT</text>
+<path class="wire" d="M180 238H300"/>
+<path class="wire" d="M870 238H945"/>
+<path class="hop"  d="M510 238H660"/>
+<path class="ctrl" d="M405 298V358"/>
+<path class="ctrl" d="M765 298V358"/>
+<path class="ctrl" d="M510 393H660"/>
+<rect class="box" x="30"  y="196" width="150" height="84" rx="4"/>
+<rect class="box" x="300" y="178" width="210" height="120" rx="4"/>
+<rect class="box" x="660" y="178" width="210" height="120" rx="4"/>
+<rect class="box" x="945" y="196" width="115" height="84" rx="4"/>
+<rect class="cbox" x="300" y="358" width="210" height="70" rx="4"/>
+<rect class="cbox" x="660" y="358" width="210" height="70" rx="4"/>
+<text class="b" x="105"  y="234" text-anchor="middle" font-size="22">WAN</text>
+<text class="m" x="105"  y="258" text-anchor="middle" font-size="11">Upstream</text>
+<text class="b" x="405"  y="214" text-anchor="middle" font-size="18">QCA EasyMesh</text>
+<text class="m" x="405"  y="240" text-anchor="middle" font-size="13">Controller · IEEE 1905</text>
+<text class="m" x="405"  y="264" text-anchor="middle" font-size="12">Root AP radio</text>
+<text class="b" x="765"  y="214" text-anchor="middle" font-size="18">QCA EasyMesh</text>
+<text class="m" x="765"  y="240" text-anchor="middle" font-size="13">Agent · IEEE 1905</text>
+<text class="m" x="765"  y="264" text-anchor="middle" font-size="12">Leaf STA radio</text>
+<text class="b" x="1002" y="230" text-anchor="middle" font-size="15">Wi-Fi clients</text>
+<text class="m" x="1002" y="254" text-anchor="middle" font-size="11">Leaf fronthaul</text>
+<text class="b" x="405"  y="392" text-anchor="middle" font-size="15">WantasticMesh · root</text>
+<text class="m" x="405"  y="414" text-anchor="middle" font-size="12">Policy and telemetry</text>
+<text class="b" x="765"  y="392" text-anchor="middle" font-size="15">WantasticMesh · leaf</text>
+<text class="m" x="765"  y="414" text-anchor="middle" font-size="12">Policy and telemetry</text>
+<text class="s" x="585"  y="222" text-anchor="middle" font-size="13">Wi-Fi backhaul</text>
+<path class="hop"  d="M40 474H80"/><text class="m" x="90"  y="478" font-size="12">6 GHz Wi-Fi backhaul</text>
+<path class="ctrl" d="M320 474H360"/><text class="m" x="370" y="478" font-size="12">WantasticMesh control path</text>
+<text class="m" x="540" y="508" text-anchor="middle" font-size="11">Illustrative · device roles and active links require readback</text>
+</svg>

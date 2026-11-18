@@ -24,7 +24,7 @@ if not args.userspace.is_file():
     parser.error('userspace release archive missing')
 manifest = {'product': 'WantasticMesh', 'profile': args.profile,
             'status': 'integration-candidate-not-device-validated',
-            'userspace_license': 'MIT', 'vendor_license': 'original terms retained',
+            'userspace_license': 'GPL-3.0-only', 'vendor_license': 'original terms retained',
             'automatic_driver_install': False, 'packages': []}
 for path in packages:
     data = path.read_bytes()

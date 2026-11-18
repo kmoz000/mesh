@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 193" width="330" height="193" font-family="Helvetica, Arial, sans-serif">
+<defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#000" stroke-width="2"/></pattern></defs>
+<line x1="96.0" y1="26" x2="96.0" y2="159" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="96.0" y="171" text-anchor="middle" font-size="9">0</text>
+<line x1="143.5" y1="26" x2="143.5" y2="159" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="143.5" y="171" text-anchor="middle" font-size="9">500</text>
+<line x1="191.0" y1="26" x2="191.0" y2="159" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="191.0" y="171" text-anchor="middle" font-size="9">1000</text>
+<line x1="238.5" y1="26" x2="238.5" y2="159" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="238.5" y="171" text-anchor="middle" font-size="9">1500</text>
+<line x1="286.0" y1="26" x2="286.0" y2="159" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="286.0" y="171" text-anchor="middle" font-size="9">2000</text>
+<text x="90" y="39.0" text-anchor="end" font-size="9.5">A to C, TCP x1</text>
+<rect x="96" y="30.0" width="126.7" height="11" fill="#000" stroke="#000" stroke-width="0.8"/>
+<text x="226.7" y="39.0" font-size="9">1,334</text>
+<text x="90" y="58.0" text-anchor="end" font-size="9.5">C to A, TCP x1</text>
+<rect x="96" y="49.0" width="120.9" height="11" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="220.9" y="58.0" font-size="9">1,273</text>
+<text x="90" y="77.0" text-anchor="end" font-size="9.5">A to C, TCP x4</text>
+<rect x="96" y="68.0" width="126.3" height="11" fill="#000" stroke="#000" stroke-width="0.8"/>
+<text x="226.3" y="77.0" font-size="9">1,329</text>
+<text x="90" y="96.0" text-anchor="end" font-size="9.5">C to A, TCP x4</text>
+<rect x="96" y="87.0" width="140.9" height="11" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="240.9" y="96.0" font-size="9">1,483</text>
+<text x="90" y="115.0" text-anchor="end" font-size="9.5">A to C, TCP x8</text>
+<rect x="96" y="106.0" width="134.5" height="11" fill="#000" stroke="#000" stroke-width="0.8"/>
+<text x="234.5" y="115.0" font-size="9">1,416</text>
+<text x="90" y="134.0" text-anchor="end" font-size="9.5">C to A, TCP x8</text>
+<rect x="96" y="125.0" width="149.0" height="11" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="249.0" y="134.0" font-size="9">1,568</text>
+<text x="90" y="153.0" text-anchor="end" font-size="9.5">A to C, UDP x4</text>
+<rect x="96" y="144.0" width="122.2" height="11" fill="#000" stroke="#000" stroke-width="0.8"/>
+<text x="222.2" y="153.0" font-size="9">1,286</text>
+<line x1="96" y1="26" x2="96" y2="159" stroke="#000" stroke-width="0.9"/>
+<line x1="96" y1="159" x2="286" y2="159" stroke="#000" stroke-width="0.9"/>
+<text x="191.0" y="185" text-anchor="middle" font-size="10">Throughput (Mbit/s)</text>
+<rect x="96" y="6" width="12" height="9" fill="#000"/><text x="112" y="14" font-size="9">agent to controller</text>
+<rect x="208" y="6" width="12" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/><text x="224" y="14" font-size="9">controller to agent</text>
+</svg>

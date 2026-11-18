@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 330 240" width="330" height="240" font-family="Helvetica, Arial, sans-serif">
+<defs><pattern id="h" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="#fff"/><line x1="0" y1="0" x2="0" y2="5" stroke="#000" stroke-width="2"/></pattern></defs>
+<line x1="96.0" y1="26" x2="96.0" y2="206" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="96.0" y="218" text-anchor="middle" font-size="9">0</text>
+<line x1="159.3" y1="26" x2="159.3" y2="206" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="159.3" y="218" text-anchor="middle" font-size="9">1,000</text>
+<line x1="222.7" y1="26" x2="222.7" y2="206" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="222.7" y="218" text-anchor="middle" font-size="9">2,000</text>
+<line x1="286.0" y1="26" x2="286.0" y2="206" stroke="#d0d0d0" stroke-width="0.6"/>
+<text x="286.0" y="218" text-anchor="middle" font-size="9">3,000</text>
+<text x="90" y="44.5" text-anchor="end" font-size="9.5">A to C, TCP x1</text>
+<rect x="96" y="30.0" width="84.5" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="184.5" y="37.5" font-size="8.5">1,334</text>
+<rect x="96" y="42.0" width="77.3" height="9" fill="#000"/>
+<circle cx="173.0" cy="46.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="173.6" cy="46.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="179.6" y="49.5" font-size="8.5">1,221</text>
+<text x="90" y="74.5" text-anchor="end" font-size="9.5">C to A, TCP x1</text>
+<rect x="96" y="60.0" width="80.6" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="180.6" y="67.5" font-size="8.5">1,273</text>
+<rect x="96" y="72.0" width="65.5" height="9" fill="#000"/>
+<circle cx="163.3" cy="76.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="159.6" cy="76.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="169.3" y="79.5" font-size="8.5">1,034</text>
+<text x="90" y="104.5" text-anchor="end" font-size="9.5">A to C, TCP x4</text>
+<rect x="96" y="90.0" width="84.2" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="184.2" y="97.5" font-size="8.5">1,329</text>
+<rect x="96" y="102.0" width="129.2" height="9" fill="#000"/>
+<circle cx="250.0" cy="106.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="200.4" cy="106.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="256.0" y="109.5" font-size="8.5">2,040</text>
+<text x="90" y="134.5" text-anchor="end" font-size="9.5">C to A, TCP x4</text>
+<rect x="96" y="120.0" width="93.9" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="193.9" y="127.5" font-size="8.5">1,483</text>
+<rect x="96" y="132.0" width="119.5" height="9" fill="#000"/>
+<circle cx="169.3" cy="136.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="261.6" cy="136.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="267.6" y="139.5" font-size="8.5">1,886</text>
+<text x="90" y="164.5" text-anchor="end" font-size="9.5">A to C, TCP x8</text>
+<rect x="96" y="150.0" width="89.7" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="189.7" y="157.5" font-size="8.5">1,416</text>
+<rect x="96" y="162.0" width="146.7" height="9" fill="#000"/>
+<circle cx="218.2" cy="166.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="267.3" cy="166.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="273.3" y="169.5" font-size="8.5">2,317</text>
+<text x="90" y="194.5" text-anchor="end" font-size="9.5">C to A, TCP x8</text>
+<rect x="96" y="180.0" width="99.3" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/>
+<text x="199.3" y="187.5" font-size="8.5">1,568</text>
+<rect x="96" y="192.0" width="180.2" height="9" fill="#000"/>
+<circle cx="277.9" cy="196.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<circle cx="274.4" cy="196.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/>
+<text x="283.9" y="199.5" font-size="8.5">2,844</text>
+<line x1="96" y1="26" x2="96" y2="206" stroke="#000" stroke-width="0.9"/>
+<line x1="96" y1="206" x2="286" y2="206" stroke="#000" stroke-width="0.9"/>
+<text x="191.0" y="232" text-anchor="middle" font-size="10">Throughput (Mbit/s)</text>
+<rect x="96" y="6" width="12" height="9" fill="url(#h)" stroke="#000" stroke-width="0.8"/><text x="112" y="14" font-size="9">one link</text>
+<rect x="158" y="6" width="12" height="9" fill="#000"/><text x="174" y="14" font-size="9">two links, mean</text>
+<circle cx="252" cy="10.5" r="2.6" fill="#fff" stroke="#000" stroke-width="1"/><text x="259" y="14" font-size="9">each run</text>
+</svg>
