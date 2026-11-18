@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 760" role="img" aria-labelledby="t d">
-<title id="t">Mesh control and Wi-Fi data paths</title><desc id="d">Vertical stack: WAN, QCA EasyMesh controller with WantasticMesh root overlay, a 6 GHz Wi-Fi backhaul, QCA EasyMesh agent with WantasticMesh leaf overlay, and Wi-Fi clients.</desc>
+<title id="t">WantasticMesh control and Wi-Fi data paths</title><desc id="d">Vertical stack: WAN, wmeshd controller on root node, a 6 GHz 802.11be backhaul, wmeshd agent on leaf node, and Wi-Fi clients. The challenge-bound control channel runs alongside the data path.</desc>
 <style>
 text{fill:#15181c;font-family:ui-sans-serif,system-ui,sans-serif}
 .m{fill:#596069;font-family:ui-monospace,"SF Mono",monospace}
@@ -25,20 +25,20 @@ text{fill:#15181c;font-family:ui-sans-serif,system-ui,sans-serif}
 <rect class="box"  x="100" y="534" width="160" height="64" rx="4"/>
 <text class="b" x="180" y="50"  text-anchor="middle" font-size="18">WAN</text>
 <text class="m" x="180" y="74"  text-anchor="middle" font-size="11">Upstream</text>
-<text class="b" x="180" y="152" text-anchor="middle" font-size="16">QCA EasyMesh</text>
-<text class="m" x="180" y="176" text-anchor="middle" font-size="12">Controller · IEEE 1905</text>
-<text class="m" x="180" y="198" text-anchor="middle" font-size="11">Root AP radio</text>
-<text class="b" x="180" y="264" text-anchor="middle" font-size="14">WantasticMesh · root</text>
+<text class="b" x="180" y="152" text-anchor="middle" font-size="16">wmeshd</text>
+<text class="m" x="180" y="176" text-anchor="middle" font-size="12">Controller · root AP</text>
+<text class="m" x="180" y="198" text-anchor="middle" font-size="11">6 GHz 802.11be radio</text>
+<text class="b" x="180" y="264" text-anchor="middle" font-size="14">Challenge-bound</text>
 <text class="m" x="180" y="284" text-anchor="middle" font-size="11">Policy and telemetry</text>
 <text class="s" x="198" y="315" text-anchor="start" font-size="11">6 GHz backhaul</text>
-<text class="b" x="180" y="362" text-anchor="middle" font-size="16">QCA EasyMesh</text>
-<text class="m" x="180" y="386" text-anchor="middle" font-size="12">Agent · IEEE 1905</text>
-<text class="m" x="180" y="408" text-anchor="middle" font-size="11">Leaf STA radio</text>
-<text class="b" x="180" y="474" text-anchor="middle" font-size="14">WantasticMesh · leaf</text>
-<text class="m" x="180" y="494" text-anchor="middle" font-size="11">Policy and telemetry</text>
+<text class="b" x="180" y="362" text-anchor="middle" font-size="16">wmeshd</text>
+<text class="m" x="180" y="386" text-anchor="middle" font-size="12">Agent · leaf STA</text>
+<text class="m" x="180" y="408" text-anchor="middle" font-size="11">6 GHz 802.11be radio</text>
+<text class="b" x="180" y="474" text-anchor="middle" font-size="14">Challenge-bound</text>
+<text class="m" x="180" y="494" text-anchor="middle" font-size="11">Report and status</text>
 <text class="b" x="180" y="562" text-anchor="middle" font-size="16">Wi-Fi clients</text>
 <text class="m" x="180" y="586" text-anchor="middle" font-size="11">Leaf fronthaul</text>
-<path class="hop"  d="M60 648H96"/><text class="m" x="104" y="652" font-size="11">6 GHz Wi-Fi backhaul</text>
-<path class="ctrl" d="M60 676H96"/><text class="m" x="104" y="680" font-size="11">WantasticMesh control</text>
+<path class="hop"  d="M60 648H96"/><text class="m" x="104" y="652" font-size="11">6 GHz 802.11be backhaul</text>
+<path class="ctrl" d="M60 676H96"/><text class="m" x="104" y="680" font-size="11">Challenge-bound control</text>
 <text class="m" x="180" y="720" text-anchor="middle" font-size="10">Illustrative · links require readback</text>
 </svg>
