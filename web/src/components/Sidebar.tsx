@@ -27,71 +27,82 @@ function displayTitle(slug: string, title: string): string {
 
 export function Sidebar(props: { onNavigate?: () => void }) {
   const location = useLocation();
-  const docs = () => docsByCategory('docs').filter(d => !HIDDEN_SLUGS.has(d.slug));
-  const papers = () => docsByCategory('papers');
+  const docs = docsByCategory('docs').filter(d => !HIDDEN_SLUGS.has(d.slug));
+  const papers = docsByCategory('papers');
 
   const isActive = (href: string) => location.pathname === href;
 
   return (
-    <nav aria-label="Documentation">
+    <nav class="sidebar-nav" aria-label="Documentation">
       <Search onNavigate={props.onNavigate} />
 
-      <div class="doc-sidebar__section">
-        <h3 class="doc-sidebar__heading">Documentation</h3>
-        <For each={docs()}>
-          {(doc) => (
-            <A
-              href={`/docs/${doc.slug}`}
-              class="doc-sidebar__link"
-              aria-current={isActive(`/docs/${doc.slug}`) ? 'page' : undefined}
-              onClick={props.onNavigate}
-            >
-              {displayTitle(doc.slug, doc.title)}
-            </A>
-          )}
-        </For>
-      </div>
-
-      <Show when={papers().length > 0}>
-        <div class="doc-sidebar__section">
-          <h3 class="doc-sidebar__heading">Papers</h3>
-          <For each={papers()}>
+      <div class="nav-section">
+        <h3 class="nav-heading">Documentation</h3>
+        <ul class="nav-list">
+          <For each={docs}>
             {(doc) => (
-              <A
-                href={`/docs/papers/${doc.slug}`}
-                class="doc-sidebar__link"
-                aria-current={isActive(`/docs/papers/${doc.slug}`) ? 'page' : undefined}
-                onClick={props.onNavigate}
-              >
-                {displayTitle(doc.slug, doc.title)}
-              </A>
+              <li>
+                <A
+                  href={`/docs/${doc.slug}`}
+                  class={`nav-link ${isActive(`/docs/${doc.slug}`) ? 'nav-link--active' : ''}`}
+                  onClick={props.onNavigate}
+                >
+                  {displayTitle(doc.slug, doc.title)}
+                </A>
+              </li>
             )}
           </For>
-          <a
-            href="/WantasticMesh-T2-Technical-Paper.pdf"
-            class="doc-sidebar__link doc-sidebar__link--pdf"
-            target="_blank"
-            rel="noopener"
-            onClick={props.onNavigate}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style={{ 'vertical-align': '-2px', 'margin-right': '0.4em' }}>
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
-            </svg>
-            Download PDF
-          </a>
+        </ul>
+      </div>
+
+      <Show when={papers.length > 0}>
+        <div class="nav-section">
+          <h3 class="nav-heading">Papers</h3>
+          <ul class="nav-list">
+            <For each={papers}>
+              {(doc) => (
+                <li>
+                  <A
+                    href={`/docs/papers/${doc.slug}`}
+                    class={`nav-link ${isActive(`/docs/papers/${doc.slug}`) ? 'nav-link--active' : ''}`}
+                    onClick={props.onNavigate}
+                  >
+                    {displayTitle(doc.slug, doc.title)}
+                  </A>
+                </li>
+              )}
+            </For>
+            <li>
+              <a
+                href="/WantasticMesh-T2-Technical-Paper.pdf"
+                class="nav-link"
+                target="_blank"
+                rel="noopener"
+                onClick={props.onNavigate}
+              >
+                Download PDF
+                <svg class="external-icon" width="12" height="12" viewBox="0 0 12 12" fill="none">
+                  <path d="M6 1v8M2 6l4 4 4-4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+                </svg>
+              </a>
+            </li>
+          </ul>
         </div>
       </Show>
 
-      <div class="doc-sidebar__section">
-        <h3 class="doc-sidebar__heading">Resources</h3>
-        <A
-          href="/install"
-          class="doc-sidebar__link"
-          aria-current={isActive('/install') ? 'page' : undefined}
-          onClick={props.onNavigate}
-        >
-          Install
-        </A>
+      <div class="nav-section">
+        <h3 class="nav-heading">Resources</h3>
+        <ul class="nav-list">
+          <li>
+            <A
+              href="/install"
+              class={`nav-link ${isActive('/install') ? 'nav-link--active' : ''}`}
+              onClick={props.onNavigate}
+            >
+              Install
+            </A>
+          </li>
+        </ul>
       </div>
     </nav>
   );

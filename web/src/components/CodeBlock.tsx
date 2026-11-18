@@ -5,6 +5,7 @@ interface CodeBlockProps {
   language?: string;
 }
 
+/** Standalone code block with copy button, for use in JSX pages (install, etc.) */
 export function CodeBlock(props: CodeBlockProps) {
   const [copied, setCopied] = createSignal(false);
 
@@ -17,7 +18,7 @@ export function CodeBlock(props: CodeBlockProps) {
 
   return (
     <div class="code-block">
-      <button class="code-block__copy" onClick={handleCopy}>
+      <button class="copy-btn" onClick={handleCopy}>
         {copied() ? 'Copied!' : 'Copy'}
       </button>
       <pre>

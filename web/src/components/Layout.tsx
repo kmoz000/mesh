@@ -1,100 +1,70 @@
 import { createSignal, type ParentProps } from 'solid-js';
-import { A } from '@solidjs/router';
-import { theme, toggleTheme } from '../lib/theme';
-import { readout, fmtMHz } from '../motion/readout';
-
-function Roll(props: { text: string; href: string; onClick?: () => void }) {
-  return (
-    <A href={props.href} class="header__nav-link roll" onClick={props.onClick}>
-      <span>{props.text}</span>
-      <span>{props.text}</span>
-    </A>
-  );
-}
+import { Sidebar } from './Sidebar';
 
 export function Layout(props: ParentProps) {
-  const [navOpen, setNavOpen] = createSignal(false);
+  const [sidebarOpen, setSidebarOpen] = createSignal(false);
+  const [theme, setTheme] = createSignal<'dark' | 'light'>(
+    (() => {
+      try {
+        const stored = localStorage.getItem('wmesh-theme');
+        if (stored === 'light' || stored === 'dark') return stored;
+      } catch { /* ignore */ }
+      return 'dark';
+    })(),
+  );
+
+  const toggleTheme = () => {
+    const next = theme() === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('wmesh-theme', next); } catch { /* ignore */ }
+  };
+
+  // Apply initial theme
+  document.documentElement.setAttribute('data-theme', theme());
 
   return (
-    <>
-      <header class="header">
-        <A href="/" class="header__wordmark">wmesh</A>
-
-        <div class="header__readout">
-          {fmtMHz(readout().freq)}
-          {readout().locked && ' LOCKED'}
-        </div>
-
-        <nav class={`header__nav ${navOpen() ? 'is-open' : ''}`}>
-          <Roll text="Docs" href="/docs/documentation" onClick={() => setNavOpen(false)} />
-          <Roll text="Paper" href="/docs/papers/wantasticmesh-t2-technical-paper" onClick={() => setNavOpen(false)} />
-          <Roll text="Install" href="/install" onClick={() => setNavOpen(false)} />
-          <a
-            href="/WantasticMesh-T2-Technical-Paper.pdf"
-            class="header__nav-link"
-            target="_blank"
-            rel="noopener"
-            onClick={() => setNavOpen(false)}
-          >
-            PDF
-          </a>
-          <button class="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme">
-            {theme() === 'dark' ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="5" />
-                <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-              </svg>
-            )}
-          </button>
-        </nav>
-
+    <div class="layout">
+      <header class="topbar">
         <button
-          class="header__menu-btn"
-          onClick={() => setNavOpen(!navOpen())}
+          class="menu-toggle"
+          onClick={() => setSidebarOpen(!sidebarOpen())}
           aria-label="Toggle navigation"
         >
           <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
             <path d="M3 5h14M3 10h14M3 15h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
           </svg>
         </button>
+        <a href="/" class="topbar-brand">
+          <span class="topbar-logo">wmesh</span>
+          <span class="topbar-sep">/</span>
+          <span class="topbar-sub">docs</span>
+        </a>
+        <div class="topbar-spacer" />
+        <button class="theme-toggle" onClick={toggleTheme} aria-label="Toggle theme" title={`Switch to ${theme() === 'dark' ? 'light' : 'dark'} mode`}>
+          {theme() === 'dark' ? (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="5" />
+              <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+            </svg>
+          ) : (
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          )}
+        </button>
       </header>
-
-      <main id="main" tabIndex={-1}>
-        {props.children}
-      </main>
-
-      <footer class="footer">
-        <div class="footer__wordmark" data-reveal="up">WantasticMesh</div>
-        <div class="footer__grid">
-          <div>
-            <h4 class="footer__col-title">Documentation</h4>
-            <A href="/docs/documentation" class="footer__link">Overview</A>
-            <A href="/docs/features" class="footer__link">Feature Matrix</A>
-            <A href="/docs/design" class="footer__link">Design</A>
-            <A href="/docs/security" class="footer__link">Security</A>
+      <div class="layout-body">
+        <aside class={`sidebar ${sidebarOpen() ? 'sidebar--open' : ''}`}>
+          <div class="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
+          <div class="sidebar-inner">
+            <Sidebar onNavigate={() => setSidebarOpen(false)} />
           </div>
-          <div>
-            <h4 class="footer__col-title">Technical</h4>
-            <A href="/docs/wifi7" class="footer__link">Wi-Fi 7</A>
-            <A href="/docs/custom-kernel-stack" class="footer__link">Kernel Stack</A>
-            <A href="/docs/papers/wantasticmesh-t2-technical-paper" class="footer__link">T2 Paper</A>
-            <a href="/WantasticMesh-T2-Technical-Paper.pdf" class="footer__link" target="_blank" rel="noopener">Download PDF</a>
-          </div>
-          <div>
-            <h4 class="footer__col-title">Resources</h4>
-            <A href="/install" class="footer__link">Install</A>
-            <A href="/docs/releases" class="footer__link">Releases</A>
-          </div>
-        </div>
-        <div class="footer__meta">
-          <span>GPL-3.0</span>
-          <span>WantasticMesh {new Date().getFullYear()}</span>
-        </div>
-      </footer>
-    </>
+        </aside>
+        <main class="content">
+          {props.children}
+        </main>
+      </div>
+    </div>
   );
 }
