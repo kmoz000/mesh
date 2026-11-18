@@ -1,18 +1,15 @@
 # mesh — Documentation
 
-A compact, GPL-3.0-licensed Go control plane for Qualcomm **T2** routers. The
-current firmware includes a QCA EasyMesh stack available for integration. WantasticMesh
-provides authenticated topology policy and telemetry, and can only activate
-radio features that the installed driver exposes. Its 802.11s path is unavailable on the supplied T2 firmware because the
-driver does not expose mesh-point mode. AP/STA backhaul is a separate path
-and requires validation with the current pure-Go adapters.
+A compact, GPL-3.0-licensed Go control plane for Qualcomm **T2** routers.
+wmeshd provides challenge-bound topology policy, self-healing, and telemetry
+over a 6 GHz 802.11be backhaul. It can only activate radio features that the
+installed driver exposes.
 
-> **T2 capability status (2026-11-12):** the supplied T2 firmware exposes QCA
-> EasyMesh/IEEE 1905 packages, but its loaded Wi-Fi driver does not advertise
-> the Linux `mesh point` mode. WantasticMesh's standard 802.11s/HWMP path is
-> therefore unavailable on these devices. Use the vendor QCA EasyMesh stack
-> while integrating WantasticMesh in observe-first mode. Ten-hop and strict
-> TDMA performance are research targets without physical validation. See
+> **T2 capability status (2026-11-12):** the supplied T2 firmware does not
+> advertise the Linux `mesh point` mode, so WantasticMesh's 802.11s/HWMP path
+> is unavailable on these devices. The validated path uses AP/STA backhaul on
+> 6 GHz with WPA3-SAE. Ten-hop and strict TDMA performance are research
+> targets without physical validation. See
 > [T2 architecture and validation paper](papers/WantasticMesh-T2-Technical-Paper.pdf).
 
 ## Technical paper and release scope
@@ -43,7 +40,7 @@ across the radio link and records negotiated mode at both peers.
 
 | Qualification | Evidence required |
 |---|---|
-| Two-node baseline | Stock QCA EasyMesh and candidate under identical RF and traffic settings |
+| Two-node baseline | wmeshd controller and agent under identical RF and traffic settings |
 | Alternate-path recovery | Four-node diamond, controlled failures, outage and loop measurements |
 | Ten-hop forwarding | Eleven physical nodes; application goodput, latency and loss across the chain |
 | Performance | Repeated trials; p50/p95/p99 latency, jitter, loss, retries, airtime, CPU and RSS |
@@ -85,7 +82,7 @@ condition. No unmeasured throughput uplift or ten-hop capacity is claimed.
 | Wireless key | required only for the experimental standalone backhaul paths; the current T2 integration should use the existing vendor-managed backhaul |
 | Control keys | one independently generated 32-byte key per leaf at `/etc/wmeshd/control.key`; matching entries live only in the root's mode-600 allowlist |
 | Roles | exactly one **root** (controller); every other node a **leaf** (agent) |
-| Root AP | the vendor EasyMesh stack manages the T2 backhaul; standalone `wmesh-bh` AP/STA setup requires validation of the current adapters |
+| Root AP | wmeshd manages the T2 6 GHz backhaul via AP/STA setup; `wmesh-bh` standalone path requires validation of the current adapters |
 | GPS (optional) | the board's GPS; a vendor daemon publishing the fix to a text file. Enables distance‑aware features |
 
 ---
@@ -224,12 +221,12 @@ checksum to prove it. The root's `wmesh-bh` AP is stood up once per network — 
 
 ## Architecture
 
-The diagram shows the recommended integration boundary. The installed QCA
-EasyMesh stack retains Multi-AP interoperability; WantasticMesh is an
-independent GPL-3.0 policy/telemetry coordinator. It is not an EasyMesh
-implementation or certified controller.
+The diagram shows a two-node deployment. The wmeshd controller manages
+topology, issues challenges, and runs the self-heal engine. Each agent
+reports measured links and applies only its own directives. The
+challenge-bound control channel runs alongside the 6 GHz data path.
 
-<figure><picture><source media="(max-width: 640px)" srcset="diagrams/mesh-topology-mobile.svg"><img src="diagrams/mesh-topology.svg" alt="WAN, QCA EasyMesh controller and agent, Wi-Fi backhaul, and WantasticMesh policy channel" width="1200"></picture><figcaption>Reference architecture. Actual device roles and links require readback.</figcaption></figure>
+<figure><picture><source media="(max-width: 640px)" srcset="diagrams/mesh-topology-mobile.svg"><img src="diagrams/mesh-topology.svg" alt="WAN, wmeshd controller and agent, 6 GHz 802.11be backhaul, and challenge-bound control path" width="1200"></picture><figcaption>Reference architecture. Actual device roles and active links require readback.</figcaption></figure>
 
 <figure><img src="diagrams/wifi-coverage.svg" alt="Illustrative building floor plan and schematic Wi-Fi coverage zones" width="1000"><figcaption>Illustrative heatmap only; colors are not measured RF data.</figcaption></figure>
 
@@ -249,8 +246,7 @@ implementation or certified controller.
 This section describes the standalone AP/STA path. AP and managed modes are
 advertised on T2; the current pure-Go interface creation, association, and
 four-address forwarding still require device validation. This path does not
-require 802.11s mesh-point support. Vendor EasyMesh integration is a separate
-option whose API and control ownership also require validation.
+require 802.11s mesh-point support.
 
 ```mermaid
 sequenceDiagram

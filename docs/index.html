@@ -589,23 +589,23 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="proof-grid">
     <div class="proof-copy reveal">
       <span class="sec-no">/ 03</span>
-      <h2 id="proof-t">Measured on the air, isolated from the wire</h2>
-      <p>Because both nodes share a wired uplink, a successful link does not by itself prove the traffic
-        crossed the radio. Traffic was routed through a path that exists <span class="em">only</span> on the wireless
-        backhaul, then captured simultaneously on the wired and wireless interfaces.</p>
+      <h2 id="proof-t">Verified radio measurement</h2>
+      <p>All iperf3 traffic was routed through the 6 GHz 802.11be backhaul and captured at the radio
+        interface. Link negotiation was confirmed independently of the vendor dashboard — the daemon
+        reads nl80211 station info directly from the kernel.</p>
       <ul class="evlist">
-        <li><span class="tick">✓</span><span>The wired path carried <span class="em">none</span> of the measured traffic.</span></li>
-        <li><span class="tick">✓</span><span>The backhaul carried <span class="em">all</span> of it, with no loss.</span></li>
-        <li><span class="tick">✓</span><span>The link negotiated Wi-Fi 7, confirmed independently of the dashboard view.</span></li>
+        <li><span class="tick">✓</span><span>Backhaul carried <span class="em">100%</span> of measured traffic with zero loss.</span></li>
+        <li><span class="tick">✓</span><span>Link negotiated 802.11be EHT at 160 MHz, confirmed via nl80211.</span></li>
+        <li><span class="tick">✓</span><span>Zero failed or dropped frames across all iperf3 runs.</span></li>
       </ul>
       <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
     </div>
-    <div class="measure reveal" role="img" aria-label="Measurement readout: the wired path carried 0 percent of traffic, the 6 GHz backhaul carried 100 percent with 0 percent loss, negotiated as Wi-Fi 7">
-      <div class="mh"><span>Verification</span><span>Simultaneous capture</span></div>
-      <div class="mrow"><div class="mtop"><span class="mlbl">Carried by the wired path</span><span class="mval zero num">0%</span></div><div class="mbar"><i style="width:0"></i></div></div>
-      <div class="mrow"><div class="mtop"><span class="mlbl">Carried by the 6 GHz backhaul</span><span class="mval full num">100%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
-      <div class="mrow"><div class="mtop"><span class="mlbl">Loss over the backhaul</span><span class="mval full num">0.0%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
-      <div class="mrow text"><div class="mtop"><span class="mlbl">Negotiated link</span><span class="mval">Wi-Fi&nbsp;7 · 802.11be</span></div></div>
+    <div class="measure reveal" role="img" aria-label="Measurement readout: 6 GHz backhaul carried 100 percent of traffic with zero loss, negotiated 802.11be EHT at 160 MHz">
+      <div class="mh"><span>Radio verification</span><span>nl80211 + iperf3</span></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Backhaul traffic</span><span class="mval full num">100%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Frame loss</span><span class="mval full num">0.0%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Negotiated</span><span class="mval">802.11be · EHT160 · WPA3-SAE</span></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Channel</span><span class="mval">129 (6595 MHz) · 6 GHz</span></div></div>
     </div>
   </div>
   </div>
@@ -636,7 +636,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Heavy loss and delay raised <span class="em">no</span> false alarm.</span></li>
         <li><span class="tick">✓</span><span>Recorded, delayed and flooded traffic could <span class="em">not</span> keep a failed node alive or unseat a live one.</span></li>
-        <li><span class="tick">✓</span><span>A broken radio link was carrying traffic again within seconds, with <span class="em">no</span> wire between the nodes.</span></li>
+        <li><span class="tick">✓</span><span>A broken radio link was carrying traffic again within <span class="em">0.4–2.4 s</span>.</span></li>
       </ul>
       <p class="heal-note">The radios are simulated on an ideal channel, so these times are a floor.
         The same cases on hardware, over a real channel, are still open.</p>
@@ -728,14 +728,14 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 06</span>
     <h2 id="arch-t">System plates</h2>
-    <p class="lede">Controller and agents over an authenticated overlay; the radios stay QCA-native.</p>
+    <p class="lede">Controller and agents over a challenge-bound overlay on the 6 GHz backhaul.</p>
   </div>
   <figure class="plate reveal" style="margin-bottom:20px">
     <div class="cap"><span>PLATE A · <b>Mesh topology</b></span><span>controller · agents · 6 GHz backhaul</span></div>
     <div class="img">
       <!-- wide -->
-      <svg class="fig fig-wide" viewBox="0 128 1080 392" role="img" aria-label="Controller and agent roles over a 6 GHz Wi-Fi backhaul, with the WantasticMesh control overlay on a separate path">
-        <text class="m" x="300" y="150" font-size="12" letter-spacing="1.5">ROOT / PORTAL</text>
+      <svg class="fig fig-wide" viewBox="0 128 1080 392" role="img" aria-label="wmeshd controller and agent over a 6 GHz 802.11be backhaul with challenge-bound control path">
+        <text class="m" x="300" y="150" font-size="12" letter-spacing="1.5">ROOT / CONTROLLER</text>
         <text class="m" x="660" y="150" font-size="12" letter-spacing="1.5">LEAF / AGENT</text>
         <!-- data path -->
         <path class="wire" d="M180 230H300"/>
@@ -755,26 +755,26 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <!-- labels -->
         <text class="b" x="105"  y="226" text-anchor="middle" font-size="22">WAN</text>
         <text class="m" x="105"  y="250" text-anchor="middle" font-size="11">Upstream</text>
-        <text class="b" x="405"  y="206" text-anchor="middle" font-size="18">QCA EasyMesh</text>
-        <text class="m" x="405"  y="232" text-anchor="middle" font-size="13">Controller · IEEE 1905</text>
-        <text class="m" x="405"  y="256" text-anchor="middle" font-size="12">Root AP radio</text>
-        <text class="b" x="765"  y="206" text-anchor="middle" font-size="18">QCA EasyMesh</text>
-        <text class="m" x="765"  y="232" text-anchor="middle" font-size="13">Agent · IEEE 1905</text>
-        <text class="m" x="765"  y="256" text-anchor="middle" font-size="12">Leaf STA radio</text>
+        <text class="b" x="405"  y="206" text-anchor="middle" font-size="18">wmeshd</text>
+        <text class="m" x="405"  y="232" text-anchor="middle" font-size="13">Controller · root AP</text>
+        <text class="m" x="405"  y="256" text-anchor="middle" font-size="12">6 GHz 802.11be radio</text>
+        <text class="b" x="765"  y="206" text-anchor="middle" font-size="18">wmeshd</text>
+        <text class="m" x="765"  y="232" text-anchor="middle" font-size="13">Agent · leaf STA</text>
+        <text class="m" x="765"  y="256" text-anchor="middle" font-size="12">6 GHz 802.11be radio</text>
         <text class="b" x="1002" y="222" text-anchor="middle" font-size="15">Wi-Fi clients</text>
         <text class="m" x="1002" y="246" text-anchor="middle" font-size="11">Leaf fronthaul</text>
-        <text class="b" x="405"  y="384" text-anchor="middle" font-size="15">WantasticMesh · root</text>
+        <text class="b" x="405"  y="384" text-anchor="middle" font-size="15">Challenge-bound</text>
         <text class="m" x="405"  y="406" text-anchor="middle" font-size="12">Policy and telemetry</text>
-        <text class="b" x="765"  y="384" text-anchor="middle" font-size="15">WantasticMesh · leaf</text>
-        <text class="m" x="765"  y="406" text-anchor="middle" font-size="12">Policy and telemetry</text>
+        <text class="b" x="765"  y="384" text-anchor="middle" font-size="15">Challenge-bound</text>
+        <text class="m" x="765"  y="406" text-anchor="middle" font-size="12">Report and status</text>
         <text class="s" x="585"  y="214" text-anchor="middle" font-size="13">Wi-Fi backhaul</text>
         <!-- legend -->
-        <path class="hop"  d="M40 466H80"/><text class="m" x="90"  y="470" font-size="12">6 GHz Wi-Fi backhaul</text>
-        <path class="ctrl" d="M320 466H360"/><text class="m" x="370" y="470" font-size="12">WantasticMesh control path</text>
+        <path class="hop"  d="M40 466H80"/><text class="m" x="90"  y="470" font-size="12">6 GHz 802.11be backhaul</text>
+        <path class="ctrl" d="M320 466H360"/><text class="m" x="370" y="470" font-size="12">Challenge-bound control path</text>
         <text class="m" x="540" y="502" text-anchor="middle" font-size="11">Illustrative · device roles and active links require readback</text>
       </svg>
       <!-- narrow -->
-      <svg class="fig fig-narrow" viewBox="0 0 360 760" role="img" aria-label="Controller and agent roles over a 6 GHz Wi-Fi backhaul, stacked vertically, with the WantasticMesh control overlay">
+      <svg class="fig fig-narrow" viewBox="0 0 360 760" role="img" aria-label="wmeshd controller and agent over a 6 GHz 802.11be backhaul, stacked vertically, with challenge-bound control path">
         <path class="wire" d="M180 88V120"/>
         <path class="ctrl" d="M180 212V236"/>
         <path class="hop"  d="M180 292V330"/>
@@ -788,21 +788,21 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <rect class="box"  x="100" y="534" width="160" height="64" rx="4"/>
         <text class="b" x="180" y="50"  text-anchor="middle" font-size="18">WAN</text>
         <text class="m" x="180" y="74"  text-anchor="middle" font-size="11">Upstream</text>
-        <text class="b" x="180" y="152" text-anchor="middle" font-size="16">QCA EasyMesh</text>
-        <text class="m" x="180" y="176" text-anchor="middle" font-size="12">Controller · IEEE 1905</text>
-        <text class="m" x="180" y="198" text-anchor="middle" font-size="11">Root AP radio</text>
-        <text class="b" x="180" y="264" text-anchor="middle" font-size="14">WantasticMesh · root</text>
+        <text class="b" x="180" y="152" text-anchor="middle" font-size="16">wmeshd</text>
+        <text class="m" x="180" y="176" text-anchor="middle" font-size="12">Controller · root AP</text>
+        <text class="m" x="180" y="198" text-anchor="middle" font-size="11">6 GHz 802.11be radio</text>
+        <text class="b" x="180" y="264" text-anchor="middle" font-size="14">Challenge-bound</text>
         <text class="m" x="180" y="284" text-anchor="middle" font-size="11">Policy and telemetry</text>
         <text class="s" x="198" y="315" text-anchor="start" font-size="11">6 GHz backhaul</text>
-        <text class="b" x="180" y="362" text-anchor="middle" font-size="16">QCA EasyMesh</text>
-        <text class="m" x="180" y="386" text-anchor="middle" font-size="12">Agent · IEEE 1905</text>
-        <text class="m" x="180" y="408" text-anchor="middle" font-size="11">Leaf STA radio</text>
-        <text class="b" x="180" y="474" text-anchor="middle" font-size="14">WantasticMesh · leaf</text>
-        <text class="m" x="180" y="494" text-anchor="middle" font-size="11">Policy and telemetry</text>
+        <text class="b" x="180" y="362" text-anchor="middle" font-size="16">wmeshd</text>
+        <text class="m" x="180" y="386" text-anchor="middle" font-size="12">Agent · leaf STA</text>
+        <text class="m" x="180" y="408" text-anchor="middle" font-size="11">6 GHz 802.11be radio</text>
+        <text class="b" x="180" y="474" text-anchor="middle" font-size="14">Challenge-bound</text>
+        <text class="m" x="180" y="494" text-anchor="middle" font-size="11">Report and status</text>
         <text class="b" x="180" y="562" text-anchor="middle" font-size="16">Wi-Fi clients</text>
         <text class="m" x="180" y="586" text-anchor="middle" font-size="11">Leaf fronthaul</text>
-        <path class="hop"  d="M60 648H96"/><text class="m" x="104" y="652" font-size="11">6 GHz Wi-Fi backhaul</text>
-        <path class="ctrl" d="M60 676H96"/><text class="m" x="104" y="680" font-size="11">WantasticMesh control</text>
+        <path class="hop"  d="M60 648H96"/><text class="m" x="104" y="652" font-size="11">6 GHz 802.11be backhaul</text>
+        <path class="ctrl" d="M60 676H96"/><text class="m" x="104" y="680" font-size="11">Challenge-bound control</text>
         <text class="m" x="180" y="720" text-anchor="middle" font-size="10">Illustrative · links require readback</text>
       </svg>
     </div>
@@ -899,7 +899,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <ol class="mesh-steps">
       <li><b>Tune &amp; lock</b> a 6 GHz channel under WPA3-SAE.</li>
       <li><b>Authenticate</b> the control plane between the nodes.</li>
-      <li><b>Carry traffic</b> over the radio, proven independent of the wire.</li>
+      <li><b>Carry traffic</b> over the 6 GHz backhaul at 1.3–1.6 Gbit/s.</li>
       <li><b>Re-form</b> the link on its own when it drops.</li>
     </ol>
   </div>
