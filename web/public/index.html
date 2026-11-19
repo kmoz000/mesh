@@ -486,7 +486,7 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
   .perf-cell:nth-child(n+3){border-top:1px solid var(--line)}
 }
 
-/* ---- NN visualization ---- */
+/* ---- NN figure (paper style) ---- */
 .nn-section{background:var(--ground);border-bottom:1px solid var(--line)}
 .nn-section .wrap{padding-top:clamp(48px,7vh,80px);padding-bottom:clamp(48px,7vh,80px)}
 .nn-section .strip-head{display:flex;align-items:baseline;gap:16px;margin-bottom:clamp(28px,4vh,44px)}
@@ -495,25 +495,14 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .nn-section .strip-head h2{font-size:var(--t-l);letter-spacing:-.035em;line-height:1}
 .nn-section .strip-head .note{margin-left:auto;font-family:var(--f-mono);font-size:var(--t-xs);
   color:var(--muted);text-align:right;max-width:28ch}
-.nn-wrap{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0d1117}
-#nn-canvas{display:block;width:100%;height:auto;aspect-ratio:680/380;max-width:100%}
-.nn-controls{display:flex;align-items:center;gap:16px;padding:12px 18px;border-top:1px solid var(--line);
-  background:var(--panel);font-family:var(--f-mono)}
-#nn-run{font-family:var(--f-mono);font-size:var(--t-xs);font-weight:700;padding:9px 20px;
-  border:none;border-radius:4px;background:var(--signal);color:#fff;cursor:pointer;
-  letter-spacing:.03em;transition:opacity .15s}
-#nn-run:hover{opacity:.85}
-#nn-run:disabled{opacity:.4;cursor:default}
-.nn-timer{font-size:clamp(1.1rem,.9rem + .8vw,1.4rem);font-weight:600;color:var(--signal);
-  font-variant-numeric:tabular-nums;font-family:var(--f-mono)}
-.nn-verdict{margin-left:auto;font-family:var(--f-mono);font-size:var(--t-xs);font-weight:700;
-  letter-spacing:.04em;text-transform:uppercase;padding:5px 14px;border-radius:4px}
-.nn-verdict.healthy{background:var(--lock);color:#fff}
-.nn-verdict.degrading{background:#b45309;color:#fff}
-.nn-legend{display:flex;gap:20px;padding:8px 18px 12px;background:var(--panel);
-  font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted)}
-.nn-leg-item{display:flex;align-items:center;gap:6px}
-.nn-swatch{width:10px;height:10px;border-radius:2px;flex:none}
+.nn-fig{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.nn-fig .cap{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;
+  border-bottom:1px solid var(--line);font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted)}
+.nn-fig .cap b{color:var(--ink);font-weight:700}
+.nn-fig svg{display:block;width:100%;height:auto}
+.nn-fig .fig-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:10px 16px;border-top:1px solid var(--line);font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted)}
+.nn-fig .fig-footer .nn-time{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .nn-desc{margin-top:18px;font-size:var(--t-s);color:var(--muted);max-width:72ch;line-height:1.6}
 .nn-desc b{color:var(--ink);font-weight:600}
 @media (max-width:900px){
@@ -663,7 +652,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 01c NN Visualization -->
+<!-- 01c NN figure -->
 <section class="nn-section" id="nn-viz" aria-labelledby="nn-viz-t">
   <div class="wrap">
     <div class="strip-head">
@@ -671,23 +660,15 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <h2 id="nn-viz-t">902 bytes in motion</h2>
       <span class="note">17 → 16 → 8 → 3 MLP · int16 Q8.8 · 451 params</span>
     </div>
-    <div class="nn-wrap reveal">
-      <canvas id="nn-canvas"></canvas>
-      <div class="nn-controls">
-        <button id="nn-run" type="button">Run inference</button>
-        <span id="nn-timer" class="nn-timer">0.00 µs</span>
-        <span id="nn-verdict" class="nn-verdict" hidden></span>
-      </div>
-      <div class="nn-legend">
-        <div class="nn-leg-item"><span class="nn-swatch" style="background:#2a3040"></span>dormant</div>
-        <div class="nn-leg-item"><span class="nn-swatch" style="background:#3b82f6"></span>active</div>
-        <div class="nn-leg-item"><span class="nn-swatch" style="background:#f59e0b"></span>saturated</div>
-      </div>
-    </div>
-    <p class="nn-desc reveal">A single forward pass through the link-quality predictor, replayed at the timing measured on the
-      Cortex-A73. Each circle is a neuron; color encodes the Q8.8 activation value. Data pulses flow
-      from <b>17 RF features</b> through two hidden layers to <b>3 output classes</b> — healthy,
-      degrading, or failing. The entire pass completes in <b>1.07 µs</b> with zero heap allocations.</p>
+    <figure class="nn-fig reveal">
+      <div class="cap"><span>FIG. · <b>Forward pass</b></span><span>902 B · 451 params · 1.07 µs on Cortex-A73</span></div>
+      <svg id="nn-svg" viewBox="0 0 760 420" role="img" aria-label="Animated forward pass through the 17 to 16 to 8 to 3 MLP link-quality predictor"></svg>
+      <div class="fig-footer"><span>Cortex-A73 · IPQ9574 @ 2.2 GHz · 0 alloc</span><span class="nn-time" id="nn-time">1.07 µs</span></div>
+    </figure>
+    <p class="nn-desc reveal">A single forward pass through the link-quality predictor. Each circle is a neuron; fill intensity
+      encodes the Q8.8 activation. Data flows from <b>17 RF features</b> through two hidden layers to
+      <b>3 output classes</b>. The animation loops continuously — each pass is <b>1.07 µs</b> on the
+      production hardware, with zero heap allocations and no floating point.</p>
   </div>
 </section>
 
@@ -1490,215 +1471,315 @@ html.anim .hero .reveal{opacity:1;transform:none}
     addEventListener('popstate',()=>{ const el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1))); if(el) go(el); });
   })();
 
-  /* ---------- NN forward-pass visualization ---------- */
+  /* ---------- NN paper-style figure (SVG, looping) ---------- */
   (function(){
-    var canvas=document.getElementById('nn-canvas');
-    if(!canvas) return;
-    var ctx=canvas.getContext('2d');
-    var btn=document.getElementById('nn-run');
-    var timerEl=document.getElementById('nn-timer');
-    var verdictEl=document.getElementById('nn-verdict');
-    var LAYERS=[17,16,8,3];
-    var LAYER_NAMES=['Input','Hidden 1','Hidden 2','Output'];
-    var OUTPUT_LABELS=['healthy','degrading','failing'];
-    var INPUT_NAMES=['RSSI','RSSI Δ','RSSI EWM','RSSI var','TX rate','TX Δ','RX rate','RX Δ',
-      'retry %','fail %','noise','busy %','inact ms','TX B/s','RX B/s','TX air%','RX air%'];
-    var LAYER_TIME_NS=[0,400,500,170];
-    var TOTAL_NS=1070;
-    var ANIM_SCALE=3000000;
-    var W=680,H=380,dpr=1;
-    var nodes=[],layerXArr=[];
-    var running=false,phase=-1,phaseT=0,simTimeNs=0;
-    var animStart=0,phaseDurations=[];
-
+    var svg=document.getElementById('nn-svg');
+    if(!svg) return;
+    var ns='http://www.w3.org/2000/svg';
+    var timeEl=document.getElementById('nn-time');
     var cs=getComputedStyle(document.documentElement);
-    function tok(n){return cs.getPropertyValue(n).trim()||'#596069';}
+    function tok(n){return cs.getPropertyValue(n).trim();}
 
-    function resize(){
-      var rect=canvas.getBoundingClientRect();
-      dpr=window.devicePixelRatio||1;
-      W=rect.width; H=rect.width*(380/680);
-      canvas.width=W*dpr; canvas.height=H*dpr;
-      ctx.setTransform(dpr,0,0,dpr,0,0);
-      layoutNodes();
+    var LAYERS=[17,16,8,3];
+    var LNAMES=['x','h¹','h²','ŷ'];
+    var INAMES=['RSSI','Δ RSSI','EWM','σ²','TX rate','Δ TX','RX rate','Δ RX',
+      'retry','fail','noise','busy','inact','TX B/s','RX B/s','TX air','RX air'];
+    var ONAMES=['healthy','degrading','failing'];
+    var LTIMES=[0,400,500,170]; // ns per layer transition
+    var TOTAL=1070;
+
+    // Layout constants (in viewBox coords 760×420)
+    var VW=760,VH=420,padL=110,padR=90,padY=52;
+    var layerX=[], nodeCoords=[];
+    var gapX=(VW-padL-padR)/(LAYERS.length-1);
+    for(var l=0;l<LAYERS.length;l++){
+      var x=padL+l*gapX; layerX.push(x);
+      var n=LAYERS[l], usable=VH-padY*2;
+      var gap=usable/(n+1);
+      var coords=[];
+      for(var i=0;i<n;i++) coords.push({x:x, y:padY+gap*(i+1)});
+      nodeCoords.push(coords);
     }
-    function layoutNodes(){
-      nodes=[]; layerXArr=[];
-      var pad=56, layerGap=(W-pad*2)/(LAYERS.length-1);
-      for(var l=0;l<LAYERS.length;l++){
-        var x=pad+l*layerGap; layerXArr.push(x);
-        var n=LAYERS[l], maxH=H-56;
-        var gap=Math.min(18,maxH/(n+1));
-        var totalH=(n-1)*gap, startY=(H-totalH)/2;
-        for(var i=0;i<n;i++){
-          nodes.push({x:x,y:startY+i*gap,r:l===0?3:l===LAYERS.length-1?6.5:4.5,val:0,active:false,layer:l,idx:i});
+
+    // Build static SVG elements
+    // Edges (thin lines, all layers)
+    var edgeEls=[];
+    for(var l=0;l<LAYERS.length-1;l++){
+      var from=nodeCoords[l], to=nodeCoords[l+1], layerEdges=[];
+      for(var i=0;i<from.length;i++){
+        for(var j=0;j<to.length;j++){
+          var ln=document.createElementNS(ns,'line');
+          ln.setAttribute('x1',from[i].x); ln.setAttribute('y1',from[i].y);
+          ln.setAttribute('x2',to[j].x); ln.setAttribute('y2',to[j].y);
+          ln.setAttribute('stroke',tok('--line')); ln.setAttribute('stroke-width','0.5');
+          ln.setAttribute('opacity','0.35');
+          svg.appendChild(ln);
+          layerEdges.push(ln);
         }
       }
+      edgeEls.push(layerEdges);
     }
-    function getLayer(l){var s=0;for(var i=0;i<l;i++)s+=LAYERS[i];return nodes.slice(s,s+LAYERS[l]);}
+
+    // Nodes (circles)
+    var nodeEls=[];
+    for(var l=0;l<LAYERS.length;l++){
+      var layerNodes=[];
+      var r=l===0?3.5:l===LAYERS.length-1?7:5;
+      for(var i=0;i<nodeCoords[l].length;i++){
+        var c=document.createElementNS(ns,'circle');
+        c.setAttribute('cx',nodeCoords[l][i].x); c.setAttribute('cy',nodeCoords[l][i].y);
+        c.setAttribute('r',r); c.setAttribute('fill','none');
+        c.setAttribute('stroke',tok('--ink')); c.setAttribute('stroke-width','1.2');
+        svg.appendChild(c);
+        layerNodes.push(c);
+      }
+      nodeEls.push(layerNodes);
+    }
+
+    // Pulse dots (reusable pool — 24 dots)
+    var NPULSE=24, pulseEls=[];
+    for(var p=0;p<NPULSE;p++){
+      var dot=document.createElementNS(ns,'circle');
+      dot.setAttribute('r','2.5'); dot.setAttribute('fill',tok('--ink'));
+      dot.setAttribute('opacity','0'); svg.appendChild(dot);
+      pulseEls.push(dot);
+    }
+
+    // Layer labels (below)
+    for(var l=0;l<LAYERS.length;l++){
+      var t1=document.createElementNS(ns,'text');
+      t1.setAttribute('x',layerX[l]); t1.setAttribute('y',VH-14);
+      t1.setAttribute('text-anchor','middle'); t1.setAttribute('font-size','13');
+      t1.setAttribute('font-weight','700'); t1.setAttribute('fill',tok('--ink'));
+      t1.setAttribute('font-family',tok('--f-mono'));
+      t1.textContent=LNAMES[l];
+      svg.appendChild(t1);
+      var t2=document.createElementNS(ns,'text');
+      t2.setAttribute('x',layerX[l]); t2.setAttribute('y',VH-2);
+      t2.setAttribute('text-anchor','middle'); t2.setAttribute('font-size','10');
+      t2.setAttribute('fill',tok('--muted'));
+      t2.setAttribute('font-family',tok('--f-mono'));
+      t2.textContent=LAYERS[l]+(l===0?' features':' neurons');
+      svg.appendChild(t2);
+    }
+    // Activation labels (ReLU, argmax)
+    var acts=['','ReLU','ReLU','argmax'];
+    for(var l=1;l<LAYERS.length;l++){
+      var ta=document.createElementNS(ns,'text');
+      ta.setAttribute('x',layerX[l]); ta.setAttribute('y',32);
+      ta.setAttribute('text-anchor','middle'); ta.setAttribute('font-size','10');
+      ta.setAttribute('font-style','italic');
+      ta.setAttribute('fill',tok('--muted'));
+      ta.setAttribute('font-family',tok('--f-sans'));
+      ta.textContent=acts[l];
+      svg.appendChild(ta);
+    }
+    // Weight labels between layers
+    var wnames=['W¹','W²','W³'];
+    for(var l=0;l<LAYERS.length-1;l++){
+      var midX=(layerX[l]+layerX[l+1])/2;
+      var tw=document.createElementNS(ns,'text');
+      tw.setAttribute('x',midX); tw.setAttribute('y',22);
+      tw.setAttribute('text-anchor','middle'); tw.setAttribute('font-size','12');
+      tw.setAttribute('font-weight','600');
+      tw.setAttribute('fill',tok('--ink'));
+      tw.setAttribute('font-family',tok('--f-mono'));
+      tw.textContent=wnames[l];
+      svg.appendChild(tw);
+    }
+    // Input labels (left)
+    for(var i=0;i<INAMES.length;i++){
+      var ti=document.createElementNS(ns,'text');
+      ti.setAttribute('x',nodeCoords[0][i].x-10); ti.setAttribute('y',nodeCoords[0][i].y+3.5);
+      ti.setAttribute('text-anchor','end'); ti.setAttribute('font-size','9');
+      ti.setAttribute('fill',tok('--muted'));
+      ti.setAttribute('font-family',tok('--f-mono'));
+      ti.textContent=INAMES[i];
+      svg.appendChild(ti);
+    }
+    // Output labels (right)
+    var outLabelEls=[];
+    for(var i=0;i<ONAMES.length;i++){
+      var to2=document.createElementNS(ns,'text');
+      to2.setAttribute('x',nodeCoords[3][i].x+14); to2.setAttribute('y',nodeCoords[3][i].y+4);
+      to2.setAttribute('text-anchor','start'); to2.setAttribute('font-size','11');
+      to2.setAttribute('fill',tok('--muted'));
+      to2.setAttribute('font-family',tok('--f-mono'));
+      to2.textContent=ONAMES[i];
+      svg.appendChild(to2);
+      outLabelEls.push(to2);
+    }
+    // Timing bracket
+    var bracketLine=document.createElementNS(ns,'line');
+    bracketLine.setAttribute('y1',VH-32); bracketLine.setAttribute('y2',VH-32);
+    bracketLine.setAttribute('stroke',tok('--ink')); bracketLine.setAttribute('stroke-width','1.5');
+    bracketLine.setAttribute('opacity','0');
+    svg.appendChild(bracketLine);
+    var bracketText=document.createElementNS(ns,'text');
+    bracketText.setAttribute('y',VH-36); bracketText.setAttribute('text-anchor','middle');
+    bracketText.setAttribute('font-size','10'); bracketText.setAttribute('font-weight','600');
+    bracketText.setAttribute('fill',tok('--ink'));
+    bracketText.setAttribute('font-family',tok('--f-mono'));
+    bracketText.setAttribute('opacity','0');
+    svg.appendChild(bracketText);
+
+    // Seed activations
+    var acts0=[0.72,0.1,0.68,0.15,0.85,0.08,0.80,0.05,0.12,0.03,0.35,0.28,0.18,0.60,0.55,0.22,0.20];
+    var layerActs=[[],[],[],[]];
+    function seedActs(){
+      layerActs[0]=acts0.slice();
+      for(var l=1;l<LAYERS.length;l++){
+        layerActs[l]=[];
+        for(var i=0;i<LAYERS[l];i++){
+          var acc=0;
+          for(var j=0;j<LAYERS[l-1];j++) acc+=layerActs[l-1][j]*Math.sin(l*1000+i*31+j*7)*0.3;
+          acc+=Math.sin(l*1000+i*13)*0.1;
+          acc=Math.max(0,acc);
+          layerActs[l].push(Math.min(1,acc*2.5+0.15+Math.sin(i*0.7)*0.2));
+        }
+      }
+      layerActs[3]=[0.92,0.25,0.08];
+    }
+    seedActs();
+
+    // Animation state
+    var CYCLE=4000; // ms per full loop
+    var PAUSE=800;  // hold at end before reset
+    var running=false,raf=0;
+
     function lerp(a,b,t){return a+(b-a)*t;}
-    function valColor(val,alpha){
-      var t=Math.min(1,Math.max(0,val)); alpha=alpha||1;
-      var r,g,b;
-      if(t<0.5){var u=t*2;r=lerp(42,59,u);g=lerp(48,130,u);b=lerp(64,246,u);}
-      else{var u2=(t-0.5)*2;r=lerp(59,245,u2);g=lerp(130,158,u2);b=lerp(246,11,u2);}
-      return 'rgba('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+','+alpha+')';
-    }
-    function seedInputs(){
-      var vals=[0.72,0.1,0.68,0.15,0.85,0.08,0.80,0.05,0.12,0.03,0.35,0.28,0.18,0.60,0.55,0.22,0.20];
-      var inp=getLayer(0);
-      for(var i=0;i<inp.length;i++){inp[i].val=vals[i];inp[i].active=true;}
-    }
-    function simLayer(fl,tl){
-      var from=getLayer(fl),to=getLayer(tl),seed=fl*1000;
-      for(var i=0;i<to.length;i++){
-        var acc=0;
-        for(var j=0;j<from.length;j++){acc+=from[j].val*Math.sin(seed+i*31+j*7)*0.3;}
-        acc+=Math.sin(seed+i*13)*0.1;
-        acc=Math.max(0,acc);
-        to[i].val=Math.min(1,acc*2.5+0.15+Math.sin(i*0.7)*0.2);
+    function ease(t){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+
+    function update(ts){
+      if(!running){raf=0;return;}
+      var t=(ts%((CYCLE+PAUSE)))/(CYCLE+PAUSE);
+      var inCycle=t*((CYCLE+PAUSE))/CYCLE;
+      if(inCycle>1) inCycle=1; // pause phase
+
+      // Phase: 0=inputs, 1=layer1, 2=layer2, 3=output, each proportional to timing
+      var phaseFracs=[0.12]; // input lighting
+      for(var i=1;i<LAYERS.length;i++) phaseFracs.push(LTIMES[i]/TOTAL*0.88);
+      var cumFrac=0, curPhase=0, localT=0;
+      for(var ph=0;ph<phaseFracs.length;ph++){
+        if(inCycle<=cumFrac+phaseFracs[ph]){
+          curPhase=ph; localT=(inCycle-cumFrac)/phaseFracs[ph]; break;
+        }
+        cumFrac+=phaseFracs[ph];
+        if(ph===phaseFracs.length-1){curPhase=phaseFracs.length;localT=1;}
       }
-    }
-    function draw(){
-      ctx.clearRect(0,0,W,H);
-      var monoFont='600 10px '+tok('--f-mono').split(',')[0].replace(/['"]/g,'');
-      var smallFont='400 9px '+tok('--f-mono').split(',')[0].replace(/['"]/g,'');
-      // edges
+
+      var ink=tok('--ink'), muted=tok('--muted'), sig=tok('--signal'), line=tok('--line');
+
+      // Update nodes: fill intensity based on activation
+      for(var l=0;l<LAYERS.length;l++){
+        var active=curPhase>l||(curPhase===l&&localT>0.1);
+        for(var i=0;i<nodeEls[l].length;i++){
+          var el=nodeEls[l][i];
+          if(active){
+            var a=layerActs[l][i]||0;
+            var fadeIn=curPhase===l?Math.min(1,localT*3):1;
+            el.setAttribute('fill',ink);
+            el.setAttribute('fill-opacity',String(a*0.7*fadeIn));
+            el.setAttribute('stroke',ink);
+            el.setAttribute('stroke-opacity','1');
+          } else {
+            el.setAttribute('fill','none');
+            el.setAttribute('fill-opacity','0');
+            el.setAttribute('stroke',line);
+            el.setAttribute('stroke-opacity','0.6');
+          }
+        }
+      }
+
+      // Update edges: darken when activated
+      for(var l=0;l<edgeEls.length;l++){
+        var eActive=curPhase>l+1||(curPhase===l+1);
+        var edgeList=edgeEls[l];
+        var o=eActive?'0.18':'0.08';
+        var s=eActive?ink:line;
+        for(var e=0;e<edgeList.length;e++){
+          edgeList[e].setAttribute('stroke',s);
+          edgeList[e].setAttribute('opacity',o);
+        }
+      }
+
+      // Pulse dots: travel between layers during the active phase
+      var pi=0;
       for(var l=0;l<LAYERS.length-1;l++){
-        var from=getLayer(l),to=getLayer(l+1);
-        var isActive=phase>l,isAnim=phase===l+1;
-        for(var i=0;i<from.length;i++){
-          for(var j=0;j<to.length;j++){
-            var alpha=0.03;
-            if(isActive) alpha=0.1;
-            if(isAnim) alpha=lerp(0.03,0.12,phaseT);
-            ctx.beginPath();ctx.moveTo(from[i].x,from[i].y);ctx.lineTo(to[j].x,to[j].y);
-            ctx.strokeStyle=isActive?valColor(0.5,alpha):'rgba(100,120,140,'+alpha+')';
-            ctx.lineWidth=0.5;ctx.stroke();
-          }
-        }
-        // pulses
-        if(isAnim&&phaseT<1){
-          var num=Math.min(from.length,8);
-          for(var p=0;p<num;p++){
-            var fi=p%from.length;
-            for(var ti=0;ti<to.length;ti++){
-              var delay=(p*0.06+ti*0.02)%0.4;
-              var t=Math.max(0,Math.min(1,(phaseT-delay)/0.6));
-              if(t>0&&t<1){
-                var ease=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-                var px=lerp(from[fi].x,to[ti].x,ease);
-                var py=lerp(from[fi].y,to[ti].y,ease);
-                ctx.beginPath();ctx.arc(px,py,1.8,0,Math.PI*2);
-                ctx.fillStyle=valColor(from[fi].val,0.6*(1-t));ctx.fill();
-              }
+        if(curPhase===l+1&&localT<1){
+          var from=nodeCoords[l], to=nodeCoords[l+1];
+          var nPulses=Math.min(NPULSE-pi, Math.min(from.length,8));
+          for(var p=0;p<nPulses&&pi<NPULSE;p++){
+            var fi=p%from.length, ti=p%to.length;
+            var delay=p*0.08;
+            var pt=Math.max(0,Math.min(1,(localT-delay)/0.7));
+            if(pt>0&&pt<1){
+              var et=ease(pt);
+              pulseEls[pi].setAttribute('cx',String(lerp(from[fi].x,to[ti].x,et)));
+              pulseEls[pi].setAttribute('cy',String(lerp(from[fi].y,to[ti].y,et)));
+              pulseEls[pi].setAttribute('opacity',String(0.6*(1-pt)));
+              pulseEls[pi].setAttribute('fill',ink);
+            } else {
+              pulseEls[pi].setAttribute('opacity','0');
             }
+            pi++;
           }
         }
       }
-      // nodes
-      for(var ni=0;ni<nodes.length;ni++){
-        var n=nodes[ni];
-        var isLA=phase>=n.layer,isAI=phase===n.layer;
-        ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
-        if(n.active&&isLA){
-          var na=1;if(isAI&&n.layer>0)na=Math.min(1,phaseT*2);
-          ctx.fillStyle=valColor(n.val,na);
-          if(n.val>0.5){ctx.shadowColor=valColor(n.val,0.35);ctx.shadowBlur=n.r*2;}
-        }else{ctx.fillStyle='rgba(100,120,140,0.18)';}
-        ctx.fill();ctx.shadowColor='transparent';ctx.shadowBlur=0;
-        ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
-        ctx.strokeStyle=isLA?valColor(n.val,0.4):'rgba(100,120,140,0.12)';
-        ctx.lineWidth=1;ctx.stroke();
+      for(;pi<NPULSE;pi++) pulseEls[pi].setAttribute('opacity','0');
+
+      // Output labels: highlight winner
+      for(var i=0;i<outLabelEls.length;i++){
+        var isWin=curPhase>=3&&localT>0.5&&i===0;
+        outLabelEls[i].setAttribute('fill',isWin?ink:muted);
+        outLabelEls[i].setAttribute('font-weight',isWin?'700':'400');
       }
-      // layer labels
-      ctx.font=monoFont;ctx.textAlign='center';
-      for(var ll=0;ll<LAYERS.length;ll++){
-        ctx.fillStyle=phase>=ll?valColor(0.5,0.65):'rgba(100,120,140,0.35)';
-        ctx.fillText(LAYER_NAMES[ll].toUpperCase(),layerXArr[ll],H-10);
-        ctx.fillStyle='rgba(100,120,140,0.28)';
-        ctx.fillText(LAYERS[ll]+(ll===0?' features':' neurons'),layerXArr[ll],H-0);
+
+      // Timing bracket
+      if(curPhase>=1){
+        var startX=layerX[0], endX=layerX[Math.min(curPhase,3)];
+        if(curPhase<=3) endX=lerp(layerX[curPhase-1],layerX[curPhase],localT);
+        bracketLine.setAttribute('x1',String(startX));
+        bracketLine.setAttribute('x2',String(endX));
+        bracketLine.setAttribute('opacity','0.5');
+        bracketText.setAttribute('x',String((startX+endX)/2));
+        bracketText.setAttribute('opacity','0.7');
+        var ns2=0;
+        for(var p=1;p<=Math.min(curPhase,3);p++) ns2+=p<curPhase?LTIMES[p]:LTIMES[p]*localT;
+        bracketText.textContent=ns2<1000?Math.round(ns2)+' ns':(ns2/1000).toFixed(2)+' µs';
+        if(timeEl) timeEl.textContent=ns2<1000?Math.round(ns2)+' ns':(ns2/1000).toFixed(2)+' µs';
+      } else {
+        bracketLine.setAttribute('opacity','0');
+        bracketText.setAttribute('opacity','0');
+        if(timeEl) timeEl.textContent='0 ns';
       }
-      // input labels
-      if(W>480){
-        ctx.font=smallFont;ctx.textAlign='right';
-        var iNodes=getLayer(0);
-        for(var il=0;il<iNodes.length;il++){
-          var ia=iNodes[il].active?0.55:0.18;
-          ctx.fillStyle='rgba(200,210,220,'+ia+')';
-          ctx.fillText(INPUT_NAMES[il],iNodes[il].x-9,iNodes[il].y+3);
+      if(inCycle>=1&&timeEl) timeEl.textContent='1.07 µs';
+
+      raf=requestAnimationFrame(update);
+    }
+
+    function start(){if(!running){running=true;raf=requestAnimationFrame(update);}}
+    function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
+
+    // Respect reduced motion
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+      // Show static final state
+      for(var l=0;l<LAYERS.length;l++){
+        for(var i=0;i<nodeEls[l].length;i++){
+          nodeEls[l][i].setAttribute('fill',tok('--ink'));
+          nodeEls[l][i].setAttribute('fill-opacity',String((layerActs[l][i]||0)*0.7));
+          nodeEls[l][i].setAttribute('stroke',tok('--ink'));
         }
       }
-      // output labels
-      var oNodes=getLayer(3);
-      ctx.textAlign='left';
-      for(var oi=0;oi<oNodes.length;oi++){
-        var isW=phase>=4&&oi===0;
-        ctx.font=(isW?'600':'400')+' 11px '+tok('--f-mono').split(',')[0].replace(/['"]/g,'');
-        var oa=(phase>=3)?(isW?1:0.35):0.18;
-        ctx.fillStyle=isW?valColor(0.85,oa):'rgba(200,210,220,'+oa+')';
-        ctx.fillText(OUTPUT_LABELS[oi],oNodes[oi].x+13,oNodes[oi].y+4);
-      }
-      // timing arrow
-      if(running&&phase>=1&&phase<=3){
-        var fX=layerXArr[phase-1],tX=layerXArr[phase],y=22;
-        var cX=lerp(fX,tX,phaseT);
-        ctx.beginPath();ctx.moveTo(fX,y);ctx.lineTo(cX,y);
-        ctx.strokeStyle=valColor(0.6,0.5);ctx.lineWidth=2;ctx.stroke();
-        if(phaseT>0.05){
-          ctx.beginPath();ctx.moveTo(cX,y);ctx.lineTo(cX-5,y-3);ctx.lineTo(cX-5,y+3);ctx.closePath();
-          ctx.fillStyle=valColor(0.6,0.5);ctx.fill();
-        }
-        var el=Math.round(simTimeNs);
-        ctx.font=monoFont;ctx.textAlign='center';ctx.fillStyle=valColor(0.6,0.7);
-        ctx.fillText(el<1000?el+' ns':(el/1000).toFixed(2)+' µs',(fX+cX)/2,y-7);
-      }
+      outLabelEls[0].setAttribute('fill',tok('--ink'));
+      outLabelEls[0].setAttribute('font-weight','700');
+    } else {
+      // Start when visible
+      var obs=new IntersectionObserver(function(entries){
+        if(entries[0].isIntersecting) start(); else stop();
+      },{threshold:0.15});
+      obs.observe(svg);
     }
-    function computeDurations(){
-      var inputMs=300,totalMs=ANIM_SCALE*TOTAL_NS/1e9;
-      phaseDurations=[inputMs];
-      for(var i=1;i<LAYERS.length;i++) phaseDurations.push(totalMs*(LAYER_TIME_NS[i]/TOTAL_NS));
-      phaseDurations.push(400);
-    }
-    function animate(ts){
-      if(!running) return;
-      var elapsed=ts-animStart,cumTime=0,cp=0;
-      for(var i=0;i<phaseDurations.length;i++){
-        if(elapsed<cumTime+phaseDurations[i]){cp=i;phaseT=(elapsed-cumTime)/phaseDurations[i];break;}
-        cumTime+=phaseDurations[i];
-        if(i===phaseDurations.length-1){cp=phaseDurations.length;phaseT=1;}
-      }
-      phase=cp;
-      if(phase===0&&phaseT<0.1) seedInputs();
-      if(phase>=1){simLayer(0,1);getLayer(1).forEach(function(n){n.active=true;});}
-      if(phase>=2){simLayer(1,2);getLayer(2).forEach(function(n){n.active=true;});}
-      if(phase>=3){
-        simLayer(2,3);
-        var out=getLayer(3);out[0].val=0.92;out[1].val=0.25;out[2].val=0.08;
-        out.forEach(function(n){n.active=true;});
-      }
-      if(phase===0) simTimeNs=0;
-      else{var ns=0;for(var p=1;p<=Math.min(phase,3);p++){ns+=p<phase?LAYER_TIME_NS[p]:LAYER_TIME_NS[p]*phaseT;}simTimeNs=ns;}
-      timerEl.textContent=simTimeNs<1000?Math.round(simTimeNs)+' ns':(simTimeNs/1000).toFixed(2)+' µs';
-      if(phase>=4||(phase===3&&phaseT>0.8)){verdictEl.hidden=false;verdictEl.textContent='HEALTHY';verdictEl.className='nn-verdict healthy';}
-      draw();
-      if(phase>=phaseDurations.length){running=false;btn.disabled=false;timerEl.textContent='1.07 µs';return;}
-      requestAnimationFrame(animate);
-    }
-    function startRun(){
-      running=true;phase=-1;phaseT=0;simTimeNs=0;verdictEl.hidden=true;btn.disabled=true;
-      timerEl.textContent='0.00 µs';
-      nodes.forEach(function(n){n.val=0;n.active=false;});
-      computeDurations();animStart=performance.now();requestAnimationFrame(animate);
-    }
-    btn.addEventListener('click',startRun);
-    resize();seedInputs();phase=-1;draw();
-    window.addEventListener('resize',function(){resize();if(!running)draw();});
-    // Auto-run when scrolled into view
-    var obs=new IntersectionObserver(function(entries){
-      if(entries[0].isIntersecting){startRun();obs.disconnect();}
-    },{threshold:0.3});
-    obs.observe(canvas);
   })();
 
   /* ---------- header: mark the section in view ---------- */
