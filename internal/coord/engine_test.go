@@ -85,6 +85,59 @@ func TestEngineChannelsAndBackhaul(t *testing.T) {
 	}
 }
 
+// A low composite score triggers relocate; a high score does not.
+func TestEngineRelocateOnLowScore(t *testing.T) {
+	nodes := []NodeState{
+		{ID: node(1), HasBackhaulRadio: true, HasBackhaulLink: true, BackhaulDBm: -60,
+			HasBackhaulScore: true, BackhaulScore: 500},
+		{ID: node(2), HasBackhaulRadio: true, HasBackhaulLink: true, BackhaulDBm: -55,
+			HasBackhaulScore: true, BackhaulScore: 3000},
+	}
+	p := Engine{WeakBackhaulScore: 1000}.Tick(nodes, AllAdjacent{})
+	if h, ok := healFor(p.Heals, node(1)); !ok || h.Kind != HealRelocate || h.Reason != "backhaul link score low" {
+		t.Fatalf("low-score node1 should relocate on score, got %+v", p.Heals)
+	}
+	if _, ok := healFor(p.Heals, node(2)); ok {
+		t.Fatalf("high-score node2 should not relocate, got %+v", p.Heals)
+	}
+}
+
+// Score-based relocate is disabled when WeakBackhaulScore is 0.
+func TestEngineScoreDisabledWhenZero(t *testing.T) {
+	nodes := []NodeState{
+		{ID: node(1), HasBackhaulRadio: true, HasBackhaulLink: true, BackhaulDBm: -55,
+			HasBackhaulScore: true, BackhaulScore: 100},
+	}
+	p := Engine{WeakBackhaulScore: 0}.Tick(nodes, AllAdjacent{})
+	if _, ok := healFor(p.Heals, node(1)); ok {
+		t.Fatalf("score check disabled, should not relocate, got %+v", p.Heals)
+	}
+}
+
+// Score-based relocate needs HasBackhaulScore to be true.
+func TestEngineScoreNeedsFlag(t *testing.T) {
+	nodes := []NodeState{
+		{ID: node(1), HasBackhaulRadio: true, HasBackhaulLink: true, BackhaulDBm: -55,
+			HasBackhaulScore: false, BackhaulScore: 100},
+	}
+	p := Engine{WeakBackhaulScore: 1000}.Tick(nodes, AllAdjacent{})
+	if _, ok := healFor(p.Heals, node(1)); ok {
+		t.Fatalf("no BackhaulScore flag, should not relocate, got %+v", p.Heals)
+	}
+}
+
+// RSSI-based relocate fires before score-based (switch has only one action per node).
+func TestEngineDBmOutranksScore(t *testing.T) {
+	nodes := []NodeState{
+		{ID: node(1), HasBackhaulRadio: true, HasBackhaulLink: true,
+			BackhaulDBm: -80, HasBackhaulScore: true, BackhaulScore: 100},
+	}
+	p := Engine{WeakBackhaulDBm: -75, WeakBackhaulScore: 1000}.Tick(nodes, AllAdjacent{})
+	if len(p.Heals) != 1 || p.Heals[0].Reason != "backhaul link weak" {
+		t.Fatalf("RSSI should fire first, got %+v", p.Heals)
+	}
+}
+
 // A settled, healthy, conflict-free mesh produces an empty plan (no churn).
 func TestEngineQuiescent(t *testing.T) {
 	nodes := []NodeState{

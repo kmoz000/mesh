@@ -109,6 +109,7 @@ type agentState struct {
 	// The exchange with the pinned boot.
 	challenge   ExchangeID // newest challenge issued
 	pending     bool       // and not yet answered
+	urgent      bool       // an urgent Announce wants an immediate Query
 	challengeAt time.Time
 	tries       uint8                    // Queries issued in a row without the newest being answered
 	recent      [recentChallenges]issued // ring of issued challenges
@@ -148,6 +149,7 @@ func (c *Controller) IssueChallenge(id NodeID, challenge ExchangeID, now time.Ti
 	}
 	s.used = true
 	s.id = id
+	s.urgent = false
 	if s.pending {
 		if s.tries < 16 {
 			s.tries++
@@ -203,7 +205,7 @@ func (c *Controller) Pin(h Header, provenAt, now time.Time) error {
 	s.boot, s.haveBoot = h.Boot, true
 	s.seq, s.haveSeq = h.Sequence, true
 	s.repSeq, s.haveRep = 0, false
-	s.challenge, s.challengeAt, s.pending, s.tries = ExchangeID{}, time.Time{}, false, 0
+	s.challenge, s.challengeAt, s.pending, s.tries, s.urgent = ExchangeID{}, time.Time{}, false, 0, false
 	s.lastSeen, s.lastFresh = now, provenAt
 	return nil
 }
@@ -377,14 +379,27 @@ func (c *Controller) PinnedTarget(id NodeID) (boot BootID, seq uint64, ok bool) 
 	return s.boot, s.seq, true
 }
 
+// RequestQuery marks the agent as needing an immediate Query. The next call
+// to QueryDue for this agent returns true regardless of the regular cadence.
+// It is a no-op if the agent has no pinned boot (nothing to query).
+func (c *Controller) RequestQuery(id NodeID) {
+	s := c.find(id)
+	if s != nil && s.haveBoot {
+		s.urgent = true
+	}
+}
+
 // QueryDue reports whether a Query should be sent to id's pinned boot now.
 // With nothing outstanding that is one QueryInterval after the last Query.
 // With the newest Query unanswered it is RetryMin later for the first few,
 // then doubling up to RetryAfter: loss is retried quickly, a dead agent is
-// not flooded.
+// not flooded. An urgent request overrides the cadence.
 func (c *Controller) QueryDue(id NodeID, now time.Time) bool {
 	s := c.find(id)
 	if s == nil {
+		return true
+	}
+	if s.urgent {
 		return true
 	}
 	if !s.pending {

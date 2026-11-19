@@ -17,6 +17,11 @@ type Engine struct {
 	// WeakBackhaulDBm: a backhaul link at or below this RSSI is a relocation
 	// candidate (too weak for stable max throughput). 0 disables the check.
 	WeakBackhaulDBm int8
+	// WeakBackhaulScore: a backhaul link at or below this composite score
+	// (from rfqual.Score) is a relocation candidate. 0 disables the check.
+	// When both WeakBackhaulDBm and WeakBackhaulScore are set, either
+	// condition can trigger a relocate.
+	WeakBackhaulScore int32
 	// Candidates overrides the per-band channel candidate set (nil = defaults).
 	Candidates map[uint8][]uint16
 }
@@ -59,6 +64,8 @@ type NodeState struct {
 	HasBackhaulRadio bool    // the node declares/flags a backhaul radio
 	HasBackhaulLink  bool    // a usable backhaul link is currently present
 	BackhaulDBm      int8    // best backhaul link RSSI (0 = unknown)
+	BackhaulScore    int32   // composite link quality score (rfqual.Score); only valid when HasBackhaulScore is true
+	HasBackhaulScore bool    // whether BackhaulScore was computed from telemetry
 }
 
 // Heal is a recovery action addressed to one node.
@@ -97,6 +104,8 @@ func (e Engine) Tick(nodes []NodeState, adj Adjacency) Plan {
 			plan.Heals = append(plan.Heals, Heal{n.ID, HealReformBackhaul, "backhaul radio present but no link"})
 		case n.HasBackhaulLink && e.WeakBackhaulDBm != 0 && n.BackhaulDBm != 0 && n.BackhaulDBm <= e.WeakBackhaulDBm:
 			plan.Heals = append(plan.Heals, Heal{n.ID, HealRelocate, "backhaul link weak"})
+		case n.HasBackhaulLink && e.WeakBackhaulScore != 0 && n.HasBackhaulScore && n.BackhaulScore <= e.WeakBackhaulScore:
+			plan.Heals = append(plan.Heals, Heal{n.ID, HealRelocate, "backhaul link score low"})
 		}
 	}
 	return plan

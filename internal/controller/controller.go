@@ -313,6 +313,14 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 			}
 			return h.Sender, wmproto.VerdictProbe, ackBuf[:n], nil
 		}
+		// An Announce with the Urgent flag requests an immediate Query so the
+		// controller can collect the agent's report without waiting for the
+		// next scheduled cadence. This applies to Fresh and Nudge verdicts
+		// (the pinned boot is talking); Probe/Pinned already trigger a probe
+		// or query at the source, and Repeat adds nothing new.
+		if h.Flags&wmproto.Urgent != 0 && (v == wmproto.VerdictFresh || v == wmproto.VerdictNudge) {
+			c.ex.RequestQuery(h.Sender)
+		}
 		return h.Sender, v, nil, err
 	default:
 		return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrType

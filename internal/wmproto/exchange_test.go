@@ -154,6 +154,81 @@ func TestExchangeRejectsNonReport(t *testing.T) {
 	}
 }
 
+func TestRequestQueryForcesQueryDue(t *testing.T) {
+	var c Controller
+	t0 := time.Unix(10000, 0)
+	// Pin a boot so there is a target.
+	if v, _ := c.ObserveAnnounce(announceHeader(1, testBoot), t0); v != VerdictProbe {
+		t.Fatal(v)
+	}
+	cookie := ExchangeID{0xd0}
+	if err := c.Pin(echoing(2, testBoot, cookie), t0, t0); err != nil {
+		t.Fatal(err)
+	}
+	// Issue a challenge and answer it, completing the exchange.
+	chal := ExchangeID{0xe0}
+	if err := c.IssueChallenge(testSender, chal, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AcceptReport(reportHeader(3, testBoot, chal), t0.Add(time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	// 1 ms after: too soon for the next scheduled query.
+	soon := t0.Add(2 * time.Millisecond)
+	if c.QueryDue(testSender, soon) {
+		t.Fatal("query should not be due before QueryInterval")
+	}
+	// RequestQuery forces it.
+	c.RequestQuery(testSender)
+	if !c.QueryDue(testSender, soon) {
+		t.Fatal("RequestQuery must make QueryDue return true")
+	}
+	// IssueChallenge clears the urgent flag.
+	chal2 := ExchangeID{0xe1}
+	if err := c.IssueChallenge(testSender, chal2, soon); err != nil {
+		t.Fatal(err)
+	}
+	if c.QueryDue(testSender, soon.Add(time.Millisecond)) {
+		t.Fatal("IssueChallenge must clear the urgent flag")
+	}
+}
+
+func TestRequestQueryWhilePendingOverridesBackoff(t *testing.T) {
+	var c Controller
+	t0 := time.Unix(11000, 0)
+	// Pin a boot.
+	if v, _ := c.ObserveAnnounce(announceHeader(1, testBoot), t0); v != VerdictProbe {
+		t.Fatal(v)
+	}
+	if err := c.Pin(echoing(2, testBoot, ExchangeID{0xd1}), t0, t0); err != nil {
+		t.Fatal(err)
+	}
+	// Issue a challenge — it stays unanswered (pending).
+	if err := c.IssueChallenge(testSender, testChal, t0); err != nil {
+		t.Fatal(err)
+	}
+	// Before RetryMin: normally not due.
+	soon := t0.Add(time.Millisecond)
+	if c.QueryDue(testSender, soon) {
+		t.Fatal("should not be due before RetryMin")
+	}
+	// RequestQuery overrides the backoff.
+	c.RequestQuery(testSender)
+	if !c.QueryDue(testSender, soon) {
+		t.Fatal("RequestQuery must override backoff")
+	}
+}
+
+func TestRequestQueryNoopWithoutBoot(t *testing.T) {
+	var c Controller
+	// No boot pinned yet — RequestQuery is a no-op.
+	c.RequestQuery(testSender)
+	// QueryDue returns true for an unknown agent (the nil case), not because of RequestQuery.
+	if !c.QueryDue(testSender, time.Unix(12000, 0)) {
+		t.Fatal("unknown agent query should be due")
+	}
+}
+
 func TestExchangeCapacityEviction(t *testing.T) {
 	var c Controller
 	base := time.Unix(9000, 0)
