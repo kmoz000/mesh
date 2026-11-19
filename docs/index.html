@@ -296,6 +296,12 @@ a.card{transition:transform .35s cubic-bezier(.16,.84,.44,1),border-color .35s}
 .fig .cov{fill:var(--signal)}
 .fig-narrow{display:none}
 @media(max-width:640px){.fig-wide{display:none}.fig-narrow{display:block}}
+.antenna-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.antenna-grid .plate{margin:0;display:flex;flex-direction:column}
+.ant-note{padding:14px 18px;border-top:1px solid var(--line);font-size:var(--t-s);color:var(--muted);line-height:1.55}
+.ant-note p{margin:0}
+.ant-note b{color:var(--ink);font-weight:600}
+@media(max-width:900px){.antenna-grid{grid-template-columns:1fr}}
 
 /* ---- docs ---- */
 .docs-wrap{background:var(--ground)}
@@ -870,32 +876,32 @@ html.anim .hero .reveal{opacity:1;transform:none}
       </svg>
     </div>
   </figure>
-  <figure class="plate reveal">
-    <div class="cap"><span>PLATE B · <b>Coverage &amp; airtime</b></span><span>per-radio reach and reuse</span></div>
-    <div class="img">
-      <svg class="fig" viewBox="0 0 1000 440" role="img" aria-label="Schematic floor plan with three mesh nodes and overlapping 6 GHz coverage; colors are illustrative, not measured">
-        <defs><filter id="covblur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter></defs>
-        <g filter="url(#covblur)">
-          <ellipse class="cov" cx="235" cy="205" rx="175" ry="132" opacity="0.18"/>
-          <ellipse class="cov" cx="500" cy="210" rx="175" ry="140" opacity="0.18"/>
-          <ellipse class="cov" cx="765" cy="205" rx="175" ry="132" opacity="0.18"/>
-          <ellipse class="cov" cx="235" cy="205" rx="92"  ry="72"  opacity="0.30"/>
-          <ellipse class="cov" cx="500" cy="210" rx="92"  ry="74"  opacity="0.30"/>
-          <ellipse class="cov" cx="765" cy="205" rx="92"  ry="72"  opacity="0.30"/>
-        </g>
-        <path class="floor" d="M40 70H310V154H450V65H700V145H952V355H740V300H520V378H260V312H40Z"/>
-        <path class="wall" d="M310 70V154M450 65V205M700 65V145M260 154V312M520 205V378M740 145V300M40 235H260M450 205H740M740 300H952"/>
-        <circle class="node" cx="235" cy="205" r="10"/>
-        <circle class="node" cx="500" cy="210" r="10"/>
-        <circle class="node" cx="765" cy="205" r="10"/>
-        <text class="b" x="235" y="246" text-anchor="middle" font-size="14">Mesh node 01</text>
-        <text class="b" x="500" y="251" text-anchor="middle" font-size="14">Mesh node 02</text>
-        <text class="b" x="765" y="246" text-anchor="middle" font-size="14">Mesh node 03</text>
-        <text class="m" x="40"  y="52" font-size="12" letter-spacing="1.5">ILLUSTRATIVE COVERAGE ONLY</text>
-        <text class="m" x="500" y="410" text-anchor="middle" font-size="11">Coverage is schematic · use a calibrated survey for deployment planning</text>
-      </svg>
-    </div>
-  </figure>
+  <div class="antenna-grid reveal">
+    <figure class="plate">
+      <div class="cap"><span>PLATE B · <b>Sector pattern</b></span><span>directional backhaul coverage</span></div>
+      <div class="img" style="display:flex;justify-content:center;background:#000">
+        <video autoplay loop muted playsinline style="width:100%;height:auto"
+          aria-label="Rotating sector antenna radiation pattern for mesh backhaul">
+          <source src="media/sector-pattern.webm" type="video/webm">
+        </video>
+      </div>
+      <div class="ant-note">
+        <p><b>Multi-node coverage.</b> The protocol scores each link by SNR, rate and channel load. When a sector antenna covers multiple agents, the scorer ranks all visible links and steers traffic to the strongest — switching in 15 ns when a better path appears.</p>
+      </div>
+    </figure>
+    <figure class="plate">
+      <div class="cap"><span>PLATE C · <b>Grid spread</b></span><span>high-gain point-to-point link</span></div>
+      <div class="img" style="display:flex;justify-content:center;background:#000">
+        <video autoplay loop muted playsinline style="width:100%;height:auto"
+          aria-label="Grid antenna radiation pattern showing high-gain directional spread for point-to-point mesh links">
+          <source src="media/grid-spread.webm" type="video/webm">
+        </video>
+      </div>
+      <div class="ant-note">
+        <p><b>Long-range backhaul.</b> A high-gain grid focuses energy into a narrow beam — the protocol monitors this link at every 2 s tick, extracting 17 RF features. If the NN detects degradation before the rules fire, an urgent announce triggers re-evaluation in under 50 ms.</p>
+      </div>
+    </figure>
+  </div>
 </section>
 
 <!-- 07 Product -->
