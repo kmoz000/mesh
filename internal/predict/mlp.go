@@ -20,7 +20,7 @@ const (
 // weights. All weights and biases are Q8.8 fixed-point: the real value
 // is the stored int16 divided by 256.
 type MLP struct {
-	W1 [Hidden1Size][InputSize]int16  // input → hidden1
+	W1 [Hidden1Size][InputSize]int16 // input → hidden1
 	B1 [Hidden1Size]int16
 	W2 [Hidden2Size][Hidden1Size]int16 // hidden1 → hidden2
 	B2 [Hidden2Size]int16

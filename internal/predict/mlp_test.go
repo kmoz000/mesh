@@ -59,28 +59,14 @@ func TestForwardKnownWeights(t *testing.T) {
 
 	logits := m.Forward(input)
 
-	// Expected computation:
-	// h1[0]=128, h1[1]=0 (ReLU), h1[2..15]=128, h1[15]=128 (copies input[15])
-	// but input[16] goes to h1[15] via W1[15][16]=0 — wait, let me reconsider.
-	// Actually W1[15][15]=256, so h1[15] copies input[15]=128.
-	// And input[16]=128 is not connected to any h1 neuron (no W1[i][16]=256 for any i).
-
-	// So h1 = [128, 0, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128]
-
-	// h2[0] = (h1[0]+h1[1]) = (128+0) = 128
-	// h2[1] = (h1[2]+h1[3]) = (128+128) = 256
-	// h2[2..7] = 256
-
-	// But wait — the h2 accumulator is:
-	// acc = 256*128 + 256*0 = 32768 (Q16.16), >> 8 = 128.
-	// h2[0] = 128
-
-	// acc = 256*128 + 256*128 = 65536, >> 8 = 256.
-	// But 256 > int16 max? No: 256 fits in int16 (max 32767). h2[1..7] = 256.
-
-	// Output logits (each sums all h2):
-	// acc = 256*128 + 256*256*7 (Q16.16) = 32768 + 458752 = 491520, >> 8 = 1920.
-	// All three output logits should be 1920.
+	// Derivation:
+	// W1[i][i]=256 copies input[i]. input[16] has no W1 path (only 16 hidden neurons).
+	// h1 = [128, 0(ReLU), 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128, 128]
+	//
+	// h2[0] = (256*128 + 256*0) >> 8 = 128
+	// h2[1..7] = (256*128 + 256*128) >> 8 = 256
+	//
+	// Each output = (256*128 + 256*256*7) >> 8 = (32768 + 458752) >> 8 = 1920.
 
 	expected := int32(1920)
 	for i := 0; i < OutputSize; i++ {

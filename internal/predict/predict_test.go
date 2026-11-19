@@ -1,6 +1,7 @@
 package predict
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"testing"
@@ -149,7 +150,7 @@ func TestLoadWeightsRoundTrip(t *testing.T) {
 	orig.W3[2][7] = 1000
 	orig.B3[1] = -500
 
-	if err := SaveWeights(path, &orig); err != nil {
+	if err := saveWeights(path, &orig); err != nil {
 		t.Fatal(err)
 	}
 
@@ -224,4 +225,43 @@ func TestLoadWeightsWrongSize(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for wrong file size")
 	}
+}
+
+// saveWeights writes an MLP's weights to a binary file for testing.
+func saveWeights(path string, m *MLP) error {
+	data := make([]byte, weightsFileLen)
+	off := 0
+
+	for i := 0; i < Hidden1Size; i++ {
+		for j := 0; j < InputSize; j++ {
+			binary.LittleEndian.PutUint16(data[off:], uint16(m.W1[i][j]))
+			off += 2
+		}
+	}
+	for i := 0; i < Hidden1Size; i++ {
+		binary.LittleEndian.PutUint16(data[off:], uint16(m.B1[i]))
+		off += 2
+	}
+	for i := 0; i < Hidden2Size; i++ {
+		for j := 0; j < Hidden1Size; j++ {
+			binary.LittleEndian.PutUint16(data[off:], uint16(m.W2[i][j]))
+			off += 2
+		}
+	}
+	for i := 0; i < Hidden2Size; i++ {
+		binary.LittleEndian.PutUint16(data[off:], uint16(m.B2[i]))
+		off += 2
+	}
+	for i := 0; i < OutputSize; i++ {
+		for j := 0; j < Hidden2Size; j++ {
+			binary.LittleEndian.PutUint16(data[off:], uint16(m.W3[i][j]))
+			off += 2
+		}
+	}
+	for i := 0; i < OutputSize; i++ {
+		binary.LittleEndian.PutUint16(data[off:], uint16(m.B3[i]))
+		off += 2
+	}
+
+	return os.WriteFile(path, data, 0644)
 }

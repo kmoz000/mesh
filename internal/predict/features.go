@@ -159,8 +159,13 @@ func Extract(ring []Observation) Features {
 	f[9] = normalizeBitrate(uint32(cur.RXRateKbps))
 
 	// --- Feature 10: Inactive ms normalized ---
-	// inactive / 10000, clamped to [0, 256]
-	f[10] = clampQ8Positive(int32(cur.InactiveMs) * q8one / 10000)
+	// inactive / 10000, clamped to [0, 256]. Cap the input at 10000 to
+	// prevent int32 overflow on large InactiveMs values.
+	inactiveMs := int32(cur.InactiveMs)
+	if inactiveMs > 10000 {
+		inactiveMs = 10000
+	}
+	f[10] = clampQ8Positive(inactiveMs * q8one / 10000)
 
 	// --- Features 11, 12: TX/RX byte rate ---
 	if n >= 2 {
@@ -198,8 +203,9 @@ func Extract(ring []Observation) Features {
 	}
 
 	// --- Feature 15: Survey noise normalized ---
-	// (noise + 60) / 50
-	f[15] = clampQ8Positive((int32(cur.NoiseDBm) + 60) * q8one / 50)
+	// (noise + 60) / 50, clamped [-256, 256]. Realistic noise (−90 to −100)
+	// is negative after this transform.
+	f[15] = clampQ8((int32(cur.NoiseDBm) + 60) * q8one / 50)
 
 	// --- Feature 16: Channel busy fraction ---
 	// BusyPct is 0–255 representing 0–100%. Map to Q8.8 [0, 256].
@@ -210,10 +216,12 @@ func Extract(ring []Observation) Features {
 
 // --- helpers ---
 
-// normalizeRSSI maps a dBm value to Q8.8: (rssi + 30) / 70, clamped to [0, 256].
+// normalizeRSSI maps a dBm value to Q8.8: (rssi + 30) / 70, clamped to [-256, 256].
+// The range spans roughly [−1, 1]; realistic RSSI (−30 to −90 dBm) produces
+// negative values, so symmetric clamping is required.
 func normalizeRSSI(rssi int32) int16 {
 	v := (rssi + 30) * q8one / 70
-	return clampQ8Positive(v)
+	return clampQ8(v)
 }
 
 // normalizeBitrate maps a rate (in 100 kbps) to Q8.8: rate / 24010.

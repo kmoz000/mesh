@@ -3,7 +3,7 @@ package predict
 // Rule bit positions in RuleResult.Triggered.
 const (
 	RuleRSSIDrop    = 1 << 0 // bit 0
-	RuleRetrySplit  = 1 << 1 // bit 1
+	RuleRetrySpike  = 1 << 1 // bit 1
 	RuleFailSpike   = 1 << 2 // bit 2
 	RuleMCSCollapse = 1 << 3 // bit 3
 	RuleSilence     = 1 << 4 // bit 4
@@ -12,20 +12,20 @@ const (
 
 // Severity levels.
 const (
-	SeverityHealthy  = 0
+	SeverityHealthy   = 0
 	SeverityDegrading = 1
-	SeverityFailing  = 2
+	SeverityFailing   = 2
 )
 
 // Rule thresholds (from the design plan §4).
 const (
-	rssiDropThreshold    = 12    // dB drop between consecutive samples
-	retryRatioThreshold  = 400   // per 1000 packets (40%)
-	failRatioThreshold   = 100   // per 1000 packets (10%)
-	mcsCollapsePercent   = 25    // TX rate below 25% of max
-	silenceThresholdMs   = 4000  // inactive ms threshold
-	weakRSSIThreshold    = -75   // dBm, at or below
-	minPacketsForRatio   = 10    // minimum ΔTxPackets for ratio rules
+	rssiDropThreshold   = 12   // dB drop between consecutive samples
+	retryRatioThreshold = 400  // per 1000 packets (40%)
+	failRatioThreshold  = 100  // per 1000 packets (10%)
+	mcsCollapsePercent  = 25   // TX rate below 25% of max
+	silenceThresholdMs  = 4000 // inactive ms threshold
+	weakRSSIThreshold   = -75  // dBm, at or below
+	minPacketsForRatio  = 10   // minimum ΔTxPackets for ratio rules
 )
 
 // RuleResult holds the output of the rule-based detector.
@@ -69,7 +69,7 @@ func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
 
 		// Rule 1: retry_spike — retry ratio > 400 per 1000.
 		if dRetries*1000/dPkts > retryRatioThreshold {
-			r.Triggered |= RuleRetrySplit
+			r.Triggered |= RuleRetrySpike
 			r.Severity = escalate(r.Severity, SeverityDegrading)
 		}
 

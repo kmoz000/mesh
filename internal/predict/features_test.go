@@ -16,10 +16,9 @@ func TestExtractSingleObservation(t *testing.T) {
 
 	f := Extract(obs)
 
-	// Feature 0: RSSI = (-50 + 30) / 70 * 256 = -20 * 256 / 70 = -73 → clamped to 0.
-	// Wait: -50+30 = -20. -20*256/70 = -73. Clamped to 0.
-	if f[0] != 0 {
-		t.Errorf("f[0] RSSI = %d, want 0 (clamped negative)", f[0])
+	// Feature 0: RSSI = (-50 + 30) / 70 * 256 = -20 * 256 / 70 = -73 (Q8.8).
+	if f[0] != -73 {
+		t.Errorf("f[0] RSSI = %d, want -73", f[0])
 	}
 
 	// Feature 1: no delta (single sample) → 0.
@@ -47,9 +46,9 @@ func TestExtractSingleObservation(t *testing.T) {
 		t.Errorf("f[7] TX bitrate = %d, want ~128", f[7])
 	}
 
-	// Feature 15: Noise = (-90 + 60) / 50 * 256 = -30 * 256/50 = -153 → clamped to 0.
-	if f[15] != 0 {
-		t.Errorf("f[15] noise = %d, want 0", f[15])
+	// Feature 15: Noise = (-90 + 60) / 50 * 256 = -30 * 256 / 50 = -153 (Q8.8).
+	if f[15] != -153 {
+		t.Errorf("f[15] noise = %d, want -153", f[15])
 	}
 
 	// Feature 16: BusyPct = 128 * 256 / 255 ≈ 128.

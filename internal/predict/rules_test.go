@@ -25,7 +25,7 @@ func TestRuleRSSIDropNotTriggered(t *testing.T) {
 	}
 }
 
-func TestRuleRetrySplit(t *testing.T) {
+func TestRuleRetrySpike(t *testing.T) {
 	prev := Observation{TXRetries: 0, TXPackets: 0}
 	cur := Observation{
 		TXRetries: 500,
@@ -33,7 +33,7 @@ func TestRuleRetrySplit(t *testing.T) {
 	}
 
 	r := CheckRules(cur, prev, 0)
-	if r.Triggered&RuleRetrySplit == 0 {
+	if r.Triggered&RuleRetrySpike == 0 {
 		t.Error("retry_spike should fire at 50% retry ratio")
 	}
 	if r.Severity != SeverityDegrading {
@@ -41,7 +41,7 @@ func TestRuleRetrySplit(t *testing.T) {
 	}
 }
 
-func TestRuleRetrySplitBelowMinPackets(t *testing.T) {
+func TestRuleRetrySpikeBelowMinPackets(t *testing.T) {
 	prev := Observation{TXRetries: 0, TXPackets: 0}
 	cur := Observation{
 		TXRetries: 5,
@@ -49,7 +49,7 @@ func TestRuleRetrySplitBelowMinPackets(t *testing.T) {
 	}
 
 	r := CheckRules(cur, prev, 0)
-	if r.Triggered&RuleRetrySplit != 0 {
+	if r.Triggered&RuleRetrySpike != 0 {
 		t.Error("retry_spike should not fire with <10 packets")
 	}
 }
