@@ -415,7 +415,7 @@ func (c *Controller) alive(n *Node, provenAt, now time.Time) {
 
 func (c *Controller) storeReport(h wmproto.Header, body []byte, provenAt, now time.Time) error {
 	var rb wmproto.ReportBody
-	if err := wmproto.ParseReport(body, &rb); err != nil {
+	if err := wmproto.ParseReport(body, &rb, h.WireVersion); err != nil {
 		return err
 	}
 	rec := c.slotFor(h.Sender, now)

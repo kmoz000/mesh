@@ -29,7 +29,7 @@ const (
 	// version, so two peers can move to a newer format once both announce it
 	// instead of needing a flag day. v0 is refused: it had no handshake
 	// freshness and no session keys.
-	Version     = 1
+	Version     = 2
 	MinVersion  = 1
 	HeaderSize  = 72
 	TagSize     = 16 // AES-GCM tag
@@ -123,6 +123,9 @@ var (
 // controller-issued challenge for query, report, and ack; an announce uses the
 // zero value. MaxVersion is the sender's advertised highest wire version; it
 // is filled by Decode and ignored by Encode, which always advertises Version.
+// WireVersion is the version byte of the datagram that carried this header; it
+// is filled by Decode and determines how the body is parsed. Encode ignores it
+// and always writes Version.
 type Header struct {
 	Type         MessageType
 	Flags        uint16
@@ -134,6 +137,7 @@ type Header struct {
 	LeaseSeconds uint16
 	KeyID        uint16
 	MaxVersion   uint8
+	WireVersion  uint8
 }
 
 // aeadSlot caches one derived AEAD. gen ties a session slot to the session
@@ -322,7 +326,7 @@ func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
 	if err := validateHeader(h, len(body)); err != nil {
 		return 0, err
 	}
-	if err := validateBody(h, body); err != nil {
+	if err := validateBody(h, body, Version); err != nil {
 		return 0, err
 	}
 	dir := directionOf(h.Type)
@@ -416,6 +420,7 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	if datagram[4] < MinVersion || datagram[4] > Version || datagram[70] < datagram[4] {
 		return h, nil, ErrVersion
 	}
+	h.WireVersion = datagram[4]
 	h.Type = MessageType(datagram[5])
 	h.Flags = binary.BigEndian.Uint16(datagram[6:8])
 	copy(h.Network[:], datagram[8:16])
@@ -461,7 +466,7 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	if err := validateHeader(h, bodyLen); err != nil {
 		return Header{}, nil, err
 	}
-	if err := validateBody(h, pt); err != nil {
+	if err := validateBody(h, pt, h.WireVersion); err != nil {
 		return Header{}, nil, err
 	}
 	return h, pt, nil

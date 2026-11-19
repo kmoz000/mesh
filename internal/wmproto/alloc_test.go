@@ -37,7 +37,7 @@ func TestCodecZeroAlloc(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := ParseReport(b, &out); err != nil {
+		if err := ParseReport(b, &out, Version); err != nil {
 			t.Fatal(err)
 		}
 	}); got != 0 {

@@ -19,10 +19,16 @@ const (
 	MaxLinks     = 32
 	MaxPositions = 1 // at most one GPS position per node
 
-	radioRecSize = 10 // Index,Band,Channel(2),Width(2),TxPower,Utilization,MLDLink,Flags
-	linkRecSize  = 12 // LocalRadio,Peer(6),RSSI,AgeMs(2),Confidence,Flags
-	posRecSize   = 12 // Lat(4),Lon(4),AltM(2),HDOP,Flags
-	countsSize   = 3  // radio count + link count + position count
+	// v1 record sizes (kept for backward-compatible decoding).
+	radioRecSizeV1 = 10 // Index,Band,Channel(2),Width(2),TxPower,Utilization,MLDLink,Flags
+	linkRecSizeV1  = 12 // LocalRadio,Peer(6),RSSI,AgeMs(2),Confidence,Flags
+
+	// v2 record sizes (encoding always uses v2).
+	radioRecSize = 18 // v1 fields + MAC(6),NoiseDBm,BusyPct
+	linkRecSize  = 16 // v1 fields + NoiseDBm,TXRate(2),RetryPermil
+
+	posRecSize = 12 // Lat(4),Lon(4),AltM(2),HDOP,Flags
+	countsSize = 3  // radio count + link count + position count
 
 	MaxReportBody = countsSize + MaxRadios*radioRecSize + MaxLinks*linkRecSize + MaxPositions*posRecSize
 )
@@ -56,6 +62,9 @@ const latLonScale = 1e7
 // Band and Width carry raw values; wmproto validates structure, not regulatory
 // policy. MLDLink is 0xff when the radio is not part of an MLD. Band and MLDLink
 // together model multi-band and MLO operation.
+//
+// v2 adds MAC, NoiseDBm and BusyPct. When decoding a v1 datagram the new
+// fields are zero-valued.
 type RadioRecord struct {
 	Index       uint8
 	Band        uint8
@@ -65,12 +74,19 @@ type RadioRecord struct {
 	Utilization uint8
 	MLDLink     uint8
 	Flags       uint8
+	// v2 fields:
+	MAC      [6]byte // radio BSSID / hardware address
+	NoiseDBm int8    // noise floor from survey (0 = unknown)
+	BusyPct  uint8   // channel busy 0–255 mapping to 0–100%
 }
 
 // LinkRecord describes one directional link from the origin node to the radio
 // whose MAC is Peer, measured on the origin's LocalRadio. A link in one
 // direction does not imply the reverse works; AgeMs and Confidence qualify the
 // measurement, and Flags marks backhaul/MLO/approximate status.
+//
+// v2 adds NoiseDBm, TXRate and RetryPermil. When decoding a v1 datagram the
+// new fields are zero-valued.
 type LinkRecord struct {
 	LocalRadio uint8
 	Peer       [6]byte
@@ -78,6 +94,10 @@ type LinkRecord struct {
 	AgeMs      uint16
 	Confidence uint8
 	Flags      uint8
+	// v2 fields:
+	NoiseDBm    int8   // noise floor at this link's radio (0 = unknown)
+	TXRate      uint16 // TX bitrate in 100 Kbps units (0 = unknown)
+	RetryPermil uint8  // retries per 1000 TX packets, saturating at 255
 }
 
 // PositionRecord is a node's GPS position, fixed-point for a deterministic wire
@@ -155,7 +175,7 @@ type ReportBody struct {
 	NumPositions int
 }
 
-// AppendReport writes the v1 body for r to dst and returns the new slice. It
+// AppendReport writes a v2 body for r to dst and returns the new slice. It
 // returns ErrCapacity if a count exceeds its cap and ErrBody for a negative
 // count. The result is suitable as the body argument to Codec.Encode.
 func AppendReport(dst []byte, r *ReportBody) ([]byte, error) {
@@ -175,6 +195,9 @@ func AppendReport(dst []byte, r *ReportBody) ([]byte, error) {
 		dst = binary.BigEndian.AppendUint16(dst, rec.Channel)
 		dst = binary.BigEndian.AppendUint16(dst, rec.Width)
 		dst = append(dst, byte(rec.TxPower), rec.Utilization, rec.MLDLink, rec.Flags)
+		// v2 fields
+		dst = append(dst, rec.MAC[:]...)
+		dst = append(dst, byte(rec.NoiseDBm), rec.BusyPct)
 	}
 	for i := 0; i < r.NumLinks; i++ {
 		rec := &r.Links[i]
@@ -183,6 +206,10 @@ func AppendReport(dst []byte, r *ReportBody) ([]byte, error) {
 		dst = append(dst, byte(rec.RSSI))
 		dst = binary.BigEndian.AppendUint16(dst, rec.AgeMs)
 		dst = append(dst, rec.Confidence, rec.Flags)
+		// v2 fields
+		dst = append(dst, byte(rec.NoiseDBm))
+		dst = binary.BigEndian.AppendUint16(dst, rec.TXRate)
+		dst = append(dst, rec.RetryPermil)
 	}
 	for i := 0; i < r.NumPositions; i++ {
 		rec := &r.Positions[i]
@@ -194,19 +221,37 @@ func AppendReport(dst []byte, r *ReportBody) ([]byte, error) {
 	return dst, nil
 }
 
+// radioRecSizeFor returns the radio record size for the given wire version.
+func radioRecSizeFor(ver uint8) int {
+	if ver < 2 {
+		return radioRecSizeV1
+	}
+	return radioRecSize
+}
+
+// linkRecSizeFor returns the link record size for the given wire version.
+func linkRecSizeFor(ver uint8) int {
+	if ver < 2 {
+		return linkRecSizeV1
+	}
+	return linkRecSize
+}
+
 // reportBodyLen returns the exact byte length a well-formed body with the given
-// counts must have, or -1 if the counts exceed the caps.
-func reportBodyLen(nr, nl, np int) int {
+// counts must have at the given wire version, or -1 if the counts exceed the caps.
+func reportBodyLen(nr, nl, np int, ver uint8) int {
 	if nr > MaxRadios || nl > MaxLinks || np > MaxPositions {
 		return -1
 	}
-	return countsSize + nr*radioRecSize + nl*linkRecSize + np*posRecSize
+	return countsSize + nr*radioRecSizeFor(ver) + nl*linkRecSizeFor(ver) + np*posRecSize
 }
 
-// ParseReport decodes a validated v1 body into out without allocation. out must
-// be non-nil; its previous contents are overwritten. The body must be exactly
-// the length its counts imply, with no trailing bytes.
-func ParseReport(body []byte, out *ReportBody) error {
+// ParseReport decodes a report body into out without allocation. out must be
+// non-nil; its previous contents are overwritten. The body must be exactly the
+// length its counts imply for the given wire version, with no trailing bytes.
+// When decoding a v1 body the v2-only fields in RadioRecord and LinkRecord are
+// left at their zero values.
+func ParseReport(body []byte, out *ReportBody, wireVersion uint8) error {
 	if out == nil {
 		return ErrBody
 	}
@@ -216,7 +261,7 @@ func ParseReport(body []byte, out *ReportBody) error {
 	nr := int(body[0])
 	nl := int(body[1])
 	np := int(body[2])
-	need := reportBodyLen(nr, nl, np)
+	need := reportBodyLen(nr, nl, np, wireVersion)
 	if need < 0 {
 		return ErrCapacity
 	}
@@ -226,9 +271,11 @@ func ParseReport(body []byte, out *ReportBody) error {
 	out.NumRadios = nr
 	out.NumLinks = nl
 	out.NumPositions = np
+	rrs := radioRecSizeFor(wireVersion)
+	lrs := linkRecSizeFor(wireVersion)
 	off := countsSize
 	for i := 0; i < nr; i++ {
-		p := body[off : off+radioRecSize]
+		p := body[off : off+rrs]
 		rec := &out.Radios[i]
 		rec.Index = p[0]
 		rec.Band = p[1]
@@ -238,10 +285,19 @@ func ParseReport(body []byte, out *ReportBody) error {
 		rec.Utilization = p[7]
 		rec.MLDLink = p[8]
 		rec.Flags = p[9]
-		off += radioRecSize
+		if wireVersion >= 2 {
+			copy(rec.MAC[:], p[10:16])
+			rec.NoiseDBm = int8(p[16])
+			rec.BusyPct = p[17]
+		} else {
+			rec.MAC = [6]byte{}
+			rec.NoiseDBm = 0
+			rec.BusyPct = 0
+		}
+		off += rrs
 	}
 	for i := 0; i < nl; i++ {
-		p := body[off : off+linkRecSize]
+		p := body[off : off+lrs]
 		rec := &out.Links[i]
 		rec.LocalRadio = p[0]
 		copy(rec.Peer[:], p[1:7])
@@ -249,7 +305,16 @@ func ParseReport(body []byte, out *ReportBody) error {
 		rec.AgeMs = binary.BigEndian.Uint16(p[8:10])
 		rec.Confidence = p[10]
 		rec.Flags = p[11]
-		off += linkRecSize
+		if wireVersion >= 2 {
+			rec.NoiseDBm = int8(p[12])
+			rec.TXRate = binary.BigEndian.Uint16(p[13:15])
+			rec.RetryPermil = p[15]
+		} else {
+			rec.NoiseDBm = 0
+			rec.TXRate = 0
+			rec.RetryPermil = 0
+		}
+		off += lrs
 	}
 	for i := 0; i < np; i++ {
 		p := body[off : off+posRecSize]
@@ -267,12 +332,13 @@ func ParseReport(body []byte, out *ReportBody) error {
 // scanReportBody validates body structure without decoding into a ReportBody.
 // It is the allocation-free check used on the Decode hot path; callers that
 // need the fields call ParseReport afterwards. It must stay consistent with
-// ParseReport's acceptance rules.
-func scanReportBody(body []byte) error {
+// ParseReport's acceptance rules. wireVersion selects the expected record
+// sizes (1 for v1 10/12-byte records, 2+ for v2 18/16-byte records).
+func scanReportBody(body []byte, wireVersion uint8) error {
 	if len(body) < countsSize {
 		return ErrBody
 	}
-	need := reportBodyLen(int(body[0]), int(body[1]), int(body[2]))
+	need := reportBodyLen(int(body[0]), int(body[1]), int(body[2]), wireVersion)
 	if need < 0 {
 		return ErrCapacity
 	}
@@ -285,12 +351,13 @@ func scanReportBody(body []byte) error {
 // validateBody enforces the per-type body rules. Announce, Query, and Ack have
 // fixed-size handshake bodies (sizes already checked by validateHeader); Report
 // bodies are scanned for structural validity. It is allocation-free.
-func validateBody(h Header, body []byte) error {
+// wireVersion is passed through to scanReportBody for version-aware sizing.
+func validateBody(h Header, body []byte, wireVersion uint8) error {
 	switch h.Type {
 	case Announce, Query, Ack:
 		return nil
 	case Report:
-		return scanReportBody(body)
+		return scanReportBody(body, wireVersion)
 	default:
 		return ErrType
 	}

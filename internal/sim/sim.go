@@ -373,7 +373,7 @@ func (s *Sim) ingest(d Datagram, now time.Time) (wmproto.ExchangeID, error) {
 		return wmproto.ExchangeID{}, err
 	}
 	var rb wmproto.ReportBody
-	if err := wmproto.ParseReport(body, &rb); err != nil {
+	if err := wmproto.ParseReport(body, &rb, h.WireVersion); err != nil {
 		return wmproto.ExchangeID{}, err
 	}
 	s.Graph.apply(h.Sender, h.Flags, &rb)

@@ -166,7 +166,7 @@ func selftest() error {
 		return err
 	}
 	var out wmproto.ReportBody
-	if err := wmproto.ParseReport(gotBody, &out); err != nil {
+	if err := wmproto.ParseReport(gotBody, &out, gotH.WireVersion); err != nil {
 		return err
 	}
 	if gotH.Sequence != 1 || out.NumRadios != 1 || out.NumLinks != 1 || out.Radios[0] != rb.Radios[0] || out.Links[0] != rb.Links[0] {

@@ -25,7 +25,7 @@ func TestPositionRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out ReportBody
-	if err := ParseReport(buf, &out); err != nil {
+	if err := ParseReport(buf, &out, Version); err != nil {
 		t.Fatal(err)
 	}
 	if out.NumPositions != 1 {
@@ -51,13 +51,13 @@ func TestPositionThreeStates(t *testing.T) {
 	// absent
 	b0, _ := AppendReport(nil, &ReportBody{})
 	var o0 ReportBody
-	if err := ParseReport(b0, &o0); err != nil || o0.NumPositions != 0 {
+	if err := ParseReport(b0, &o0, Version); err != nil || o0.NumPositions != 0 {
 		t.Fatalf("absent: err=%v np=%d", err, o0.NumPositions)
 	}
 	// present, no fix
 	b1, _ := AppendReport(nil, &ReportBody{NumPositions: 1}) // Flags=0 => not Valid
 	var o1 ReportBody
-	if err := ParseReport(b1, &o1); err != nil {
+	if err := ParseReport(b1, &o1, Version); err != nil {
 		t.Fatal(err)
 	}
 	if o1.NumPositions != 1 || o1.Positions[0].Valid() {

@@ -29,8 +29,8 @@ func FuzzParseReport(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, body []byte) {
 		var out ReportBody
-		perr := ParseReport(body, &out)
-		serr := scanReportBody(body)
+		perr := ParseReport(body, &out, Version)
+		serr := scanReportBody(body, Version)
 		// scan and parse must agree on whether the body is acceptable.
 		if (perr == nil) != (serr == nil) {
 			t.Fatalf("scan/parse disagree: parse=%v scan=%v", perr, serr)
@@ -49,7 +49,7 @@ func FuzzParseReport(f *testing.F) {
 		}
 		// And the re-encoded form must parse back to the same struct.
 		var out2 ReportBody
-		if err := ParseReport(re, &out2); err != nil {
+		if err := ParseReport(re, &out2, Version); err != nil {
 			t.Fatalf("re-parse failed: %v", err)
 		}
 		if out2.NumRadios != out.NumRadios || out2.NumLinks != out.NumLinks {
