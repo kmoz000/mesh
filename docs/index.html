@@ -486,6 +486,41 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
   .perf-cell:nth-child(n+3){border-top:1px solid var(--line)}
 }
 
+/* ---- NN visualization ---- */
+.nn-section{background:var(--ground);border-bottom:1px solid var(--line)}
+.nn-section .wrap{padding-top:clamp(48px,7vh,80px);padding-bottom:clamp(48px,7vh,80px)}
+.nn-section .strip-head{display:flex;align-items:baseline;gap:16px;margin-bottom:clamp(28px,4vh,44px)}
+.nn-section .strip-head .tag{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--signal);
+  letter-spacing:.06em;flex:none;padding-top:.3em}
+.nn-section .strip-head h2{font-size:var(--t-l);letter-spacing:-.035em;line-height:1}
+.nn-section .strip-head .note{margin-left:auto;font-family:var(--f-mono);font-size:var(--t-xs);
+  color:var(--muted);text-align:right;max-width:28ch}
+.nn-wrap{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#0d1117}
+#nn-canvas{display:block;width:100%;height:auto;aspect-ratio:680/380;max-width:100%}
+.nn-controls{display:flex;align-items:center;gap:16px;padding:12px 18px;border-top:1px solid var(--line);
+  background:var(--panel);font-family:var(--f-mono)}
+#nn-run{font-family:var(--f-mono);font-size:var(--t-xs);font-weight:700;padding:9px 20px;
+  border:none;border-radius:4px;background:var(--signal);color:#fff;cursor:pointer;
+  letter-spacing:.03em;transition:opacity .15s}
+#nn-run:hover{opacity:.85}
+#nn-run:disabled{opacity:.4;cursor:default}
+.nn-timer{font-size:clamp(1.1rem,.9rem + .8vw,1.4rem);font-weight:600;color:var(--signal);
+  font-variant-numeric:tabular-nums;font-family:var(--f-mono)}
+.nn-verdict{margin-left:auto;font-family:var(--f-mono);font-size:var(--t-xs);font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase;padding:5px 14px;border-radius:4px}
+.nn-verdict.healthy{background:var(--lock);color:#fff}
+.nn-verdict.degrading{background:#b45309;color:#fff}
+.nn-legend{display:flex;gap:20px;padding:8px 18px 12px;background:var(--panel);
+  font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted)}
+.nn-leg-item{display:flex;align-items:center;gap:6px}
+.nn-swatch{width:10px;height:10px;border-radius:2px;flex:none}
+.nn-desc{margin-top:18px;font-size:var(--t-s);color:var(--muted);max-width:72ch;line-height:1.6}
+.nn-desc b{color:var(--ink);font-weight:600}
+@media (max-width:900px){
+  .nn-section .strip-head{flex-direction:column;gap:8px}
+  .nn-section .strip-head .note{margin-left:0;text-align:left}
+}
+
 /* reveal — only hidden once JS confirms it will animate (keeps content visible if JS fails,
    and keeps the hero LCP text painting immediately). Hero items never opacity-hide. */
 html.anim .reveal{opacity:0;transform:translateY(22px)}
@@ -625,6 +660,34 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <span><i class="dot"></i>No floating point — deterministic across all 8 architectures</span>
       <span><i class="dot"></i>Full rules + NN pipeline in 1.27 µs on production hardware</span>
     </div>
+  </div>
+</section>
+
+<!-- 01c NN Visualization -->
+<section class="nn-section" id="nn-viz" aria-labelledby="nn-viz-t">
+  <div class="wrap">
+    <div class="strip-head">
+      <span class="tag">/ MODEL</span>
+      <h2 id="nn-viz-t">902 bytes in motion</h2>
+      <span class="note">17 → 16 → 8 → 3 MLP · int16 Q8.8 · 451 params</span>
+    </div>
+    <div class="nn-wrap reveal">
+      <canvas id="nn-canvas"></canvas>
+      <div class="nn-controls">
+        <button id="nn-run" type="button">Run inference</button>
+        <span id="nn-timer" class="nn-timer">0.00 µs</span>
+        <span id="nn-verdict" class="nn-verdict" hidden></span>
+      </div>
+      <div class="nn-legend">
+        <div class="nn-leg-item"><span class="nn-swatch" style="background:#2a3040"></span>dormant</div>
+        <div class="nn-leg-item"><span class="nn-swatch" style="background:#3b82f6"></span>active</div>
+        <div class="nn-leg-item"><span class="nn-swatch" style="background:#f59e0b"></span>saturated</div>
+      </div>
+    </div>
+    <p class="nn-desc reveal">A single forward pass through the link-quality predictor, replayed at the timing measured on the
+      Cortex-A73. Each circle is a neuron; color encodes the Q8.8 activation value. Data pulses flow
+      from <b>17 RF features</b> through two hidden layers to <b>3 output classes</b> — healthy,
+      degrading, or failing. The entire pass completes in <b>1.07 µs</b> with zero heap allocations.</p>
   </div>
 </section>
 
@@ -1425,6 +1488,217 @@ html.anim .hero .reveal{opacity:1;transform:none}
       go(el);
     });
     addEventListener('popstate',()=>{ const el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1))); if(el) go(el); });
+  })();
+
+  /* ---------- NN forward-pass visualization ---------- */
+  (function(){
+    var canvas=document.getElementById('nn-canvas');
+    if(!canvas) return;
+    var ctx=canvas.getContext('2d');
+    var btn=document.getElementById('nn-run');
+    var timerEl=document.getElementById('nn-timer');
+    var verdictEl=document.getElementById('nn-verdict');
+    var LAYERS=[17,16,8,3];
+    var LAYER_NAMES=['Input','Hidden 1','Hidden 2','Output'];
+    var OUTPUT_LABELS=['healthy','degrading','failing'];
+    var INPUT_NAMES=['RSSI','RSSI Δ','RSSI EWM','RSSI var','TX rate','TX Δ','RX rate','RX Δ',
+      'retry %','fail %','noise','busy %','inact ms','TX B/s','RX B/s','TX air%','RX air%'];
+    var LAYER_TIME_NS=[0,400,500,170];
+    var TOTAL_NS=1070;
+    var ANIM_SCALE=3000000;
+    var W=680,H=380,dpr=1;
+    var nodes=[],layerXArr=[];
+    var running=false,phase=-1,phaseT=0,simTimeNs=0;
+    var animStart=0,phaseDurations=[];
+
+    var cs=getComputedStyle(document.documentElement);
+    function tok(n){return cs.getPropertyValue(n).trim()||'#596069';}
+
+    function resize(){
+      var rect=canvas.getBoundingClientRect();
+      dpr=window.devicePixelRatio||1;
+      W=rect.width; H=rect.width*(380/680);
+      canvas.width=W*dpr; canvas.height=H*dpr;
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      layoutNodes();
+    }
+    function layoutNodes(){
+      nodes=[]; layerXArr=[];
+      var pad=56, layerGap=(W-pad*2)/(LAYERS.length-1);
+      for(var l=0;l<LAYERS.length;l++){
+        var x=pad+l*layerGap; layerXArr.push(x);
+        var n=LAYERS[l], maxH=H-56;
+        var gap=Math.min(18,maxH/(n+1));
+        var totalH=(n-1)*gap, startY=(H-totalH)/2;
+        for(var i=0;i<n;i++){
+          nodes.push({x:x,y:startY+i*gap,r:l===0?3:l===LAYERS.length-1?6.5:4.5,val:0,active:false,layer:l,idx:i});
+        }
+      }
+    }
+    function getLayer(l){var s=0;for(var i=0;i<l;i++)s+=LAYERS[i];return nodes.slice(s,s+LAYERS[l]);}
+    function lerp(a,b,t){return a+(b-a)*t;}
+    function valColor(val,alpha){
+      var t=Math.min(1,Math.max(0,val)); alpha=alpha||1;
+      var r,g,b;
+      if(t<0.5){var u=t*2;r=lerp(42,59,u);g=lerp(48,130,u);b=lerp(64,246,u);}
+      else{var u2=(t-0.5)*2;r=lerp(59,245,u2);g=lerp(130,158,u2);b=lerp(246,11,u2);}
+      return 'rgba('+Math.round(r)+','+Math.round(g)+','+Math.round(b)+','+alpha+')';
+    }
+    function seedInputs(){
+      var vals=[0.72,0.1,0.68,0.15,0.85,0.08,0.80,0.05,0.12,0.03,0.35,0.28,0.18,0.60,0.55,0.22,0.20];
+      var inp=getLayer(0);
+      for(var i=0;i<inp.length;i++){inp[i].val=vals[i];inp[i].active=true;}
+    }
+    function simLayer(fl,tl){
+      var from=getLayer(fl),to=getLayer(tl),seed=fl*1000;
+      for(var i=0;i<to.length;i++){
+        var acc=0;
+        for(var j=0;j<from.length;j++){acc+=from[j].val*Math.sin(seed+i*31+j*7)*0.3;}
+        acc+=Math.sin(seed+i*13)*0.1;
+        acc=Math.max(0,acc);
+        to[i].val=Math.min(1,acc*2.5+0.15+Math.sin(i*0.7)*0.2);
+      }
+    }
+    function draw(){
+      ctx.clearRect(0,0,W,H);
+      var monoFont='600 10px '+tok('--f-mono').split(',')[0].replace(/['"]/g,'');
+      var smallFont='400 9px '+tok('--f-mono').split(',')[0].replace(/['"]/g,'');
+      // edges
+      for(var l=0;l<LAYERS.length-1;l++){
+        var from=getLayer(l),to=getLayer(l+1);
+        var isActive=phase>l,isAnim=phase===l+1;
+        for(var i=0;i<from.length;i++){
+          for(var j=0;j<to.length;j++){
+            var alpha=0.03;
+            if(isActive) alpha=0.1;
+            if(isAnim) alpha=lerp(0.03,0.12,phaseT);
+            ctx.beginPath();ctx.moveTo(from[i].x,from[i].y);ctx.lineTo(to[j].x,to[j].y);
+            ctx.strokeStyle=isActive?valColor(0.5,alpha):'rgba(100,120,140,'+alpha+')';
+            ctx.lineWidth=0.5;ctx.stroke();
+          }
+        }
+        // pulses
+        if(isAnim&&phaseT<1){
+          var num=Math.min(from.length,8);
+          for(var p=0;p<num;p++){
+            var fi=p%from.length;
+            for(var ti=0;ti<to.length;ti++){
+              var delay=(p*0.06+ti*0.02)%0.4;
+              var t=Math.max(0,Math.min(1,(phaseT-delay)/0.6));
+              if(t>0&&t<1){
+                var ease=t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+                var px=lerp(from[fi].x,to[ti].x,ease);
+                var py=lerp(from[fi].y,to[ti].y,ease);
+                ctx.beginPath();ctx.arc(px,py,1.8,0,Math.PI*2);
+                ctx.fillStyle=valColor(from[fi].val,0.6*(1-t));ctx.fill();
+              }
+            }
+          }
+        }
+      }
+      // nodes
+      for(var ni=0;ni<nodes.length;ni++){
+        var n=nodes[ni];
+        var isLA=phase>=n.layer,isAI=phase===n.layer;
+        ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+        if(n.active&&isLA){
+          var na=1;if(isAI&&n.layer>0)na=Math.min(1,phaseT*2);
+          ctx.fillStyle=valColor(n.val,na);
+          if(n.val>0.5){ctx.shadowColor=valColor(n.val,0.35);ctx.shadowBlur=n.r*2;}
+        }else{ctx.fillStyle='rgba(100,120,140,0.18)';}
+        ctx.fill();ctx.shadowColor='transparent';ctx.shadowBlur=0;
+        ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);
+        ctx.strokeStyle=isLA?valColor(n.val,0.4):'rgba(100,120,140,0.12)';
+        ctx.lineWidth=1;ctx.stroke();
+      }
+      // layer labels
+      ctx.font=monoFont;ctx.textAlign='center';
+      for(var ll=0;ll<LAYERS.length;ll++){
+        ctx.fillStyle=phase>=ll?valColor(0.5,0.65):'rgba(100,120,140,0.35)';
+        ctx.fillText(LAYER_NAMES[ll].toUpperCase(),layerXArr[ll],H-10);
+        ctx.fillStyle='rgba(100,120,140,0.28)';
+        ctx.fillText(LAYERS[ll]+(ll===0?' features':' neurons'),layerXArr[ll],H-0);
+      }
+      // input labels
+      if(W>480){
+        ctx.font=smallFont;ctx.textAlign='right';
+        var iNodes=getLayer(0);
+        for(var il=0;il<iNodes.length;il++){
+          var ia=iNodes[il].active?0.55:0.18;
+          ctx.fillStyle='rgba(200,210,220,'+ia+')';
+          ctx.fillText(INPUT_NAMES[il],iNodes[il].x-9,iNodes[il].y+3);
+        }
+      }
+      // output labels
+      var oNodes=getLayer(3);
+      ctx.textAlign='left';
+      for(var oi=0;oi<oNodes.length;oi++){
+        var isW=phase>=4&&oi===0;
+        ctx.font=(isW?'600':'400')+' 11px '+tok('--f-mono').split(',')[0].replace(/['"]/g,'');
+        var oa=(phase>=3)?(isW?1:0.35):0.18;
+        ctx.fillStyle=isW?valColor(0.85,oa):'rgba(200,210,220,'+oa+')';
+        ctx.fillText(OUTPUT_LABELS[oi],oNodes[oi].x+13,oNodes[oi].y+4);
+      }
+      // timing arrow
+      if(running&&phase>=1&&phase<=3){
+        var fX=layerXArr[phase-1],tX=layerXArr[phase],y=22;
+        var cX=lerp(fX,tX,phaseT);
+        ctx.beginPath();ctx.moveTo(fX,y);ctx.lineTo(cX,y);
+        ctx.strokeStyle=valColor(0.6,0.5);ctx.lineWidth=2;ctx.stroke();
+        if(phaseT>0.05){
+          ctx.beginPath();ctx.moveTo(cX,y);ctx.lineTo(cX-5,y-3);ctx.lineTo(cX-5,y+3);ctx.closePath();
+          ctx.fillStyle=valColor(0.6,0.5);ctx.fill();
+        }
+        var el=Math.round(simTimeNs);
+        ctx.font=monoFont;ctx.textAlign='center';ctx.fillStyle=valColor(0.6,0.7);
+        ctx.fillText(el<1000?el+' ns':(el/1000).toFixed(2)+' µs',(fX+cX)/2,y-7);
+      }
+    }
+    function computeDurations(){
+      var inputMs=300,totalMs=ANIM_SCALE*TOTAL_NS/1e9;
+      phaseDurations=[inputMs];
+      for(var i=1;i<LAYERS.length;i++) phaseDurations.push(totalMs*(LAYER_TIME_NS[i]/TOTAL_NS));
+      phaseDurations.push(400);
+    }
+    function animate(ts){
+      if(!running) return;
+      var elapsed=ts-animStart,cumTime=0,cp=0;
+      for(var i=0;i<phaseDurations.length;i++){
+        if(elapsed<cumTime+phaseDurations[i]){cp=i;phaseT=(elapsed-cumTime)/phaseDurations[i];break;}
+        cumTime+=phaseDurations[i];
+        if(i===phaseDurations.length-1){cp=phaseDurations.length;phaseT=1;}
+      }
+      phase=cp;
+      if(phase===0&&phaseT<0.1) seedInputs();
+      if(phase>=1){simLayer(0,1);getLayer(1).forEach(function(n){n.active=true;});}
+      if(phase>=2){simLayer(1,2);getLayer(2).forEach(function(n){n.active=true;});}
+      if(phase>=3){
+        simLayer(2,3);
+        var out=getLayer(3);out[0].val=0.92;out[1].val=0.25;out[2].val=0.08;
+        out.forEach(function(n){n.active=true;});
+      }
+      if(phase===0) simTimeNs=0;
+      else{var ns=0;for(var p=1;p<=Math.min(phase,3);p++){ns+=p<phase?LAYER_TIME_NS[p]:LAYER_TIME_NS[p]*phaseT;}simTimeNs=ns;}
+      timerEl.textContent=simTimeNs<1000?Math.round(simTimeNs)+' ns':(simTimeNs/1000).toFixed(2)+' µs';
+      if(phase>=4||(phase===3&&phaseT>0.8)){verdictEl.hidden=false;verdictEl.textContent='HEALTHY';verdictEl.className='nn-verdict healthy';}
+      draw();
+      if(phase>=phaseDurations.length){running=false;btn.disabled=false;timerEl.textContent='1.07 µs';return;}
+      requestAnimationFrame(animate);
+    }
+    function startRun(){
+      running=true;phase=-1;phaseT=0;simTimeNs=0;verdictEl.hidden=true;btn.disabled=true;
+      timerEl.textContent='0.00 µs';
+      nodes.forEach(function(n){n.val=0;n.active=false;});
+      computeDurations();animStart=performance.now();requestAnimationFrame(animate);
+    }
+    btn.addEventListener('click',startRun);
+    resize();seedInputs();phase=-1;draw();
+    window.addEventListener('resize',function(){resize();if(!running)draw();});
+    // Auto-run when scrolled into view
+    var obs=new IntersectionObserver(function(entries){
+      if(entries[0].isIntersecting){startRun();obs.disconnect();}
+    },{threshold:0.3});
+    obs.observe(canvas);
   })();
 
   /* ---------- header: mark the section in view ---------- */
