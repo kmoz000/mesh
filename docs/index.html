@@ -442,6 +442,44 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .foot-row a:hover{color:var(--ink)}
 .foot-row .spacer{flex:1}
 
+/* ---- perf strip ---- */
+.perf-strip{background:var(--ground);border-bottom:1px solid var(--line)}
+.perf-strip .wrap{padding-top:clamp(48px,7vh,80px);padding-bottom:clamp(48px,7vh,80px)}
+.perf-strip .strip-head{display:flex;align-items:baseline;gap:16px;margin-bottom:clamp(28px,4vh,44px)}
+.perf-strip .strip-head .tag{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--signal);
+  letter-spacing:.06em;flex:none;padding-top:.3em}
+.perf-strip .strip-head h2{font-size:var(--t-l);letter-spacing:-.035em;line-height:1}
+.perf-strip .strip-head .note{margin-left:auto;font-family:var(--f-mono);font-size:var(--t-xs);
+  color:var(--muted);text-align:right;max-width:28ch}
+.perf-row{display:grid;grid-template-columns:repeat(6,1fr);gap:0;border:1px solid var(--line);
+  border-radius:6px;overflow:hidden;background:var(--panel)}
+.perf-cell{padding:22px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.perf-cell:last-child{border-right:none}
+.perf-cell .pk{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);
+  letter-spacing:.04em;text-transform:uppercase;line-height:1.3}
+.perf-cell .pv{font-size:clamp(1.4rem,1rem + 1.4vw,2rem);line-height:1;letter-spacing:-.035em;
+  font-variant-numeric:tabular-nums;font-weight:600}
+.perf-cell .pv small{font-size:.5em;color:var(--muted);letter-spacing:-.01em;margin-left:.2em;font-weight:600}
+.perf-cell .pv .accent{color:var(--signal)}
+.perf-cell .psub{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);line-height:1.3}
+.perf-target{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px 24px;font-family:var(--f-mono);
+  font-size:var(--t-xs);color:var(--muted);letter-spacing:.02em}
+.perf-target span{display:inline-flex;align-items:center;gap:7px}
+.perf-target .dot{width:6px;height:6px;border-radius:50%;background:var(--lock);flex:none}
+@media (max-width:900px){
+  .perf-row{grid-template-columns:repeat(3,1fr)}
+  .perf-cell:nth-child(3){border-right:none}
+  .perf-cell:nth-child(4),.perf-cell:nth-child(5),.perf-cell:nth-child(6){border-top:1px solid var(--line)}
+  .perf-strip .strip-head{flex-direction:column;gap:8px}
+  .perf-strip .strip-head .note{margin-left:0;text-align:left}
+}
+@media (max-width:560px){
+  .perf-row{grid-template-columns:repeat(2,1fr)}
+  .perf-cell:nth-child(2n){border-right:none}
+  .perf-cell:nth-child(3){border-right:1px solid var(--line)}
+  .perf-cell:nth-child(n+3){border-top:1px solid var(--line)}
+}
+
 /* reveal — only hidden once JS confirms it will animate (keeps content visible if JS fails,
    and keeps the hero LCP text painting immediately). Hero items never opacity-hide. */
 html.anim .reveal{opacity:0;transform:translateY(22px)}
@@ -557,6 +595,30 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="stat reveal"><div class="k">Throughput, measured</div><div class="v num" data-count="1568">1568<small>Mbit/s</small></div><div class="note">TCP over the air · Wi-Fi 7 · 4 streams</div></div>
     <div class="stat reveal"><div class="k">Frames failed or dropped</div><div class="v num" data-count="0">0</div><div class="note">7 loaded runs · 2 ms round trip</div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
+  </div>
+</section>
+
+<!-- 01b Performance -->
+<section class="perf-strip" id="performance" aria-labelledby="perf-t">
+  <div class="wrap">
+    <div class="strip-head">
+      <span class="tag">/ BENCH</span>
+      <h2 id="perf-t">Protocol performance</h2>
+      <span class="note">Measured on Apple M1. Cortex-A73 (IPQ9574) estimates at 3–4 ×.</span>
+    </div>
+    <div class="perf-row">
+      <div class="perf-cell reveal"><div class="pk">Link scorer</div><div class="pv num"><span class="accent">2.9</span><small>ns</small></div><div class="psub">0 alloc · int32 only</div></div>
+      <div class="perf-cell reveal"><div class="pk">Rule detector</div><div class="pv num"><span class="accent">5.4</span><small>ns</small></div><div class="psub">6 rules · 0 alloc</div></div>
+      <div class="perf-cell reveal"><div class="pk">Feature extract</div><div class="pv num"><span class="accent">22</span><small>ns</small></div><div class="psub">17 features · Q8.8</div></div>
+      <div class="perf-cell reveal"><div class="pk">NN inference</div><div class="pv num"><span class="accent">196</span><small>ns</small></div><div class="psub">17→16→8→3 MLP</div></div>
+      <div class="perf-cell reveal"><div class="pk">Full assess</div><div class="pv num"><span class="accent">242</span><small>ns</small></div><div class="psub">rules + NN pipeline</div></div>
+      <div class="perf-cell reveal"><div class="pk">Model weight</div><div class="pv num"><span class="accent">902</span><small>B</small></div><div class="psub">451 params · int16</div></div>
+    </div>
+    <div class="perf-target reveal">
+      <span><i class="dot"></i>Zero heap allocation on all hot paths</span>
+      <span><i class="dot"></i>No floating point — deterministic across all 8 architectures</span>
+      <span><i class="dot"></i>Under 1 µs end-to-end on Cortex-A73</span>
+    </div>
   </div>
 </section>
 
