@@ -1,0 +1,168 @@
+package predict
+
+import "testing"
+
+func TestRuleRSSIDrop(t *testing.T) {
+	prev := Observation{RSSI: -40}
+	cur := Observation{RSSI: -55} // dropped 15 dB
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleRSSIDrop == 0 {
+		t.Error("rssi_drop should fire on 15 dB drop")
+	}
+	if r.Severity != SeverityFailing {
+		t.Errorf("severity = %d, want %d (failing)", r.Severity, SeverityFailing)
+	}
+}
+
+func TestRuleRSSIDropNotTriggered(t *testing.T) {
+	prev := Observation{RSSI: -40}
+	cur := Observation{RSSI: -50} // dropped 10 dB (below threshold)
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleRSSIDrop != 0 {
+		t.Error("rssi_drop should not fire on 10 dB drop (threshold is >12)")
+	}
+}
+
+func TestRuleRetrySplit(t *testing.T) {
+	prev := Observation{TXRetries: 0, TXPackets: 0}
+	cur := Observation{
+		TXRetries: 500,
+		TXPackets: 1000,
+	}
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleRetrySplit == 0 {
+		t.Error("retry_spike should fire at 50% retry ratio")
+	}
+	if r.Severity != SeverityDegrading {
+		t.Errorf("severity = %d, want %d (degrading)", r.Severity, SeverityDegrading)
+	}
+}
+
+func TestRuleRetrySplitBelowMinPackets(t *testing.T) {
+	prev := Observation{TXRetries: 0, TXPackets: 0}
+	cur := Observation{
+		TXRetries: 5,
+		TXPackets: 5, // only 5 packets (< 10 minimum)
+	}
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleRetrySplit != 0 {
+		t.Error("retry_spike should not fire with <10 packets")
+	}
+}
+
+func TestRuleFailSpike(t *testing.T) {
+	prev := Observation{TXFailed: 0, TXPackets: 0}
+	cur := Observation{
+		TXFailed:  200,
+		TXPackets: 1000,
+	}
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleFailSpike == 0 {
+		t.Error("fail_spike should fire at 20% fail ratio")
+	}
+	if r.Severity != SeverityFailing {
+		t.Errorf("severity = %d, want %d (failing)", r.Severity, SeverityFailing)
+	}
+}
+
+func TestRuleMCSCollapse(t *testing.T) {
+	prev := Observation{}
+	cur := Observation{TXRateKbps: 2000}
+	maxRate := uint16(12000) // 25% = 3000; current 2000 < 3000
+
+	r := CheckRules(cur, prev, maxRate)
+	if r.Triggered&RuleMCSCollapse == 0 {
+		t.Error("mcs_collapse should fire at 16% of max rate")
+	}
+	if r.Severity != SeverityDegrading {
+		t.Errorf("severity = %d, want %d", r.Severity, SeverityDegrading)
+	}
+}
+
+func TestRuleMCSCollapseZeroMax(t *testing.T) {
+	prev := Observation{}
+	cur := Observation{TXRateKbps: 100}
+
+	r := CheckRules(cur, prev, 0) // no max → suppressed
+	if r.Triggered&RuleMCSCollapse != 0 {
+		t.Error("mcs_collapse should not fire when maxTXRate is 0")
+	}
+}
+
+func TestRuleSilence(t *testing.T) {
+	prev := Observation{}
+	cur := Observation{InactiveMs: 5000}
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleSilence == 0 {
+		t.Error("silence should fire at 5000ms")
+	}
+	if r.Severity != SeverityFailing {
+		t.Errorf("severity = %d, want %d (failing)", r.Severity, SeverityFailing)
+	}
+}
+
+func TestRuleWeakRSSI(t *testing.T) {
+	prev := Observation{RSSI: -75} // same RSSI to avoid triggering rssi_drop
+	cur := Observation{RSSI: -75}  // exactly at threshold
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleWeakRSSI == 0 {
+		t.Error("weak_rssi should fire at -75 dBm")
+	}
+	if r.Severity != SeverityDegrading {
+		t.Errorf("severity = %d, want %d (degrading)", r.Severity, SeverityDegrading)
+	}
+}
+
+func TestRuleWeakRSSIAboveThreshold(t *testing.T) {
+	prev := Observation{}
+	cur := Observation{RSSI: -74} // above threshold
+
+	r := CheckRules(cur, prev, 0)
+	if r.Triggered&RuleWeakRSSI != 0 {
+		t.Error("weak_rssi should not fire at -74 dBm")
+	}
+}
+
+func TestRuleNoRulesFired(t *testing.T) {
+	prev := Observation{RSSI: -40, TXPackets: 100}
+	cur := Observation{
+		RSSI:       -42,
+		TXRateKbps: 12000,
+		TXPackets:  200,
+		TXRetries:  10,
+		TXFailed:   1,
+		InactiveMs: 100,
+	}
+
+	r := CheckRules(cur, prev, 12000)
+	if r.Triggered != 0 {
+		t.Errorf("expected no rules fired, got triggered=%08b", r.Triggered)
+	}
+	if r.Severity != SeverityHealthy {
+		t.Errorf("severity = %d, want 0 (healthy)", r.Severity)
+	}
+}
+
+func TestRuleSeverityEscalation(t *testing.T) {
+	// weak_rssi (degrading) + silence (failing) → severity should be failing.
+	prev := Observation{}
+	cur := Observation{
+		RSSI:       -80,
+		InactiveMs: 5000,
+	}
+
+	r := CheckRules(cur, prev, 0)
+	if r.Severity != SeverityFailing {
+		t.Errorf("combined severity = %d, want %d (failing wins)", r.Severity, SeverityFailing)
+	}
+	if r.Triggered&RuleWeakRSSI == 0 || r.Triggered&RuleSilence == 0 {
+		t.Errorf("both rules should fire, got triggered=%08b", r.Triggered)
+	}
+}
