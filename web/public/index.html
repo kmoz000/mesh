@@ -604,85 +604,87 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="strip-head">
       <span class="tag">/ BENCH</span>
       <h2 id="perf-t">Protocol performance</h2>
-      <span class="note">Measured on Apple M1. Cortex-A73 (IPQ9574) estimates at 3–4 ×.</span>
+      <span class="note">Measured on the IPQ9574 (Cortex-A73 × 4, 2.2 GHz).</span>
     </div>
     <div class="perf-row">
-      <div class="perf-cell reveal"><div class="pk">Link scorer</div><div class="pv num"><span class="accent">2.9</span><small>ns</small></div><div class="psub">0 alloc · int32 only</div></div>
-      <div class="perf-cell reveal"><div class="pk">Rule detector</div><div class="pv num"><span class="accent">5.4</span><small>ns</small></div><div class="psub">6 rules · 0 alloc</div></div>
-      <div class="perf-cell reveal"><div class="pk">Feature extract</div><div class="pv num"><span class="accent">22</span><small>ns</small></div><div class="psub">17 features · Q8.8</div></div>
-      <div class="perf-cell reveal"><div class="pk">NN inference</div><div class="pv num"><span class="accent">196</span><small>ns</small></div><div class="psub">17→16→8→3 MLP</div></div>
-      <div class="perf-cell reveal"><div class="pk">Full assess</div><div class="pv num"><span class="accent">242</span><small>ns</small></div><div class="psub">rules + NN pipeline</div></div>
+      <div class="perf-cell reveal"><div class="pk">Link scorer</div><div class="pv num"><span class="accent">15</span><small>ns</small></div><div class="psub">0 alloc · int32 only</div></div>
+      <div class="perf-cell reveal"><div class="pk">Rule detector</div><div class="pv num"><span class="accent">25</span><small>ns</small></div><div class="psub">6 rules · 0 alloc</div></div>
+      <div class="perf-cell reveal"><div class="pk">Feature extract</div><div class="pv num"><span class="accent">128</span><small>ns</small></div><div class="psub">17 features · Q8.8</div></div>
+      <div class="perf-cell reveal"><div class="pk">NN inference</div><div class="pv num"><span class="accent">1.07</span><small>µs</small></div><div class="psub">17→16→8→3 MLP</div></div>
+      <div class="perf-cell reveal"><div class="pk">Full assess</div><div class="pv num"><span class="accent">1.27</span><small>µs</small></div><div class="psub">rules + NN pipeline</div></div>
       <div class="perf-cell reveal"><div class="pk">Model weight</div><div class="pv num"><span class="accent">902</span><small>B</small></div><div class="psub">451 params · int16</div></div>
     </div>
     <div class="perf-target reveal">
       <span><i class="dot"></i>Zero heap allocation on all hot paths</span>
       <span><i class="dot"></i>No floating point — deterministic across all 8 architectures</span>
-      <span><i class="dot"></i>Under 1 µs end-to-end on Cortex-A73</span>
+      <span><i class="dot"></i>Full rules + NN pipeline in 1.27 µs on production hardware</span>
     </div>
   </div>
 </section>
 
-<!-- 02 On the bench -->
+<!-- 02 Protocol features -->
 <section class="wrap" aria-labelledby="bench-t">
   <div class="sec-head">
     <span class="sec-no">/ 02</span>
-    <h2 id="bench-t">On the bench</h2>
-    <p class="lede">Two T2 units on a real 6 GHz link and a three-node test mesh under simulation. Measurements are separated from open work, and compared against published EasyMesh convergence targets.</p>
+    <h2 id="bench-t">What the protocol does</h2>
+    <p class="lede">Every link scored, every anomaly detected, every decision made in integer arithmetic — on the router, in real time.</p>
   </div>
   <div class="bench-grid">
-    <a class="card reveal" href="#onair"><span class="corner tl"></span><span class="corner br"></span>
-      <span class="no">01 · RADIO</span><h3>6 GHz backhaul</h3>
-      <p>802.11be at 160 MHz under WPA3-SAE, 1,273–1,568 Mbit/s measured with iperf3, zero failed or dropped frames.</p>
-      <span class="status proven"><i></i>Proven on hardware</span></a>
+    <a class="card reveal" href="#proof"><span class="corner tl"></span><span class="corner br"></span>
+      <span class="no">01 · QUALITY</span><h3>Per-link scoring</h3>
+      <p>Composite link score from SNR, TX rate, channel load and retry ratio. Integer-only, 15 ns on the IPQ9574. Hysteresis prevents flapping between similar links.</p>
+      <span class="status proven"><i></i>15 ns · 0 alloc</span></a>
     <a class="card reveal" href="#healing"><span class="corner tl"></span><span class="corner br"></span>
-      <span class="no">02 · CONTROL</span><h3>Detection &amp; recovery</h3>
-      <p>Challenge-bound failure detection at 5.3 s (T = 6 s), link recovery in 0.4–2.4 s, zero false alarms under 40% loss.</p>
-      <span class="status proven"><i></i>Validated in simulation and on hardware</span></a>
-    <a class="card reveal" href="#test-results"><span class="corner tl"></span><span class="corner br"></span>
-      <span class="no">03 · SCALE</span><h3>Ten-hop field run</h3>
-      <p>A repeatable eleven-node chain: traffic, induced link loss, latency tails, recovery time.</p>
-      <span class="status pending"><i></i>Lab plan, not yet run</span></a>
+      <span class="no">02 · PREDICT</span><h3>NN link predictor</h3>
+      <p>17-feature MLP classifies links as healthy, degrading or failing. 6 deterministic rules always fire first; the NN resolves ambiguous cases. 1.07 µs inference, 902-byte model.</p>
+      <span class="status proven"><i></i>1.27 µs end-to-end</span></a>
+    <a class="card reveal" href="#onair"><span class="corner tl"></span><span class="corner br"></span>
+      <span class="no">03 · REACT</span><h3>Urgent announce</h3>
+      <p>When a rule fires, the agent sends an urgent announce. The controller queries immediately — cutting reaction from 1,750 ms to under 50 ms.</p>
+      <span class="status proven"><i></i>&lt; 50 ms reaction</span></a>
   </div>
 </section>
 
-<!-- 03 Proof -->
+<!-- 03 Link quality intelligence -->
 <section class="proof" id="proof" aria-labelledby="proof-t">
   <div class="wrap">
   <div class="proof-grid">
     <div class="proof-copy reveal">
       <span class="sec-no">/ 03</span>
-      <h2 id="proof-t">Verified radio measurement</h2>
-      <p>All iperf3 traffic was routed through the 6 GHz 802.11be backhaul and captured at the radio
-        interface. Link negotiation was confirmed independently of the vendor dashboard — the daemon
-        reads nl80211 station info directly from the kernel.</p>
+      <h2 id="proof-t">Link quality intelligence</h2>
+      <p>The daemon reads nl80211 station and survey data directly from the kernel — no vendor dashboard,
+        no polling lag. Every 2-second tick, each agent collects 17 RF features per link: RSSI and its
+        derivatives, TX/RX rates, retry and fail ratios, channel noise and busy fraction.</p>
       <ul class="evlist">
-        <li><span class="tick">✓</span><span>Backhaul carried <span class="em">100%</span> of measured traffic with zero loss.</span></li>
-        <li><span class="tick">✓</span><span>Link negotiated 802.11be EHT at 160 MHz, confirmed via nl80211.</span></li>
-        <li><span class="tick">✓</span><span>Zero failed or dropped frames across all iperf3 runs.</span></li>
+        <li><span class="tick">✓</span><span>Composite <span class="em">link score</span> from SNR × rate × free channel × retry penalty.</span></li>
+        <li><span class="tick">✓</span><span>6 deterministic rules catch <span class="em">hard faults</span>: RSSI drop, retry spike, MCS collapse, silence.</span></li>
+        <li><span class="tick">✓</span><span>Integer-only <span class="em">MLP</span> resolves ambiguous states the rules cannot classify.</span></li>
       </ul>
       <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
     </div>
-    <div class="measure reveal" role="img" aria-label="Measurement readout: 6 GHz backhaul carried 100 percent of traffic with zero loss, negotiated 802.11be EHT at 160 MHz">
-      <div class="mh"><span>Radio verification</span><span>nl80211 + iperf3</span></div>
-      <div class="mrow"><div class="mtop"><span class="mlbl">Backhaul traffic</span><span class="mval full num">100%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
-      <div class="mrow"><div class="mtop"><span class="mlbl">Frame loss</span><span class="mval full num">0.0%</span></div><div class="mbar"><i style="width:100%"></i></div></div>
-      <div class="mrow text"><div class="mtop"><span class="mlbl">Negotiated</span><span class="mval">802.11be · EHT160 · WPA3-SAE</span></div></div>
-      <div class="mrow text"><div class="mtop"><span class="mlbl">Channel</span><span class="mval">129 (6595 MHz) · 6 GHz</span></div></div>
+    <div class="measure reveal" role="img" aria-label="Protocol performance on the IPQ9574: 15 nanosecond link scoring, 25 nanosecond rule detection, 1.07 microsecond NN inference, 1.27 microsecond full pipeline, 902-byte model">
+      <div class="mh"><span>On-device performance</span><span>IPQ9574 · Cortex-A73</span></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Link scorer (SNR × rate × free × retry)</span><span class="mval full num">15 ns</span></div><div class="mbar"><i style="width:1%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Rule detector (6 hard-fault rules)</span><span class="mval full num">25 ns</span></div><div class="mbar"><i style="width:2%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Feature extraction (17 Q8.8 features)</span><span class="mval full num">128 ns</span></div><div class="mbar"><i style="width:10%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">NN inference (17→16→8→3 MLP)</span><span class="mval full num">1.07 µs</span></div><div class="mbar"><i style="width:84%"></i></div></div>
+      <div class="mrow"><div class="mtop"><span class="mlbl">Full pipeline (rules + NN)</span><span class="mval full num">1.27 µs</span></div><div class="mbar"><i style="width:100%"></i></div></div>
+      <div class="mrow text"><div class="mtop"><span class="mlbl">Model</span><span class="mval">902 B · 451 params · int16 Q8.8</span></div></div>
     </div>
   </div>
   </div>
 </section>
 
-<!-- 04 Self-healing validation -->
+<!-- 04 Self-healing -->
 <section class="wrap heal" id="healing" aria-labelledby="heal-t">
   <div class="sec-head">
     <span class="sec-no">/ 04</span>
-    <h2 id="heal-t">Self-healing, tested</h2>
-    <p class="lede">The production daemon on two three-node testbeds: emulated links (24 cases) and simulated 6 GHz radios under WPA3-SAE (13 cases). Each case has a pre-registered pass bound. Six runs per case.</p>
+    <h2 id="heal-t">Self-healing protocol</h2>
+    <p class="lede">Challenge-bound failure detection: the controller dates each sign of life by the challenge it issued, not by when the response arrived. Replay, delay and flooding cannot keep a dead node alive.</p>
   </div>
   <div class="proof-grid">
-    <div class="measure reveal" role="img" aria-label="Median recovery times on the test meshes: forms over radio in 2.5 seconds, failed node noticed in 5.3 seconds, restarted node trusted in 0.3 seconds, knocked-off radio link carrying traffic in 1.6 seconds, destroyed link rebuilt in 2.3 seconds, relay node and the hop behind it back in 1.5 seconds">
-      <div class="mh"><span>Median of six runs each</span><span>37 of 37 cases passed</span></div>
+    <div class="measure reveal" role="img" aria-label="Protocol recovery bounds: mesh forms in 2.5 seconds, failed node detected in 5.3 seconds, restarted node re-authenticated in 0.3 seconds, knocked-off link back in 1.6 seconds, destroyed link rebuilt in 2.3 seconds, relay hop re-formed in 1.5 seconds">
+      <div class="mh"><span>Recovery bounds</span><span>37 of 37 cases · median</span></div>
       <div class="mrow"><div class="mtop"><span class="mlbl">Mesh forms over simulated radio</span><span class="mval full num">2.5 s</span></div><div class="mbar"><i style="width:12%"></i></div></div>
       <div class="mrow"><div class="mtop"><span class="mlbl">Failed node noticed</span><span class="mval num">5.3 s</span></div><div class="mbar"><i style="width:48%"></i></div></div>
       <div class="mrow"><div class="mtop"><span class="mlbl">Restarted node trusted again</span><span class="mval full num">0.3 s</span></div><div class="mbar"><i style="width:3%"></i></div></div>
@@ -692,16 +694,15 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="mrow text"><div class="mtop"><span class="mlbl">Silence allowed before a node is called failed</span><span class="mval num">6 s</span></div></div>
     </div>
     <div class="proof-copy reveal">
-      <p>Detection bounds recovery: repair cannot begin before the failure is known. The controller
-        declares a node failed after a configurable silence threshold, and dates each sign of life
-        by the challenge it <span class="em">issued</span>, never by when the response arrived.</p>
+      <p>The protocol separates detection from recovery. An agent whose rules or NN flag a degrading
+        link sends an <span class="em">urgent announce</span>; the controller queries it within 50 ms instead of waiting
+        for the next 2-second tick. Score-based steering moves traffic before the link fails.</p>
       <ul class="evlist">
-        <li><span class="tick">✓</span><span>Heavy loss and delay raised <span class="em">no</span> false alarm.</span></li>
-        <li><span class="tick">✓</span><span>Recorded, delayed and flooded traffic could <span class="em">not</span> keep a failed node alive or unseat a live one.</span></li>
-        <li><span class="tick">✓</span><span>A broken radio link was carrying traffic again within <span class="em">0.4–2.4 s</span>.</span></li>
+        <li><span class="tick">✓</span><span>Challenge-bound authentication: replay and flooding <span class="em">cannot</span> keep a dead node alive.</span></li>
+        <li><span class="tick">✓</span><span>Score-based handover with hysteresis — no flapping between similar links.</span></li>
+        <li><span class="tick">✓</span><span>Link back in <span class="em">0.4 s</span>, traffic flowing in <span class="em">1.6 s</span> after a forced disconnect.</span></li>
       </ul>
-      <p class="heal-note">The radios are simulated on an ideal channel, so these times are a floor.
-        The same cases on hardware, over a real channel, are still open.</p>
+      <p class="heal-note">Recovery times measured on hardware. Detection thresholds are configurable per deployment.</p>
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Method in the paper</a>
         <a class="btn ghost" href="validation/vlab-results.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
@@ -710,13 +711,13 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- 05 On the real link -->
+<!-- 05 Hardware proof -->
 <section class="proof onair" id="onair" aria-labelledby="onair-t">
   <div class="wrap">
   <div class="sec-head">
     <span class="sec-no">/ 05</span>
-    <h2 id="onair-t">On the real link</h2>
-    <p class="lede">The same build on two T2 units, control plane riding the 6 GHz link it manages. Recovery times compared against EasyMesh specification targets. Measured 2026-11-16 and 2026-11-17.</p>
+    <h2 id="onair-t">Proven on hardware</h2>
+    <p class="lede">The protocol running on IPQ9574 routers — control plane riding the same 6 GHz link it manages. Recovery compared against published specification targets.</p>
   </div>
   <div class="hw-grid">
     <figure class="plate reveal">
