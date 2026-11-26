@@ -20,6 +20,36 @@ jobs:
           go-version-file: go.mod
       - run: go test ./...
       - run: go vet ./...
+      - run: python3 tools/mesh3-l2-validate.py --json build/mesh3-l2-results.json
+      - run: tools/uplink-lab.sh build/uplink-lab-result.txt
+      - run: tools/routefailover-lab.sh build/routefailover-lab-result.txt
+      - run: tools/installer-lab.sh build/installer-lab-result.txt
+      - run: tools/candidate-installer-rollback-lab.sh build/installer-lab/release/wmeshd-linux-arm64.tar.gz
+      - run: tools/source-installer-lab.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mesh3-l2-${{ runner.os }}-${{ runner.arch }}
+          path: build/mesh3-l2-results.json
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uplink-lab-${{ runner.os }}-${{ runner.arch }}
+          path: build/uplink-lab-result.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: routefailover-lab-${{ runner.os }}-${{ runner.arch }}
+          path: build/routefailover-lab-result.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installer-lab-${{ runner.os }}-${{ runner.arch }}
+          path: build/installer-lab-result.txt
+          if-no-files-found: ignore
 
   build:
     needs: test

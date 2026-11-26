@@ -232,7 +232,7 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 		if single == nil && !sharedRadio && m.mlo.anyLinkExists() {
 			if a, err := backhaul.AttachMLO(m.mlo.cfg); err == nil {
 				if st, stateErr := a.State(); stateErr == nil && st.Primary != "" {
-					m.mloJoined(a, "observed")
+					m.mloJoinedVerified(a, "observed", st)
 					return true, true
 				}
 				a.Detach()
@@ -287,7 +287,9 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 			fmt.Fprintln(os.Stderr, "agent backhaul:", err)
 			return m.mloFailed(nil)
 		}
-		m.mloJoined(formed, "up")
+		if !m.mloJoined(formed, "up") {
+			return m.mloFailed(formed)
+		}
 		return true, true
 	}
 	st, err := ml.State()
@@ -337,7 +339,9 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
 		return m.mloFailed(ml)
 	}
-	m.mloJoined(ml, "up again")
+	if !m.mloJoined(ml, "up again") {
+		return m.mloFailed(ml)
+	}
 	return true, true
 }
 
@@ -500,19 +504,34 @@ func (m *backhaulManager) adoptMLO() (handled, up bool) {
 		return m.mloFailed(nil)
 	}
 	if st, serr := a.State(); serr == nil && st.Primary != "" {
-		m.mloJoined(a, "observed")
+		m.mloJoinedVerified(a, "observed", st)
 		return true, true
 	}
 	if rerr := a.Rejoin(mloJoinWait); rerr != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
 		return m.mloFailed(a)
 	}
-	m.mloJoined(a, "up")
+	if !m.mloJoined(a, "up") {
+		return m.mloFailed(a)
+	}
 	return true, true
 }
 
-func (m *backhaulManager) mloJoined(ml *backhaul.MLO, what string) {
-	st, _ := ml.State()
+// mloJoined checks the association again after a successful join wait. A
+// STATUS failure or vanished primary must not publish an unusable MLD route.
+func (m *backhaulManager) mloJoined(ml *backhaul.MLO, what string) bool {
+	st, err := ml.State()
+	if err != nil || st.Primary == "" {
+		fmt.Fprintf(os.Stderr, "agent backhaul: multi-link %s lost its association before publication: %v\n", what, err)
+		return false
+	}
+	m.mloJoinedVerified(ml, what, st)
+	return true
+}
+
+// mloJoinedVerified publishes the snapshot already verified by a startup
+// adoption read, avoiding a second STATUS read that could fail transiently.
+func (m *backhaulManager) mloJoinedVerified(ml *backhaul.MLO, what string, st backhaul.MLOState) {
 	m.mu.Lock()
 	m.mlo.link, m.mlo.state, m.mlo.fails, m.mlo.established = ml, st, 0, true
 	m.mlo.standbyFirstTried = false
@@ -549,10 +568,16 @@ func (m *backhaulManager) mloFailed(ml *backhaul.MLO) (handled, up bool) {
 	m.mu.Lock()
 	m.mlo.fails++
 	if m.mlo.fails < mloMaxFails && !m.mlo.established {
-		if ml != nil && m.mlo.link == nil {
-			m.mlo.link = ml
+		// An unverified join must not appear as the selected MLD route. Keep
+		// its vdevs for the next attach/rejoin attempt, but no live handle.
+		if m.mlo.link != nil {
+			m.mlo.link, m.mlo.state = nil, backhaul.MLOState{}
+			m.gen++
 		}
 		m.mu.Unlock()
+		if ml != nil {
+			ml.Detach()
+		}
 		return true, false
 	}
 	if ml == nil {

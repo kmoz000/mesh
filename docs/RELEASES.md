@@ -14,12 +14,16 @@ driver libraries keep their original licenses and are never relabeled.
 curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
 ```
 
-The installer downloads the ARM64 binary from the release channel at
-`wmesh.wantastic.app`, verifies that it is an ELF executable, checks it
-against the published SHA-256 checksums, and installs it atomically as
-`/usr/bin/wmeshd`. It writes a default configuration to
-`/etc/wmesh/wmesh.conf` only if none exists, installs a procd service on
-OpenWrt (or a systemd unit elsewhere) and never edits `/etc/config/wireless`.
+The installer downloads the ARM64 release archive and `SHA256SUMS` from the
+repository's published GitHub release, requires a matching archive checksum,
+checks the ELF and packaged binary hash, and installs it atomically. On
+OpenWrt it installs `/usr/sbin/wmeshd` and the packaged procd script, writing
+the disabled default `/etc/config/wmesh` only when none exists. Other Linux
+hosts use `/usr/bin/wmeshd` and `/etc/wmesh/wmesh.conf`. It never edits
+`/etc/config/wireless` or installs firmware-specific kernel modules.
+On OpenWrt, all service payloads are staged and backed up before replacement;
+the daemon binary is committed last, and a failed commit restores the prior
+binary and service files. An existing UCI configuration is preserved.
 A running daemon keeps executing its old binary until the operator restarts
 the service. `sh get.sh --uninstall` removes everything the installer put in
 place.
@@ -27,13 +31,26 @@ place.
 ## Release pipeline
 
 A `v*` tag on a tested revision runs the release workflow: it tests and vets
-the Go code, builds the ARM64 binary with `CGO_ENABLED=0`, attaches SHA-256
-checksums and a signed build-provenance attestation, and publishes a draft
+the Go code, runs the current Ethernet control-plane, bridge-failover, and
+routed-backhaul-failover container labs, builds the
+ARM64 binary with `CGO_ENABLED=0`, attaches SHA-256 checksums and a signed
+build-provenance attestation, and publishes a draft
 release. Manual workflow runs produce downloadable build artifacts without
-publishing. Checksums let the installer detect corruption; the attestation is
+publishing. A draft release must be published before the one-line installer
+can fetch it. Checksums let the installer detect corruption; the attestation is
 verified off-device. No signing key is stored in the repository.
+The on-device installer trusts the published HTTPS release and its checksum
+file; it does not verify the provenance attestation on the router.
+
+The [production readiness record](validation/production-readiness-2026-11-26.md)
+lists hardware gates that CI cannot establish. A passing draft release is not
+proof of AP-side MLO recovery or wired-uplink failover.
 
 `tools/release-build.sh arm64` produces the same archive locally.
+Each archive's `BUILD.txt` records its commit, whether the source tree was
+dirty, the Go-input digest, a separate digest of all release and web-installer
+inputs, and the packaged binary digest. The
+commit alone does not identify a local build made from uncommitted edits.
 
 ## Build targets
 

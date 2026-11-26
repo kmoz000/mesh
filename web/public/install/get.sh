@@ -165,21 +165,6 @@ install_binary() {
     mv -f "${BIN_DST}.new" "$BIN_DST"   # atomic to avoid ETXTBSY
 }
 install_config() {
-    if $IS_OPENWRT; then
-        mkdir -p /etc/wmeshd; chmod 0700 /etc/wmeshd
-        if [ -f "$CONF_FILE" ]; then
-            info "config $CONF_FILE exists, not overwriting"
-            if command -v uci >/dev/null 2>&1; then
-                old_key=$(uci -q get wmesh.global.key_file 2>/dev/null || true)
-                [ "$old_key" != /etc/wmeshd/net.key ] || warn "old relay key_file points to the shared wireless key; set it to /etc/wmeshd/control.key"
-            fi
-            return
-        fi
-        cp "$TMP/files/etc/config/wmesh" "$CONF_FILE"
-        chmod 0644 "$CONF_FILE"
-        info "installed disabled default $CONF_FILE"
-        return
-    fi
     mkdir -p "$CONF_DIR"; chmod 0750 "$CONF_DIR"
     if [ -f "$CONF_FILE" ]; then info "config $CONF_FILE exists, not overwriting"; return; fi
     info "writing default config to $CONF_FILE"
@@ -221,21 +206,74 @@ CONF
     chmod 0640 "$CONF_FILE"
 }
 
-install_service_openwrt() {
-    info "installing OpenWrt procd service..."
-    mkdir -p /usr/libexec
-    cp "$TMP/files/usr/libexec/wmeshd-root-ap" /usr/libexec/wmeshd-root-ap.new
-    chmod 0755 /usr/libexec/wmeshd-root-ap.new
-    mv -f /usr/libexec/wmeshd-root-ap.new /usr/libexec/wmeshd-root-ap
-    cp "$TMP/files/etc/init.d/wmeshd-root-ap" /etc/init.d/wmeshd-root-ap.new
-    chmod 0755 /etc/init.d/wmeshd-root-ap.new
-    mv -f /etc/init.d/wmeshd-root-ap.new /etc/init.d/wmeshd-root-ap
-    /etc/init.d/wmeshd-root-ap enable 2>/dev/null || true
-    cp "$TMP/files/etc/init.d/wmeshd" /etc/init.d/wmeshd.new
-    chmod 0755 /etc/init.d/wmeshd.new
-    mv -f /etc/init.d/wmeshd.new /etc/init.d/wmeshd
-    /etc/init.d/wmeshd enable 2>/dev/null || true
-}
+install_openwrt_transaction() (
+    # Stage on each destination filesystem. A failed stage never replaces a
+    # running daemon; a failed commit restores all previously replaced files.
+    set -eu
+    mkdir -p /etc/wmeshd /etc/init.d /etc/config /usr/libexec
+    chmod 0700 /etc/wmeshd
+    suffix=".wmeshd-install.$$"
+    changed=""
+    targets="$BIN_DST $CONF_FILE"
+    if ! $FLAG_NO_SERVICE; then
+        targets="$targets /etc/init.d/wmeshd /etc/init.d/wmeshd-root-ap /usr/libexec/wmeshd-root-ap"
+    fi
+    rollback() {
+        restore_ok=1
+        if [ "${committed:-0}" != 1 ]; then
+            for dest in $changed; do
+                if [ -e "$dest$suffix.bak" ]; then
+                    mv -f "$dest$suffix.bak" "$dest" || { warn "could not restore $dest; backup retained at $dest$suffix.bak"; restore_ok=0; }
+                else
+                    rm -f "$dest" || { warn "could not remove new $dest"; restore_ok=0; }
+                fi
+            done
+        fi
+        for dest in $targets; do
+            rm -f "$dest$suffix.new"
+            [ "$restore_ok" != 1 ] || rm -f "$dest$suffix.bak"
+        done
+    }
+    trap rollback EXIT
+    trap 'exit 1' HUP INT TERM
+    cp "$TMP/bin/wmeshd" "$BIN_DST$suffix.new"; chmod 0755 "$BIN_DST$suffix.new"
+    if [ -f "$CONF_FILE" ]; then
+        info "config $CONF_FILE exists, not overwriting"
+        if command -v uci >/dev/null 2>&1; then
+            old_key=$(uci -q get wmesh.global.key_file 2>/dev/null || true)
+            [ "$old_key" != /etc/wmeshd/net.key ] || warn "old relay key_file points to the shared wireless key; set it to /etc/wmeshd/control.key"
+        fi
+    else
+        cp "$TMP/files/etc/config/wmesh" "$CONF_FILE$suffix.new"
+        chmod 0644 "$CONF_FILE$suffix.new"
+    fi
+    if ! $FLAG_NO_SERVICE; then
+        cp "$TMP/files/etc/init.d/wmeshd" "/etc/init.d/wmeshd$suffix.new"
+        cp "$TMP/files/etc/init.d/wmeshd-root-ap" "/etc/init.d/wmeshd-root-ap$suffix.new"
+        cp "$TMP/files/usr/libexec/wmeshd-root-ap" "/usr/libexec/wmeshd-root-ap$suffix.new"
+        chmod 0755 "/etc/init.d/wmeshd$suffix.new" "/etc/init.d/wmeshd-root-ap$suffix.new" "/usr/libexec/wmeshd-root-ap$suffix.new"
+    fi
+    for dest in $targets; do
+        [ ! -e "$dest" ] || cp -p "$dest" "$dest$suffix.bak"
+    done
+    for dest in /etc/init.d/wmeshd /etc/init.d/wmeshd-root-ap /usr/libexec/wmeshd-root-ap; do
+        [ -e "$dest$suffix.new" ] || continue
+        changed="$dest $changed"
+        mv -f "$dest$suffix.new" "$dest"
+    done
+    if [ -e "$CONF_FILE$suffix.new" ]; then
+        changed="$CONF_FILE $changed"
+        mv -f "$CONF_FILE$suffix.new" "$CONF_FILE"
+        info "installed disabled default $CONF_FILE"
+    fi
+    changed="$BIN_DST $changed"
+    mv -f "$BIN_DST$suffix.new" "$BIN_DST"
+    committed=1
+    if ! $FLAG_NO_SERVICE; then
+        /etc/init.d/wmeshd enable 2>/dev/null || true
+        /etc/init.d/wmeshd-root-ap enable 2>/dev/null || true
+    fi
+)
 install_service_systemd() {
     info "installing systemd unit..."
     cat > /etc/systemd/system/wmeshd.service <<'UNIT'
@@ -256,8 +294,7 @@ UNIT
 }
 install_service() {
     if $FLAG_NO_SERVICE; then info "skipping service setup (--no-service)"; return; fi
-    if $IS_OPENWRT; then install_service_openwrt
-    elif $HAS_SYSTEMD; then install_service_systemd
+    if $HAS_SYSTEMD; then install_service_systemd
     else warn "no supported init system found; install a service manually"; fi
 }
 
@@ -300,4 +337,10 @@ banner; need_root; check_deps
 info "platform: $OS/$ARCH"
 $IS_OPENWRT && info "OpenWrt detected"
 $IS_QSDK && info "QSDK (QCA Wi-Fi) detected"
-download_archive; install_binary; install_config; install_service; done_msg
+download_archive
+if $IS_OPENWRT; then
+    install_openwrt_transaction
+else
+    install_binary; install_config; install_service
+fi
+done_msg

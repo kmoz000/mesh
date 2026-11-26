@@ -350,6 +350,25 @@ func TestMLOEstablishedFailureFallsBackAfterOneRejoin(t *testing.T) {
 	}
 }
 
+func TestInitialMLOJoinFailureNeverPublishesUnassociatedRoute(t *testing.T) {
+	fallback := &backhaul.Link{}
+	m := &backhaulManager{cfg: backhaul.Config{IfName: "wmbhsta0", SSID: "single"}, link: fallback}
+	m.mlo.cfg = backhaul.MLOConfig{MLDIfName: "wmbhmld0"}
+	failed := &backhaul.MLO{} // no control socket, hence no verified primary
+	if handled, up := m.mloFailed(failed); !handled || up {
+		t.Fatalf("first failed join: handled=%t up=%t", handled, up)
+	}
+	if m.mlo.link != nil || m.mlo.fails != 1 || m.activeIface() != "wmbhsta0" {
+		t.Fatalf("unverified MLO displaced fallback: link=%p fails=%d selected=%q", m.mlo.link, m.mlo.fails, m.activeIface())
+	}
+	if m.mloJoined(&backhaul.MLO{}, "up") {
+		t.Fatal("unreadable MLO STATUS was published as joined")
+	}
+	if m.mlo.link != nil || m.activeIface() != "wmbhsta0" {
+		t.Fatal("failed join observation changed selected fallback")
+	}
+}
+
 func TestDisjointMLOFailureDoesNotRouteToStaleStandby(t *testing.T) {
 	m := &backhaulManager{cfg: backhaul.Config{Phy: 2, IfName: "wmbhsta0", SSID: "wmesh-bh"}}
 	m.link = &backhaul.Link{} // detached standby cannot prove association
