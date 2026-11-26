@@ -38,8 +38,6 @@ type mloManager struct {
 
 const (
 	mloMLDName = "wmbhmld0"
-	// ownIfPrefix marks interface names that only this daemon creates.
-	ownIfPrefix = "wmbh"
 	// mloJoinWait bounds one join. A join on pinned channels takes about 1.6 s.
 	mloJoinWait = 8 * time.Second
 	// mloMaxFails failed joins in a row send the station to its single link.
@@ -216,6 +214,15 @@ func (m *backhaulManager) adoptExistingSingle(now time.Time) bool {
 	return true
 }
 
+// A conventional wmbh* name does not prove this process created the current
+// station. In particular, startup adopts the platform's live wmbhsta0 with
+// owned=false. Never tear that station down to promote MLO.
+func (m *backhaulManager) ownsSingleForMLO(single *backhaul.Link) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return single != nil && m.link == single && m.owned
+}
+
 // workMLO is the multi-link half of work. handled is false when the single
 // link should be (or stay) in charge; up follows work's meaning: keep checking
 // at the base cadence instead of backing off.
@@ -253,14 +260,14 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 		if now.Before(hold) {
 			return false, false
 		}
-		// A station under the daemon's own name prefix was made by an earlier
-		// run of it and may be replaced; any other belongs to the platform.
-		ours := owned || strings.HasPrefix(m.cfg.IfName, ownIfPrefix)
+		// A conventional name alone cannot establish ownership of an existing
+		// station vdev, including one with no live link handle.
 		if single == nil && sharedRadio && m.mlo.anyLinkExists() {
 			return m.adoptMLO()
 		}
 		if single != nil && sharedRadio {
-			if !ours || !m.mloVisible(single, now) {
+			if !m.ownsSingleForMLO(single) || !m.mloVisible(single, now) ||
+				!m.ownsSingleForMLO(single) {
 				return false, false
 			}
 			_ = single.Teardown() // a radio carries one station vdev at a time
@@ -271,7 +278,7 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 			fmt.Printf("agent backhaul: multi-link network %q is on the air; leaving %s for it\n", m.mlo.cfg.SSID, m.cfg.IfName)
 		} else if single == nil {
 			if _, err := os.Stat("/sys/class/net/" + m.cfg.IfName); err == nil {
-				if !ours {
+				if !owned {
 					return false, false // a station this daemon does not own holds the radio
 				}
 				if stale, aerr := backhaul.Attach(m.cfg); aerr == nil {

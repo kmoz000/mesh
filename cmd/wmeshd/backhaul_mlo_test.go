@@ -73,6 +73,27 @@ func TestMLOStartupAdoptsForwardingSingleBeforeJoin(t *testing.T) {
 	}
 }
 
+func TestMLOPromotionRequiresOwnershipOfCurrentSingle(t *testing.T) {
+	adopted := &backhaul.Link{}
+	m := &backhaulManager{
+		cfg:  backhaul.Config{IfName: "wmbhsta0"},
+		link: adopted,
+	}
+	if m.ownsSingleForMLO(adopted) {
+		t.Fatal("platform-created wmbhsta0 became teardown-eligible from its name")
+	}
+	if handled, up := m.workMLO(); handled || up || m.link != adopted || m.gen != 0 {
+		t.Fatalf("adopted fallback changed during MLO promotion check: handled=%t up=%t link=%p gen=%d", handled, up, m.link, m.gen)
+	}
+	m.owned = true
+	if !m.ownsSingleForMLO(adopted) {
+		t.Fatal("daemon-created current station cannot be promoted")
+	}
+	if m.ownsSingleForMLO(&backhaul.Link{}) {
+		t.Fatal("stale station handle became teardown-eligible")
+	}
+}
+
 func TestMLORecoveryPreservesAssociatedPartialLink(t *testing.T) {
 	partial := backhaul.MLOState{Primary: "wmbhml0", Active: []string{"wmbhml0"}}
 	for _, elapsed := range []time.Duration{0, 4 * time.Second, time.Minute} {
