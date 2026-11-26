@@ -238,6 +238,28 @@ func TestDedicatedStandbyWorkerRestoresRouteOnlyAfterFreshMatch(t *testing.T) {
 	}
 }
 
+func TestFormedStandbyVerificationControlsPublicationAndTeardown(t *testing.T) {
+	now := time.Now()
+	adopted, formed := &backhaul.Link{}, &backhaul.Link{}
+	m := &backhaulManager{cfg: backhaul.Config{IfName: "wmbhsta0"}, link: adopted, downAt: now.Add(-time.Second)}
+	replaced, teardown := m.finishFormedStandby(formed, true, now)
+	if teardown || replaced != adopted || m.link != formed || !m.owned ||
+		m.activeIface() != "wmbhsta0" || m.standbyConfirmedLink != formed {
+		t.Fatalf("verified Form tore down adopted vdev or failed ownership transfer: replaced=%p teardown=%t link=%p owned=%t route=%q",
+			replaced, teardown, m.link, m.owned, m.activeIface())
+	}
+	// A failed fresh STATUS after Form must first withdraw any adopted handle
+	// for this same vdev, then tell the caller to remove its owned vdev.
+	m = &backhaulManager{cfg: backhaul.Config{IfName: "wmbhsta0"}, link: adopted}
+	m.standbyConfirmedLink, m.standbyConfirmedAt = adopted, now.Add(-time.Second)
+	replaced, teardown = m.finishFormedStandby(formed, false, now)
+	if !teardown || replaced != adopted || m.link != nil || m.activeIface() != "" ||
+		m.downAt.IsZero() || m.standbyConfirmedLink != nil || !m.standbyConfirmedAt.IsZero() {
+		t.Fatalf("unverified Form published a route: replaced=%p teardown=%t link=%p down=%s route=%q",
+			replaced, teardown, m.link, m.downAt, m.activeIface())
+	}
+}
+
 func TestStandbyStatusRequiresRecentConfirmationOfCurrentLink(t *testing.T) {
 	now := time.Unix(5000, 0)
 	link := &backhaul.Link{}

@@ -1,0 +1,10 @@
+PASS disposable VM fixture prepared
+snapshot_role=relay
+guard_armed_pid=11226 rollback_seconds=30 save_dir=/root/wmeshd-candidate12-vmtest
+/usr/sbin/wmeshd: OK
+/etc/config/wmesh: OK
+/etc/init.d/wmeshd: OK
+/etc/init.d/wmeshd-root-ap: OK
+/usr/libexec/wmeshd-root-ap: OK
+PASS SSH-shell death triggered rollback; first restart failed, retry restored service and cleaned guard
+PASS disposable VM fixture removed

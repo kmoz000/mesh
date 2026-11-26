@@ -472,28 +472,52 @@ func (m *backhaulManager) maintainStandby() {
 		return
 	}
 	matched, matchErr := formed.Matches()
+	replaced, teardown := m.finishFormedStandby(formed, matchErr == nil && matched, time.Now())
+	if replaced != nil && replaced != formed {
+		replaced.Detach() // another worker adopted this same vdev during Form
+	}
+	if teardown {
+		_ = formed.Teardown()
+		if matchErr != nil {
+			fmt.Fprintln(os.Stderr, "agent backhaul standby verification:", matchErr)
+		}
+		return
+	}
+	good = true
+	_ = formed.KeepAwake()
+	fmt.Printf("agent backhaul standby up: %s <-> %s\n", m.cfg.IfName, formed.PeerBSSID())
+}
+
+// finishFormedStandby publishes a newly formed vdev only after its current
+// supplicant status matches the configured AP. A concurrent startup worker can
+// have adopted this same vdev during Form; replace that borrowed handle with
+// the owning handle, then detach the borrowed one without removing the vdev.
+// On failed verification, route selection is cleared before caller teardown.
+func (m *backhaulManager) finishFormedStandby(formed *backhaul.Link, matched bool, now time.Time) (replaced *backhaul.Link, teardown bool) {
 	m.mu.Lock()
-	if m.link == nil {
+	defer m.mu.Unlock()
+	replaced = m.link
+	if matched {
 		m.link, m.owned = formed, true
 		m.standbyDownAt = time.Time{}
-		if matchErr == nil && matched {
-			m.standbyConfirmedLink, m.standbyConfirmedAt = formed, time.Now()
-		} else {
-			m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
-		}
+		m.standbyConfirmedLink, m.standbyConfirmedAt = formed, now
 		if m.mlo.link == nil {
 			m.downAt = time.Time{}
 			m.gen++
 		}
-		good = true
+		return replaced, false
 	}
-	m.mu.Unlock()
-	if !good {
-		_ = formed.Teardown()
-		return
+	if replaced != nil {
+		m.link, m.owned = nil, false
+		m.gen++
 	}
-	_ = formed.KeepAwake()
-	fmt.Printf("agent backhaul standby up: %s <-> %s\n", m.cfg.IfName, formed.PeerBSSID())
+	m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
+	m.standbyDownAt = now
+	if m.mlo.link == nil && m.downAt.IsZero() {
+		m.downAt = now
+		m.gen++
+	}
+	return replaced, true
 }
 
 // adoptMLO takes over links left by an earlier run of the daemon.
