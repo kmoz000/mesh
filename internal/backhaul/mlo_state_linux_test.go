@@ -4,12 +4,27 @@ package backhaul
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"wantasticmesh/internal/hostapd"
 )
+
+func shortSupplicantSocketPath(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("/tmp", "wms-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Errorf("remove socket directory: %v", err)
+		}
+	})
+	return filepath.Join(dir, "supplicant")
+}
 
 func TestMLOStatePreservesSurvivingLinkWhenPartnerStatusFails(t *testing.T) {
 	completed := "bssid=02:03:7f:12:56:57\nfreq=5955\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"
@@ -24,7 +39,7 @@ func TestMLOStatePreservesSurvivingLinkWhenPartnerStatusFails(t *testing.T) {
 		{"rejoining with missing partner", "wpa_state=SCANNING\n", "FAIL\n", "", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "supplicant")
+			path := shortSupplicantSocketPath(t)
 			server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
 			if err != nil {
 				t.Fatal(err)
@@ -72,7 +87,7 @@ func TestMLOStatePreservesSurvivingLinkWhenPartnerStatusFails(t *testing.T) {
 }
 
 func TestAttachMLOInspectsSurvivorWhenPartnerVdevIsAbsent(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "supplicant")
+	path := shortSupplicantSocketPath(t)
 	server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
 	if err != nil {
 		t.Fatal(err)

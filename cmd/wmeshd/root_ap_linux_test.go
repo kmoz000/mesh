@@ -99,6 +99,42 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 	if err := os.WriteFile(out, []byte("old"), 0644); err != nil {
 		t.Fatal(err)
 	}
+	if os.Geteuid() != 0 {
+		// CI's unprivileged runner cannot create a root-owned SAE file. The
+		// production reader must reject its otherwise private 0600 file, and
+		// the failed CLI must leave an existing output untouched.
+		err := rootAPRender([]string{"-sae-file", key, "-output", out})
+		if err == nil || strings.Contains(err.Error(), secret) {
+			t.Fatalf("nonroot SAE file was accepted or secret leaked: %v", err)
+		}
+		if data, err := os.ReadFile(out); err != nil || string(data) != "old" {
+			t.Fatalf("rejected SAE file changed output: %v", err)
+		}
+		// Test the private atomic writer independently of the root-only
+		// reader; renderRootAPConfig and its WDS/5 GHz variants have their own
+		// profile tests above.
+		config, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false}, secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := writePrivateAtomic(out, []byte(config)); err != nil {
+			t.Fatal(err)
+		}
+		st, err := os.Stat(out)
+		if err != nil || st.Mode().Perm() != 0600 {
+			t.Fatalf("private output mode: %v", err)
+		}
+		if data, err := os.ReadFile(out); err != nil || !strings.Contains(string(data), "sae_password="+secret+"\n") {
+			t.Fatalf("private output content: %v", err)
+		}
+		if err := os.Chmod(key, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := readRootAPSAEFile(key); err == nil || strings.Contains(err.Error(), secret) {
+			t.Fatalf("unsafe secret file error: %v", err)
+		}
+		return
+	}
 	if err := rootAPRender([]string{"-sae-file", key, "-output", out}); err != nil {
 		t.Fatal(err)
 	}
