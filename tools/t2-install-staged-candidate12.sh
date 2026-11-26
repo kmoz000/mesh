@@ -1,6 +1,8 @@
 #!/bin/sh
 # Router-local wrapper for t2-install-staged-candidate.sh. The detached guard
 # restores binary, UCI config, and service payloads if SSH/the caller dies.
+# A successful local restart leaves both guards armed until an operator checks
+# external traffic and independent management and explicitly commits.
 set -eu
 role=${ROLE:?set ROLE to root or relay}
 expected=${EXPECTED_SHA256:?set EXPECTED_SHA256}
@@ -62,5 +64,6 @@ if ! ROLE="$role" EXPECTED_SHA256="$expected" CANDIDATE="$candidate" BACKUP="$sa
     sh "$guard" rollback "$role" "$save_dir"
     exit 1
 fi
-sh "$guard" commit "$role" "$save_dir"
-echo 'PASS staged candidate validated; timed rollback disarmed'
+printf 'PASS staged candidate passed local checks; timer and boot rollback remain armed\n'
+printf 'save_dir=%s\n' "$save_dir"
+printf 'commit_command=sh %s commit %s %s\n' "$guard" "$role" "$save_dir"

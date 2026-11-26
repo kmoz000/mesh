@@ -57,10 +57,21 @@ PIDOF
         [ "$action" != launch_boot ] || delay=180
         [ "$action" != launch_commit ] || VM_INSTALLER_KILL=0
         export VM_INSTALLER_KILL
-        ROLE=relay EXPECTED_SHA256="$expected" CANDIDATE="$lab/candidate" \
-            TRIAL_ID=vmtest GUARD_SCRIPT="$lab/guard.sh" \
-            BOOT_SERVICE_SOURCE="$lab/boot.sh" INSTALLER_SCRIPT="$lab/mock-installer" ROLLBACK_SECONDS="$delay" \
-            exec sh "$lab/wrapper.sh"
+        if [ "$action" = launch_commit ]; then
+            ROLE=relay EXPECTED_SHA256="$expected" CANDIDATE="$lab/candidate" \
+                TRIAL_ID=vmtest GUARD_SCRIPT="$lab/guard.sh" \
+                BOOT_SERVICE_SOURCE="$lab/boot.sh" INSTALLER_SCRIPT="$lab/mock-installer" ROLLBACK_SECONDS="$delay" \
+                sh "$lab/wrapper.sh"
+            [ -f "$save_dir/guard.ready" ] && [ -f /etc/wmeshd-candidate12-rollback.active ] &&
+                [ ! -f "$save_dir/committed" ] || { echo 'wrapper disarmed before manual commit' >&2; exit 1; }
+            echo 'PASS wrapper left timer and boot rollback armed after local validation'
+            sh "$lab/guard.sh" commit relay "$save_dir"
+        else
+            ROLE=relay EXPECTED_SHA256="$expected" CANDIDATE="$lab/candidate" \
+                TRIAL_ID=vmtest GUARD_SCRIPT="$lab/guard.sh" \
+                BOOT_SERVICE_SOURCE="$lab/boot.sh" INSTALLER_SCRIPT="$lab/mock-installer" ROLLBACK_SECONDS="$delay" \
+                exec sh "$lab/wrapper.sh"
+        fi
         ;;
     verify)
         [ -f "$save_dir/rolled-back" ] || { echo 'guard did not roll back' >&2; exit 1; }
