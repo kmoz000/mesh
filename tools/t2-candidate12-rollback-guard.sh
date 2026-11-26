@@ -82,6 +82,12 @@ case "$action" in
         printf '%s\n' "$role" > "$save_dir/role"
         each_file save_one
         if pidof wmeshd >/dev/null 2>&1; then : > "$save_dir/daemon.running"; fi
+        # An AP activation trial may restart this separately managed service.
+        # The activation script creates ap.restart-requested before touching it.
+        if [ "$role" = root ] && [ -f /tmp/run/wmeshd-root-ap/owner ] &&
+           ps | grep -q '[ /]usr/libexec/wmeshd-root-ap'; then
+            : > "$save_dir/ap.running"
+        fi
         : > "$save_dir/snapshot.ready"
         check_snapshot
         echo "snapshot_role=$role"
@@ -117,6 +123,25 @@ case "$action" in
         trap 'rmdir "$save_dir/finalize.lock" 2>/dev/null || :' EXIT
         [ ! -f "$save_dir/committed" ] || exit 0
         each_file restore_one
+        if [ "${WMESH_BOOT_ROLLBACK:-0}" != 1 ] && [ -f "$save_dir/ap.restart-requested" ]; then
+            if [ -f "$save_dir/ap.running" ]; then
+                /etc/init.d/wmeshd-root-ap restart || {
+                    echo 'restored AP files but AP restart failed' >&2; exit 1;
+                }
+                ap_wait=0
+                until [ -f /tmp/run/wmeshd-root-ap/owner ] &&
+                      ps | grep -q '[h]ostapd /tmp/run/wmeshd-root-ap/hostapd.conf' &&
+                      brctl show br-lan | grep -q wmbh0; do
+                    ap_wait=$((ap_wait + 1))
+                    [ "$ap_wait" -lt 30 ] || {
+                        echo 'restored AP files but primary AP did not recover' >&2; exit 1;
+                    }
+                    sleep 1
+                done
+            else
+                [ ! -x /etc/init.d/wmeshd-root-ap ] || /etc/init.d/wmeshd-root-ap stop || :
+            fi
+        fi
         if [ "${WMESH_BOOT_ROLLBACK:-0}" != 1 ]; then
             if [ -f "$save_dir/daemon.absent" ]; then
                 [ ! -x /etc/init.d/wmeshd ] || /etc/init.d/wmeshd stop || :
