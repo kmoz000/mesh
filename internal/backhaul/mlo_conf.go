@@ -68,7 +68,8 @@ func interfaceAddFileCmd(ifname, confPath, ctrlDir string) string {
 
 // MLOState is what the supplicant reports for a multi-link station. One link
 // carries the association and the keys and reads COMPLETED; its partners read
-// ASSOCIATED for as long as they are part of the same association.
+// ASSOCIATED. A partner can retain ASSOCIATED and a BSSID with freq=0 after
+// losing its radio path, so that state alone does not make it active.
 type MLOState struct {
 	Primary    string   // link that holds the association; "" when not joined
 	Active     []string // links that are part of the association, primary first
@@ -79,13 +80,18 @@ type MLOState struct {
 // Complete reports whether the station is joined with every configured link.
 func (s MLOState) Complete(links int) bool { return s.Primary != "" && len(s.Active) == links }
 
+func mloStatusHasChannel(status string) bool {
+	freq, err := strconv.Atoi(statusField(status, "freq"))
+	return err == nil && freq > 0
+}
+
 // mloState folds the per-link STATUS replies (keyed by link name, in the
 // configured order) into one state.
 func mloState(cfg MLOConfig, status map[string]string) MLOState {
 	st := MLOState{PeerBSSIDs: map[string]string{}}
 	for _, l := range cfg.Links {
 		s := status[l.IfName]
-		if statusComplete(s) && statusField(s, "ssid") == cfg.SSID {
+		if statusComplete(s) && statusField(s, "ssid") == cfg.SSID && mloStatusHasChannel(s) {
 			st.Primary = l.IfName
 			break
 		}
@@ -99,7 +105,7 @@ func mloState(cfg MLOConfig, status map[string]string) MLOState {
 		switch {
 		case l.IfName == st.Primary:
 			st.Active = append([]string{l.IfName}, st.Active...)
-		case st.Primary != "" && state == "ASSOCIATED":
+		case st.Primary != "" && state == "ASSOCIATED" && mloStatusHasChannel(s):
 			st.Active = append(st.Active, l.IfName)
 		case st.Primary == "" && statusReconnecting(s):
 			st.Rejoining = true

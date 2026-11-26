@@ -16,19 +16,33 @@ echo "== wmeshd installer (additive) =="
 WPRE=$(sha256sum /etc/config/wireless 2>/dev/null | awk '{print $1}')
 echo "wireless sha256 (before): ${WPRE:-<none>}"
 
-cp "$BIN_SRC" "$BIN_DST"; chmod 0755 "$BIN_DST"
-cp "$SRC/files/etc/init.d/wmeshd" /etc/init.d/wmeshd; chmod 0755 /etc/init.d/wmeshd
-mkdir -p /etc/wmeshd; chmod 0700 /etc/wmeshd
+# Stage each executable on its destination filesystem. Overwriting a running
+# binary with cp fails with ETXTBSY; rename leaves the running inode intact.
+# Commit the daemon last so a staging or service-file failure keeps the old
+# daemon executable in place.
+BIN_NEW="$BIN_DST.new.$$"
+INIT_NEW="/etc/init.d/wmeshd.new.$$"
+AP_INIT_NEW="/etc/init.d/wmeshd-root-ap.new.$$"
+AP_HELPER_NEW="/usr/libexec/wmeshd-root-ap.new.$$"
+CFG_NEW="/etc/config/wmesh.new.$$"
+cleanup() { rm -f "$BIN_NEW" "$INIT_NEW" "$AP_INIT_NEW" "$AP_HELPER_NEW" "$CFG_NEW"; }
+trap cleanup EXIT HUP INT TERM
+mkdir -p /usr/libexec /etc/wmeshd
+chmod 0700 /etc/wmeshd
+cp "$BIN_SRC" "$BIN_NEW"; chmod 0755 "$BIN_NEW"
+cp "$SRC/files/etc/init.d/wmeshd" "$INIT_NEW"; chmod 0755 "$INIT_NEW"
+cp "$SRC/files/etc/init.d/wmeshd-root-ap" "$AP_INIT_NEW"; chmod 0755 "$AP_INIT_NEW"
+cp "$SRC/files/usr/libexec/wmeshd-root-ap" "$AP_HELPER_NEW"; chmod 0755 "$AP_HELPER_NEW"
 
-if uci -q get wmesh.global >/dev/null 2>&1; then
+if [ -e /etc/config/wmesh ]; then
 	echo "config: /etc/config/wmesh exists — preserving operator settings"
+	if [ "$(uci -q get wmesh.global.key_file 2>/dev/null || true)" = /etc/wmeshd/net.key ]; then
+		echo 'WARNING: old relay key_file points to shared wireless net.key; set it to /etc/wmeshd/control.key' >&2
+	fi
 else
-	cp "$SRC/files/etc/config/wmesh" /etc/config/wmesh
-	chmod 0644 /etc/config/wmesh
-	echo "config: installed default /etc/config/wmesh (enabled=0)"
+	cp "$SRC/files/etc/config/wmesh" "$CFG_NEW"
+	chmod 0644 "$CFG_NEW"
 fi
-
-/etc/init.d/wmeshd enable 2>/dev/null || true
 
 WPOST=$(sha256sum /etc/config/wireless 2>/dev/null | awk '{print $1}')
 echo "wireless sha256 (after):  ${WPOST:-<none>}"
@@ -38,11 +52,25 @@ if [ "$WPRE" != "$WPOST" ]; then
 fi
 echo "OK: AP/wireless config unchanged (installer is additive)."
 
+if [ -f "$CFG_NEW" ]; then
+	mv -f "$CFG_NEW" /etc/config/wmesh
+	echo "config: installed default /etc/config/wmesh (enabled=0)"
+fi
+mv -f "$INIT_NEW" /etc/init.d/wmeshd
+mv -f "$AP_INIT_NEW" /etc/init.d/wmeshd-root-ap
+mv -f "$AP_HELPER_NEW" /usr/libexec/wmeshd-root-ap
+/etc/init.d/wmeshd enable 2>/dev/null || true
+/etc/init.d/wmeshd-root-ap enable 2>/dev/null || true
+mv -f "$BIN_NEW" "$BIN_DST"
+trap - EXIT HUP INT TERM
+
 cat <<'NEXT'
 
 Next steps:
-  1) Put the 32-byte network key (64 hex chars) at /etc/wmeshd/net.key:
+  1) Put the shared 32-byte wireless key (64 hex chars) at /etc/wmeshd/net.key:
        printf '%s' '<64-hex>' > /etc/wmeshd/net.key && chmod 600 /etc/wmeshd/net.key
+     On each relay, put a different 32-byte control key at /etc/wmeshd/control.key
+     and add that relay's node ID and key to the root's /etc/wmeshd/agents.txt.
   2) Configure the role:
        # leaf (relay):
        uci set wmesh.global.net='<16-hex>'

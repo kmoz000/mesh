@@ -3,7 +3,7 @@
 // classify backhaul links as healthy, degrading or failing.
 //
 // All arithmetic is integer: weights are int16 (Q8.8 fixed-point),
-// accumulators are int32, and no float type appears anywhere. This
+// accumulators are int64 to avoid overflow on extreme valid weights, and no float type appears anywhere. This
 // guarantees deterministic, bit-exact results across all Go platforms
 // and avoids FPU dependencies on the target Cortex-A53/A73.
 package predict
@@ -34,8 +34,8 @@ type MLP struct {
 //
 // Fixed-point convention:
 //   - Inputs and weights are Q8.8 (fractional bits = 8).
-//   - Each multiply produces a Q16.16 product in int32.
-//   - After accumulating all products + bias (bias is added as int32(b)<<8
+//   - Each multiply produces a Q16.16 product in int64.
+//   - After accumulating all products + bias (bias is added as int64(b)<<8
 //     so it has the same Q16.16 scale), the sum is right-shifted by 8 to
 //     return to Q8.8 for the next layer.
 //   - ReLU: negative values are clamped to zero.
@@ -47,9 +47,9 @@ func (m *MLP) Forward(input [InputSize]int16) [OutputSize]int32 {
 	// Layer 1: input → hidden1 (ReLU).
 	var h1 [Hidden1Size]int16
 	for i := 0; i < Hidden1Size; i++ {
-		acc := int32(m.B1[i]) << 8 // bias at Q16.16 scale
+		acc := int64(m.B1[i]) << 8 // bias at Q16.16 scale
 		for j := 0; j < InputSize; j++ {
-			acc += int32(m.W1[i][j]) * int32(input[j])
+			acc += int64(m.W1[i][j]) * int64(input[j])
 		}
 		acc >>= 8 // back to Q8.8
 		if acc < 0 {
@@ -64,9 +64,9 @@ func (m *MLP) Forward(input [InputSize]int16) [OutputSize]int32 {
 	// Layer 2: hidden1 → hidden2 (ReLU).
 	var h2 [Hidden2Size]int16
 	for i := 0; i < Hidden2Size; i++ {
-		acc := int32(m.B2[i]) << 8
+		acc := int64(m.B2[i]) << 8
 		for j := 0; j < Hidden1Size; j++ {
-			acc += int32(m.W2[i][j]) * int32(h1[j])
+			acc += int64(m.W2[i][j]) * int64(h1[j])
 		}
 		acc >>= 8
 		if acc < 0 {
@@ -81,11 +81,11 @@ func (m *MLP) Forward(input [InputSize]int16) [OutputSize]int32 {
 	// Layer 3: hidden2 → output (no activation).
 	var out [OutputSize]int32
 	for i := 0; i < OutputSize; i++ {
-		acc := int32(m.B3[i]) << 8
+		acc := int64(m.B3[i]) << 8
 		for j := 0; j < Hidden2Size; j++ {
-			acc += int32(m.W3[i][j]) * int32(h2[j])
+			acc += int64(m.W3[i][j]) * int64(h2[j])
 		}
-		out[i] = acc >> 8 // Q8.8 for uniformity
+		out[i] = int32(acc >> 8) // Q8.8 for uniformity; bound is below int32 maximum
 	}
 
 	return out

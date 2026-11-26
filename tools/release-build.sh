@@ -13,11 +13,24 @@ case "$arch" in
  *) echo 'unsupported architecture' >&2; exit 1 ;;
 esac
 stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT HUP INT TERM
-mkdir -p "$out" "$stage/bin" "$stage/files/etc/init.d" "$stage/files/etc/config"
+archive_tmp="$out/.wmeshd-linux-$arch.tar.gz.tmp.$$"
+trap 'rm -rf "$stage"; rm -f "$archive_tmp"' EXIT HUP INT TERM
+mkdir -p "$out" "$stage/bin" "$stage/files/etc/init.d" "$stage/files/etc/config" "$stage/files/usr/libexec"
 CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -trimpath -buildvcs=true -ldflags='-s -w' -o "$stage/bin/wmeshd" ./cmd/wmeshd
 cp LICENSE "$stage/LICENSE"
 cp install/files/etc/init.d/wmeshd "$stage/files/etc/init.d/"
+cp install/files/etc/init.d/wmeshd-root-ap "$stage/files/etc/init.d/"
 cp install/files/etc/config/wmesh "$stage/files/etc/config/"
-printf 'product=WantasticMesh\narchitecture=%s\nsource=%s\ngo=%s\ndriver_policy=external-exact-firmware-match\n' "$arch" "$(git rev-parse HEAD)" "$(go version)" > "$stage/BUILD.txt"
-tar -czf "$out/wmeshd-linux-$arch.tar.gz" -C "$stage" .
+cp install/files/usr/libexec/wmeshd-root-ap "$stage/files/usr/libexec/"
+source_sha256=$(python3 -c 'import runpy; print(runpy.run_path("tools/mesh3-l2-validate.py")["source_digest"]())')
+source_dirty=false
+[ -z "$(git status --porcelain)" ] || source_dirty=true
+if command -v sha256sum >/dev/null 2>&1; then
+    binary_sha256=$(sha256sum "$stage/bin/wmeshd" | awk '{print $1}')
+else
+    binary_sha256=$(shasum -a 256 "$stage/bin/wmeshd" | awk '{print $1}')
+fi
+printf 'product=WantasticMesh\narchitecture=%s\nsource_commit=%s\nsource_dirty=%s\nsource_sha256=%s\nbinary_sha256=%s\ngo=%s\ndriver_policy=external-exact-firmware-match\n' \
+    "$arch" "$(git rev-parse HEAD)" "$source_dirty" "$source_sha256" "$binary_sha256" "$(go version)" > "$stage/BUILD.txt"
+tar -czf "$archive_tmp" -C "$stage" .
+mv "$archive_tmp" "$out/wmeshd-linux-$arch.tar.gz"

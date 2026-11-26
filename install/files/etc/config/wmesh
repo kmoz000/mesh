@@ -4,9 +4,33 @@ config wmesh 'global'
 	option net ''
 	option id ''
 	option controller_id ''
-	option controller_addr ''
-	option key_file '/etc/wmeshd/net.key'
-	option port '48213'
+	# Each relay has its own control key; the shared wireless key is separate.
+	option key_file '/etc/wmeshd/control.key'
+	option backhaul_key_file '/etc/wmeshd/net.key'
+	# Dedicated T2 root runtime SAE AP (radio address 10.98.98.1/30).
+	# Requires a separate owner-only file containing
+	# the already-derived 64-hex backhaul SAE password; disabled by default.
+	option root_ap_enabled '0'
+	option root_ap_sae_file '/etc/wmeshd/backhaul.sae'
+	option root_ap_radio 'wifi2'
+	option root_ap_if 'wmbh0'
+	option root_ap_band '6g'
+	option root_ap_bridge 'br-lan'
+	option root_ap_ssid 'wmesh-bh'
+	option root_ap_channel '129'
+	option root_ap_center '143'
+	option root_ap_wds '0'
+	# Optional independent 5 GHz fallback AP on the root's wifi1 radio.
+	# Requires hardware qualification before enabling on T2.
+	option root_fallback_ap_enabled '0'
+	option root_fallback_ap_radio 'wifi1'
+	option root_fallback_ap_if 'wmbh1'
+	option root_fallback_ap_band '5g'
+	option root_fallback_ap_bridge 'br-lan'
+	option root_fallback_ap_ssid 'wmesh-bh'
+	option root_fallback_ap_channel '149'
+	option root_fallback_ap_center '155'
+	option root_fallback_ap_wds '0'
 
 	# --- optional wireless backhaul (leave backhaul_ssid empty to disable) ---
 	option backhaul_ssid ''
@@ -15,11 +39,23 @@ config wmesh 'global'
 	option backhaul_bssid ''
 	option backhaul_freq ''
 	option backhaul_4addr '0'
+	# Reclaim a stale, unassociated wmbhsta0 after an 8-second grace (opt-in).
+	option backhaul_orphan_takeover '0'
+	# --- optional bridge failover for a dedicated wired uplink and the
+	#     single-link 4-address station; enable only after bridge setup ---
+	option uplink_failover '0'
+	option uplink_bridge ''
+	option uplink_wired_if ''
 	# --- optional multi-link backhaul (802.11be MLO): one association over several
 	#     radios, preferred over the single link above, which stays the fallback ---
 	option backhaul_mlo_ssid ''
 	option backhaul_mlo_radios ''
 	option backhaul_mlo_freqs ''
+	# --- optional L3 address/default-route handoff between the MLO device and
+	#     the single-link fallback (for routed, non-bridged backhaul only) ---
+	option backhaul_route_addr ''
+	option backhaul_route_gw ''
+	option backhaul_route_metric '100'
 
 	# --- optional GPS distance sync ---
 	option gps '0'
@@ -45,3 +81,6 @@ config wmesh 'global'
 
 	# --- socket busy-poll in microseconds (empty or 0 = off) ---
 	option busy_poll_us ''
+
+	# --- optional observation-only link classifier (versioned bundle) ---
+	option predict_model ''

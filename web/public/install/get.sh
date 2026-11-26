@@ -6,13 +6,12 @@
 #        sh get.sh --help
 set -eu
 
-INSTALLER_VERSION="1.0.0"
+INSTALLER_VERSION="1.1.0"
 BASE_URL="${WMESH_URL:-https://wmesh.wantastic.app}"
-RELEASE_URL="$BASE_URL/releases/latest"
+RELEASE_URL="${WMESH_RELEASE_URL:-https://github.com/kmoz000/mesh/releases/latest/download}"
 BIN_DST=/usr/bin/wmeshd
 CONF_DIR=/etc/wmesh
 CONF_FILE="$CONF_DIR/wmesh.conf"
-KO_DIR=/lib/modules/$(uname -r 2>/dev/null || echo unknown)
 
 USE_COLOR=false
 if [ "${TERM:-}" != "" ] && [ "${TERM:-}" != "dumb" ] && [ -t 1 ]; then USE_COLOR=true; fi
@@ -34,7 +33,6 @@ dl() {
     elif command -v uclient-fetch >/dev/null 2>&1; then uclient-fetch -q -O "$2" "$1"
     else die "need curl, wget, or uclient-fetch"; fi
 }
-dl_opt() { dl "$1" "$2" 2>/dev/null || return 1; }
 banner() {
     printf '\n'; info "$(bold 'WantasticMesh Installer') v$INSTALLER_VERSION"
     info "$BASE_URL"; printf '\n'
@@ -47,6 +45,7 @@ Usage: get.sh [OPTIONS]
   --no-service   Install binary and config only, skip service setup
 Environment:
   WMESH_URL      Override base URL (default: https://wmesh.wantastic.app)
+  WMESH_RELEASE_URL  Override the release download directory
 EOF
     exit 0
 }
@@ -67,8 +66,10 @@ detect_platform() {
     [ -f /etc/openwrt_release ] && IS_OPENWRT=true
     { [ -d /sys/module/qca_ol ] || [ -d /sys/module/qca_wifi ]; } && IS_QSDK=true
     command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] && HAS_SYSTEMD=true
-    if [ "$ARCH" != "aarch64" ]; then
-        warn "this host is $ARCH; only aarch64 binaries are available"
+    [ "$ARCH" = "aarch64" ] || die "this installer requires aarch64; found $ARCH"
+    if $IS_OPENWRT; then
+        BIN_DST=/usr/sbin/wmeshd
+        CONF_FILE=/etc/config/wmesh
     fi
 }
 check_deps() {
@@ -93,6 +94,9 @@ do_uninstall() {
         /etc/init.d/wmeshd stop 2>/dev/null || true
         /etc/init.d/wmeshd disable 2>/dev/null || true
         rm -f /etc/init.d/wmeshd; info "removed /etc/init.d/wmeshd"
+        /etc/init.d/wmeshd-root-ap stop 2>/dev/null || true
+        /etc/init.d/wmeshd-root-ap disable 2>/dev/null || true
+        rm -f /etc/init.d/wmeshd-root-ap /usr/libexec/wmeshd-root-ap
     elif $HAS_SYSTEMD && [ -f /etc/systemd/system/wmeshd.service ] && confirm "Stop and remove systemd service?"; then
         systemctl stop wmeshd 2>/dev/null || true; systemctl disable wmeshd 2>/dev/null || true
         rm -f /etc/systemd/system/wmeshd.service; systemctl daemon-reload 2>/dev/null || true
@@ -100,47 +104,82 @@ do_uninstall() {
     fi
     [ -f "$BIN_DST" ] && confirm "Remove $BIN_DST?" && rm -f "$BIN_DST" && info "removed $BIN_DST"
     [ -d "$CONF_DIR" ] && confirm "Remove $CONF_DIR/?" && rm -rf "$CONF_DIR" && info "removed $CONF_DIR/"
-    for mod in wmesh_ethertype wmesh_genl; do
-        ko="$KO_DIR/${mod}.ko"
-        if [ -f "$ko" ] && confirm "Remove $ko?"; then
-            rmmod "$mod" 2>/dev/null || true
-            rm -f "$ko"; info "removed $ko"
-        fi
-    done
-    for f in /etc/modules.d/89-wmesh-ethertype /etc/modules.d/91-wmesh-genl; do
-        if [ -f "$f" ] && confirm "Remove $f?"; then rm -f "$f"; info "removed $f"; fi
-    done
+    [ -f "$CONF_FILE" ] && confirm "Remove $CONF_FILE?" && rm -f "$CONF_FILE" && info "removed $CONF_FILE"
     printf '\n'; info "$(green 'WantasticMesh uninstalled.')"; exit 0
 }
 
-download_binary() {
+download_archive() {
     TMP=$(mktemp -d /tmp/wmeshd-install.XXXXXX 2>/dev/null) || {
         TMP=/tmp/wmeshd-install.$$; mkdir -p "$TMP"; }
     trap 'rm -rf "$TMP"' EXIT INT TERM
-    info "downloading wmeshd binary..."
-    dl "$RELEASE_URL/wmeshd-linux-arm64" "$TMP/wmeshd" \
-        || die "download failed from $RELEASE_URL/wmeshd-linux-arm64"
-    # Verify ELF magic (a SPA may return 200+HTML for missing paths).
-    magic=$(od -An -tx1 -N4 "$TMP/wmeshd" 2>/dev/null | tr -d ' \n')
-    [ "$magic" = "7f454c46" ] || die "downloaded file is not an ELF binary (release may not be published yet)"
-    # Checksum verification (optional — absent file is fine, mismatch is not).
-    if dl_opt "$RELEASE_URL/checksums.txt" "$TMP/checksums.txt"; then
-        expected=$(grep 'wmeshd-linux-arm64' "$TMP/checksums.txt" 2>/dev/null | awk '{print $1}')
-        if [ -n "$expected" ]; then
-            if command -v sha256sum >/dev/null 2>&1; then actual=$(sha256sum "$TMP/wmeshd" | awk '{print $1}')
-            elif command -v shasum >/dev/null 2>&1; then actual=$(shasum -a 256 "$TMP/wmeshd" | awk '{print $1}')
-            else actual=""; warn "no sha256 tool, skipping checksum"; fi
-            [ -n "$actual" ] && [ "$actual" != "$expected" ] && die "checksum mismatch: expected $expected, got $actual"
-            [ -n "$actual" ] && info "checksum verified"
+    info "downloading wmeshd ARM64 release..."
+    archive=wmeshd-linux-arm64.tar.gz
+    dl "$RELEASE_URL/$archive" "$TMP/$archive" \
+        || die "download failed from $RELEASE_URL/$archive"
+    dl "$RELEASE_URL/SHA256SUMS" "$TMP/SHA256SUMS" \
+        || die "release SHA256SUMS is missing; refusing an unverified install"
+    expected=$(awk -v name="$archive" '$2 == name { n++; if (length($1) == 64 && $1 !~ /[^[:xdigit:]]/) hash=$1 } END { if (n == 1) print hash }' "$TMP/SHA256SUMS")
+    [ -n "$expected" ] || die "release SHA256SUMS has no unique valid hash for $archive"
+    if command -v sha256sum >/dev/null 2>&1; then
+        actual=$(sha256sum "$TMP/$archive" | awk '{print $1}')
+    elif command -v shasum >/dev/null 2>&1; then
+        actual=$(shasum -a 256 "$TMP/$archive" | awk '{print $1}')
+    else
+        die "need sha256sum or shasum to verify the release"
+    fi
+    [ "$actual" = "$expected" ] || die "release checksum mismatch"
+    info "release checksum verified"
+    tar -xzf "$TMP/$archive" -C "$TMP" ./bin/wmeshd ./files/etc/init.d/wmeshd ./files/etc/init.d/wmeshd-root-ap ./files/usr/libexec/wmeshd-root-ap ./files/etc/config/wmesh ./BUILD.txt \
+        || die "release archive is missing required files"
+    # OpenWrt BusyBox images may include hexdump without od. Read exact ELF
+    # header bytes and fail closed if neither tool can do so.
+    elf_hex() {
+        offset=$1; count=$2
+        if command -v hexdump >/dev/null 2>&1; then
+            hexdump -s "$offset" -n "$count" -v -e '1/1 "%02x"' "$TMP/bin/wmeshd" 2>/dev/null
+        elif command -v od >/dev/null 2>&1; then
+            od -An -tx1 -j "$offset" -N "$count" "$TMP/bin/wmeshd" 2>/dev/null | tr -d ' \n'
+        else
+            die "need hexdump or od to verify release ELF header"
         fi
-    else info "checksums not available yet, skipping verification"; fi
+    }
+    # Verify ELF magic (a SPA may return 200+HTML for missing paths).
+    magic=$(elf_hex 0 4)
+    [ "$magic" = "7f454c46" ] || die "release binary is not ELF"
+    elf_class_data=$(elf_hex 4 2)
+    elf_machine=$(elf_hex 18 2)
+    [ "$elf_class_data" = "0201" ] && [ "$elf_machine" = "b700" ] \
+        || die "release binary is not little-endian ARM64 ELF"
+    declared=$(sed -n 's/^binary_sha256=//p' "$TMP/BUILD.txt")
+    [ -n "$declared" ] || die "release build manifest has no binary hash"
+    if command -v sha256sum >/dev/null 2>&1; then
+        binary_actual=$(sha256sum "$TMP/bin/wmeshd" | awk '{print $1}')
+    else
+        binary_actual=$(shasum -a 256 "$TMP/bin/wmeshd" | awk '{print $1}')
+    fi
+    [ "$binary_actual" = "$declared" ] || die "release binary does not match its build manifest"
 }
 install_binary() {
     info "installing $BIN_DST..."
-    cp "$TMP/wmeshd" "${BIN_DST}.new"; chmod 0755 "${BIN_DST}.new"
+    cp "$TMP/bin/wmeshd" "${BIN_DST}.new"; chmod 0755 "${BIN_DST}.new"
     mv -f "${BIN_DST}.new" "$BIN_DST"   # atomic to avoid ETXTBSY
 }
 install_config() {
+    if $IS_OPENWRT; then
+        mkdir -p /etc/wmeshd; chmod 0700 /etc/wmeshd
+        if [ -f "$CONF_FILE" ]; then
+            info "config $CONF_FILE exists, not overwriting"
+            if command -v uci >/dev/null 2>&1; then
+                old_key=$(uci -q get wmesh.global.key_file 2>/dev/null || true)
+                [ "$old_key" != /etc/wmeshd/net.key ] || warn "old relay key_file points to the shared wireless key; set it to /etc/wmeshd/control.key"
+            fi
+            return
+        fi
+        cp "$TMP/files/etc/config/wmesh" "$CONF_FILE"
+        chmod 0644 "$CONF_FILE"
+        info "installed disabled default $CONF_FILE"
+        return
+    fi
     mkdir -p "$CONF_DIR"; chmod 0750 "$CONF_DIR"
     if [ -f "$CONF_FILE" ]; then info "config $CONF_FILE exists, not overwriting"; return; fi
     info "writing default config to $CONF_FILE"
@@ -166,7 +205,7 @@ install_config() {
 # Controller node ID (required for agent, 32 hex chars)
 # WMESH_CONTROLLER_ID=
 # Key file (agent's 32-byte key, hex or raw)
-# WMESH_KEY_FILE=/etc/wmesh/net.key
+# WMESH_KEY_FILE=/etc/wmesh/control.key
 # Or set the key directly (hex, overrides WMESH_KEY_FILE)
 # WMESH_KEY=
 
@@ -177,54 +216,24 @@ install_config() {
 # WMESH_BACKHAUL_SSID=
 # WMESH_BACKHAUL_RADIO=
 # WMESH_BACKHAUL_FREQ=
+# WMESH_BACKHAUL_KEY_FILE=/etc/wmesh/net.key
 CONF
     chmod 0640 "$CONF_FILE"
 }
 
 install_service_openwrt() {
     info "installing OpenWrt procd service..."
-    cat > /etc/init.d/wmeshd <<'PROCD'
-#!/bin/sh /etc/rc.common
-# wmeshd — WantasticMesh daemon (procd). Sources /etc/wmesh/wmesh.conf
-# and builds the CLI flags the binary requires (controller or agent).
-USE_PROCD=1; START=99; STOP=10
-BIN=/usr/bin/wmeshd; CONF=/etc/wmesh/wmesh.conf
-load_conf() {
-    [ -f "$CONF" ] || return 1
-    while IFS= read -r _line || [ -n "$_line" ]; do
-        case "$_line" in WMESH_*=*) eval "export $_line" ;; esac
-    done < "$CONF"
-}
-start_service() {
-    [ -x "$BIN" ] || { echo "wmeshd: $BIN missing"; return 1; }
-    load_conf || { echo "wmeshd: $CONF missing"; return 1; }
-    local role="${WMESH_ROLE:-agent}"
-    case "$role" in controller|root) role=controller ;; *) role=agent ;; esac
-    set -- "$role"
-    [ -n "${WMESH_NET:-}" ] || { echo "wmeshd: set WMESH_NET in $CONF"; return 1; }
-    set -- "$@" -net "$WMESH_NET"
-    [ -n "${WMESH_ID:-}" ] && set -- "$@" -id "$WMESH_ID"
-    [ -n "${WMESH_STATUS:-}" ] && set -- "$@" -status "$WMESH_STATUS"
-    if [ "$role" = "controller" ]; then
-        [ -n "${WMESH_AGENTS:-}" ] || { echo "wmeshd: set WMESH_AGENTS in $CONF"; return 1; }
-        set -- "$@" -agents "$WMESH_AGENTS"
-    else
-        [ -n "${WMESH_CONTROLLER_ID:-}" ] || { echo "wmeshd: set WMESH_CONTROLLER_ID in $CONF"; return 1; }
-        set -- "$@" -controller-id "$WMESH_CONTROLLER_ID"
-        [ -n "${WMESH_KEY_FILE:-}" ] && set -- "$@" -key-file "$WMESH_KEY_FILE"
-        [ -n "${WMESH_KEY_ID:-}" ] && set -- "$@" -key-id "$WMESH_KEY_ID"
-    fi
-    procd_open_instance
-    procd_set_param command "$BIN" "$@"
-    # Pass WMESH_ env vars the binary reads directly (backhaul, GPS, etc).
-    while IFS= read -r _line || [ -n "$_line" ]; do
-        case "$_line" in WMESH_*=*) procd_append_param env "$_line" ;; esac
-    done < "$CONF"
-    procd_set_param respawn; procd_set_param stdout 1; procd_set_param stderr 1
-    procd_close_instance
-}
-PROCD
-    chmod 0755 /etc/init.d/wmeshd
+    mkdir -p /usr/libexec
+    cp "$TMP/files/usr/libexec/wmeshd-root-ap" /usr/libexec/wmeshd-root-ap.new
+    chmod 0755 /usr/libexec/wmeshd-root-ap.new
+    mv -f /usr/libexec/wmeshd-root-ap.new /usr/libexec/wmeshd-root-ap
+    cp "$TMP/files/etc/init.d/wmeshd-root-ap" /etc/init.d/wmeshd-root-ap.new
+    chmod 0755 /etc/init.d/wmeshd-root-ap.new
+    mv -f /etc/init.d/wmeshd-root-ap.new /etc/init.d/wmeshd-root-ap
+    /etc/init.d/wmeshd-root-ap enable 2>/dev/null || true
+    cp "$TMP/files/etc/init.d/wmeshd" /etc/init.d/wmeshd.new
+    chmod 0755 /etc/init.d/wmeshd.new
+    mv -f /etc/init.d/wmeshd.new /etc/init.d/wmeshd
     /etc/init.d/wmeshd enable 2>/dev/null || true
 }
 install_service_systemd() {
@@ -252,32 +261,6 @@ install_service() {
     else warn "no supported init system found; install a service manually"; fi
 }
 
-install_kmod() {
-    $IS_OPENWRT || return 0
-    got_kmod=false
-    for mod in wmesh_ethertype wmesh_genl; do
-        ko_tmp="$TMP/${mod}.ko"
-        if dl_opt "$RELEASE_URL/${mod}.ko" "$ko_tmp"; then
-            magic=$(od -An -tx1 -N4 "$ko_tmp" 2>/dev/null | tr -d ' \n')
-            if [ "$magic" = "7f454c46" ]; then
-                got_kmod=true; mkdir -p "$KO_DIR"
-                cp "$ko_tmp" "$KO_DIR/${mod}.ko"; info "installed $KO_DIR/${mod}.ko"
-            fi
-        fi
-    done
-    if $got_kmod && [ -d /etc/modules.d ]; then
-        echo "wmesh_ethertype" > /etc/modules.d/89-wmesh-ethertype 2>/dev/null || true
-        echo "wmesh_genl" > /etc/modules.d/91-wmesh-genl 2>/dev/null || true
-        info "added /etc/modules.d/ autoload entries"
-    elif ! $got_kmod; then
-        info "pre-built kernel modules not available for this kernel"
-        info "to build from source (requires QSDK build environment):"
-        info "  make package/wmesh-ethertype/compile V=s"
-        info "  make package/wmesh-genl/compile V=s"
-        info "  opkg install kmod-wmesh-ethertype_*.ipk kmod-wmesh-genl_*.ipk"
-    fi
-}
-
 done_msg() {
     svc_line="(none installed)"; start_cmd="$BIN_DST"
     if $IS_OPENWRT && [ -x /etc/init.d/wmeshd ]; then
@@ -299,8 +282,13 @@ done_msg() {
     else
         info "Next steps:"
         info "  1. Edit $CONF_FILE"
-        info "  2. Set WMESH_NET (must be same on all nodes)"
-        info "  3. Set WMESH_ROLE=controller on ONE node, agent on the rest"
+        if $IS_OPENWRT; then
+            info "  2. Set wmesh.global.net and the root or relay role with UCI"
+            info "  3. Enable: uci set wmesh.global.enabled=1; uci commit wmesh"
+        else
+            info "  2. Set WMESH_NET (must be same on all nodes)"
+            info "  3. Set WMESH_ROLE=controller on ONE node, agent on the rest"
+        fi
         info "  4. Start: $start_cmd"
     fi
     printf '\n'; info "Docs: $BASE_URL"; printf '\n'
@@ -312,4 +300,4 @@ banner; need_root; check_deps
 info "platform: $OS/$ARCH"
 $IS_OPENWRT && info "OpenWrt detected"
 $IS_QSDK && info "QSDK (QCA Wi-Fi) detected"
-download_binary; install_binary; install_config; install_service; install_kmod; done_msg
+download_archive; install_binary; install_config; install_service; done_msg

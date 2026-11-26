@@ -6,9 +6,10 @@ package nl80211
 // Every operation returns ErrUnsupported.
 type Client struct{}
 
-func Open() (*Client, error)                      { return nil, ErrUnsupported }
-func (c *Client) Close() error                    { return nil }
-func (c *Client) Stations(int) ([]Station, error) { return nil, ErrUnsupported }
+func Open() (*Client, error)                       { return nil, ErrUnsupported }
+func (c *Client) Close() error                     { return nil }
+func (c *Client) Stations(int) ([]Station, error)  { return nil, ErrUnsupported }
+func (c *Client) Interfaces() ([]Interface, error) { return nil, ErrUnsupported }
 func (c *Client) GetStation(int, [6]byte) (Station, bool, error) {
 	return Station{}, false, ErrUnsupported
 }
@@ -21,7 +22,8 @@ func (c *Client) NewStationInterface(int, string, bool) error { return ErrUnsupp
 func (c *Client) NewMeshInterface(int, string) error          { return ErrUnsupported }
 func (c *Client) DeleteInterface(int) error                   { return ErrUnsupported }
 
-func Stations(int) ([]Station, error) { return nil, ErrUnsupported }
+func Stations(int) ([]Station, error)  { return nil, ErrUnsupported }
+func Interfaces() ([]Interface, error) { return nil, ErrUnsupported }
 func GetStation(int, [6]byte) (Station, bool, error) {
 	return Station{}, false, ErrUnsupported
 }

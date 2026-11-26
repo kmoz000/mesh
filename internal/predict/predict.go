@@ -1,8 +1,8 @@
 package predict
 
 // Predictor combines rule-based detection with the optional NN model.
-// When rules fire, their severity takes precedence. The NN is consulted
-// only when rules report healthy and a model is loaded.
+// A failing rule has priority. A degrading rule is a minimum severity that
+// an optional model may raise after it sees the full feature window.
 type Predictor struct {
 	Model     *MLP   // nil = rules-only mode (no weights loaded)
 	MaxTXRate uint16 // max observed TX rate (100 kbps units) for normalization
@@ -22,9 +22,9 @@ type Assessment struct {
 // Flow:
 //  1. Update MaxTXRate from the newest observation.
 //  2. Run the rule-based detector on the two most recent samples.
-//  3. If rules fire (severity > 0), return their verdict.
-//  4. If a model is loaded and rules say healthy, run the NN.
-//  5. The NN's argmax class is the final verdict.
+//  3. A failing rule returns immediately.
+//  4. If a model is loaded, run the NN and take the greater severity.
+//  5. Without a model, return the rule verdict.
 func (p *Predictor) Assess(ring []Observation) Assessment {
 	var a Assessment
 
@@ -51,18 +51,20 @@ func (p *Predictor) Assess(ring []Observation) Assessment {
 	// Run rules.
 	a.Rules = CheckRules(cur, prev, p.MaxTXRate)
 
-	if a.Rules.Severity > 0 {
-		// Rules fired — their severity is the verdict.
+	if a.Rules.Severity == SeverityFailing {
+		// A severe deterministic fault must not be hidden by the model.
 		a.Class = a.Rules.Severity
 		return a
 	}
 
-	// Rules say healthy. Consult the NN if available.
+	a.Class = a.Rules.Severity
 	if p.Model != nil {
 		features := Extract(ring)
 		a.Logits = p.Model.Forward(features)
 		a.NNUsed = true
-		a.Class = Argmax(a.Logits)
+		if predicted := Argmax(a.Logits); predicted > a.Class {
+			a.Class = predicted
+		}
 	}
 
 	return a

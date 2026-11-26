@@ -1,9 +1,19 @@
 package backhaul
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 )
+
+// LinkStatus is one supplicant STATUS snapshot. A single reply keeps the
+// association, scan, and reconnect decisions internally consistent.
+type LinkStatus struct {
+	Matches      bool
+	Associated   bool
+	Scanning     bool
+	Reconnecting bool
+}
 
 // Config describes one backhaul STA link to form.
 type Config struct {
@@ -121,6 +131,19 @@ func statusReconnecting(status string) bool {
 	return false
 }
 
+func observeStatus(cfg Config, status string) (LinkStatus, error) {
+	state := statusField(status, "wpa_state")
+	switch state {
+	case "COMPLETED", "SCANNING", "AUTHENTICATING", "ASSOCIATING", "ASSOCIATED", "4WAY_HANDSHAKE", "GROUP_HANDSHAKE", "DISCONNECTED", "INACTIVE", "INTERFACE_DISABLED":
+	default:
+		return LinkStatus{}, fmt.Errorf("backhaul: unrecognized supplicant state %q", state)
+	}
+	return LinkStatus{
+		Matches: statusMatches(cfg, status), Associated: state == "COMPLETED",
+		Scanning: state == "SCANNING", Reconnecting: statusReconnecting(status),
+	}, nil
+}
+
 func statusMatches(cfg Config, status string) bool {
 	if !statusComplete(status) {
 		return false
@@ -137,16 +160,64 @@ func statusMatches(cfg Config, status string) bool {
 	return true
 }
 
+type scanBSS struct {
+	bssid string
+	freq  int
+}
+
+const maxMLOScanBSS = 4 // bound control-socket work from crowded scan results
+
+// scanResultRows filters the SCAN_RESULTS table to valid BSSIDs on the
+// configured MLO frequencies. The table itself contains no freshness field.
+func scanResultRows(results, ssid string, freqsMHz []int) []scanBSS {
+	var rows []scanBSS
+	for _, ln := range strings.Split(results, "\n") {
+		f := strings.Split(ln, "\t")
+		if len(f) < 5 || f[4] != ssid {
+			continue
+		}
+		if _, ok := parseMAC(f[0]); !ok {
+			continue
+		}
+		freq, err := strconv.Atoi(f[1])
+		if err != nil || freq <= 0 {
+			continue
+		}
+		if len(freqsMHz) > 0 {
+			allowed := false
+			for _, want := range freqsMHz {
+				if freq == want {
+					allowed = true
+					break
+				}
+			}
+			if !allowed {
+				continue
+			}
+		}
+		rows = append(rows, scanBSS{bssid: f[0], freq: freq})
+		if len(rows) == maxMLOScanBSS {
+			break
+		}
+	}
+	return rows
+}
+
+// bssFresh checks the BSS detail record, including its cache age. A stale
+// SCAN_RESULTS entry cannot by itself authorize a disruptive MLO promotion.
+func bssFresh(detail string, row scanBSS, ssid string, maxAgeSeconds int) bool {
+	if maxAgeSeconds < 0 || !strings.EqualFold(statusField(detail, "bssid"), row.bssid) ||
+		statusField(detail, "ssid") != ssid || statusField(detail, "freq") != strconv.Itoa(row.freq) {
+		return false
+	}
+	age, err := strconv.Atoi(statusField(detail, "age"))
+	return err == nil && age >= 0 && age <= maxAgeSeconds
+}
+
 // scanResultsHave reports whether a SCAN_RESULTS reply (tab-separated: bssid,
 // frequency, signal, flags, ssid) lists the SSID.
 func scanResultsHave(results, ssid string) bool {
-	for _, ln := range strings.Split(results, "\n") {
-		f := strings.Split(ln, "\t")
-		if len(f) >= 5 && f[4] == ssid {
-			return true
-		}
-	}
-	return false
+	return len(scanResultRows(results, ssid, nil)) > 0
 }
 
 // parseMAC parses "aa:bb:cc:dd:ee:ff" into 6 bytes. ok=false on malformed input.

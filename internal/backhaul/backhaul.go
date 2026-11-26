@@ -21,6 +21,7 @@ import (
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -35,8 +36,35 @@ type Link struct {
 	cfg     Config
 	ifindex int
 	netID   string
-	ifpfx   string // "IFNAME=<if> " — routes a command to the iface over the global socket
+	ifpfx   string     // "IFNAME=<if> " — routes a command to the iface over the global socket
+	mu      sync.Mutex // serializes control requests with Detach/Teardown
 	g       *hostapd.Conn
+}
+
+var errDetached = errors.New("backhaul: link is detached")
+
+func (l *Link) request(cmd string, timeout time.Duration) (string, error) {
+	if l == nil {
+		return "", errDetached
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.g == nil {
+		return "", errDetached
+	}
+	return l.g.Request(cmd, timeout)
+}
+
+func (l *Link) requestOK(cmd string, timeout time.Duration) error {
+	if l == nil {
+		return errDetached
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.g == nil {
+		return errDetached
+	}
+	return l.g.RequestOK(cmd, timeout)
 }
 
 // Form creates the vdev, adopts it into the running global supplicant, applies
@@ -112,7 +140,7 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 func (l *Link) waitAssociated(timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
-		st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+		st, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
 		if err == nil && statusComplete(st) {
 			return nil
 		}
@@ -125,7 +153,10 @@ func (l *Link) waitAssociated(timeout time.Duration) error {
 
 // Associated reports whether the link is currently associated (COMPLETED).
 func (l *Link) Associated() (bool, error) {
-	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+	if l == nil {
+		return false, errDetached
+	}
+	st, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
 	if err != nil {
 		return false, err
 	}
@@ -136,14 +167,28 @@ func (l *Link) Associated() (bool, error) {
 // configured backhaul. It is safe for observing an interface created by the
 // platform: it performs STATUS only and never alters or removes the vdev.
 func (l *Link) Matches() (bool, error) {
-	if l == nil || l.g == nil {
-		return false, errors.New("backhaul: link is detached")
+	if l == nil {
+		return false, errDetached
 	}
-	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+	st, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
 	if err != nil {
 		return false, err
 	}
 	return statusMatches(l.cfg, st), nil
+}
+
+// Observe reads the current supplicant state without modifying the interface.
+// An unrecognized state is an error so callers cannot mistake it for an idle
+// orphan and remove a live platform interface.
+func (l *Link) Observe() (LinkStatus, error) {
+	if l == nil {
+		return LinkStatus{}, errDetached
+	}
+	st, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
+	if err != nil {
+		return LinkStatus{}, err
+	}
+	return observeStatus(l.cfg, st)
 }
 
 // Reconnecting reports whether the supplicant is itself working to bring the
@@ -152,10 +197,10 @@ func (l *Link) Matches() (bool, error) {
 // recovers within seconds, which is faster than removing and re-creating the
 // interface. An error means the supplicant or the interface is gone.
 func (l *Link) Reconnecting() (bool, error) {
-	if l == nil || l.g == nil {
-		return false, errors.New("backhaul: link is detached")
+	if l == nil {
+		return false, errDetached
 	}
-	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+	st, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
 	if err != nil {
 		return false, err
 	}
@@ -165,8 +210,8 @@ func (l *Link) Reconnecting() (bool, error) {
 // Scan asks the supplicant to scan the given frequencies (the whole band when
 // none are given) without changing the association.
 func (l *Link) Scan(freqsMHz []int) error {
-	if l == nil || l.g == nil {
-		return errors.New("backhaul: link is detached")
+	if l == nil {
+		return errDetached
 	}
 	cmd := "SCAN"
 	for i, f := range freqsMHz {
@@ -177,19 +222,30 @@ func (l *Link) Scan(freqsMHz []int) error {
 		}
 		cmd += strconv.Itoa(f)
 	}
-	return l.g.RequestOK(l.ifpfx+cmd, 2*time.Second)
+	return l.requestOK(l.ifpfx+cmd, 2*time.Second)
 }
 
-// Sees reports whether the last scan found a network with this SSID.
-func (l *Link) Sees(ssid string) (bool, error) {
-	if l == nil || l.g == nil {
-		return false, errors.New("backhaul: link is detached")
+// SeesFresh reports whether the last scan contains a recently observed BSS
+// for this SSID on a configured frequency. SCAN_RESULTS alone can retain an
+// old BSS after its AP stops, which must never tear down a working fallback.
+func (l *Link) SeesFresh(ssid string, freqsMHz []int, maxAgeSeconds int) (bool, error) {
+	if l == nil {
+		return false, errDetached
 	}
-	res, err := l.g.Request(l.ifpfx+"SCAN_RESULTS", 3*time.Second)
+	res, err := l.request(l.ifpfx+"SCAN_RESULTS", 3*time.Second)
 	if err != nil {
 		return false, err
 	}
-	return scanResultsHave(res, ssid), nil
+	for _, row := range scanResultRows(res, ssid, freqsMHz) {
+		bss, err := l.request(l.ifpfx+"BSS "+row.bssid, 500*time.Millisecond)
+		if err != nil {
+			continue
+		}
+		if bssFresh(bss, row, ssid, maxAgeSeconds) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // vendorPowerSaveTool is the QSDK utility that sets a QCA interface's own
@@ -255,7 +311,10 @@ func findTool(name string) string {
 
 // PeerBSSID returns the currently-associated AP BSSID, from STATUS, or "".
 func (l *Link) PeerBSSID() string {
-	st, err := l.g.Request(l.ifpfx+"STATUS", 2*time.Second)
+	if l == nil {
+		return ""
+	}
+	st, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
 	if err != nil {
 		return ""
 	}
@@ -299,6 +358,11 @@ func Attach(cfg Config) (*Link, error) {
 
 // Detach closes the control connection without changing the link.
 func (l *Link) Detach() {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	if l.g != nil {
 		l.g.Close()
 		l.g = nil
@@ -309,12 +373,16 @@ func (l *Link) Detach() {
 // supplicant and deletes the vdev. It is safe to call on a partially-formed
 // link (each step is best-effort) and closes the control connection.
 func (l *Link) Teardown() error {
+	if l == nil {
+		return errDetached
+	}
 	var first error
 	note := func(e error) {
 		if e != nil && first == nil {
 			first = e
 		}
 	}
+	l.mu.Lock()
 	if l.g != nil {
 		// Remove any configured networks on the interface, then de-adopt it from
 		// the global supplicant. "all" covers both a link we formed (known netID)
@@ -325,6 +393,7 @@ func (l *Link) Teardown() error {
 		l.g.Close()
 		l.g = nil
 	}
+	l.mu.Unlock()
 	if err := delVdevByName(l.cfg.IfName); err != nil {
 		note(err)
 	}

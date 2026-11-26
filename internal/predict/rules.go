@@ -68,13 +68,13 @@ func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
 		dFailed := deltaU32(previous.TXFailed, current.TXFailed)
 
 		// Rule 1: retry_spike — retry ratio > 400 per 1000.
-		if dRetries*1000/dPkts > retryRatioThreshold {
+		if uint64(dRetries)*1000/uint64(dPkts) > retryRatioThreshold {
 			r.Triggered |= RuleRetrySpike
 			r.Severity = escalate(r.Severity, SeverityDegrading)
 		}
 
 		// Rule 2: fail_spike — fail ratio > 100 per 1000.
-		if dFailed*1000/dPkts > failRatioThreshold {
+		if uint64(dFailed)*1000/uint64(dPkts) > failRatioThreshold {
 			r.Triggered |= RuleFailSpike
 			r.Severity = escalate(r.Severity, SeverityFailing)
 		}

@@ -21,6 +21,8 @@ type Station struct {
 	InactiveMs        uint32
 	RxBytes           uint64
 	TxBytes           uint64
+	RxBytesBits       uint8 // 32 or 64; zero when absent
+	TxBytesBits       uint8
 	RxPackets         uint32
 	TxPackets         uint32
 	TxRetries         uint32
@@ -83,7 +85,9 @@ func convert(s nl80211.Station) Station {
 		HaveSignal: s.Have&nl80211.StationHasSignal != 0,
 		HaveRx:     s.Have&nl80211.StationHasRXBitrate != 0,
 		HaveTx:     s.Have&nl80211.StationHasTXBitrate != 0,
-		RxBytes:    s.RXBytes, TxBytes: s.TXBytes, RxPackets: s.RXPackets,
+		RxBytes:    s.RXBytes, TxBytes: s.TXBytes,
+		RxBytesBits: s.RXBytesBits, TxBytesBits: s.TXBytesBits,
+		RxPackets: s.RXPackets,
 		TxPackets: s.TXPackets, TxRetries: s.TXRetries, TxFailed: s.TXFailed,
 		RxDurationUS: s.RXDurationUS, TxDurationUS: s.TXDurationUS,
 		AirtimeWeight:     s.AirtimeWeight,

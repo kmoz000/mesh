@@ -29,6 +29,7 @@ const (
 	ctrlAttrMcastGroups     = 7
 	ctrlAttrMcastGrpName    = 1
 	ctrlAttrMcastGrpID      = 2
+	nl80211CmdGetIf         = 5
 	nl80211CmdNewIf         = 7
 	nl80211CmdDelIf         = 8
 	nl80211CmdSetSta        = 18
@@ -56,6 +57,7 @@ const (
 	nl80211AttrAirtimeWeight = 274 // NL80211_ATTR_AIRTIME_WEIGHT (273 is PEER_MEASUREMENTS)
 
 	nl80211IftypeStation   = 2
+	nl80211IftypeAP        = 3
 	nl80211IftypeMeshPoint = 7
 
 	CmdVendor               = 103
@@ -70,6 +72,8 @@ const (
 	QCASubcmdSpecial     = 0xce // special-case generic
 
 	staInfoInactive      = 1
+	staInfoRXBytes32     = 2
+	staInfoTXBytes32     = 3
 	staInfoRXPackets     = 9
 	staInfoTXPackets     = 10
 	staInfoTXRetries     = 11
@@ -154,6 +158,8 @@ type Station struct {
 	TXFailed         uint32
 	RXBytes          uint64
 	TXBytes          uint64
+	RXBytesBits      uint8 // 32 or 64; zero when absent
+	TXBytesBits      uint8
 	RXDurationUS     uint64
 	TXDurationUS     uint64
 	AirtimeWeight    uint16
@@ -167,6 +173,19 @@ type Survey struct {
 	TimeMs       uint64
 	BusyMs       uint64
 }
+
+// Interface is the channel and type snapshot returned by GET_INTERFACE.
+// HaveFreq distinguishes an unreported channel from a zero-MHz value.
+type Interface struct {
+	Ifindex  int
+	Name     string
+	Wiphy    int
+	Type     uint32
+	FreqMHz  uint32
+	HaveFreq bool
+}
+
+const InterfaceTypeAP = nl80211IftypeAP
 
 // Event is a parsed nl80211 multicast notification. Attrs aliases the
 // receive buffer and is only valid until the next Recv call. For
@@ -326,8 +345,48 @@ func findAttr(data []byte, wanted uint16) ([]byte, bool, error) {
 	return found, ok, err
 }
 
+func parseInterface(attrs []byte) (Interface, bool, error) {
+	var iface Interface
+	var haveIndex, haveWiphy, haveType bool
+	err := walkAttrs(attrs, func(typ uint16, payload []byte) error {
+		switch typ {
+		case nl80211AttrIfindex:
+			if len(payload) >= 4 {
+				iface.Ifindex = int(binary.NativeEndian.Uint32(payload))
+				haveIndex = true
+			}
+		case nl80211AttrIfname:
+			for n, b := range payload {
+				if b == 0 {
+					payload = payload[:n]
+					break
+				}
+			}
+			iface.Name = string(payload)
+		case nl80211AttrWiphy:
+			if len(payload) >= 4 {
+				iface.Wiphy = int(binary.NativeEndian.Uint32(payload))
+				haveWiphy = true
+			}
+		case nl80211AttrIftype:
+			if len(payload) >= 4 {
+				iface.Type = binary.NativeEndian.Uint32(payload)
+				haveType = true
+			}
+		case nl80211AttrWiphyFreq:
+			if len(payload) >= 4 {
+				iface.FreqMHz = binary.NativeEndian.Uint32(payload)
+				iface.HaveFreq = true
+			}
+		}
+		return nil
+	})
+	return iface, haveIndex && iface.Ifindex > 0 && iface.Name != "" && haveWiphy && haveType, err
+}
+
 func parseStation(attrs []byte) (Station, bool, error) {
 	var s Station
+	var haveRXBytes64, haveTXBytes64 bool
 	mac, ok, err := findAttr(attrs, nl80211AttrMAC)
 	if err != nil {
 		return s, false, err
@@ -381,15 +440,31 @@ func parseStation(attrs []byte) (Station, bool, error) {
 				s.TXFailed = binary.NativeEndian.Uint32(payload)
 				s.Have |= StationHasTXFailed
 			}
+		case staInfoRXBytes32:
+			if len(payload) >= 4 && !haveRXBytes64 {
+				s.RXBytes = uint64(binary.NativeEndian.Uint32(payload))
+				s.RXBytesBits = 32
+				s.Have |= StationHasRXBytes
+			}
+		case staInfoTXBytes32:
+			if len(payload) >= 4 && !haveTXBytes64 {
+				s.TXBytes = uint64(binary.NativeEndian.Uint32(payload))
+				s.TXBytesBits = 32
+				s.Have |= StationHasTXBytes
+			}
 		case staInfoRXBytes64:
 			if len(payload) >= 8 {
 				s.RXBytes = binary.NativeEndian.Uint64(payload)
+				s.RXBytesBits = 64
 				s.Have |= StationHasRXBytes
+				haveRXBytes64 = true
 			}
 		case staInfoTXBytes64:
 			if len(payload) >= 8 {
 				s.TXBytes = binary.NativeEndian.Uint64(payload)
+				s.TXBytesBits = 64
 				s.Have |= StationHasTXBytes
+				haveTXBytes64 = true
 			}
 		case staInfoRXDuration:
 			if len(payload) >= 8 {

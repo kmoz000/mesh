@@ -16,14 +16,23 @@ BIN="$ROOT/install/bin/wmeshd-aarch64"
 SSH="${SSH:-ssh -o StrictHostKeyChecking=accept-new}"
 SCP="${SCP:-scp -O}"
 [ "$#" -ge 1 ] || { echo "usage: $0 root@HOST [root@HOST ...]"; exit 2; }
+if command -v sha256sum >/dev/null 2>&1; then
+	BIN_SHA=$(sha256sum "$BIN" | awk '{print $1}')
+else
+	BIN_SHA=$(shasum -a 256 "$BIN" | awk '{print $1}')
+fi
 
 for H in "$@"; do
 	echo "== deploying to $H =="
-	$SSH "$H" 'mkdir -p /tmp/wmi/bin /tmp/wmi/files/etc/init.d /tmp/wmi/files/etc/config'
+	$SSH "$H" 'mkdir -p /tmp/wmi/bin /tmp/wmi/files/etc/init.d /tmp/wmi/files/etc/config /tmp/wmi/files/usr/libexec'
 	$SCP "$BIN" "$H:/tmp/wmi/bin/wmeshd-aarch64"
 	$SCP "$ROOT/install/files/etc/init.d/wmeshd" "$H:/tmp/wmi/files/etc/init.d/wmeshd"
+	$SCP "$ROOT/install/files/etc/init.d/wmeshd-root-ap" "$H:/tmp/wmi/files/etc/init.d/wmeshd-root-ap"
+	$SCP "$ROOT/install/files/usr/libexec/wmeshd-root-ap" "$H:/tmp/wmi/files/usr/libexec/wmeshd-root-ap"
 	$SCP "$ROOT/install/files/etc/config/wmesh" "$H:/tmp/wmi/files/etc/config/wmesh"
 	$SCP "$ROOT/install/install.sh" "$H:/tmp/wmi/install.sh"
+	REMOTE_SHA=$($SSH "$H" 'sha256sum /tmp/wmi/bin/wmeshd-aarch64' | awk '{print $1}')
+	[ "$REMOTE_SHA" = "$BIN_SHA" ] || { echo "binary SHA-256 mismatch on $H" >&2; exit 1; }
 	$SSH "$H" 'sh /tmp/wmi/install.sh'
 	echo
 done

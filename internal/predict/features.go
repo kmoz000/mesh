@@ -11,9 +11,8 @@ const (
 	// units to fit uint16. The plan's normalization denominator is 24010.
 	maxTXRate100Kbps = 24010
 
-	// tickDeltaMs is the assumed inter-observation interval in milliseconds
-	// (the agent tick is 2 s). Used for byte-rate and duration-fraction
-	// calculations. The Observation struct has no timestamp field.
+	// tickDeltaMs is the fallback interval for callers that do not provide the
+	// measured elapsed time in Observation.DeltaMs.
 	tickDeltaMs = 2000
 
 	// ewmAlpha is 0.3 in Q8.8 ≈ 77. ewmOneMinusAlpha = 256 - 77 = 179.
@@ -55,6 +54,7 @@ type Features [InputSize]int16
 // TXRateKbps and RXRateKbps are in units of 100 kbps (not kbps) so that
 // the EHT maximum (2.4 Gbps = 24010 × 100 kbps) fits in uint16.
 type Observation struct {
+	DeltaMs      uint32 // elapsed time since previous sample; 0 uses tickDeltaMs
 	RSSI         int8   // dBm (negative; e.g. -55)
 	NoiseDBm     int8   // dBm
 	TXRateKbps   uint16 // 100 kbps units
@@ -66,6 +66,8 @@ type Observation struct {
 	InactiveMs   uint32
 	TXBytes      uint64
 	RXBytes      uint64
+	TXBytesBits  uint8 // 32 or 64; zero means legacy full-width input
+	RXBytesBits  uint8
 	TXDurationUs uint64
 	RXDurationUs uint64
 }
@@ -85,6 +87,10 @@ func Extract(ring []Observation) Features {
 	}
 
 	cur := &ring[n-1]
+	intervalMs := uint64(cur.DeltaMs)
+	if intervalMs == 0 {
+		intervalMs = tickDeltaMs
+	}
 
 	// --- Feature 0: RSSI normalized = (rssi + 30) / 70 ---
 	f[0] = normalizeRSSI(int32(cur.RSSI))
@@ -129,8 +135,8 @@ func Extract(ring []Observation) Features {
 			dRetries := deltaU32(prev.TXRetries, cur.TXRetries)
 			dFailed := deltaU32(prev.TXFailed, cur.TXFailed)
 			// ratio = delta / dPkts as Q8.8
-			f[4] = clampQ8Positive(int32(dRetries) * q8one / int32(dPkts))
-			f[5] = clampQ8Positive(int32(dFailed) * q8one / int32(dPkts))
+			f[4] = ratioQ8(uint64(dRetries), uint64(dPkts))
+			f[5] = ratioQ8(uint64(dFailed), uint64(dPkts))
 		} else {
 			f[4] = q8half
 			f[5] = q8half
@@ -161,11 +167,11 @@ func Extract(ring []Observation) Features {
 	// --- Feature 10: Inactive ms normalized ---
 	// inactive / 10000, clamped to [0, 256]. Cap the input at 10000 to
 	// prevent int32 overflow on large InactiveMs values.
-	inactiveMs := int32(cur.InactiveMs)
+	inactiveMs := cur.InactiveMs
 	if inactiveMs > 10000 {
 		inactiveMs = 10000
 	}
-	f[10] = clampQ8Positive(inactiveMs * q8one / 10000)
+	f[10] = clampQ8Positive(int32(inactiveMs) * q8one / 10000)
 
 	// --- Features 11, 12: TX/RX byte rate ---
 	if n >= 2 {
@@ -175,11 +181,11 @@ func Extract(ring []Observation) Features {
 		// Rearranged: deltaBytes * 256 / (tickDeltaMs * 1_000_000)
 		// = deltaBytes / (tickDeltaMs * 1_000_000 / 256)
 		// = deltaBytes / 7812500 (integer divisor, avoids overflow)
-		dTX := deltaU64(prev.TXBytes, cur.TXBytes)
-		dRX := deltaU64(prev.RXBytes, cur.RXBytes)
-		const byteDivisor = uint64(tickDeltaMs) * 1000000 / q8one // 7812500
-		f[11] = clampQ8Positive(int32(dTX / byteDivisor))
-		f[12] = clampQ8Positive(int32(dRX / byteDivisor))
+		dTX := deltaBytes(prev.TXBytes, cur.TXBytes, prev.TXBytesBits, cur.TXBytesBits)
+		dRX := deltaBytes(prev.RXBytes, cur.RXBytes, prev.RXBytesBits, cur.RXBytesBits)
+		byteDivisor := intervalMs * 1000000 / q8one
+		f[11] = saturatingQuotient(dTX, byteDivisor)
+		f[12] = saturatingQuotient(dRX, byteDivisor)
 	} else {
 		f[11] = q8half
 		f[12] = q8half
@@ -192,10 +198,10 @@ func Extract(ring []Observation) Features {
 		// In Q8.8: fraction * 256 = ΔdurationUs * 256 / (tickDeltaMs * 1000)
 		dTXDur := deltaU64(prev.TXDurationUs, cur.TXDurationUs)
 		dRXDur := deltaU64(prev.RXDurationUs, cur.RXDurationUs)
-		const durDivisor = uint64(tickDeltaMs) * 1000 / q8one // 7812 (with rounding)
+		durDivisor := intervalMs * 1000 / q8one
 		if durDivisor > 0 {
-			f[13] = clampQ8Positive(int32(dTXDur / durDivisor))
-			f[14] = clampQ8Positive(int32(dRXDur / durDivisor))
+			f[13] = saturatingQuotient(dTXDur, durDivisor)
+			f[14] = saturatingQuotient(dRXDur, durDivisor)
 		}
 	} else {
 		f[13] = q8half
@@ -205,6 +211,11 @@ func Extract(ring []Observation) Features {
 	// --- Feature 15: Survey noise normalized ---
 	// (noise + 60) / 50, clamped [-256, 256]. Realistic noise (−90 to −100)
 	// is negative after this transform.
+	if cur.NoiseDBm == 0 {
+		f[15] = q8half // no survey measurement
+		f[16] = q8half
+		return f
+	}
 	f[15] = clampQ8((int32(cur.NoiseDBm) + 60) * q8one / 50)
 
 	// --- Feature 16: Channel busy fraction ---
@@ -252,6 +263,22 @@ func clampQ8Positive(v int32) int16 {
 	return int16(v)
 }
 
+// ratioQ8 saturates before multiplication so valid cumulative counters cannot
+// wrap a narrow intermediate and turn severe load into a healthy-looking zero.
+func ratioQ8(numerator, denominator uint64) int16 {
+	if denominator == 0 || numerator >= denominator {
+		return q8one
+	}
+	return int16(numerator * q8one / denominator)
+}
+
+func saturatingQuotient(numerator, denominator uint64) int16 {
+	if denominator == 0 || numerator >= denominator*q8one {
+		return q8one
+	}
+	return int16(numerator / denominator)
+}
+
 // deltaU32 computes the forward delta of a cumulative uint32 counter,
 // handling wraps (backward > 2^31) and resets (other backward → 0).
 func deltaU32(prev, cur uint32) uint32 {
@@ -272,6 +299,30 @@ func deltaU32(prev, cur uint32) uint32 {
 func deltaU64(prev, cur uint64) uint64 {
 	if cur >= prev {
 		return cur - prev
+	}
+	return 0
+}
+
+// deltaBytes respects the width reported by NL80211. Some QSDK station
+// replies provide only 32-bit byte counters; a rollover at 4 GiB is a valid
+// forward delta, while a small backward step is a reassociation reset. A
+// width change is also a reset. The 2^31 ambiguity threshold corresponds to
+// 8.59 Gbit/s over the daemon's usual two-second sampling interval.
+func deltaBytes(prev, cur uint64, prevBits, curBits uint8) uint64 {
+	if prevBits != curBits {
+		return 0
+	}
+	if curBits != 32 {
+		return deltaU64(prev, cur)
+	}
+	if prev > 0xffffffff || cur > 0xffffffff {
+		return 0
+	}
+	if cur >= prev {
+		return cur - prev
+	}
+	if prev-cur > 1<<31 {
+		return (1<<32 - prev) + cur
 	}
 	return 0
 }

@@ -2,6 +2,21 @@ package predict
 
 import "testing"
 
+func TestDeltaBytes32WrapAndReset(t *testing.T) {
+	if got := deltaBytes(0xffff_ff00, 0x100, 32, 32); got != 512 {
+		t.Fatalf("32-bit wrap delta = %d, want 512", got)
+	}
+	if got := deltaBytes(1000, 100, 32, 32); got != 0 {
+		t.Fatalf("32-bit reset delta = %d, want 0", got)
+	}
+	if got := deltaBytes(1000, 2000, 32, 64); got != 0 {
+		t.Fatalf("counter-width change delta = %d, want 0", got)
+	}
+	if got := deltaBytes(1<<32+1000, 1<<32+2000, 64, 64); got != 1000 {
+		t.Fatalf("64-bit delta = %d, want 1000", got)
+	}
+}
+
 // TestExtractSingleObservation verifies features from a one-element ring.
 // Features requiring two samples should get neutral or zero values.
 func TestExtractSingleObservation(t *testing.T) {

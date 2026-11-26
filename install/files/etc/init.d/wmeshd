@@ -13,10 +13,12 @@ start_service() {
 	. /lib/functions.sh
 	config_load wmesh
 
-	local enabled role net nodeid controller_id key_file controller_addr port key_id
-	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file gps rssi_magnitude
-	local mlo_ssid mlo_radios mlo_freqs gps_file steering busy_poll_us
+	local enabled role net nodeid controller_id key_file key_id
+	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file bh_orphan_takeover gps rssi_magnitude
+	local mlo_ssid mlo_radios mlo_freqs gps_file steering busy_poll_us predict_model
+	local bh_route_addr bh_route_gw bh_route_metric
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
+	local uplink_failover uplink_bridge uplink_wired_if
 	local tdma tdma_ifaces tdma_interval
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
@@ -27,21 +29,27 @@ start_service() {
 	config_get key_id        global key_id '1'
 	config_get bh_key_file   global backhaul_key_file ''
 	config_get_bool rssi_magnitude global qca_rssi_magnitude 0
-	config_get controller_addr global controller_addr ''
-	config_get port          global port '48213'
 	config_get bh_ssid       global backhaul_ssid ''
 	config_get bh_radio      global backhaul_radio ''
 	config_get bh_sta_if     global backhaul_sta_if 'wmbhsta0'
 	config_get bh_bssid      global backhaul_bssid ''
 	config_get bh_freq       global backhaul_freq ''
 	config_get_bool bh_4addr global backhaul_4addr 0
+	config_get_bool bh_orphan_takeover global backhaul_orphan_takeover 0
+	config_get_bool uplink_failover global uplink_failover 0
+	config_get uplink_bridge global uplink_bridge ''
+	config_get uplink_wired_if global uplink_wired_if ''
 	config_get mlo_ssid      global backhaul_mlo_ssid ''
 	config_get mlo_radios    global backhaul_mlo_radios ''
 	config_get mlo_freqs     global backhaul_mlo_freqs ''
+	config_get bh_route_addr global backhaul_route_addr ''
+	config_get bh_route_gw global backhaul_route_gw ''
+	config_get bh_route_metric global backhaul_route_metric '100'
 	config_get_bool gps      global gps 0
 	config_get gps_file      global gps_file ''
 	config_get_bool steering global steering 1
 	config_get busy_poll_us  global busy_poll_us ''
+	config_get predict_model global predict_model ''
 	config_get_bool mesh11s  global mesh11s 0
 	config_get m11s_id       global mesh11s_id ''
 	config_get m11s_radio    global mesh11s_radio ''
@@ -56,22 +64,44 @@ start_service() {
 	[ "$enabled" = "1" ] || { echo "wmeshd: disabled (uci set wmesh.global.enabled=1)"; return 0; }
 	[ -x "$BIN" ] || { echo "wmeshd: $BIN missing"; return 1; }
 	[ -n "$net" ]  || { echo "wmeshd: set wmesh.global.net"; return 1; }
+	if [ -n "$mlo_ssid" ]; then
+		[ "$role" != "root" ] && [ -n "$bh_ssid" ] && [ -n "$bh_radio" ] && [ -n "$mlo_radios" ] || {
+			echo 'wmeshd: MLO requires relay role, single-link fallback SSID/radio, and backhaul_mlo_radios'
+			return 1
+		}
+	fi
+	if [ -n "$predict_model" ] && [ "${predict_model#/}" = "$predict_model" ]; then
+		echo 'wmeshd: predict_model must be an absolute model bundle path'
+		return 1
+	fi
+	if [ "$uplink_failover" = "1" ]; then
+		[ "$role" != "root" ] && [ -n "$bh_ssid" ] && [ "$bh_4addr" = "1" ] && [ -z "$mlo_ssid" ] && [ -n "$uplink_bridge" ] && [ -n "$uplink_wired_if" ] || {
+			echo 'wmeshd: uplink_failover requires relay role, single-link backhaul_ssid, backhaul_4addr=1, uplink_bridge and uplink_wired_if; MLO is unsupported'
+			return 1
+		}
+	fi
+	if [ -n "$bh_route_addr" ] || [ -n "$bh_route_gw" ]; then
+		[ "$role" != "root" ] && [ -n "$bh_ssid" ] && [ -n "$mlo_ssid" ] &&
+			[ -n "$bh_route_addr" ] && [ -n "$bh_route_gw" ] || {
+			echo 'wmeshd: backhaul_route_addr/gw require relay role, single-link fallback and MLO'
+			return 1
+		}
+	fi
 
 	local apmode
 	set --
 	if [ "$role" = "root" ]; then
 		apmode=root
 		[ -f /etc/wmeshd/agents.txt ] || { echo 'wmeshd: /etc/wmeshd/agents.txt missing'; return 1; }
-		set -- controller -net "$net" -port "$port" -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json
+		set -- controller -net "$net" -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 		[ -f /etc/wmeshd/agents.txt ] && set -- "$@" -agents /etc/wmeshd/agents.txt
 	else
 		apmode=relay
 		[ -f "$key_file" ] || { echo "wmeshd: key file $key_file missing"; return 1; }
 		[ -n "$controller_id" ] || { echo "wmeshd: set wmesh.global.controller_id"; return 1; }
-		set -- agent -net "$net" -controller-id "$controller_id" -key-file "$key_file" -key-id "$key_id" -port "$port" -status /tmp/wmesh-status.json
+		set -- agent -net "$net" -controller-id "$controller_id" -key-file "$key_file" -key-id "$key_id" -status /tmp/wmesh-status.json
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
-		[ -n "$controller_addr" ] && set -- "$@" -controller-addr "$controller_addr"
 	fi
 
 	procd_open_instance
@@ -82,13 +112,17 @@ start_service() {
 	[ -n "$bh_bssid" ] && procd_append_param env "WMESH_BACKHAUL_BSSID=$bh_bssid"
 	[ -n "$bh_freq" ] && procd_append_param env "WMESH_BACKHAUL_FREQ=$bh_freq"
 	[ "$bh_4addr" = "1" ] && procd_append_param env WMESH_BACKHAUL_4ADDR=1
+	[ "$bh_orphan_takeover" = "1" ] && procd_append_param env WMESH_BACKHAUL_ORPHAN_TAKEOVER=1
+	[ "$uplink_failover" = "1" ] && procd_append_param env WMESH_UPLINK_FAILOVER=1 "WMESH_UPLINK_BRIDGE=$uplink_bridge" "WMESH_UPLINK_WIRED_IF=$uplink_wired_if"
 	[ -n "$mlo_ssid" ] && procd_append_param env "WMESH_BACKHAUL_MLO_SSID=$mlo_ssid" "WMESH_BACKHAUL_MLO_RADIOS=$mlo_radios"
 	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
+	[ -n "$bh_route_addr" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_ADDR=$bh_route_addr" "WMESH_BACKHAUL_ROUTE_GW=$bh_route_gw" "WMESH_BACKHAUL_ROUTE_METRIC=$bh_route_metric"
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	[ -n "$gps_file" ] && procd_append_param env "WMESH_GPS_FILE=$gps_file"
 	[ "$steering" = "0" ] && procd_append_param env WMESH_STEERING=0
 	[ -n "$busy_poll_us" ] && procd_append_param env "WMESH_BUSY_POLL_US=$busy_poll_us"
+	[ "$role" != "root" ] && [ -n "$predict_model" ] && procd_append_param env "WMESH_PREDICT_WEIGHTS=$predict_model"
 	if [ "$mesh11s" = "1" ]; then
 		if [ -n "$m11s_id" ]; then
 			procd_append_param env "WMESH_11S_ID=$m11s_id" "WMESH_11S_RADIO=$m11s_radio" "WMESH_11S_FREQ=$m11s_freq" "WMESH_11S_FORWARDING=$m11s_fwd"

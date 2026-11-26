@@ -14,6 +14,7 @@ const (
 	afNetlink            = 16
 	netlinkGeneric       = 16
 	maxStations          = 512
+	maxInterfaces        = 256
 	solNetlink           = 270
 	netlinkAddMembership = 1
 )
@@ -193,6 +194,28 @@ func (c *Client) Stations(ifindex int) ([]Station, error) {
 	return stations, err
 }
 
+// Interfaces is a read-only nl80211 snapshot. It rejects a truncated dump
+// because missing an AP would make a channel-compatibility guard unsafe.
+func (c *Client) Interfaces() ([]Interface, error) {
+	interfaces := make([]Interface, 0, 16)
+	err := c.execute(c.family, nl80211CmdGetIf, 0, nlmFRequest|nlmFDump, true, false,
+		nil, func(_ uint8, attrs []byte) error {
+			iface, ok, err := parseInterface(attrs)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrMalformed
+			}
+			if len(interfaces) >= maxInterfaces {
+				return ErrOverflow
+			}
+			interfaces = append(interfaces, iface)
+			return nil
+		})
+	return interfaces, err
+}
+
 // GetStation reads one peer by MAC. ok is false when the peer is absent.
 func (c *Client) GetStation(ifindex int, mac [6]byte) (Station, bool, error) {
 	if ifindex <= 0 || mac == ([6]byte{}) {
@@ -309,6 +332,11 @@ func withClient(fn func(*Client) error) error {
 
 func Stations(ifindex int) (out []Station, err error) {
 	err = withClient(func(c *Client) error { out, err = c.Stations(ifindex); return err })
+	return
+}
+
+func Interfaces() (out []Interface, err error) {
+	err = withClient(func(c *Client) error { out, err = c.Interfaces(); return err })
 	return
 }
 

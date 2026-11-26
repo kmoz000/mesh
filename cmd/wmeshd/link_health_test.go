@@ -1,0 +1,120 @@
+//go:build linux
+
+package main
+
+import (
+	"testing"
+	"time"
+
+	"wantasticmesh/internal/nlwifi"
+	"wantasticmesh/internal/predict"
+	"wantasticmesh/internal/wmproto"
+)
+
+func TestLinkHealthHysteresisAndMissingTelemetry(t *testing.T) {
+	h := &linkHealthTracker{}
+	now := time.Unix(100, 0)
+	s := nlwifi.Station{
+		MAC: [6]byte{1, 2, 3, 4, 5, 6}, SignalDBm: -80,
+		TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true,
+		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
+	}
+	if flags := h.observe(2, s, now); flags != 0 {
+		t.Fatalf("first sample flags = %x", flags)
+	}
+	// A second call within the same tick must not manufacture a second
+	// independent observation from the same cumulative counters.
+	if flags := h.observe(2, s, now.Add(100*time.Millisecond)); flags != 0 {
+		t.Fatalf("duplicate sample flags = %x", flags)
+	}
+	s.TxPackets = 20
+	if flags := h.observe(2, s, now.Add(time.Second)); flags != 0 {
+		t.Fatalf("one bad assessment flags = %x", flags)
+	}
+	s.TxPackets = 40
+	if flags := h.observe(2, s, now.Add(2*time.Second)); flags != wmproto.LinkDegrading {
+		t.Fatalf("sustained weak RSSI flags = %x", flags)
+	}
+	s.HaveSignal = false
+	if flags := h.observe(2, s, now.Add(3*time.Second)); flags != 0 {
+		t.Fatalf("unknown signal flags = %x", flags)
+	}
+	s.HaveSignal = true
+	s.SignalDBm = -50
+	for i := 4; i <= 6; i++ {
+		s.TxPackets += 20
+		flags := h.observe(2, s, now.Add(time.Duration(i)*time.Second))
+		if i < 6 && flags != wmproto.LinkDegrading {
+			t.Fatalf("recovery sample %d flags = %x", i, flags)
+		}
+		if i == 6 && flags != 0 {
+			t.Fatalf("recovered flags = %x", flags)
+		}
+	}
+}
+
+func TestLinkHealthResetsOnReassociation(t *testing.T) {
+	h := &linkHealthTracker{}
+	now := time.Unix(200, 0)
+	s := nlwifi.Station{MAC: [6]byte{1}, SignalDBm: -50,
+		TxBitrate100kbps: 10000, TxPackets: 1000, HaveSignal: true,
+		HaveTx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	h.observe(1, s, now)
+	s.TxPackets = 1
+	h.observe(1, s, now.Add(time.Second))
+	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
+	if len(state.samples) != 1 || state.model.MaxTXRate != 0 {
+		t.Fatalf("counter reset kept stale state: samples=%d max=%d", len(state.samples), state.model.MaxTXRate)
+	}
+}
+
+func TestLinkHealthUsesValidSurveyWithoutInventingMissingData(t *testing.T) {
+	h := &linkHealthTracker{}
+	s := nlwifi.Station{MAC: [6]byte{2}, SignalDBm: -45,
+		TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true,
+		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	now := time.Unix(250, 0)
+	h.observeWithSurvey(1, s, &nlwifi.Survey{FreqMHz: 6595, NoiseDBm: -94, ActiveMs: 100, BusyMs: 20}, now)
+	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
+	if got := state.samples[0]; got.NoiseDBm != -94 || got.BusyPct != 51 {
+		t.Fatalf("valid survey was not copied: %+v", got)
+	}
+	s.TxPackets = 20
+	h.observeWithSurvey(1, s, &nlwifi.Survey{FreqMHz: 6595, NoiseDBm: -94}, now.Add(time.Second))
+	if got := state.samples[1]; got.NoiseDBm != 0 || got.BusyPct != 0 {
+		t.Fatalf("missing survey was treated as measured: %+v", got)
+	}
+}
+
+func TestLinkHealthModelNeedsFullTelemetryWindow(t *testing.T) {
+	model := &predict.MLP{}
+	model.B3[2] = 256 // always predicts failing when consulted
+	h := &linkHealthTracker{model: model}
+	now := time.Unix(300, 0)
+	s := nlwifi.Station{MAC: [6]byte{9}, SignalDBm: -45,
+		TxBitrate100kbps: 10000, RxBitrate100kbps: 10000,
+		HaveSignal: true, HaveTx: true, HaveRx: true,
+		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
+		HaveTxBytes: true, HaveRxBytes: true, HaveTxDuration: true, HaveRxDuration: true}
+	for i := 0; i < 8; i++ {
+		if i == 3 {
+			s.HaveRxDuration = false
+		} else {
+			s.HaveRxDuration = true
+		}
+		s.TxPackets += 20
+		if flags := h.observe(1, s, now.Add(time.Duration(i)*time.Second)); flags != 0 {
+			t.Fatalf("incomplete window at sample %d produced %x", i, flags)
+		}
+	}
+	for i := 8; i <= 12; i++ {
+		s.TxPackets += 20
+		flags := h.observe(1, s, now.Add(time.Duration(i)*time.Second))
+		if i < 12 && flags != 0 {
+			t.Fatalf("model activated early at sample %d: %x", i, flags)
+		}
+		if i == 12 && flags != wmproto.LinkAnomaly|wmproto.LinkDegrading {
+			t.Fatalf("model did not activate after full window: %x", flags)
+		}
+	}
+}

@@ -90,6 +90,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "wmeshd backhaul:", err)
 			os.Exit(1)
 		}
+	case "root-ap":
+		if err := runRootAP(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "wmeshd root-ap:", err)
+			os.Exit(1)
+		}
 	case "run":
 		// Role is chosen by the ap_mode environment variable: "root" runs the
 		// controller (the AP-mode root of the mesh), anything else runs the
@@ -110,7 +115,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|backhaul|check|selftest|version|help>")
+	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|backhaul|root-ap|check|selftest|version|help>")
 	fmt.Fprintln(os.Stderr, "  run [role flags]             pick role from ap_mode env (root=controller, else relay)")
 	fmt.Fprintln(os.Stderr, "  daemon [-duration seconds]   run the read-only packet observer")
 	fmt.Fprintln(os.Stderr, "  observe [-duration seconds]  alias of daemon")
@@ -121,6 +126,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  status -state <file>         print a controller's last written graph")
 	fmt.Fprintln(os.Stderr, "  radio <show|txpower|channel> show radios, or guardedly set tx power / switch channel (txpower & channel need root)")
 	fmt.Fprintln(os.Stderr, "  backhaul <form|status|down>  form/inspect/remove wmeshd's own WPA3-SAE wireless backhaul STA (form/down need root)")
+	fmt.Fprintln(os.Stderr, "  root-ap render              write a private hostapd SAE config from a pre-derived SAE file")
 	fmt.Fprintln(os.Stderr, "  check <ethernet-frame-hex>   validate one IEEE 1905 frame")
 	fmt.Fprintln(os.Stderr, "  selftest                     verify the WantasticMesh v1 codec in-process")
 }

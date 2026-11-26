@@ -39,6 +39,8 @@ const (
 	LinkBackhaul      uint8 = 1 << 1 // carries mesh backhaul traffic
 	LinkBidirectional uint8 = 1 << 2 // confirmed usable in both directions
 	LinkMLO           uint8 = 1 << 3 // part of a multi-link (MLO) association
+	LinkAnomaly       uint8 = 1 << 4 // sustained failing backhaul classification
+	LinkDegrading     uint8 = 1 << 5 // sustained degrading or failing classification
 )
 
 // Radio flag bits.

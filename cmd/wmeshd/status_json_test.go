@@ -13,6 +13,32 @@ import (
 	"wantasticmesh/internal/wmproto"
 )
 
+func TestLinkTelemetryShowsModelCounterValidity(t *testing.T) {
+	var w jsonWriter
+	w.open("", '{')
+	writeLinkTelemetry(&w, []linkTelemetry{{
+		Peer: [6]byte{2, 3, 4, 5, 6, 7}, TxBytes: 1234, RxBytes: 5678,
+		TxBytesBits: 32, RxBytesBits: 32, ModelSampleComplete: false,
+	}})
+	w.close('}')
+	var doc struct {
+		Links []struct {
+			TxBytesBits         int  `json:"tx_bytes_bits"`
+			RxBytesBits         int  `json:"rx_bytes_bits"`
+			TxDurationAvailable bool `json:"tx_duration_available"`
+			RxDurationAvailable bool `json:"rx_duration_available"`
+			ModelSampleComplete bool `json:"model_sample_complete"`
+		} `json:"link_telemetry"`
+	}
+	if err := json.Unmarshal(w.b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Links) != 1 || doc.Links[0].TxBytesBits != 32 || doc.Links[0].RxBytesBits != 32 ||
+		doc.Links[0].TxDurationAvailable || doc.Links[0].RxDurationAvailable || doc.Links[0].ModelSampleComplete {
+		t.Fatalf("counter validity not reported: %+v", doc.Links)
+	}
+}
+
 func TestControllerStatusJSON(t *testing.T) {
 	now := time.Date(2026, 11, 17, 12, 0, 0, 0, time.UTC)
 	root := controller.Node{ID: wmproto.NodeID{0xaa}, Boot: wmproto.BootID{1}, Sequence: 7, LastSeen: now.Add(-2 * time.Second), LastReport: now.Add(-3 * time.Second), Reports: 4}
@@ -186,6 +212,9 @@ func TestAgentStatusJSONEscapesAndOmitsSecrets(t *testing.T) {
 	raw := agentStatusJSON(agentStatus{
 		Self: wmproto.NodeID{0xbb}, Controller: wmproto.NodeID{0xaa}, ControllerAlive: true,
 		BackhaulWanted: true, BackhaulUp: true, BackhaulSSID: "wmesh\"bh\n", BackhaulIface: "wmbhsta0",
+		UplinkManaged: true, UplinkBridge: "br-lan", UplinkWired: "eth1", UplinkMesh: "wmbhsta0", UplinkSelected: "wmbhsta0",
+		RouteManaged: true, RouteAddress: "10.98.98.2/30", RouteGateway: "10.98.98.1",
+		RouteMLO: "wmbhmld0", RouteSingle: "wmbhsta0", RouteSelected: "wmbhsta0",
 	}, now, now, nil, nil, nil)
 	var doc struct {
 		Role       string `json:"role"`
@@ -199,6 +228,21 @@ func TestAgentStatusJSONEscapesAndOmitsSecrets(t *testing.T) {
 			SSID      string `json:"ssid"`
 			Interface string `json:"interface"`
 		} `json:"backhaul"`
+		Uplink struct {
+			Managed  bool   `json:"managed"`
+			Bridge   string `json:"bridge"`
+			Wired    string `json:"wired_interface"`
+			Mesh     string `json:"mesh_interface"`
+			Selected string `json:"selected"`
+		} `json:"uplink"`
+		BackhaulRoute struct {
+			Managed  bool   `json:"managed"`
+			Address  string `json:"address"`
+			Gateway  string `json:"gateway"`
+			MLO      string `json:"mlo_interface"`
+			Single   string `json:"single_interface"`
+			Selected string `json:"selected"`
+		} `json:"backhaul_route"`
 		Radios []any `json:"radios"`
 		Links  []any `json:"links"`
 	}
@@ -208,8 +252,76 @@ func TestAgentStatusJSONEscapesAndOmitsSecrets(t *testing.T) {
 	if doc.Role != "agent" || !doc.Controller.Alive || !doc.Backhaul.Up || doc.Backhaul.SSID != "wmesh\"bh\n" || doc.Backhaul.Interface != "wmbhsta0" {
 		t.Fatalf("agent status: %+v", doc)
 	}
+	if !doc.Uplink.Managed || doc.Uplink.Bridge != "br-lan" || doc.Uplink.Wired != "eth1" || doc.Uplink.Mesh != "wmbhsta0" || doc.Uplink.Selected != "wmbhsta0" {
+		t.Fatalf("agent uplink status: %+v", doc.Uplink)
+	}
+	if !doc.BackhaulRoute.Managed || doc.BackhaulRoute.Address != "10.98.98.2/30" || doc.BackhaulRoute.Gateway != "10.98.98.1" ||
+		doc.BackhaulRoute.MLO != "wmbhmld0" || doc.BackhaulRoute.Single != "wmbhsta0" || doc.BackhaulRoute.Selected != "wmbhsta0" {
+		t.Fatalf("agent routed backhaul status: %+v", doc.BackhaulRoute)
+	}
 	if doc.Radios == nil || doc.Links == nil {
 		t.Fatalf("empty lists must be [] not null: %s", raw)
+	}
+}
+
+func TestAgentStatusJSONShowsPartialMLOAndSingleFallback(t *testing.T) {
+	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	status := agentStatus{
+		BackhaulWanted: true, BackhaulUp: true, BackhaulSSID: "wmesh-bh",
+		BackhaulIface: "wmbhmld0", BackhaulPath: "mlo", MLOConfigured: true,
+		MLOLinks: 2, MLOPrimary: "wmbhml0", MLOActive: []string{"wmbhml0"},
+		MLOStandbyConfigured: true, MLOStandbyReady: true, MLOStandbyAgeMs: 1200,
+	}
+	type mloView struct {
+		ConfiguredLinks  int      `json:"configured_links"`
+		ActiveLinks      int      `json:"active_links"`
+		Degraded         bool     `json:"degraded"`
+		PrimaryInterface string   `json:"primary_interface"`
+		ActiveInterfaces []string `json:"active_interfaces"`
+		Standby          struct {
+			Configured bool  `json:"configured"`
+			Ready      bool  `json:"ready"`
+			AgeMs      int64 `json:"last_confirmed_age_ms"`
+		} `json:"standby"`
+	}
+	type statusView struct {
+		Schema   int `json:"schema"`
+		Backhaul struct {
+			Up           bool    `json:"up"`
+			Interface    string  `json:"interface"`
+			SelectedPath string  `json:"selected_path"`
+			MLO          mloView `json:"mlo"`
+		} `json:"backhaul"`
+	}
+	// Decode by the public field names, including the nested MLO object.
+	decode := func(s agentStatus) statusView {
+		t.Helper()
+		var doc statusView
+		if err := json.Unmarshal(agentStatusJSON(s, now, now, nil, nil, nil), &doc); err != nil {
+			t.Fatal(err)
+		}
+		return doc
+	}
+	partial := decode(status)
+	if partial.Schema != statusSchema || !partial.Backhaul.Up || partial.Backhaul.Interface != "wmbhmld0" ||
+		partial.Backhaul.SelectedPath != "mlo" || partial.Backhaul.MLO.ConfiguredLinks != 2 ||
+		partial.Backhaul.MLO.ActiveLinks != 1 || !partial.Backhaul.MLO.Degraded ||
+		partial.Backhaul.MLO.PrimaryInterface != "wmbhml0" ||
+		!partial.Backhaul.MLO.Standby.Configured || !partial.Backhaul.MLO.Standby.Ready ||
+		partial.Backhaul.MLO.Standby.AgeMs != 1200 ||
+		len(partial.Backhaul.MLO.ActiveInterfaces) != 1 || partial.Backhaul.MLO.ActiveInterfaces[0] != "wmbhml0" {
+		t.Fatalf("partial MLO status: %+v", partial)
+	}
+	status.BackhaulIface, status.BackhaulPath = "wmbhsta0", "single"
+	status.MLOPrimary, status.MLOActive = "", nil
+	status.MLOStandbyReady = false
+	fallback := decode(status)
+	if !fallback.Backhaul.Up || fallback.Backhaul.SelectedPath != "single" ||
+		fallback.Backhaul.Interface != "wmbhsta0" || fallback.Backhaul.MLO.ActiveLinks != 0 ||
+		fallback.Backhaul.MLO.Degraded || fallback.Backhaul.MLO.PrimaryInterface != "" ||
+		fallback.Backhaul.MLO.Standby.Ready ||
+		fallback.Backhaul.MLO.ActiveInterfaces == nil {
+		t.Fatalf("fallback status: %+v", fallback)
 	}
 }
 

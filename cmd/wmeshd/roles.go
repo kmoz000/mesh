@@ -24,6 +24,7 @@ import (
 	"wantasticmesh/internal/ieee1905"
 	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/nlwifi"
+	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/steering"
 	"wantasticmesh/internal/transport"
@@ -34,6 +35,7 @@ import (
 // radioRefreshInterval is how often the agent re-probes its radios; capability
 // state changes rarely, so this stays well above the announce cadence.
 const radioRefreshInterval = 30 * time.Second
+const hostapdRefreshInterval = 10 * time.Second
 
 // meshGroup is the locally-administered multicast MAC for WantasticMesh control
 // discovery. Bytes 1-4 encode "WMSH" (0x57 0x4d 0x53 0x48); byte 0 is 0x03
@@ -51,6 +53,13 @@ const (
 	approxLinkBit = 0x01 // LinkRecord.Flags: inferred from 1905 observation, not verified
 	approxConf    = 32   // low confidence for observation-only links
 )
+
+func singleJoinTimeout(firstDedicatedStandby bool) time.Duration {
+	if firstDedicatedStandby {
+		return mloInitialStandbyJoinWait
+	}
+	return 20 * time.Second
+}
 
 // addrBook maps node ids to their last known transport address, bounded like
 // the rest of the daemon's state.
@@ -166,8 +175,9 @@ func (o *observedNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 // LinkBackhaul flag — the high-confidence, measured half of the topology that
 // the 1905-observed links only approximate.
 type measuredNeighbors struct {
-	src   *radio.Source
-	peers peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
+	src    *radio.Source
+	peers  peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
+	health *linkHealthTracker
 }
 
 // measuredPeer is a peer whose metrics must be read by a doit GET_STATION by MAC
@@ -246,6 +256,13 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			flags := wmproto.LinkBidirectional
 			if pr.Backhaul {
 				flags |= wmproto.LinkBackhaul
+				if m.health != nil {
+					var survey *nlwifi.Survey
+					if sv, ok, err := nlwifi.SurveyInUse(idx); err == nil && ok {
+						survey = &sv
+					}
+					flags |= m.health.observeWithSurvey(pr.LocalRadio, st, survey, now)
+				}
 			}
 			ms := st.InactiveMs
 			if ms > 0xffff {
@@ -291,7 +308,10 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 				Peer: s.MAC, LocalRadio: r.Index, SignalDBm: s.SignalDBm,
 				TxMbps: s.TxMbps(), RxMbps: s.RxMbps(),
 				TxBytes: s.TxBytes, RxBytes: s.RxBytes,
-				TxPackets: s.TxPackets, RxPackets: s.RxPackets,
+				TxBytesBits: s.TxBytesBits, RxBytesBits: s.RxBytesBits,
+				HaveTxDuration: s.HaveTxDuration, HaveRxDuration: s.HaveRxDuration,
+				ModelSampleComplete: fullModelCounters(s),
+				TxPackets:           s.TxPackets, RxPackets: s.RxPackets,
 				TxRetries: s.TxRetries, TxFailed: s.TxFailed,
 				InactiveMs: s.InactiveMs,
 			})
@@ -311,7 +331,10 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 				Peer: pr.MAC, LocalRadio: pr.LocalRadio, SignalDBm: st.SignalDBm,
 				TxMbps: st.TxMbps(), RxMbps: st.RxMbps(),
 				TxBytes: st.TxBytes, RxBytes: st.RxBytes,
-				TxPackets: st.TxPackets, RxPackets: st.RxPackets,
+				TxBytesBits: st.TxBytesBits, RxBytesBits: st.RxBytesBits,
+				HaveTxDuration: st.HaveTxDuration, HaveRxDuration: st.HaveRxDuration,
+				ModelSampleComplete: fullModelCounters(st),
+				TxPackets:           st.TxPackets, RxPackets: st.RxPackets,
 				TxRetries: st.TxRetries, TxFailed: st.TxFailed,
 				InactiveMs: st.InactiveMs,
 			})
@@ -483,6 +506,49 @@ func usableIfindexes() []uint32 {
 	return out
 }
 
+// multicastInterfaces tracks active interface indices for a raw control
+// socket. Backhaul interfaces can disappear and return with a new ifindex;
+// keeping the startup list would strand multicast discovery after failover.
+type multicastInterfaces struct {
+	joined    map[uint32]bool
+	attempted map[uint32]bool
+}
+
+func (m *multicastInterfaces) refresh(raw *transport.Raw) []uint32 {
+	current := usableIfindexes()
+	if m.joined == nil {
+		m.joined = make(map[uint32]bool)
+		m.attempted = make(map[uint32]bool)
+	}
+	for _, idx := range current {
+		if m.joined[idx] {
+			continue
+		}
+		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
+			if !m.attempted[idx] {
+				fmt.Fprintln(os.Stderr, "control multicast:", err)
+			}
+			m.attempted[idx] = true
+			continue
+		}
+		m.joined[idx] = true
+	}
+	for idx := range m.joined {
+		present := false
+		for _, currentIdx := range current {
+			if currentIdx == idx {
+				present = true
+				break
+			}
+		}
+		if !present {
+			delete(m.joined, idx)
+			delete(m.attempted, idx)
+		}
+	}
+	return current
+}
+
 // busyPollUS reads the WMESH_BUSY_POLL_US environment variable and returns the
 // SO_BUSY_POLL budget in microseconds, or 0 (disabled) if unset. Busy-polling
 // tells the kernel to poll the NIC driver for the given duration before sleeping
@@ -612,14 +678,23 @@ func applyBackhaul(caps *radio.Capabilities) {
 type backhaulManager struct {
 	cfg backhaul.Config
 
-	mu      sync.Mutex
-	link    *backhaul.Link
-	owned   bool // true only for a vdev this process created with Form
-	forming bool
-	lastTry time.Time
-	wait    time.Duration // before the next attempt; grows while formation keeps failing
-	downAt  time.Time     // when the link was first seen down; zero while it is up
-	gen     uint64        // bumped whenever the link comes up or goes away
+	mu                   sync.Mutex
+	link                 *backhaul.Link
+	owned                bool      // true only for a vdev this process created with Form
+	orphanTakeover       bool      // explicit opt-in to reclaim a stale wmbhsta0
+	orphanSince          time.Time // first verified unassociated observation
+	orphanScanning       bool      // whether the current grace tracks a stuck scan
+	forming              bool
+	lastTry              time.Time
+	wait                 time.Duration // before the next attempt; grows while formation keeps failing
+	downAt               time.Time     // when the link was first seen down; zero while it is up
+	gen                  uint64        // bumped whenever the link comes up or goes away
+	standbyRepairing     bool
+	standbyDownAt        time.Time
+	standbyRetryAt       time.Time
+	standbyWait          time.Duration
+	standbyConfirmedAt   time.Time      // last successful Matches on this link
+	standbyConfirmedLink *backhaul.Link // binds the confirmation to one vdev
 
 	mlo mloManager // multi-link association, preferred over the single link when configured
 }
@@ -627,13 +702,34 @@ type backhaulManager struct {
 const (
 	// backhaulCheck is how often a healthy link is re-verified and how soon a
 	// first re-formation is attempted once it is found down.
-	backhaulCheck = 2 * time.Second
+	backhaulCheck = time.Second
 	// backhaulMaxWait caps the backoff between failed formation attempts.
 	backhaulMaxWait = 16 * time.Second
 	// backhaulGrace is how long a supplicant that is visibly reconnecting is
 	// left to it before the interface is torn down and formed from scratch.
 	backhaulGrace = 8 * time.Second
+	// A supplicant pinned to an obsolete BSSID can report SCANNING forever.
+	// Only explicit orphan takeover may interrupt such a scan, after this bound.
+	backhaulStuckScan = 60 * time.Second
 )
+
+// orphanTakeoverDecision permits reclaiming only the daemon's conventional
+// single-link vdev after repeated, successful observations of no association.
+// A mismatched active association or any failed status read resets the grace.
+func orphanTakeoverDecision(now, since time.Time, wasScanning, optIn bool, ifname string, st backhaul.LinkStatus, statusErr error) (time.Time, bool, bool) {
+	if !optIn || ifname != "wmbhsta0" || st.Matches || st.Associated ||
+		(st.Reconnecting && !st.Scanning) || statusErr != nil {
+		return time.Time{}, false, false
+	}
+	if since.IsZero() || wasScanning != st.Scanning {
+		return now, st.Scanning, false
+	}
+	grace := backhaulGrace
+	if st.Scanning {
+		grace = backhaulStuckScan
+	}
+	return since, st.Scanning, now.Sub(since) >= grace
+}
 
 // newBackhaulManagerFromEnv builds a manager from the environment and the
 // network key. When WMESH_BACKHAUL_SSID is unset the manager is inert
@@ -641,6 +737,7 @@ const (
 // caller wipes it) to derive the SAE password once.
 func newBackhaulManagerFromEnv() (*backhaulManager, error) {
 	m := &backhaulManager{wait: backhaulCheck}
+	m.orphanTakeover = os.Getenv("WMESH_BACKHAUL_ORPHAN_TAKEOVER") == "1"
 	ssid := os.Getenv("WMESH_BACKHAUL_SSID")
 	if ssid == "" {
 		return m, nil // backhaul formation not requested
@@ -732,6 +829,15 @@ func (m *backhaulManager) work() {
 		}
 	}
 	m.mu.Lock()
+	firstStandbyJoin := m.mlo.standbyFirstPending
+	m.mlo.standbyFirstPending = false
+	standbyRepairing := m.standbyRepairing
+	m.mu.Unlock()
+	if standbyRepairing {
+		up = true // the dedicated-radio worker owns the single-link vdev
+		return
+	}
+	m.mu.Lock()
 	link := m.link
 	m.mu.Unlock()
 	if link != nil {
@@ -771,10 +877,13 @@ func (m *backhaulManager) work() {
 	// avoids deleting an active QSDK backhaul during daemon startup.
 	if _, e := nlwifi.IfIndex(m.cfg.IfName); e == nil {
 		if l, ae := backhaul.Attach(m.cfg); ae == nil {
-			if matches, me := l.Matches(); me == nil && matches {
+			st, se := l.Observe()
+			if se == nil && st.Matches {
 				m.mu.Lock()
 				m.link = l
 				m.owned = false
+				m.orphanSince = time.Time{}
+				m.orphanScanning = false
 				m.gen++
 				m.mu.Unlock()
 				up = true
@@ -782,12 +891,53 @@ func (m *backhaulManager) work() {
 				fmt.Printf("agent backhaul observed: %s <-> %s\n", m.cfg.IfName, l.PeerBSSID())
 				return
 			}
+			m.mu.Lock()
+			reclaim := false
+			m.orphanSince, m.orphanScanning, reclaim = orphanTakeoverDecision(time.Now(), m.orphanSince,
+				m.orphanScanning, m.orphanTakeover, m.cfg.IfName, st, se)
+			grace := backhaulGrace
+			if m.orphanScanning {
+				grace = backhaulStuckScan
+			}
+			m.mu.Unlock()
+			if reclaim {
+				// A fresh, consistent status snapshot immediately precedes the
+				// destructive step. A new association or state change restarts grace.
+				fresh, err := l.Observe()
+				m.mu.Lock()
+				m.orphanSince, m.orphanScanning, reclaim = orphanTakeoverDecision(time.Now(), m.orphanSince,
+					m.orphanScanning, m.orphanTakeover, m.cfg.IfName, fresh, err)
+				m.mu.Unlock()
+				if reclaim {
+					if err := l.Teardown(); err != nil {
+						fmt.Fprintln(os.Stderr, "agent backhaul: orphan teardown:", err)
+						return
+					}
+					m.mu.Lock()
+					m.orphanSince = time.Time{}
+					m.orphanScanning = false
+					m.mu.Unlock()
+					fmt.Printf("agent backhaul: reclaimed unassociated orphan %s after %s grace\n", m.cfg.IfName, grace)
+					goto formSingle
+				}
+			}
 			l.Detach()
 		}
 		fmt.Fprintf(os.Stderr, "agent backhaul: %s exists but is not associated with the configured AP; leaving it untouched\n", m.cfg.IfName)
 		return
 	}
-	formed, err := backhaul.Form(m.cfg, 20*time.Second)
+	m.mu.Lock()
+	m.orphanSince = time.Time{}
+	m.orphanScanning = false
+	m.mu.Unlock()
+formSingle:
+	if m.mlo.wanted() && !singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links) {
+		if err := backhaul.CheckAPChannel(m.cfg.Phy, m.cfg.ScanFreqMHz); err != nil {
+			fmt.Fprintln(os.Stderr, "agent backhaul:", err)
+			return
+		}
+	}
+	formed, err := backhaul.Form(m.cfg, singleJoinTimeout(firstStandbyJoin))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", err)
 		return
@@ -819,13 +969,14 @@ func (m *backhaulManager) MeasuredPeers() []measuredPeer {
 	}
 	m.mu.Lock()
 	link := m.link
+	standbyRepairing := m.standbyRepairing
 	if m.mlo.link != nil {
 		peers := m.mloPeers()
 		m.mu.Unlock()
 		return peers
 	}
 	m.mu.Unlock()
-	if link == nil {
+	if link == nil || standbyRepairing {
 		return nil
 	}
 	bssid := m.cfg.BSSID
@@ -863,6 +1014,81 @@ func (m *backhaulManager) iface() string {
 		return m.mlo.cfg.MLDIfName
 	}
 	return m.cfg.IfName
+}
+
+// activeIface takes the association and device name from one state snapshot.
+// Route handoff must not choose a device from a later, different association.
+func (m *backhaulManager) activeIface() string {
+	if m == nil {
+		return ""
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.downAt.IsZero() {
+		return ""
+	}
+	if m.mlo.link != nil {
+		return m.mlo.cfg.MLDIfName
+	}
+	if m.link != nil {
+		return m.cfg.IfName
+	}
+	return ""
+}
+
+type backhaulStatusSnapshot struct {
+	wanted, up, mloConfigured  bool
+	ssid, iface, path, primary string
+	configuredLinks            int
+	activeInterfaces           []string
+	standbyConfigured          bool
+	standbyReady               bool
+	standbyAgeMs               int64 // -1 until a matching association is confirmed
+}
+
+// statusSnapshot reads the selected path and MLO membership under one lock.
+// The active slice is copied so a concurrent association update cannot change
+// it while the JSON writer is running.
+func (m *backhaulManager) statusSnapshot() backhaulStatusSnapshot {
+	return m.statusSnapshotAt(time.Now())
+}
+
+const standbyStatusFreshness = 3 * time.Second
+
+func (m *backhaulManager) statusSnapshotAt(now time.Time) backhaulStatusSnapshot {
+	if m == nil {
+		return backhaulStatusSnapshot{}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s := backhaulStatusSnapshot{
+		wanted: m.wanted(), ssid: m.cfg.SSID, iface: m.cfg.IfName,
+		mloConfigured: m.mlo.wanted(), configuredLinks: len(m.mlo.cfg.Links),
+		standbyAgeMs: -1,
+	}
+	if !s.wanted {
+		return s
+	}
+	s.standbyConfigured = s.mloConfigured && !singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links)
+	if s.standbyConfigured && m.link != nil && m.standbyConfirmedLink == m.link && !m.standbyConfirmedAt.IsZero() {
+		age := now.Sub(m.standbyConfirmedAt)
+		if age >= 0 {
+			s.standbyAgeMs = age.Milliseconds()
+			s.standbyReady = age <= standbyStatusFreshness && m.mlo.link != nil && m.mlo.state.Primary != "" && m.downAt.IsZero()
+		}
+	}
+	s.up = (m.link != nil || m.mlo.link != nil) && m.downAt.IsZero()
+	if m.mlo.link != nil {
+		s.iface = m.mlo.cfg.MLDIfName
+		if s.up {
+			s.path = "mlo"
+			s.primary = m.mlo.state.Primary
+			s.activeInterfaces = append([]string(nil), m.mlo.state.Active...)
+		}
+	} else if m.link != nil && s.up {
+		s.path = "single"
+	}
+	return s
 }
 
 func (m *backhaulManager) generation() uint64 {
@@ -953,6 +1179,32 @@ func runByMode(args []string) (string, error) {
 
 // --- controller role ---
 
+// sentQuery retains a pending challenge and permits at most two one-shot
+// alternate destinations for a replayed Announce. The primary destination
+// remains fixed until a fresh Query is built.
+type sentQuery struct {
+	buf        [wmproto.MaxDatagram]byte
+	n          int
+	to         transport.Addr
+	sentAt     time.Time
+	alternates [2]transport.Addr
+	altCount   uint8
+}
+
+func (q *sentQuery) allowRepeat(from transport.Addr) bool {
+	if q == nil || q.n == 0 || q.to == from || int(q.altCount) >= len(q.alternates) {
+		return false
+	}
+	for _, used := range q.alternates[:q.altCount] {
+		if used == from {
+			return false
+		}
+	}
+	q.alternates[q.altCount] = from
+	q.altCount++
+	return true
+}
+
 func runController(args []string) error {
 	fs := flag.NewFlagSet("controller", flag.ContinueOnError)
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
@@ -999,12 +1251,8 @@ func runController(args []string) error {
 	for _, w := range rawWarnings {
 		fmt.Fprintln(os.Stderr, "controller transport:", w)
 	}
-	ifindexes := usableIfindexes()
-	for _, idx := range ifindexes {
-		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
-			fmt.Fprintln(os.Stderr, "controller:", err)
-		}
-	}
+	var multicast multicastInterfaces
+	ifindexes := multicast.refresh(raw)
 	pktFd, joined, err := openPacketObserver()
 	if err != nil {
 		return err
@@ -1040,16 +1288,9 @@ func runController(args []string) error {
 		}
 		return reach.lookup(id)
 	}
-	// The newest Query sent to each agent, kept so that it can be repeated
-	// byte for byte to another source of the same Announce. sentAt records the
-	// userspace TX timestamp for the most recent send; matched against the
-	// kernel RX timestamp of the returned Report to compute RTT.
-	type sentQuery struct {
-		buf    [wmproto.MaxDatagram]byte
-		n      int
-		to     transport.Addr
-		sentAt time.Time // time.Now() immediately before sendto
-	}
+	// The newest Query sent to each agent, kept so that a bounded replay can
+	// reach an alternate source. sentAt is the original userspace TX time for
+	// the matched Report's RTT.
 	lastQ := map[wmproto.NodeID]*sentQuery{}
 	// rttUS tracks the most recent control-plane RTT per agent (microseconds).
 	// RTT = rx_time(Report) - tx_time(Query), where rx_time is the kernel
@@ -1070,7 +1311,7 @@ func runController(args []string) error {
 			q.n = 0
 			return
 		}
-		q.n, q.to = n, to
+		q.n, q.to, q.altCount = n, to, 0
 		q.sentAt = time.Now() // userspace TX timestamp, taken as close to sendto as possible
 		_ = raw.SendTo(to, q.buf[:n])
 		met.TxFrames++
@@ -1161,8 +1402,7 @@ func runController(args []string) error {
 					query(sender, addr, now)
 				}
 			case wmproto.VerdictRepeat:
-				if q := lastQ[sender]; q != nil && q.n > 0 && q.to != from && ctrl.Unanswered(sender) {
-					q.to = from
+				if q := lastQ[sender]; q != nil && ctrl.Unanswered(sender) && q.allowRepeat(from) {
 					_ = raw.SendTo(from, q.buf[:q.n])
 					met.TxFrames++
 					met.TxBytes += uint64(q.n)
@@ -1195,12 +1435,8 @@ func runController(args []string) error {
 				// Classify outbound by its type byte.
 				if len(ack) >= 6 && ack[5] == byte(wmproto.Ack) {
 					met.AcksSent++
-					met.ExchangesComplete++
 					// Full round-trip: Announce recv → Ack send.
-					if startNs, ok := exchangeStartNs[sender]; ok {
-						met.recordFullRTT(ackT.UnixNano() - startNs)
-						delete(exchangeStartNs, sender)
-					}
+					completeControllerExchange(met, exchangeStartNs, sender, ackT)
 				} else if len(ack) >= 6 && ack[5] == byte(wmproto.Query) {
 					met.QueriesSent++ // probe query
 				}
@@ -1235,7 +1471,7 @@ func runController(args []string) error {
 		if hub.nl != nil {
 			hubState.NL80211Groups = []string{"mlme", "scan", "regulatory"}
 		}
-		hubState.HostapdInterfaces = hub.ifaceNames
+		hubState.HostapdInterfaces = append([]string(nil), hub.ifaceNames...)
 
 		hub.onStaConnect = func(ev hostapd.StaEvent) {
 			kmet.StaConnects.Add(1)
@@ -1283,12 +1519,29 @@ func runController(args []string) error {
 				var mac [6]byte
 				copy(mac[:], h.Node[:6])
 				sock, found := staSocket[mac]
+				if !found && hub != nil {
+					sock, found = findStationSocket(hub.ifacePath, mac)
+					if found {
+						staSocket[mac] = sock
+					}
+				}
 				if !found {
 					fmt.Fprintf(os.Stderr, "steering: no hostapd socket for node %x (sta not associated via hostapd)\n", h.Node)
 					continue
 				}
 				req := steering.Request{StaMAC: mac}
-				if err := dispatchSteering(sock, req); err != nil {
+				err := dispatchSteering(sock, req)
+				if err != nil && hub != nil {
+					delete(staSocket, mac)
+					if replacement, ok := findStationSocket(hub.ifacePath, mac); ok && replacement != sock {
+						sock = replacement
+						err = dispatchSteering(sock, req)
+						if err == nil {
+							staSocket[mac] = sock
+						}
+					}
+				}
+				if err != nil {
 					fmt.Fprintf(os.Stderr, "steering: %v\n", err)
 					continue
 				}
@@ -1304,14 +1557,47 @@ func runController(args []string) error {
 	// Inject vendor IE into AP beacons.
 	var netID [8]byte
 	copy(netID[:], network[:8])
-	if n := injectVendorIE(vendorie.RoleController, netID, vendorie.Capabilities{}); n > 0 {
+	vendorIEPaths := make(map[string]bool)
+	for _, path := range injectVendorIEPaths(hostapdSocketPaths(), vendorie.RoleController, netID, vendorie.Capabilities{}) {
+		vendorIEPaths[path] = true
+	}
+	if n := len(vendorIEPaths); n > 0 {
 		kmet.VendorIEInjected.Store(int64(n))
 		hubState.VendorIECount = n
 		hubState.VendorIERole = "controller"
 		fmt.Fprintf(os.Stderr, "vendor-ie: injected on %d interfaces\n", n)
 	}
 
+	lastHostapdRefresh := time.Now()
 	tick := func(now time.Time) {
+		if hub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
+			lastHostapdRefresh = now
+			changed := hub.refreshHostapd(loop)
+			for mac, path := range staSocket {
+				for _, old := range changed.retired {
+					if path == old {
+						delete(staSocket, mac)
+						break
+					}
+				}
+			}
+			for _, path := range changed.retired {
+				delete(vendorIEPaths, path)
+			}
+			var unmarked []string
+			for _, path := range hub.ifacePath {
+				if !vendorIEPaths[path] {
+					unmarked = append(unmarked, path)
+				}
+			}
+			for _, path := range injectVendorIEPaths(unmarked, vendorie.RoleController, netID, vendorie.Capabilities{}) {
+				vendorIEPaths[path] = true
+				kmet.VendorIEInjected.Add(1)
+			}
+			hubState.VendorIECount = len(vendorIEPaths)
+			hubState.HostapdInterfaces = append([]string(nil), hub.ifaceNames...)
+		}
+		multicast.refresh(raw)
 		ctrl.Maintain(now)
 		// Log each node joining, going stale or coming back, once.
 		if ctrl.Changes() != logChanges {
@@ -1496,6 +1782,35 @@ func writeState(ctrl *controller.Controller, path string, now time.Time) {
 	_ = os.Rename(tmp, path)
 }
 
+// completeControllerExchange only counts an Ack while its started exchange
+// is still pending. Repeated Reports can generate repeated Acks.
+func completeControllerExchange(met *ctrlMetrics, starts map[wmproto.NodeID]int64, sender wmproto.NodeID, ackAt time.Time) bool {
+	startNs, ok := starts[sender]
+	if !ok {
+		return false
+	}
+	met.ExchangesComplete++
+	met.recordFullRTT(ackAt.UnixNano() - startNs)
+	delete(starts, sender)
+	return true
+}
+
+// completeReportExchange counts a matching Ack once. Duplicate Ack frames
+// may still arrive on multiple observed interfaces, but they are not new
+// completed exchanges or new RTT samples.
+func completeReportExchange(met *ctrlMetrics, sentAt *time.Time, exchange [16]byte, ack []byte, receivedAt time.Time) (int64, bool) {
+	if len(ack) < 56 || ack[5] != byte(wmproto.Ack) || sentAt.IsZero() || string(ack[40:56]) != string(exchange[:]) {
+		return 0, false
+	}
+	rtt := receivedAt.Sub(*sentAt)
+	met.ExchangesComplete++
+	*sentAt = time.Time{}
+	if rtt > 0 {
+		return rtt.Microseconds(), true
+	}
+	return 0, true
+}
+
 // --- agent role ---
 
 func runAgent(args []string) error {
@@ -1535,6 +1850,21 @@ func runAgent(args []string) error {
 	if err != nil {
 		return err
 	}
+	uplinkMgr, err := newUplinkManagerFromEnv(bhMgr)
+	if err != nil {
+		return err
+	}
+	routeMgr, err := newBackhaulRouteManagerFromEnv(bhMgr)
+	if err != nil {
+		return err
+	}
+	if uplinkMgr != nil {
+		defer func() {
+			if err := uplinkMgr.Restore(); err != nil {
+				fmt.Fprintln(os.Stderr, "agent uplink restore:", err)
+			}
+		}()
+	}
 	gpsSrc := newGPSPositionSource()
 	neigh := &observedNeighbors{}
 	// Radio telemetry is best-effort: on a device the prober reads real radios
@@ -1555,7 +1885,18 @@ func runAgent(args []string) error {
 			fmt.Fprintln(os.Stderr, "agent: radio probe:", e)
 		}
 	}
-	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr}, observed: neigh}
+	var health linkHealthTracker
+	if path := os.Getenv("WMESH_PREDICT_WEIGHTS"); path != "" {
+		model, loadErr := predict.LoadVerifiedWeights(path)
+		if loadErr != nil {
+			return fmt.Errorf("agent prediction model: %w", loadErr)
+		}
+		if model == nil {
+			return fmt.Errorf("agent prediction model: %s does not exist", path)
+		}
+		health.model = model
+	}
+	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
 	ag, err := agent.New(agent.Config{
 		Network:    network,
 		Self:       self,
@@ -1582,12 +1923,8 @@ func runAgent(args []string) error {
 	for _, w := range rawWarnings {
 		fmt.Fprintln(os.Stderr, "agent transport:", w)
 	}
-	ifindexes := usableIfindexes()
-	for _, idx := range ifindexes {
-		if err := raw.JoinMulticast(meshGroup, int(idx)); err != nil {
-			fmt.Fprintln(os.Stderr, "agent:", err)
-		}
-	}
+	var multicast multicastInterfaces
+	ifindexes := multicast.refresh(raw)
 	pktFd, joined, err := openPacketObserver()
 	if err != nil {
 		return err
@@ -1682,13 +2019,9 @@ func runAgent(args []string) error {
 				agentMet.LastTxAt = time.Now()
 			}
 			// Inbound Ack (type 4): match Exchange to compute RTT.
-			if n >= 56 && rawBuf[5] == byte(wmproto.Ack) && herr == nil && !reportSentAt.IsZero() {
-				if string(rawBuf[40:56]) == string(reportExchange[:]) {
-					rtt := rxTime.Sub(reportSentAt)
-					if rtt > 0 {
-						agentRTTUS = rtt.Microseconds()
-					}
-					agentMet.ExchangesComplete++
+			if herr == nil {
+				if rttUS, matched := completeReportExchange(agentMet, &reportSentAt, reportExchange, rawBuf[:n], rxTime); matched && rttUS > 0 {
+					agentRTTUS = rttUS
 				}
 			}
 			if now := time.Now(); ag.AnnounceDue(now) {
@@ -1710,7 +2043,7 @@ func runAgent(args []string) error {
 		if agentHub.nl != nil {
 			agentHubState.NL80211Groups = []string{"mlme", "scan", "regulatory"}
 		}
-		agentHubState.HostapdInterfaces = agentHub.ifaceNames
+		agentHubState.HostapdInterfaces = append([]string(nil), agentHub.ifaceNames...)
 		agentHub.onStaConnect = func(ev hostapd.StaEvent) {
 			agentKmet.StaConnects.Add(1)
 			fmt.Fprintf(os.Stderr, "sta-connect: %x iface=%s\n", ev.MAC, ev.Iface)
@@ -1740,7 +2073,11 @@ func runAgent(args []string) error {
 	// Inject vendor IE into AP beacons.
 	var netID [8]byte
 	copy(netID[:], network[:8])
-	if n := injectVendorIE(vendorie.RoleAgent, netID, vendorie.Capabilities{}); n > 0 {
+	vendorIEPaths := make(map[string]bool)
+	for _, path := range injectVendorIEPaths(hostapdSocketPaths(), vendorie.RoleAgent, netID, vendorie.Capabilities{}) {
+		vendorIEPaths[path] = true
+	}
+	if n := len(vendorIEPaths); n > 0 {
 		agentKmet.VendorIEInjected.Store(int64(n))
 		agentHubState.VendorIECount = n
 		agentHubState.VendorIERole = "agent"
@@ -1755,6 +2092,7 @@ func runAgent(args []string) error {
 	lastProbe := time.Now()
 	lastGen := bhMgr.generation()
 	announce = func(now time.Time) {
+		ifindexes = multicast.refresh(raw)
 		n, aerr := ag.Announce(annBuf[:], now)
 		if aerr != nil {
 			return
@@ -1787,10 +2125,57 @@ func runAgent(args []string) error {
 		cachedCoalesce = append(cachedCoalesce, ifaceCoalesce{Name: ifc.Name, Coalesce: c})
 	}
 	var statusAt time.Time
+	var lastUplinkError time.Time
+	var lastRouteError time.Time
 	var statusRadios [wmproto.MaxRadios]wmproto.RadioRecord
 	var statusLinks [wmproto.MaxLinks]wmproto.LinkRecord
+	lastHostapdRefresh := time.Now()
 	tick := func(now time.Time) {
+		if agentHub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
+			lastHostapdRefresh = now
+			changed := agentHub.refreshHostapd(loop)
+			for _, path := range changed.retired {
+				delete(vendorIEPaths, path)
+			}
+			var unmarked []string
+			for _, path := range agentHub.ifacePath {
+				if !vendorIEPaths[path] {
+					unmarked = append(unmarked, path)
+				}
+			}
+			for _, path := range injectVendorIEPaths(unmarked, vendorie.RoleAgent, netID, vendorie.Capabilities{}) {
+				vendorIEPaths[path] = true
+				agentKmet.VendorIEInjected.Add(1)
+			}
+			agentHubState.VendorIECount = len(vendorIEPaths)
+			agentHubState.HostapdInterfaces = append([]string(nil), agentHub.ifaceNames...)
+		}
 		bhMgr.reconcile(now)
+		if routeMgr != nil {
+			target := bhMgr.activeIface()
+			if target != "" {
+				changed, err := routeMgr.Reconcile(target)
+				if err != nil {
+					if lastRouteError.IsZero() || now.Sub(lastRouteError) >= 10*time.Second {
+						lastRouteError = now
+						fmt.Fprintln(os.Stderr, "agent backhaul route:", err)
+					}
+				} else if changed {
+					fmt.Printf("agent backhaul route: address and default route now use %s\n", routeMgr.Selected())
+				}
+			}
+		}
+		if uplinkMgr != nil {
+			selected, changed, err := uplinkMgr.Reconcile(bhMgr.up())
+			if err != nil {
+				if lastUplinkError.IsZero() || now.Sub(lastUplinkError) >= 10*time.Second {
+					lastUplinkError = now
+					fmt.Fprintln(os.Stderr, "agent uplink:", err)
+				}
+			} else if changed {
+				fmt.Printf("agent uplink: bridge %s now forwards via %s\n", uplinkMgr.Config().Bridge, selected)
+			}
+		}
 		// Re-probe on the slow cadence, and at once when the backhaul link
 		// changed: the radio's channel and width follow the link.
 		gen := bhMgr.generation()
@@ -1814,13 +2199,27 @@ func runAgent(args []string) error {
 		}
 		if *statusPath != "" && now.Sub(statusAt) >= tickInterval {
 			statusAt = now
+			bh := bhMgr.statusSnapshot()
 			st := agentStatus{
 				Self: self, Network: network, Controller: ctrlID, Boot: ag.Boot(),
 				ControllerAlive: ag.ControllerAlive(),
-				BackhaulWanted:  bhMgr.wanted(), BackhaulUp: bhMgr.up(),
+				BackhaulWanted:  bh.wanted, BackhaulUp: bh.up,
+				BackhaulSSID: bh.ssid, BackhaulIface: bh.iface, BackhaulPath: bh.path,
+				MLOConfigured: bh.mloConfigured, MLOLinks: bh.configuredLinks,
+				MLOPrimary: bh.primary, MLOActive: bh.activeInterfaces,
+				MLOStandbyConfigured: bh.standbyConfigured, MLOStandbyReady: bh.standbyReady,
+				MLOStandbyAgeMs: bh.standbyAgeMs,
 			}
-			if bhMgr.wanted() {
-				st.BackhaulSSID, st.BackhaulIface = bhMgr.cfg.SSID, bhMgr.iface()
+			if uplinkMgr != nil {
+				cfg := uplinkMgr.Config()
+				st.UplinkManaged, st.UplinkBridge = true, cfg.Bridge
+				st.UplinkWired, st.UplinkMesh = cfg.Wired, cfg.Mesh
+				st.UplinkSelected = uplinkMgr.Selected()
+			}
+			if routeMgr != nil {
+				cfg := routeMgr.Config()
+				st.RouteManaged, st.RouteAddress, st.RouteGateway = true, cfg.Address, cfg.Gateway
+				st.RouteMLO, st.RouteSingle, st.RouteSelected = cfg.MLO, cfg.Single, routeMgr.Selected()
 			}
 			st.Radios = statusRadios[:radioSrc.Radios(statusRadios[:], now)]
 			caps := radioSrc.Snapshot()

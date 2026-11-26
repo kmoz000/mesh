@@ -167,24 +167,37 @@ func (m *MLO) wait(timeout time.Duration) error {
 	}
 }
 
-// State reads every link's supplicant status. An error means the supplicant
-// no longer knows one of the links.
+// State reads every link's supplicant status. A missing partner must not hide
+// a surviving completed link: that would make the manager tear down a working
+// MLO association and select the single-link fallback. If no completed link
+// remains, return the first query error for the normal recovery path.
 func (m *MLO) State() (MLOState, error) {
 	if m == nil || m.g == nil {
 		return MLOState{}, errors.New("backhaul: multi-link is detached")
 	}
 	status := map[string]string{}
+	var firstErr error
 	for _, l := range m.cfg.Links {
 		s, err := m.g.Request("IFNAME="+l.IfName+" STATUS", 2*time.Second)
 		if err != nil {
-			return MLOState{}, err
+			if firstErr == nil {
+				firstErr = fmt.Errorf("backhaul: status %s: %w", l.IfName, err)
+			}
+			continue
 		}
 		if strings.HasPrefix(strings.TrimSpace(s), "FAIL") {
-			return MLOState{}, fmt.Errorf("backhaul: supplicant does not manage %s", l.IfName)
+			if firstErr == nil {
+				firstErr = fmt.Errorf("backhaul: supplicant does not manage %s", l.IfName)
+			}
+			continue
 		}
 		status[l.IfName] = s
 	}
-	return mloState(m.cfg, status), nil
+	st := mloState(m.cfg, status)
+	if st.Primary != "" {
+		return st, nil
+	}
+	return st, firstErr
 }
 
 // KeepAwake turns power save off on every link (see Link.KeepAwake).
@@ -214,13 +227,18 @@ func (m *MLO) PeerSignal(link, bssid string) (nlwifi.Station, bool, error) {
 // IfName returns the multi-link device, the interface that carries traffic.
 func (m *MLO) IfName() string { return m.cfg.MLDIfName }
 
-// AttachMLO connects to links that already exist, without changing them.
+// AttachMLO connects to surviving links without changing them. A missing
+// partner vdev does not invalidate an associated link on the shared MLD.
 func AttachMLO(cfg MLOConfig) (*MLO, error) {
 	cfg = cfg.withDefaults()
+	found := false
 	for _, l := range cfg.Links {
-		if !netdevExists(l.IfName) {
-			return nil, fmt.Errorf("backhaul: link %s does not exist", l.IfName)
+		if netdevExists(l.IfName) {
+			found = true
 		}
+	}
+	if !found {
+		return nil, errors.New("backhaul: no multi-link vdev exists")
 	}
 	g, err := hostapd.Open(cfg.GlobalCtrl)
 	if err != nil {

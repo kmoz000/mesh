@@ -1,0 +1,72 @@
+#!/bin/sh /etc/rc.common
+# Opt-in root AP. Runs independently of the controller and QSDK Wi-Fi startup.
+USE_PROCD=1
+START=98
+STOP=11
+
+start_ap_instance() {
+	local name="$1" radio="$2" ifname="$3" bridge="$4" ssid="$5"
+	local band="$6" channel="$7" center="$8" sae_file="$9" ap_wds="${10}"
+	procd_open_instance "$name"
+	procd_set_param command /bin/sh /usr/libexec/wmeshd-root-ap
+	procd_set_param env "WMESH_ROOT_AP_RADIO=$radio" "WMESH_ROOT_AP_IF=$ifname" \
+		"WMESH_ROOT_AP_BAND=$band" "WMESH_ROOT_AP_BRIDGE=$bridge" \
+		"WMESH_ROOT_AP_SSID=$ssid" "WMESH_ROOT_AP_CHANNEL=$channel" \
+		"WMESH_ROOT_AP_CENTER=$center" "WMESH_ROOT_AP_SAE_FILE=$sae_file" \
+		"WMESH_ROOT_AP_WDS=$ap_wds"
+	procd_set_param respawn
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+}
+
+start_service() {
+	. /lib/functions.sh
+	local enabled role ap_enabled fallback_enabled radio ifname bridge ssid band channel center sae_file ap_wds
+	local primary_radio primary_if fallback_radio fallback_if
+	config_load wmesh
+	config_get_bool enabled global enabled 0
+	config_get role global role relay
+	config_get_bool ap_enabled global root_ap_enabled 0
+	config_get_bool fallback_enabled global root_fallback_ap_enabled 0
+	[ "$enabled" = 1 ] && [ "$role" = root ] || return 0
+	[ "$ap_enabled" = 1 ] || [ "$fallback_enabled" = 1 ] || return 0
+	config_get sae_file global root_ap_sae_file /etc/wmeshd/backhaul.sae
+	[ -x /usr/sbin/wmeshd ] && [ -x /usr/libexec/wmeshd-root-ap ] || return 1
+	if [ "$ap_enabled" = 1 ] && [ "$fallback_enabled" = 1 ]; then
+		config_get primary_radio global root_ap_radio wifi2
+		config_get primary_if global root_ap_if wmbh0
+		config_get fallback_radio global root_fallback_ap_radio wifi1
+		config_get fallback_if global root_fallback_ap_if wmbh1
+		if [ "$primary_radio" = "$fallback_radio" ] || [ "$primary_if" = "$fallback_if" ]; then
+			echo "wmeshd-root-ap: primary and fallback need distinct radios and interfaces" >&2
+			return 1
+		fi
+	fi
+	if [ "$ap_enabled" = 1 ]; then
+		config_get radio global root_ap_radio wifi2
+		config_get ifname global root_ap_if wmbh0
+		config_get bridge global root_ap_bridge br-lan
+		config_get ssid global root_ap_ssid wmesh-bh
+		config_get band global root_ap_band 6g
+		config_get channel global root_ap_channel 129
+		config_get center global root_ap_center 143
+		config_get_bool ap_wds global root_ap_wds 0
+		start_ap_instance root_ap "$radio" "$ifname" "$bridge" "$ssid" "$band" "$channel" "$center" "$sae_file" "$ap_wds"
+	fi
+	if [ "$fallback_enabled" = 1 ]; then
+		config_get radio global root_fallback_ap_radio wifi1
+		config_get ifname global root_fallback_ap_if wmbh1
+		config_get bridge global root_fallback_ap_bridge br-lan
+		config_get ssid global root_fallback_ap_ssid wmesh-bh
+		config_get band global root_fallback_ap_band 5g
+		config_get channel global root_fallback_ap_channel 149
+		config_get center global root_fallback_ap_center 155
+		config_get_bool ap_wds global root_fallback_ap_wds 0
+		start_ap_instance root_fallback_ap "$radio" "$ifname" "$bridge" "$ssid" "$band" "$channel" "$center" "$sae_file" "$ap_wds"
+	fi
+}
+
+service_triggers() {
+	procd_add_reload_trigger wmesh
+}

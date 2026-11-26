@@ -133,9 +133,77 @@ func TestStatusReconnecting(t *testing.T) {
 	}
 }
 
+func TestObserveStatusForOrphanTakeover(t *testing.T) {
+	cfg := Config{SSID: "new-bh", BSSID: "02:00:00:00:00:02"}
+	for _, tc := range []struct {
+		state, ssid                                          string
+		associated, scanning, reconnecting, matches, wantErr bool
+	}{
+		{"SCANNING", "old-bh", false, true, true, false, false},
+		{"DISCONNECTED", "old-bh", false, false, false, false, false},
+		{"AUTHENTICATING", "new-bh", false, false, true, false, false},
+		{"COMPLETED", "old-bh", true, false, false, false, false},
+		{"COMPLETED", "new-bh", true, false, false, true, false},
+		{"", "", false, false, false, false, true},
+		{"UNKNOWN", "", false, false, false, false, true},
+	} {
+		t.Run(tc.state+"/"+tc.ssid, func(t *testing.T) {
+			status := "wpa_state=" + tc.state + "\nssid=" + tc.ssid + "\nbssid=02:00:00:00:00:02\n"
+			got, err := observeStatus(cfg, status)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("observe err=%v wantErr=%t", err, tc.wantErr)
+			}
+			if err == nil && (got.Associated != tc.associated || got.Scanning != tc.scanning ||
+				got.Reconnecting != tc.reconnecting || got.Matches != tc.matches) {
+				t.Fatalf("status=%+v; want associated=%t scanning=%t reconnecting=%t matches=%t",
+					got, tc.associated, tc.scanning, tc.reconnecting, tc.matches)
+			}
+		})
+	}
+}
+
 func TestScanResultsHave(t *testing.T) {
 	res := "bssid / frequency / signal level / flags / ssid\n02:03:7f:12:56:56\t5955\t-51\t[WPA2-EAP-SHA256-CCMP][ESS]\tguest\n02:03:7f:12:56:57\t5955\t-51\t[WPA2-SAE-CCMP][SAE-H2E][ESS]\twmesh-mlo\n"
 	if !scanResultsHave(res, "wmesh-mlo") || scanResultsHave(res, "wmesh") || scanResultsHave("", "wmesh-mlo") {
 		t.Error("scan results must match the whole SSID field only")
+	}
+}
+
+func TestMLOPromotionNeedsFreshBSSOnConfiguredFrequency(t *testing.T) {
+	res := "bssid / frequency / signal level / flags / ssid\n02:03:7f:12:42:45\t6595\t-42\t[WPA2-SAE-CCMP][ESS]\twmesh-mlo\n"
+	rows := scanResultRows(res, "wmesh-mlo", []int{6595, 5955})
+	if len(rows) != 1 {
+		t.Fatalf("matching rows=%d want 1", len(rows))
+	}
+	if len(scanResultRows(res, "wmesh-mlo", []int{5180})) != 0 {
+		t.Fatal("wrong-frequency BSS passed scan filter")
+	}
+	crowded := res +
+		"02:03:7f:12:42:46\t6595\t-43\t[SAE]\twmesh-mlo\n" +
+		"02:03:7f:12:42:47\t6595\t-44\t[SAE]\twmesh-mlo\n" +
+		"02:03:7f:12:42:48\t6595\t-45\t[SAE]\twmesh-mlo\n" +
+		"02:03:7f:12:42:49\t6595\t-46\t[SAE]\twmesh-mlo\n"
+	if got := len(scanResultRows(crowded, "wmesh-mlo", []int{6595})); got != maxMLOScanBSS {
+		t.Fatalf("BSS queries bounded at %d, got %d", maxMLOScanBSS, got)
+	}
+	base := "bssid=02:03:7f:12:42:45\nfreq=6595\nssid=wmesh-mlo\n"
+	for _, tc := range []struct {
+		name   string
+		detail string
+		fresh  bool
+	}{
+		{"fresh", base + "age=2\n", true},
+		{"stale cache", base + "age=140\n", false},
+		{"missing age", base, false},
+		{"bad age", base + "age=unknown\n", false},
+		{"wrong BSSID", "bssid=02:03:7f:12:42:46\nfreq=6595\nssid=wmesh-mlo\nage=1\n", false},
+		{"wrong frequency", "bssid=02:03:7f:12:42:45\nfreq=5955\nssid=wmesh-mlo\nage=1\n", false},
+		{"wrong SSID", "bssid=02:03:7f:12:42:45\nfreq=6595\nssid=other\nage=1\n", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := bssFresh(tc.detail, rows[0], "wmesh-mlo", 5); got != tc.fresh {
+				t.Fatalf("fresh=%t want %t", got, tc.fresh)
+			}
+		})
 	}
 }

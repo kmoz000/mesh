@@ -107,9 +107,10 @@ func (l *Listener) dispatch(line string) {
 	}
 }
 
-// Close detaches from the event stream and closes the underlying Conn.
+// Close detaches from the event stream and closes the underlying Conn. A
+// crashed hostapd cannot answer DETACH, so keep this bounded during refresh.
 func (l *Listener) Close() error {
-	_ = l.conn.Detach(time.Second)
+	_ = l.conn.Detach(100 * time.Millisecond)
 	l.conn.Close()
 	return nil
 }

@@ -25,14 +25,15 @@ import (
 // supplicant gives up, falls back to the single link when it cannot be had,
 // and returns to it once the multi-link network is seen on the air again.
 type mloManager struct {
-	cfg        backhaul.MLOConfig
-	link       *backhaul.MLO
-	state      backhaul.MLOState
-	fails      int       // consecutive failed (re)joins
-	hold       time.Time // no multi-link attempt before this
-	scanned    time.Time // when the single link was last asked to look for the multi-link network
-	degraded   time.Time // since when fewer links than configured are active
-	lastRejoin time.Time
+	cfg                 backhaul.MLOConfig
+	link                *backhaul.MLO
+	state               backhaul.MLOState
+	fails               int       // consecutive failed (re)joins
+	established         bool      // this process has observed a working MLO association
+	hold                time.Time // no multi-link attempt before this
+	scanned             time.Time // when the single link was last asked to look for the multi-link network
+	standbyFirstTried   bool      // startup made one bounded dedicated-fallback attempt
+	standbyFirstPending bool      // the next single-link Form is that bounded attempt
 }
 
 const (
@@ -45,14 +46,17 @@ const (
 	mloMaxFails = 2
 	// mloRetry is how long the single link is kept before looking again.
 	mloRetry = 2 * time.Minute
-	// mloDegradedWait and mloRejoinEvery pace the restart of an association
-	// that is up on fewer links than configured: a restart costs about 1.4 s
-	// of traffic, so it is tried rarely while the reduced link still works.
-	// mloStuckWait is how long a station that is neither joined nor trying
-	// is left alone before it is restarted.
-	mloStuckWait    = 3 * time.Second
-	mloDegradedWait = 10 * time.Second
-	mloRejoinEvery  = time.Minute
+	// A full-down association without a single-link fallback gets one bounded
+	// rejoin attempt. An established association with fallback selects it after
+	// a short retry. A working partial association is never torn down just to
+	// recover capacity: doing so would interrupt its surviving path.
+	mloStuckWait        = 3 * time.Second
+	mloRejoiningGrace   = 4 * time.Second
+	mloRecoveryJoinWait = 4 * time.Second
+	mloFastFallbackWait = time.Second
+	// A missing dedicated AP must not consume the entire initial formation
+	// bound before an available MLO network can be attempted.
+	mloInitialStandbyJoinWait = 6 * time.Second
 )
 
 func (m *mloManager) wanted() bool { return m != nil && m.cfg.SSID != "" }
@@ -102,13 +106,13 @@ func (m *mloManager) configure(psk string) error {
 	return nil
 }
 
-func (m *mloManager) linksExist() bool {
+func (m *mloManager) anyLinkExists() bool {
 	for _, l := range m.cfg.Links {
-		if _, err := os.Stat("/sys/class/net/" + l.IfName); err != nil {
-			return false
+		if _, err := os.Stat("/sys/class/net/" + l.IfName); err == nil {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 func (m *mloManager) freqs() []int {
@@ -121,6 +125,97 @@ func (m *mloManager) freqs() []int {
 	return f
 }
 
+// A fallback on a separate radio can remain associated during MLO joins.
+// QSDK must not create an MLO link station on a radio already carrying the
+// single-link station, so the shared-radio case still uses break-before-make.
+func singleRadioSharedWithMLO(singlePhy int, links []backhaul.MLOLinkConfig) bool {
+	if len(links) == 0 {
+		return true
+	}
+	for _, l := range links {
+		if l.Phy == singlePhy {
+			return true
+		}
+	}
+	return false
+}
+
+// A missing secondary link alone does not justify interrupting an associated
+// primary. Restart only after the whole association has remained down long
+// enough to rule out a transient supplicant state transition.
+func mloNeedsRejoin(st backhaul.MLOState, stateErr error, downFor time.Duration) bool {
+	if st.Primary != "" {
+		return false
+	}
+	if downFor < mloStuckWait {
+		return false
+	}
+	if stateErr != nil {
+		return true
+	}
+	return !st.Rejoining || downFor >= mloRejoiningGrace
+}
+
+// A previously working MLO association can use the configured single-link AP
+// as its recovery target after a short supplicant retry. This path is used
+// only when the entire association is down, so a surviving primary is kept.
+func mloFastFallbackDue(st backhaul.MLOState, stateErr error, established, fallbackConfigured bool, downFor time.Duration) bool {
+	return stateErr == nil && st.Primary == "" && established && fallbackConfigured && downFor >= mloFastFallbackWait
+}
+
+// A dedicated standby must prove it is still associated before a fast route
+// handoff. The shared-radio path has no concurrent station to inspect: it
+// forms its fallback after the MLO link vdevs leave the radio.
+func mloFastFallbackReady(sharedRadio bool, single *backhaul.Link) bool {
+	if sharedRadio {
+		return true
+	}
+	if single == nil {
+		return false
+	}
+	matched, err := single.Matches()
+	return err == nil && matched
+}
+
+// A daemon restart can find the single-link fallback already associated.
+// Adopt it before trying MLO: tearing down that live vdev first can strand its
+// backhaul address for the duration of multiple failed MLO joins.
+func (m *backhaulManager) adoptExistingSingle(now time.Time) bool {
+	if _, err := os.Stat("/sys/class/net/" + m.cfg.IfName); err != nil {
+		return false
+	}
+	l, err := backhaul.Attach(m.cfg)
+	if err != nil {
+		return false
+	}
+	matched, err := l.Matches()
+	if err != nil || !matched {
+		l.Detach()
+		return false
+	}
+	m.mu.Lock()
+	if m.link != nil || m.mlo.link != nil {
+		m.mu.Unlock()
+		l.Detach()
+		return false
+	}
+	m.link, m.owned, m.downAt = l, false, time.Time{}
+	m.standbyConfirmedLink, m.standbyConfirmedAt = l, time.Now()
+	sharedRadio := singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links)
+	if sharedRadio {
+		m.mlo.hold = now.Add(mloRetry)
+	}
+	m.gen++
+	m.mu.Unlock()
+	_ = l.KeepAwake()
+	if sharedRadio {
+		fmt.Printf("agent backhaul observed: %s <-> %s; holding single-link fallback before MLO retry\n", m.cfg.IfName, l.PeerBSSID())
+	} else {
+		fmt.Printf("agent backhaul observed: %s <-> %s; independent single-link fallback ready\n", m.cfg.IfName, l.PeerBSSID())
+	}
+	return true
+}
+
 // workMLO is the multi-link half of work. handled is false when the single
 // link should be (or stay) in charge; up follows work's meaning: keep checking
 // at the base cadence instead of backing off.
@@ -130,16 +225,41 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 	m.mu.Unlock()
 	now := time.Now()
 	if ml == nil {
+		sharedRadio := singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links)
+		// After a daemon restart both a standby single station and the former
+		// MLO links can exist. Prefer a confirmed live MLO before adopting the
+		// standby path, which would otherwise hold promotion for mloRetry.
+		if single == nil && !sharedRadio && m.mlo.anyLinkExists() {
+			if a, err := backhaul.AttachMLO(m.mlo.cfg); err == nil {
+				if st, stateErr := a.State(); stateErr == nil && st.Primary != "" {
+					m.mloJoined(a, "observed")
+					return true, true
+				}
+				a.Detach()
+			}
+		}
+		if single == nil && m.adoptExistingSingle(now) {
+			return true, true
+		}
+		if single == nil && !sharedRadio {
+			// Prefer an independent fallback, but a missing AP must not
+			// block an otherwise viable MLO association after one bounded try.
+			if !m.mlo.standbyFirstTried {
+				m.mlo.standbyFirstTried = true
+				m.mlo.standbyFirstPending = true
+				return false, false
+			}
+		}
 		if now.Before(hold) {
 			return false, false
-		}
-		if m.mlo.linksExist() {
-			return m.adoptMLO()
 		}
 		// A station under the daemon's own name prefix was made by an earlier
 		// run of it and may be replaced; any other belongs to the platform.
 		ours := owned || strings.HasPrefix(m.cfg.IfName, ownIfPrefix)
-		if single != nil {
+		if single == nil && sharedRadio && m.mlo.anyLinkExists() {
+			return m.adoptMLO()
+		}
+		if single != nil && sharedRadio {
 			if !ours || !m.mloVisible(single, now) {
 				return false, false
 			}
@@ -149,13 +269,18 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 			m.gen++
 			m.mu.Unlock()
 			fmt.Printf("agent backhaul: multi-link network %q is on the air; leaving %s for it\n", m.mlo.cfg.SSID, m.cfg.IfName)
-		} else if _, err := os.Stat("/sys/class/net/" + m.cfg.IfName); err == nil {
-			if !ours {
-				return false, false // a station this daemon does not own holds the radio
+		} else if single == nil {
+			if _, err := os.Stat("/sys/class/net/" + m.cfg.IfName); err == nil {
+				if !ours {
+					return false, false // a station this daemon does not own holds the radio
+				}
+				if stale, aerr := backhaul.Attach(m.cfg); aerr == nil {
+					_ = stale.Teardown()
+				}
 			}
-			if stale, aerr := backhaul.Attach(m.cfg); aerr == nil {
-				_ = stale.Teardown()
-			}
+		}
+		if m.mlo.anyLinkExists() {
+			return m.adoptMLO()
 		}
 		formed, err := backhaul.FormMLO(m.mlo.cfg, mloJoinWait)
 		if err != nil {
@@ -169,17 +294,7 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 	if err == nil && st.Primary != "" {
 		m.mu.Lock()
 		changed := len(st.Active) != len(m.mlo.state.Active) || st.Primary != m.mlo.state.Primary
-		m.mlo.state, m.mlo.fails, m.downAt = st, 0, time.Time{}
-		complete := st.Complete(len(m.mlo.cfg.Links))
-		if complete {
-			m.mlo.degraded = time.Time{}
-		} else if m.mlo.degraded.IsZero() {
-			m.mlo.degraded = now
-		}
-		restart := !complete && now.Sub(m.mlo.degraded) >= mloDegradedWait && now.Sub(m.mlo.lastRejoin) >= mloRejoinEvery
-		if restart {
-			m.mlo.lastRejoin = now
-		}
+		m.mlo.state, m.mlo.fails, m.mlo.established, m.downAt = st, 0, true, time.Time{}
 		if changed {
 			m.gen++
 		}
@@ -188,12 +303,7 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 			_ = ml.KeepAwake()
 			fmt.Printf("agent backhaul multi-link: %d of %d links active (%s)\n", len(st.Active), len(m.mlo.cfg.Links), strings.Join(st.Active, ","))
 		}
-		if restart {
-			fmt.Printf("agent backhaul multi-link: restarting to recover the missing link\n")
-			if rerr := ml.Rejoin(mloJoinWait); rerr != nil {
-				return m.mloFailed(ml)
-			}
-		}
+		m.maybeMaintainStandby(now)
 		return true, true
 	}
 	m.mu.Lock()
@@ -203,21 +313,183 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 		m.gen++
 	}
 	since := now.Sub(m.downAt)
+	established := m.mlo.established
 	m.mu.Unlock()
+	if mloFastFallbackDue(st, err, established, m.wanted(), since) {
+		sharedRadio := singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links)
+		m.mu.Lock()
+		standbyRepairing := m.standbyRepairing
+		m.mu.Unlock()
+		if !standbyRepairing && mloFastFallbackReady(sharedRadio, single) {
+			fmt.Printf("agent backhaul multi-link down: selecting single-link fallback after %s\n", since.Truncate(time.Millisecond))
+			return m.mloFailed(ml)
+		}
+	}
 	// The supplicant rejoins by itself in about half a second, and between
 	// two of its steps a link can read DISCONNECTED for a moment. Restarting
 	// costs several seconds, so it waits until the station has plainly given
 	// up (idle for mloStuckWait) or has been trying for too long.
-	if err == nil && ((st.Rejoining && since < backhaulGrace) || since < mloStuckWait) {
+	if !mloNeedsRejoin(st, err, since) {
 		return true, true
 	}
 	fmt.Printf("agent backhaul multi-link down: %s; restarting it\n", m.mlo.cfg.MLDIfName)
-	if rerr := ml.Rejoin(mloJoinWait); rerr != nil {
+	if rerr := ml.Rejoin(mloRecoveryJoinWait); rerr != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
 		return m.mloFailed(ml)
 	}
 	m.mloJoined(ml, "up again")
 	return true, true
+}
+
+// A dedicated fallback is checked on its own worker so a slow SAE attempt
+// cannot delay observation of MLO loss. The single-link worker waits while
+// this worker owns the fallback vdev; the MLO worker continues every tick.
+func (m *backhaulManager) maybeMaintainStandby(now time.Time) {
+	if singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links) {
+		return
+	}
+	m.mu.Lock()
+	if m.standbyRepairing || now.Before(m.standbyRetryAt) || m.mlo.link == nil || m.mlo.state.Primary == "" {
+		m.mu.Unlock()
+		return
+	}
+	m.standbyRepairing = true
+	m.mu.Unlock()
+	go m.maintainStandby()
+}
+
+func (m *backhaulManager) maintainStandby() {
+	good := false
+	grace := false
+	defer func() {
+		m.mu.Lock()
+		m.standbyRepairing = false
+		now := time.Now()
+		switch {
+		case good:
+			m.standbyWait = 0
+			m.standbyRetryAt = now.Add(backhaulCheck)
+		case grace:
+			m.standbyRetryAt = now.Add(time.Second)
+		default:
+			if m.standbyWait < time.Second {
+				m.standbyWait = time.Second
+			} else if m.standbyWait < backhaulMaxWait {
+				m.standbyWait *= 2
+				if m.standbyWait > backhaulMaxWait {
+					m.standbyWait = backhaulMaxWait
+				}
+			}
+			m.standbyRetryAt = now.Add(m.standbyWait)
+		}
+		m.mu.Unlock()
+	}()
+
+	m.mu.Lock()
+	link, owned := m.link, m.owned
+	m.mu.Unlock()
+	if link != nil {
+		if matched, err := link.Matches(); err == nil && matched {
+			m.mu.Lock()
+			m.standbyDownAt = time.Time{}
+			if m.link == link {
+				m.standbyConfirmedLink, m.standbyConfirmedAt = link, time.Now()
+			}
+			if m.mlo.link == nil && !m.downAt.IsZero() {
+				m.downAt = time.Time{}
+				m.gen++
+			}
+			m.mu.Unlock()
+			good = true
+			return
+		}
+		m.mu.Lock()
+		if m.standbyConfirmedLink == link {
+			m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
+		}
+		if m.standbyDownAt.IsZero() {
+			m.standbyDownAt = time.Now()
+		}
+		downFor := time.Since(m.standbyDownAt)
+		m.mu.Unlock()
+		if downFor < backhaulGrace {
+			grace = true // allow supplicant to reconnect without vdev churn
+			return
+		}
+		if !owned {
+			return // platform-owned vdev is never removed by this worker
+		}
+		if err := link.Teardown(); err != nil {
+			fmt.Fprintln(os.Stderr, "agent backhaul standby teardown:", err)
+			return
+		}
+		m.mu.Lock()
+		if m.link == link {
+			m.link, m.owned = nil, false
+			m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
+		}
+		m.mu.Unlock()
+	}
+
+	// An interface left by another process is observed but never replaced.
+	if _, err := os.Stat("/sys/class/net/" + m.cfg.IfName); err == nil {
+		attached, err := backhaul.Attach(m.cfg)
+		if err != nil {
+			return
+		}
+		matched, matchErr := attached.Matches()
+		if matchErr != nil || !matched {
+			attached.Detach()
+			return
+		}
+		m.mu.Lock()
+		if m.link == nil {
+			m.link, m.owned = attached, false
+			m.standbyDownAt = time.Time{}
+			m.standbyConfirmedLink, m.standbyConfirmedAt = attached, time.Now()
+			if m.mlo.link == nil {
+				m.downAt = time.Time{}
+				m.gen++
+			}
+			good = true
+		} else {
+			attached.Detach()
+		}
+		m.mu.Unlock()
+		return
+	}
+	if err := backhaul.CheckAPChannel(m.cfg.Phy, m.cfg.ScanFreqMHz); err != nil {
+		fmt.Fprintln(os.Stderr, "agent backhaul standby:", err)
+		return
+	}
+	formed, err := backhaul.Form(m.cfg, 8*time.Second)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "agent backhaul standby:", err)
+		return
+	}
+	matched, matchErr := formed.Matches()
+	m.mu.Lock()
+	if m.link == nil {
+		m.link, m.owned = formed, true
+		m.standbyDownAt = time.Time{}
+		if matchErr == nil && matched {
+			m.standbyConfirmedLink, m.standbyConfirmedAt = formed, time.Now()
+		} else {
+			m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
+		}
+		if m.mlo.link == nil {
+			m.downAt = time.Time{}
+			m.gen++
+		}
+		good = true
+	}
+	m.mu.Unlock()
+	if !good {
+		_ = formed.Teardown()
+		return
+	}
+	_ = formed.KeepAwake()
+	fmt.Printf("agent backhaul standby up: %s <-> %s\n", m.cfg.IfName, formed.PeerBSSID())
 }
 
 // adoptMLO takes over links left by an earlier run of the daemon.
@@ -242,8 +514,10 @@ func (m *backhaulManager) adoptMLO() (handled, up bool) {
 func (m *backhaulManager) mloJoined(ml *backhaul.MLO, what string) {
 	st, _ := ml.State()
 	m.mu.Lock()
-	m.mlo.link, m.mlo.state, m.mlo.fails = ml, st, 0
-	m.mlo.degraded, m.downAt = time.Time{}, time.Time{}
+	m.mlo.link, m.mlo.state, m.mlo.fails, m.mlo.established = ml, st, 0, true
+	m.mlo.standbyFirstTried = false
+	m.mlo.standbyFirstPending = false
+	m.downAt = time.Time{}
 	m.gen++
 	m.mu.Unlock()
 	if err := ml.KeepAwake(); err != nil {
@@ -257,9 +531,24 @@ func (m *backhaulManager) mloJoined(ml *backhaul.MLO, what string) {
 // (with work's backoff); at the limit the links are removed and the single
 // link takes over for mloRetry.
 func (m *backhaulManager) mloFailed(ml *backhaul.MLO) (handled, up bool) {
+	// A dedicated standby may have lost its own association while MLO was
+	// carrying traffic. Validate it before the route selector can see it as
+	// the replacement path. The normal single-link worker will reconnect it.
+	standbyDown := false
+	m.mu.Lock()
+	standby := m.link
+	disjoint := !singleRadioSharedWithMLO(m.cfg.Phy, m.mlo.cfg.Links)
+	standbyRepairing := m.standbyRepairing
+	m.mu.Unlock()
+	if disjoint && standbyRepairing {
+		standbyDown = true // the repair worker may be tearing it down
+	} else if disjoint && standby != nil {
+		matched, err := standby.Matches()
+		standbyDown = err != nil || !matched
+	}
 	m.mu.Lock()
 	m.mlo.fails++
-	if m.mlo.fails < mloMaxFails {
+	if m.mlo.fails < mloMaxFails && !m.mlo.established {
 		if ml != nil && m.mlo.link == nil {
 			m.mlo.link = ml
 		}
@@ -273,6 +562,9 @@ func (m *backhaulManager) mloFailed(ml *backhaul.MLO) (handled, up bool) {
 	m.mlo.hold = time.Now().Add(mloRetry)
 	m.mlo.scanned = time.Time{}
 	m.downAt = time.Time{}
+	if standbyDown && m.link == standby {
+		m.downAt = time.Now()
+	}
 	m.wait = backhaulCheck / 2
 	m.gen++
 	m.mu.Unlock()
@@ -302,7 +594,10 @@ func (m *backhaulManager) mloVisible(single *backhaul.Link, now time.Time) bool 
 	if now.Sub(scanned) < 3*time.Second {
 		return false
 	}
-	seen, err := single.Sees(m.mlo.cfg.SSID)
+	// SCAN_RESULTS may retain an MLO BSS long after the AP stops. Only a BSS
+	// detail updated within the last five seconds can justify tearing down a
+	// forwarding single-link station for an MLO attempt.
+	seen, err := single.SeesFresh(m.mlo.cfg.SSID, m.mlo.freqs(), 5)
 	m.mu.Lock()
 	m.mlo.scanned = time.Time{}
 	if err != nil || !seen {

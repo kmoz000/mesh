@@ -4,6 +4,7 @@ package transport
 
 import (
 	"errors"
+	"fmt"
 	"syscall"
 	"time"
 	"unsafe"
@@ -11,6 +12,9 @@ import (
 
 const (
 	pollIn      = 0x0001
+	pollErr     = 0x0008
+	pollHup     = 0x0010
+	pollNval    = 0x0020
 	sfdCloexec  = 0x80000
 	sfdNonblock = 0x800
 	sigBlock    = 0
@@ -22,7 +26,7 @@ type pollfd struct {
 	revents int16
 }
 
-// Loop multiplexes a small fixed set of file descriptors with a periodic tick,
+// Loop multiplexes a small set of file descriptors with a periodic tick,
 // using ppoll with a computed timeout rather than a busy sleep. It wakes when
 // any registered fd is readable or the tick interval elapses, whichever comes
 // first. A signalfd for SIGINT/SIGTERM drives graceful shutdown when available.
@@ -31,6 +35,8 @@ type Loop struct {
 	interval time.Duration
 	fds      []int
 	onRead   []func()
+	onFault  []func()
+	version  uint64
 	sigfd    int
 	stop     bool
 }
@@ -46,11 +52,37 @@ func NewLoop(interval time.Duration) *Loop {
 	return l
 }
 
-// Add registers a readable fd with its handler. The handler is called whenever
-// ppoll reports the fd readable; it should drain the fd without blocking.
+// Add registers a readable fd with its handler. Add and Remove may be called
+// from tick or a read handler; changes take effect on the next poll iteration.
+// The handler should drain the fd without blocking.
 func (l *Loop) Add(fd int, onRead func()) {
+	l.AddWithFault(fd, onRead, nil)
+}
+
+// AddWithFault registers an optional handler for POLLERR, POLLHUP, or POLLNVAL.
+// If no fault handler is set, Run returns an error so the owning service can
+// restart instead of spinning on a permanently broken descriptor.
+func (l *Loop) AddWithFault(fd int, onRead, onFault func()) {
 	l.fds = append(l.fds, fd)
 	l.onRead = append(l.onRead, onRead)
+	l.onFault = append(l.onFault, onFault)
+	l.version++
+}
+
+// Remove stops polling fd. It does not close fd, which remains the caller's
+// responsibility. All Loop mutations must happen on its own goroutine.
+func (l *Loop) Remove(fd int) bool {
+	for i, registered := range l.fds {
+		if registered != fd {
+			continue
+		}
+		l.fds = append(l.fds[:i], l.fds[i+1:]...)
+		l.onRead = append(l.onRead[:i], l.onRead[i+1:]...)
+		l.onFault = append(l.onFault[:i], l.onFault[i+1:]...)
+		l.version++
+		return true
+	}
+	return false
 }
 
 // Stop requests the loop to exit after the current iteration.
@@ -70,19 +102,32 @@ func (l *Loop) Close() {
 // production, a fake in tests of callers). Run returns nil on a clean stop.
 func (l *Loop) Run(now func() time.Time, deadline time.Time, tick func(t time.Time)) error {
 	defer l.Close()
-	n := len(l.fds)
-	poll := make([]pollfd, n+1) // +1 for the optional signalfd
-	for i, fd := range l.fds {
-		poll[i] = pollfd{fd: int32(fd), events: pollIn}
-	}
-	nfds := n
-	if l.sigfd >= 0 {
-		poll[n] = pollfd{fd: int32(l.sigfd), events: pollIn}
-		nfds = n + 1
-	}
-
 	last := now()
+	var poll []pollfd
+	var handlers []func()
+	var faultHandlers []func()
+	builtVersion := ^uint64(0)
 	for !l.stop {
+		// Rebuild only when a handler added or removed an event source.
+		// The steady path reuses the poll set without allocations.
+		if builtVersion != l.version {
+			n := len(l.fds)
+			poll = make([]pollfd, n+1)
+			handlers = append(handlers[:0], l.onRead...)
+			faultHandlers = append(faultHandlers[:0], l.onFault...)
+			for i, fd := range l.fds {
+				poll[i] = pollfd{fd: int32(fd), events: pollIn}
+			}
+			if l.sigfd >= 0 {
+				poll[n] = pollfd{fd: int32(l.sigfd), events: pollIn}
+			}
+			builtVersion = l.version
+		}
+		n := len(handlers)
+		nfds := n
+		if l.sigfd >= 0 {
+			nfds++
+		}
 		cur := now()
 		if !deadline.IsZero() && !cur.Before(deadline) {
 			tick(cur)
@@ -98,9 +143,13 @@ func (l *Loop) Run(now func() time.Time, deadline time.Time, tick func(t time.Ti
 			}
 		}
 		ts := syscall.NsecToTimespec(int64(wait))
+		var pollPtr uintptr
+		if nfds > 0 {
+			pollPtr = uintptr(unsafe.Pointer(&poll[0]))
+		}
 		_, _, errno := syscall.Syscall6(
 			syscall.SYS_PPOLL,
-			uintptr(unsafe.Pointer(&poll[0])),
+			pollPtr,
 			uintptr(nfds),
 			uintptr(unsafe.Pointer(&ts)),
 			0, 0, 0,
@@ -109,14 +158,22 @@ func (l *Loop) Run(now func() time.Time, deadline time.Time, tick func(t time.Ti
 			return errors.New("ppoll: " + errno.Error())
 		}
 		for i := 0; i < n; i++ {
-			if poll[i].revents&pollIn != 0 {
-				l.onRead[i]()
+			if poll[i].revents&(pollErr|pollHup|pollNval) != 0 {
+				if faultHandlers[i] == nil {
+					return fmt.Errorf("ppoll: fd %d fault flags 0x%x", poll[i].fd, poll[i].revents)
+				}
+				faultHandlers[i]()
+			} else if poll[i].revents&pollIn != 0 {
+				handlers[i]()
 			}
 			poll[i].revents = 0
 		}
 		if l.sigfd >= 0 && poll[n].revents&pollIn != 0 {
 			drainSignalfd(l.sigfd)
 			return nil
+		}
+		if l.sigfd >= 0 && poll[n].revents&(pollErr|pollHup|pollNval) != 0 {
+			return errors.New("ppoll: signalfd fault")
 		}
 		if t := now(); t.Sub(last) >= l.interval {
 			tick(t)

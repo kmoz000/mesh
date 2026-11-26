@@ -21,14 +21,16 @@ import (
 // after openEventHub returns, and dispatch reads them at call time.
 type eventHub struct {
 	nl    *nl80211.EventListener
-	hapd  []*hostapd.Listener // one per AP interface
+	hapd  map[string]hostapdEntry // keyed by control socket path
 	nlBuf [4096]byte
 
 	// ifacePath maps AP interface name to the hostapd control socket path,
 	// populated once at open time so event callbacks can look up a socket
 	// without walking /var/run on every event.
 	ifacePath  map[string]string
-	ifaceNames []string // ordered list of AP interface names
+	ifaceNames []string             // ordered list of AP interface names
+	discover   func() []hostapdSock // nil uses /var/run; tests supply a temp tree
+	failed     map[string]bool      // reconnect even if a failed socket inode is unchanged
 
 	// Callbacks set by the daemon after construction.
 	onStaConnect    func(hostapd.StaEvent)
@@ -36,6 +38,16 @@ type eventHub struct {
 	onCSAFinished   func(hostapd.CSAEvent)
 	onDFS           func(hostapd.DFSEvent)
 	onNL80211Event  func(nl80211.Event)
+}
+
+type hostapdEntry struct {
+	listener *hostapd.Listener
+	socket   hostapdSock
+}
+
+type hostapdRefresh struct {
+	retired []string
+	added   []string
 }
 
 // Compile-time check: eventHub implements hostapd.EventHandler.
@@ -70,6 +82,7 @@ type hostapdSock struct {
 	dir   string // the hostapd-<radio> directory
 	iface string // the AP interface name (socket basename)
 	path  string // full socket path: dir/iface
+	info  os.FileInfo
 }
 
 // discoverHostapdSockets walks /var/run/hostapd-* directories and returns every
@@ -104,7 +117,7 @@ func discoverHostapdSockets() []hostapdSock {
 			if fi.Mode()&os.ModeSocket == 0 {
 				continue
 			}
-			out = append(out, hostapdSock{dir: dir, iface: sub.Name(), path: sock})
+			out = append(out, hostapdSock{dir: dir, iface: sub.Name(), path: sock, info: fi})
 		}
 	}
 	return out
@@ -115,7 +128,7 @@ func discoverHostapdSockets() []hostapdSock {
 // failure (nl80211 may not be available on some targets); the error is non-nil
 // only when nothing at all could be opened.
 func openEventHub() (*eventHub, error) {
-	h := &eventHub{ifacePath: make(map[string]string)}
+	h := &eventHub{ifacePath: make(map[string]string), hapd: make(map[string]hostapdEntry)}
 	var nlErr error
 
 	// Open nl80211 event listener for mlme, scan, and regulatory groups.
@@ -134,26 +147,17 @@ func openEventHub() (*eventHub, error) {
 		}
 	}
 
-	// Discover hostapd control sockets and open a Listener per AP interface.
-	socks := discoverHostapdSockets()
-	for _, s := range socks {
-		l, err := hostapd.NewListener(s.path, s.iface, h)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "events: hostapd %s: %v\n", s.iface, err)
-			continue
-		}
-		h.hapd = append(h.hapd, l)
-		h.ifacePath[s.iface] = s.path
-		h.ifaceNames = append(h.ifaceNames, s.iface)
-	}
+	// Open currently available sockets. The tick retries missing sockets and
+	// replaces listeners when hostapd recreates a socket after a restart.
+	h.refreshHostapd(nil)
 
 	fmt.Fprintf(os.Stderr, "events: nl80211=%v hostapd_listeners=%d\n", h.nl != nil, len(h.hapd))
 
 	if h.nl == nil && len(h.hapd) == 0 {
 		if nlErr != nil {
-			return nil, nlErr
+			return h, nlErr
 		}
-		return nil, fmt.Errorf("no event sources available")
+		return h, fmt.Errorf("no event sources available")
 	}
 
 	// Return the hub AND the nl80211 error so the caller can log it while
@@ -161,8 +165,68 @@ func openEventHub() (*eventHub, error) {
 	return h, nlErr
 }
 
-// addToLoop registers the event hub's file descriptors with the daemon's ppoll
-// loop. Must be called before loop.Run, which snapshots the fd set at entry.
+// refreshHostapd reconciles listener sockets with the current hostapd socket
+// files. The old listener is removed before its fd can be reused. It reports
+// retired paths for station cleanup and added paths for beacon IE injection.
+// Call it on the Loop goroutine, including from a tick callback.
+func (h *eventHub) refreshHostapd(loop *transport.Loop) hostapdRefresh {
+	if h == nil {
+		return hostapdRefresh{}
+	}
+	if h.hapd == nil {
+		h.hapd = make(map[string]hostapdEntry)
+	}
+	if h.failed == nil {
+		h.failed = make(map[string]bool)
+	}
+	discover := h.discover
+	if discover == nil {
+		discover = discoverHostapdSockets
+	}
+	socks := discover()
+	seen := make(map[string]hostapdSock, len(socks))
+	for _, s := range socks {
+		seen[s.path] = s
+	}
+	var result hostapdRefresh
+	for path, old := range h.hapd {
+		s, exists := seen[path]
+		if exists && os.SameFile(old.socket.info, s.info) && !h.failed[path] {
+			continue
+		}
+		if loop != nil {
+			loop.Remove(old.listener.Fd())
+		}
+		_ = old.listener.Close()
+		delete(h.hapd, path)
+		delete(h.failed, path)
+		result.retired = append(result.retired, path)
+	}
+	h.ifacePath = make(map[string]string)
+	h.ifaceNames = h.ifaceNames[:0]
+	for _, s := range socks {
+		entry, exists := h.hapd[s.path]
+		if !exists {
+			l, err := hostapd.NewListener(s.path, s.iface, h)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "events: hostapd %s: %v\n", s.iface, err)
+				continue
+			}
+			entry = hostapdEntry{listener: l, socket: s}
+			h.hapd[s.path] = entry
+			result.added = append(result.added, s.path)
+			if loop != nil {
+				h.addHostapdToLoop(loop, s.path, l)
+			}
+		}
+		h.ifacePath[s.iface] = s.path
+		h.ifaceNames = append(h.ifaceNames, s.iface)
+	}
+	return result
+}
+
+// addToLoop registers the event hub's initial file descriptors with the
+// daemon's ppoll loop. refreshHostapd can later replace hostapd listeners.
 func (h *eventHub) addToLoop(loop *transport.Loop) {
 	if h == nil {
 		return
@@ -194,14 +258,23 @@ func (h *eventHub) addToLoop(loop *transport.Loop) {
 	// hostapd: one Dispatch per ppoll wakeup per listener. Dispatch does one
 	// short-deadline read and returns nil when no data is ready; level-triggered
 	// ppoll re-fires if more data arrives.
-	for _, l := range h.hapd {
-		l := l // captured by the closure
-		loop.Add(l.Fd(), func() {
-			if err := l.Dispatch(); err != nil {
-				fmt.Fprintf(os.Stderr, "events: hostapd dispatch: %v\n", err)
-			}
-		})
+	for _, entry := range h.hapd {
+		h.addHostapdToLoop(loop, entry.socket.path, entry.listener)
 	}
+}
+
+func (h *eventHub) addHostapdToLoop(loop *transport.Loop, path string, l *hostapd.Listener) {
+	retire := func(err error) {
+		fmt.Fprintf(os.Stderr, "events: hostapd %s: %v; reconnecting\n", path, err)
+		h.failed[path] = true
+		loop.Remove(l.Fd())
+		_ = l.Close()
+	}
+	loop.AddWithFault(l.Fd(), func() {
+		if err := l.Dispatch(); err != nil {
+			retire(err)
+		}
+	}, func() { retire(hostapd.ErrRequest) })
 }
 
 // close releases all listeners. Safe to call more than once.
@@ -213,8 +286,8 @@ func (h *eventHub) close() {
 		h.nl.Close()
 		h.nl = nil
 	}
-	for _, l := range h.hapd {
-		l.Close()
+	for _, entry := range h.hapd {
+		entry.listener.Close()
 	}
 	h.hapd = nil
 }

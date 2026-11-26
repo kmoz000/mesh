@@ -1,0 +1,169 @@
+//go:build linux
+
+package main
+
+import (
+	"time"
+
+	"wantasticmesh/internal/nlwifi"
+	"wantasticmesh/internal/predict"
+	"wantasticmesh/internal/wmproto"
+)
+
+// linkHealthTracker keeps a short, bounded history for measured backhaul
+// stations. A classifier verdict is telemetry only: it never restarts a link.
+type linkHealthTracker struct {
+	model *predict.MLP
+	links map[linkHealthKey]*linkHealthState
+}
+
+type linkHealthKey struct {
+	radio uint8
+	peer  [6]byte
+}
+
+type linkHealthState struct {
+	samples   []predict.Observation
+	model     predict.Predictor
+	last      time.Time
+	bad       uint8
+	good      uint8
+	candidate uint8
+	class     uint8
+	full      uint8 // consecutive samples with all neural-model counters
+}
+
+const linkHealthWindow = 8
+
+func (h *linkHealthTracker) observe(radio uint8, s nlwifi.Station, now time.Time) uint8 {
+	return h.observeWithSurvey(radio, s, nil, now)
+}
+
+func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time) uint8 {
+	// Invalid signal and missing packet counters cannot support the rules or
+	// the learned model. They must not be interpreted as a zero RSSI or zero
+	// failure rate. Duration and survey fields can be absent; the model remains
+	// opt-in until it has been validated on the target firmware.
+	if !s.HaveSignal || !s.HaveTx || !s.HaveTxPackets || !s.HaveTxRetries || !s.HaveTxFailed {
+		return 0
+	}
+	if h.links == nil {
+		h.links = make(map[linkHealthKey]*linkHealthState)
+	}
+	for key, state := range h.links {
+		if now.Sub(state.last) > 30*time.Second {
+			delete(h.links, key)
+		}
+	}
+	key := linkHealthKey{radio: radio, peer: s.MAC}
+	state := h.links[key]
+	if state == nil {
+		if len(h.links) >= wmproto.MaxLinks {
+			return 0
+		}
+		state = &linkHealthState{model: predict.Predictor{Model: h.model}}
+		h.links[key] = state
+	}
+	if now.Sub(state.last) < time.Second {
+		return healthFlags(state.class)
+	}
+	// Reassociation resets counters and the learned bitrate baseline. Keep a
+	// new history rather than treating the reset as a huge loss spike.
+	if len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
+		state.samples[len(state.samples)-1].TXPackets-s.TxPackets <= 1<<31 {
+		state.samples = state.samples[:0]
+		state.model.MaxTXRate = 0
+		state.bad, state.good, state.candidate, state.class, state.full = 0, 0, 0, 0, 0
+	}
+	obs := predict.Observation{
+		DeltaMs: uint32(now.Sub(state.last) / time.Millisecond),
+		RSSI:    s.SignalDBm, TXRateKbps: clampRate(s.TxBitrate100kbps),
+		RXRateKbps: clampRate(s.RxBitrate100kbps), TXRetries: s.TxRetries,
+		TXFailed: s.TxFailed, TXPackets: s.TxPackets, InactiveMs: s.InactiveMs,
+		TXBytes: s.TxBytes, RXBytes: s.RxBytes,
+		TXBytesBits: s.TxBytesBits, RXBytesBits: s.RxBytesBits,
+		TXDurationUs: s.TxDurationUS, RXDurationUs: s.RxDurationUS,
+	}
+	if survey != nil && survey.NoiseDBm != 0 && survey.ActiveMs != 0 {
+		obs.NoiseDBm = survey.NoiseDBm
+		obs.BusyPct = uint8(survey.Utilization() * 255)
+	}
+	state.samples = append(state.samples, obs)
+	if len(state.samples) > linkHealthWindow {
+		copy(state.samples, state.samples[1:])
+		state.samples = state.samples[:linkHealthWindow]
+	}
+	state.last = now
+	if fullModelCounters(s) {
+		if state.full < linkHealthWindow {
+			state.full++
+		}
+	} else {
+		state.full = 0
+	}
+	// A single sample has no deltas; do not publish a prediction yet. The
+	// neural model requires a complete 8-sample window for stable features.
+	if len(state.samples) < 2 {
+		return healthFlags(state.class)
+	}
+	state.model.Model = nil
+	if len(state.samples) == linkHealthWindow && state.full == linkHealthWindow {
+		state.model.Model = h.model
+	}
+	// The expected bitrate follows the most recent eight samples, so a
+	// permanent channel-width change does not trigger MCS collapse forever.
+	state.model.MaxTXRate = 0
+	for _, sample := range state.samples {
+		if sample.TXRateKbps > state.model.MaxTXRate {
+			state.model.MaxTXRate = sample.TXRateKbps
+		}
+	}
+	assessment := state.model.Assess(state.samples)
+	if assessment.Class == predict.SeverityHealthy {
+		state.bad = 0
+		state.candidate = 0
+		if state.good < 3 {
+			state.good++
+		}
+		if state.good == 3 {
+			state.class = predict.SeverityHealthy
+		}
+	} else {
+		state.good = 0
+		if state.candidate != assessment.Class {
+			state.candidate = assessment.Class
+			state.bad = 0
+		}
+		if state.bad < 2 {
+			state.bad++
+		}
+		if state.bad == 2 {
+			state.class = assessment.Class
+		}
+	}
+	return healthFlags(state.class)
+}
+
+func fullModelCounters(s nlwifi.Station) bool {
+	return s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries &&
+		s.HaveTxFailed && s.HaveRx && s.HaveTxBytes && s.HaveRxBytes &&
+		s.HaveTxDuration && s.HaveRxDuration
+}
+
+func clampRate(v uint32) uint16 {
+	if v > 0xffff {
+		return 0xffff
+	}
+	return uint16(v)
+}
+
+func healthFlags(class uint8) uint8 {
+	switch class {
+	case predict.SeverityFailing:
+		return wmproto.LinkAnomaly | wmproto.LinkDegrading
+	case predict.SeverityDegrading:
+		return wmproto.LinkDegrading
+	default:
+		return 0
+	}
+}

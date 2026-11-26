@@ -170,6 +170,8 @@ func writeLinks(w *jsonWriter, links []wmproto.LinkRecord) {
 		w.flag("bidirectional", l.Flags&wmproto.LinkBidirectional != 0)
 		w.flag("mlo", l.Flags&wmproto.LinkMLO != 0)
 		w.flag("approximate", l.Flags&wmproto.LinkApprox != 0)
+		w.flag("anomaly", l.Flags&wmproto.LinkAnomaly != 0)
+		w.flag("degrading", l.Flags&wmproto.LinkDegrading != 0)
 		w.close('}')
 	}
 	w.close(']')
@@ -186,6 +188,11 @@ func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
 		w.float("rx_mbps", t.RxMbps, 1)
 		w.num("tx_bytes", int64(t.TxBytes))
 		w.num("rx_bytes", int64(t.RxBytes))
+		w.num("tx_bytes_bits", int64(t.TxBytesBits))
+		w.num("rx_bytes_bits", int64(t.RxBytesBits))
+		w.flag("tx_duration_available", t.HaveTxDuration)
+		w.flag("rx_duration_available", t.HaveRxDuration)
+		w.flag("model_sample_complete", t.ModelSampleComplete)
 		w.num("tx_packets", int64(t.TxPackets))
 		w.num("rx_packets", int64(t.RxPackets))
 		w.num("tx_retries", int64(t.TxRetries))
@@ -576,6 +583,8 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 			w.flag("bidirectional", l.Flags&wmproto.LinkBidirectional != 0)
 			w.flag("mlo", l.Flags&wmproto.LinkMLO != 0)
 			w.flag("approximate", l.Flags&wmproto.LinkApprox != 0)
+			w.flag("anomaly", l.Flags&wmproto.LinkAnomaly != 0)
+			w.flag("degrading", l.Flags&wmproto.LinkDegrading != 0)
 			w.close('}')
 		}
 	}
@@ -645,18 +654,23 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 // linkTelemetry holds per-station counters from nl80211 that are too heavy for
 // the wire protocol but valuable in the local status file.
 type linkTelemetry struct {
-	Peer       [6]byte
-	LocalRadio uint8
-	SignalDBm  int8
-	TxMbps     float64
-	RxMbps     float64
-	TxBytes    uint64
-	RxBytes    uint64
-	TxPackets  uint32
-	RxPackets  uint32
-	TxRetries  uint32
-	TxFailed   uint32
-	InactiveMs uint32
+	Peer                [6]byte
+	LocalRadio          uint8
+	SignalDBm           int8
+	TxMbps              float64
+	RxMbps              float64
+	TxBytes             uint64
+	RxBytes             uint64
+	TxBytesBits         uint8
+	RxBytesBits         uint8
+	HaveTxDuration      bool
+	HaveRxDuration      bool
+	ModelSampleComplete bool
+	TxPackets           uint32
+	RxPackets           uint32
+	TxRetries           uint32
+	TxFailed            uint32
+	InactiveMs          uint32
 }
 
 // surveyInfo holds channel utilisation data from nl80211 survey results.
@@ -675,28 +689,47 @@ type ifaceCoalesce struct {
 
 // agentStatus is what a leaf knows about itself.
 type agentStatus struct {
-	Self            wmproto.NodeID
-	Network         wmproto.NetworkID
-	Controller      wmproto.NodeID
-	Boot            wmproto.BootID
-	ControllerAlive bool
-	Radios          []wmproto.RadioRecord
-	RadioIdents     []radioIdent // aligned with Radios by position
-	Links           []wmproto.LinkRecord
-	LinkTelemetry   []linkTelemetry
-	Surveys         []surveyInfo
-	HasPosition     bool
-	Position        wmproto.PositionRecord
-	BackhaulWanted  bool
-	BackhaulUp      bool
-	BackhaulSSID    string
-	BackhaulIface   string
-	TransportIfaces int
-	TransportFeat   transport.Features
-	RTTUS           int64  // most recent control-plane RTT in microseconds
-	RxTsSource      string // "kernel_sw" or "user"
-	TxTsSource      string // "user" (kernel TX timestamps not used)
-	Coalesce        []ifaceCoalesce
+	Self                 wmproto.NodeID
+	Network              wmproto.NetworkID
+	Controller           wmproto.NodeID
+	Boot                 wmproto.BootID
+	ControllerAlive      bool
+	Radios               []wmproto.RadioRecord
+	RadioIdents          []radioIdent // aligned with Radios by position
+	Links                []wmproto.LinkRecord
+	LinkTelemetry        []linkTelemetry
+	Surveys              []surveyInfo
+	HasPosition          bool
+	Position             wmproto.PositionRecord
+	BackhaulWanted       bool
+	BackhaulUp           bool
+	BackhaulSSID         string
+	BackhaulIface        string
+	BackhaulPath         string // "mlo", "single", or "" while disconnected
+	MLOConfigured        bool
+	MLOLinks             int
+	MLOActive            []string
+	MLOPrimary           string
+	MLOStandbyConfigured bool
+	MLOStandbyReady      bool
+	MLOStandbyAgeMs      int64 // -1 means no current link has been confirmed
+	UplinkManaged        bool
+	UplinkBridge         string
+	UplinkWired          string
+	UplinkMesh           string
+	UplinkSelected       string
+	RouteManaged         bool
+	RouteAddress         string
+	RouteGateway         string
+	RouteMLO             string
+	RouteSingle          string
+	RouteSelected        string
+	TransportIfaces      int
+	TransportFeat        transport.Features
+	RTTUS                int64  // most recent control-plane RTT in microseconds
+	RxTsSource           string // "kernel_sw" or "user"
+	TxTsSource           string // "user" (kernel TX timestamps not used)
+	Coalesce             []ifaceCoalesce
 }
 
 func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, kst *kstackMetrics, hub *eventHubState) []byte {
@@ -714,6 +747,44 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 		w.flag("up", s.BackhaulUp)
 		w.str("ssid", s.BackhaulSSID)
 		w.str("interface", s.BackhaulIface)
+		w.str("selected_path", s.BackhaulPath)
+		if s.MLOConfigured {
+			w.open("mlo", '{')
+			w.num("configured_links", int64(s.MLOLinks))
+			w.num("active_links", int64(len(s.MLOActive)))
+			w.flag("degraded", s.BackhaulPath == "mlo" && len(s.MLOActive) < s.MLOLinks)
+			w.str("primary_interface", s.MLOPrimary)
+			w.open("standby", '{')
+			w.flag("configured", s.MLOStandbyConfigured)
+			w.flag("ready", s.MLOStandbyReady)
+			w.num("last_confirmed_age_ms", s.MLOStandbyAgeMs)
+			w.close('}')
+			w.open("active_interfaces", '[')
+			for _, iface := range s.MLOActive {
+				w.strItem(iface)
+			}
+			w.close(']')
+			w.close('}')
+		}
+	}
+	w.close('}')
+	w.open("uplink", '{')
+	w.flag("managed", s.UplinkManaged)
+	if s.UplinkManaged {
+		w.str("bridge", s.UplinkBridge)
+		w.str("wired_interface", s.UplinkWired)
+		w.str("mesh_interface", s.UplinkMesh)
+		w.str("selected", s.UplinkSelected)
+	}
+	w.close('}')
+	w.open("backhaul_route", '{')
+	w.flag("managed", s.RouteManaged)
+	if s.RouteManaged {
+		w.str("address", s.RouteAddress)
+		w.str("gateway", s.RouteGateway)
+		w.str("mlo_interface", s.RouteMLO)
+		w.str("single_interface", s.RouteSingle)
+		w.str("selected", s.RouteSelected)
 	}
 	w.close('}')
 	writeRadios(w, s.Radios, s.RadioIdents)

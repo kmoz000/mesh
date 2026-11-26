@@ -29,6 +29,31 @@ func encodedAttrs(t *testing.T, attrs ...attribute) []byte {
 	return append([]byte(nil), m[nlHeaderLen+genlHeaderLen:]...)
 }
 
+func TestParseInterfaceChannelAndType(t *testing.T) {
+	attrs := encodedAttrs(t,
+		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
+		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP),
+		u32attr(nl80211AttrWiphyFreq, 5580))
+	iface, ok, err := parseInterface(attrs)
+	if err != nil || !ok || iface.Ifindex != 27 || iface.Name != "ath1" ||
+		iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 {
+		t.Fatalf("AP interface parse: %+v ok=%t err=%v", iface, ok, err)
+	}
+	noFreq := encodedAttrs(t,
+		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
+		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP))
+	iface, ok, err = parseInterface(noFreq)
+	if err != nil || !ok || iface.HaveFreq {
+		t.Fatalf("unknown AP channel not preserved: %+v ok=%t err=%v", iface, ok, err)
+	}
+	missingPhy := encodedAttrs(t,
+		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
+		u32attr(nl80211AttrIftype, nl80211IftypeAP))
+	if _, ok, err := parseInterface(missingPhy); err != nil || ok {
+		t.Fatalf("accepted AP without wiphy: ok=%t err=%v", ok, err)
+	}
+}
+
 func TestParseStation(t *testing.T) {
 	mac := []byte{2, 1, 2, 3, 4, 5}
 	var inactive, rx, tx [4]byte
@@ -97,6 +122,40 @@ func TestParseStationAirtimeCounters(t *testing.T) {
 		StationHasTXDuration | StationHasAirtimeWeight
 	if s.Have&want != want {
 		t.Fatalf("Have=%#x want bits %#x", s.Have, want)
+	}
+}
+
+func TestParseStationByteCounterWidths(t *testing.T) {
+	var rx32, tx32 [4]byte
+	var rx64, tx64 [8]byte
+	binary.NativeEndian.PutUint32(rx32[:], 1234)
+	binary.NativeEndian.PutUint32(tx32[:], 5678)
+	binary.NativeEndian.PutUint64(rx64[:], 1<<32+1234)
+	binary.NativeEndian.PutUint64(tx64[:], 1<<32+5678)
+	for _, tc := range []struct {
+		name     string
+		attrs    []attribute
+		wantRX   uint64
+		wantTX   uint64
+		wantBits uint8
+	}{
+		{"32-only", []attribute{{typ: staInfoRXBytes32, data: rx32[:]}, {typ: staInfoTXBytes32, data: tx32[:]}}, 1234, 5678, 32},
+		{"32-before-64", []attribute{{typ: staInfoRXBytes32, data: rx32[:]}, {typ: staInfoTXBytes32, data: tx32[:]}, {typ: staInfoRXBytes64, data: rx64[:]}, {typ: staInfoTXBytes64, data: tx64[:]}}, 1<<32 + 1234, 1<<32 + 5678, 64},
+		{"64-before-32", []attribute{{typ: staInfoRXBytes64, data: rx64[:]}, {typ: staInfoTXBytes64, data: tx64[:]}, {typ: staInfoRXBytes32, data: rx32[:]}, {typ: staInfoTXBytes32, data: tx32[:]}}, 1<<32 + 1234, 1<<32 + 5678, 64},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			attrs := encodedAttrs(t, attribute{typ: nl80211AttrMAC, data: []byte{2, 3, 4, 5, 6, 7}},
+				nestedAttr(nl80211AttrStaInfo, tc.attrs...))
+			s, ok, err := parseStation(attrs)
+			if err != nil || !ok {
+				t.Fatalf("parseStation ok=%v err=%v", ok, err)
+			}
+			if s.RXBytes != tc.wantRX || s.TXBytes != tc.wantTX ||
+				s.RXBytesBits != tc.wantBits || s.TXBytesBits != tc.wantBits ||
+				s.Have&(StationHasRXBytes|StationHasTXBytes) != StationHasRXBytes|StationHasTXBytes {
+				t.Fatalf("byte counters: %+v", s)
+			}
+		})
 	}
 }
 

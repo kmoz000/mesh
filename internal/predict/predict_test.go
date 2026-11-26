@@ -89,6 +89,17 @@ func TestAssessRulesOverrideNN(t *testing.T) {
 	}
 }
 
+func TestAssessModelCanEscalateDegradingRule(t *testing.T) {
+	var m MLP
+	m.B3[2] = 256 // model predicts failing
+	p := &Predictor{Model: &m}
+	ring := []Observation{{RSSI: -76, TXRateKbps: 10000}, {RSSI: -77, TXRateKbps: 10000}}
+	a := p.Assess(ring)
+	if a.Rules.Severity != SeverityDegrading || !a.NNUsed || a.Class != SeverityFailing {
+		t.Fatalf("mild rule should be escalated by model: %+v", a)
+	}
+}
+
 // TestAssessSingleObservation verifies behavior with one sample.
 func TestAssessSingleObservation(t *testing.T) {
 	p := &Predictor{Model: nil}

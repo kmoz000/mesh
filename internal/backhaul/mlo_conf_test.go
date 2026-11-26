@@ -43,7 +43,8 @@ func TestInterfaceAddFileCmd(t *testing.T) {
 func TestMLOState(t *testing.T) {
 	cfg := mloTestConfig()
 	done := "bssid=02:03:7f:12:56:57\nfreq=5955\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"
-	partner := "bssid=02:03:7f:12:cd:cf\nfreq=0\nwpa_state=ASSOCIATED\n"
+	partner := "bssid=02:03:7f:12:cd:cf\nfreq=6595\nwpa_state=ASSOCIATED\n"
+	stalePartner := "bssid=02:03:7f:12:cd:cf\nfreq=0\nwpa_state=ASSOCIATED\n"
 	cases := []struct {
 		name             string
 		status           map[string]string
@@ -52,6 +53,9 @@ func TestMLOState(t *testing.T) {
 		complete, rejoin bool
 	}{
 		{"both links", map[string]string{"wmbhml0": partner, "wmbhml1": done}, "wmbhml1", 2, true, false},
+		{"stale associated partner from T2", map[string]string{"wmbhml0": stalePartner, "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"missing partner frequency", map[string]string{"wmbhml0": "bssid=02:03:7f:12:cd:cf\nwpa_state=ASSOCIATED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"stale completed primary", map[string]string{"wmbhml0": stalePartner, "wmbhml1": "bssid=02:03:7f:12:56:57\nfreq=0\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"}, "", 0, false, true},
 		{"one link", map[string]string{"wmbhml0": "wpa_state=DISCONNECTED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
 		{"handshake", map[string]string{"wmbhml0": partner, "wmbhml1": "wpa_state=4WAY_HANDSHAKE\n"}, "", 0, false, true},
 		{"scanning", map[string]string{"wmbhml0": "wpa_state=DISCONNECTED\n", "wmbhml1": "wpa_state=SCANNING\n"}, "", 0, false, true},
