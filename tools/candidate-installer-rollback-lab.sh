@@ -20,7 +20,9 @@ cat > "$fixture/mock/uname" <<'MOCK'
 if [ "$1" = -m ]; then printf 'aarch64\n'; else exec /bin/uname "$@"; fi
 MOCK
 chmod 0755 "$fixture/mock/uname"
-docker run --rm --platform linux/arm64 \
+# The installer inspects and copies the ARM64 payload but never executes it.
+# Run the fixture on the Docker host architecture so x86 CI needs no binfmt.
+docker run --rm \
     -v "$fixture:/release:ro" \
     -v "$PWD/web/public/install/get.sh:/get.sh:ro" \
     alpine:3.20 sh -ec '
