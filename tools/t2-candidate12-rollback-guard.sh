@@ -61,11 +61,19 @@ acquire() {
     done
 }
 clear_guard() {
-    if [ -f "$save_dir/guard.pid" ]; then
+    if [ "${WMESH_BOOT_ROLLBACK:-0}" != 1 ] && [ -f "$save_dir/guard.pid" ]; then
         guard_pid=$(cat "$save_dir/guard.pid")
         case "$guard_pid" in ''|*[!0-9]*) ;; *) [ "$guard_pid" = "$$" ] || kill "$guard_pid" 2>/dev/null || : ;; esac
     fi
     rm -f "$save_dir/guard.ready" "$save_dir/guard.pid"
+}
+disarm_boot() {
+    active=/etc/wmeshd-candidate12-rollback.active
+    [ -f "$active" ] || return 0
+    [ "$(cat "$active")" = "$role $save_dir" ] || { echo 'active boot trial mismatch' >&2; return 1; }
+    rm -f "$active"
+    /etc/init.d/wmeshd-candidate12-rollback disable 2>/dev/null || :
+    rm -f /etc/init.d/wmeshd-candidate12-rollback
 }
 case "$action" in
     snapshot)
@@ -109,15 +117,19 @@ case "$action" in
         trap 'rmdir "$save_dir/finalize.lock" 2>/dev/null || :' EXIT
         [ ! -f "$save_dir/committed" ] || exit 0
         each_file restore_one
-        if [ -f "$save_dir/daemon.absent" ]; then
-            [ ! -x /etc/init.d/wmeshd ] || /etc/init.d/wmeshd stop || :
-        elif [ -f "$save_dir/daemon.running" ]; then
-            /etc/init.d/wmeshd restart || { echo 'restored files but daemon restart failed' >&2; exit 1; }
-        else
-            [ ! -x /etc/init.d/wmeshd ] || /etc/init.d/wmeshd stop || :
+        if [ "${WMESH_BOOT_ROLLBACK:-0}" != 1 ]; then
+            if [ -f "$save_dir/daemon.absent" ]; then
+                [ ! -x /etc/init.d/wmeshd ] || /etc/init.d/wmeshd stop || :
+            elif [ -f "$save_dir/daemon.running" ]; then
+                /etc/init.d/wmeshd restart || { echo 'restored files but daemon restart failed' >&2; exit 1; }
+            else
+                [ ! -x /etc/init.d/wmeshd ] || /etc/init.d/wmeshd stop || :
+            fi
         fi
         : > "$save_dir/rolled-back"
         clear_guard
+        disarm_boot
+        sync
         echo "rollback_role=$role"
         ;;
     commit)
@@ -127,8 +139,20 @@ case "$action" in
         trap 'rmdir "$save_dir/finalize.lock" 2>/dev/null || :' EXIT
         [ ! -f "$save_dir/rolled-back" ] || exit 1
         : > "$save_dir/committed"
+        sync
         clear_guard
+        disarm_boot
+        sync
         echo "committed_role=$role"
+        ;;
+    boot)
+        check_snapshot
+        if [ -f "$save_dir/committed" ] || [ -f "$save_dir/rolled-back" ]; then
+            disarm_boot
+            exit 0
+        fi
+        WMESH_BOOT_ROLLBACK=1 sh "$0" rollback "$role" "$save_dir"
+        : > "$save_dir/boot-restored"
         ;;
     *) echo 'usage: guard snapshot|watch|rollback|commit root|relay /root/wmeshd-candidate12-ID [seconds]' >&2; exit 2 ;;
 esac

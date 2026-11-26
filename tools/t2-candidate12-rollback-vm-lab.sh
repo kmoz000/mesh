@@ -7,9 +7,9 @@ mkdir -p "$(dirname "$out")"
 ssh_opts='-p 2222 -o LogLevel=ERROR -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes'
 ssh $ssh_opts root@127.0.0.1 'test ! -e /tmp/wmeshd-candidate12-rollback-vm && mkdir -p /tmp/wmeshd-candidate12-rollback-vm'
 scp -O -P 2222 -o LogLevel=ERROR -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
-    tools/t2-candidate12-rollback-guard.sh tools/t2-install-staged-candidate12.sh tools/t2-candidate12-rollback-vm-inner.sh \
+    tools/t2-candidate12-rollback-guard.sh tools/t2-candidate12-boot-guard.sh tools/t2-install-staged-candidate12.sh tools/t2-candidate12-rollback-vm-inner.sh \
     root@127.0.0.1:/tmp/wmeshd-candidate12-rollback-vm/
-ssh $ssh_opts root@127.0.0.1 'mv /tmp/wmeshd-candidate12-rollback-vm/t2-candidate12-rollback-guard.sh /tmp/wmeshd-candidate12-rollback-vm/guard.sh; mv /tmp/wmeshd-candidate12-rollback-vm/t2-install-staged-candidate12.sh /tmp/wmeshd-candidate12-rollback-vm/wrapper.sh; mv /tmp/wmeshd-candidate12-rollback-vm/t2-candidate12-rollback-vm-inner.sh /tmp/wmeshd-candidate12-rollback-vm/inner.sh'
+ssh $ssh_opts root@127.0.0.1 'mv /tmp/wmeshd-candidate12-rollback-vm/t2-candidate12-rollback-guard.sh /tmp/wmeshd-candidate12-rollback-vm/guard.sh; mv /tmp/wmeshd-candidate12-rollback-vm/t2-candidate12-boot-guard.sh /tmp/wmeshd-candidate12-rollback-vm/boot.sh; mv /tmp/wmeshd-candidate12-rollback-vm/t2-install-staged-candidate12.sh /tmp/wmeshd-candidate12-rollback-vm/wrapper.sh; mv /tmp/wmeshd-candidate12-rollback-vm/t2-candidate12-rollback-vm-inner.sh /tmp/wmeshd-candidate12-rollback-vm/inner.sh'
 tmp_out="$out.tmp.$$"
 fixture_ready=0
 cleanup() {

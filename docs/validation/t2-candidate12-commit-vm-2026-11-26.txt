@@ -1,0 +1,8 @@
+PASS disposable VM fixture prepared
+snapshot_role=relay
+guard_armed_pid=3297 rollback_seconds=30 save_dir=/root/wmeshd-candidate12-vmtest
+committed_role=relay
+PASS staged candidate validated; timed rollback disarmed
+PASS explicit commit disarmed persistent boot hook before reboot
+PASS committed trial stayed installed across reboot with boot hook disarmed
+PASS disposable VM fixture removed

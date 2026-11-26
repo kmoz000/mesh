@@ -1,0 +1,11 @@
+PASS disposable VM fixture prepared
+snapshot_role=relay
+guard_armed_pid=3238 rollback_seconds=180 save_dir=/root/wmeshd-candidate12-vmtest
+PASS persistent boot hook armed before reboot
+/usr/sbin/wmeshd: OK
+/etc/config/wmesh: OK
+/etc/init.d/wmeshd: OK
+/etc/init.d/wmeshd-root-ap: OK
+/usr/libexec/wmeshd-root-ap: OK
+PASS reboot restored old files before daemon startup and disarmed boot hook
+PASS disposable VM fixture removed
