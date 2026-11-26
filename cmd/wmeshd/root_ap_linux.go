@@ -54,9 +54,13 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 		if !validRootAP5GHzChannel(c.Channel, c.Center) {
 			return "", errors.New("invalid 5 GHz root AP channel or center")
 		}
-		// The T2 QSDK wifi1 hostapd generator uses this EHT80 profile on
-		// channel 149. Its generated config does not specify op_class.
-		radioProfile = fmt.Sprintf("ieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\neht_oper_chwidth=1\neht_oper_centr_freq_seg0_idx=%d\n", c.Center)
+		// QSDK's wifi1 EHT80 profile requires a secondary 20 MHz channel
+		// offset. Pair 149/153 and 157/161, as in its hostapd config.
+		secondaryOffset := "[HT40+]"
+		if c.Channel == 153 || c.Channel == 161 {
+			secondaryOffset = "[HT40-]"
+		}
+		radioProfile = fmt.Sprintf("ieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\nht_capab=%s\neht_oper_chwidth=1\neht_oper_centr_freq_seg0_idx=%d\n", secondaryOffset, c.Center)
 	default:
 		return "", errors.New("root AP band must be 5g or 6g")
 	}

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,22 +57,35 @@ func TestRenderRootAPConfigWDSOptIn(t *testing.T) {
 }
 
 func TestRenderRootAP5GHzFallbackProfile(t *testing.T) {
-	c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, false}
-	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, line := range []string{
-		"interface=wmbh1\n", "ctrl_interface=/var/run/hostapd-wifi1\n",
-		"channel=149\n", "eht_oper_chwidth=1\n", "eht_oper_centr_freq_seg0_idx=155\n",
-		"wpa_key_mgmt=SAE\n", "sae_pwe=2\n", "ieee80211w=2\n",
+	for _, tc := range []struct {
+		channel int
+		offset  string
+	}{
+		{149, "[HT40+]"},
+		{153, "[HT40-]"},
+		{157, "[HT40+]"},
+		{161, "[HT40-]"},
 	} {
-		if !strings.Contains(config, line) {
-			t.Fatalf("5 GHz fallback profile missing %q", line)
-		}
-	}
-	if strings.Contains(config, "op_class=134") || strings.Contains(config, "eht_oper_chwidth=2") {
-		t.Fatal("6 GHz EHT160 settings leaked into 5 GHz fallback profile")
+		t.Run(fmt.Sprintf("channel%d", tc.channel), func(t *testing.T) {
+			c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", tc.channel, 155, false}
+			config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, line := range []string{
+				"interface=wmbh1\n", "ctrl_interface=/var/run/hostapd-wifi1\n",
+				fmt.Sprintf("channel=%d\n", tc.channel), "ht_capab=" + tc.offset + "\n",
+				"eht_oper_chwidth=1\n", "eht_oper_centr_freq_seg0_idx=155\n",
+				"wpa_key_mgmt=SAE\n", "sae_pwe=2\n", "ieee80211w=2\n",
+			} {
+				if !strings.Contains(config, line) {
+					t.Fatalf("5 GHz fallback profile missing %q", line)
+				}
+			}
+			if strings.Count(config, "ht_capab=") != 1 || strings.Contains(config, "op_class=134") || strings.Contains(config, "eht_oper_chwidth=2") {
+				t.Fatal("unexpected radio settings in 5 GHz fallback profile")
+			}
+		})
 	}
 	for _, bad := range []rootAPConfig{
 		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 129, 143, false},
@@ -164,6 +178,7 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 	}
 	data, err = os.ReadFile(out)
 	if err != nil || !strings.Contains(string(data), "interface=wmbh1\n") ||
+		!strings.Contains(string(data), "ht_capab=[HT40+]\n") ||
 		!strings.Contains(string(data), "eht_oper_chwidth=1\neht_oper_centr_freq_seg0_idx=155\n") {
 		t.Fatalf("5 GHz CLI profile not rendered: %v", err)
 	}
