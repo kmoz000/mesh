@@ -51,6 +51,9 @@ if [ -d /sys/class/net/wmbh1 ]; then
     iw dev wmbh1 info | grep -q 'type AP' || {
         echo 'wmbh1 is not an inert AP vdev' >&2; exit 2;
     }
+    ip -o link show dev wmbh1 | grep -q 'state DOWN' || {
+        echo 'wmbh1 is not administratively down' >&2; exit 2;
+    }
     if ps | grep '[h]ostapd ' | grep -q 'wmbh1'; then
         echo 'hostapd owns wmbh1; refusing to delete it' >&2; exit 2
     fi
