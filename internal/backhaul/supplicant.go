@@ -17,15 +17,16 @@ type LinkStatus struct {
 
 // Config describes one backhaul STA link to form.
 type Config struct {
-	Phy         int    // wiphy index of the STA radio (see PhyIndexOf)
-	IfName      string // vdev name to create, e.g. "ath2"
-	SSID        string // backhaul SSID, e.g. "wmesh-bh"
-	BSSID       string // optional AP BSSID lock "aa:bb:.."; "" to leave open
-	SAEPassword string // SAE password = the derived backhaul key (hex string)
-	FourAddr    bool   // create the vdev with 4addr (WDS/Multi-AP backhaul)
-	ScanFreqMHz int    // optional: pin scan to this frequency (e.g. 6595)
-	GlobalCtrl  string // global supplicant ctrl socket; default below
-	CtrlDir     string // per-interface ctrl dir; default below
+	Phy             int    // wiphy index of the STA radio (see PhyIndexOf)
+	IfName          string // vdev name to create, e.g. "ath2"
+	SSID            string // backhaul SSID, e.g. "wmesh-bh"
+	BSSID           string // optional AP BSSID lock "aa:bb:.."; "" to leave open
+	SAEPassword     string // SAE password = the derived backhaul key (hex string)
+	FourAddr        bool   // create the vdev with 4addr (WDS/Multi-AP backhaul)
+	MultiAPBackhaul bool   // send the Multi-AP backhaul STA association element
+	ScanFreqMHz     int    // optional: pin scan to this frequency (e.g. 6595)
+	GlobalCtrl      string // global supplicant ctrl socket; default below
+	CtrlDir         string // per-interface ctrl dir; default below
 }
 
 const (
@@ -71,6 +72,9 @@ func netCommands(cfg Config, netID string) []string {
 		"SET_NETWORK " + netID + " ieee80211w 2",
 		"SET_NETWORK " + netID + " pairwise CCMP",
 		"SET_NETWORK " + netID + " group CCMP",
+	}
+	if cfg.MultiAPBackhaul {
+		cmds = append(cmds, "SET_NETWORK "+netID+" multi_ap_backhaul_sta 1")
 	}
 	if cfg.BSSID != "" {
 		cmds = append(cmds, "SET_NETWORK "+netID+" bssid "+cfg.BSSID)

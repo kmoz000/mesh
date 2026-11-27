@@ -18,7 +18,7 @@ import (
 // runBackhaul drives wmeshd's own wireless backhaul STA link in-process:
 //
 //	backhaul form -radio wifi2 -if ath2 -ssid wmesh-bh [-bssid ..] \
-//	              (-net <hex> | -key <hex> | -key-file f) [-4addr] [-freq 6595] [-timeout 20]
+//	              (-net <hex> | -key <hex> | -key-file f) [-4addr] [-multi-ap-backhaul] [-freq 6595] [-timeout 20]
 //	backhaul status -if ath2
 //	backhaul down   -radio wifi2 -if ath2
 //
@@ -83,6 +83,7 @@ func backhaulForm(args []string) error {
 	keyHex := fs.String("key", "", "SAE password directly (hex string)")
 	keyFile := fs.String("key-file", "", "file holding the SAE password")
 	fourAddr := fs.Bool("4addr", false, "create the vdev with 4addr (WDS/Multi-AP backhaul)")
+	multiAP := fs.Bool("multi-ap-backhaul", false, "send the Multi-AP backhaul STA association element; requires -4addr")
 	freq := fs.Int("freq", 0, "optional scan frequency in MHz, e.g. 6595")
 	timeout := fs.Int("timeout", 20, "association timeout in seconds")
 	globalCtrl := fs.String("global-ctrl", "", "global supplicant ctrl socket (default /var/run/wpa_supplicantglobal)")
@@ -92,6 +93,9 @@ func backhaulForm(args []string) error {
 	}
 	if *radio == "" || *ifn == "" || *ssid == "" {
 		return errors.New("backhaul form needs -radio, -if and -ssid")
+	}
+	if *multiAP && !*fourAddr {
+		return errors.New("Multi-AP backhaul requires -4addr")
 	}
 	if os.Geteuid() != 0 {
 		return errors.New("backhaul form needs root (NEW_INTERFACE + supplicant control)")
@@ -106,7 +110,7 @@ func backhaulForm(args []string) error {
 	}
 	cfg := backhaul.Config{
 		Phy: phy, IfName: *ifn, SSID: *ssid, BSSID: *bssid,
-		SAEPassword: pw, FourAddr: *fourAddr, ScanFreqMHz: *freq,
+		SAEPassword: pw, FourAddr: *fourAddr, MultiAPBackhaul: *multiAP, ScanFreqMHz: *freq,
 		GlobalCtrl: *globalCtrl, CtrlDir: *ctrlDir,
 	}
 	fmt.Printf("forming backhaul: %s (phy%d) -> SSID %q%s\n", *ifn, phy, *ssid,

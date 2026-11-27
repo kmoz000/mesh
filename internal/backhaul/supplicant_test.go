@@ -54,6 +54,22 @@ func TestNetCommandsFullAndMinimal(t *testing.T) {
 	}
 }
 
+func TestNetCommandsMultiAPBackhaulOptIn(t *testing.T) {
+	cfg := Config{SSID: "wmesh-bh", SAEPassword: "deadbeef", FourAddr: true, MultiAPBackhaul: true}
+	cmds := netCommands(cfg, "7")
+	joined := strings.Join(cmds, "\n")
+	if !strings.Contains(joined, "SET_NETWORK 7 multi_ap_backhaul_sta 1\n") {
+		t.Fatal("missing Multi-AP backhaul STA setting")
+	}
+	if cmds[len(cmds)-1] != "ENABLE_NETWORK 7" {
+		t.Fatal("Multi-AP setting must precede network enable")
+	}
+	cfg.MultiAPBackhaul = false
+	if strings.Contains(strings.Join(netCommands(cfg, "7"), "\n"), "multi_ap_backhaul_sta") {
+		t.Fatal("Multi-AP enabled by default")
+	}
+}
+
 func TestNetIDFromReply(t *testing.T) {
 	cases := map[string]string{
 		"0\n":             "0",

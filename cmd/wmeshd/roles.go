@@ -669,6 +669,7 @@ func applyBackhaul(caps *radio.Capabilities) {
 //	WMESH_BACKHAUL_STA_IF STA vdev name to create (default wmbhsta0)
 //	WMESH_BACKHAUL_BSSID  optional AP BSSID lock
 //	WMESH_BACKHAUL_4ADDR  "1" to create the vdev with 4addr (bridged backhaul)
+//	WMESH_BACKHAUL_MULTI_AP "1" to send the Multi-AP backhaul STA association element
 //	WMESH_BACKHAUL_FREQ   optional scan frequency in MHz, e.g. 6595
 //
 // reconcile is called on each tick: it forms the link if absent and re-forms it
@@ -772,10 +773,11 @@ func newBackhaulManagerFromEnv() (*backhaulManager, error) {
 	}
 	m.cfg = backhaul.Config{
 		Phy: phy, IfName: staIf, SSID: ssid,
-		BSSID:       os.Getenv("WMESH_BACKHAUL_BSSID"),
-		SAEPassword: psk,
-		FourAddr:    os.Getenv("WMESH_BACKHAUL_4ADDR") == "1",
-		ScanFreqMHz: freq,
+		BSSID:           os.Getenv("WMESH_BACKHAUL_BSSID"),
+		SAEPassword:     psk,
+		FourAddr:        os.Getenv("WMESH_BACKHAUL_4ADDR") == "1",
+		MultiAPBackhaul: os.Getenv("WMESH_BACKHAUL_MULTI_AP") == "1",
+		ScanFreqMHz:     freq,
 	}
 	if err := m.mlo.configure(psk); err != nil {
 		return nil, err

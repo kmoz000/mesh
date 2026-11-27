@@ -35,6 +35,7 @@ start_service() {
 	config_get bh_bssid      global backhaul_bssid ''
 	config_get bh_freq       global backhaul_freq ''
 	config_get_bool bh_4addr global backhaul_4addr 0
+	config_get_bool bh_multi_ap global backhaul_multi_ap 0
 	config_get_bool bh_orphan_takeover global backhaul_orphan_takeover 0
 	config_get_bool uplink_failover global uplink_failover 0
 	config_get uplink_bridge global uplink_bridge ''
@@ -112,6 +113,7 @@ start_service() {
 	[ -n "$bh_bssid" ] && procd_append_param env "WMESH_BACKHAUL_BSSID=$bh_bssid"
 	[ -n "$bh_freq" ] && procd_append_param env "WMESH_BACKHAUL_FREQ=$bh_freq"
 	[ "$bh_4addr" = "1" ] && procd_append_param env WMESH_BACKHAUL_4ADDR=1
+	[ "$bh_multi_ap" = "1" ] && procd_append_param env WMESH_BACKHAUL_MULTI_AP=1
 	[ "$bh_orphan_takeover" = "1" ] && procd_append_param env WMESH_BACKHAUL_ORPHAN_TAKEOVER=1
 	[ "$uplink_failover" = "1" ] && procd_append_param env WMESH_UPLINK_FAILOVER=1 "WMESH_UPLINK_BRIDGE=$uplink_bridge" "WMESH_UPLINK_WIRED_IF=$uplink_wired_if"
 	[ -n "$mlo_ssid" ] && procd_append_param env "WMESH_BACKHAUL_MLO_SSID=$mlo_ssid" "WMESH_BACKHAUL_MLO_RADIOS=$mlo_radios"

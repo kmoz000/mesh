@@ -11,7 +11,7 @@ import (
 )
 
 func TestRenderRootAPConfig(t *testing.T) {
-	cfg, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false}, strings.Repeat("a", 64))
+	cfg, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false, false}, strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,10 +27,10 @@ func TestRenderRootAPConfig(t *testing.T) {
 		t.Fatalf("rendered config differs from successful T2 profile")
 	}
 	for _, bad := range []rootAPConfig{
-		{"ath21", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false},
-		{"wmbh0", "br-lan", "x\nkey=evil", "wifi2", "6g", 129, 143, false},
-		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 0, 143, false},
-		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "5g", 129, 143, false},
+		{"ath21", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false, false},
+		{"wmbh0", "br-lan", "x\nkey=evil", "wifi2", "6g", 129, 143, false, false},
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 0, 143, false, false},
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "5g", 129, 143, false, false},
 	} {
 		if _, err := renderRootAPConfig(bad, strings.Repeat("a", 64)); err == nil {
 			t.Fatalf("accepted invalid config: %+v", bad)
@@ -39,7 +39,7 @@ func TestRenderRootAPConfig(t *testing.T) {
 }
 
 func TestRenderRootAPConfigWDSOptIn(t *testing.T) {
-	c := rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, true}
+	c := rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, true, false}
 	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
@@ -56,6 +56,29 @@ func TestRenderRootAPConfigWDSOptIn(t *testing.T) {
 	}
 }
 
+func TestRenderRootAPConfigMultiAPBackhaulOptIn(t *testing.T) {
+	c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, true, true}
+	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(config, "wds_sta=1\nwds_bridge=br-lan\nmulti_ap=1\n") {
+		t.Fatalf("missing Multi-AP backhaul directives")
+	}
+	if strings.Count(config, "multi_ap=1") != 1 {
+		t.Fatal("duplicate Multi-AP directive")
+	}
+	c.WDS = false
+	if _, err := renderRootAPConfig(c, strings.Repeat("a", 64)); err == nil {
+		t.Fatal("accepted Multi-AP without WDS")
+	}
+	c.MultiAPBackhaul = false
+	config, err = renderRootAPConfig(c, strings.Repeat("a", 64))
+	if err != nil || strings.Contains(config, "multi_ap=") {
+		t.Fatal("Multi-AP enabled by default")
+	}
+}
+
 func TestRenderRootAP5GHzFallbackProfile(t *testing.T) {
 	for _, tc := range []struct {
 		channel int
@@ -67,7 +90,7 @@ func TestRenderRootAP5GHzFallbackProfile(t *testing.T) {
 		{161, "[HT40-]"},
 	} {
 		t.Run(fmt.Sprintf("channel%d", tc.channel), func(t *testing.T) {
-			c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", tc.channel, 155, false}
+			c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", tc.channel, 155, false, false}
 			config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
 			if err != nil {
 				t.Fatal(err)
@@ -88,9 +111,9 @@ func TestRenderRootAP5GHzFallbackProfile(t *testing.T) {
 		})
 	}
 	for _, bad := range []rootAPConfig{
-		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 129, 143, false},
-		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 143, false},
-		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "7g", 149, 155, false},
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 129, 143, false, false},
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 143, false, false},
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "7g", 149, 155, false, false},
 	} {
 		if _, err := renderRootAPConfig(bad, strings.Repeat("a", 64)); err == nil {
 			t.Fatalf("accepted invalid band/channel combination: %+v", bad)
@@ -127,7 +150,7 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 		// Test the private atomic writer independently of the root-only
 		// reader; renderRootAPConfig and its WDS/5 GHz variants have their own
 		// profile tests above.
-		config, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false}, secret)
+		config, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false, false}, secret)
 		if err != nil {
 			t.Fatal(err)
 		}

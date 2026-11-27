@@ -19,7 +19,7 @@ var rootAPToken = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,32}$`)
 type rootAPConfig struct {
 	Interface, Bridge, SSID, Radio, Band string
 	Channel, Center                      int
-	WDS                                  bool
+	WDS, MultiAPBackhaul                 bool
 }
 
 func validRootAPChannel(control, center int) bool {
@@ -68,8 +68,15 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 	if c.WDS {
 		wds = "wds_sta=1\nwds_bridge=" + c.Bridge + "\n"
 	}
-	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%sssid=%s\nhw_mode=a\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\nsae_pwe=2\nieee80211w=2\nwpa_pairwise=CCMP\n",
-		c.Interface, c.Radio, c.Bridge, wds, c.SSID, c.Channel, radioProfile, password), nil
+	multiAP := ""
+	if c.MultiAPBackhaul {
+		if !c.WDS {
+			return "", errors.New("Multi-AP backhaul requires WDS")
+		}
+		multiAP = "multi_ap=1\n"
+	}
+	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%s%sssid=%s\nhw_mode=a\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\nsae_pwe=2\nieee80211w=2\nwpa_pairwise=CCMP\n",
+		c.Interface, c.Radio, c.Bridge, wds, multiAP, c.SSID, c.Channel, radioProfile, password), nil
 }
 
 func writePrivateAtomic(path string, data []byte) error {
@@ -97,7 +104,7 @@ func writePrivateAtomic(path string, data []byte) error {
 
 func runRootAP(args []string) error {
 	if len(args) == 0 || args[0] != "render" {
-		return errors.New("usage: root-ap render -sae-file PATH -output PATH [-if wmbh0] [-radio wifi2] [-band 6g] [-bridge br-lan] [-ssid wmesh-bh] [-channel 129] [-center 143] [-wds]")
+		return errors.New("usage: root-ap render -sae-file PATH -output PATH [-if wmbh0] [-radio wifi2] [-band 6g] [-bridge br-lan] [-ssid wmesh-bh] [-channel 129] [-center 143] [-wds] [-multi-ap-backhaul]")
 	}
 	return rootAPRender(args[1:])
 }
@@ -126,6 +133,7 @@ func rootAPRender(args []string) error {
 	channel := fs.Int("channel", 129, "6 GHz control channel")
 	center := fs.Int("center", 143, "160 MHz center channel")
 	wds := fs.Bool("wds", false, "allow four-address station forwarding into the configured bridge")
+	multiAP := fs.Bool("multi-ap-backhaul", false, "advertise a Multi-AP backhaul BSS; requires -wds")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -145,7 +153,7 @@ func rootAPRender(args []string) error {
 	if _, err := hex.DecodeString(password); err != nil {
 		return errors.New("SAE file must contain exactly 64 hex characters")
 	}
-	config, err := renderRootAPConfig(rootAPConfig{*iface, *bridge, *ssid, *radio, *band, *channel, *center, *wds}, password)
+	config, err := renderRootAPConfig(rootAPConfig{*iface, *bridge, *ssid, *radio, *band, *channel, *center, *wds, *multiAP}, password)
 	if err != nil {
 		return err
 	}

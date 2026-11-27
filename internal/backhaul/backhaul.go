@@ -75,6 +75,9 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	if cfg.IfName == "" || cfg.SSID == "" || cfg.SAEPassword == "" {
 		return nil, errors.New("backhaul: IfName, SSID and SAEPassword are required")
 	}
+	if cfg.MultiAPBackhaul && !cfg.FourAddr {
+		return nil, errors.New("backhaul: Multi-AP backhaul requires 4addr")
+	}
 	if timeout <= 0 {
 		timeout = 15 * time.Second
 	}
