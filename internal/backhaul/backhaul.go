@@ -251,6 +251,49 @@ func (l *Link) SeesFresh(ssid string, freqsMHz []int, maxAgeSeconds int) (bool, 
 	return false, nil
 }
 
+// CachedCandidates observes unassociated BSS entries already in the
+// supplicant cache. It sends STATUS, SCAN_RESULTS and bounded BSS reads only;
+// it never issues SCAN, ROAM, SET_NETWORK or any radio-changing command.
+// A caller must separately verify BSSID ownership, PMF and forwarding before
+// treating an observation as an eligible mesh parent.
+func (l *Link) CachedCandidates(ssid string, maxAge time.Duration) ([]Candidate, error) {
+	if l == nil {
+		return nil, errDetached
+	}
+	if ssid == "" || maxAge <= 0 || maxAge > 30*time.Second {
+		return nil, fmt.Errorf("backhaul: candidate cache age must be within 30 seconds")
+	}
+	status, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	var current [6]byte
+	if statusComplete(status) {
+		current, _ = parseMAC(statusField(status, "bssid"))
+	}
+	results, err := l.request(l.ifpfx+"SCAN_RESULTS", 3*time.Second)
+	if err != nil {
+		return nil, err
+	}
+	rows := candidateRows(results, ssid, MaxCachedCandidates)
+	now := time.Now()
+	out := make([]Candidate, 0, len(rows))
+	for _, row := range rows {
+		if row.bssid == current {
+			continue
+		}
+		detail, err := l.request(l.ifpfx+"BSS "+formatCandidateMAC(row.bssid), 500*time.Millisecond)
+		if err != nil {
+			return nil, err
+		}
+		if c, ok := candidateFromDetail(row, detail, now, maxAge); ok {
+			out = append(out, c)
+		}
+	}
+	sortCandidates(out)
+	return out, nil
+}
+
 // vendorPowerSaveTool is the QSDK utility that sets a QCA interface's own
 // power-save mode. On that driver the standard nl80211 switch reads "off"
 // while the vendor mode still dozes the station.

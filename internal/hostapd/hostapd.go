@@ -153,6 +153,20 @@ func (c *Conn) RequestOK(cmd string, timeout time.Duration) error {
 	return nil
 }
 
+// ReadIdentity reads this BSS's actual hostapd STATUS and GET_CONFIG. It does
+// not change the AP and returns only identity/security metadata, never keys.
+func (c *Conn) ReadIdentity(timeout time.Duration) (APIdentity, error) {
+	status, err := c.Request("STATUS", timeout)
+	if err != nil {
+		return APIdentity{}, err
+	}
+	config, err := c.Request("GET_CONFIG", timeout)
+	if err != nil {
+		return APIdentity{}, err
+	}
+	return ParseAPIdentity(status, config, time.Now())
+}
+
 // Attach subscribes this connection to hostapd's unsolicited event stream.
 func (c *Conn) Attach(timeout time.Duration) error { return c.RequestOK("ATTACH", timeout) }
 
