@@ -1,0 +1,28 @@
+# Cross-band root rearm outage: offline comparison
+
+Date: 2026-11-28 UTC. This compares the prior successful root BSS-only window with the later failed root rearm window. It uses recorded traces only; no router state was changed for this analysis. The [prior BSS-only record](t2-crossband-root-ap-2026-11-28.md) and [hardware failure record](t2-crossband-root-rearm-outage-2026-11-28.md) contain the trial details.
+
+| Evidence | Earlier BSS-only window | Later rearm window |
+| --- | --- | --- |
+| Starting MLD state | `wmml1` and `wmml3` retained under `wmmld0`; parent already bridged to `br-lan` | `wmmld0` retained but unbridged; both link VIFs absent after QSDK network reload |
+| Trial actions | Hostapd ADD for link 1 and link 3, then explicit REMOVE | Create both link VIFs, bridge `wmmld0`, hostapd ADD for both; local watchdog later removed BSSes and detached parent |
+| Traffic evidence | Root source-bound 100 ms fallback probe received 200/200 before and 300/300 during the enabled BSS window; continuous coverage of explicit REMOVE was not recorded | Intended root source-bound probe failed immediately because BusyBox `ping` rejected `-i 0.1`; a later host overlay probe received root 0/900 and relay 64/900 during outage/recovery, then 300/300 each after recovery |
+| Management | A separate pretrial root Ethernet SSH attempt exited 255 **before any AP mutation**, showing that the forwarded host path had failed at least once independently of this rearm sequence | Both host SSH forwards failed after guard start; both forwards depended on the relay overlay, so they were not independent management paths |
+
+The root kernel tail places `wmml1` VIF creation at uptime **207092.125 s**, `wmml3` creation at **207092.383 s**, the `wmmld0` bridge port entering forwarding at **207092.661 s**, and both trial VAPs up by **207093.189 s**. The watchdog began stopping the VAPs at **207271.164 s** and restored the parent to no bridge master. The captured root tail shows no `wmbh0` down event in that interval. That absence does not establish that fallback packets forwarded throughout it: no source-bound probe covered the window.
+
+The underlying files are the [root kernel tail](evidence/crossband-root-outage-20261128/root-dmesg-tail.txt.gz), [relay kernel tail](evidence/crossband-root-outage-20261128/relay-dmesg-tail.txt.gz), [late overlay probe](evidence/crossband-root-outage-20261128/overlay-recovery-100ms.txt.gz), [earlier BSS-only probe](evidence/crossband-root/resume-pilot-100ms.json.gz), and [root](evidence/candidate21-efficiency/root-samples.tsv) and [relay](evidence/candidate21-efficiency/relay-samples.tsv) uptime anchors.
+
+The relay kernel tail contains a `wmbhsta0` down/reconnect sequence at relay uptime **212892.96–212934.57 s**. It is **not** a rearm-window event. The contemporaneous candidate21 efficiency samples at 18:55:08 UTC recorded root uptime 205694.00 s and relay uptime 214615.11 s on the same unchanged boot IDs. Anchoring each device's kernel uptime to that UTC sample places the relay sequence near **18:26–18:27 UTC**, roughly 52 minutes before the 19:18:28 UTC root guard start. The one-second sample timestamps and centisecond uptime readings leave small alignment uncertainty, not enough to change that ordering. The captured relay tail ends before the trial window, so it cannot establish whether `wmbhsta0` disconnected during the rearm.
+
+These records do **not** identify the outage's cause. Link VIF creation, attaching the parent to `br-lan`, BSS activation, BSS teardown, QSDK interaction among those actions, and instability in the overlay-dependent host access path remain distinct possibilities. The first observed host SSH failure happened after the guard returned, while the 100 ms host trace started only at 19:20:51 UTC. It cannot locate the onset to a specific root substep. Recovery after watchdog cleanup is temporal evidence, not proof of which substep failed.
+
+## Next isolation sequence, after independent access exists
+
+1. Establish host-reachable console or LAN SSH to **both** routers that does not traverse either overlay or the Wi-Fi backhaul. Verify that upstream path, not just the router-side `SSH_CONNECTION` Ethernet addresses. Keep both independent sessions and a local rollback watchdog live throughout every trial.
+2. Start a validated source-bound 100 ms root-to-relay backhaul probe **before** mutation, plus external downstream and management probes. Preserve monotonic fault markers and raw traces locally. Reject any trial with missed scheduler slots or missing pre-fault coverage.
+3. With the currently retained, inert `wmml1` and `wmml3`, test **only** attaching and detaching `wmmld0` to `br-lan` under a short watchdog. Restore and recheck the exact baseline before any further step. This can isolate the bridge action without creating VIFs or starting BSSes.
+4. If bridge-only forwarding and management remain continuous, test one hostapd BSS ADD/REMOVE at a time where QSDK permits it, then the two-BSS window. Probe through **teardown**, which the earlier 300/300 window did not cover. Stop after any loss beyond the release gate, unexpected kernel state, or management interruption.
+5. Only after the retained-VIF path is safe should a separate maintenance trial recreate missing VIFs and measure each creation step. A reload or reboot to obtain that starting state requires the independent access and verified rollback first. Relay association and AP-link faults remain later gates.
+
+The next hardware action is conditional on step 1. The present overlay-only access is inadequate for another QSDK radio mutation.
