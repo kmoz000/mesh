@@ -1,0 +1,9 @@
+199b0f7f668c78938b33eec7884b179442f53718c0e77d105994466b30008197  docs/validation/evidence/crossband-root-outage-20261128/overlay-post-100ms.txt.gz
+d97804f9625279799f8724e17cfdf37f544075a11f498512db7b4228415ff362  docs/validation/evidence/crossband-root-outage-20261128/overlay-recovery-100ms.txt.gz
+8723e83b9f2bb5a41d64e9d5e5647c907b0ff875cd054f0b7f6aa3d61e33c722  docs/validation/evidence/crossband-root-outage-20261128/relay-dmesg-tail.txt.gz
+1e97994c2386aad9bd93c765a342a932a0b551a7a6fe40fd731f81a239976ee6  docs/validation/evidence/crossband-root-outage-20261128/relay-recovery.txt
+f9bbb52f5ddfc7b640edb1815ef03e49f161d1b32246d05e6aa991cbbe513677  docs/validation/evidence/crossband-root-outage-20261128/root-dmesg-tail.txt.gz
+9d0e2686ba31a9793b50f9a52daa2992f48eec6acb0415053be3549a0a10c696  docs/validation/evidence/crossband-root-outage-20261128/root-fallback-100ms.txt.gz
+e3100d1b42391f90e8d2c5eb869244dbf60449145f00f7507b8ec89b3f9b9129  docs/validation/evidence/crossband-root-outage-20261128/root-logread-tail.txt.gz
+ae07a0c2819cdca16e59fb759383ac1d1d1d0c01de3ba56bbbd9edc48d3e6936  docs/validation/evidence/crossband-root-outage-20261128/root-recovery.txt
+6a029eece05951d55115ebe86335bd0bda66a463e03861bad2ef78653105a554  docs/validation/evidence/crossband-root-outage-20261128/root-start.log

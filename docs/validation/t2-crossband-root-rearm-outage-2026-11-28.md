@@ -1,0 +1,27 @@
+# Root cross-band AP rearm: management outage, relay trial aborted
+
+Date: 2026-11-28 UTC. This was one bounded **root-only** AP BSS window on the candidate21 T2 pair. The relay MLO configuration, daemon, address, and route were not changed; no relay MLO association or link fault was attempted. The result is a **failed hardware safety gate** for further MLO trials.
+
+## Preflight and guard
+
+Both routers ran the exact candidate21 ELF SHA-256 `699a033b2d48ae82d8534aa7fa271318a1b410e9e7643211c624935eaa86c73c`, with root boot `f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35` and relay boot `ca6c9a17-1b59-4e82-9844-dee69d2c5a70`. Root `wmmld0` existed at ifindex 37 without a bridge master; `wmml1/2/3` were absent. Stock APs `wmbh0`, `wmbh1`, `ath1`, and `ath3` were ENABLED at 6595, 5745, 5745, and 5955 MHz; expected stock hostapd hashes matched. Relay `wmbhsta0` was COMPLETED at root BSSID `02:03:7f:12:dd:df` on 6595 MHz with the sole `10.98.98.2/30`; both defaults were on `eth0`.
+
+The exact staged root rearm guard SHA-256 was `bc6a07aacdb9943e050078f04102c0665e769b321c1c054740401084f9b21b67`. The staged relay cleanup guard SHA-256 was `d66bd284cd611b377fb1a36d7c18dd6aaccfb8c7dc13a044dfa65cbc0576590a`; it was **not armed or activated**. Local tests passed 5/5 root and 7/7 relay cases. A disposable OpenWrt ARM64 VM passed explicit root start/stop, automatic 30-second root watchdog expiry/restore, and mocked relay route-disable activation/snapshot cleanup. These tests established script behavior, not QSDK radio safety.
+
+The old *committed* relay candidate12 snapshot was archived and tar-verified on the development host before its router copy was removed to free overlay space. Its local archive SHA-256 is `dea5dbe0d607e48672674baf64335f9ba3907b9d21c588fe1cc9206bb43ae768`; it contains device config and is kept only under ignored `build/`, not in this repository evidence commit. The relay's running files were not changed.
+
+## Trial and observed outage
+
+At **19:18:28 UTC**, the root guard `assoc1128a` armed its detached **180-second** local watchdog (PID 23612), created `wmml1` on phy2 and `wmml3` on phy4 under retained `wmmld0`, attached the parent to `br-lan`, and returned `both_bsses_enabled_association_unverified`. Root kernel logs show both AP VAPs up. The next read-only root underlay SSH command lost its ControlMaster, and host access to both routers through the relay overlay failed. The exact outage onset was **not captured**: the intended root-local 100 ms probe failed immediately because this BusyBox `ping` rejects `-i 0.1`; the host `fping` trace began later.
+
+The host 100 ms overlay trace ran from **19:20:51 to 19:22:21 UTC**. It recorded **0/900** replies from root `10.255.255.38` and **64/900** from relay `10.255.255.39`; relay's first reply was at **19:22:15 UTC**. This is an overlay-management trace, not a continuous downstream client or source-bound 6 GHz traffic trace. Root's local watcher reached its deadline about **19:21:28 UTC**; root kernel timestamps place the MLO AP stop about 179 seconds after VIF creation. The watcher log records `stop_result=bsses_removed_mld_netdevs_retained`, and the trial active marker cleared. Root overlay answered a later manual ping by **19:22:36 UTC**. The trace started after SSH had already failed, so the full outage duration cannot be calculated from it.
+
+At 19:24:09 UTC, root still had its original boot ID and candidate21 ELF. `wmml1` (ifindex 52) and `wmml3` (ifindex 53) remained inert under `wmmld0`; both trial BSSes were absent, the parent again had no bridge master, and stock APs were ENABLED at their original frequencies. Root retained `10.98.98.1/30` on `br-lan`, default via `eth0`, and its fallback ping to relay returned 3/3 at 1.7–2.0 ms. Relay retained its original boot/ELF, 6595 MHz association, sole `10.98.98.2/30`, default `eth0`, baseline UCI, no trial MLO links, and no active relay guard. The **19:24:34–19:25:04 UTC** host overlay post trace returned **300/300 to each router** at 100 ms spacing. Neither router rebooted.
+
+The failure is associated with the root rearm sequence. These data do not isolate whether VIF creation, MLD bridge attachment, BSS activation, or their interaction caused the overlay outage. The root's earlier BSS-only window with retained VIFs had passed 300/300 on the fallback; this new sequence creates both VIFs and attaches the MLD parent. No relay association was reached.
+
+## Management and release consequence
+
+Although router-side `SSH_CONNECTION` showed Ethernet addresses, the host's root and relay Ethernet SSH forwards were themselves carried through the relay overlay. Both forwards vanished when that overlay failed. They did not provide independent host management for this fault. The router-local root watchdog restored service, but further QSDK MLO mutation requires a host-reachable console or genuinely independent LAN management path and a new isolation test of the root rearm steps. Do not run a relay association, link fault, route handoff, or stable release from this result.
+
+Raw evidence and SHA-256 manifest are in [evidence/crossband-root-outage-20261128](evidence/crossband-root-outage-20261128/): root start/recovery, relay recovery, root/relay kernel tails, host overlay recovery and post traces, the invalid root probe attempt, and root logread output. [The guard preparation record](t2-crossband-relay-association-guard-2026-11-28.md) and [OpenWrt VM result](t2-crossband-guards-openwrt-vm-2026-11-28.txt) remain separate from this hardware failure.

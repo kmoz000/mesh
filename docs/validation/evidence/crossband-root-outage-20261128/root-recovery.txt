@@ -1,0 +1,45 @@
+ROOT_RECOVERY_UTC=2026-11-28T19:24:09Z
+BOOT=f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+699a033b2d48ae82d8534aa7fa271318a1b410e9e7643211c624935eaa86c73c  /usr/sbin/wmeshd
+active=
+wmml1=
+wmml3=
+wmmld0:37:02:03:7f:12:dd:d0::../../ieee80211/mld-phy0
+wmml1:52:0a:03:7f:12:41:41:../wmmld0:../../../platform/soc/10000000.pci/pci0002:00/0002:00:00.0/0002:01:00.0/ieee80211/phy2
+wmml2:absent
+wmml3:53:02:03:7f:12:43:44:../wmmld0:../../../platform/soc/18000000.pci/pci0004:00/0004:00:00.0/0004:01:00.0/ieee80211/phy4
+wmbh0 state=ENABLED
+freq=6595
+wmbh1 state=ENABLED
+freq=5745
+ath1 state=ENABLED
+freq=5745
+ath3 state=ENABLED
+freq=5955
+49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+49: br-lan    inet 10.98.98.1/30 scope global br-lan\       valid_lft forever preferred_lft forever
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.250 
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=1.952 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.732 ms
+64 bytes from 10.98.98.2: seq=2 ttl=64 time=1.943 ms
+
+--- 10.98.98.2 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.732/1.875/1.952 ms
+WATCH_LOG
+stop_result=bsses_removed_mld_netdevs_retained
+MARKERS
+-rw-------    1 root     root            37 Nov 29 03:18 boot
+-rw-------    1 root     root           181 Nov 29 03:18 mld.before
+-rw-------    1 root     root             0 Nov 29 03:18 parent-bridge-attached
+-rw-------    1 root     root             6 Nov 29 03:18 ready
+-rw-------    1 root     root             0 Nov 29 03:21 stopped
+-rw-------    1 root     root            47 Nov 29 03:21 watch.log
+-rw-------    1 root     root          7732 Nov 29 03:18 wireless.before
+-rw-------    1 root     root           395 Nov 29 03:18 wmbh0.before
+-rw-------    1 root     root           399 Nov 29 03:18 wmbh1.before
+-rw-------    1 root     root           539 Nov 29 03:18 wmml1.conf
+-rw-------    1 root     root            18 Nov 29 03:18 wmml1.mac
+-rw-------    1 root     root           520 Nov 29 03:18 wmml3.conf
+-rw-------    1 root     root            18 Nov 29 03:18 wmml3.mac
