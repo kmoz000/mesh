@@ -1,0 +1,24 @@
+Sat Nov 28 20:03:24 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+699a033b2d48ae82d8534aa7fa271318a1b410e9e7643211c624935eaa86c73c  /usr/sbin/wmeshd
+2f9d0573f7f2e1201144b8af288fc5f617b3395df64c73e70ab1314ca7d51778  /root/t2-root-mld-bridge-only-guard.sh
+a79fa6d11ef9a55312271395146cfe2d51bf7bbd1461e7448e9bfc5cb81b81fb  /tmp/t2-probe-bridgeonly
+e7cccc2daef2144412f5b659757579332c260c07c2250dfee094bf54ce407c8f  /tmp/t2-bridge-only-100ms.json
+active=
+parent_master=
+stopped=yes
+watcher_alive=no
+49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+49: br-lan    inet 10.98.98.1/30 scope global br-lan\       valid_lft forever preferred_lft forever
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.250 
+37: wmmld0: <BROADCAST,MULTICAST,MASTER,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000\    link/ether 02:03:7f:12:dd:d0 brd ff:ff:ff:ff:ff:ff
+52: wmml1: <BROADCAST,MULTICAST,SLAVE> mtu 1500 qdisc noqueue master wmmld0 state DOWN mode DEFAULT group default \    link/ether 0a:03:7f:12:41:41 brd ff:ff:ff:ff:ff:ff
+53: wmml3: <BROADCAST,MULTICAST,SLAVE> mtu 1500 qdisc noqueue master wmmld0 state DOWN mode DEFAULT group default \    link/ether 02:03:7f:12:43:44 brd ff:ff:ff:ff:ff:ff
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=1.952 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.787 ms
+64 bytes from 10.98.98.2: seq=2 ttl=64 time=3.721 ms
+
+--- 10.98.98.2 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.787/2.486/3.721 ms
