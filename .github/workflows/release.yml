@@ -20,6 +20,7 @@ jobs:
           go-version: '1.27.3'
       - run: go test ./...
       - run: go vet ./...
+      - run: python3 tools/t2-probe/test_analyze.py
       - run: python3 tools/mesh3-l2-validate.py --json build/mesh3-l2-results.json
       - run: tools/uplink-lab.sh build/uplink-lab-result.txt
       - run: tools/routefailover-lab.sh build/routefailover-lab-result.txt
