@@ -1,0 +1,77 @@
+package main
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/hostapd"
+	"wantasticmesh/internal/pathtelemetry"
+)
+
+type fakePathCandidates struct {
+	reads int
+	list  []backhaul.Candidate
+}
+
+func (f *fakePathCandidates) CachedCandidates(_ string, _ time.Duration) ([]backhaul.Candidate, error) {
+	f.reads++
+	return f.list, nil
+}
+
+func TestPathTelemetryCacheThrottleFreshnessAndUnknownSecurity(t *testing.T) {
+	now := time.Now()
+	reads := 0
+	ap := hostapd.APIdentity{BSSID: [6]byte{2, 1, 2, 3, 4, 5}, SSID: "wmesh-bh", AKM: "SAE", FrequencyMHz: 6595, ObservedAt: now}
+	station := &fakePathCandidates{list: []backhaul.Candidate{{BSSID: [6]byte{2, 1, 2, 3, 4, 6}, SSID: "wmesh-bh", FrequencyMHz: 6595,
+		SignalDBm: -53, AKMAdvertised: "SAE", ObservedAt: now.Add(-2 * time.Second)}}}
+	cache := newPathTelemetryCache([]pathAPSource{{radio: 2, read: func(_ time.Duration) (hostapd.APIdentity, error) {
+		reads++
+		return ap, nil
+	}}}, []pathCandidateSource{{radio: 2, ssid: "wmesh-bh", reader: station}})
+	cache.Refresh(now)
+	cache.Refresh(now.Add(time.Second))
+	if reads != 1 || station.reads != 1 {
+		t.Fatalf("unbounded refresh: ap=%d candidates=%d", reads, station.reads)
+	}
+	extras, fresh := cache.Snapshot(now.Add(3 * time.Second))
+	if !fresh || extras.NumAPBSS != 1 || extras.NumCandidates != 1 || extras.APBSS[0].Security.PMFKnown || extras.Candidates[0].Security.PMFKnown || extras.Candidates[0].AgeMS < 4000 {
+		t.Fatalf("snapshot lost unknown PMF or age: %+v fresh=%v", extras, fresh)
+	}
+	encoded, err := pathtelemetry.Append(nil, extras)
+	if err != nil || len(encoded) == 0 || len(encoded) > pathtelemetry.MaxBytes {
+		t.Fatalf("snapshot not encodable: len=%d err=%v", len(encoded), err)
+	}
+	if stale, ok := cache.Snapshot(now.Add(31 * time.Second)); ok || stale.NumAPBSS != 0 || stale.NumCandidates != 0 {
+		t.Fatalf("stale snapshot survived: %+v", stale)
+	}
+}
+
+func TestPathTelemetryCacheCapsSourcesAndDropsFailedRefresh(t *testing.T) {
+	now := time.Now()
+	reads := 0
+	var sources []pathAPSource
+	for i := 0; i < pathtelemetry.MaxAPBSS+3; i++ {
+		j := i
+		sources = append(sources, pathAPSource{radio: uint8(i), read: func(_ time.Duration) (hostapd.APIdentity, error) {
+			reads++
+			if reads > pathtelemetry.MaxAPBSS {
+				return hostapd.APIdentity{}, errors.New("socket unavailable")
+			}
+			return hostapd.APIdentity{BSSID: [6]byte{2, 1, 2, 3, 4, byte(j + 1)}, SSID: "mesh", AKM: "SAE", FrequencyMHz: 5180, ObservedAt: now}, nil
+		}})
+	}
+	cache := newPathTelemetryCache(sources, nil)
+	cache.Refresh(now)
+	if reads != pathtelemetry.MaxAPBSS {
+		t.Fatalf("read %d sources, cap=%d", reads, pathtelemetry.MaxAPBSS)
+	}
+	if e, ok := cache.Snapshot(now); !ok || e.NumAPBSS != pathtelemetry.MaxAPBSS {
+		t.Fatalf("initial snapshot %+v, %v", e, ok)
+	}
+	cache.Refresh(now.Add(11 * time.Second))
+	if e, ok := cache.Snapshot(now.Add(11 * time.Second)); ok || e.NumAPBSS != 0 {
+		t.Fatalf("old AP identity survived failed freshness check: %+v", e)
+	}
+}

@@ -1,0 +1,180 @@
+package main
+
+import (
+	"sync"
+	"time"
+
+	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/hostapd"
+	"wantasticmesh/internal/pathtelemetry"
+)
+
+const (
+	pathTelemetryRefreshInterval = 10 * time.Second
+	pathTelemetryMaxAge          = 30 * time.Second
+	pathTelemetryReadTimeout     = 500 * time.Millisecond
+)
+
+// pathAPSource must refer only to a locally owned hostapd AP socket. The
+// read function is ReadIdentity; it never receives a credential or a command.
+type pathAPSource struct {
+	radio uint8
+	read  func(time.Duration) (hostapd.APIdentity, error)
+}
+
+type pathCandidateReader interface {
+	CachedCandidates(string, time.Duration) ([]backhaul.Candidate, error)
+}
+
+type pathCandidateSource struct {
+	radio  uint8
+	ssid   string
+	reader pathCandidateReader
+}
+
+type cachedAP struct {
+	radio    uint8
+	identity hostapd.APIdentity
+}
+
+type cachedCandidate struct {
+	radio     uint8
+	candidate backhaul.Candidate
+}
+
+// pathTelemetryCache is a read-only, bounded snapshot source for v3 Reports.
+// Refresh is called by the daemon's existing periodic loop; it starts no scan
+// and changes no association. An unsuccessful refresh drops the old snapshot.
+type pathTelemetryCache struct {
+	mu                 sync.Mutex
+	aps                [pathtelemetry.MaxAPBSS]pathAPSource
+	numAP              int
+	stations           [pathtelemetry.MaxCandidates]pathCandidateSource
+	numStation         int
+	lastTry            time.Time
+	refreshing         bool
+	cachedAP           [pathtelemetry.MaxAPBSS]cachedAP
+	numCachedAP        int
+	cachedCandidate    [pathtelemetry.MaxCandidates]cachedCandidate
+	numCachedCandidate int
+}
+
+func newPathTelemetryCache(aps []pathAPSource, stations []pathCandidateSource) *pathTelemetryCache {
+	c := &pathTelemetryCache{}
+	c.numAP = min(len(aps), len(c.aps))
+	copy(c.aps[:], aps[:c.numAP])
+	c.numStation = min(len(stations), len(c.stations))
+	copy(c.stations[:], stations[:c.numStation])
+	return c
+}
+
+// Refresh performs a bounded read if the interval has elapsed. The read
+// functions are allowed to fail independently; no raw control reply is logged.
+func (c *pathTelemetryCache) Refresh(now time.Time) {
+	if c == nil || now.IsZero() {
+		return
+	}
+	c.mu.Lock()
+	if c.refreshing || (!c.lastTry.IsZero() && !now.Before(c.lastTry) && now.Sub(c.lastTry) < pathTelemetryRefreshInterval) {
+		c.mu.Unlock()
+		return
+	}
+	c.refreshing, c.lastTry = true, now
+	aps, stations := c.aps, c.stations
+	nAP, nStation := c.numAP, c.numStation
+	c.mu.Unlock()
+
+	var observedAP [pathtelemetry.MaxAPBSS]cachedAP
+	var observedCandidate [pathtelemetry.MaxCandidates]cachedCandidate
+	var nObservedAP, nObservedCandidate int
+	for i := 0; i < nAP; i++ {
+		s := aps[i]
+		if s.read == nil {
+			continue
+		}
+		a, err := s.read(pathTelemetryReadTimeout)
+		if err != nil {
+			continue
+		}
+		readAt := now
+		if wall := time.Now(); wall.After(readAt) {
+			readAt = wall
+		}
+		if _, ok := pathtelemetry.APFromReadback(a, s.radio, readAt, pathTelemetryMaxAge); ok {
+			duplicate := false
+			for j := 0; j < nObservedAP; j++ {
+				duplicate = duplicate || observedAP[j].identity.BSSID == a.BSSID
+			}
+			if duplicate {
+				continue
+			}
+			observedAP[nObservedAP] = cachedAP{s.radio, a}
+			nObservedAP++
+		}
+	}
+	for i := 0; i < nStation; i++ {
+		s := stations[i]
+		if s.reader == nil || s.ssid == "" {
+			continue
+		}
+		candidates, err := s.reader.CachedCandidates(s.ssid, pathTelemetryMaxAge)
+		if err != nil {
+			continue
+		}
+		for _, candidate := range candidates {
+			if nObservedCandidate == len(observedCandidate) {
+				break
+			}
+			readAt := now
+			if wall := time.Now(); wall.After(readAt) {
+				readAt = wall
+			}
+			if _, ok := pathtelemetry.CandidateFromCache(candidate, s.radio, readAt); !ok {
+				continue
+			}
+			duplicate := false
+			for j := 0; j < nObservedAP; j++ {
+				duplicate = duplicate || observedAP[j].identity.BSSID == candidate.BSSID
+			}
+			for j := 0; j < nObservedCandidate; j++ {
+				duplicate = duplicate || observedCandidate[j].candidate.BSSID == candidate.BSSID
+			}
+			if duplicate {
+				continue
+			}
+			observedCandidate[nObservedCandidate] = cachedCandidate{s.radio, candidate}
+			nObservedCandidate++
+		}
+	}
+	c.mu.Lock()
+	c.cachedAP, c.numCachedAP = observedAP, nObservedAP
+	c.cachedCandidate, c.numCachedCandidate = observedCandidate, nObservedCandidate
+	c.refreshing = false
+	c.mu.Unlock()
+}
+
+// Snapshot returns only observations still fresh at Report generation. Its
+// boolean is true when at least one AP or candidate remains fresh.
+func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool) {
+	var out pathtelemetry.Extras
+	if c == nil || now.IsZero() {
+		return out, false
+	}
+	c.mu.Lock()
+	aps, candidates := c.cachedAP, c.cachedCandidate
+	nAP, nCandidate := c.numCachedAP, c.numCachedCandidate
+	c.mu.Unlock()
+	for i := 0; i < nAP; i++ {
+		if a, ok := pathtelemetry.APFromReadback(aps[i].identity, aps[i].radio, now, pathTelemetryMaxAge); ok {
+			out.APBSS[out.NumAPBSS] = a
+			out.NumAPBSS++
+		}
+	}
+	for i := 0; i < nCandidate; i++ {
+		if candidate, ok := pathtelemetry.CandidateFromCache(candidates[i].candidate, candidates[i].radio, now); ok {
+			out.Candidates[out.NumCandidates] = candidate
+			out.NumCandidates++
+		}
+	}
+	return out, out.NumAPBSS+out.NumCandidates > 0
+}
