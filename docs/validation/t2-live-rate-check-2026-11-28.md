@@ -6,8 +6,9 @@ the live root `G1TK7EY000506` (`10.255.255.38`) and relay `G1TK7EY00023A`
 reported channel 129 at 6595 MHz, **160 MHz** width, 6665 MHz center, and
 signals of −43/−42 dBm. The root's `wifi2.htmode` is `EHT160`; the relay's
 `wifi2.htmode` is `EHT320`. The relay's setting does not change the active
-AP/STA link width. A dashboard that reports 320 MHz from the relay setting is
-describing configuration, not the negotiated interface.
+AP/STA link width. The dashboard's 320 MHz label agrees with the relay setting
+but contradicts both active interfaces; it appears to reflect configuration
+rather than the negotiated interface.
 
 The idle station snapshots were reciprocal: root TX and relay RX were
 6376.0 Mbit/s, while relay TX and root RX were 1987.2 Mbit/s. These are last
