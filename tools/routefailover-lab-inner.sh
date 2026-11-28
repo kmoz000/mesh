@@ -91,3 +91,19 @@ ip -n agent -4 route show default | grep -q 'via 10.98.98.1 dev mld0 metric 100'
 ip netns exec agent ping -c 2 -W 1 192.168.24.1
 ip netns exec agent ping -c 2 -W 1 10.98.98.1
 echo 'PASS spare Ethernet default stayed preferred; address and backhaul route followed the selected radio'
+
+echo 'CASE changed single-link interface refuses stale address owner'
+ip -n agent addr del 10.98.98.2/30 dev mld0
+ip -n agent addr add 10.98.98.2/32 dev sta0
+ip -n agent route del default via 10.98.98.1 dev mld0 metric 100
+ip link add rs1 type veth peer name sta1
+ip link set sta1 netns agent
+ip -n agent link set sta1 up
+if ip netns exec agent /routefailover-lab -single sta1 -target sta1; then
+    echo 'FAIL: changed configuration accepted address still owned by sta0' >&2; exit 1
+fi
+ip -n agent -4 addr show dev sta0 | grep -q 'inet 10.98.98.2/32'
+if ip -n agent -4 addr show dev sta1 | grep -q 'inet 10.98.98.2/'; then
+    echo 'FAIL: changed configuration created duplicate address on sta1' >&2; exit 1
+fi
+echo 'PASS stale fallback retained its address; new fallback received no duplicate'

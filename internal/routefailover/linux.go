@@ -53,6 +53,32 @@ func (LinuxOps) HasAddress(ifname, cidr string) (bool, error) {
 	return false, nil
 }
 
+func (LinuxOps) AddressOwners(host string) ([]string, error) {
+	want := net.ParseIP(host).To4()
+	if want == nil {
+		return nil, fmt.Errorf("routefailover: invalid IPv4 address %q", host)
+	}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	var owners []string
+	for _, iface := range ifaces {
+		addrs, err := iface.Addrs()
+		if err != nil {
+			return nil, fmt.Errorf("inspect %s addresses: %w", iface.Name, err)
+		}
+		for _, addr := range addrs {
+			ipnet, ok := addr.(*net.IPNet)
+			if ok && ipnet.IP.To4().Equal(want) {
+				owners = append(owners, iface.Name)
+				break
+			}
+		}
+	}
+	return owners, nil
+}
+
 func (LinuxOps) AddAddress(ifname, cidr string) error {
 	_, err := ip("-4", "address", "add", cidr, "dev", ifname)
 	return err

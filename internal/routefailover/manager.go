@@ -26,6 +26,9 @@ type Route struct {
 }
 
 type Ops interface {
+	// AddressOwners returns every interface with this IPv4 host address,
+	// regardless of the prefix length configured on that interface.
+	AddressOwners(host string) ([]string, error)
 	HasAddress(ifname, cidr string) (bool, error)
 	AddAddress(ifname, cidr string) error
 	DelAddress(ifname, cidr string) error
@@ -110,6 +113,30 @@ func (m *Manager) address(ifname string) (bool, error) {
 	return m.ops.HasAddress(ifname, m.cfg.Address)
 }
 
+func (m *Manager) checkAddressOwners() error {
+	host := netip.MustParsePrefix(m.cfg.Address).Addr().String()
+	owners, err := m.ops.AddressOwners(host)
+	if err != nil {
+		return fmt.Errorf("routefailover: inspect backhaul address owners: %w", err)
+	}
+	if len(owners) > 1 {
+		return fmt.Errorf("routefailover: backhaul address %s has multiple owners: %v", host, owners)
+	}
+	for _, owner := range owners {
+		if owner != m.cfg.MLO && owner != m.cfg.Single {
+			return fmt.Errorf("routefailover: backhaul address %s is owned by unconfigured interface %s", host, owner)
+		}
+		exact, err := m.address(owner)
+		if err != nil {
+			return fmt.Errorf("routefailover: inspect %s backhaul prefix: %w", owner, err)
+		}
+		if !exact {
+			return fmt.Errorf("routefailover: backhaul address %s has an unexpected prefix on %s", host, owner)
+		}
+	}
+	return nil
+}
+
 // Reconcile moves address first, then the default route, only after the caller
 // has proved the target station is associated. It refuses unrelated routes and
 // verifies each mutation through kernel state before recording the selection.
@@ -119,6 +146,11 @@ func (m *Manager) Reconcile(target string) (changed bool, err error) {
 	}
 	if target != m.cfg.MLO && target != m.cfg.Single {
 		return false, errors.New("routefailover: target is not a configured backhaul interface")
+	}
+	// A previous single-link interface may still own this address after a
+	// configuration change. Refuse the entire transition before any mutation.
+	if err := m.checkAddressOwners(); err != nil {
+		return false, err
 	}
 	other := m.cfg.MLO
 	if target == other {
