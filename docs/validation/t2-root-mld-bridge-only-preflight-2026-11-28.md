@@ -1,0 +1,9 @@
+# Root MLD bridge-only isolation preflight, 28 November 2026
+
+This is preparation for one bounded root T2 experiment. The guard only attaches retained `wmmld0` to `br-lan`, then detaches it. It does not create or delete a VIF, enable a BSS, change UCI or routes, touch the relay, or restart a service. The exact guard file SHA-256 is `2f9d0573f7f2e1201144b8af288fc5f617b3395df64c73e70ab1314ca7d51778`.
+
+Local `sh -n` and 10 mock cases passed. The mock verifies that a detached watchdog is ready before bridge attachment, explicit detach, refusal when the watcher cannot start, quarantine of a foreign parent, and safe detach before quarantine if the bridge operation changes a child link state. A disposable OpenWrt ARM64 VM passed explicit attach/detach and automatic 30-second watchdog expiry with the same script under `ash`.
+
+Read-only live preflight found root boot `f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35`, candidate21 ELF SHA-256 `699a033b2d48ae82d8534aa7fa271318a1b410e9e7643211c624935eaa86c73c`, retained `wmmld0` ifindex 37 without bridge master, inert `wmml1` ifindex 52 and `wmml3` ifindex 53 under it, stock APs ENABLED, exact stock hostapd hashes, root `/30` on `br-lan`, and default route on `eth0`. Root-to-relay source-bound baseline returned 3/3. Relay boot `ca6c9a17-1b59-4e82-9844-dee69d2c5a70` and candidate21 ELF were unchanged; `wmbhsta0` was COMPLETED at 6595 MHz with the sole `10.98.98.2/30` and Ethernet default route.
+
+The root-side SSH session originates at relay `eth0`, but its host tunnel traverses the relay overlay. It is not independent host management. The router-local watchdog is the recovery path if the overlay drops. A detached source-bound 100 ms root probe and an external host probe must run before the bridge mutation; preserve their raw traces through explicit stop or watchdog recovery. This preflight does not establish hardware bridge safety or production readiness.
