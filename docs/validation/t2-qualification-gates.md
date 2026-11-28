@@ -1,7 +1,9 @@
 # T2 production qualification gates
 
-These are the acceptance checks for the current ARM64 candidate, not claims
-that it has passed. Record the exact running binary SHA-256, firmware build,
+These are the acceptance checks for full-feature MLO, wired failover, and
+field-AI qualification, not claims that they have passed. The
+[v0.1.0 scope](v0.1.0-remote-scope.md) covers the remotely validated
+single-link control plane only. Record the exact running binary SHA-256, firmware build,
 kernel, radio configuration, and source digest on both routers for every run.
 The current evidence and remaining work are tracked in the
 [release critical path](t2-release-critical-path-2026-11-28.md).

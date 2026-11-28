@@ -8,6 +8,18 @@ WantasticMesh userspace source is licensed under the GPL-3.0. The kernel
 modules under `kernel/` are GPL-2.0. Linux, Qualcomm firmware and vendor
 driver libraries keep their original licenses and are never relabeled.
 
+## v0.1.0 supported scope
+
+The remotely validated T2 profile is a two-node, single 6 GHz WPA3-SAE
+backhaul control plane with deterministic link-health rules. The
+[release scope and evidence](validation/v0.1.0-remote-scope.md) state what was
+measured on both routers. MLO fault survival, wired client failover,
+alternate-parent traffic recovery, and field AI prediction are experimental;
+their passing software simulations are not physical traffic measurements.
+The optional prediction model and advanced failover modes are disabled by
+default. Operators should retain an independent recovery path when enabling
+experimental modes.
+
 ## Installing a release
 
 ```sh

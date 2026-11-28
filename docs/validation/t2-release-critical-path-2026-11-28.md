@@ -1,6 +1,6 @@
 # T2 stable release critical path — 28 November 2026
 
-**Decision: no stable release.** Draft PR #1 is a review candidate. The exact candidate22 CI daemon from source commit `610e7c7` is deployed on both T2 routers as ELF SHA-256 `3812687cfa8ee64d4b6156039289b8131edf21e54a5983cc63dec4f1657665fe`. The [guarded rollout](t2-candidate22-guarded-rollout-2026-11-28.md) preserved healthy-link traffic with 900/900 valid 100 ms source-bound replies in each upgrade window. The [production gates](t2-qualification-gates.md) still require ten valid trials per fault condition. Healthy-link continuity and a simulation score do not establish fault survival.
+**Decision: full-feature stable qualification remains open.** The [v0.1.0 release scope](v0.1.0-remote-scope.md) covers only the remotely validated two-node single-link T2 control plane. The exact candidate22 CI daemon from source commit `610e7c7` is deployed on both T2 routers as ELF SHA-256 `3812687cfa8ee64d4b6156039289b8131edf21e54a5983cc63dec4f1657665fe`. The [guarded rollout](t2-candidate22-guarded-rollout-2026-11-28.md) preserved healthy-link traffic with 900/900 valid 100 ms source-bound replies in each upgrade window. The [advanced-feature gates](t2-qualification-gates.md) still require ten valid trials per fault condition. Healthy-link continuity and a simulation score do not establish fault survival.
 
 | Gate | Current evidence | Next proof required |
 | --- | --- | --- |
@@ -13,4 +13,4 @@
 
 The validated [source-bound 100 ms T2 probe](t2-probe-root-live-2026-11-28.md) is available for the next fault window; its healthy live run returned 50/50 with valid timing. Capture a continuous root-to-relay trace before, during, and after each trial, with a separate external downstream probe. Preserve all failures and reject traces with missed scheduler slots.
 
-After all hardware and field gates pass on one exact artifact, update the draft PR, repeat exact-head CI and artifact hash checks, deploy the same ELF to both devices under rollback, and only then tag a stable release and update the landing page and SEO claims to match the measured results. Documentation commits after `610e7c7` do not change the deployed daemon; each later CI artifact must still be identified by its own source commit and hash.
+After all advanced hardware and field gates pass on one exact artifact, update the qualification record, repeat exact-head CI and artifact hash checks, and deploy the same ELF to both devices under rollback before making full-feature MLO, wired failover, or field AI claims. Documentation commits after `610e7c7` do not change the deployed daemon; each later CI artifact must still be identified by its own source commit and hash.
