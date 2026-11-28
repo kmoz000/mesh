@@ -1,0 +1,217 @@
+baseline wireless_sha=53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf duration=120s
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+Command failed: Not found
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+Command failed: Not found
+1
+Disable ol_stats for Lithium platforms
+/sbin/wifi: eval: line 2841: : Permission denied
+OK
+OK
+command failed: Operation not permitted (-1)
+device: wifi0 vifs: cfg063579
+device: wifi1 vifs: cfg073579
+device: wifi2 vifs: cfg083579 cfg0a3579 cfg0a3579
+device: wifi3 vifs: cfg093579
+sh: ath: unknown operand
+1
+Failed to find ecm-wifi-plugin. Maybe it is a built in module ?
+/sbin/wifi: eval: line 1518: can't create /sys/kernel/debug/ecm/ecm_classifier_emesh/sawf_enabled: nonexistent directory
+/sbin/wifi: eval: line 1519: can't create /sys/kernel/debug/ecm/ecm_classifier_dscp/enabled: nonexistent directory
+sh: 0: unknown operand
+sh: 2: unknown operand
+sh: 2: unknown operand
+Enable ol_stats by default for Lithium platforms
+sh: 0: unknown operand
+Enable ol_stats by default for Lithium platforms
+cat: can't open '/sys/class/net/ath2/address': No such file or directory
+cfg80211: ifname: ath2 mode: __ap cfgphy: phy3
+sh: 0: unknown operand
+sh: 0: unknown operand
+sh: out of range
+cfg80211: ifname: ath21 mode: __ap cfgphy: phy3
+ifconfig: SIOCGIFFLAGS: No such device
+sh: 0: unknown operand
+error_handler received : -22
+Failed to send message to driver Error:-22
+sh: out of range
+sh: ath: unknown operand
+1
+sh: ]: unknown operand
+sh: 2: unknown operand
+1
+sh: out of range
+OK
+sh: 2: unknown operand
+sh: off: unknown operand
+sh: 1: unknown operand
+sh: ]: unknown operand
+sh: 2: unknown operand
+1
+wep40,wep104,tkip,aes-ocb,aes-ccmp-128,aes-ccmp-256,aes-gcmp-128,aes-gcmp-256,ckip,wapi,aes-cmac-128,aes-gmac-128,aes-gmac-256,none
+sh: out of range
+OK
+sh: 2: unknown operand
+sh: off: unknown operand
+sh: 1: unknown operand
+sh: 3: unknown operand
+sh: 0: unknown operand
+sh: 3: unknown operand
+sh: 0: unknown operand
+OK
+OK
+FAIL
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+OK
+OK
+FAIL
+sh: missing ]
+sh: missing ]
+sh: missing ]
+sh: missing ]
+Configure affinity for DS
+Configured the IRQ affinity for DS mode in ap-al02-c4
+net.bridge.bridge-nf-call-custom = 1
+uci: Invalid argument
+uci: Invalid argument
+uci: Invalid argument
+uci: Invalid argument
+uci: Invalid argument
+Command failed: Not found
+wsplcd started in 0 seconds
+device: wifi0 vifs: cfg063579
+device: wifi1 vifs: cfg073579
+device: wifi2 vifs: cfg083579 cfg0a3579 cfg0a3579
+device: wifi3 vifs: cfg093579
+ifconfig: SIOCGIFFLAGS: No such device
+EHT320 root AP active; supervisor_pid=31258; log=/tmp/wmesh-eht320-trial.bdHIfE/supervisor.log
+restoring EHT160 baseline
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+Command failed: Not found
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+Command failed: Not found
+1
+Disable ol_stats for Lithium platforms
+/sbin/wifi: eval: line 2841: : Permission denied
+OK
+OK
+command failed: Operation not permitted (-1)
+device: wifi0 vifs: cfg063579
+device: wifi1 vifs: cfg073579
+device: wifi2 vifs: cfg083579 cfg0a3579 cfg0a3579
+device: wifi3 vifs: cfg093579
+sh: ath: unknown operand
+1
+Failed to find ecm-wifi-plugin. Maybe it is a built in module ?
+/sbin/wifi: eval: line 1518: can't create /sys/kernel/debug/ecm/ecm_classifier_emesh/sawf_enabled: nonexistent directory
+/sbin/wifi: eval: line 1519: can't create /sys/kernel/debug/ecm/ecm_classifier_dscp/enabled: nonexistent directory
+sh: 0: unknown operand
+sh: 2: unknown operand
+sh: 2: unknown operand
+Enable ol_stats by default for Lithium platforms
+sh: 0: unknown operand
+Enable ol_stats by default for Lithium platforms
+cat: can't open '/sys/class/net/ath2/address': No such file or directory
+cfg80211: ifname: ath2 mode: __ap cfgphy: phy3
+sh: 0: unknown operand
+sh: 0: unknown operand
+sh: out of range
+cfg80211: ifname: ath21 mode: __ap cfgphy: phy3
+ifconfig: SIOCGIFFLAGS: No such device
+sh: 0: unknown operand
+error_handler received : -22
+Failed to send message to driver Error:-22
+sh: out of range
+sh: ath: unknown operand
+1
+sh: ]: unknown operand
+sh: 2: unknown operand
+1
+sh: out of range
+OK
+sh: 2: unknown operand
+sh: off: unknown operand
+sh: 1: unknown operand
+sh: ]: unknown operand
+sh: 2: unknown operand
+1
+wep40,wep104,tkip,aes-ocb,aes-ccmp-128,aes-ccmp-256,aes-gcmp-128,aes-gcmp-256,ckip,wapi,aes-cmac-128,aes-gmac-128,aes-gmac-256,none
+sh: out of range
+OK
+sh: 2: unknown operand
+sh: off: unknown operand
+sh: 1: unknown operand
+sh: 3: unknown operand
+sh: 0: unknown operand
+sh: 3: unknown operand
+sh: 0: unknown operand
+OK
+OK
+FAIL
+error_handler received : -22
+Failed to send message to driver Error:-22
+error_handler received : -22
+Failed to send message to driver Error:-22
+OK
+OK
+FAIL
+sh: missing ]
+sh: missing ]
+sh: missing ]
+sh: missing ]
+Configure affinity for DS
+Configured the IRQ affinity for DS mode in ap-al02-c4
+net.bridge.bridge-nf-call-custom = 1
+uci: Invalid argument
+uci: Invalid argument
+uci: Invalid argument
+uci: Invalid argument
+uci: Invalid argument
+Command failed: Not found
+wsplcd started in 1 seconds
+device: wifi0 vifs: cfg063579
+device: wifi1 vifs: cfg073579
+device: wifi2 vifs: cfg083579 cfg0a3579 cfg0a3579
+device: wifi3 vifs: cfg093579
+Command failed: Not found
+rollback complete
+ifconfig: SIOCGIFFLAGS: No such device

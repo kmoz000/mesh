@@ -850,7 +850,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         The daemon now disables power save on the backhaul station at link formation.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Every frame delivered: <span class="em">none</span> failed, dropped or corrupted in any run.</span></li>
-        <li><span class="tick">✓</span><span>The routers' processors set the throughput limit, <span class="em">not</span> the radio.</span></li>
+        <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
       <p class="heal-note">Two nodes, one clean link, a handful of trials each. More nodes, more hops and
@@ -882,6 +882,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <p class="heal-note">Open limitations: the multi-link access point is provisioned outside the daemon and does not survive
         losing one of its links; four fault cases were not run; failover from a wired uplink to the mesh
         was attempted once and did not succeed.</p>
+      <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
+        associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">
         <a class="btn ghost" href="validation/t2-mlo-2026-11-17.json"><span class="fill" aria-hidden="true"></span>Raw multi-link results</a>
       </div>
