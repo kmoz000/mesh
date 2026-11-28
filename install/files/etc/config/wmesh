@@ -63,8 +63,8 @@ config wmesh 'global'
 	option gps '0'
 	option gps_file ''
 
-	# --- client steering (BSS-transition requests from the root; '0' disables) ---
-	option steering '1'
+	# --- client steering (requires a verified target BSS; opt-in) ---
+	option steering '0'
 
 	# --- optional 802.11s mesh path (runtime vdev; used only when mesh11s is '1') ---
 	option mesh11s '0'

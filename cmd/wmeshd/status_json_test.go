@@ -458,7 +458,7 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 }
 
 func TestSteeringEnabledEnv(t *testing.T) {
-	for v, want := range map[string]bool{"": true, "1": true, "0": false, "off": false, "FALSE": false} {
+	for v, want := range map[string]bool{"": false, "1": true, "true": true, "on": true, "0": false, "off": false, "FALSE": false} {
 		t.Setenv("WMESH_STEERING", v)
 		if got := steeringEnabled(); got != want {
 			t.Errorf("WMESH_STEERING=%q: got %v, want %v", v, got, want)

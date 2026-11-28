@@ -94,6 +94,18 @@ func findStationSocketBefore(ifacePaths map[string]string, mac [6]byte, deadline
 // control socket at sock (the full path, e.g. /var/run/hostapd-wifi0/ath0).
 // It opens a short-lived connection, issues the request, and closes.
 func dispatchSteering(sock string, req steering.Request) error {
+	// A targetless BTM request can move a station to an arbitrary BSS or leave
+	// it disconnected. Runtime steering requires a verified destination; the
+	// generic command encoder still supports targetless frames for tooling.
+	if len(req.Targets) == 0 {
+		return fmt.Errorf("steering: no verified target BSS")
+	}
+	for _, target := range req.Targets {
+		if target.BSSID == ([6]byte{}) || target.BSSID[0]&1 != 0 ||
+			target.OperClass == 0 || target.Channel == 0 || target.PhyType == 0 {
+			return fmt.Errorf("steering: invalid target BSS")
+		}
+	}
 	conn, err := hostapd.Open(sock)
 	if err != nil {
 		return fmt.Errorf("steering: open %s: %w", sock, err)

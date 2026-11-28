@@ -48,7 +48,7 @@ start_service() {
 	config_get bh_route_metric global backhaul_route_metric '100'
 	config_get_bool gps      global gps 0
 	config_get gps_file      global gps_file ''
-	config_get_bool steering global steering 1
+	config_get_bool steering global steering 0
 	config_get busy_poll_us  global busy_poll_us ''
 	config_get predict_model global predict_model ''
 	config_get_bool mesh11s  global mesh11s 0
@@ -122,7 +122,7 @@ start_service() {
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	[ -n "$gps_file" ] && procd_append_param env "WMESH_GPS_FILE=$gps_file"
-	[ "$steering" = "0" ] && procd_append_param env WMESH_STEERING=0
+	[ "$steering" = "1" ] && procd_append_param env WMESH_STEERING=1
 	[ -n "$busy_poll_us" ] && procd_append_param env "WMESH_BUSY_POLL_US=$busy_poll_us"
 	[ "$role" != "root" ] && [ -n "$predict_model" ] && procd_append_param env "WMESH_PREDICT_WEIGHTS=$predict_model"
 	if [ "$mesh11s" = "1" ]; then

@@ -5,11 +5,26 @@ package main
 import (
 	"net"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"wantasticmesh/internal/steering"
 	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
 )
+
+func TestDispatchSteeringRejectsUnverifiedTargetBeforeSocket(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "no-hostapd")
+	for _, req := range []steering.Request{
+		{StaMAC: [6]byte{2, 3, 4, 5, 6, 7}},
+		{StaMAC: [6]byte{2, 3, 4, 5, 6, 7}, Targets: []steering.Target{{BSSID: [6]byte{1, 2, 3, 4, 5, 6}, OperClass: 134, Channel: 129, PhyType: 15}}},
+		{StaMAC: [6]byte{2, 3, 4, 5, 6, 7}, Targets: []steering.Target{{BSSID: [6]byte{2, 3, 4, 5, 6, 8}, OperClass: 0, Channel: 129, PhyType: 15}}},
+	} {
+		if err := dispatchSteering(missing, req); err == nil || !strings.Contains(err.Error(), "target") {
+			t.Fatalf("unverified request accepted or reached socket: %v", err)
+		}
+	}
+}
 
 func stationReplySocket(t *testing.T, path, reply string) *net.UnixConn {
 	t.Helper()

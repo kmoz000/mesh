@@ -1557,7 +1557,7 @@ func runController(args []string) error {
 			}
 		}
 	} else if !steeringEnabled() {
-		fmt.Fprintln(os.Stderr, "steering: disabled (WMESH_STEERING=0)")
+		fmt.Fprintln(os.Stderr, "steering: disabled (opt-in WMESH_STEERING=1 required)")
 	}
 
 	// Inject vendor IE into AP beacons.

@@ -305,15 +305,17 @@ func statusHeader(w *jsonWriter, role string, self wmproto.NodeID, network wmpro
 	w.num("uptime_s", int64(now.Sub(started).Seconds()))
 }
 
-// planFor runs the coordination and self-heal engine on the live graph. The
-// controller only computes; each agent would apply its own directives.
+// planFor runs the coordination engine on authenticated reports. A live
+// control exchange does not make old radio telemetry fresh. Only measured,
+// bidirectional backhaul links may establish a usable link in the plan.
 func planFor(nodes []controller.Node) coord.Plan {
 	states := make([]coord.NodeState, 0, len(nodes))
 	for i := range nodes {
 		nd := &nodes[i]
+		telemetryStale := nd.Stale || nd.TelemetryStale
 		radios := make([]coord.Radio, 0, nd.NumRadios)
 		hasBHRadio := false
-		for j := 0; j < nd.NumRadios; j++ {
+		for j := 0; j < nd.NumRadios && !telemetryStale; j++ {
 			r := nd.Radios[j]
 			bh := r.Flags&wmproto.RadioBackhaul != 0
 			hasBHRadio = hasBHRadio || bh
@@ -324,9 +326,9 @@ func planFor(nodes []controller.Node) coord.Plan {
 		}
 		hasBHLink := false
 		var bestDBm int8
-		for j := 0; j < nd.NumLinks; j++ {
+		for j := 0; j < nd.NumLinks && !telemetryStale; j++ {
 			l := nd.Links[j]
-			if l.Flags&wmproto.LinkBackhaul != 0 {
+			if usableReportedBackhaul(l) {
 				hasBHLink = true
 				if bestDBm == 0 || l.RSSI > bestDBm {
 					bestDBm = l.RSSI
@@ -334,11 +336,21 @@ func planFor(nodes []controller.Node) coord.Plan {
 			}
 		}
 		states = append(states, coord.NodeState{
-			ID: nd.ID, Radios: radios, Stale: nd.Stale,
+			ID: nd.ID, Radios: radios, Stale: telemetryStale,
 			HasBackhaulRadio: hasBHRadio, HasBackhaulLink: hasBHLink, BackhaulDBm: bestDBm,
 		})
 	}
 	return coord.Engine{WeakBackhaulDBm: -75}.Tick(states, coord.AllAdjacent{})
+}
+
+// AgeMs is nl80211 station inactivity, not the age of the authenticated
+// Report. A quiet but associated peer may have a large AgeMs, so freshness is
+// governed by Node.TelemetryStale. Approximate or one-sided observations never
+// prove a usable forwarding path.
+func usableReportedBackhaul(l wmproto.LinkRecord) bool {
+	return l.Flags&(wmproto.LinkBackhaul|wmproto.LinkBidirectional) ==
+		(wmproto.LinkBackhaul|wmproto.LinkBidirectional) &&
+		l.Flags&wmproto.LinkApprox == 0 && l.Confidence > 32
 }
 
 // meshConnected reports whether every non-stale node can reach every other
