@@ -12,19 +12,58 @@ import (
 
 	"wantasticmesh/internal/hostapd"
 	"wantasticmesh/internal/steering"
+	"wantasticmesh/internal/transport"
+	"wantasticmesh/internal/wmproto"
 )
+
+// findSteeringStation first tries the source MAC of this node's latest
+// authenticated Report. On a direct AP/STA control path that is the actual
+// associated station MAC, even when the node ID came from another interface.
+// A candidate is usable only when hostapd confirms its association. The
+// historical NodeID-prefix lookup remains a fallback for reports received
+// through another interface or before an address was recorded.
+func findSteeringStation(id wmproto.NodeID, observed transport.Addr, haveObserved bool,
+	staSocket map[[6]byte]string, ifacePaths map[string]string) ([6]byte, string, bool) {
+	valid := func(mac [6]byte) bool { return mac != ([6]byte{}) && mac[0]&1 == 0 }
+	var candidates [2][6]byte
+	n := 0
+	if haveObserved && observed.Ifindex > 0 && valid(observed.MAC) {
+		candidates[n] = observed.MAC
+		n++
+	}
+	var legacy [6]byte
+	copy(legacy[:], id[:6])
+	if valid(legacy) && (n == 0 || legacy != candidates[0]) {
+		candidates[n] = legacy
+		n++
+	}
+	deadline := time.Now().Add(time.Second)
+	for _, mac := range candidates[:n] {
+		if sock, ok := staSocket[mac]; ok {
+			return mac, sock, true
+		}
+		if sock, ok := findStationSocketBefore(ifacePaths, mac, deadline); ok {
+			staSocket[mac] = sock
+			return mac, sock, true
+		}
+	}
+	return [6]byte{}, "", false
+}
 
 // findStationSocket recovers a station-to-BSS mapping after a hostapd restart
 // or a connect event missed while the listener was reattaching. Each lookup
 // has a bounded timeout and a deterministic socket order.
 func findStationSocket(ifacePaths map[string]string, mac [6]byte) (string, bool) {
+	return findStationSocketBefore(ifacePaths, mac, time.Now().Add(time.Second))
+}
+
+func findStationSocketBefore(ifacePaths map[string]string, mac [6]byte, deadline time.Time) (string, bool) {
 	want := net.HardwareAddr(mac[:]).String()
 	paths := make([]string, 0, len(ifacePaths))
 	for _, path := range ifacePaths {
 		paths = append(paths, path)
 	}
 	sort.Strings(paths)
-	deadline := time.Now().Add(time.Second)
 	for _, path := range paths {
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
@@ -44,7 +83,7 @@ func findStationSocket(ifacePaths map[string]string, mac [6]byte) (string, bool)
 			continue
 		}
 		line, _, _ := strings.Cut(strings.TrimSpace(reply), "\n")
-		if strings.EqualFold(strings.TrimSpace(line), want) {
+		if strings.EqualFold(strings.TrimSpace(line), want) && strings.Contains(reply, "[ASSOC]") {
 			return path, true
 		}
 	}

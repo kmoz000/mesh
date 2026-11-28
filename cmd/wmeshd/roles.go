@@ -1516,17 +1516,12 @@ func runController(args []string) error {
 				if last, ok := steerCooldown[h.Node]; ok && now.Sub(last) < steerCooldownDur {
 					continue
 				}
-				// Derive the station MAC from the node ID: the first 6 bytes
-				// are the Ethernet MAC per deriveNodeID.
-				var mac [6]byte
-				copy(mac[:], h.Node[:6])
-				sock, found := staSocket[mac]
-				if !found && hub != nil {
-					sock, found = findStationSocket(hub.ifacePath, mac)
-					if found {
-						staSocket[mac] = sock
-					}
-				}
+				// Prefer the MAC observed in this node's authenticated
+				// Report, but only if hostapd knows it as a station.
+				// NodeID[:6] is a compatibility fallback, not proof that
+				// the node used that MAC on its backhaul STA.
+				observed, haveObserved := book.lookup(h.Node)
+				mac, sock, found := findSteeringStation(h.Node, observed, haveObserved, staSocket, hub.ifacePath)
 				if !found {
 					fmt.Fprintf(os.Stderr, "steering: no hostapd socket for node %x (sta not associated via hostapd)\n", h.Node)
 					continue
