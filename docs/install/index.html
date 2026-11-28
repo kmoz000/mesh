@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install WantasticMesh</title>
+  <meta name="description" content="Install wmeshd v0.1.0 on supported Qualcomm QSDK T2 routers. Stable two-node single-link Wi-Fi 7 mesh profile.">
+  <link rel="canonical" href="https://wmesh.wantastic.app/install/">
+  <style>
+    :root { --bg: #fff; --fg: #1a1a1a; --code-bg: #f4f4f5; --accent: #2563eb; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111; --fg: #e4e4e7; --code-bg: #1e1e22; --accent: #60a5fa; }
+    }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); max-width: 640px; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    code { background: var(--code-bg); padding: 0.15em 0.4em; border-radius: 4px; font-size: 0.9em; }
+    pre { background: var(--code-bg); padding: 1rem; border-radius: 8px; overflow-x: auto; }
+    pre code { padding: 0; background: none; }
+    a { color: var(--accent); }
+    .redirect { font-size: 0.875rem; color: #888; margin-top: 2rem; }
+  </style>
+</head>
+<body>
+  <h1>Install WantasticMesh</h1>
+  <p>For supported Qualcomm QSDK T2 routers, install the v0.1.0 two-node single-link release:</p>
+  <pre><code>curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh</code></pre>
+  <p>Or, if only <code>wget</code> is available:</p>
+  <pre><code>wget -qO- https://wmesh.wantastic.app/install/get.sh | sh</code></pre>
+  <p>For more options:</p>
+  <pre><code>curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh -s -- --help</code></pre>
+  <p>See the <a href="/#docs">documentation</a> for configuration details and the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.1.0">release notes</a> for supported scope.</p>
+  <p class="redirect"><a href="/">Back to wmesh.wantastic.app</a></p>
+</body>
+</html>

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>wmeshd — a measured Wi-Fi 7 mesh for T2 routers</title>
-<meta name="description" content="A GPL-3.0-licensed pure-Go mesh control plane for QSDK routers. A 6 GHz WPA3-SAE backhaul measured on hardware: Wi-Fi 7, 160 MHz, proven over the air.">
+<title>wmeshd — open-source Wi-Fi 7 mesh protocol, stable T2 release</title>
+<meta name="description" content="Install the GPL-3.0 Wi-Fi 7 mesh control plane on Qualcomm QSDK T2 routers. v0.1.0 has a measured stable single-link backhaul; optional AI prediction and MLO remain experimental.">
 <link rel="canonical" href="https://wmesh.wantastic.app/">
 <meta name="author" content="kmoz000">
-<meta name="keywords" content="wifi mesh, Wi-Fi 7, 802.11be, EHT, OpenWrt, QSDK, IPQ9574, 6 GHz backhaul, WPA3-SAE, wmeshd, Go, mesh networking, self-healing mesh">
+<meta name="keywords" content="open-source Wi-Fi mesh protocol, Wi-Fi 7 mesh, QSDK T2, OpenWrt mesh, 6 GHz backhaul, easy install, optional AI mesh prediction, WPA3-SAE, wmeshd">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#eef0ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0e13" media="(prefers-color-scheme: dark)">
@@ -15,8 +15,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="wmeshd">
-<meta property="og:title" content="wmeshd — a measured Wi-Fi 7 mesh for T2 routers">
-<meta property="og:description" content="A GPL-3.0-licensed pure-Go mesh control plane. A 6 GHz WPA3-SAE backhaul, measured on hardware: Wi-Fi 7 (802.11be/EHT), 160 MHz, proven over the air.">
+<meta property="og:title" content="wmeshd — open-source Wi-Fi 7 mesh protocol for QSDK T2">
+<meta property="og:description" content="Stable v0.1.0 single-link T2 release with measured 6 GHz backhaul. One-command install; optional AI prediction and multi-link recovery are experimental.">
 <meta property="og:url" content="https://wmesh.wantastic.app/">
 <meta property="og:image" content="https://wmesh.wantastic.app/og.png">
 <meta property="og:image:type" content="image/png">
@@ -24,12 +24,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="wmeshd — a measured Wi-Fi 7 mesh for T2 routers">
-<meta name="twitter:description" content="GPL-3.0-licensed pure-Go mesh control plane. 6 GHz WPA3-SAE backhaul, measured on hardware: Wi-Fi 7, 160 MHz, proven over the air.">
+<meta name="twitter:title" content="wmeshd — open-source Wi-Fi 7 mesh protocol">
+<meta name="twitter:description" content="Stable v0.1.0 two-node T2 single-link profile, measured on hardware. One-command install; optional AI prediction remains experimental.">
 <meta name="twitter:image" content="https://wmesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"wmeshd","description":"A GPL-3.0-licensed pure-Go Wi-Fi 7 mesh control plane for QSDK routers, with a 6 GHz WPA3-SAE backhaul measured on hardware.","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://wmesh.wantastic.app/","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"wmeshd","description":"Open-source Wi-Fi 7 mesh control plane for QSDK T2 routers. Stable v0.1.0 two-node single-link backhaul; optional AI prediction and MLO are experimental.","softwareVersion":"0.1.0","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://wmesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.1.0","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -604,14 +604,14 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <span>REF 02:03:7F:12:CD:CE</span>
     </div>
     <h1 class="hero-rise">A mesh you can <em>measure.</em></h1>
-    <p class="hero-sub reveal">A challenge-bound mesh control plane for multi-radio QSDK routers. On two T2 units its
-      6 GHz backhaul negotiated 802.11be at 160 MHz, carried 1.3 to 1.6 Gbit/s with no failed frames,
-      and recovered a broken link in 0.4 s. This page presents the measurements, the protocol, and what remains open.</p>
+    <p class="hero-sub reveal">Open-source Wi-Fi 7 mesh control for Qualcomm QSDK T2 routers. The v0.1.0 release has a measured,
+      stable two-node 6 GHz single-link backhaul and a one-command installer. Deterministic link rules run on device;
+      AI prediction and multi-link failover remain experimental. Explore the results, then install or request a demo.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
     <div class="cta reveal">
-      <a class="btn primary" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Read the paper</a>
+      <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install v0.1.0</a>
       <a class="btn ghost" href="#backhaul"><span class="fill" aria-hidden="true"></span>See the measurements</a>
     </div>
   </div>
@@ -622,8 +622,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
     <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">Throughput, measured</div><div class="v num" data-count="1568">1568<small>Mbit/s</small></div><div class="note">TCP over the air · Wi-Fi 7 · 4 streams</div></div>
-    <div class="stat reveal"><div class="k">Frames failed or dropped</div><div class="v num" data-count="0">0</div><div class="note">7 loaded runs · 2 ms round trip</div></div>
+    <div class="stat reveal"><div class="k">Pilot throughput</div><div class="v num" data-count="1568">1568<small>Mbit/s</small></div><div class="note">Earlier 160 MHz pilot · TCP · 4 streams</div></div>
+    <div class="stat reveal"><div class="k">Release traffic proof</div><div class="v num" data-count="1200">1200<small>/ 1200</small></div><div class="note"><a href="validation/t2-v0.1.0-canonical-tag-rollout-2026-11-28.md">100 ms probes, each direction · T2 pair ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
 </section>
@@ -647,7 +647,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="perf-target reveal">
       <span><i class="dot"></i>Zero heap allocation on all hot paths</span>
       <span><i class="dot"></i>No floating point — deterministic across all 8 architectures</span>
-      <span><i class="dot"></i>Full rules + NN pipeline in 1.27 µs on production hardware</span>
+      <span><i class="dot"></i>Rules + NN benchmark: 1.27 µs; NN is disabled in the T2 release</span>
     </div>
   </div>
 </section>
@@ -668,7 +668,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <p class="nn-desc reveal">A single forward pass through the link-quality predictor. Each circle is a neuron; fill intensity
       encodes the Q8.8 activation. Data flows from <b>17 RF features</b> through two hidden layers to
       <b>3 output classes</b>. The animation loops continuously — each pass is <b>1.07 µs</b> on the
-      production hardware, with zero heap allocations and no floating point.</p>
+      production hardware, with zero heap allocations and no floating point. The v0.1.0 T2 release uses
+      deterministic rules; NN decisions are disabled until the driver supplies the required duration counters.</p>
   </div>
 </section>
 
@@ -677,7 +678,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 02</span>
     <h2 id="bench-t">What the protocol does</h2>
-    <p class="lede">Every link scored, every anomaly detected, every decision made in integer arithmetic — on the router, in real time.</p>
+    <p class="lede">Deterministic link scoring runs on the router. The tiny AI predictor is benchmarked and available for research, but is disabled in the T2 release until its required RF inputs are validated.</p>
   </div>
   <div class="bench-grid">
     <a class="card reveal" href="#proof"><span class="corner tl"></span><span class="corner br"></span>
@@ -686,8 +687,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <span class="status proven"><i></i>15 ns · 0 alloc</span></a>
     <a class="card reveal" href="#healing"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">02 · PREDICT</span><h3>NN link predictor</h3>
-      <p>17-feature MLP classifies links as healthy, degrading or failing. 6 deterministic rules always fire first; the NN resolves ambiguous cases. 1.07 µs inference, 902-byte model.</p>
-      <span class="status proven"><i></i>1.27 µs end-to-end</span></a>
+      <p>A 17-feature MLP was benchmarked at 1.07 µs with a 902-byte model. Field decisions use deterministic rules; T2 NN decisions await driver duration counters.</p>
+      <span class="status"><i></i>Experimental on T2</span></a>
     <a class="card reveal" href="#onair"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">03 · REACT</span><h3>Urgent announce</h3>
       <p>When a rule fires, the agent sends an urgent announce. The controller queries immediately — cutting reaction from 1,750 ms to under 50 ms.</p>
@@ -708,7 +709,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Composite <span class="em">link score</span> from SNR × rate × free channel × retry penalty.</span></li>
         <li><span class="tick">✓</span><span>6 deterministic rules catch <span class="em">hard faults</span>: RSSI drop, retry spike, MCS collapse, silence.</span></li>
-        <li><span class="tick">✓</span><span>Integer-only <span class="em">MLP</span> resolves ambiguous states the rules cannot classify.</span></li>
+        <li><span class="tick">✓</span><span>Integer-only <span class="em">MLP</span> benchmarked for ambiguous states; disabled in the T2 release pending input validation.</span></li>
       </ul>
       <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
     </div>
@@ -752,7 +753,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>Score-based handover with hysteresis — no flapping between similar links.</span></li>
         <li><span class="tick">✓</span><span>Link back in <span class="em">0.4 s</span>, traffic flowing in <span class="em">1.6 s</span> after a forced disconnect.</span></li>
       </ul>
-      <p class="heal-note">Recovery times measured on hardware. Detection thresholds are configurable per deployment.</p>
+      <p class="heal-note">Recovery times are from earlier single-link hardware trials, not a v0.1.0 multi-link failover guarantee. Detection thresholds are configurable.</p>
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Method in the paper</a>
         <a class="btn ghost" href="validation/vlab-results.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
@@ -981,8 +982,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <div class="product-spec reveal">
       <h3>T2 Relay</h3>
-      <p>The reference hardware for all measurements presented here. The daemon was installed
-        additively: the production wireless configuration was byte-identical before and after.</p>
+      <p>The reference hardware for the stable v0.1.0 two-node single-link profile and earlier pilot measurements.
+        The release was installed additively, with the production wireless configuration preserved.</p>
       <dl class="spec">
         <div><dt>Platform</dt><dd>QSDK · OpenWrt · aarch64</dd></div>
         <div><dt>Radios</dt><dd>2.4 / 5 / 6 GHz · MLO</dd></div>
@@ -1003,13 +1004,13 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="wrap inquiry" id="contact" aria-labelledby="contact-t">
   <div class="sec-head">
     <span class="sec-no">/ 08</span>
-    <h2 id="contact-t">Inquiries</h2>
-    <p class="lede">Request a demo, discuss deployment, or purchase the T2 Relay hardware.</p>
+    <h2 id="contact-t">Deploy your mesh</h2>
+    <p class="lede">Need a stable, open-source Wi-Fi 7 mesh on QSDK T2? Request a demo or discuss your deployment.</p>
   </div>
   <div class="inquiry-grid">
     <div class="inquiry-copy reveal">
-      <p>WantasticMesh is available for evaluation and deployment on supported Qualcomm QSDK hardware.
-        For T2 Relay hardware, visit the <a href="https://cyberantennas.com/products/T2-RELAY">CyberAntennas store ↗</a>.</p>
+      <p>Install the measured v0.1.0 two-node single-link profile with the <a href="install/">one-command guide</a>.
+        AI prediction, MLO, and wired failover are research features. For T2 Relay hardware, visit the <a href="https://cyberantennas.com/products/T2-RELAY">CyberAntennas store ↗</a>.</p>
       <p>For demo access, technical questions, or deployment inquiries, submit the form.
         We respond within two business days.</p>
     </div>

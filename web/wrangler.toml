@@ -8,7 +8,7 @@ routes = [
 ]
 
 [assets]
-directory = "./dist"
+directory = "../docs"
 not_found_handling = "404-page"
 
 [[kv_namespaces]]
