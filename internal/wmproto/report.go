@@ -175,6 +175,7 @@ type ReportBody struct {
 	NumLinks     int
 	Positions    [MaxPositions]PositionRecord
 	NumPositions int
+	Outcome      PathOutcome // v3 only; zero for v1/v2
 }
 
 // AppendReport writes a v2 body for r to dst and returns the new slice. It
@@ -223,6 +224,19 @@ func AppendReport(dst []byte, r *ReportBody) ([]byte, error) {
 	return dst, nil
 }
 
+// AppendReportV3 appends the v2 records followed by one fixed-size outcome.
+// A zero outcome means no directive has been attempted on this agent boot.
+func AppendReportV3(dst []byte, r *ReportBody) ([]byte, error) {
+	if r == nil {
+		return dst, ErrBody
+	}
+	body, err := AppendReport(dst, r)
+	if err != nil {
+		return dst, err
+	}
+	return appendPathOutcomeV3(body, r.Outcome)
+}
+
 // radioRecSizeFor returns the radio record size for the given wire version.
 func radioRecSizeFor(ver uint8) int {
 	if ver < 2 {
@@ -245,7 +259,11 @@ func reportBodyLen(nr, nl, np int, ver uint8) int {
 	if nr > MaxRadios || nl > MaxLinks || np > MaxPositions {
 		return -1
 	}
-	return countsSize + nr*radioRecSizeFor(ver) + nl*linkRecSizeFor(ver) + np*posRecSize
+	n := countsSize + nr*radioRecSizeFor(ver) + nl*linkRecSizeFor(ver) + np*posRecSize
+	if ver >= 3 {
+		n += ReportOutcomeSizeV3
+	}
+	return n
 }
 
 // ParseReport decodes a report body into out without allocation. out must be
@@ -273,6 +291,7 @@ func ParseReport(body []byte, out *ReportBody, wireVersion uint8) error {
 	out.NumRadios = nr
 	out.NumLinks = nl
 	out.NumPositions = np
+	out.Outcome = PathOutcome{}
 	rrs := radioRecSizeFor(wireVersion)
 	lrs := linkRecSizeFor(wireVersion)
 	off := countsSize
@@ -328,6 +347,13 @@ func ParseReport(body []byte, out *ReportBody, wireVersion uint8) error {
 		rec.Flags = p[11]
 		off += posRecSize
 	}
+	if wireVersion >= 3 {
+		outcome, err := parsePathOutcomeV3(body[off : off+ReportOutcomeSizeV3])
+		if err != nil {
+			return err
+		}
+		out.Outcome = outcome
+	}
 	return nil
 }
 
@@ -347,6 +373,10 @@ func scanReportBody(body []byte, wireVersion uint8) error {
 	if len(body) != need {
 		return ErrBody
 	}
+	if wireVersion >= 3 {
+		_, err := parsePathOutcomeV3(body[need-ReportOutcomeSizeV3:])
+		return err
+	}
 	return nil
 }
 
@@ -356,7 +386,13 @@ func scanReportBody(body []byte, wireVersion uint8) error {
 // wireVersion is passed through to scanReportBody for version-aware sizing.
 func validateBody(h Header, body []byte, wireVersion uint8) error {
 	switch h.Type {
-	case Announce, Query, Ack:
+	case Announce, Query:
+		return nil
+	case Ack:
+		if wireVersion >= 3 {
+			var a AckBodyV3
+			return ParseAckV3(body, &a)
+		}
 		return nil
 	case Report:
 		return scanReportBody(body, wireVersion)

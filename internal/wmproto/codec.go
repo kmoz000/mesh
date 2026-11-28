@@ -29,7 +29,8 @@ const (
 	// version, so two peers can move to a newer format once both announce it
 	// instead of needing a flag day. v0 is refused: it had no handshake
 	// freshness and no session keys.
-	Version     = 2
+	Version     = 2 // default outbound wire version; preserves v2 bytes
+	MaxVersion  = 3 // highest version this build can explicitly encode/decode
 	MinVersion  = 1
 	HeaderSize  = 72
 	TagSize     = 16 // AES-GCM tag
@@ -122,10 +123,11 @@ var (
 // and Report for an agent; Query and Ack for a controller). Exchange is a fresh
 // controller-issued challenge for query, report, and ack; an announce uses the
 // zero value. MaxVersion is the sender's advertised highest wire version; it
-// is filled by Decode and ignored by Encode, which always advertises Version.
+// is filled by Decode. Encode stays on v2; EncodeCapableV2 advertises v3 and
+// EncodeV3 requires a proven v3-capable peer.
 // WireVersion is the version byte of the datagram that carried this header; it
 // is filled by Decode and determines how the body is parsed. Encode ignores it
-// and always writes Version.
+// and writes v2 unless EncodeV3 is explicitly used.
 type Header struct {
 	Type         MessageType
 	Flags        uint16
@@ -317,16 +319,41 @@ func (c *Codec) setNonce(seq uint64) {
 // message types: Encode refuses a sequence at or below the last one it sealed
 // under the same key.
 func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
+	return c.encodeVersion(dst, h, body, Version, Version)
+}
+
+// EncodeCapableV2 writes the v2 body and advertises v3 capability in the
+// authenticated header. Existing v2 peers can decode it without any new body
+// parser. A caller must not send a v3 body based on this advertisement alone:
+// the peer must first prove its own v3 support in an authenticated datagram.
+func (c *Codec) EncodeCapableV2(dst []byte, h Header, body []byte) (int, error) {
+	return c.encodeVersion(dst, h, body, Version, MaxVersion)
+}
+
+// EncodeV3 is the explicit, fail-closed v3 sender path. peerMaxVersion must
+// have come from an authenticated packet for the currently pinned peer boot;
+// a caller cannot infer it from a pre-authentication header peek.
+func (c *Codec) EncodeV3(dst []byte, h Header, body []byte, peerMaxVersion uint8) (int, error) {
+	if peerMaxVersion < MaxVersion {
+		return 0, ErrVersion
+	}
+	return c.encodeVersion(dst, h, body, MaxVersion, MaxVersion)
+}
+
+func (c *Codec) encodeVersion(dst []byte, h Header, body []byte, wireVersion, maxVersion uint8) (int, error) {
 	if c == nil || c.kdf == nil {
 		return 0, ErrKey
+	}
+	if wireVersion < MinVersion || wireVersion > MaxVersion || maxVersion < wireVersion || maxVersion > MaxVersion {
+		return 0, ErrVersion
 	}
 	if h.Network != c.network || h.KeyID != c.keyID {
 		return 0, ErrIdentity
 	}
-	if err := validateHeader(h, len(body)); err != nil {
+	if err := validateHeader(h, len(body), wireVersion); err != nil {
 		return 0, err
 	}
-	if err := validateBody(h, body, Version); err != nil {
+	if err := validateBody(h, body, wireVersion); err != nil {
 		return 0, err
 	}
 	dir := directionOf(h.Type)
@@ -350,7 +377,7 @@ func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
 	// region that becomes the header.
 	copy(dst[HeaderSize:HeaderSize+len(body)], body)
 	copy(dst[0:4], "WMSH")
-	dst[4] = Version
+	dst[4] = wireVersion
 	dst[5] = byte(h.Type)
 	binary.BigEndian.PutUint16(dst[6:8], h.Flags)
 	copy(dst[8:16], h.Network[:])
@@ -361,7 +388,7 @@ func (c *Codec) Encode(dst []byte, h Header, body []byte) (int, error) {
 	binary.BigEndian.PutUint16(dst[64:66], h.LeaseSeconds)
 	binary.BigEndian.PutUint16(dst[66:68], uint16(len(body)))
 	binary.BigEndian.PutUint16(dst[68:70], h.KeyID)
-	dst[70], dst[71] = Version, 0 // highest version this build supports; reserved
+	dst[70], dst[71] = maxVersion, 0 // authenticated capability; reserved
 
 	c.setNonce(h.Sequence)
 	// Seal in place: plaintext[:0] as dst so the ciphertext+tag overwrite the
@@ -417,7 +444,7 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	if string(datagram[:4]) != "WMSH" || datagram[71] != 0 {
 		return h, nil, ErrHeader
 	}
-	if datagram[4] < MinVersion || datagram[4] > Version || datagram[70] < datagram[4] {
+	if datagram[4] < MinVersion || datagram[4] > MaxVersion || datagram[70] < datagram[4] {
 		return h, nil, ErrVersion
 	}
 	h.WireVersion = datagram[4]
@@ -463,7 +490,7 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	if miss {
 		*slot = aeadSlot{set: true, dir: dir, sender: h.Sender, boot: h.Boot, gen: c.sesGen, aead: aead}
 	}
-	if err := validateHeader(h, bodyLen); err != nil {
+	if err := validateHeader(h, bodyLen, h.WireVersion); err != nil {
 		return Header{}, nil, err
 	}
 	if err := validateBody(h, pt, h.WireVersion); err != nil {
@@ -472,7 +499,7 @@ func (c *Codec) Decode(datagram []byte, expectedSender NodeID) (Header, []byte, 
 	return h, pt, nil
 }
 
-func validateHeader(h Header, bodyLen int) error {
+func validateHeader(h Header, bodyLen int, wireVersion uint8) error {
 	if bodyLen < 0 || bodyLen > MaxBody {
 		return ErrLength
 	}
@@ -500,7 +527,11 @@ func validateHeader(h Header, bodyLen int) error {
 		if h.Flags != 0 {
 			return ErrFlags
 		}
-		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != AckBodySize {
+		ackSize := AckBodySize
+		if wireVersion >= 3 {
+			ackSize = AckBodySizeV3
+		}
+		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != ackSize {
 			return ErrHeader
 		}
 	case Report:

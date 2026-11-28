@@ -85,7 +85,7 @@ func TestDecodeRejectsOtherVersions(t *testing.T) {
 	if err != nil || h.MaxVersion != Version {
 		t.Fatalf("v%d decode: %v (advertised %d)", Version, err, h.MaxVersion)
 	}
-	for _, v := range []byte{0, Version + 1} {
+	for _, v := range []byte{0, MaxVersion + 1} {
 		d := append([]byte(nil), buf[:n]...)
 		d[4] = v
 		if _, _, err := c.Decode(d, testSender); err != ErrVersion {
