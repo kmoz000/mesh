@@ -10,7 +10,7 @@ case "$save_dir" in /root/wmeshd-candidate12-*) ;; *) echo 'invalid guard direct
 # The interface name and an idle/down state cannot prove this project created
 # the vdev. Refuse the activation before any payload or UCI change if the
 # fallback interface already exists, regardless of its apparent state.
-net_root=${WMESH_NET_ROOT:-/sys/class/net}
+net_root=/sys/class/net
 if [ -e "$net_root/wmbh1" ] || [ -L "$net_root/wmbh1" ]; then
     echo 'wmbh1 already exists; refusing to replace an interface without ownership proof' >&2
     exit 2

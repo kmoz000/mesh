@@ -17,13 +17,15 @@ printf 'uci %s\n' "$*" >> "$MOCK_TRACE"
 exit 0
 MOCK
 chmod +x "$fixture/mock/iw" "$fixture/mock/uci"
+sed "s#/sys/class/net#$fixture/net#g" \
+    tools/t2-activate-root-ap-guarded.sh > "$fixture/subject"
 
 reject_existing() {
     : > "$fixture/commands"
     if PATH="$fixture/mock:$PATH" MOCK_TRACE="$fixture/commands" \
-       WMESH_NET_ROOT="$fixture/net" ARCHIVE=/no/archive \
+       ARCHIVE=/no/archive \
        ARCHIVE_SHA256=0 SAVE_DIR=/root/wmeshd-candidate12-ownership-test \
-       sh tools/t2-activate-root-ap-guarded.sh > "$fixture/output" 2>&1; then
+       sh "$fixture/subject" > "$fixture/output" 2>&1; then
         echo 'FAIL existing wmbh1 was accepted' >&2
         exit 1
     fi
