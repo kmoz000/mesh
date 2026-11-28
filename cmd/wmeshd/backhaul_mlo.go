@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/nl80211"
 )
 
 // Multi-link backhaul. Where the radios share a multi-link wiphy (802.11be
@@ -138,6 +139,33 @@ func singleRadioSharedWithMLO(singlePhy int, links []backhaul.MLOLinkConfig) boo
 	return false
 }
 
+func (m *backhaulManager) mloRadiosAvailable(now time.Time, ownedSingle string) bool {
+	// An incomplete MLO configuration fails in FormMLO before any interface
+	// operation. Skip the platform inventory in that case so the normal
+	// configuration error remains visible.
+	if m.mlo.cfg.MLDPhyName == "" || len(m.mlo.cfg.Links) < 2 {
+		return true
+	}
+	list := nl80211.Interfaces
+	if m.mloInterfaces != nil {
+		list = m.mloInterfaces
+	}
+	interfaces, err := list()
+	if err == nil {
+		if occupied := foreignMLOStation(interfaces, m.mlo.cfg.Links, ownedSingle); occupied != "" {
+			err = fmt.Errorf("MLO radio still carries station %s", occupied)
+		}
+	}
+	if err == nil {
+		return true
+	}
+	m.mu.Lock()
+	m.mlo.hold = now.Add(mloRetry)
+	m.mu.Unlock()
+	fmt.Fprintln(os.Stderr, "agent backhaul:", err)
+	return false
+}
+
 // A missing secondary link alone does not justify interrupting an associated
 // primary. Restart only after the whole association has remained down long
 // enough to rule out a transient supplicant state transition.
@@ -258,6 +286,13 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 			}
 		}
 		if now.Before(hold) {
+			return false, false
+		}
+		ownedSingle := ""
+		if single != nil && sharedRadio && m.ownsSingleForMLO(single) {
+			ownedSingle = m.cfg.IfName
+		}
+		if !m.mloRadiosAvailable(now, ownedSingle) {
 			return false, false
 		}
 		// A conventional name alone cannot establish ownership of an existing

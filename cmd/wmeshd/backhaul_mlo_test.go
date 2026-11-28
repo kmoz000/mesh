@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/nl80211"
 )
 
 func TestMLOStartupAdoptsForwardingSingleBeforeJoin(t *testing.T) {
@@ -133,6 +134,33 @@ func TestDisjointMLOJoinFailurePreservesForwardingFallback(t *testing.T) {
 	}
 	if got := m.statusSnapshot(); !got.up || got.path != "single" {
 		t.Fatalf("failed MLO join hid the forwarding fallback: %+v", got)
+	}
+}
+
+func TestDisjointMLOAttemptWaitsForForeignSixGHzStation(t *testing.T) {
+	fallback := &backhaul.Link{} // adopted 5 GHz station, never teardown-eligible
+	m := &backhaulManager{cfg: backhaul.Config{Phy: 2, IfName: "wmbhsta1", SSID: "wmesh-bh"}, link: fallback}
+	m.mlo.cfg = backhaul.MLOConfig{MLDPhyName: "mld-phy0", SSID: "wmesh-mlo", Links: []backhaul.MLOLinkConfig{
+		{Phy: 3, IfName: "wmbhml-test0"}, {Phy: 4, IfName: "wmbhml-test1"},
+	}}
+	interfaces := []nl80211.Interface{
+		{Name: "wmbhsta1", Wiphy: 2, Type: nl80211.InterfaceTypeStation},
+		{Name: "wmbhsta0", Wiphy: 3, Type: nl80211.InterfaceTypeStation},
+	}
+	m.mloInterfaces = func() ([]nl80211.Interface, error) { return interfaces, nil }
+	if handled, up := m.workMLO(); handled || up || m.link != fallback || m.mlo.fails != 0 || m.mlo.hold.IsZero() {
+		t.Fatalf("occupied MLO radio was attempted or fallback changed: handled=%t up=%t link=%p fails=%d hold=%s",
+			handled, up, m.link, m.mlo.fails, m.mlo.hold)
+	}
+	// Removing the old platform station makes the disjoint attempt eligible;
+	// it still must not tear down the associated 5 GHz fallback. The test
+	// intentionally omits an SAE password so FormMLO fails before any device
+	// operation, proving that the worker passed the occupancy gate.
+	interfaces = interfaces[:1]
+	m.mlo.hold = time.Time{}
+	if handled, up := m.workMLO(); !handled || up || m.link != fallback || m.mlo.fails != 1 || m.gen != 0 {
+		t.Fatalf("free disjoint radios did not attempt bounded FormMLO with fallback intact: handled=%t up=%t link=%p fails=%d gen=%d",
+			handled, up, m.link, m.mlo.fails, m.gen)
 	}
 }
 

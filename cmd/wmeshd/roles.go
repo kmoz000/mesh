@@ -698,6 +698,9 @@ type backhaulManager struct {
 	standbyConfirmedLink *backhaul.Link // binds the confirmation to one vdev
 
 	mlo mloManager // multi-link association, preferred over the single link when configured
+	// mloInterfaces is nil in production. Tests may supply a deterministic
+	// nl80211 snapshot for the radio-occupancy decision.
+	mloInterfaces func() ([]nl80211.Interface, error)
 }
 
 const (

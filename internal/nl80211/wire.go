@@ -186,6 +186,7 @@ type Interface struct {
 }
 
 const InterfaceTypeAP = nl80211IftypeAP
+const InterfaceTypeStation = nl80211IftypeStation
 
 // Event is a parsed nl80211 multicast notification. Attrs aliases the
 // receive buffer and is only valid until the next Recv call. For
