@@ -1,0 +1,59 @@
+# Version the predictor features before widening Wi-Fi 7 rate inputs
+
+## Why an in-place change is unsafe
+
+The existing 902-byte network was trained against a 17-feature v1 schema.
+Features 7 and 9 divide TX/RX PHY rates by 24,010 units of 100 kbit/s and
+clamp to Q8.8 value 256. A 2.401 Gbit/s reading and every higher reading
+therefore look identical to those features. Feature 8 also uses 24,010 as
+its TX-rate-delta denominator. `cmd/wmeshd/link_health.go` currently narrows
+the nl80211 `uint32` rate into a `uint16` observation, capping its input at
+6.5535 Gbit/s. The tests in `schema_migration_test.go` pin v1's saturation
+and 950-byte, version-1 bundle format.
+
+Changing the denominator or field width under bundle version 1 would let old
+weights load with new feature meanings. This can change classifications with
+no file error, even though the bundle's payload SHA-256 still verifies. The
+v1 header records only input count, weight count and weight digest; it does
+not identify the formulas or units of the 17 features.
+
+## Safe migration
+
+1. Preserve `Extract` as `ExtractV1` and preserve the v1 bundle loader and
+   902-byte weight payload. Keep current v1 inference behavior bit-for-bit
+   for existing bundles. Make the schema explicit in the loaded model type;
+   do not return an unversioned `*MLP` to the tracker.
+2. Add an `ObservationV2` with `uint32` raw rates in **100 kbit/s units**.
+   Define `ExtractV2` with a documented maximum scale covering the target
+   radio's measured PHY range. Use `uint64` multiplication for Q8.8 rate
+   normalization and signed `int64` for deltas before saturation. Reserve a
+   missing-value mask if V2 no longer requires every v1 counter. Freeze all
+   17 feature formulas, including the rate scale, before training.
+3. Introduce a version-2 bundle carrying both a SHA-256 of the canonical
+   feature-schema descriptor and a SHA-256 of its weights. Dispatch parsing
+   and extraction by bundle version; reject unknown schema hashes, lengths,
+   counts and versions. Do not guess a schema from the model filename.
+4. Train **new** weights on labeled multi-device T2 histories using the v2
+   extractor. Split by device and time before fitting. Test false alarms per
+   router-day, outage recall, lead time and calibration against independent
+   traffic outcomes. The missing-duration T2 capture (900/900 samples)
+   cannot qualify the current model or a masked synthetic substitute.
+5. Run v2 in shadow mode on the actual firmware. Keep deterministic link
+   health and parent selection authoritative. Only after field calibration
+   should a model raise a bounded risk hint; it must never override link
+   authenticity, freshness, reachable alternate parent, loop prevention,
+   hysteresis or cooldown.
+
+## Required regression gates
+
+- Golden v1 feature vectors, bundle bytes and logits remain identical across
+  the migration and across supported architectures.
+- V2 tests distinguish 2.4, 4.8 and 6.4 Gbit/s rates; missing and overflowing
+  rates cannot become a healthy zero. Counter resets and station
+  reassociation restart the feature window.
+- V1 weights presented as V2, modified schema hash, truncated payload and
+  unknown bundle version are rejected. A V2 bundle cannot enter V1 extraction.
+- Replay of healthy T2 traces must meet a predeclared false-alarm bound before
+  any on-device model action is enabled. Simulated labels alone do not pass.
+
+No production feature formula or live model activation changes in this design.
