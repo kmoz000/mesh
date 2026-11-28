@@ -26,7 +26,7 @@ SCP = ["scp", "-O", "-P", "2222", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5
 
 
 def remote(command):
-    r = subprocess.run(SSH + [command], text=True, capture_output=True, timeout=35)
+    r = subprocess.run(SSH + [command], text=True, capture_output=True, timeout=60)
     if r.returncode:
         raise RuntimeError(f"VM command failed ({r.returncode}): {command}\n{r.stdout}\n{r.stderr}")
     return r.stdout.strip()
@@ -77,6 +77,15 @@ def main():
             remote(f"test -f {ROOT}/tmp/run/wmeshd-root-crossband-rearm/stopped && "
                    f"test ! -e {ROOT}/sys/class/net/wmmld0/master && "
                    f"test -e {ROOT}/sys/class/net/wmml1 && test -e {ROOT}/sys/class/net/wmml3")
+            remote(f"watch=$(cat {ROOT}/tmp/run/wmeshd-root-crossband-rearm/ready); "
+                   f"kill \"$watch\" 2>/dev/null || :; rm -rf {ROOT} {RELAY}; "
+                   "tar -xzf /tmp/wmesh-mlo-guards-vm.tar.gz -C /tmp")
+            root_auto = remote(root_env + f" sh {ROOT}/guard.sh start trial")
+            if "result=both_bsses_enabled_association_unverified" not in root_auto:
+                raise RuntimeError(f"root automatic-watchdog start failed: {root_auto}")
+            remote(f"sleep 33; test ! -e {ROOT}/tmp/run/wmeshd-root-crossband-rearm/active && "
+                   f"test -f {ROOT}/tmp/run/wmeshd-root-crossband-rearm/stopped && "
+                   f"test ! -e {ROOT}/sys/class/net/wmmld0/master")
             relay_env = (f"PATH={RELAY}/bin:$PATH MOCK_ROOT={RELAY} MOCK_NET={RELAY}/sys/class/net "
                          f"MOCK_LOG={RELAY}/actions MOCK_UCI={RELAY}/uci")
             relay_run = remote("echo $$ > " + RELAY + "/tmp/run/wmeshd-relay-crossband-cleanup-v1/ready; "
@@ -88,6 +97,7 @@ def main():
             remote(f"test -f {RELAY}/tmp/run/wmeshd-relay-crossband-cleanup-v1/restored && "
                    f"test \"$(cat {RELAY}/uci/backhaul_route_addr)\" = 10.98.98.2/30")
             print("PASS OpenWrt ARM64 ash root watcher/start/stop, parent bridge restore")
+            print("PASS OpenWrt ARM64 ash root automatic 30-second watchdog expiry/restore")
             print("PASS OpenWrt ARM64 ash relay route-disable activation and snapshot cleanup")
             remote(f"watch=$(cat {ROOT}/tmp/run/wmeshd-root-crossband-rearm/ready); "
                    f"kill \"$watch\" 2>/dev/null || :; "

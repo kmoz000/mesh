@@ -1,2 +1,3 @@
 PASS OpenWrt ARM64 ash root watcher/start/stop, parent bridge restore
+PASS OpenWrt ARM64 ash root automatic 30-second watchdog expiry/restore
 PASS OpenWrt ARM64 ash relay route-disable activation and snapshot cleanup
