@@ -83,6 +83,8 @@ each_file() {
 snapshot_ok() {
     [ -f "$save_dir/snapshot.ready" ] &&
         [ "$(cat "$save_dir/role")" = "$role" ] &&
+        [ -f "$save_dir/addresses.before" ] &&
+        [ -f "$save_dir/routes.before" ] &&
         each_file verify_one
 }
 disarm() {
@@ -112,6 +114,11 @@ baseline_ok() {
         }; } &&
         [ -z "$(ip -o -4 addr show | grep '10\.99\.99\.' || :)" ]
 }
+baseline_unchanged() {
+    baseline_ok &&
+        ip -o -4 addr show | cmp -s "$save_dir/addresses.before" &&
+        ip route show | cmp -s "$save_dir/routes.before"
+}
 restore_station() {
     [ "$role" = relay ] || return 0
     [ -e /sys/class/net/wmbhsta1 ] || return 0
@@ -135,6 +142,16 @@ rollback_once() {
         die active_trial_mismatch
     mkdir "$save_dir/finalize.lock" 2>/dev/null || return 1
     trap 'rmdir "$save_dir/finalize.lock" 2>/dev/null || :' EXIT HUP INT TERM
+    # An unchanged trial needs only disarming. Reloading QSDK networking here
+    # disrupts healthy radios even though there is nothing to restore.
+    if baseline_unchanged; then
+        : > "$save_dir/rolled-back"
+        disarm || return 1
+        sync
+        echo 'rollback_mode=noop'
+        echo "rollback_role=$role"
+        return 0
+    fi
     # Detach BOTH possible relay uplinks before any configuration reload.
     # Never touch eth0; it is the independent management path.
     ip link set eth1 nomaster 2>/dev/null || :
@@ -186,6 +203,7 @@ rollback_once() {
     : > "$save_dir/rolled-back"
     disarm || return 1
     sync
+    echo 'rollback_mode=full'
     echo "rollback_role=$role"
 }
 

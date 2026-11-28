@@ -1,0 +1,9 @@
+PASS root no-client rehearsal disarmed timer+boot hook without network/service calls
+PASS root bridge/UCI mutation rolled back with eth1 detached
+PASS relay no-client rehearsal disarmed timer+boot hook without network/service calls
+PASS relay rollback removed owned wmbhsta1 and detached both uplinks
+PASS simultaneous relay uplinks triggered immediate local rollback
+PASS duplicate backhaul address triggered immediate local rollback
+PASS simulated early-boot restore recovered config and disarmed hook
+PASS unknown station quarantined and detached; manual removal allowed recovery
+PASS abandoned trial restored by detached router-local timer

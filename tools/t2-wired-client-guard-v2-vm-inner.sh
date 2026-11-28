@@ -22,8 +22,9 @@ cleanup() {
     for path in $paths; do restore_path "$path"; done
     rm -f /root/t2-wired-client-guard-v2.sh /root/t2-wired-client-boot-v2.sh /etc/wmeshd-wired-client-v2.active /etc/init.d/wmeshd-wired-client-v2-rollback
     rm -f /etc/rc.d/S14wmeshd-wired-client-v2-rollback
-    rm -rf /root/wmeshd-wired-client-v2-rootrehearse /root/wmeshd-wired-client-v2-rootbridge /root/wmeshd-wired-client-v2-relaybridge /root/wmeshd-wired-client-v2-relayloop /root/wmeshd-wired-client-v2-relaydup /root/wmeshd-wired-client-v2-relayboot /root/wmeshd-wired-client-v2-relayunowned /root/wmeshd-wired-client-v2-roottimer
+    rm -rf /root/wmeshd-wired-client-v2-rootrehearse /root/wmeshd-wired-client-v2-rootbridge /root/wmeshd-wired-client-v2-relayrehearse /root/wmeshd-wired-client-v2-relaybridge /root/wmeshd-wired-client-v2-relayloop /root/wmeshd-wired-client-v2-relaydup /root/wmeshd-wired-client-v2-relayboot /root/wmeshd-wired-client-v2-relayunowned /root/wmeshd-wired-client-v2-roottimer
     rm -f /tmp/t2-relay-5g-sta-multiap-guarded-test.sh
+    rm -f /tmp/wmeshd-wired-client-service-calls
     rm -rf "$lab"
 }
 
@@ -46,10 +47,16 @@ inside() {
     export SSH_CONNECTION='192.168.24.252 54321 192.168.24.250 22'
 
     rootrehearse=/root/wmeshd-wired-client-v2-rootrehearse
-    sh "$guard" rehearse root "$rootrehearse" | grep -qx rehearsal_passed=yes
+    rehearsal_output=$(sh "$guard" rehearse root "$rootrehearse")
+    printf '%s\n' "$rehearsal_output" | grep -qx rehearsal_passed=yes
+    printf '%s\n' "$rehearsal_output" | grep -qx rollback_mode=noop
     [ ! -e /etc/wmeshd-wired-client-v2.active ]
     [ -f "$rootrehearse/rolled-back" ]
-    echo 'PASS root no-client rehearsal restored baseline and disarmed timer+boot hook'
+    [ ! -e /etc/init.d/wmeshd-wired-client-v2-rollback ]
+    [ ! -e /etc/rc.d/S14wmeshd-wired-client-v2-rollback ]
+    [ ! -e "$rootrehearse/watch.pid" ]
+    [ ! -s /tmp/wmeshd-wired-client-service-calls ]
+    echo 'PASS root no-client rehearsal disarmed timer+boot hook without network/service calls'
 
     rootbridge=/root/wmeshd-wired-client-v2-rootbridge
     sh "$guard" start root "$rootbridge" 60 | grep -q guard_armed=yes
@@ -60,11 +67,28 @@ inside() {
     sh "$guard" rollback root "$rootbridge" | grep -qx rollback_role=root
     [ -z "$(readlink /sys/class/net/eth1/master 2>/dev/null || :)" ]
     [ ! -e /etc/wmeshd-wired-client-v2.active ]
+    grep -qx 'network reload' /tmp/wmeshd-wired-client-service-calls
+    grep -qx 'wmeshd-root-ap restart' /tmp/wmeshd-wired-client-service-calls
     echo 'PASS root bridge/UCI mutation rolled back with eth1 detached'
 
     uci set wmesh.global.role=relay
     uci commit wmesh
     export SSH_CONNECTION='192.168.24.250 54322 192.168.24.252 22'
+    # The VM bridge route's linkdown flag settles after the prior detach.
+    sleep 2
+    : > /tmp/wmeshd-wired-client-service-calls
+    relayrehearse=/root/wmeshd-wired-client-v2-relayrehearse
+    rehearsal_output=$(sh "$guard" rehearse relay "$relayrehearse")
+    printf '%s\n' "$rehearsal_output" | grep -qx rehearsal_passed=yes
+    printf '%s\n' "$rehearsal_output" | grep -qx rollback_mode=noop
+    [ ! -e /etc/wmeshd-wired-client-v2.active ]
+    [ -f "$relayrehearse/rolled-back" ]
+    [ ! -e /etc/init.d/wmeshd-wired-client-v2-rollback ]
+    [ ! -e /etc/rc.d/S14wmeshd-wired-client-v2-rollback ]
+    [ ! -e "$relayrehearse/watch.pid" ]
+    [ ! -s /tmp/wmeshd-wired-client-service-calls ]
+    echo 'PASS relay no-client rehearsal disarmed timer+boot hook without network/service calls'
+
     relaybridge=/root/wmeshd-wired-client-v2-relaybridge
     sh "$guard" start relay "$relaybridge" 60 | grep -q guard_armed=yes
     ip link add wmbhsta1 type veth peer name stapeer
@@ -181,7 +205,7 @@ run)
     chmod 0755 "$guard" /root/t2-wired-client-boot-v2.sh /usr/sbin/wmeshd
     printf "config wmesh 'global'\n\toption role 'root'\n" > /etc/config/wmesh
     for service in /etc/init.d/network /etc/init.d/dnsmasq /etc/init.d/wmeshd /etc/init.d/wmeshd-root-ap; do
-        printf '#!/bin/sh\nexit 0\n' > "$service"
+        printf '#!/bin/sh\nprintf "%%s %%s\\n" "${0##*/}" "${1:-}" >> /tmp/wmeshd-wired-client-service-calls\nexit 0\n' > "$service"
         chmod 0755 "$service"
     done
     printf '#!/bin/sh\nexit 0\n' > /usr/libexec/wmeshd-root-ap

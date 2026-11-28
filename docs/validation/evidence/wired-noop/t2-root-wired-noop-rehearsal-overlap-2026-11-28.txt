@@ -1,0 +1,15 @@
+utc_start=2026-11-28T18:39:00Z
+ssh=192.168.24.252 46978 192.168.24.250 22
+guard_armed=yes role=root trial=/root/wmeshd-wired-client-v2-rootnoop1128b watchdog_seconds=60
+rollback_mode=noop
+rollback_role=root
+rehearsal_passed=yes
+rehearse_rc=0
+utc_end=2026-11-28T18:39:03Z
+active=no
+boot_hook=no
+timer_pid=no
+addresses_match=0
+routes_match=0
+2289
+2028
