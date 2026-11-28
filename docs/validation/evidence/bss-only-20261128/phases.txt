@@ -1,0 +1,9 @@
+probe_start=2026-11-28T20:14:55Z
+bss_start=2026-11-28T20:15:07Z
+mid_window=2026-11-28T20:15:13Z
+bss_stop=2026-11-28T20:15:20Z
+mid_window_parent=br-lan
+mid_window_wmml1=ENABLED
+mid_window_wmml3=ENABLED
+mid_window_fallback_ping=ok
+stop_result=bss_only_stop=restored

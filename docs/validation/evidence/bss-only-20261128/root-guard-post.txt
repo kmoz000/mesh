@@ -1,0 +1,18 @@
+2026-11-28T20:17:08Z
+active=
+parent_master=
+wmml1=
+wmml3=
+stopped=yes
+watchdog_alive=no
+wmbh0=ENABLED
+wmbh1=ENABLED
+ath1=ENABLED
+ath3=ENABLED
+4bbb01061fade96458d55e7f9f6e7d11eb3a6c37bbef7c06875805e52783ab08  /root/t2-root-bss-only-guard.sh
+a79fa6d11ef9a55312271395146cfe2d51bf7bbd1461e7448e9bfc5cb81b81fb  /tmp/t2-probe-bss-only
+0de6048cb420b08b9e4d3adc3d691a5042446b7c4703c9be0a97e303bfcf6477  /tmp/t2-bss-only-source100ms.json
+
+STDERR:
+
+EXIT=0
