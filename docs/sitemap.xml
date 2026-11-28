@@ -15,4 +15,9 @@
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>
+  <url>
+    <loc>https://wmesh.wantastic.app/validation/t2-live-multistream-2026-11-28.md</loc>
+    <changefreq>never</changefreq>
+    <priority>0.5</priority>
+  </url>
 </urlset>

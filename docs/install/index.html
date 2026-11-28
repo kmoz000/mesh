@@ -22,13 +22,14 @@
 </head>
 <body>
   <h1>Install WantasticMesh</h1>
-  <p>For supported Qualcomm QSDK T2 routers, install the v0.1.0 two-node single-link release:</p>
+  <p>On a supported Qualcomm QSDK T2 router, this command verifies the release checksum and installs the v0.1.0 ARM64 package:</p>
   <pre><code>curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh</code></pre>
   <p>Or, if only <code>wget</code> is available:</p>
   <pre><code>wget -qO- https://wmesh.wantastic.app/install/get.sh | sh</code></pre>
   <p>For more options:</p>
   <pre><code>curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh -s -- --help</code></pre>
-  <p>See the <a href="/#docs">documentation</a> for configuration details and the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.1.0">release notes</a> for supported scope.</p>
+  <p>The installer leaves the daemon disabled until you configure the two nodes and enable the service. It does not change the wireless configuration.</p>
+  <p>Continue with the <a href="/#docs">configuration documentation</a> and read the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.1.0">release scope</a> before enabling advanced modes.</p>
   <p class="redirect"><a href="/">Back to wmesh.wantastic.app</a></p>
 </body>
 </html>

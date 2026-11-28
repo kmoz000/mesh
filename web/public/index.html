@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>wmeshd — open-source Wi-Fi 7 mesh protocol, stable T2 release</title>
-<meta name="description" content="Install the GPL-3.0 Wi-Fi 7 mesh control plane on Qualcomm QSDK T2 routers. v0.1.0 has a measured stable single-link backhaul; optional AI prediction and MLO remain experimental.">
+<title>Open-source Wi-Fi 7 mesh for QSDK T2 | AI-ready wmeshd</title>
+<meta name="description" content="Run an open-source Wi-Fi 7 mesh control plane on Qualcomm QSDK T2. v0.1.0 validates a two-node 6 GHz link, 1+ Gbit/s TCP and deterministic recovery rules. The on-device AI model is experimental.">
 <link rel="canonical" href="https://wmesh.wantastic.app/">
 <meta name="author" content="kmoz000">
-<meta name="keywords" content="open-source Wi-Fi mesh protocol, Wi-Fi 7 mesh, QSDK T2, OpenWrt mesh, 6 GHz backhaul, easy install, optional AI mesh prediction, WPA3-SAE, wmeshd">
+<meta name="keywords" content="AI-powered Wi-Fi mesh research, AI-ready Wi-Fi 7 mesh, open-source Wi-Fi mesh protocol, Qualcomm QSDK T2, OpenWrt mesh, 6 GHz backhaul, WPA3-SAE, wmeshd">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#eef0ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0e13" media="(prefers-color-scheme: dark)">
@@ -15,8 +15,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="wmeshd">
-<meta property="og:title" content="wmeshd — open-source Wi-Fi 7 mesh protocol for QSDK T2">
-<meta property="og:description" content="Stable v0.1.0 single-link T2 release with measured 6 GHz backhaul. One-command install; optional AI prediction and multi-link recovery are experimental.">
+<meta property="og:title" content="wmeshd — open-source, AI-ready Wi-Fi 7 mesh for QSDK T2">
+<meta property="og:description" content="A measured two-node 6 GHz release with deterministic link rules and over 1 Gbit/s TCP in each direction. AI prediction and multi-link failover remain experimental.">
 <meta property="og:url" content="https://wmesh.wantastic.app/">
 <meta property="og:image" content="https://wmesh.wantastic.app/og.png">
 <meta property="og:image:type" content="image/png">
@@ -24,12 +24,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="wmeshd — open-source Wi-Fi 7 mesh protocol">
-<meta name="twitter:description" content="Stable v0.1.0 two-node T2 single-link profile, measured on hardware. One-command install; optional AI prediction remains experimental.">
+<meta name="twitter:title" content="wmeshd — AI-ready, open-source Wi-Fi 7 mesh">
+<meta name="twitter:description" content="Measured 6 GHz T2 single-link release, over 1 Gbit/s TCP each way. Deterministic rules run live; the 902-byte AI model remains experimental.">
 <meta name="twitter:image" content="https://wmesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"wmeshd","description":"Open-source Wi-Fi 7 mesh control plane for QSDK T2 routers. Stable v0.1.0 two-node single-link backhaul; optional AI prediction and MLO are experimental.","softwareVersion":"0.1.0","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://wmesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.1.0","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"wmeshd","description":"Open-source Wi-Fi 7 mesh control plane for QSDK T2 routers. v0.1.0 validates a two-node single-link 6 GHz profile with deterministic link rules. An on-device AI predictor is experimental and disabled on T2.","softwareVersion":"0.1.0","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://wmesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.1.0","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -505,6 +505,21 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .nn-fig .fig-footer .nn-time{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .nn-desc{margin-top:18px;font-size:var(--t-s);color:var(--muted);max-width:72ch;line-height:1.6}
 .nn-desc b{color:var(--ink);font-weight:600}
+.sim-fig svg{min-height:270px}
+.sim-fig .sim-backhaul{stroke:var(--line);stroke-width:3;stroke-dasharray:8 7}
+.sim-fig .sim-assoc{stroke:var(--signal);stroke-width:2.5}
+.sim-fig .sim-node{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.sim-fig .sim-client{fill:var(--signal);stroke:var(--panel);stroke-width:3}
+.sim-fig .sim-packet{fill:var(--lock)}
+.sim-fig .sim-label{fill:var(--ink);font-family:var(--f-mono);font-size:13px}
+.sim-fig .sim-muted{fill:var(--muted);font-family:var(--f-mono);font-size:11px}
+.sim-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:16px;border-top:1px solid var(--line);font-family:var(--f-mono);font-size:var(--t-xs)}
+.sim-controls label{display:flex;align-items:center;gap:9px;color:var(--muted)}
+.sim-controls input{width:115px;accent-color:var(--signal)}
+.sim-controls output{min-width:46px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.sim-controls button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:3px;padding:6px 12px;font:inherit;cursor:pointer}
+.sim-controls button:focus-visible,.sim-controls input:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+.sim-summary{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 @media (max-width:900px){
   .nn-section .strip-head{flex-direction:column;gap:8px}
   .nn-section .strip-head .note{margin-left:0;text-align:left}
@@ -599,19 +614,20 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="hero-grad"></div>
   <div class="hero-in">
     <div class="readout-strip reveal">
-      <span>MEASURED ON T2</span>
+      <span>OPEN-SOURCE WI-FI 7 MESH · v0.1.0</span>
       <span>SPAN 5900-7100 MHz</span>
       <span>REF 02:03:7F:12:CD:CE</span>
     </div>
-    <h1 class="hero-rise">A mesh you can <em>measure.</em></h1>
-    <p class="hero-sub reveal">Open-source Wi-Fi 7 mesh control for Qualcomm QSDK T2 routers. The v0.1.0 release has a measured,
-      stable two-node 6 GHz single-link backhaul and a one-command installer. Deterministic link rules run on device;
-      AI prediction and multi-link failover remain experimental. Explore the results, then install or request a demo.</p>
+    <h1 class="hero-rise">Wi-Fi 7 mesh you can <em>measure.</em></h1>
+    <p class="hero-sub reveal">Open-source mesh control for Qualcomm QSDK T2 routers. The v0.1.0 two-node 6&nbsp;GHz backhaul
+      delivered over 1&nbsp;Gbit/s TCP in each direction, with deterministic link rules on device. Exploring an AI-powered
+      Wi-Fi mesh? Our 902-byte neural predictor is benchmarked, but remains disabled on T2 until its RF inputs are valid.
+      Install the verified package, configure your nodes, or request a deployment demo.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
     <div class="cta reveal">
-      <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install v0.1.0</a>
+      <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Get v0.1.0</a>
       <a class="btn ghost" href="#backhaul"><span class="fill" aria-hidden="true"></span>See the measurements</a>
     </div>
   </div>
@@ -622,7 +638,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
     <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">Live T2 throughput</div><div class="v num" data-count="1084">1084<small>Mbit/s</small></div><div class="note"><a href="validation/t2-live-rate-check-2026-11-28.md">Relay → root · TCP, 4 s; reverse 1044 ↗</a></div></div>
+    <div class="stat reveal"><div class="k">Live T2 throughput</div><div class="v num" data-count="1613">1613<small>Mbit/s</small></div><div class="note"><a href="validation/t2-live-multistream-2026-11-28.md">Root → relay; 1406 reverse · 8 TCP streams ↗</a></div></div>
     <div class="stat reveal"><div class="k">Release traffic proof</div><div class="v num" data-count="1200">1200<small>/ 1200</small></div><div class="note"><a href="validation/t2-v0.1.0-canonical-tag-rollout-2026-11-28.md">100 ms probes, each direction · T2 pair ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
@@ -673,12 +689,50 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
+<!-- Synthetic, deterministic roaming and hop-latency model; not field data. -->
+<section class="nn-section sim-section" id="roaming-sim" aria-labelledby="roaming-sim-t">
+  <div class="wrap">
+    <div class="strip-head">
+      <span class="tag">/ SIMULATION</span>
+      <h2 id="roaming-sim-t">Roaming and hop latency</h2>
+      <span class="note">Illustrative model · adjustable inputs · no field roaming claim</span>
+    </div>
+    <figure class="nn-fig sim-fig reveal">
+      <div class="cap"><span>FIG. · <b>Client moves from root to relay</b></span><span>Deterministic model · motion slowed for visibility</span></div>
+      <svg id="roam-svg" viewBox="0 0 760 400" role="img" aria-label="Animated simulation of a client roaming from a root access point to a relay, changing from one wireless hop to two. Latency values are adjustable model assumptions, not measured results.">
+        <line class="sim-backhaul" x1="170" y1="135" x2="590" y2="135"/>
+        <text class="sim-muted" x="380" y="116" text-anchor="middle">6 GHz backhaul · model link</text>
+        <line id="sim-assoc" class="sim-assoc" x1="170" y1="135" x2="120" y2="270"/>
+        <circle class="sim-node" cx="170" cy="135" r="31"/><circle class="sim-node" cx="590" cy="135" r="31"/>
+        <text class="sim-label" x="170" y="140" text-anchor="middle">ROOT</text>
+        <text class="sim-label" x="590" y="140" text-anchor="middle">RELAY</text>
+        <text class="sim-muted" x="170" y="185" text-anchor="middle">access point A</text>
+        <text class="sim-muted" x="590" y="185" text-anchor="middle">access point B</text>
+        <line x1="80" y1="270" x2="680" y2="270" stroke="var(--line)" stroke-width="1"/>
+        <circle id="sim-client" class="sim-client" cx="120" cy="270" r="13"/>
+        <circle id="sim-packet" class="sim-packet" cx="120" cy="270" r="5"/>
+        <text class="sim-muted" x="380" y="314" text-anchor="middle">CLIENT PATH →</text>
+        <text id="sim-state" class="sim-label" x="380" y="356" text-anchor="middle">Root path · 1 wireless hop</text>
+      </svg>
+      <div class="fig-footer"><span>Model: 0.4 ms processing + N × per-hop delay</span><span id="sim-latency" class="sim-summary">2.4 ms modeled path</span></div>
+      <div class="sim-controls">
+        <label for="sim-hop">Per-hop delay <input id="sim-hop" type="range" min="0.5" max="8" step="0.5" value="2"><output id="sim-hop-value" for="sim-hop">2.0 ms</output></label>
+        <label for="sim-pause">Handoff pause <input id="sim-pause" type="range" min="0" max="250" step="10" value="80"><output id="sim-pause-value" for="sim-pause">80 ms</output></label>
+        <button id="sim-toggle" type="button" aria-pressed="false">Pause animation</button>
+      </div>
+    </figure>
+    <p class="nn-desc reveal"><b>How to read this:</b> the client uses a one-hop path to the root, then a two-hop path through the relay.
+      Move the controls to see how assumed per-hop delay and handoff pause affect the model. The values are synthetic;
+      this release has not measured client roaming, multi-hop latency or packet loss during handoff on T2 hardware.</p>
+  </div>
+</section>
+
 <!-- 02 Protocol features -->
 <section class="wrap" aria-labelledby="bench-t">
   <div class="sec-head">
     <span class="sec-no">/ 02</span>
     <h2 id="bench-t">What the protocol does</h2>
-    <p class="lede">Deterministic link scoring runs on the router. The tiny AI predictor is benchmarked and available for research, but is disabled in the T2 release until its required RF inputs are validated.</p>
+    <p class="lede">Deterministic link scoring runs on configured T2 routers. The tiny AI predictor is benchmarked for research and disabled in the T2 release until its required RF inputs are available.</p>
   </div>
   <div class="bench-grid">
     <a class="card reveal" href="#proof"><span class="corner tl"></span><span class="corner br"></span>
@@ -703,11 +757,11 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="proof-copy reveal">
       <span class="sec-no">/ 03</span>
       <h2 id="proof-t">Link quality intelligence</h2>
-      <p>The daemon reads nl80211 station and survey data directly from the kernel — no vendor dashboard,
-        no polling lag. Every 2-second tick, each agent collects 17 RF features per link: RSSI and its
-        derivatives, TX/RX rates, retry and fail ratios, channel noise and busy fraction.</p>
+      <p>The daemon reads available nl80211 station and survey data from the kernel every two seconds.
+        Deterministic rules use link signal, rates, retries and activity; the optional neural model expects
+        17 features, including duration counters absent from the current T2 driver feed.</p>
       <ul class="evlist">
-        <li><span class="tick">✓</span><span>Composite <span class="em">link score</span> from SNR × rate × free channel × retry penalty.</span></li>
+        <li><span class="tick">✓</span><span>Composite <span class="em">link score</span> uses available SNR, rate, channel and retry observations.</span></li>
         <li><span class="tick">✓</span><span>6 deterministic rules catch <span class="em">hard faults</span>: RSSI drop, retry spike, MCS collapse, silence.</span></li>
         <li><span class="tick">✓</span><span>Integer-only <span class="em">MLP</span> benchmarked for ambiguous states; disabled in the T2 release pending input validation.</span></li>
       </ul>
@@ -745,12 +799,12 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="mrow text"><div class="mtop"><span class="mlbl">Silence allowed before a node is called failed</span><span class="mval num">6 s</span></div></div>
     </div>
     <div class="proof-copy reveal">
-      <p>The protocol separates detection from recovery. An agent whose rules or NN flag a degrading
-        link sends an <span class="em">urgent announce</span>; the controller queries it within 50 ms instead of waiting
-        for the next 2-second tick. Score-based steering moves traffic before the link fails.</p>
+      <p>The protocol separates detection from recovery. A hard-fault rule can trigger an
+        <span class="em">urgent announce</span> instead of waiting for the next two-second tick. Earlier pilot tests
+        measured fast single-link reconnection; proactive steering and multi-link fault survival still need field qualification.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Challenge-bound authentication: replay and flooding <span class="em">cannot</span> keep a dead node alive.</span></li>
-        <li><span class="tick">✓</span><span>Score-based handover with hysteresis — no flapping between similar links.</span></li>
+        <li><span class="tick">✓</span><span>Score hysteresis reduces unnecessary handovers in the control logic.</span></li>
         <li><span class="tick">✓</span><span>Link back in <span class="em">0.4 s</span>, traffic flowing in <span class="em">1.6 s</span> after a forced disconnect.</span></li>
       </ul>
       <p class="heal-note">Recovery times are from earlier single-link hardware trials, not a v0.1.0 multi-link failover guarantee. Detection thresholds are configurable.</p>
@@ -809,7 +863,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
   <div class="proof-grid">
     <div class="measure reveal" role="img" aria-label="Both 6 GHz radios joined into one multi-link association: up to 2,872 megabits per second against 1,568 on one link, traffic split 49 to 51 across the links, no failed or dropped frames, traffic back 1.4 seconds after being knocked off">
-      <div class="mh"><span>Two radios, one link</span><span>Wi-Fi&nbsp;7 multi-link · measured 2026-11-17</span></div>
+      <div class="mh"><span>Experimental MLO pilot</span><span>Wi-Fi&nbsp;7 multi-link · measured 2026-11-17</span></div>
       <div class="mrow"><div class="mtop"><span class="mlbl">One 6 GHz link, 8 TCP streams</span><span class="mval full num">1,568 Mbit/s</span></div><div class="mbar"><i style="width:52%"></i></div></div>
       <div class="mrow"><div class="mtop"><span class="mlbl">Both 6 GHz links, 8 TCP streams</span><span class="mval full num">2,872 Mbit/s</span></div><div class="mbar"><i style="width:96%"></i></div></div>
       <div class="mrow"><div class="mtop"><span class="mlbl">Share of frames on the upper link</span><span class="mval full num">46–50%</span></div><div class="mbar"><i style="width:49%"></i></div></div>
@@ -817,10 +871,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="mrow text"><div class="mtop"><span class="mlbl">Frames failed or dropped</span><span class="mval">0</span></div></div>
     </div>
     <div class="proof-copy reveal">
-      <p>Each T2 has two 6&nbsp;GHz radios on a shared multi-link wiphy. The daemon joins them into
-        <span class="em">one</span> 802.11be association that transmits and receives on both links simultaneously.
-        With eight TCP streams, throughput nearly doubled; a single stream showed no gain,
-        bounded by one processor core on the router.</p>
+      <p>In an earlier experimental T2 pilot, two 6&nbsp;GHz radios joined one 802.11be multi-link association
+        and shared traffic across both links. Eight TCP streams reached 2,872&nbsp;Mbit/s in that setup;
+        a single stream showed no gain. Multi-link operation is outside the v0.1.0 supported profile.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Built at run time: the vendor's own configuration path <span class="em">failed</span> and took the 6&nbsp;GHz networks down with it.</span></li>
         <li><span class="tick">✓</span><span>Each link scans only its own channel: rejoin fell from 1.75&nbsp;s to <span class="em">0.53&nbsp;s</span>.</span></li>
@@ -1005,12 +1058,13 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="sec-head">
     <span class="sec-no">/ 08</span>
     <h2 id="contact-t">Deploy your mesh</h2>
-    <p class="lede">Need a stable, open-source Wi-Fi 7 mesh on QSDK T2? Request a demo or discuss your deployment.</p>
+    <p class="lede">Need an open-source Wi-Fi 7 backhaul for QSDK T2? Explore the measured two-node profile or discuss a supported deployment.</p>
   </div>
   <div class="inquiry-grid">
     <div class="inquiry-copy reveal">
-      <p>Install the measured v0.1.0 two-node single-link profile with the <a href="install/">one-command guide</a>.
-        AI prediction, MLO, and wired failover are research features. For T2 Relay hardware, visit the <a href="https://cyberantennas.com/products/T2-RELAY">CyberAntennas store ↗</a>.</p>
+      <p>The <a href="install/">installer</a> verifies and installs the v0.1.0 ARM64 package; an operator then configures
+        the nodes and enables the service. AI prediction, MLO, roaming and wired failover remain experimental.
+        For T2 Relay hardware, visit the <a href="https://cyberantennas.com/products/T2-RELAY">CyberAntennas store ↗</a>.</p>
       <p>For demo access, technical questions, or deployment inquiries, submit the form.
         We respond within two business days.</p>
     </div>
@@ -1056,6 +1110,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <p class="lbl">Sections</p>
         <a class="site" href="#backhaul">Backhaul</a>
         <a class="site" href="#proof">Proof</a>
+        <a class="site" href="#roaming-sim">Roaming simulation</a>
         <a class="site" href="#healing">Healing</a>
         <a class="site" href="#onair">On the real link</a>
         <a class="site" href="#architecture">System</a>
@@ -1074,6 +1129,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="foot-row">
       <a href="papers/WantasticMesh-T2-Technical-Paper.pdf">Technical paper ↓</a>
       <a href="#backhaul">Measurements</a>
+      <a href="#roaming-sim">Roaming simulation</a>
       <a href="#device">Hardware</a>
       <a href="#contact">Contact</a>
       <a href="#content">Documentation</a>
@@ -1781,6 +1837,84 @@ html.anim .hero .reveal{opacity:1;transform:none}
       },{threshold:0.15});
       obs.observe(svg);
     }
+  })();
+
+  /* ---------- deterministic roaming + hop-latency illustration ---------- */
+  (function(){
+    const svg=document.getElementById('roam-svg');
+    if(!svg) return;
+    const client=document.getElementById('sim-client');
+    const packet=document.getElementById('sim-packet');
+    const assoc=document.getElementById('sim-assoc');
+    const state=document.getElementById('sim-state');
+    const latency=document.getElementById('sim-latency');
+    const hopInput=document.getElementById('sim-hop');
+    const pauseInput=document.getElementById('sim-pause');
+    const hopValue=document.getElementById('sim-hop-value');
+    const pauseValue=document.getElementById('sim-pause-value');
+    const toggle=document.getElementById('sim-toggle');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let elapsed=0,last=0,frame=0,visible=false,paused=false;
+    const cycle=9000;
+    const point=(a,b,t)=>a+(b-a)*t;
+
+    function draw(phase){
+      const hop=Number(hopInput.value),pause=Number(pauseInput.value);
+      const handoffStart=0.48;
+      const handoffEnd=handoffStart+0.04+(pause/250)*0.10;
+      const roaming=phase>=handoffStart&&phase<handoffEnd;
+      const onRelay=phase>=handoffEnd;
+      const x=phase<handoffStart?point(120,380,phase/handoffStart):
+        roaming?380:point(380,640,(phase-handoffEnd)/(1-handoffEnd));
+      const apX=onRelay?590:170;
+      const hops=onRelay?2:1;
+      client.setAttribute('cx',x.toFixed(1));
+      assoc.setAttribute('x1',String(apX));
+      assoc.setAttribute('x2',x.toFixed(1));
+      assoc.setAttribute('stroke-dasharray',roaming?'5 6':'none');
+      assoc.setAttribute('opacity',roaming?'0.35':'1');
+      state.textContent=roaming?'Handoff pause · '+pause+' ms assumed':
+        (onRelay?'Relay path · 2 wireless hops':'Root path · 1 wireless hop');
+      latency.textContent=roaming?pause+' ms modeled pause':
+        (0.4+hops*hop).toFixed(1)+' ms modeled path';
+      hopValue.textContent=hop.toFixed(1)+' ms';
+      pauseValue.textContent=pause+' ms';
+      const travel=(elapsed%1400)/1400;
+      let px,py;
+      if(onRelay){
+        if(travel<0.5){px=point(x,590,travel*2);py=point(270,135,travel*2);}
+        else{px=point(590,170,(travel-0.5)*2);py=135;}
+      } else {px=point(x,170,travel);py=point(270,135,travel);}
+      packet.setAttribute('cx',px.toFixed(1));
+      packet.setAttribute('cy',py.toFixed(1));
+      packet.setAttribute('opacity',roaming?'0':'1');
+    }
+    function tick(now){
+      frame=0;
+      if(!visible||paused||document.hidden) return;
+      if(last) elapsed+=Math.min(now-last,50);
+      last=now;
+      draw((elapsed%cycle)/cycle);
+      frame=requestAnimationFrame(tick);
+    }
+    function sync(){
+      if(visible&&!paused&&!document.hidden&&!reduced){
+        if(!frame){last=0;frame=requestAnimationFrame(tick);}
+      } else if(frame){cancelAnimationFrame(frame);frame=0;last=0;}
+    }
+    for(const input of [hopInput,pauseInput]) input.addEventListener('input',()=>draw(reduced?0.78:(elapsed%cycle)/cycle));
+    toggle.addEventListener('click',()=>{
+      paused=!paused;
+      toggle.textContent=paused?'Resume animation':'Pause animation';
+      toggle.setAttribute('aria-pressed',String(paused));
+      sync();
+    });
+    document.addEventListener('visibilitychange',sync);
+    if(reduced){paused=true;toggle.disabled=true;toggle.textContent='Animation off';draw(0.78);}
+    else if('IntersectionObserver' in window){
+      new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();},{threshold:0.1}).observe(svg);
+      draw(0);
+    } else {visible=true;draw(0);sync();}
   })();
 
   /* ---------- header: mark the section in view ---------- */
