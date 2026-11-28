@@ -30,4 +30,9 @@
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>
+  <url>
+    <loc>https://wmesh.wantastic.app/validation/client-path-synthetic-simulation.md</loc>
+    <changefreq>never</changefreq>
+    <priority>0.5</priority>
+  </url>
 </urlset>
