@@ -5,8 +5,10 @@ The proposed root-only MLO BSS pair is link 1 on `wifi1`/phy2 at
 original `wmbh0` fallback remains on `wifi2`/phy3 at 6595 MHz. The trial
 must neither associate the relay MLO station nor fault a link.
 
-Read-only checks reached both T2s through independent Ethernet SSH before
-the trial. Root boot ID was `f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35`,
+Read-only checks reached both T2s through router-side Ethernet SSH before
+the trial. Later path review found the host's SSH forwards traversed the
+relay overlay, so this was not independent host management. Root boot ID was
+`f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35`,
 relay boot ID was `ca6c9a17-1b59-4e82-9844-dee69d2c5a70`; both Ethernet
 interfaces had carrier and default routes through `eth0`. Root retained
 `wmmld0` (ifindex 37), `wmml2` (38), and `wmml3` (39); no `wmml1` existed.
