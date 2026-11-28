@@ -10,7 +10,9 @@ import (
 )
 
 // pathEdgesFromReports converts authenticated controller reports into advisory
-// child-to-parent edges. rootBSSIDs must come from a trusted local AP readback;
+// child-to-parent edges. "Verified" means a fresh authenticated report and
+// unambiguous BSSID owner, not a proven end-to-end forwarding path. rootBSSIDs
+// must come from a trusted local AP readback;
 // a root Ethernet or NodeID prefix is not an AP identity. An agent radio MAC
 // is accepted only when exactly one fresh node claims it. QSDK can use BSSIDs
 // that differ from the physical radio MAC, so unresolved peers are omitted.
@@ -60,7 +62,7 @@ func pathEdgesFromReports(root wmproto.NodeID, rootBSSIDs [][6]byte, nodes []con
 		for i := 0; i < n.NumLinks && i < len(n.Links); i++ {
 			l := n.Links[i]
 			if l.Flags&(wmproto.LinkBackhaul|wmproto.LinkBidirectional) !=
-				wmproto.LinkBackhaul|wmproto.LinkBidirectional ||
+				(wmproto.LinkBackhaul|wmproto.LinkBidirectional) ||
 				l.Flags&wmproto.LinkApprox != 0 || l.Confidence < 200 ||
 				!reportedBackhaulRadio(n, l.LocalRadio) {
 				continue

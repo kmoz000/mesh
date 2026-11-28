@@ -2,11 +2,13 @@
 
 `pathEdgesFromReports` converts fresh, authenticated controller Reports into
 directed child-to-parent edges for the deterministic parent planner. It accepts
-only measured backhaul links marked bidirectional, with confidence at least
+only measured backhaul links marked locally bidirectional, with confidence at least
 200, on a reported backhaul radio. It resolves a peer MAC only when exactly
 one fresh node claims that exact `RadioRecord.MAC`, or when the controller
 supplies that exact BSSID from a trusted local AP readback. Conflicting and
 unknown identities produce no edge. No NodeID or Ethernet-MAC prefix is used.
+The flag reflects local association, not a verified reverse forwarding path;
+the graph is advisory until end-to-end path checks and rollback are wired.
 
 Every accepted edge has cost **one hop**. This is a deterministic reachability
 cost, not an estimated delay, airtime, throughput, or RF quality score. The

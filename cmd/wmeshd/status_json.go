@@ -306,8 +306,10 @@ func statusHeader(w *jsonWriter, role string, self wmproto.NodeID, network wmpro
 }
 
 // planFor runs the coordination engine on authenticated reports. A live
-// control exchange does not make old radio telemetry fresh. Only measured,
-// bidirectional backhaul links may establish a usable link in the plan.
+// control exchange does not make old radio telemetry fresh. Only measured
+// backhaul station observations with the local bidirectional flag may establish
+// a usable link in this status plan. That flag alone does not prove a reverse
+// forwarding path or qualify a parent switch.
 func planFor(nodes []controller.Node) coord.Plan {
 	states := make([]coord.NodeState, 0, len(nodes))
 	for i := range nodes {
@@ -345,8 +347,8 @@ func planFor(nodes []controller.Node) coord.Plan {
 
 // AgeMs is nl80211 station inactivity, not the age of the authenticated
 // Report. A quiet but associated peer may have a large AgeMs, so freshness is
-// governed by Node.TelemetryStale. Approximate or one-sided observations never
-// prove a usable forwarding path.
+// governed by Node.TelemetryStale. Approximate or one-sided observations cannot
+// even establish the local associated link used by this status plan.
 func usableReportedBackhaul(l wmproto.LinkRecord) bool {
 	return l.Flags&(wmproto.LinkBackhaul|wmproto.LinkBidirectional) ==
 		(wmproto.LinkBackhaul|wmproto.LinkBidirectional) &&

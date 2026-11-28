@@ -28,8 +28,9 @@ protocols or inherits their performance.
 
 1. Authenticate and freshness-check each node Report. Resolve every candidate
    BSSID to one verified node identity. Reject collisions and unverified MAC
-   prefixes. Treat a directional link as usable only with measured,
-   bidirectional evidence and a reachable parent.
+   prefixes. Require corroborating peer evidence and a reachable parent;
+   today's `LinkBidirectional` bit is set from local station association and
+   does **not** by itself prove the reverse data path.
 2. Compute a rootward, loop-free path over the verified graph. Use an additive
    cost in bounded integer units. Include latency or airtime only when they are
    measured; unknown values make a candidate ineligible. Choose the same
@@ -38,11 +39,15 @@ protocols or inherits their performance.
    defined margin for a hold interval. Bypass hold-down only when the current
    path is unusable. Never select a child or an ancestor that would make a
    cycle. Rate-limit attempts and preserve an independently verified fallback.
-4. Carry a versioned, authenticated target directive to the agent. The agent
-   validates SSID, AKM, BSSID, operating class, channel, upstream reachability
-   and route ownership before changing its association. It acknowledges the
-   intended generation, applies with a local rollback timer, verifies
-   forwarding, then commits or restores the prior parent.
+4. Carry a versioned, session-authenticated target directive in an extended
+   controller Ack following a fresh Report, with a directive ID, target node
+   and BSSID, and bounded trial time. A later Report must acknowledge the
+   outcome; the existing Ack only confirms the Report and is not proof of a
+   completed path change. Gate v3 wire messages by proven peer capability so
+   v2 nodes can coexist. The agent validates SSID, AKM, BSSID, operating class,
+   channel, upstream reachability and route ownership before changing its
+   association. It applies with a local rollback timer, verifies forwarding,
+   then commits or restores the prior parent even if controller contact fails.
 5. Record decision inputs, reject reason, selected target, command generation,
    acknowledgment, association, route state and end-to-end packet outcome.
    Run synthetic adversarial graphs first, then a real three-node alternate
