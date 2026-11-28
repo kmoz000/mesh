@@ -1,0 +1,5 @@
+ok  	wantasticmesh/internal/routefailover	6.366s	coverage: 72.1% of statements
+ok  	wantasticmesh/internal/sim	1.953s	coverage: 78.0% of statements
+ok  	wantasticmesh/internal/uplink	1.040s	coverage: 49.3% of statements
+ok  	wantasticmesh/internal/wmproto	1.045s	coverage: 37.3% of statements
+ok  	wantasticmesh/internal/agent	1.204s	coverage: 74.8% of statements
