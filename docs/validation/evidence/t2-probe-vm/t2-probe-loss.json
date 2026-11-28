@@ -1,0 +1,75 @@
+{
+  "target": "192.0.2.1",
+  "source": "192.168.1.1",
+  "started_at": "2026-11-28T19:37:19.676832294Z",
+  "boot_id": "20573564-decd-45ae-9b94-b123baf09d95",
+  "started_uptime_ms": 7420530,
+  "uptime_anchor_error_ms": 10,
+  "interval_ms": 100,
+  "reply_wait_ms": 300,
+  "sent": 10,
+  "transmitted": 10,
+  "received": 0,
+  "lost": 10,
+  "loss_percent": 100,
+  "longest_no_reply_run": 10,
+  "longest_no_reply_start_seq": 1,
+  "longest_no_reply_end_seq": 10,
+  "longest_no_reply_ms": 1000,
+  "max_send_lateness_ms": 4.086213,
+  "timing_valid": true,
+  "scheduler_misses": 0,
+  "late_replies": 0,
+  "samples": [
+    {
+      "sequence": 1,
+      "sent_at": "2026-11-28T19:37:19.676849919Z",
+      "sent_uptime_ms": 7420530.017625
+    },
+    {
+      "sequence": 2,
+      "sent_at": "2026-11-28T19:37:19.779793963Z",
+      "sent_uptime_ms": 7420632.961711
+    },
+    {
+      "sequence": 3,
+      "sent_at": "2026-11-28T19:37:19.880918506Z",
+      "sent_uptime_ms": 7420734.086213
+    },
+    {
+      "sequence": 4,
+      "sent_at": "2026-11-28T19:37:19.978232589Z",
+      "sent_uptime_ms": 7420831.400296
+    },
+    {
+      "sequence": 5,
+      "sent_at": "2026-11-28T19:37:20.07761759Z",
+      "sent_uptime_ms": 7420930.785297
+    },
+    {
+      "sequence": 6,
+      "sent_at": "2026-11-28T19:37:20.178177133Z",
+      "sent_uptime_ms": 7421031.34484
+    },
+    {
+      "sequence": 7,
+      "sent_at": "2026-11-28T19:37:20.278165426Z",
+      "sent_uptime_ms": 7421131.333133
+    },
+    {
+      "sequence": 8,
+      "sent_at": "2026-11-28T19:37:20.377663677Z",
+      "sent_uptime_ms": 7421230.831384
+    },
+    {
+      "sequence": 9,
+      "sent_at": "2026-11-28T19:37:20.478164804Z",
+      "sent_uptime_ms": 7421331.33251
+    },
+    {
+      "sequence": 10,
+      "sent_at": "2026-11-28T19:37:20.580467681Z",
+      "sent_uptime_ms": 7421433.635387
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "target": "127.0.0.1",
+  "source": "127.0.0.1",
+  "started_at": "2026-11-28T19:37:01.973686074Z",
+  "boot_id": "20573564-decd-45ae-9b94-b123baf09d95",
+  "started_uptime_ms": 7402830,
+  "uptime_anchor_error_ms": 10,
+  "interval_ms": 100,
+  "reply_wait_ms": 500,
+  "sent": 20,
+  "transmitted": 20,
+  "received": 20,
+  "lost": 0,
+  "loss_percent": 0,
+  "longest_no_reply_run": 0,
+  "longest_no_reply_ms": 0,
+  "max_send_lateness_ms": 4.430342,
+  "timing_valid": true,
+  "scheduler_misses": 0,
+  "late_replies": 0,
+  "samples": [
+    {
+      "sequence": 1,
+      "sent_at": "2026-11-28T19:37:01.973703908Z",
+      "sent_uptime_ms": 7402830.017833,
+      "reply_at": "2026-11-28T19:37:01.973758033Z",
+      "reply_uptime_ms": 7402830.071917,
+      "rtt_ms": 0.054084
+    },
+    {
+      "sequence": 2,
+      "sent_at": "2026-11-28T19:37:02.074766034Z",
+      "sent_uptime_ms": 7402931.07996,
+      "reply_at": "2026-11-28T19:37:02.074921992Z",
+      "reply_uptime_ms": 7402931.235918,
+      "rtt_ms": 0.155958
+    },
+    {
+      "sequence": 3,
+      "sent_at": "2026-11-28T19:37:02.177611286Z",
+      "sent_uptime_ms": 7403033.925212,
+      "reply_at": "2026-11-28T19:37:02.177714536Z",
+      "reply_uptime_ms": 7403034.028462,
+      "rtt_ms": 0.10325
+    },
+    {
+      "sequence": 4,
+      "sent_at": "2026-11-28T19:37:02.276818036Z",
+      "sent_uptime_ms": 7403133.132004,
+      "reply_at": "2026-11-28T19:37:02.27693412Z",
+      "reply_uptime_ms": 7403133.248045,
+      "rtt_ms": 0.116041
+    },
+    {
+      "sequence": 5,
+      "sent_at": "2026-11-28T19:37:02.374431828Z",
+      "sent_uptime_ms": 7403230.745795,
+      "reply_at": "2026-11-28T19:37:02.374548786Z",
+      "reply_uptime_ms": 7403230.862712,
+      "rtt_ms": 0.116917
+    },
+    {
+      "sequence": 6,
+      "sent_at": "2026-11-28T19:37:02.47684983Z",
+      "sent_uptime_ms": 7403333.163755,
+      "reply_at": "2026-11-28T19:37:02.47697033Z",
+      "reply_uptime_ms": 7403333.284256,
+      "rtt_ms": 0.120501
+    },
+    {
+      "sequence": 7,
+      "sent_at": "2026-11-28T19:37:02.575903205Z",
+      "sent_uptime_ms": 7403432.217173,
+      "reply_at": "2026-11-28T19:37:02.576094164Z",
+      "reply_uptime_ms": 7403432.408089,
+      "rtt_ms": 0.190916
+    },
+    {
+      "sequence": 8,
+      "sent_at": "2026-11-28T19:37:02.675706206Z",
+      "sent_uptime_ms": 7403532.020132,
+      "reply_at": "2026-11-28T19:37:02.675823998Z",
+      "reply_uptime_ms": 7403532.137923,
+      "rtt_ms": 0.117791
+    },
+    {
+      "sequence": 9,
+      "sent_at": "2026-11-28T19:37:02.778116333Z",
+      "sent_uptime_ms": 7403634.430342,
+      "reply_at": "2026-11-28T19:37:02.778280375Z",
+      "reply_uptime_ms": 7403634.594342,
+      "rtt_ms": 0.164
+    },
+    {
+      "sequence": 10,
+      "sent_at": "2026-11-28T19:37:02.875000124Z",
+      "sent_uptime_ms": 7403731.31405,
+      "reply_at": "2026-11-28T19:37:02.875106916Z",
+      "reply_uptime_ms": 7403731.420841,
+      "rtt_ms": 0.106791
+    },
+    {
+      "sequence": 11,
+      "sent_at": "2026-11-28T19:37:02.975043208Z",
+      "sent_uptime_ms": 7403831.357134,
+      "reply_at": "2026-11-28T19:37:02.975148875Z",
+      "reply_uptime_ms": 7403831.462801,
+      "rtt_ms": 0.105667
+    },
+    {
+      "sequence": 12,
+      "sent_at": "2026-11-28T19:37:03.078068335Z",
+      "sent_uptime_ms": 7403934.382261,
+      "reply_at": "2026-11-28T19:37:03.078165627Z",
+      "reply_uptime_ms": 7403934.479553,
+      "rtt_ms": 0.097292
+    },
+    {
+      "sequence": 13,
+      "sent_at": "2026-11-28T19:37:03.175857919Z",
+      "sent_uptime_ms": 7404032.171844,
+      "reply_at": "2026-11-28T19:37:03.175972002Z",
+      "reply_uptime_ms": 7404032.285928,
+      "rtt_ms": 0.114084
+    },
+    {
+      "sequence": 14,
+      "sent_at": "2026-11-28T19:37:03.275822169Z",
+      "sent_uptime_ms": 7404132.136137,
+      "reply_at": "2026-11-28T19:37:03.275932961Z",
+      "reply_uptime_ms": 7404132.246887,
+      "rtt_ms": 0.11075
+    },
+    {
+      "sequence": 15,
+      "sent_at": "2026-11-28T19:37:03.376344754Z",
+      "sent_uptime_ms": 7404232.658763,
+      "reply_at": "2026-11-28T19:37:03.376495296Z",
+      "reply_uptime_ms": 7404232.809221,
+      "rtt_ms": 0.150458
+    },
+    {
+      "sequence": 16,
+      "sent_at": "2026-11-28T19:37:03.476773547Z",
+      "sent_uptime_ms": 7404333.087514,
+      "reply_at": "2026-11-28T19:37:03.476930505Z",
+      "reply_uptime_ms": 7404333.244431,
+      "rtt_ms": 0.156917
+    },
+    {
+      "sequence": 17,
+      "sent_at": "2026-11-28T19:37:03.574922172Z",
+      "sent_uptime_ms": 7404431.236097,
+      "reply_at": "2026-11-28T19:37:03.57504163Z",
+      "reply_uptime_ms": 7404431.355556,
+      "rtt_ms": 0.119459
+    },
+    {
+      "sequence": 18,
+      "sent_at": "2026-11-28T19:37:03.677311299Z",
+      "sent_uptime_ms": 7404533.625266,
+      "reply_at": "2026-11-28T19:37:03.677516215Z",
+      "reply_uptime_ms": 7404533.830183,
+      "rtt_ms": 0.204917
+    },
+    {
+      "sequence": 19,
+      "sent_at": "2026-11-28T19:37:03.777608633Z",
+      "sent_uptime_ms": 7404633.922559,
+      "reply_at": "2026-11-28T19:37:03.777718175Z",
+      "reply_uptime_ms": 7404634.0321,
+      "rtt_ms": 0.109541
+    },
+    {
+      "sequence": 20,
+      "sent_at": "2026-11-28T19:37:03.874700091Z",
+      "sent_uptime_ms": 7404731.014016,
+      "reply_at": "2026-11-28T19:37:03.874806008Z",
+      "reply_uptime_ms": 7404731.119933,
+      "rtt_ms": 0.105917
+    }
+  ]
+}
