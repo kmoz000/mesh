@@ -1,0 +1,1659 @@
+{
+  "synthetic": true,
+  "model": "virtual-time client FIFO, finite hop queues, seeded propagation jitter and buffered roaming pause; not measured T2 performance",
+  "config": {
+    "seed": 20261128,
+    "traffic_duration_us": 2000000,
+    "packet_interval_us": 10000,
+    "handoff_at_us": 1000000,
+    "roam_pause_us": 80000,
+    "per_hop_delay_us": 1000,
+    "jitter_us": 100,
+    "packet_bytes": 1500,
+    "capacity_mbps": 1000,
+    "queue_packets": 64,
+    "roam_buffer_packets": 64
+  },
+  "one_hop": {
+    "generated": 100,
+    "delivered": 100,
+    "dropped": 0,
+    "min_us": 913,
+    "p50_us": 1014,
+    "p95_us": 1101,
+    "p99_us": 1111,
+    "max_us": 1111
+  },
+  "handoff": {
+    "generated": 8,
+    "delivered": 8,
+    "dropped": 0,
+    "min_us": 12097,
+    "p50_us": 42241,
+    "p95_us": 82035,
+    "p99_us": 82035,
+    "max_us": 82035
+  },
+  "two_hop": {
+    "generated": 92,
+    "delivered": 92,
+    "dropped": 0,
+    "min_us": 1864,
+    "p50_us": 2032,
+    "p95_us": 2144,
+    "p99_us": 2195,
+    "max_us": 2195
+  },
+  "total": {
+    "generated": 200,
+    "delivered": 200,
+    "dropped": 0,
+    "min_us": 913,
+    "p50_us": 1111,
+    "p95_us": 2149,
+    "p99_us": 62012,
+    "max_us": 82035
+  },
+  "packets": [
+    {
+      "sequence": 1,
+      "emitted_us": 0,
+      "arrival_us": 964,
+      "latency_us": 964,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 2,
+      "emitted_us": 10000,
+      "arrival_us": 11095,
+      "latency_us": 1095,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 3,
+      "emitted_us": 20000,
+      "arrival_us": 21014,
+      "latency_us": 1014,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 4,
+      "emitted_us": 30000,
+      "arrival_us": 31078,
+      "latency_us": 1078,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 5,
+      "emitted_us": 40000,
+      "arrival_us": 40995,
+      "latency_us": 995,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 6,
+      "emitted_us": 50000,
+      "arrival_us": 50924,
+      "latency_us": 924,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 7,
+      "emitted_us": 60000,
+      "arrival_us": 61034,
+      "latency_us": 1034,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 8,
+      "emitted_us": 70000,
+      "arrival_us": 70973,
+      "latency_us": 973,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 9,
+      "emitted_us": 80000,
+      "arrival_us": 81027,
+      "latency_us": 1027,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 10,
+      "emitted_us": 90000,
+      "arrival_us": 91102,
+      "latency_us": 1102,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 11,
+      "emitted_us": 100000,
+      "arrival_us": 101042,
+      "latency_us": 1042,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 12,
+      "emitted_us": 110000,
+      "arrival_us": 111069,
+      "latency_us": 1069,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 13,
+      "emitted_us": 120000,
+      "arrival_us": 120991,
+      "latency_us": 991,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 14,
+      "emitted_us": 130000,
+      "arrival_us": 131111,
+      "latency_us": 1111,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 15,
+      "emitted_us": 140000,
+      "arrival_us": 140941,
+      "latency_us": 941,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 16,
+      "emitted_us": 150000,
+      "arrival_us": 151017,
+      "latency_us": 1017,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 17,
+      "emitted_us": 160000,
+      "arrival_us": 161081,
+      "latency_us": 1081,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 18,
+      "emitted_us": 170000,
+      "arrival_us": 171010,
+      "latency_us": 1010,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 19,
+      "emitted_us": 180000,
+      "arrival_us": 181084,
+      "latency_us": 1084,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 20,
+      "emitted_us": 190000,
+      "arrival_us": 190940,
+      "latency_us": 940,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 21,
+      "emitted_us": 200000,
+      "arrival_us": 200944,
+      "latency_us": 944,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 22,
+      "emitted_us": 210000,
+      "arrival_us": 211010,
+      "latency_us": 1010,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 23,
+      "emitted_us": 220000,
+      "arrival_us": 221010,
+      "latency_us": 1010,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 24,
+      "emitted_us": 230000,
+      "arrival_us": 231089,
+      "latency_us": 1089,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 25,
+      "emitted_us": 240000,
+      "arrival_us": 241034,
+      "latency_us": 1034,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 26,
+      "emitted_us": 250000,
+      "arrival_us": 251057,
+      "latency_us": 1057,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 27,
+      "emitted_us": 260000,
+      "arrival_us": 260987,
+      "latency_us": 987,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 28,
+      "emitted_us": 270000,
+      "arrival_us": 270958,
+      "latency_us": 958,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 29,
+      "emitted_us": 280000,
+      "arrival_us": 281045,
+      "latency_us": 1045,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 30,
+      "emitted_us": 290000,
+      "arrival_us": 291044,
+      "latency_us": 1044,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 31,
+      "emitted_us": 300000,
+      "arrival_us": 301101,
+      "latency_us": 1101,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 32,
+      "emitted_us": 310000,
+      "arrival_us": 310975,
+      "latency_us": 975,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 33,
+      "emitted_us": 320000,
+      "arrival_us": 320932,
+      "latency_us": 932,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 34,
+      "emitted_us": 330000,
+      "arrival_us": 331012,
+      "latency_us": 1012,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 35,
+      "emitted_us": 340000,
+      "arrival_us": 341043,
+      "latency_us": 1043,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 36,
+      "emitted_us": 350000,
+      "arrival_us": 350958,
+      "latency_us": 958,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 37,
+      "emitted_us": 360000,
+      "arrival_us": 360946,
+      "latency_us": 946,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 38,
+      "emitted_us": 370000,
+      "arrival_us": 370935,
+      "latency_us": 935,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 39,
+      "emitted_us": 380000,
+      "arrival_us": 381008,
+      "latency_us": 1008,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 40,
+      "emitted_us": 390000,
+      "arrival_us": 391035,
+      "latency_us": 1035,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 41,
+      "emitted_us": 400000,
+      "arrival_us": 400941,
+      "latency_us": 941,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 42,
+      "emitted_us": 410000,
+      "arrival_us": 411074,
+      "latency_us": 1074,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 43,
+      "emitted_us": 420000,
+      "arrival_us": 420981,
+      "latency_us": 981,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 44,
+      "emitted_us": 430000,
+      "arrival_us": 430936,
+      "latency_us": 936,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 45,
+      "emitted_us": 440000,
+      "arrival_us": 440951,
+      "latency_us": 951,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 46,
+      "emitted_us": 450000,
+      "arrival_us": 451030,
+      "latency_us": 1030,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 47,
+      "emitted_us": 460000,
+      "arrival_us": 460948,
+      "latency_us": 948,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 48,
+      "emitted_us": 470000,
+      "arrival_us": 470998,
+      "latency_us": 998,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 49,
+      "emitted_us": 480000,
+      "arrival_us": 481074,
+      "latency_us": 1074,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 50,
+      "emitted_us": 490000,
+      "arrival_us": 490971,
+      "latency_us": 971,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 51,
+      "emitted_us": 500000,
+      "arrival_us": 501105,
+      "latency_us": 1105,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 52,
+      "emitted_us": 510000,
+      "arrival_us": 511051,
+      "latency_us": 1051,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 53,
+      "emitted_us": 520000,
+      "arrival_us": 520966,
+      "latency_us": 966,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 54,
+      "emitted_us": 530000,
+      "arrival_us": 531054,
+      "latency_us": 1054,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 55,
+      "emitted_us": 540000,
+      "arrival_us": 541023,
+      "latency_us": 1023,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 56,
+      "emitted_us": 550000,
+      "arrival_us": 550913,
+      "latency_us": 913,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 57,
+      "emitted_us": 560000,
+      "arrival_us": 560997,
+      "latency_us": 997,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 58,
+      "emitted_us": 570000,
+      "arrival_us": 570965,
+      "latency_us": 965,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 59,
+      "emitted_us": 580000,
+      "arrival_us": 580942,
+      "latency_us": 942,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 60,
+      "emitted_us": 590000,
+      "arrival_us": 591024,
+      "latency_us": 1024,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 61,
+      "emitted_us": 600000,
+      "arrival_us": 601074,
+      "latency_us": 1074,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 62,
+      "emitted_us": 610000,
+      "arrival_us": 611073,
+      "latency_us": 1073,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 63,
+      "emitted_us": 620000,
+      "arrival_us": 620916,
+      "latency_us": 916,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 64,
+      "emitted_us": 630000,
+      "arrival_us": 631102,
+      "latency_us": 1102,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 65,
+      "emitted_us": 640000,
+      "arrival_us": 641060,
+      "latency_us": 1060,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 66,
+      "emitted_us": 650000,
+      "arrival_us": 650952,
+      "latency_us": 952,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 67,
+      "emitted_us": 660000,
+      "arrival_us": 661084,
+      "latency_us": 1084,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 68,
+      "emitted_us": 670000,
+      "arrival_us": 670973,
+      "latency_us": 973,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 69,
+      "emitted_us": 680000,
+      "arrival_us": 681058,
+      "latency_us": 1058,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 70,
+      "emitted_us": 690000,
+      "arrival_us": 690930,
+      "latency_us": 930,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 71,
+      "emitted_us": 700000,
+      "arrival_us": 701060,
+      "latency_us": 1060,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 72,
+      "emitted_us": 710000,
+      "arrival_us": 711009,
+      "latency_us": 1009,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 73,
+      "emitted_us": 720000,
+      "arrival_us": 721064,
+      "latency_us": 1064,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 74,
+      "emitted_us": 730000,
+      "arrival_us": 731054,
+      "latency_us": 1054,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 75,
+      "emitted_us": 740000,
+      "arrival_us": 741111,
+      "latency_us": 1111,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 76,
+      "emitted_us": 750000,
+      "arrival_us": 751097,
+      "latency_us": 1097,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 77,
+      "emitted_us": 760000,
+      "arrival_us": 760956,
+      "latency_us": 956,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 78,
+      "emitted_us": 770000,
+      "arrival_us": 770934,
+      "latency_us": 934,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 79,
+      "emitted_us": 780000,
+      "arrival_us": 780974,
+      "latency_us": 974,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 80,
+      "emitted_us": 790000,
+      "arrival_us": 791056,
+      "latency_us": 1056,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 81,
+      "emitted_us": 800000,
+      "arrival_us": 800978,
+      "latency_us": 978,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 82,
+      "emitted_us": 810000,
+      "arrival_us": 811093,
+      "latency_us": 1093,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 83,
+      "emitted_us": 820000,
+      "arrival_us": 821030,
+      "latency_us": 1030,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 84,
+      "emitted_us": 830000,
+      "arrival_us": 831011,
+      "latency_us": 1011,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 85,
+      "emitted_us": 840000,
+      "arrival_us": 840958,
+      "latency_us": 958,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 86,
+      "emitted_us": 850000,
+      "arrival_us": 850972,
+      "latency_us": 972,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 87,
+      "emitted_us": 860000,
+      "arrival_us": 861096,
+      "latency_us": 1096,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 88,
+      "emitted_us": 870000,
+      "arrival_us": 870994,
+      "latency_us": 994,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 89,
+      "emitted_us": 880000,
+      "arrival_us": 880939,
+      "latency_us": 939,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 90,
+      "emitted_us": 890000,
+      "arrival_us": 891023,
+      "latency_us": 1023,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 91,
+      "emitted_us": 900000,
+      "arrival_us": 900991,
+      "latency_us": 991,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 92,
+      "emitted_us": 910000,
+      "arrival_us": 911019,
+      "latency_us": 1019,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 93,
+      "emitted_us": 920000,
+      "arrival_us": 921018,
+      "latency_us": 1018,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 94,
+      "emitted_us": 930000,
+      "arrival_us": 931084,
+      "latency_us": 1084,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 95,
+      "emitted_us": 940000,
+      "arrival_us": 940927,
+      "latency_us": 927,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 96,
+      "emitted_us": 950000,
+      "arrival_us": 951087,
+      "latency_us": 1087,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 97,
+      "emitted_us": 960000,
+      "arrival_us": 961016,
+      "latency_us": 1016,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 98,
+      "emitted_us": 970000,
+      "arrival_us": 970925,
+      "latency_us": 925,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 99,
+      "emitted_us": 980000,
+      "arrival_us": 981045,
+      "latency_us": 1045,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 100,
+      "emitted_us": 990000,
+      "arrival_us": 991017,
+      "latency_us": 1017,
+      "hops": 1,
+      "phase": "one_hop"
+    },
+    {
+      "sequence": 101,
+      "emitted_us": 1000000,
+      "arrival_us": 1082035,
+      "latency_us": 82035,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 102,
+      "emitted_us": 1010000,
+      "arrival_us": 1081937,
+      "latency_us": 71937,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 103,
+      "emitted_us": 1020000,
+      "arrival_us": 1082012,
+      "latency_us": 62012,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 104,
+      "emitted_us": 1030000,
+      "arrival_us": 1082085,
+      "latency_us": 52085,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 105,
+      "emitted_us": 1040000,
+      "arrival_us": 1082241,
+      "latency_us": 42241,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 106,
+      "emitted_us": 1050000,
+      "arrival_us": 1082077,
+      "latency_us": 32077,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 107,
+      "emitted_us": 1060000,
+      "arrival_us": 1082033,
+      "latency_us": 22033,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 108,
+      "emitted_us": 1070000,
+      "arrival_us": 1082097,
+      "latency_us": 12097,
+      "hops": 2,
+      "phase": "handoff"
+    },
+    {
+      "sequence": 109,
+      "emitted_us": 1080000,
+      "arrival_us": 1082144,
+      "latency_us": 2144,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 110,
+      "emitted_us": 1090000,
+      "arrival_us": 1091961,
+      "latency_us": 1961,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 111,
+      "emitted_us": 1100000,
+      "arrival_us": 1102042,
+      "latency_us": 2042,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 112,
+      "emitted_us": 1110000,
+      "arrival_us": 1112069,
+      "latency_us": 2069,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 113,
+      "emitted_us": 1120000,
+      "arrival_us": 1121999,
+      "latency_us": 1999,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 114,
+      "emitted_us": 1130000,
+      "arrival_us": 1132074,
+      "latency_us": 2074,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 115,
+      "emitted_us": 1140000,
+      "arrival_us": 1142059,
+      "latency_us": 2059,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 116,
+      "emitted_us": 1150000,
+      "arrival_us": 1152052,
+      "latency_us": 2052,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 117,
+      "emitted_us": 1160000,
+      "arrival_us": 1162038,
+      "latency_us": 2038,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 118,
+      "emitted_us": 1170000,
+      "arrival_us": 1172050,
+      "latency_us": 2050,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 119,
+      "emitted_us": 1180000,
+      "arrival_us": 1182027,
+      "latency_us": 2027,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 120,
+      "emitted_us": 1190000,
+      "arrival_us": 1192034,
+      "latency_us": 2034,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 121,
+      "emitted_us": 1200000,
+      "arrival_us": 1201962,
+      "latency_us": 1962,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 122,
+      "emitted_us": 1210000,
+      "arrival_us": 1212116,
+      "latency_us": 2116,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 123,
+      "emitted_us": 1220000,
+      "arrival_us": 1222148,
+      "latency_us": 2148,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 124,
+      "emitted_us": 1230000,
+      "arrival_us": 1232142,
+      "latency_us": 2142,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 125,
+      "emitted_us": 1240000,
+      "arrival_us": 1242035,
+      "latency_us": 2035,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 126,
+      "emitted_us": 1250000,
+      "arrival_us": 1251943,
+      "latency_us": 1943,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 127,
+      "emitted_us": 1260000,
+      "arrival_us": 1261971,
+      "latency_us": 1971,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 128,
+      "emitted_us": 1270000,
+      "arrival_us": 1272090,
+      "latency_us": 2090,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 129,
+      "emitted_us": 1280000,
+      "arrival_us": 1282109,
+      "latency_us": 2109,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 130,
+      "emitted_us": 1290000,
+      "arrival_us": 1292009,
+      "latency_us": 2009,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 131,
+      "emitted_us": 1300000,
+      "arrival_us": 1302006,
+      "latency_us": 2006,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 132,
+      "emitted_us": 1310000,
+      "arrival_us": 1311985,
+      "latency_us": 1985,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 133,
+      "emitted_us": 1320000,
+      "arrival_us": 1322128,
+      "latency_us": 2128,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 134,
+      "emitted_us": 1330000,
+      "arrival_us": 1331894,
+      "latency_us": 1894,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 135,
+      "emitted_us": 1340000,
+      "arrival_us": 1342007,
+      "latency_us": 2007,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 136,
+      "emitted_us": 1350000,
+      "arrival_us": 1351886,
+      "latency_us": 1886,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 137,
+      "emitted_us": 1360000,
+      "arrival_us": 1361882,
+      "latency_us": 1882,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 138,
+      "emitted_us": 1370000,
+      "arrival_us": 1371908,
+      "latency_us": 1908,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 139,
+      "emitted_us": 1380000,
+      "arrival_us": 1382072,
+      "latency_us": 2072,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 140,
+      "emitted_us": 1390000,
+      "arrival_us": 1392080,
+      "latency_us": 2080,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 141,
+      "emitted_us": 1400000,
+      "arrival_us": 1401920,
+      "latency_us": 1920,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 142,
+      "emitted_us": 1410000,
+      "arrival_us": 1412081,
+      "latency_us": 2081,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 143,
+      "emitted_us": 1420000,
+      "arrival_us": 1422032,
+      "latency_us": 2032,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 144,
+      "emitted_us": 1430000,
+      "arrival_us": 1432112,
+      "latency_us": 2112,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 145,
+      "emitted_us": 1440000,
+      "arrival_us": 1442160,
+      "latency_us": 2160,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 146,
+      "emitted_us": 1450000,
+      "arrival_us": 1451921,
+      "latency_us": 1921,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 147,
+      "emitted_us": 1460000,
+      "arrival_us": 1462053,
+      "latency_us": 2053,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 148,
+      "emitted_us": 1470000,
+      "arrival_us": 1472083,
+      "latency_us": 2083,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 149,
+      "emitted_us": 1480000,
+      "arrival_us": 1481979,
+      "latency_us": 1979,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 150,
+      "emitted_us": 1490000,
+      "arrival_us": 1492015,
+      "latency_us": 2015,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 151,
+      "emitted_us": 1500000,
+      "arrival_us": 1501979,
+      "latency_us": 1979,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 152,
+      "emitted_us": 1510000,
+      "arrival_us": 1511968,
+      "latency_us": 1968,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 153,
+      "emitted_us": 1520000,
+      "arrival_us": 1522092,
+      "latency_us": 2092,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 154,
+      "emitted_us": 1530000,
+      "arrival_us": 1531879,
+      "latency_us": 1879,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 155,
+      "emitted_us": 1540000,
+      "arrival_us": 1542022,
+      "latency_us": 2022,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 156,
+      "emitted_us": 1550000,
+      "arrival_us": 1551888,
+      "latency_us": 1888,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 157,
+      "emitted_us": 1560000,
+      "arrival_us": 1561904,
+      "latency_us": 1904,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 158,
+      "emitted_us": 1570000,
+      "arrival_us": 1571920,
+      "latency_us": 1920,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 159,
+      "emitted_us": 1580000,
+      "arrival_us": 1581974,
+      "latency_us": 1974,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 160,
+      "emitted_us": 1590000,
+      "arrival_us": 1592124,
+      "latency_us": 2124,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 161,
+      "emitted_us": 1600000,
+      "arrival_us": 1602013,
+      "latency_us": 2013,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 162,
+      "emitted_us": 1610000,
+      "arrival_us": 1611910,
+      "latency_us": 1910,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 163,
+      "emitted_us": 1620000,
+      "arrival_us": 1622056,
+      "latency_us": 2056,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 164,
+      "emitted_us": 1630000,
+      "arrival_us": 1632043,
+      "latency_us": 2043,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 165,
+      "emitted_us": 1640000,
+      "arrival_us": 1642195,
+      "latency_us": 2195,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 166,
+      "emitted_us": 1650000,
+      "arrival_us": 1651918,
+      "latency_us": 1918,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 167,
+      "emitted_us": 1660000,
+      "arrival_us": 1662135,
+      "latency_us": 2135,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 168,
+      "emitted_us": 1670000,
+      "arrival_us": 1671956,
+      "latency_us": 1956,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 169,
+      "emitted_us": 1680000,
+      "arrival_us": 1682014,
+      "latency_us": 2014,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 170,
+      "emitted_us": 1690000,
+      "arrival_us": 1691915,
+      "latency_us": 1915,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 171,
+      "emitted_us": 1700000,
+      "arrival_us": 1702048,
+      "latency_us": 2048,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 172,
+      "emitted_us": 1710000,
+      "arrival_us": 1712084,
+      "latency_us": 2084,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 173,
+      "emitted_us": 1720000,
+      "arrival_us": 1722071,
+      "latency_us": 2071,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 174,
+      "emitted_us": 1730000,
+      "arrival_us": 1732149,
+      "latency_us": 2149,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 175,
+      "emitted_us": 1740000,
+      "arrival_us": 1741871,
+      "latency_us": 1871,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 176,
+      "emitted_us": 1750000,
+      "arrival_us": 1751864,
+      "latency_us": 1864,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 177,
+      "emitted_us": 1760000,
+      "arrival_us": 1762108,
+      "latency_us": 2108,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 178,
+      "emitted_us": 1770000,
+      "arrival_us": 1772030,
+      "latency_us": 2030,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 179,
+      "emitted_us": 1780000,
+      "arrival_us": 1782058,
+      "latency_us": 2058,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 180,
+      "emitted_us": 1790000,
+      "arrival_us": 1792044,
+      "latency_us": 2044,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 181,
+      "emitted_us": 1800000,
+      "arrival_us": 1802068,
+      "latency_us": 2068,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 182,
+      "emitted_us": 1810000,
+      "arrival_us": 1812111,
+      "latency_us": 2111,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 183,
+      "emitted_us": 1820000,
+      "arrival_us": 1822144,
+      "latency_us": 2144,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 184,
+      "emitted_us": 1830000,
+      "arrival_us": 1831943,
+      "latency_us": 1943,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 185,
+      "emitted_us": 1840000,
+      "arrival_us": 1842012,
+      "latency_us": 2012,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 186,
+      "emitted_us": 1850000,
+      "arrival_us": 1852012,
+      "latency_us": 2012,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 187,
+      "emitted_us": 1860000,
+      "arrival_us": 1862100,
+      "latency_us": 2100,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 188,
+      "emitted_us": 1870000,
+      "arrival_us": 1872006,
+      "latency_us": 2006,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 189,
+      "emitted_us": 1880000,
+      "arrival_us": 1881872,
+      "latency_us": 1872,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 190,
+      "emitted_us": 1890000,
+      "arrival_us": 1891993,
+      "latency_us": 1993,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 191,
+      "emitted_us": 1900000,
+      "arrival_us": 1901985,
+      "latency_us": 1985,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 192,
+      "emitted_us": 1910000,
+      "arrival_us": 1912032,
+      "latency_us": 2032,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 193,
+      "emitted_us": 1920000,
+      "arrival_us": 1921945,
+      "latency_us": 1945,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 194,
+      "emitted_us": 1930000,
+      "arrival_us": 1932114,
+      "latency_us": 2114,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 195,
+      "emitted_us": 1940000,
+      "arrival_us": 1942144,
+      "latency_us": 2144,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 196,
+      "emitted_us": 1950000,
+      "arrival_us": 1951927,
+      "latency_us": 1927,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 197,
+      "emitted_us": 1960000,
+      "arrival_us": 1962040,
+      "latency_us": 2040,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 198,
+      "emitted_us": 1970000,
+      "arrival_us": 1972077,
+      "latency_us": 2077,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 199,
+      "emitted_us": 1980000,
+      "arrival_us": 1981963,
+      "latency_us": 1963,
+      "hops": 2,
+      "phase": "two_hop"
+    },
+    {
+      "sequence": 200,
+      "emitted_us": 1990000,
+      "arrival_us": 1992073,
+      "latency_us": 2073,
+      "hops": 2,
+      "phase": "two_hop"
+    }
+  ]
+}
