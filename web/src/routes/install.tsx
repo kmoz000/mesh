@@ -5,12 +5,13 @@ export default function InstallPage() {
   return (
     <div class="install-page">
       <Title>Install — WantasticMesh</Title>
-      <Meta name="description" content="Install wmeshd on Qualcomm IPQ routers running QSDK 12+ or OpenWrt. Single static binary, AArch64." />
+      <Meta name="description" content="Install the open-source WantasticMesh Wi-Fi mesh control plane on tested Qualcomm QSDK T2 routers. Verify the ARM64 release checksum and review the single-link support scope." />
 
       <h1>Install</h1>
       <p>
-        <code>wmeshd</code> is a single static binary for AArch64 Qualcomm IPQ
-        routers. Supported platforms: QSDK 12+ and OpenWrt.
+        <code>wmeshd</code> is a static ARM64 binary. The measured release profile
+        is a single 6 GHz backhaul on the Qualcomm QSDK T2 pair. Review the
+        hardware and firmware requirements before installing on another router.
       </p>
 
       <section class="install-section">
@@ -32,7 +33,7 @@ export default function InstallPage() {
           <li>
             <strong>Download</strong>
             <CodeBlock
-              code="wget https://wmesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz"
+              code="wget https://github.com/kmoz000/mesh/releases/latest/download/wmeshd-linux-arm64.tar.gz"
               language="bash"
             />
           </li>
@@ -40,26 +41,11 @@ export default function InstallPage() {
             <strong>Extract and place the binary</strong>
             <CodeBlock
               code={`tar xzf wmeshd-linux-arm64.tar.gz
-cp wmeshd /usr/bin/wmeshd
-chmod +x /usr/bin/wmeshd`}
+install -m 0755 bin/wmeshd /usr/sbin/wmeshd`}
               language="bash"
             />
           </li>
-          <li>
-            <strong>Generate a node key</strong>
-            <CodeBlock code="wmeshd keygen > /etc/wmesh/node.key" language="bash" />
-          </li>
-          <li>
-            <strong>Start the daemon</strong>
-            <CodeBlock
-              code={`# Controller node
-wmeshd -role controller -listen :9735
-
-# Agent node
-wmeshd -role agent -controller 10.0.0.1:9735`}
-              language="bash"
-            />
-          </li>
+          <li><strong>Configure and start</strong><p>Follow the <a href="/docs/documentation">QSDK deployment guide</a> for role, keys, AP, and service setup. Keep MLO and AI prediction disabled on the measured T2 profile.</p></li>
         </ol>
       </section>
 

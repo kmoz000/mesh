@@ -7,6 +7,17 @@ and the hostapd and wpa_supplicant control sockets. Linux, hostapd,
 wpa_supplicant, the Wi-Fi driver and firmware, and any forwarding fast path
 remain external components under their own licenses.
 
+## Current T2 release profile
+
+The measured reference profile uses one 6 GHz WPA3-SAE backhaul link on two
+QSDK T2 routers. Guarded candidate22 binary upgrades preserved traffic in
+900/900 source-bound 100 ms probes per device. Multi-link one-survivor
+forwarding, wired client failover, alternate-parent recovery, and loaded fault
+performance remain experimental. The optional neural predictor is disabled on
+the T2 profile because the driver does not supply the duration counters it
+requires. The matrices below describe implemented capabilities; they are not
+all production qualifications. See the [release critical path](validation/t2-release-critical-path-2026-11-28.md).
+
 ## Control plane
 
 | Capability | Implementation |
@@ -66,7 +77,7 @@ remain external components under their own licenses.
 | `go test ./...` | 360 tests and 22 benchmarks across 22 packages: protocol codec and fuzzing, controller/agent exchange, coordination, GPS, backhaul command building, nl80211 and hostapd parsing, steering frames, kernel-module clients |
 | `tools/mesh3-validate.py` | 24 cases against real daemons on a three-node container mesh: formation, failure, restart, partition, loss, delay, impostors, replay, two-hop relay |
 | `tools/vlab/vlab.py` | 13 cases on simulated 6 GHz radios (`mac80211_hwsim`) with stock hostapd under WPA3-SAE: link formation, deauthentication, interface destruction, supplicant restart, AP restart, relay restart |
-| T2 hardware | Two IPQ9574 routers over a real 6 GHz Wi-Fi 7 link: formation, repair, daemon restart, latency, throughput, multi-link association |
+| T2 hardware | Two IPQ9574 routers over a real 6 GHz Wi-Fi 7 single-link backhaul: guarded candidate22 upgrade and healthy-link traffic continuity; earlier isolated radio pilots do not qualify MLO fault survival or wired client failover |
 
 Measured results are in [DOCUMENTATION.md](DOCUMENTATION.md#test-results)
 and [`validation/`](validation/).
@@ -77,5 +88,5 @@ WantasticMesh forms and supervises the station side of the backhaul; the
 backhaul access point is configured in hostapd on the root or relay. The
 802.11s/HWMP path is implemented against standard Linux interfaces and runs
 on drivers that advertise `mesh point` mode. Simulation establishes
-control-plane behaviour; hardware runs establish radio behaviour, and every
-capability in this matrix is marked by the evidence that supports it.
+control-plane behaviour; hardware runs establish radio behaviour. Hardware
+qualifications and remaining tests are listed in the release critical path.
