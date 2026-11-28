@@ -412,6 +412,9 @@ func TestNormalizeMAC(t *testing.T) {
 func TestKernelStackSummaryKeys(t *testing.T) {
 	m := &kstackMetrics{}
 	m.SteeringSent.Store(3)
+	m.BTMResponses.Store(4)
+	m.BTMAccepts.Store(2)
+	m.BTMRejects.Store(2)
 	m.VendorIEInjected.Store(2)
 	for _, enabled := range []bool{true, false} {
 		hub := &eventHubState{HostapdInterfaces: []string{"ath0"}, SteeringEnabled: enabled, VendorIECount: 2}
@@ -423,6 +426,9 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 					Available *bool   `json:"available"`
 					Enabled   *bool   `json:"enabled"`
 					Sent      *uint64 `json:"sent"`
+					Responses *uint64 `json:"responses_observed"`
+					Accepted  *uint64 `json:"accepted_observed"`
+					Rejected  *uint64 `json:"rejected_observed"`
 				} `json:"steering"`
 				VendorIE *struct {
 					Injected *uint64 `json:"injected"`
@@ -441,6 +447,9 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 		s := ks.Steering
 		if s.Available == nil || !*s.Available || s.Enabled == nil || *s.Enabled != enabled || s.Sent == nil || *s.Sent != 3 {
 			t.Fatalf("kernel_stack.steering: %s", raw)
+		}
+		if s.Responses == nil || *s.Responses != 4 || s.Accepted == nil || *s.Accepted != 2 || s.Rejected == nil || *s.Rejected != 2 {
+			t.Fatalf("kernel_stack.steering observed responses: %s", raw)
 		}
 		if ks.VendorIE.Injected == nil || *ks.VendorIE.Injected != 2 {
 			t.Fatalf("kernel_stack.vendor_ie: %s", raw)

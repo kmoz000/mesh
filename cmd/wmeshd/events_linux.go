@@ -35,6 +35,7 @@ type eventHub struct {
 	// Callbacks set by the daemon after construction.
 	onStaConnect    func(hostapd.StaEvent)
 	onStaDisconnect func(hostapd.StaEvent)
+	onBTMResponse   func(hostapd.BTMResponseEvent)
 	onCSAFinished   func(hostapd.CSAEvent)
 	onDFS           func(hostapd.DFSEvent)
 	onNL80211Event  func(nl80211.Event)
@@ -62,6 +63,12 @@ func (h *eventHub) OnStaConnect(ev hostapd.StaEvent) {
 func (h *eventHub) OnStaDisconnect(ev hostapd.StaEvent) {
 	if h.onStaDisconnect != nil {
 		h.onStaDisconnect(ev)
+	}
+}
+
+func (h *eventHub) OnBTMResponse(ev hostapd.BTMResponseEvent) {
+	if h.onBTMResponse != nil {
+		h.onBTMResponse(ev)
 	}
 }
 

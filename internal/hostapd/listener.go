@@ -92,6 +92,13 @@ func (l *Listener) dispatch(line string) {
 			ev.Iface = l.iface
 			l.handler.OnStaDisconnect(ev)
 		}
+	case strings.HasPrefix(body, EventBTMResponse+" "):
+		if ev, ok := ParseBTMResponse(line); ok {
+			ev.Iface = l.iface
+			if handler, ok := l.handler.(interface{ OnBTMResponse(BTMResponseEvent) }); ok {
+				handler.OnBTMResponse(ev)
+			}
+		}
 	case strings.HasPrefix(body, EventCSAFinished):
 		if ev, ok := ParseCSAEvent(line); ok {
 			ev.Iface = l.iface

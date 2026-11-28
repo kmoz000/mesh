@@ -17,6 +17,9 @@ type kstackMetrics struct {
 	DFSEvents        atomic.Int64
 	VendorIEInjected atomic.Int64
 	SteeringSent     atomic.Int64
+	BTMResponses     atomic.Int64
+	BTMAccepts       atomic.Int64
+	BTMRejects       atomic.Int64
 	CmdFramesSent    atomic.Int64
 	VendorCmdsSent   atomic.Int64
 }

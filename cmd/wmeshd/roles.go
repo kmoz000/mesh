@@ -1489,6 +1489,15 @@ func runController(args []string) error {
 			delete(staSocket, ev.MAC)
 			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
+		hub.onBTMResponse = func(ev hostapd.BTMResponseEvent) {
+			kmet.BTMResponses.Add(1)
+			if ev.StatusCode == 0 {
+				kmet.BTMAccepts.Add(1)
+			} else {
+				kmet.BTMRejects.Add(1)
+			}
+			fmt.Fprintf(os.Stderr, "steering: observed BTM response sta=%x status=%d iface=%s (association outcome unverified)\n", ev.MAC, ev.StatusCode, ev.Iface)
+		}
 		hub.onCSAFinished = func(ev hostapd.CSAEvent) {
 			kmet.CSAEvents.Add(1)
 			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)
