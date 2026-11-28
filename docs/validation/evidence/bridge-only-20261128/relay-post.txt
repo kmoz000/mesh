@@ -1,0 +1,15 @@
+Sat Nov 28 20:03:32 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+699a033b2d48ae82d8534aa7fa271318a1b410e9e7643211c624935eaa86c73c  /usr/sbin/wmeshd
+freq=6595
+wpa_state=COMPLETED
+111: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\       valid_lft forever preferred_lft forever
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.252 
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=2.884 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=1.887 ms
+64 bytes from 10.98.98.1: seq=2 ttl=64 time=1.973 ms
+
+--- 10.98.98.1 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.887/2.248/2.884 ms

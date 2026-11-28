@@ -1,0 +1,7 @@
+Sat Nov 28 20:02:02 UTC 2026
+209708.14 824813.21
+bridge_only_stop=restored
+active=
+parent_master=
+stopped=yes
+209708.35 824813.80
