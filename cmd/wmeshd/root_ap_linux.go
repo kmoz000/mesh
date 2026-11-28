@@ -18,7 +18,7 @@ var rootAPToken = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,32}$`)
 
 type rootAPConfig struct {
 	Interface, Bridge, SSID, Radio, Band string
-	Channel, Center                      int
+	Channel, Center, WidthMHz            int
 	WDS, MultiAPBackhaul                 bool
 }
 
@@ -34,6 +34,17 @@ func validRootAP5GHzChannel(control, center int) bool {
 	return center == 155 && (control == 149 || control == 153 || control == 157 || control == 161)
 }
 
+func validRootAP320Channel(control, center int) bool {
+	if control < 1 || control > 233 || control%4 != 1 || center < 31 || center > 191 || (center-31)%32 != 0 {
+		return false
+	}
+	d := control - center
+	if d < 0 {
+		d = -d
+	}
+	return d >= 2 && d <= 30 && d%4 == 2
+}
+
 // renderRootAPConfig keeps the derived SAE password out of process arguments
 // and logs. The caller writes this to a root-only file in volatile storage.
 func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
@@ -46,11 +57,30 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 	var radioProfile string
 	switch c.Band {
 	case "6g":
-		if !validRootAPChannel(c.Channel, c.Center) {
-			return "", errors.New("invalid 6 GHz root AP channel or center")
+		width := c.WidthMHz
+		if width == 0 {
+			width = 160 // Preserve the measured T2 default.
 		}
-		radioProfile = fmt.Sprintf("op_class=134\nieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\neht_oper_chwidth=2\neht_oper_centr_freq_seg0_idx=%d\n", c.Center)
+		switch width {
+		case 160:
+			if !validRootAPChannel(c.Channel, c.Center) {
+				return "", errors.New("invalid 160 MHz 6 GHz root AP channel or center")
+			}
+			radioProfile = fmt.Sprintf("op_class=134\nieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\neht_oper_chwidth=2\neht_oper_centr_freq_seg0_idx=%d\n", c.Center)
+		case 320:
+			if !validRootAP320Channel(c.Channel, c.Center) {
+				return "", errors.New("invalid 320 MHz 6 GHz root AP channel or center")
+			}
+			// In 6 GHz hostapd derives width from op_class, not
+			// eht_oper_chwidth. A fixed primary 129 uses center 159.
+			radioProfile = fmt.Sprintf("op_class=137\nieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\neht_oper_centr_freq_seg0_idx=%d\n", c.Center)
+		default:
+			return "", errors.New("6 GHz root AP width must be 160 or 320 MHz")
+		}
 	case "5g":
+		if c.WidthMHz != 0 && c.WidthMHz != 80 {
+			return "", errors.New("5 GHz root AP width must be 80 MHz")
+		}
 		if !validRootAP5GHzChannel(c.Channel, c.Center) {
 			return "", errors.New("invalid 5 GHz root AP channel or center")
 		}
@@ -104,7 +134,7 @@ func writePrivateAtomic(path string, data []byte) error {
 
 func runRootAP(args []string) error {
 	if len(args) == 0 || args[0] != "render" {
-		return errors.New("usage: root-ap render -sae-file PATH -output PATH [-if wmbh0] [-radio wifi2] [-band 6g] [-bridge br-lan] [-ssid wmesh-bh] [-channel 129] [-center 143] [-wds] [-multi-ap-backhaul]")
+		return errors.New("usage: root-ap render -sae-file PATH -output PATH [-if wmbh0] [-radio wifi2] [-band 6g] [-bridge br-lan] [-ssid wmesh-bh] [-channel 129] [-center 143] [-width 160|320] [-wds] [-multi-ap-backhaul]")
 	}
 	return rootAPRender(args[1:])
 }
@@ -131,7 +161,8 @@ func rootAPRender(args []string) error {
 	bridge := fs.String("bridge", "br-lan", "root bridge")
 	ssid := fs.String("ssid", "wmesh-bh", "backhaul SSID")
 	channel := fs.Int("channel", 129, "6 GHz control channel")
-	center := fs.Int("center", 143, "160 MHz center channel")
+	center := fs.Int("center", 143, "operating center channel (143 for 160 MHz; 159 for 320 MHz on channel 129)")
+	width := fs.Int("width", 0, "6 GHz width: 160 (default) or 320 MHz; 5 GHz width: 80 MHz")
 	wds := fs.Bool("wds", false, "allow four-address station forwarding into the configured bridge")
 	multiAP := fs.Bool("multi-ap-backhaul", false, "advertise a Multi-AP backhaul BSS; requires -wds")
 	if err := fs.Parse(args); err != nil {
@@ -153,7 +184,7 @@ func rootAPRender(args []string) error {
 	if _, err := hex.DecodeString(password); err != nil {
 		return errors.New("SAE file must contain exactly 64 hex characters")
 	}
-	config, err := renderRootAPConfig(rootAPConfig{*iface, *bridge, *ssid, *radio, *band, *channel, *center, *wds, *multiAP}, password)
+	config, err := renderRootAPConfig(rootAPConfig{*iface, *bridge, *ssid, *radio, *band, *channel, *center, *width, *wds, *multiAP}, password)
 	if err != nil {
 		return err
 	}

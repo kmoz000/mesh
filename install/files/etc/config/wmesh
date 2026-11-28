@@ -19,6 +19,7 @@ config wmesh 'global'
 	option root_ap_ssid 'wmesh-bh'
 	option root_ap_channel '129'
 	option root_ap_center '143'
+	option root_ap_width_mhz '160'
 	option root_ap_wds '0'
 	# Optional independent 5 GHz fallback AP on the root's wifi1 radio.
 	# Requires hardware qualification before enabling on T2.
@@ -30,6 +31,7 @@ config wmesh 'global'
 	option root_fallback_ap_ssid 'wmesh-bh'
 	option root_fallback_ap_channel '149'
 	option root_fallback_ap_center '155'
+	option root_fallback_ap_width_mhz '80'
 	option root_fallback_ap_wds '0'
 
 	# --- optional wireless backhaul (leave backhaul_ssid empty to disable) ---

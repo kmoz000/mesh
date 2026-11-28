@@ -11,7 +11,7 @@ import (
 )
 
 func TestRenderRootAPConfig(t *testing.T) {
-	cfg, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false, false}, strings.Repeat("a", 64))
+	cfg, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, 0, false, false}, strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,10 +27,10 @@ func TestRenderRootAPConfig(t *testing.T) {
 		t.Fatalf("rendered config differs from successful T2 profile")
 	}
 	for _, bad := range []rootAPConfig{
-		{"ath21", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false, false},
-		{"wmbh0", "br-lan", "x\nkey=evil", "wifi2", "6g", 129, 143, false, false},
-		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 0, 143, false, false},
-		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "5g", 129, 143, false, false},
+		{"ath21", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, 0, false, false},
+		{"wmbh0", "br-lan", "x\nkey=evil", "wifi2", "6g", 129, 143, 0, false, false},
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 0, 143, 0, false, false},
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "5g", 129, 143, 0, false, false},
 	} {
 		if _, err := renderRootAPConfig(bad, strings.Repeat("a", 64)); err == nil {
 			t.Fatalf("accepted invalid config: %+v", bad)
@@ -38,8 +38,55 @@ func TestRenderRootAPConfig(t *testing.T) {
 	}
 }
 
+func TestRenderRootAP320OptIn(t *testing.T) {
+	secret := strings.Repeat("a", 64)
+	base := rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 159, 320, false, false}
+	config, err := renderRootAPConfig(base, secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{
+		"channel=129\n", "op_class=137\n", "ieee80211be=1\n",
+		"eht_oper_centr_freq_seg0_idx=159\n", "wpa_key_mgmt=SAE\n",
+	} {
+		if !strings.Contains(config, line) {
+			t.Fatalf("320 MHz profile missing %q", line)
+		}
+	}
+	if strings.Contains(config, "op_class=134") || strings.Contains(config, "eht_oper_chwidth=") {
+		t.Fatal("320 MHz profile retained 160 MHz width directive")
+	}
+	for control := 129; control <= 189; control += 4 {
+		if !validRootAP320Channel(control, 159) {
+			t.Fatalf("rejected primary channel %d within center-159 block", control)
+		}
+	}
+	if validRootAP320Channel(125, 159) || validRootAP320Channel(193, 159) {
+		t.Fatal("accepted a primary outside the center-159 block")
+	}
+	// Class 137 permits either overlapping 320 MHz channelization for
+	// primary 129: center 127 or center 159. The operator chooses one.
+	base.Center = 127
+	if _, err := renderRootAPConfig(base, secret); err != nil {
+		t.Fatalf("rejected alternate 320 MHz center for primary 129: %v", err)
+	}
+	for _, bad := range []rootAPConfig{
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, 320, false, false}, // 160 MHz center
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 125, 159, 320, false, false}, // outside segment
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 31, 320, false, false},  // wrong segment
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 128, 159, 320, false, false}, // not 20 MHz primary
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 159, 160, false, false}, // width/center mismatch
+		{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 159, 80, false, false},  // unsupported width
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, 320, false, false}, // not 6 GHz
+	} {
+		if _, err := renderRootAPConfig(bad, secret); err == nil {
+			t.Fatalf("accepted invalid width/channel/center: %+v", bad)
+		}
+	}
+}
+
 func TestRenderRootAPConfigWDSOptIn(t *testing.T) {
-	c := rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, true, false}
+	c := rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, 0, true, false}
 	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +104,7 @@ func TestRenderRootAPConfigWDSOptIn(t *testing.T) {
 }
 
 func TestRenderRootAPConfigMultiAPBackhaulOptIn(t *testing.T) {
-	c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, true, true}
+	c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, 0, true, true}
 	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +137,7 @@ func TestRenderRootAP5GHzFallbackProfile(t *testing.T) {
 		{161, "[HT40-]"},
 	} {
 		t.Run(fmt.Sprintf("channel%d", tc.channel), func(t *testing.T) {
-			c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", tc.channel, 155, false, false}
+			c := rootAPConfig{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", tc.channel, 155, 0, false, false}
 			config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
 			if err != nil {
 				t.Fatal(err)
@@ -111,9 +158,9 @@ func TestRenderRootAP5GHzFallbackProfile(t *testing.T) {
 		})
 	}
 	for _, bad := range []rootAPConfig{
-		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 129, 143, false, false},
-		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 143, false, false},
-		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "7g", 149, 155, false, false},
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 129, 143, 0, false, false},
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 143, 0, false, false},
+		{"wmbh1", "br-lan", "wmesh-bh", "wifi1", "7g", 149, 155, 0, false, false},
 	} {
 		if _, err := renderRootAPConfig(bad, strings.Repeat("a", 64)); err == nil {
 			t.Fatalf("accepted invalid band/channel combination: %+v", bad)
@@ -150,7 +197,7 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 		// Test the private atomic writer independently of the root-only
 		// reader; renderRootAPConfig and its WDS/5 GHz variants have their own
 		// profile tests above.
-		config, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, false, false}, secret)
+		config, err := renderRootAPConfig(rootAPConfig{"wmbh0", "br-lan", "wmesh-bh", "wifi2", "6g", 129, 143, 0, false, false}, secret)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -204,6 +251,20 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 		!strings.Contains(string(data), "ht_capab=[HT40+]\n") ||
 		!strings.Contains(string(data), "eht_oper_chwidth=1\neht_oper_centr_freq_seg0_idx=155\n") {
 		t.Fatalf("5 GHz CLI profile not rendered: %v", err)
+	}
+	if err := rootAPRender([]string{"-sae-file", key, "-output", out, "-width", "320", "-center", "159"}); err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(out)
+	if err != nil || !strings.Contains(string(data), "op_class=137\n") ||
+		!strings.Contains(string(data), "eht_oper_centr_freq_seg0_idx=159\n") {
+		t.Fatalf("320 MHz CLI profile not rendered: %v", err)
+	}
+	if err := rootAPRender([]string{"-sae-file", key, "-output", out, "-width", "320"}); err == nil {
+		t.Fatal("accepted 320 MHz with the default 160 MHz center")
+	}
+	if next, err := os.ReadFile(out); err != nil || string(next) != string(data) {
+		t.Fatalf("failed 320 MHz render changed prior config: %v", err)
 	}
 	if err := os.Chmod(key, 0644); err != nil {
 		t.Fatal(err)

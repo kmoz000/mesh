@@ -7,6 +7,7 @@ umask 077
 bin=/usr/sbin/wmeshd
 radio=${WMESH_ROOT_AP_RADIO:-wifi2}
 band=${WMESH_ROOT_AP_BAND:-6g}
+width=${WMESH_ROOT_AP_WIDTH_MHZ:-}
 ifname=${WMESH_ROOT_AP_IF:-wmbh0}
 bridge=${WMESH_ROOT_AP_BRIDGE:-br-lan}
 ssid=${WMESH_ROOT_AP_SSID:-wmesh-bh}
@@ -78,6 +79,8 @@ case "$ifname" in wmbh*) :;; *) exit 1;; esac
 [ "$multi_ap" = 0 ] || [ "$multi_ap" = 1 ] || exit 1
 [ "$multi_ap" = 0 ] || [ "$wds" = 1 ] || exit 1
 [ "$band" = 5g ] || [ "$band" = 6g ] || exit 1
+[ -n "$width" ] || { [ "$band" = 6g ] && width=160 || width=80; }
+case "$band:$width" in 6g:160|6g:320|5g:80) :;; *) exit 1;; esac
 mkdir -p "$run_dir" || exit 1
 chmod 0700 "$run_dir" || exit 1
 
@@ -92,7 +95,7 @@ while :; do
 	[ "$multi_ap" = 1 ] && set -- "$@" -multi-ap-backhaul
 	"$bin" root-ap render "$@" -sae-file "$sae_file" -output "$config" \
 		-if "$ifname" -radio "$radio" -band "$band" -bridge "$bridge" -ssid "$ssid" \
-		-channel "$channel" -center "$center" || { sleep 2; continue; }
+		-channel "$channel" -center "$center" -width "$width" || { sleep 2; continue; }
 	if [ -d "$net_root/$ifname" ]; then
 		# Never seize a QSDK or operator-created AP with this name.
 		[ -f "$owner" ] && [ "$(cat "$owner" 2>/dev/null)" = "$phy:$ifname" ] || { sleep 2; continue; }
