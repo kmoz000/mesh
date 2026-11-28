@@ -7,6 +7,14 @@ archive_sha=${ARCHIVE_SHA256:?set ARCHIVE_SHA256 to its expected SHA-256}
 save_dir=${SAVE_DIR:?set SAVE_DIR to the armed guard snapshot directory}
 guard=${GUARD_SCRIPT:-/root/t2-candidate12-rollback-guard.sh}
 case "$save_dir" in /root/wmeshd-candidate12-*) ;; *) echo 'invalid guard directory' >&2; exit 2;; esac
+# The interface name and an idle/down state cannot prove this project created
+# the vdev. Refuse the activation before any payload or UCI change if the
+# fallback interface already exists, regardless of its apparent state.
+net_root=${WMESH_NET_ROOT:-/sys/class/net}
+if [ -e "$net_root/wmbh1" ] || [ -L "$net_root/wmbh1" ]; then
+    echo 'wmbh1 already exists; refusing to replace an interface without ownership proof' >&2
+    exit 2
+fi
 [ "$(uci -q get wmesh.global.role)" = root ] || { echo 'root role required' >&2; exit 2; }
 [ "$(cat /etc/wmeshd-candidate12-rollback.active 2>/dev/null)" = "root $save_dir" ] || {
     echo 'matching timer and boot guard required' >&2; exit 2;
@@ -39,26 +47,6 @@ ps | grep -q '[h]ostapd /tmp/run/wmeshd-root-ap/hostapd.conf' || {
     echo 'primary hostapd is not running' >&2; exit 2;
 }
 
-# A stopped pilot may leave an unowned AP vdev behind. Never seize an AP with
-# another owner or bridge, and never delete one with an active hostapd process.
-if [ -d /sys/class/net/wmbh1 ]; then
-    [ ! -f /tmp/run/wmeshd-root-ap-wmbh1/owner ] || {
-        echo 'wmbh1 has an owner; refusing to delete it' >&2; exit 2;
-    }
-    [ ! -e /sys/class/net/wmbh1/master ] || {
-        echo 'wmbh1 is bridged; refusing to delete it' >&2; exit 2;
-    }
-    iw dev wmbh1 info | grep -q 'type AP' || {
-        echo 'wmbh1 is not an inert AP vdev' >&2; exit 2;
-    }
-    ip -o link show dev wmbh1 | grep -q 'state DOWN' || {
-        echo 'wmbh1 is not administratively down' >&2; exit 2;
-    }
-    if ps | grep '[h]ostapd ' | grep -q 'wmbh1'; then
-        echo 'hostapd owns wmbh1; refusing to delete it' >&2; exit 2
-    fi
-fi
-
 tmp="$save_dir/ap-payload"
 mkdir -p "$tmp"
 tar -xzf "$archive" -C "$tmp" ./files/etc/init.d/wmeshd-root-ap \
@@ -81,9 +69,6 @@ done
 sync
 mv -f /etc/init.d/wmeshd-root-ap.new.$$ /etc/init.d/wmeshd-root-ap
 mv -f /usr/libexec/wmeshd-root-ap.new.$$ /usr/libexec/wmeshd-root-ap
-if [ -d /sys/class/net/wmbh1 ]; then
-    iw dev wmbh1 del || { sh "$guard" rollback root "$save_dir"; exit 1; }
-fi
 uci set wmesh.global.root_fallback_ap_enabled=1
 uci commit wmesh
 if ! /etc/init.d/wmeshd-root-ap restart; then
