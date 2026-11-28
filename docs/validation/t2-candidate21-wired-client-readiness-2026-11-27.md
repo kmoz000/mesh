@@ -47,7 +47,12 @@ The existing [`t2-wired-trial-guard.sh`](../../tools/t2-wired-trial-guard.sh)
 was written for `wmbhsta0`. Its relay rollback detaches only `eth1` and
 `wmbhsta0`; it would leave candidate21's dedicated `wmbhsta1` attached to
 `br-lan` if that station were selected. Do not use that helper unchanged for
-this topology. A revised router-local guard must snapshot the exact UCI files,
+this topology. A revised
+[`t2-wired-client-guard-v2.sh`](../../tools/t2-wired-client-guard-v2.sh)
+has passed a disposable OpenWrt ARM64 VM rollback rehearsal, including a
+detached timer and simulated boot restore; it has not been installed or run
+on the T2s. Its [evidence and limits](t2-candidate21-wired-guard-v2-2026-11-28.md)
+must be reviewed before a no-client device rehearsal. A production trial guard must snapshot the exact UCI files,
 port masters, addresses, DHCP state, daemon binaries/services, radio channel,
 and boot IDs; restore them after SSH loss or reboot; and detach **both**
 `wmbhsta1` and `eth1` before restoring the relay bridge. It must also remove
