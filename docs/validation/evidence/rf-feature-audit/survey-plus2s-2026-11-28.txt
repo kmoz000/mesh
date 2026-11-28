@@ -1,0 +1,28 @@
+Home channel survey stats
+freq:    0, rx_bss:            0, total:            0, tx:            0, rx:            0, busy:            0, busy_ext:            0, timestamp:            0
+Scan channel survey stats 
+freq: 6595, rx_bss:        15375, total:     60808472, tx:        51001, rx:       625970, busy:       710907, busy_ext:            0
+freq: 6535, rx_bss:            0, total:        75027, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6555, rx_bss:            0, total:        75056, tx:          268, rx:           40, busy:          329, busy_ext:            0
+freq: 6575, rx_bss:            0, total:        74967, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6615, rx_bss:            0, total:        74991, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6635, rx_bss:            0, total:       102000, tx:          402, rx:         1252, busy:         1691, busy_ext:            0
+freq: 6655, rx_bss:            0, total:        74974, tx:          268, rx:           10, busy:          286, busy_ext:            0
+freq: 6675, rx_bss:            0, total:        74978, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6695, rx_bss:            0, total:        75151, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6715, rx_bss:            0, total:        74957, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6735, rx_bss:            0, total:        75118, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6755, rx_bss:            0, total:        75076, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6775, rx_bss:            0, total:        75030, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6795, rx_bss:            0, total:        74957, tx:          268, rx:           74, busy:          400, busy_ext:            0
+freq: 6815, rx_bss:            0, total:        75102, tx:          268, rx:         2349, busy:         4073, busy_ext:            0
+freq: 6835, rx_bss:            0, total:        74969, tx:          268, rx:          218, busy:          630, busy_ext:            0
+freq: 6855, rx_bss:            0, total:        75196, tx:          268, rx:           26, busy:          308, busy_ext:            0
+freq: 6875, rx_bss:            0, total:        75003, tx:          268, rx:           47, busy:          347, busy_ext:            0
+freq: 6895, rx_bss:            0, total:        75024, tx:          268, rx:           83, busy:          401, busy_ext:            0
+freq: 6915, rx_bss:            0, total:        74991, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6935, rx_bss:            0, total:        75071, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6955, rx_bss:            0, total:        74959, tx:          268, rx:          597, busy:         1237, busy_ext:            0
+freq: 6975, rx_bss:            0, total:        75023, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 6995, rx_bss:            0, total:        74978, tx:          268, rx:            0, busy:          268, busy_ext:            0
+freq: 7015, rx_bss:            0, total:        75066, tx:          268, rx:            0, busy:          268, busy_ext:            0
