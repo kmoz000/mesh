@@ -162,3 +162,25 @@ func TestNextParentSwitchRejectsConflictingDuplicateProposal(t *testing.T) {
 		t.Fatalf("ambiguous duplicate node proposal accepted: %s", status)
 	}
 }
+
+func TestParentSwitchResolvedRequiresPostIssueEvidence(t *testing.T) {
+	issued := pathEpoch
+	pending := PendingParentSwitch{ID: 3, Node: node(4), From: node(2), To: node(3),
+		IssuedAt: issued, Deadline: issued.Add(5 * time.Second)}
+	outcome := ParentSwitchOutcome{ID: 3, Node: node(4), ObservedParent: node(2),
+		SeenAt: issued, Verified: true}
+	applied := map[wmproto.NodeID]AppliedParent{
+		node(4): {Parent: node(2), SeenAt: issued, Verified: true},
+	}
+	if ParentSwitchResolved(issued, pending, outcome, applied, 10*time.Second) {
+		t.Fatal("pre-trial state and same-time outcome freed pending slot")
+	}
+	outcome.SeenAt = issued.Add(time.Millisecond)
+	if ParentSwitchResolved(outcome.SeenAt, pending, outcome, applied, 10*time.Second) {
+		t.Fatal("pre-trial applied observation freed pending slot")
+	}
+	applied[node(4)] = AppliedParent{Parent: node(2), SeenAt: issued.Add(time.Millisecond), Verified: true}
+	if !ParentSwitchResolved(issued.Add(time.Millisecond), pending, outcome, applied, 10*time.Second) {
+		t.Fatal("strictly post-issue matching evidence did not reconcile")
+	}
+}

@@ -146,7 +146,7 @@ func ParentSwitchResolved(now time.Time, pending PendingParentSwitch,
 		pending.IssuedAt.After(now) ||
 		outcome.ID != pending.ID || outcome.Node != pending.Node ||
 		!outcome.Verified || outcome.SeenAt.IsZero() || outcome.SeenAt.After(now) ||
-		outcome.SeenAt.Before(pending.IssuedAt) || now.Sub(outcome.SeenAt) > maxAge {
+		!outcome.SeenAt.After(pending.IssuedAt) || now.Sub(outcome.SeenAt) > maxAge {
 		return false
 	}
 	if outcome.ObservedParent != pending.From && outcome.ObservedParent != pending.To {
@@ -154,7 +154,7 @@ func ParentSwitchResolved(now time.Time, pending PendingParentSwitch,
 	}
 	cur, ok := applied[pending.Node]
 	return ok && freshApplied(cur, now, maxAge) &&
-		!cur.SeenAt.Before(pending.IssuedAt) && cur.Parent == outcome.ObservedParent
+		cur.SeenAt.After(pending.IssuedAt) && cur.Parent == outcome.ObservedParent
 }
 
 func freshApplied(a AppliedParent, now time.Time, maxAge time.Duration) bool {
