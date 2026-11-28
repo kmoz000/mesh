@@ -21,7 +21,8 @@ ssh $ssh_opts root@127.0.0.1 '
     chmod 0755 /root/wmeshd-wired-client-v2-vm/candidate21
 '
 tmp="$out.tmp.$$"
-if ssh $ssh_opts root@127.0.0.1 'sh /root/t2-wired-client-guard-v2-vm-inner.sh run' > "$tmp" 2>&1; then
+case "${WMESH_VM_SKIP_TIMER:-0}" in 0|1) ;; *) echo 'invalid WMESH_VM_SKIP_TIMER' >&2; exit 2;; esac
+if ssh $ssh_opts root@127.0.0.1 "WMESH_VM_SKIP_TIMER=${WMESH_VM_SKIP_TIMER:-0} sh /root/t2-wired-client-guard-v2-vm-inner.sh run" > "$tmp" 2>&1; then
     mv "$tmp" "$out"
     cat "$out"
 else

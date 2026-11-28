@@ -22,7 +22,7 @@ cleanup() {
     for path in $paths; do restore_path "$path"; done
     rm -f /root/t2-wired-client-guard-v2.sh /root/t2-wired-client-boot-v2.sh /etc/wmeshd-wired-client-v2.active /etc/init.d/wmeshd-wired-client-v2-rollback
     rm -f /etc/rc.d/S14wmeshd-wired-client-v2-rollback
-    rm -rf /root/wmeshd-wired-client-v2-rootrehearse /root/wmeshd-wired-client-v2-rootbridge /root/wmeshd-wired-client-v2-relayrehearse /root/wmeshd-wired-client-v2-relaybridge /root/wmeshd-wired-client-v2-relayloop /root/wmeshd-wired-client-v2-relaydup /root/wmeshd-wired-client-v2-relayboot /root/wmeshd-wired-client-v2-relayunowned /root/wmeshd-wired-client-v2-roottimer
+    rm -rf /root/wmeshd-wired-client-v2-rootrehearse /root/wmeshd-wired-client-v2-rootbridge /root/wmeshd-wired-client-v2-rootlan /root/wmeshd-wired-client-v2-rootforeign /root/wmeshd-wired-client-v2-rootmissing /root/wmeshd-wired-client-v2-relayrehearse /root/wmeshd-wired-client-v2-relaybridge /root/wmeshd-wired-client-v2-relayloop /root/wmeshd-wired-client-v2-relaydup /root/wmeshd-wired-client-v2-relayboot /root/wmeshd-wired-client-v2-relayunowned /root/wmeshd-wired-client-v2-roottimer
     rm -f /tmp/t2-relay-5g-sta-multiap-guarded-test.sh
     rm -f /tmp/wmeshd-wired-client-service-calls
     rm -rf "$lab"
@@ -42,8 +42,13 @@ inside() {
     ip link set wmbhsta0 up
     ip addr add 10.98.98.2/30 dev wmbhsta0
     brctl addbr br-lan
+    ip link add ap0 type veth peer name appeer
+    ip link set ap0 master br-lan
+    ip link set appeer up
+    ip link set ap0 up
     ip link set br-lan up
     ip addr add 192.168.200.1/24 dev br-lan
+    ip addr add 10.98.98.1/30 dev br-lan
     export SSH_CONNECTION='192.168.24.252 54321 192.168.24.250 22'
 
     rootrehearse=/root/wmeshd-wired-client-v2-rootrehearse
@@ -67,9 +72,66 @@ inside() {
     sh "$guard" rollback root "$rootbridge" | grep -qx rollback_role=root
     [ -z "$(readlink /sys/class/net/eth1/master 2>/dev/null || :)" ]
     [ ! -e /etc/wmeshd-wired-client-v2.active ]
-    grep -qx 'network reload' /tmp/wmeshd-wired-client-service-calls
+    ! grep -q '^network ' /tmp/wmeshd-wired-client-service-calls
     grep -qx 'wmeshd-root-ap restart' /tmp/wmeshd-wired-client-service-calls
-    echo 'PASS root bridge/UCI mutation rolled back with eth1 detached'
+    echo 'PASS root bridge/UCI mutation rolled back with no network reload'
+
+    : > /tmp/wmeshd-wired-client-service-calls
+    rootlan=/root/wmeshd-wired-client-v2-rootlan
+    sh "$guard" start root "$rootlan" 60 | grep -q guard_armed=yes
+    ip -4 addr del 192.168.200.1/24 dev br-lan
+    ip -4 addr add 192.168.200.2/24 dev br-lan
+    uci set network.lan.ipaddr=192.168.200.2
+    uci commit network
+    if sh "$guard" rollback root "$rootlan"; then
+        echo 'FAIL netifd state was declared reconciled without reboot' >&2
+        exit 1
+    else
+        [ "$?" = 2 ]
+    fi
+    [ -f "$rootlan/needs-netifd-reconcile" ] && [ -f "$rootlan/quarantined" ]
+    [ -f /etc/wmeshd-wired-client-v2.active ]
+    ip -o -4 addr show dev br-lan | grep -Fq 'inet 192.168.200.1/24 '
+    ip -o -4 addr show dev br-lan | grep -Fq 'inet 10.98.98.1/30 '
+    ! ip -o -4 addr show dev br-lan | grep -Fq 'inet 192.168.200.2/24 '
+    [ "$(sha256sum /etc/config/network | awk '{print $1}')" = "$(cat "$rootlan/network.sha256")" ]
+    ! grep -q '^network ' /tmp/wmeshd-wired-client-service-calls
+    ! grep -q '^wmeshd-root-ap ' /tmp/wmeshd-wired-client-service-calls
+    printf '%s\n' simulated_previous_boot > "$rootlan/boot-id"
+    WMESH_WIRED_BOOT=1 sh "$guard" rollback root "$rootlan" | grep -qx rollback_role=root
+    [ ! -f /etc/wmeshd-wired-client-v2.active ]
+    echo 'PASS root LAN restored without global reload; netifd uncertainty quarantined until boot'
+
+    rootforeign=/root/wmeshd-wired-client-v2-rootforeign
+    sh "$guard" start root "$rootforeign" 60 | grep -q guard_armed=yes
+    ip addr add 192.168.200.77/24 dev br-lan
+    if sh "$guard" rollback root "$rootforeign"; then
+        echo 'FAIL foreign LAN address silently flushed' >&2
+        exit 1
+    else
+        [ "$?" = 2 ]
+    fi
+    [ -f "$rootforeign/quarantined" ] && [ -f /etc/wmeshd-wired-client-v2.active ]
+    ip -o -4 addr show dev br-lan | grep -Fq 'inet 192.168.200.77/24 '
+    ip addr del 192.168.200.77/24 dev br-lan
+    sh "$guard" rollback root "$rootforeign" | grep -qx rollback_role=root
+    echo 'PASS unknown LAN address quarantined without deletion'
+
+    rootmissing=/root/wmeshd-wired-client-v2-rootmissing
+    sh "$guard" start root "$rootmissing" 60 | grep -q guard_armed=yes
+    ip addr del 10.98.98.1/30 dev br-lan
+    if sh "$guard" rollback root "$rootmissing" >/dev/null 2>&1; then
+        echo 'FAIL missing root backhaul address was silently accepted' >&2
+        exit 1
+    else
+        [ "$?" = 2 ]
+    fi
+    [ -f "$rootmissing/quarantined" ] && [ -f /etc/wmeshd-wired-client-v2.active ]
+    ip addr add 10.98.98.1/30 dev br-lan
+    sh "$guard" rollback root "$rootmissing" | grep -qx rollback_role=root
+    echo 'PASS missing root backhaul address quarantined until restored'
+
+    ip addr del 10.98.98.1/30 dev br-lan
 
     uci set wmesh.global.role=relay
     uci commit wmesh
@@ -105,8 +167,8 @@ HELPER
     sh "$guard" register-station relay "$relaybridge" "$helper" vmsta | grep -qx station_registered=yes
     ip link set wmbhsta1 master br-lan
     ip link set wmbhsta1 up
-    uci set network.lan.ipaddr=192.168.200.2
-    uci commit network
+    uci set wmesh.global.uplink_failover=1
+    uci commit wmesh
     sh "$guard" rollback relay "$relaybridge" | grep -qx rollback_role=relay
     [ ! -e /sys/class/net/wmbhsta1 ]
     [ -z "$(readlink /sys/class/net/eth1/master 2>/dev/null || :)" ]
@@ -147,9 +209,11 @@ HELPER
     ip link set eth1 master br-lan
     uci set wmesh.global.uplink_failover=1
     uci commit wmesh
+    printf '%s\n' simulated_previous_boot > "$relayboot/boot-id"
     WMESH_WIRED_BOOT=1 sh "$guard" rollback relay "$relayboot" | grep -qx rollback_role=relay
     [ ! -e /etc/wmeshd-wired-client-v2.active ]
-    [ -z "$(readlink /sys/class/net/eth1/master 2>/dev/null || :)" ]
+    [ "$(readlink /sys/class/net/eth1/master 2>/dev/null | sed 's@.*/@@')" = br-lan ]
+    ip link set eth1 nomaster
     [ "$(sha256sum /etc/config/wmesh | awk '{print $1}')" = "$(cat "$relayboot/wmesh.sha256")" ]
     echo 'PASS simulated early-boot restore recovered config and disarmed hook'
 
@@ -173,6 +237,7 @@ HELPER
     export SSH_CONNECTION='192.168.24.252 54321 192.168.24.250 22'
     uci set wmesh.global.role=root
     uci commit wmesh
+    ip addr add 10.98.98.1/30 dev br-lan
     if [ "${WMESH_VM_SKIP_TIMER:-0}" != 1 ]; then
         timer=/root/wmeshd-wired-client-v2-roottimer
         sh "$guard" start root "$timer" 60 | grep -q guard_armed=yes

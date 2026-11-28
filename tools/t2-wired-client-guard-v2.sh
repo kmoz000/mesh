@@ -84,8 +84,45 @@ snapshot_ok() {
     [ -f "$save_dir/snapshot.ready" ] &&
         [ "$(cat "$save_dir/role")" = "$role" ] &&
         [ -f "$save_dir/addresses.before" ] &&
+        [ -f "$save_dir/addresses.normalized" ] &&
         [ -f "$save_dir/routes.before" ] &&
+        [ -f "$save_dir/br-lan.cidrs" ] &&
         each_file verify_one
+}
+file_changed() { ! current_one_matches "$1" "$2"; }
+lan_cidrs() {
+    ip -o -4 addr show dev br-lan | awk '$3 == "inet" {print $4}' | sort
+}
+normalized_addrs() {
+    ip -o -4 addr show | awk '$3 == "inet" {print $2, $4}' | sort
+}
+restore_lan_address() {
+    # Only the test LAN address belongs to this trial. The root's 10.98.98.1/30
+    # backhaul address must stay on br-lan throughout rollback.
+    [ "$(lan_cidrs)" = "$(cat "$save_dir/br-lan.cidrs")" ] && return 0
+    current_cidrs=$(lan_cidrs)
+    case "$role" in
+    root) printf '%s\n' "$current_cidrs" | grep -qx '10.98.98.1/30' || return 2 ;;
+    esac
+    for cidr in $current_cidrs; do
+        case "$cidr" in
+        10.98.98.1/30) [ "$role" = root ] || return 2 ;;
+        192.168.200.1/24|192.168.200.2/24) ;;
+        *) return 2 ;;
+        esac
+    done
+    if printf '%s\n' "$current_cidrs" | grep -qx '192.168.200.2/24'; then
+        ip -4 addr del 192.168.200.2/24 dev br-lan || return 1
+    fi
+    if ! ip -o -4 addr show dev br-lan | grep -Fq 'inet 192.168.200.1/24 '; then
+        ip -4 addr add 192.168.200.1/24 dev br-lan || return 1
+    fi
+    [ "$(lan_cidrs)" = "$(cat "$save_dir/br-lan.cidrs")" ] || return 1
+}
+live_state_ok() {
+    baseline_ok &&
+        normalized_addrs | cmp -s "$save_dir/addresses.normalized" &&
+        ip route show | cmp -s "$save_dir/routes.before"
 }
 disarm() {
     [ -f "$active" ] || return 0
@@ -115,7 +152,7 @@ baseline_ok() {
         [ -z "$(ip -o -4 addr show | grep '10\.99\.99\.' || :)" ]
 }
 baseline_unchanged() {
-    baseline_ok &&
+    [ ! -f "$save_dir/needs-netifd-reconcile" ] && baseline_ok &&
         ip -o -4 addr show | cmp -s "$save_dir/addresses.before" &&
         ip route show | cmp -s "$save_dir/routes.before"
 }
@@ -142,6 +179,20 @@ rollback_once() {
         die active_trial_mismatch
     mkdir "$save_dir/finalize.lock" 2>/dev/null || return 1
     trap 'rmdir "$save_dir/finalize.lock" 2>/dev/null || :' EXIT HUP INT TERM
+    if [ "${WMESH_WIRED_BOOT:-0}" = 1 ]; then
+        # S14 runs before network and the daemon. A same-boot invocation can
+        # still have live trial state and must take the runtime restore path.
+        [ "$(cat /proc/sys/kernel/random/boot_id)" != "$(cat "$save_dir/boot-id")" ] || return 2
+        each_file restore_one || return 1
+        each_file current_one_matches || return 1
+        rm -f "$save_dir/needs-netifd-reconcile" "$save_dir/quarantined"
+        : > "$save_dir/rolled-back"
+        disarm || return 1
+        sync
+        echo 'rollback_mode=boot'
+        echo "rollback_role=$role"
+        return 0
+    fi
     # An unchanged trial needs only disarming. Reloading QSDK networking here
     # disrupts healthy radios even though there is nothing to restore.
     if baseline_unchanged; then
@@ -152,7 +203,36 @@ rollback_once() {
         echo "rollback_role=$role"
         return 0
     fi
-    # Detach BOTH possible relay uplinks before any configuration reload.
+    # Refuse unknown pre-existing L2/L3 state before changing live networking.
+    [ "$(ifindex eth0)" = "$(cat "$save_dir/eth0.ifindex")" ] &&
+        [ "$(ifindex eth1)" = "$(cat "$save_dir/eth1.ifindex")" ] &&
+        eth0_ok && [ "$(master eth1)" = '' -o "$(master eth1)" = br-lan ] || return 2
+    [ "$(cat "$save_dir/eth1.master")" = '' ] || return 2
+    daemon_changed=0 ap_changed=0 dhcp_changed=0 lan_changed=0
+    # Restoring UCI and live addresses cannot prove netifd discarded a trial
+    # configuration it has already loaded. Keep the guard armed until boot.
+    file_changed network /etc/config/network && : > "$save_dir/needs-netifd-reconcile"
+    for service_input in wmesh:/etc/config/wmesh daemon:/usr/sbin/wmeshd daemon-service:/etc/init.d/wmeshd; do
+        name=${service_input%%:*}; dest=${service_input#*:}
+        file_changed "$name" "$dest" && daemon_changed=1
+    done
+    for ap_input in wmesh:/etc/config/wmesh wireless:/etc/config/wireless ap-service:/etc/init.d/wmeshd-root-ap ap-helper:/usr/libexec/wmeshd-root-ap; do
+        name=${ap_input%%:*}; dest=${ap_input#*:}
+        file_changed "$name" "$dest" && ap_changed=1
+    done
+    file_changed dhcp /etc/config/dhcp && dhcp_changed=1
+    [ "$(lan_cidrs)" = "$(cat "$save_dir/br-lan.cidrs")" ] || lan_changed=1
+    if [ -f "$save_dir/dnsmasq.running" ]; then
+        pidof dnsmasq >/dev/null 2>&1 || dhcp_changed=1
+    else
+        pidof dnsmasq >/dev/null 2>&1 && dhcp_changed=1
+    fi
+    if [ -f "$save_dir/daemon.running" ]; then
+        pidof wmeshd >/dev/null 2>&1 || daemon_changed=1
+    else
+        pidof wmeshd >/dev/null 2>&1 && daemon_changed=1
+    fi
+    # Detach BOTH possible relay uplinks before restoring L3 state.
     # Never touch eth0; it is the independent management path.
     ip link set eth1 nomaster 2>/dev/null || :
     [ "$role" != relay ] || {
@@ -165,40 +245,48 @@ rollback_once() {
             fi
         done
     }
-    [ "$role" != relay ] || /etc/init.d/wmeshd stop 2>/dev/null || :
+    if [ "$role" = relay ] && [ "$daemon_changed" = 1 ]; then
+        /etc/init.d/wmeshd stop || return 1
+    fi
     station_rc=0
     if [ "${WMESH_WIRED_BOOT:-0}" != 1 ]; then
         restore_station || station_rc=$?
     fi
     each_file restore_one || return 1
-    if [ "${WMESH_WIRED_BOOT:-0}" != 1 ]; then
-        /etc/init.d/network reload || return 1
+    if restore_lan_address; then :; else
+        rc=$?
+        [ "$rc" != 2 ] || : > "$save_dir/quarantined"
+        return "$rc"
+    fi
+    ip -4 addr flush dev eth1 || return 1
+    ip link set eth1 down || return 1
+    if [ "$dhcp_changed" = 1 ] || [ "$lan_changed" = 1 ]; then
         if [ -f "$save_dir/dnsmasq.running" ]; then
             /etc/init.d/dnsmasq restart || return 1
         else
-            /etc/init.d/dnsmasq stop 2>/dev/null || :
+            /etc/init.d/dnsmasq stop || return 1
         fi
-        ip link set eth1 down 2>/dev/null || :
-        if [ "$role" = root ]; then
-            /etc/init.d/wmeshd-root-ap restart || return 1
-            if [ -f "$save_dir/daemon.running" ]; then
-                /etc/init.d/wmeshd restart || return 1
-            else
-                /etc/init.d/wmeshd stop 2>/dev/null || :
-            fi
+    fi
+    if [ "$role" = root ] && [ "$ap_changed" = 1 ]; then
+        /etc/init.d/wmeshd-root-ap restart || return 1
+    fi
+    if [ "$daemon_changed" = 1 ]; then
+        if [ -f "$save_dir/daemon.running" ]; then
+            /etc/init.d/wmeshd restart || return 1
         else
-            if [ -f "$save_dir/daemon.running" ]; then
-                /etc/init.d/wmeshd restart || return 1
-            else
-                /etc/init.d/wmeshd stop 2>/dev/null || :
-            fi
+            /etc/init.d/wmeshd stop || return 1
         fi
-        if [ "$station_rc" != 0 ]; then
-            echo 'dedicated station still needs identity-checked removal' >&2
-            [ "$station_rc" != 2 ] || : > "$save_dir/quarantined"
-            return "$station_rc"
-        fi
-        baseline_ok || return 1
+    fi
+    if [ "$station_rc" != 0 ]; then
+        echo 'dedicated station still needs identity-checked removal' >&2
+        [ "$station_rc" != 2 ] || : > "$save_dir/quarantined"
+        return "$station_rc"
+    fi
+    live_state_ok || return 1
+    if [ -f "$save_dir/needs-netifd-reconcile" ]; then
+        : > "$save_dir/quarantined"
+        echo 'live LAN restored; netifd reconciliation requires guarded reboot' >&2
+        return 2
     fi
     : > "$save_dir/rolled-back"
     disarm || return 1
@@ -229,6 +317,7 @@ start)
     done
     [ "$(hash_file /usr/sbin/wmeshd)" = "$candidate21" ] || die candidate21_required
     if [ "$role" = relay ]; then
+        [ -e /sys/class/net/wmbhsta0 ] && [ -z "$(master wmbhsta0)" ] || die baseline_station_not_isolated
         [ "$(relay_address_count)" = 1 ] &&
             ip -o -4 addr show dev wmbhsta0 | grep -Fq 'inet 10.98.98.2/30 ' ||
             die baseline_backhaul_address_invalid
@@ -247,7 +336,16 @@ start)
     ifindex eth1 > "$save_dir/eth1.ifindex"
     master eth1 > "$save_dir/eth1.master"
     ip -o -4 addr show > "$save_dir/addresses.before"
+    normalized_addrs > "$save_dir/addresses.normalized"
     ip route show > "$save_dir/routes.before"
+    [ -e /sys/class/net/br-lan ] || die lan_bridge_missing
+    current_lan_cidrs=$(lan_cidrs)
+    case "$role:$current_lan_cidrs" in
+    root:"10.98.98.1/30
+192.168.200.1/24"|relay:192.168.200.1/24) ;;
+    *) die unsupported_lan_baseline;;
+    esac
+    printf '%s\n' "$current_lan_cidrs" > "$save_dir/br-lan.cidrs"
     pidof dnsmasq >/dev/null 2>&1 && : > "$save_dir/dnsmasq.running" || :
     pidof wmeshd >/dev/null 2>&1 && : > "$save_dir/daemon.running" || :
     each_file save_one
