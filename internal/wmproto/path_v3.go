@@ -6,8 +6,10 @@ const (
 	// V3 keeps the v2 Ack prefix and appends one fixed-size optional directive.
 	AckBodySizeV3 = AckBodySize + 1 + 8 + 16 + 6 + 1 + 2 + 2
 	// V3 keeps the v2 Report records and appends one fixed-size outcome.
-	ReportOutcomeSizeV3 = 1 + 8 + 1 + 6
-	MaxPathTrialSeconds = 120
+	ReportOutcomeSizeV3   = 1 + 8 + 1 + 6
+	ReportExtrasLenSizeV3 = 2
+	MaxReportExtras       = 384
+	MaxPathTrialSeconds   = 120
 )
 
 // PathDirective is an authenticated instruction proposal, not proof that a

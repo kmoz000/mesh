@@ -175,7 +175,9 @@ type ReportBody struct {
 	NumLinks     int
 	Positions    [MaxPositions]PositionRecord
 	NumPositions int
-	Outcome      PathOutcome // v3 only; zero for v1/v2
+	Outcome      PathOutcome           // v3 only; zero for v1/v2
+	Extras       [MaxReportExtras]byte // v3 typed telemetry; parsed by the caller
+	NumExtras    int
 }
 
 // AppendReport writes a v2 body for r to dst and returns the new slice. It
@@ -227,14 +229,25 @@ func AppendReport(dst []byte, r *ReportBody) ([]byte, error) {
 // AppendReportV3 appends the v2 records followed by one fixed-size outcome.
 // A zero outcome means no directive has been attempted on this agent boot.
 func AppendReportV3(dst []byte, r *ReportBody) ([]byte, error) {
-	if r == nil {
+	if r == nil || r.NumExtras < 0 {
 		return dst, ErrBody
+	}
+	if r.NumExtras > MaxReportExtras {
+		return dst, ErrCapacity
 	}
 	body, err := AppendReport(dst, r)
 	if err != nil {
 		return dst, err
 	}
-	return appendPathOutcomeV3(body, r.Outcome)
+	body, err = appendPathOutcomeV3(body, r.Outcome)
+	if err != nil {
+		return dst, err
+	}
+	if len(body)+ReportExtrasLenSizeV3+r.NumExtras > MaxBody {
+		return dst, ErrCapacity
+	}
+	body = binary.BigEndian.AppendUint16(body, uint16(r.NumExtras))
+	return append(body, r.Extras[:r.NumExtras]...), nil
 }
 
 // radioRecSizeFor returns the radio record size for the given wire version.
@@ -261,7 +274,7 @@ func reportBodyLen(nr, nl, np int, ver uint8) int {
 	}
 	n := countsSize + nr*radioRecSizeFor(ver) + nl*linkRecSizeFor(ver) + np*posRecSize
 	if ver >= 3 {
-		n += ReportOutcomeSizeV3
+		n += ReportOutcomeSizeV3 + ReportExtrasLenSizeV3
 	}
 	return n
 }
@@ -285,8 +298,21 @@ func ParseReport(body []byte, out *ReportBody, wireVersion uint8) error {
 	if need < 0 {
 		return ErrCapacity
 	}
-	if len(body) != need {
+	if len(body) < need || (wireVersion < 3 && len(body) != need) {
 		return ErrBody
+	}
+	if wireVersion >= 3 {
+		extraLen := int(binary.BigEndian.Uint16(body[need-ReportExtrasLenSizeV3 : need]))
+		if extraLen > MaxReportExtras {
+			return ErrCapacity
+		}
+		if len(body) != need+extraLen || len(body) > MaxBody {
+			return ErrBody
+		}
+		out.NumExtras = extraLen
+		copy(out.Extras[:], body[need:])
+	} else {
+		out.NumExtras = 0
 	}
 	out.NumRadios = nr
 	out.NumLinks = nl
@@ -370,12 +396,21 @@ func scanReportBody(body []byte, wireVersion uint8) error {
 	if need < 0 {
 		return ErrCapacity
 	}
-	if len(body) != need {
+	if len(body) < need || (wireVersion < 3 && len(body) != need) {
 		return ErrBody
 	}
 	if wireVersion >= 3 {
-		_, err := parsePathOutcomeV3(body[need-ReportOutcomeSizeV3:])
-		return err
+		base := need - ReportOutcomeSizeV3 - ReportExtrasLenSizeV3
+		if _, err := parsePathOutcomeV3(body[base : base+ReportOutcomeSizeV3]); err != nil {
+			return err
+		}
+		extraLen := int(binary.BigEndian.Uint16(body[need-ReportExtrasLenSizeV3 : need]))
+		if extraLen > MaxReportExtras {
+			return ErrCapacity
+		}
+		if len(body) != need+extraLen || len(body) > MaxBody {
+			return ErrBody
+		}
 	}
 	return nil
 }

@@ -93,7 +93,7 @@ func TestV3OutcomeReportAndMalformedFields(t *testing.T) {
 	rb := ReportBody{Outcome: PathOutcome{ID: 11, Status: PathOutcomeApplied,
 		ObservedBSSID: [6]byte{2, 3, 4, 5, 6, 7}}}
 	body, err := AppendReportV3(nil, &rb)
-	if err != nil || len(body) != countsSize+ReportOutcomeSizeV3 {
+	if err != nil || len(body) != countsSize+ReportOutcomeSizeV3+ReportExtrasLenSizeV3 {
 		t.Fatalf("v3 report: %v len=%d", err, len(body))
 	}
 	h := Header{Type: Report, Network: testNet, Sender: testSender, Boot: testBoot,
@@ -124,6 +124,38 @@ func TestV3OutcomeReportAndMalformedFields(t *testing.T) {
 	bad[countsSize+10] = 1 // multicast address
 	if err := scanReportBody(bad, MaxVersion); err != ErrBody {
 		t.Fatalf("multicast observed BSSID accepted: %v", err)
+	}
+}
+
+func TestV3ReportExtrasExactLengthAndCapacity(t *testing.T) {
+	rb := ReportBody{NumExtras: 4}
+	copy(rb.Extras[:], []byte{1, 0, 1, 0xaa})
+	body, err := AppendReportV3(nil, &rb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed ReportBody
+	if err := ParseReport(body, &parsed, MaxVersion); err != nil || parsed.NumExtras != 4 ||
+		!bytes.Equal(parsed.Extras[:parsed.NumExtras], rb.Extras[:rb.NumExtras]) {
+		t.Fatalf("v3 extras: %v count=%d", err, parsed.NumExtras)
+	}
+	if err := scanReportBody(body[:len(body)-1], MaxVersion); err != ErrBody {
+		t.Fatalf("truncated extras accepted: %v", err)
+	}
+	bad := append([]byte(nil), body...)
+	bad[len(bad)-6] = 0 // high length byte
+	bad[len(bad)-5] = 3 // claims 3 but has 4
+	if err := scanReportBody(bad, MaxVersion); err != ErrBody {
+		t.Fatalf("noncanonical extras length accepted: %v", err)
+	}
+	rb.NumExtras = MaxReportExtras + 1
+	if _, err := AppendReportV3(nil, &rb); err != ErrCapacity {
+		t.Fatalf("oversize extras accepted: %v", err)
+	}
+	rb.NumExtras = MaxReportExtras
+	rb.NumRadios, rb.NumLinks, rb.NumPositions = MaxRadios, MaxLinks, MaxPositions
+	if _, err := AppendReportV3(nil, &rb); err != nil {
+		t.Fatalf("bounded maximum report exceeds datagram: %v", err)
 	}
 }
 

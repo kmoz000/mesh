@@ -1,8 +1,10 @@
 # v3 parent directive wire slice
 
 The default `Codec.Encode` still emits **byte-compatible v2** and advertises
-v2. No daemon runtime path calls the new v3 sender methods, so installing this
-slice alone cannot change a radio or route.
+v2. Both daemon roles default to v2. `-protocol-v3-experimental` must be set on
+both controller and agent to exchange v3 Reports and Acks. This opt-in only
+exercises authenticated capability negotiation and empty v3 bodies; it cannot
+change a radio or route.
 
 `EncodeCapableV2` emits the same v2 body and authenticates a max-version-3
 advertisement in the 72-byte header. A caller may use `EncodeV3` only after a
@@ -16,6 +18,11 @@ optional parent directive: monotonic ID, target NodeID and BSSID, local radio
 index, frequency in MHz and a trial duration bounded to 120 seconds. It is
 sealed under the existing session key. A v3 Report keeps v2 radio/link records
 and appends one optional directive outcome with ID, state and observed BSSID.
+The v3 Report then appends a two-byte big-endian extras length and up to 384
+bytes of typed telemetry. The wire parser enforces the exact declared length,
+the Report body limit and the datagram limit. This runtime slice sends no
+extras and rejects received extras until a typed telemetry validator is wired
+in. It also rejects any directive-bearing Ack and any nonempty outcome Report.
 Absent fields must be all zero. Invalid BSSID, frequency, trial duration,
 presence flags, or outcome state are rejected. The `DirectiveGate` binds an
 accepted command to the current controller boot, agent boot, Report sequence

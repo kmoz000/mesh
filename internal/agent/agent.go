@@ -65,9 +65,12 @@ type Agent struct {
 	boot       wmproto.BootID
 	seq        uint64
 
-	neighbors NeighborSource
-	radios    RadioSource
-	position  PositionSource
+	neighbors      NeighborSource
+	radios         RadioSource
+	position       PositionSource
+	protocolV3     bool // explicit opt-in; default runtime remains v2
+	peerMaxVersion uint8
+	peerCapBoot    wmproto.BootID
 
 	controllerAlive bool
 	lastContact     time.Time
@@ -124,6 +127,7 @@ type Config struct {
 	Neighbors  NeighborSource
 	Radios     RadioSource    // optional; nil means no radio records
 	Position   PositionSource // optional; nil means GPS reporting disabled
+	ProtocolV3 bool           // opt-in for v3 negotiation; no path actuation
 	RNG        io.Reader      // nil uses crypto/rand for the boot id and ephemeral key
 }
 
@@ -174,6 +178,7 @@ func New(cfg Config) (*Agent, error) {
 		neighbors:  cfg.Neighbors,
 		radios:     cfg.Radios,
 		position:   cfg.Position,
+		protocolV3: cfg.ProtocolV3,
 	}, nil
 }
 
@@ -241,6 +246,9 @@ func (a *Agent) Announce(dst []byte, now time.Time) (int, error) {
 		Flags:    a.urgentAnn,
 	}
 	a.urgentAnn = 0
+	if a.protocolV3 {
+		return a.codec.EncodeCapableV2(dst, h, a.pub[:])
+	}
 	return a.codec.Encode(dst, h, a.pub[:])
 }
 
@@ -254,6 +262,9 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 	h, body, decErr := a.codec.Decode(data, a.controller)
 	if decErr != nil {
 		return nil, decErr
+	}
+	if h.WireVersion > wmproto.Version && !a.protocolV3 {
+		return nil, wmproto.ErrVersion
 	}
 	pinned := a.haveCtrl && h.Boot == a.ctrlBoot
 	if pinned && h.Sequence <= a.ctrlSeq {
@@ -289,6 +300,7 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			a.sessBoot, a.sessPub, a.haveSess = h.Boot, q.CtrlPub, true
 		}
 		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
+		a.peerCapBoot, a.peerMaxVersion = h.Boot, h.MaxVersion
 		if q.AgentSeq > a.lastEcho {
 			a.lastEcho = q.AgentSeq
 		}
@@ -317,8 +329,19 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		return dst[:n], nil
 	case wmproto.Ack:
 		var ack wmproto.AckBody
-		if err := wmproto.ParseAck(body, &ack); err != nil {
-			return nil, err
+		if h.WireVersion >= 3 {
+			var v3 wmproto.AckBodyV3
+			if err := wmproto.ParseAckV3(body, &v3); err != nil {
+				return nil, err
+			}
+			if v3.HasDirective { // directive actuation is not wired in this slice
+				return nil, wmproto.ErrBody
+			}
+			ack = v3.AckBody
+		} else {
+			if err := wmproto.ParseAck(body, &ack); err != nil {
+				return nil, err
+			}
 		}
 		if !pinned || !a.haveReport || ack.AgentBoot != a.boot ||
 			ack.ReportSeq != a.reportSeq || h.Exchange != a.reportChal {
@@ -357,7 +380,14 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		}
 	}
 	var body [wmproto.MaxBody]byte
-	encoded, err := wmproto.AppendReport(body[:0], &rb)
+	useV3 := a.protocolV3 && a.peerMaxVersion >= wmproto.MaxVersion && a.peerCapBoot == a.ctrlBoot
+	var encoded []byte
+	var err error
+	if useV3 {
+		encoded, err = wmproto.AppendReportV3(body[:0], &rb)
+	} else {
+		encoded, err = wmproto.AppendReport(body[:0], &rb)
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -373,7 +403,12 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		LeaseSeconds: wmproto.ReportLease,
 		KeyID:        a.keyID,
 	}
-	n, err := a.codec.Encode(dst, h, encoded)
+	var n int
+	if useV3 {
+		n, err = a.codec.EncodeV3(dst, h, encoded, a.peerMaxVersion)
+	} else {
+		n, err = a.codec.Encode(dst, h, encoded)
+	}
 	if err != nil {
 		return 0, err
 	}

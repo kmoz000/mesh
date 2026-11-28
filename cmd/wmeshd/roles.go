@@ -1215,6 +1215,7 @@ func runController(args []string) error {
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
+	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -1233,6 +1234,9 @@ func runController(args []string) error {
 	ctrl, err := controller.New(network, self, nil)
 	if err != nil {
 		return err
+	}
+	if *protocolV3 {
+		ctrl.EnableProtocolV3()
 	}
 	if *staleTTL > 0 {
 		ctrl.SetStaleTTL(time.Duration(*staleTTL) * time.Second)
@@ -1826,6 +1830,7 @@ func runAgent(args []string) error {
 	ctrlHex := fs.String("controller-id", "", "controller node id, 32 hex chars (16 bytes)")
 	keyFile := fs.String("key-file", "", "file holding this agent's 32-byte key (hex or raw); or set WMESH_KEY")
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
+	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
@@ -1912,6 +1917,7 @@ func runAgent(args []string) error {
 		Neighbors:  neighbors,
 		Radios:     radioSrc,
 		Position:   positionSourceOrNil(gpsSrc),
+		ProtocolV3: *protocolV3,
 	})
 	for i := range key { // wipe the key copy from this frame; the codec holds its own HMAC state
 		key[i] = 0

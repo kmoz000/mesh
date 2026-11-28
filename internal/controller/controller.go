@@ -122,11 +122,16 @@ type Controller struct {
 	cookieKey [32]byte  // secret for probe cookies; gone at exit
 	started   time.Time // origin of the cookie clock, set on first use
 
-	ex      wmproto.Controller
-	agents  [MaxAgents]agentCfg
-	nAgents int
-	nodes   [MaxAgents]nodeRecord
+	ex         wmproto.Controller
+	agents     [MaxAgents]agentCfg
+	nAgents    int
+	nodes      [MaxAgents]nodeRecord
+	protocolV3 bool // explicit opt-in; default runtime remains v2
 }
+
+// EnableProtocolV3 opts this controller into v3 capability advertisement and
+// no-directive v3 Ack exchange. It does not enable path actuation.
+func (c *Controller) EnableProtocolV3() { c.protocolV3 = true }
 
 // New builds a controller for one network with the given self id. rng supplies
 // unpredictable challenge bytes; pass nil to use crypto/rand.
@@ -266,8 +271,22 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 	if decErr != nil {
 		return wmproto.NodeID{}, wmproto.VerdictDrop, nil, decErr
 	}
+	if h.WireVersion > wmproto.Version && !c.protocolV3 {
+		return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrVersion
+	}
 	switch h.Type {
 	case wmproto.Report:
+		if h.WireVersion >= 3 {
+			var checked wmproto.ReportBody
+			if err := wmproto.ParseReport(body, &checked, h.WireVersion); err != nil {
+				return h.Sender, wmproto.VerdictDrop, nil, err
+			}
+			if checked.Outcome != (wmproto.PathOutcome{}) || checked.NumExtras != 0 {
+				// This slice neither issues directives nor interprets candidate
+				// TLVs. Reject them before consuming the exchange challenge.
+				return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrBody
+			}
+		}
 		// The session vouches only for the boot it was derived against.
 		if !cfg.havePinned || h.Boot != cfg.pinnedBoot {
 			return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrChallenge
@@ -393,8 +412,19 @@ func (c *Controller) buildProbe(cfg *agentCfg, k int, ann wmproto.Header, pub *[
 }
 
 func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst []byte) (int, error) {
-	var buf [wmproto.AckBodySize]byte
-	body := wmproto.AppendAck(buf[:0], &wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence})
+	var buf [wmproto.AckBodySizeV3]byte
+	var body []byte
+	if c.protocolV3 && report.WireVersion >= 3 {
+		var err error
+		body, err = wmproto.AppendAckV3(buf[:0], &wmproto.AckBodyV3{
+			AckBody: wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence},
+		})
+		if err != nil {
+			return 0, err
+		}
+	} else {
+		body = wmproto.AppendAck(buf[:0], &wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence})
+	}
 	cfg.outSeq++
 	h := wmproto.Header{
 		Type:     wmproto.Ack,
@@ -404,6 +434,9 @@ func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst [
 		Exchange: report.Exchange,
 		Sequence: cfg.outSeq,
 		KeyID:    cfg.keys[k].keyID,
+	}
+	if c.protocolV3 && report.WireVersion >= 3 {
+		return cfg.keys[k].codec.EncodeV3(dst, h, body, report.MaxVersion)
 	}
 	return cfg.keys[k].codec.Encode(dst, h, body)
 }
@@ -579,6 +612,9 @@ func (c *Controller) encodeQuery(cfg *agentCfg, codec *wmproto.Codec, k int, fla
 		Exchange: chal,
 		Sequence: cfg.outSeq,
 		KeyID:    cfg.keys[k].keyID,
+	}
+	if c.protocolV3 {
+		return codec.EncodeCapableV2(dst, h, body)
 	}
 	return codec.Encode(dst, h, body)
 }
