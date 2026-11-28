@@ -647,6 +647,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	writeTransportFeat(w, feat)
 	writeMetrics(w, met, "controller", now, nrtt)
 	writeKernelStackStatus(w, kst, hub)
+	writeQSDKTDMAStatus(w)
 	w.close('}')
 	return append(w.b, '\n')
 }
@@ -795,6 +796,7 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 	writePosition(w, s.HasPosition, s.Position)
 	writeMetrics(w, met, "agent", now, nil)
 	writeKernelStackStatus(w, kst, hub)
+	writeQSDKTDMAStatus(w)
 	w.close('}')
 	return append(w.b, '\n')
 }
