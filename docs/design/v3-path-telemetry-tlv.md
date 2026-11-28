@@ -31,3 +31,13 @@ corroborate advertised security and current reachability, and validate the
 applied tree before any path directive. The current T2 root's hostapd
 `GET_CONFIG` omits PMF, so its owned BSS record carries `PMFKnown=false` until
 a separate trusted PMF source is implemented. No active scan is issued.
+
+The agent accepts an optional `PathTelemetrySource` that returns an already
+cached snapshot when it builds a negotiated v3 Report. This callback must not
+read sockets or initiate scans. Invalid snapshots fail Report construction;
+v2 never calls the source. The controller parses TLVs before accepting the
+Report challenge and rejects a fresh second node claiming the same owned AP
+BSSID. It copies typed extras into the node view only after the authenticated
+Report passes freshness checks. Candidate entries remain advisory. This
+pipeline does not yet wire a live cache provider into the daemon or issue path
+directives.

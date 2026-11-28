@@ -16,6 +16,7 @@ import (
 	"io"
 	"time"
 
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -85,18 +86,20 @@ func (a *agentCfg) keyIndex(keyID uint16) int {
 
 // Node is a decoded, read-only view of one agent's latest accepted report.
 type Node struct {
-	ID          wmproto.NodeID
-	Boot        wmproto.BootID
-	Sequence    uint64
-	Radios      [wmproto.MaxRadios]wmproto.RadioRecord
-	NumRadios   int
-	Links       [wmproto.MaxLinks]wmproto.LinkRecord
-	NumLinks    int
-	Position    wmproto.PositionRecord
-	HasPosition bool
-	LastSeen    time.Time // newest moment the node is proven to have been alive
-	LastReport  time.Time // the same for the newest accepted Report: the age of the telemetry above
-	Stale       bool
+	ID               wmproto.NodeID
+	Boot             wmproto.BootID
+	Sequence         uint64
+	Radios           [wmproto.MaxRadios]wmproto.RadioRecord
+	NumRadios        int
+	Links            [wmproto.MaxLinks]wmproto.LinkRecord
+	NumLinks         int
+	Position         wmproto.PositionRecord
+	HasPosition      bool
+	PathTelemetry    pathtelemetry.Extras // authenticated v3 Report; cached candidates remain advisory
+	HasPathTelemetry bool
+	LastSeen         time.Time // newest moment the node is proven to have been alive
+	LastReport       time.Time // the same for the newest accepted Report: the age of the telemetry above
+	Stale            bool
 	// TelemetryStale: the node is alive, but no Report has been accepted from
 	// it within the stale TTL, so Radios, Links and Position are old.
 	TelemetryStale bool
@@ -276,15 +279,21 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 	}
 	switch h.Type {
 	case wmproto.Report:
+		var pathExtras pathtelemetry.Extras
 		if h.WireVersion >= 3 {
 			var checked wmproto.ReportBody
 			if err := wmproto.ParseReport(body, &checked, h.WireVersion); err != nil {
 				return h.Sender, wmproto.VerdictDrop, nil, err
 			}
-			if checked.Outcome != (wmproto.PathOutcome{}) || checked.NumExtras != 0 {
-				// This slice neither issues directives nor interprets candidate
-				// TLVs. Reject them before consuming the exchange challenge.
+			if checked.Outcome != (wmproto.PathOutcome{}) {
+				// No path directive has been issued in this slice.
 				return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrBody
+			}
+			if err := pathtelemetry.Parse(checked.Extras[:checked.NumExtras], &pathExtras); err != nil {
+				return h.Sender, wmproto.VerdictDrop, nil, err
+			}
+			if c.duplicateAPOwner(h.Sender, &pathExtras, now) {
+				return h.Sender, wmproto.VerdictDrop, nil, ErrDuplicate
 			}
 		}
 		// The session vouches only for the boot it was derived against.
@@ -296,7 +305,7 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 			return h.Sender, wmproto.VerdictDrop, nil, err
 		}
 		cfg.pinnedKey = k
-		if err := c.storeReport(h, body, provenAt, now); err != nil {
+		if err := c.storeReport(h, body, pathExtras, provenAt, now); err != nil {
 			return h.Sender, wmproto.VerdictFresh, nil, err
 		}
 		n, ackErr := c.buildAck(cfg, k, h, ackBuf)
@@ -454,7 +463,26 @@ func (c *Controller) alive(n *Node, provenAt, now time.Time) {
 	}
 }
 
-func (c *Controller) storeReport(h wmproto.Header, body []byte, provenAt, now time.Time) error {
+// duplicateAPOwner rejects conflicting locally owned BSSID claims from fresh
+// authenticated reports. Candidate cache observations never assert ownership.
+func (c *Controller) duplicateAPOwner(sender wmproto.NodeID, incoming *pathtelemetry.Extras, now time.Time) bool {
+	for i := range c.nodes {
+		n := &c.nodes[i]
+		if !n.used || n.ID == sender || !n.HasPathTelemetry || now.Sub(n.LastReport) > c.staleTTL {
+			continue
+		}
+		for a := 0; a < incoming.NumAPBSS; a++ {
+			for b := 0; b < n.PathTelemetry.NumAPBSS; b++ {
+				if incoming.APBSS[a].BSSID == n.PathTelemetry.APBSS[b].BSSID {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func (c *Controller) storeReport(h wmproto.Header, body []byte, pathExtras pathtelemetry.Extras, provenAt, now time.Time) error {
 	var rb wmproto.ReportBody
 	if err := wmproto.ParseReport(body, &rb, h.WireVersion); err != nil {
 		return err
@@ -475,6 +503,8 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, provenAt, now ti
 	rec.NumRadios = rb.NumRadios
 	rec.Links = rb.Links
 	rec.NumLinks = rb.NumLinks
+	rec.PathTelemetry = pathExtras
+	rec.HasPathTelemetry = h.WireVersion >= 3 && rb.NumExtras > 0
 	if rb.NumPositions > 0 {
 		rec.Position = rb.Positions[0]
 		rec.HasPosition = true

@@ -17,6 +17,7 @@ import (
 	"io"
 	"time"
 
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -55,6 +56,13 @@ type PositionSource interface {
 	Position(now time.Time) (wmproto.PositionRecord, bool)
 }
 
+// PathTelemetrySource returns a cached, bounded snapshot. Implementations must
+// not read sockets, scan, or block in the Report hot path. A false result omits
+// extras; candidate observations remain advisory, never verified ownership.
+type PathTelemetrySource interface {
+	Snapshot(now time.Time) (pathtelemetry.Extras, bool)
+}
+
 // Agent holds one agent's identity, codec, and liveness state.
 type Agent struct {
 	self       wmproto.NodeID
@@ -68,6 +76,7 @@ type Agent struct {
 	neighbors      NeighborSource
 	radios         RadioSource
 	position       PositionSource
+	pathTelemetry  PathTelemetrySource
 	protocolV3     bool // explicit opt-in; default runtime remains v2
 	peerMaxVersion uint8
 	peerCapBoot    wmproto.BootID
@@ -119,16 +128,17 @@ type Agent struct {
 
 // Config carries the agent's identity and shared key with its controller.
 type Config struct {
-	Network    wmproto.NetworkID
-	Self       wmproto.NodeID
-	Controller wmproto.NodeID
-	KeyID      uint16
-	Key        []byte // 32 bytes
-	Neighbors  NeighborSource
-	Radios     RadioSource    // optional; nil means no radio records
-	Position   PositionSource // optional; nil means GPS reporting disabled
-	ProtocolV3 bool           // opt-in for v3 negotiation; no path actuation
-	RNG        io.Reader      // nil uses crypto/rand for the boot id and ephemeral key
+	Network       wmproto.NetworkID
+	Self          wmproto.NodeID
+	Controller    wmproto.NodeID
+	KeyID         uint16
+	Key           []byte // 32 bytes
+	Neighbors     NeighborSource
+	Radios        RadioSource         // optional; nil means no radio records
+	Position      PositionSource      // optional; nil means GPS reporting disabled
+	PathTelemetry PathTelemetrySource // optional cached v3 AP/candidate telemetry
+	ProtocolV3    bool                // opt-in for v3 negotiation; no path actuation
+	RNG           io.Reader           // nil uses crypto/rand for the boot id and ephemeral key
 }
 
 // New builds an agent. It draws a random per-process boot id so a restart is
@@ -167,18 +177,19 @@ func New(cfg Config) (*Agent, error) {
 	var pub [wmproto.PubKeySize]byte
 	copy(pub[:], priv.PublicKey().Bytes())
 	return &Agent{
-		priv:       priv,
-		pub:        pub,
-		self:       cfg.Self,
-		controller: cfg.Controller,
-		network:    cfg.Network,
-		codec:      codec,
-		keyID:      cfg.KeyID,
-		boot:       boot,
-		neighbors:  cfg.Neighbors,
-		radios:     cfg.Radios,
-		position:   cfg.Position,
-		protocolV3: cfg.ProtocolV3,
+		priv:          priv,
+		pub:           pub,
+		self:          cfg.Self,
+		controller:    cfg.Controller,
+		network:       cfg.Network,
+		codec:         codec,
+		keyID:         cfg.KeyID,
+		boot:          boot,
+		neighbors:     cfg.Neighbors,
+		radios:        cfg.Radios,
+		position:      cfg.Position,
+		pathTelemetry: cfg.PathTelemetry,
+		protocolV3:    cfg.ProtocolV3,
 	}, nil
 }
 
@@ -384,6 +395,17 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 	var encoded []byte
 	var err error
 	if useV3 {
+		if a.pathTelemetry != nil {
+			if extras, ok := a.pathTelemetry.Snapshot(now); ok {
+				var raw [pathtelemetry.MaxBytes]byte
+				encodedExtras, e := pathtelemetry.Append(raw[:0], extras)
+				if e != nil {
+					return 0, e
+				}
+				copy(rb.Extras[:], encodedExtras)
+				rb.NumExtras = len(encodedExtras)
+			}
+		}
 		encoded, err = wmproto.AppendReportV3(body[:0], &rb)
 	} else {
 		encoded, err = wmproto.AppendReport(body[:0], &rb)
