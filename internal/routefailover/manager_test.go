@@ -8,6 +8,8 @@ import (
 
 type fakeOps struct {
 	addr               map[string]bool
+	ownersErr          error
+	ownersOverride     []string
 	routes             []Route
 	log                []string
 	noopDel            string
@@ -20,6 +22,21 @@ type fakeOps struct {
 }
 
 func (f *fakeOps) HasAddress(name, _ string) (bool, error) { return f.addr[name], nil }
+func (f *fakeOps) AddressOwners(_ string) ([]string, error) {
+	if f.ownersErr != nil {
+		return nil, f.ownersErr
+	}
+	if f.ownersOverride != nil {
+		return append([]string(nil), f.ownersOverride...), nil
+	}
+	var owners []string
+	for name, has := range f.addr {
+		if has {
+			owners = append(owners, name)
+		}
+	}
+	return owners, nil
+}
 func (f *fakeOps) AddAddress(name, _ string) error {
 	f.log = append(f.log, "add "+name)
 	if name == f.failAdd {
@@ -79,6 +96,38 @@ func testManager(t *testing.T, f *fakeOps) *Manager {
 func initialOps() *fakeOps {
 	return &fakeOps{addr: map[string]bool{"wmbhmld0": true},
 		routes: []Route{{Gateway: "10.98.98.1", Device: "wmbhmld0", Metric: 100}}}
+}
+
+func TestRefusesStaleFallbackAddressOwnerWithoutMutation(t *testing.T) {
+	f := &fakeOps{addr: map[string]bool{"wmbhsta0": true},
+		routes: []Route{{Gateway: "10.98.98.1", Device: "wmbhsta0", Metric: 100}}}
+	m, err := New(Config{MLO: "wmbhmld0", Single: "wmbhsta1", Address: "10.98.98.2/30", Gateway: "10.98.98.1"}, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := m.Reconcile("wmbhsta1")
+	if err == nil || changed || len(f.log) != 0 || !f.addr["wmbhsta0"] || f.addr["wmbhsta1"] || f.routes[0].Device != "wmbhsta0" {
+		t.Fatalf("stale fallback was disturbed or duplicate created: changed=%v err=%v log=%v addr=%v routes=%v", changed, err, f.log, f.addr, f.routes)
+	}
+}
+
+func TestRefusesAddressOwnerInspectionFailureWithoutMutation(t *testing.T) {
+	f := initialOps()
+	f.ownersErr = errors.New("injected address enumeration failure")
+	m := testManager(t, f)
+	changed, err := m.Reconcile("wmbhsta0")
+	if err == nil || changed || len(f.log) != 0 || !f.addr["wmbhmld0"] || f.routes[0].Device != "wmbhmld0" {
+		t.Fatalf("address ownership inspection failure disturbed fallback: changed=%v err=%v log=%v addr=%v routes=%v", changed, err, f.log, f.addr, f.routes)
+	}
+}
+
+func TestRefusesSameHostWithDifferentPrefixWithoutMutation(t *testing.T) {
+	f := &fakeOps{addr: map[string]bool{}, ownersOverride: []string{"wmbhsta0"}}
+	m := testManager(t, f)
+	changed, err := m.Reconcile("wmbhsta0")
+	if err == nil || changed || len(f.log) != 0 || f.addr["wmbhsta0"] {
+		t.Fatalf("unexpected prefix was overwritten: changed=%v err=%v log=%v addr=%v", changed, err, f.log, f.addr)
+	}
 }
 
 func TestMovesAddressAndRouteInOrder(t *testing.T) {
