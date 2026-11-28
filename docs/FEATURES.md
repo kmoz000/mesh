@@ -16,7 +16,7 @@ forwarding, wired client failover, alternate-parent recovery, and loaded fault
 performance remain experimental. The optional neural predictor is disabled on
 the T2 profile because the driver does not supply the duration counters it
 requires. The matrices below describe implemented capabilities; they are not
-all production qualifications. See the [release critical path](validation/t2-release-critical-path-2026-11-28.md).
+all production qualifications. See the [release critical path](https://github.com/kmoz000/mesh/blob/release/candidate13-boot-guard/docs/validation/t2-release-critical-path-2026-11-28.md).
 
 ## Control plane
 
