@@ -34,10 +34,12 @@ phase logs are in [the review evidence](evidence/candidate21-mloresume/).
 
 The next diagnostic is to capture **fresh relay scan results while these
 BSSes are enabled**, including the `wmesh-mlo` BSS timestamp and MLO IE. The
-relay manager only attempts promotion after a fresh scan match; this is a
-code-level hypothesis, not a proven cause of this window's nonassociation.
-If scan visibility is present, inspect the manager's join and supplicant
-attempt logs before changing the driver or retry policy. Keep AP-link fault
+relay manager also refuses to tear down the live platform-adopted 6595 MHz
+station because it does not own that interface; this check occurs before the
+fresh-scan gate. The scan result therefore does not explain why automatic
+promotion was not attempted in this configuration. A disjoint 5 GHz fallback could keep service up while a separate guarded
+transition releases the adopted 6 GHz station; configuring the 5 GHz radio
+alone does not free the occupied MLO radio. Keep AP-link fault
 entry points disabled until both station links report connected, nonzero
 frequencies and simultaneous positive data-packet deltas.
 
@@ -75,7 +77,7 @@ the root phase log SHA-256 is
 This directly supports a **QSDK scan visibility problem** in the relay's
 working station view. It does not yet distinguish absent over-the-air
 beacons from firmware/supplicant filtering of MLO or MBSSID profiles. The
-next smallest diagnostic is a passive monitor capture or an independent
-scanner on 6595 MHz during the same bounded AP window. Do not force MLO
-association until that visibility is understood and the fallback path is
-independently measured.
+platform-adopted station ownership gate is an independent, earlier blocker to
+automatic promotion. A passive 5955 MHz capture subsequently confirmed root
+MLO link 3 beacons; 6595 MHz visibility remains unproved. Do not force MLO
+association until the fallback path is independently measured.

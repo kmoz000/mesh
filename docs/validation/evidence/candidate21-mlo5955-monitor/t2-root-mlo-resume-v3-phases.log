@@ -1,0 +1,7 @@
+2026-11-28T17:31:26Z uptime=200672.28 phase=active_written
+2026-11-28T17:31:26Z uptime=200672.29 phase=watchdog_ready
+2026-11-28T17:31:27Z uptime=200673.29 phase=watchdog_armed
+2026-11-28T17:31:28Z uptime=200673.36 phase=before_bss_add
+2026-11-28T17:31:28Z uptime=200673.91 phase=both_bsses_enabled
+2026-11-28T17:32:23Z uptime=200729.29 phase=before_bss_stop
+2026-11-28T17:32:24Z uptime=200729.47 phase=bsses_stopped
