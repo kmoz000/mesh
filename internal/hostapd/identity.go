@@ -47,7 +47,7 @@ func firstField(reply string, names ...string) string {
 }
 
 // ParseAPIdentity requires agreement where STATUS and GET_CONFIG both expose
-// an identity. It never reads or retains credential fields.
+// an identity. It does not parse or return credential fields.
 func ParseAPIdentity(status, config string, now time.Time) (APIdentity, error) {
 	if now.IsZero() || strings.HasPrefix(strings.TrimSpace(status), "FAIL") ||
 		strings.HasPrefix(strings.TrimSpace(config), "FAIL") {
