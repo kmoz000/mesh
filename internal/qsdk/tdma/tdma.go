@@ -25,12 +25,12 @@ var stationHeader = regexp.MustCompile(`^STA\[([0-9a-fA-F:]{17})\] BSSID\[([0-9a
 // Config is the driver-decoded cfg readback. LimitMbps is the configured TDMA
 // scheduler limit, not measured application throughput or PHY bitrate.
 type Config struct {
-	Enabled     bool
-	GroupPolicy uint8
-	LimitMbps   uint16
-	SlotMS      uint8
-	GuardMS     uint8
-	SlotCount   uint16
+	Enabled     bool   `json:"enabled"`
+	GroupPolicy uint8  `json:"group_policy"`
+	LimitMbps   uint16 `json:"limit_mbps"`
+	SlotMS      uint8  `json:"slot_ms"`
+	GuardMS     uint8  `json:"guard_ms"`
+	SlotCount   uint16 `json:"slot_count"`
 }
 
 type Queue struct {
@@ -39,6 +39,7 @@ type Queue struct {
 	InboundBytes       uint64
 	OutboundPackets    uint64
 	OutboundBytes      uint64
+	HaveOutboundBytes  bool
 	DroppedPackets     uint64
 	DroppedBytes       uint64
 	HaveDroppedPackets bool
@@ -46,17 +47,19 @@ type Queue struct {
 }
 
 type Station struct {
-	MAC             string
-	BSSID           string
-	GroupID         int
-	Active          bool
-	AllocatedSlotMS uint64
-	QuotaBytes      uint64
-	LimitMbps       uint32
-	TX              Queue
-	RX              Queue
-	HaveTXQueue     bool
-	HaveRXQueue     bool
+	MAC                 string
+	BSSID               string
+	GroupID             int
+	Active              bool
+	AllocatedSlotMS     uint64
+	HaveAllocatedSlotMS bool
+	QuotaBytes          uint64
+	HaveQuotaBytes      bool
+	LimitMbps           uint32
+	TX                  Queue
+	RX                  Queue
+	HaveTXQueue         bool
+	HaveRXQueue         bool
 }
 
 type Stats struct {
@@ -309,12 +312,14 @@ func ParseStats(text string) (Stats, error) {
 					return stats, err
 				}
 				st.AllocatedSlotMS = n
+				st.HaveAllocatedSlotMS = true
 			case "quota bytes":
 				n, err := number(value, unit, 1<<64-1)
 				if err != nil {
 					return stats, err
 				}
 				st.QuotaBytes = n
+				st.HaveQuotaBytes = true
 			case "limit_mbps":
 				n, err := number(value, "Mbps", 1<<32-1)
 				if err != nil {
@@ -347,6 +352,7 @@ func ParseStats(text string) (Stats, error) {
 				q.OutboundPackets = n
 			case "outbound bytes":
 				q.OutboundBytes = n
+				q.HaveOutboundBytes = true
 			case "drop pkts":
 				q.DroppedPackets = n
 				q.HaveDroppedPackets = true
