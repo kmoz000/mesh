@@ -7,6 +7,8 @@ import (
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/hostapd"
 	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/radio"
+	"wantasticmesh/internal/wmproto"
 )
 
 const (
@@ -37,6 +39,7 @@ type pathCandidateSource struct {
 type cachedAP struct {
 	radio    uint8
 	identity hostapd.APIdentity
+	owned    bool
 }
 
 type cachedCandidate struct {
@@ -211,11 +214,12 @@ func (c *pathTelemetryCache) Refresh(now time.Time) {
 			if duplicate {
 				continue
 			}
-			observedAP[nObservedAP] = cachedAP{s.radio, a}
+			observedAP[nObservedAP] = cachedAP{radio: s.radio, identity: a}
 			nObservedAP++
 			if s.stations != nil && nObservedParentStations < len(observedParentStations) {
 				macs, err := s.stations(a.BSSID, pathTelemetryReadTimeout)
 				if err == nil {
+					observedAP[nObservedAP-1].owned = c.expectedSSID != ""
 					for _, mac := range macs {
 						if nObservedParentStations == len(observedParentStations) {
 							break
@@ -340,4 +344,29 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 		}
 	}
 	return out, out.NumAPBSS+out.NumCandidates+out.NumParentStations > 0 || out.ParentProof.Present
+}
+
+// A relay's downstream AP can occupy a different radio from its uplink STA.
+// Mark it in the same radio report used by the planner, but only while an
+// independent, ownership-checked hostapd station enumeration remains fresh.
+type relayRadioSource struct {
+	base  *radio.Source
+	cache *pathTelemetryCache
+}
+
+func (s relayRadioSource) Radios(dst []wmproto.RadioRecord, now time.Time) int {
+	n := s.base.Radios(dst, now)
+	s.cache.mu.Lock()
+	defer s.cache.mu.Unlock()
+	for _, ap := range s.cache.cachedAP[:s.cache.numCachedAP] {
+		if !ap.owned || !freshPathEvidenceAt(now, pathTelemetryMaxAge, ap.identity.ObservedAt) {
+			continue
+		}
+		for i := range dst[:n] {
+			if dst[i].Index == ap.radio {
+				dst[i].Flags |= wmproto.RadioBackhaul
+			}
+		}
+	}
+	return n
 }

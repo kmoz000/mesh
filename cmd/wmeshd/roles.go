@@ -1638,15 +1638,6 @@ func runController(args []string) error {
 				wasStale[nd.ID] = nd.Stale
 			}
 		}
-		nIDs := ctrl.Agents(agentIDs[:])
-		for i := 0; i < nIDs; i++ {
-			id := agentIDs[i]
-			// Look the address up first: issuing a challenge that is never
-			// sent would only age the ones the agent can still answer.
-			if addr, ok := target(id); ok && ctrl.NeedsQuery(id, now) {
-				query(id, addr, now)
-			}
-		}
 		if pathActor != nil && now.Sub(pathTickAt) >= tickInterval {
 			pathTickAt = now
 			n := ctrl.Nodes(nodeBuf)
@@ -1656,12 +1647,27 @@ func runController(args []string) error {
 			before := pathActor.pending
 			status := pathActor.Tick(local, nodeBuf[:n], pathApplied, now)
 			if before == nil && pathActor.pending != nil {
+				// A new challenge obtains a second authenticated report while
+				// the independently observed scan and readiness are still fresh.
+				id := pathActor.pending.Node
+				if addr, ok := target(id); ok && !ctrl.Unanswered(id) {
+					query(id, addr, now)
+				}
 				fmt.Fprintf(os.Stderr, "parent-trial: queued id=%d node=%x target=%x\n",
 					pathActor.pending.Directive.ID, pathActor.pending.Node,
 					pathActor.pending.Directive.TargetNode)
 			} else if before != nil && pathActor.pending == nil && status == coord.ScheduleReady {
 				fmt.Fprintf(os.Stderr, "parent-trial: reconciled id=%d node=%x\n",
 					before.Directive.ID, before.Node)
+			}
+		}
+		nIDs := ctrl.Agents(agentIDs[:])
+		for i := 0; i < nIDs; i++ {
+			id := agentIDs[i]
+			// Look the address up first: issuing a challenge that is never
+			// sent would only age the ones the agent can still answer.
+			if addr, ok := target(id); ok && ctrl.NeedsQuery(id, now) {
+				query(id, addr, now)
 			}
 		}
 		// Publish the view every tickInterval, and at once when a node joined,
@@ -1971,11 +1977,13 @@ func runAgent(args []string) error {
 		}
 	}
 	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
+	var reportRadios agent.RadioSource = radioSrc
 	var pathCache *pathTelemetryCache
 	var pathSource agent.PathTelemetrySource
 	if *protocolV3 {
 		pathCache = newRuntimePathTelemetryCache(bhMgr)
 		pathSource = pathCache
+		reportRadios = relayRadioSource{base: radioSrc, cache: pathCache}
 	}
 	var targetNode wmproto.NodeID
 	if *parentTrial && !*parentDiscovered {
@@ -2004,7 +2012,7 @@ func runAgent(args []string) error {
 		KeyID:         uint16(*keyID),
 		Key:           key,
 		Neighbors:     neighbors,
-		Radios:        radioSrc,
+		Radios:        reportRadios,
 		Position:      positionSourceOrNil(gpsSrc),
 		ProtocolV3:    *protocolV3,
 		PathTelemetry: pathSource,

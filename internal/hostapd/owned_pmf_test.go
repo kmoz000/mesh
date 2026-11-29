@@ -31,3 +31,23 @@ func TestEnrichOwnedPMFRequiresExactLiveIdentity(t *testing.T) {
 		})
 	}
 }
+
+func TestOwnedChannelMatchesLiveBand(t *testing.T) {
+	for _, tc := range []struct {
+		channel, frequency int
+		class, mode        string
+		want               bool
+	}{
+		{1, 2412, "", "g", true}, {14, 2484, "82", "b", true},
+		{36, 5180, "", "a", true}, {36, 5180, "115", "", true},
+		{1, 5955, "131", "a", true}, {37, 6135, "133", "a", true},
+		{2, 5935, "136", "", true}, {129, 6595, "137", "", true},
+		{1, 2412, "131", "", false}, {1, 2412, "", "a", false},
+		{1, 5955, "136", "", false}, {2, 5935, "131", "", false},
+		{36, 5180, "invalid", "", false}, {37, 6130, "133", "a", false},
+	} {
+		if got := ownedChannelMatches(tc.channel, tc.frequency, tc.class, tc.mode); got != tc.want {
+			t.Errorf("channel %d, %d MHz, class %q, mode %q: got %v", tc.channel, tc.frequency, tc.class, tc.mode, got)
+		}
+	}
+}

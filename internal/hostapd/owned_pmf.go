@@ -41,11 +41,7 @@ func EnrichOwnedPMF(a APIdentity, status, generated, iface, ctrlDir string) (API
 	if err != nil || channel <= 0 {
 		return a, ErrOwnedPMF
 	}
-	frequency := 5000 + channel*5
-	if fields["op_class"] == "134" || fields["op_class"] == "137" {
-		frequency = 5950 + channel*5
-	}
-	if frequency != statusFreq {
+	if !ownedChannelMatches(channel, statusFreq, fields["op_class"], fields["hw_mode"]) {
 		return a, ErrOwnedPMF
 	}
 	pmf, err := strconv.ParseUint(fields["ieee80211w"], 10, 8)
@@ -54,4 +50,32 @@ func EnrichOwnedPMF(a APIdentity, status, generated, iface, ctrlDir string) (API
 	}
 	a.PMF, a.PMFKnown = uint8(pmf), true
 	return a, nil
+}
+
+// A channel number alone is ambiguous across bands. Match the live frequency
+// against the configured primary channel and any explicit operating class.
+func ownedChannelMatches(ch, freq int, class, mode string) bool {
+	var allowed bool
+	var first, last int
+	switch {
+	case freq >= 2412 && freq <= 2484:
+		allowed = (mode == "" || mode == "g" || mode == "b") &&
+			((ch >= 1 && ch <= 13 && freq == 2407+5*ch) || (ch == 14 && freq == 2484))
+		first, last = 81, 84
+	case freq >= 5000 && freq < 5925:
+		allowed = (mode == "" || mode == "a") && ch > 0 && ch <= 184 && freq == 5000+5*ch
+		first, last = 115, 130
+	case freq >= 5935 && freq <= 7115:
+		allowed = (mode == "" || mode == "a") &&
+			((ch == 2 && freq == 5935) || (ch >= 1 && ch <= 233 && ch%4 == 1 && freq == 5950+5*ch))
+		first, last = 131, 137
+	}
+	if !allowed || class == "" {
+		return allowed
+	}
+	n, err := strconv.Atoi(class)
+	if n == 136 || freq == 5935 {
+		return n == 136 && freq == 5935
+	}
+	return err == nil && n >= first && n <= last
 }

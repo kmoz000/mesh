@@ -8,6 +8,8 @@ import (
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/hostapd"
 	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/radio"
+	"wantasticmesh/internal/wmproto"
 )
 
 type fakePathCandidates struct {
@@ -188,5 +190,28 @@ func TestTrialScanPrecedesOlderAdvisoryCacheAndKeepsItsOriginalAge(t *testing.T)
 	got, _ = cache.Snapshot(now.Add(3 * time.Second))
 	if got.NumCandidates != 2 || got.Candidates[0].AgeMS != 11000 {
 		t.Fatalf("expired readiness refreshed old scan: %+v", got.Candidates)
+	}
+}
+
+func TestRelayRadioSourceRequiresFreshOwnedMeshAP(t *testing.T) {
+	now := time.Now()
+	cache := newPathTelemetryCache(nil, nil)
+	base := radio.NewSource(radio.Capabilities{Radios: []radio.Radio{{Index: 2}, {Index: 3}}})
+	source := relayRadioSource{base, cache}
+	var dst [wmproto.MaxRadios]wmproto.RadioRecord
+	cache.numCachedAP = 1
+	cache.cachedAP[0] = cachedAP{radio: 2, identity: hostapd.APIdentity{ObservedAt: now}}
+	for _, tc := range []struct {
+		owned bool
+		age   time.Duration
+		want  bool
+	}{
+		{false, 0, false}, {true, time.Second, true}, {true, -time.Second, false}, {true, pathTelemetryMaxAge + 1, false},
+	} {
+		cache.cachedAP[0].owned = tc.owned
+		if n := source.Radios(dst[:], now.Add(tc.age)); n != 2 ||
+			(dst[0].Flags&wmproto.RadioBackhaul != 0) != tc.want || dst[1].Flags&wmproto.RadioBackhaul != 0 {
+			t.Fatalf("owned %v, age %s: records %+v", tc.owned, tc.age, dst[:n])
+		}
 	}
 }
