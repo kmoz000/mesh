@@ -1,0 +1,15 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+123: br-lan    inet 192.168.200.2/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+121: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\       valid_lft forever preferred_lft forever
+Device "bld2q7" does not exist.
+Device "vhd2q7" does not exist.
+Device "vcd2q7" does not exist.
+iptables: Bad rule (does a matching rule exist in that chain?).
+iptables: Bad rule (does a matching rule exist in that chain?).
+iptables: Bad rule (does a matching rule exist in that chain?).
+28923 dnsmasq   2892 S    /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf.cfg01411c
+84e97037b342a1e6e0a0699fba1e392f51538d6498d28d27c8d637841c40039d  /etc/config/network
+61be0033f0b2a55f8cd7cffeac028ef81d491cf20d8ea753459d409379a64fc8  /etc/config/dhcp
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+bssid=02:03:7f:12:dd:df
+wpa_state=COMPLETED
