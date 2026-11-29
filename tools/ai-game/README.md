@@ -48,6 +48,31 @@ device/time holdout, calibration, and a separately versioned bundle before
 the model can affect any parent or health decision. Abrupt unannounced loss
 has no precursor and should not be expected to be predicted perfectly.
 
+## Compact temporal candidate (rejected)
+
+`temporal.py` trains a 12-input logistic alarm from current and earlier
+synthetic samples. It uses the 20-feature **research** schema, which differs
+from `internal/predict`'s 27-channel V2 runtime schema. The frozen research
+model is not a `wmeshd` bundle. The 148 float32 parameter bytes count twelve
+means, twelve scales, twelve weights, and one bias; JSON metadata is larger.
+
+The fit command reads only the development world. Its output was committed as
+`e1347b1` before seed `20261204` was generated. The separate evaluate command
+reads the frozen model and the fresh world without retraining or changing the
+threshold. Reproduce with Python 3.14 and NumPy 2.5.5:
+
+```sh
+python3.14 -m venv /tmp/wmesh-ai-venv
+/tmp/wmesh-ai-venv/bin/pip install numpy==2.5.5
+/tmp/wmesh-ai-venv/bin/python tools/ai-game/simulate.py --episodes 1200 --ticks 180 --seed 20261129 --output /tmp/wmesh-temporal-dev.jsonl.gz
+OPENBLAS_NUM_THREADS=1 /tmp/wmesh-ai-venv/bin/python tools/ai-game/temporal.py fit --data /tmp/wmesh-temporal-dev.jsonl.gz --model /tmp/wmesh-temporal-model.json
+/tmp/wmesh-ai-venv/bin/python tools/ai-game/simulate.py --episodes 1200 --ticks 180 --seed 20261204 --output /tmp/wmesh-temporal-sealed.jsonl.gz
+OPENBLAS_NUM_THREADS=1 /tmp/wmesh-ai-venv/bin/python tools/ai-game/temporal.py evaluate --model /tmp/wmesh-temporal-model.json --sealed-test /tmp/wmesh-temporal-sealed.jsonl.gz --report /tmp/wmesh-temporal-report.json
+```
+
+The [report](../../docs/validation/ai-game-temporal-2026-11-29.md) records a
+failed synthetic gate. Neither model nor threshold is enabled on a router.
+
 ## Bounded research refinement
 
 `refine.py` searches a fixed grid of deterministic EMA-decline alarms using
