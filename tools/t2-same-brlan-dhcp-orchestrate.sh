@@ -54,14 +54,18 @@ case "$receipt" in "root_guard_remaining_s="*" trial=$id") ;; *) echo invalid_ro
 remaining=${receipt#root_guard_remaining_s=}; remaining=${remaining%% *}
 case "$remaining" in ''|*[!0-9]*) echo invalid_root_deadline >&2; exit 1;; esac
 checked=$(date -u +%s)
-ssh_relay "WMESH_SAME_APPLY=YES WMESH_SAME_OWNER_TOKEN=$owner_token WMESH_ROOT_GUARD_REMAINING_S=$remaining WMESH_ROOT_GUARD_CHECKED_EPOCH=$checked /bin/sh $relay_guard start $id 60"
+ssh_relay "WMESH_SAME_APPLY=YES WMESH_SAME_OWNER_TOKEN=$owner_token WMESH_ROOT_GUARD_REMAINING_S=$remaining WMESH_ROOT_GUARD_CHECKED_EPOCH=$checked /bin/sh $relay_guard start $id 75"
 ssh_relay "/bin/sh $relay_guard check $id"
-ssh_root "/bin/sh $root_guard verify root $id"
+receipt=$(ssh_root "/bin/sh $root_guard deadline root $id")
+case "$receipt" in "root_guard_remaining_s="*" trial=$id") ;; *) echo invalid_root_guard_receipt_after_apply >&2; exit 1;; esac
+remaining=${receipt#root_guard_remaining_s=}; remaining=${remaining%% *}
+case "$remaining" in ''|*[!0-9]*) echo invalid_root_deadline_after_apply >&2; exit 1;; esac
+[ "$remaining" -ge 80 ] || { echo insufficient_root_window_for_60s_trace >&2; exit 1; }
 client_trace="/root/wmesh-same-$id/client-probe.json"
 root_trace="/tmp/wmesh-same-$id-root-probe.json"
-ssh_root "/tmp/t2-probe-routed-arm64 -source 10.98.98.1 -target 192.168.201.10 -interval 100ms -duration 10s -wait 1s -output $root_trace" &
+ssh_root "/tmp/t2-probe-routed-arm64 -source 10.98.98.1 -target 192.168.201.10 -interval 100ms -duration 60s -wait 1s -output $root_trace" &
 root_probe_pid=$!
-ssh_relay "ip netns exec vs$id /tmp/t2-probe-routed-arm64 -source 192.168.201.10 -target 10.98.98.1 -interval 100ms -duration 10s -wait 1s -output $client_trace"
+ssh_relay "ip netns exec vs$id /tmp/t2-probe-routed-arm64 -source 192.168.201.10 -target 10.98.98.1 -interval 100ms -duration 60s -wait 1s -output $client_trace"
 wait "$root_probe_pid"
 ssh_relay "/bin/sh $relay_guard check $id"
 ssh_root "/bin/sh $root_guard verify root $id"
@@ -73,8 +77,12 @@ scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/roo
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/dhcp-server-packets.txt" "$out/dhcp-server-packets.txt"
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/dhcp-client-packets.txt" "$out/dhcp-client-packets.txt"
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/lease.result" "$out/lease.result"
-python3 "$(dirname "$0")/t2-same-brlan-check-traces.py" "$out/client-probe.json" "$out/root-probe.json" > "$out/trace-summary.json"
+python3 "$(dirname "$0")/t2-same-brlan-check-traces.py" "$out/client-probe.json" "$out/root-probe.json" 60 > "$out/trace-summary.json"
 cleanup
+scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/timeline" "$out/relay-timeline.txt"
+scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/events" "$out/relay-events.txt"
+ssh_relay "date -u; cat /proc/sys/kernel/random/boot_id; ip -o -4 addr show dev br-lan; ip -o -4 addr show dev wmbhsta0; ip netns list; ip -4 route show 192.168.201.0/24; sha256sum /etc/config/network /etc/config/dhcp /usr/sbin/wmeshd; grep -F 'dhcp-range=set:lan,192.168.200.' /var/etc/dnsmasq.conf.cfg01411c; wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status; ps | grep '[d]nsmasq'; ls /etc/wmesh-same.active /etc/rc.d/S14wmesh-same-restore /etc/rc.d/S95wmesh-same-verify 2>&1 || :; iptables -C INPUT -i br-lan -p udp -s 0.0.0.0/32 -d 255.255.255.255/32 --sport 68 --dport 67 -j ACCEPT 2>&1 || :; iptables -C FORWARD -i br-lan -o wmbhsta0 -s 192.168.201.10/32 -d 10.98.98.1/32 -j ACCEPT 2>&1 || :; iptables -C FORWARD -i wmbhsta0 -o br-lan -s 10.98.98.1/32 -d 192.168.201.10/32 -j ACCEPT 2>&1 || :" > "$out/relay-postcleanup.txt"
+ssh_root "date -u; cat /proc/sys/kernel/random/boot_id; ip -o -4 addr show dev br-lan; ip -4 route show 192.168.201.0/24; sha256sum /etc/config/network /etc/config/dhcp /usr/sbin/wmeshd; ls /tmp/wmesh-dhcp-root-$id /tmp/t2-relay-dhcp.active 2>&1 || :" > "$out/root-postcleanup.txt"
 ssh_relay "/bin/sh $relay_guard restored $id"
 ssh_relay "test ! -e /etc/wmesh-same.active && test -z \"\$(ip -4 route show 192.168.201.0/24)\" && ! ip netns list | grep -q '^vs$id ' && ip -o -4 addr show dev br-lan | grep -q 'inet 192.168.200.2/24' && ! ip -o -4 addr show dev br-lan | grep -q 'inet 192.168.201.1/24' && ! iptables -C INPUT -i br-lan -p udp -s 0.0.0.0/32 -d 255.255.255.255/32 --sport 68 --dport 67 -j ACCEPT 2>/dev/null && ! iptables -C FORWARD -i br-lan -o wmbhsta0 -s 192.168.201.10/32 -d 10.98.98.1/32 -j ACCEPT 2>/dev/null && grep -Fq 'dhcp-range=set:lan,192.168.200.127,192.168.200.251' /var/etc/dnsmasq.conf.cfg01411c"
 ssh_root "test -z \"\$(ip -4 route show 192.168.201.0/24)\""

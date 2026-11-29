@@ -21,6 +21,13 @@ gw=192.168.201.1; lease=192.168.201.10; mac=02:11:22:33:44:55
 fail() { echo "same_lan_error=$1" >&2; exit 1; }
 hash() { sha256sum "$1" | awk '{print $1}'; }
 uptime() { awk '{print int($1)}' /proc/uptime; }
+timeline() {
+    [ -d "$state" ] || return 0
+    printf 'epoch=%s uptime=%s pid=%s cleaning=%s event=%s\n' \
+        "$(date -u +%s)" "$(uptime)" "$$" \
+        "$([ -f "$state/cleaning" ] && echo yes || echo no)" "$1" >> "$state/timeline" 2>/dev/null || :
+}
+predicate_fail() { timeline "predicate_failed:$1"; return 1; }
 has201() { ip -o -4 addr show dev br-lan | grep -Fq "inet $gw/24 "; }
 has200() { ip -o -4 addr show dev br-lan | grep -Fq 'inet 192.168.200.2/24 '; }
 has_ns() { ip netns list | grep -q "^$ns[[:space:]]"; }
@@ -59,17 +66,17 @@ owned_process() {
     [ -r "/proc/$pid/cmdline" ] && tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq "$marker"
 }
 path_ok() {
-    [ "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat "$state/boot")" ] &&
-    [ "$(cat /sys/class/net/br-lan/ifindex)" = "$(cat "$state/br.ifindex")" ] &&
-    [ "$(cat /sys/class/net/wmbhsta0/ifindex)" = "$(cat "$state/sta.ifindex")" ] &&
-    [ "$(hash /etc/config/network)" = "$(cat "$state/network.sha")" ] &&
-    [ "$(hash /usr/sbin/wmeshd)" = "$(cat "$state/daemon.sha")" ] &&
-    ip -4 route show default | grep -q 'dev eth0' &&
-    ip -4 route get 10.98.98.1 from 10.98.98.2 | grep -q 'dev wmbhsta0' &&
-    ping -I wantastic0 -c 1 -W 1 10.255.255.38 >/dev/null 2>&1 &&
-    wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status | grep -q '^wpa_state=COMPLETED$' &&
-    wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status | grep -q '^bssid=02:03:7f:12:dd:df$' &&
-    has200
+    [ "$(cat /proc/sys/kernel/random/boot_id)" = "$(cat "$state/boot")" ] || { predicate_fail path_boot; return 1; }
+    [ "$(cat /sys/class/net/br-lan/ifindex)" = "$(cat "$state/br.ifindex")" ] || { predicate_fail path_bridge_ifindex; return 1; }
+    [ "$(cat /sys/class/net/wmbhsta0/ifindex)" = "$(cat "$state/sta.ifindex")" ] || { predicate_fail path_sta_ifindex; return 1; }
+    [ "$(hash /etc/config/network)" = "$(cat "$state/network.sha")" ] || { predicate_fail path_network_hash; return 1; }
+    [ "$(hash /usr/sbin/wmeshd)" = "$(cat "$state/daemon.sha")" ] || { predicate_fail path_daemon_hash; return 1; }
+    ip -4 route show default | grep -q 'dev eth0' || { predicate_fail path_default_route; return 1; }
+    ip -4 route get 10.98.98.1 from 10.98.98.2 | grep -q 'dev wmbhsta0' || { predicate_fail path_root_route; return 1; }
+    ping -I wantastic0 -c 1 -W 1 10.255.255.38 >/dev/null 2>&1 || { predicate_fail path_management_ping; return 1; }
+    wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status | grep -q '^wpa_state=COMPLETED$' || { predicate_fail path_sta_state; return 1; }
+    wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status | grep -q '^bssid=02:03:7f:12:dd:df$' || { predicate_fail path_bssid; return 1; }
+    has200 || { predicate_fail path_management_address; return 1; }
 }
 preflight() {
     [ "$(id -u)" = 0 ] && [ ! -e "$state" ] && [ ! -e "$active" ] && [ ! -e "$bootlink" ] && [ ! -e "$lateboot" ] || fail existing_trial
@@ -89,17 +96,27 @@ preflight() {
     echo preflight=ok
 }
 trial_ok() {
-    [ -f "$state/active" ] && [ -f "$state/applied" ] && path_ok && client_free && has201 &&
-    lease_subset &&
-    [ "$(uci -q get dhcp.lan.ignore)" = 1 ] && no_old_pool &&
-    [ "$(hash "$config")" = "$(cat "$state/trial.sha")" ] &&
-    owned_process "$state/dnsmasq.pid" "$state/private.leases" &&
-    [ -s "$state/private.leases" ] && grep -Fq "$mac $lease " "$state/private.leases" &&
-    [ -s "$state/dhcp-server-packets.txt" ] && [ -s "$state/dns.result" ] &&
-    has_ns && has_veth && rule_dhcp && rule_out && rule_back &&
-    ip netns exec "$ns" ip -4 addr show dev "$client" | grep -q "inet $lease/24" &&
-    ip netns exec "$ns" ip -4 route show default | grep -q "via $gw dev $client" &&
-    ip netns exec "$ns" ping -I "$lease" -c 1 -W 1 10.98.98.1 >/dev/null 2>&1
+    [ -f "$state/active" ] || { predicate_fail active_missing; return 1; }
+    [ -f "$state/applied" ] || { predicate_fail applied_missing; return 1; }
+    path_ok || return 1
+    client_free || { predicate_fail client_inventory; return 1; }
+    has201 || { predicate_fail client_gateway_alias; return 1; }
+    lease_subset || { predicate_fail stock_lease_drift; return 1; }
+    [ "$(uci -q get dhcp.lan.ignore)" = 1 ] || { predicate_fail stock_dhcp_not_ignored; return 1; }
+    no_old_pool || { predicate_fail stock_dhcp_old_pool; return 1; }
+    [ "$(hash "$config")" = "$(cat "$state/trial.sha")" ] || { predicate_fail trial_dhcp_hash; return 1; }
+    owned_process "$state/dnsmasq.pid" "$state/private.leases" || { predicate_fail private_dnsmasq; return 1; }
+    [ -s "$state/private.leases" ] && grep -Fq "$mac $lease " "$state/private.leases" || { predicate_fail private_lease; return 1; }
+    [ -s "$state/dhcp-server-packets.txt" ] || { predicate_fail captured_server_packets; return 1; }
+    [ -s "$state/dns.result" ] || { predicate_fail dns_result; return 1; }
+    has_ns || { predicate_fail client_namespace; return 1; }
+    has_veth || { predicate_fail client_veth; return 1; }
+    rule_dhcp || { predicate_fail dhcp_rule; return 1; }
+    rule_out || { predicate_fail forwarding_out_rule; return 1; }
+    rule_back || { predicate_fail forwarding_back_rule; return 1; }
+    ip netns exec "$ns" ip -4 addr show dev "$client" | grep -q "inet $lease/24" || { predicate_fail client_address; return 1; }
+    ip netns exec "$ns" ip -4 route show default | grep -q "via $gw dev $client" || { predicate_fail client_default_route; return 1; }
+    ip netns exec "$ns" ping -I "$lease" -c 1 -W 1 10.98.98.1 >/dev/null 2>&1 || { predicate_fail client_root_ping; return 1; }
 }
 runtime_restored() {
     [ "$(hash "$config")" = "$(cat "$state/dhcp.sha")" ] &&
@@ -115,7 +132,9 @@ cleanup() (
     [ -d "$state" ] || return 0
     mkdir "$state/restore.lock" 2>/dev/null || return 1
     trap 'rmdir "$state/restore.lock" 2>/dev/null || :' EXIT
+    timeline cleanup_begin
     : > "$state/cleaning"
+    timeline cleanup_marked
     [ -f "$state/dhcp" ] && [ "$(hash "$state/dhcp")" = "$(cat "$state/dhcp.sha")" ] || return 1
     owned_process "$state/dnsmasq.pid" "$state/private.leases" && kill "$(cat "$state/dnsmasq.pid")" 2>/dev/null || :
     owned_process "$state/capture.pid" "$state/dhcp.pcap" && kill "$(cat "$state/capture.pid")" 2>/dev/null || :
@@ -128,6 +147,7 @@ cleanup() (
     has201 && ip -4 addr del "$gw/24" dev br-lan || :
     /etc/init.d/dnsmasq restart || return 1
     runtime_restored || return 1
+    timeline cleanup_verified
     : > "$state/restored"
     rm -f "$state/active" "$active" "$bootlink" "$lateboot" "$boothook" "$latehook"
     printf 'restored=%s\n' "$id"
@@ -140,12 +160,13 @@ start)
     case "$owner_token" in ''|*[!a-f0-9]*) fail bad_owner_token;; esac
     [ "${#owner_token}" = 16 ] || fail bad_owner_token
     seconds=${3:-}; case "$seconds" in ''|*[!0-9]*) fail bad_duration;; esac
-    [ "$seconds" -ge 45 ] && [ "$seconds" -le 60 ] || fail bad_duration
+    # Observe for 60 s; retain a bounded 15 s collection/cleanup margin.
+    [ "$seconds" = 75 ] || fail bad_duration
     root_remaining=${WMESH_ROOT_GUARD_REMAINING_S:-}
     root_checked=${WMESH_ROOT_GUARD_CHECKED_EPOCH:-}
     case "$root_remaining:$root_checked" in *[!0-9:]*|:*|*:) fail missing_root_guard_receipt;; esac
     now=$(date -u +%s)
-    [ "$root_remaining" -ge "$((seconds+50))" ] &&
+    [ "$root_remaining" -ge "$((seconds+35))" ] &&
     [ "$now" -ge "$root_checked" ] && [ "$now" -le "$((root_checked+5))" ] || fail root_guard_deadline
     preflight
     mkdir -m 0700 "$state"
@@ -241,7 +262,10 @@ EOS
     grep -Fx "ip=$lease router=$gw serverid=$gw interface=$client" "$state/lease.result" || fail wrong_lease
     ip netns exec "$ns" /usr/bin/nslookup localhost 192.168.200.2 > "$state/dns.result" 2>&1 || fail advertised_dns_unreachable
     grep -Fq '127.0.0.1' "$state/dns.result" || fail advertised_dns_wrong_answer
+    printf '%s\n' "$(( $(uptime) + seconds ))" > "$state/deadline.tmp"
+    mv "$state/deadline.tmp" "$state/deadline"
     : > "$state/applied"
+    timeline trial_applied
     trial_ok || fail trial_verify
     done_apply=1; trap - EXIT HUP INT TERM
     echo "trial=$id lease=$lease gateway=$gw seconds=$seconds"
@@ -252,19 +276,36 @@ restore)
 watch)
     : > "$state/watch.ready"
     started=$(uptime); seconds=$(cat "$state/seconds")
-    while [ "$(uptime)" -lt "$((started+seconds))" ] && [ -f "$state/active" ]; do
-        if [ -f "$state/applied" ] && [ ! -f "$state/cleaning" ] && ! trial_ok; then
-            # Explicit restore can start while trial_ok is doing its
-            # source-bound probe. Recheck the cleanup marker before
-            # treating that intentional teardown as a path failure.
-            [ -f "$state/cleaning" ] && continue
-            echo drift >> "$state/events"
+    setup_limit=$seconds; [ "$setup_limit" -le 30 ] || setup_limit=30
+    timeline watch_ready
+    while [ -f "$state/active" ]; do
+        if [ -f "$state/applied" ]; then
+            if [ ! -f "$state/deadline" ]; then
+                timeline deadline_missing
+                echo drift >> "$state/events"
+                break
+            fi
+            deadline=$(cat "$state/deadline")
+            case "$deadline" in ''|*[!0-9]*) timeline deadline_invalid; echo drift >> "$state/events"; break;; esac
+            [ "$(uptime)" -lt "$deadline" ] || break
+            if [ ! -f "$state/cleaning" ] && ! trial_ok; then
+                # Explicit restore may start while trial_ok's source-bound
+                # probe runs; retain the precise failed predicate and both
+                # cleanup marker times before classifying a path drift.
+                if [ -f "$state/cleaning" ]; then timeline watch_cleanup_race; continue; fi
+                timeline watch_drift
+                echo drift >> "$state/events"
+                break
+            fi
+        elif [ "$(uptime)" -ge "$((started+setup_limit))" ]; then
+            timeline apply_timeout
+            echo apply_timeout >> "$state/events"
             break
         fi
-        if [ ! -f "$state/applied" ] && [ "$(uptime)" -ge "$((started+30))" ]; then echo apply_timeout >> "$state/events"; break; fi
         sleep 1
     done
     [ -f "$state/active" ] || exit 0
+    timeline watchdog_cleanup
     echo watchdog_cleanup >> "$state/events"
     until /bin/sh "$self" restore "$id"; do sleep 1; done
     ;;

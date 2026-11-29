@@ -133,6 +133,8 @@ def reset_case(*, changed=True, alias=True, applied=False):
     put(STATE / 'active')
     put(STATE / 'boot', 'boot-a\n')
     put(STATE / 'seconds', '0\n')
+    if applied:
+        put(STATE / 'deadline', '1000\n')
     put(STATE / 'br.ifindex', '4\n')
     put(STATE / 'sta.ifindex', '5\n')
     put(STATE / 'network.sha', sha('/etc/config/network'))
@@ -167,6 +169,43 @@ def test_killed_session_watchdog():
     run('/bin/sh', str(GUARD), 'watch', 't1')
     restored()
     print('PASS killed initiating session: watcher restored stock DHCP and alias')
+
+
+def test_predicate_diagnostic_and_cleanup_race():
+    reset_case(applied=True)
+    put(STATE / 'deadline', '1100\n')
+    put(STATE / 'boot', 'different-boot\n')
+    p = run('/bin/sh', str(GUARD), 'check', 't1', ok=False)
+    assert p.returncode != 0, 'failed path must never report healthy'
+    assert 'predicate_failed:path_boot' in (STATE / 'timeline').read_text()
+    # A concurrent explicit restore marks cleanup during an in-flight
+    # predicate. The watcher must record the race without declaring drift.
+    slow_cat = SHIM / 'cat'
+    slow_cat.write_text('#!/bin/sh\ncase "$1" in /tmp/mock/proc/boot_id) sleep 1;; esac\nexec /bin/cat "$@"\n')
+    slow_cat.chmod(0o755)
+    proc = subprocess.Popen(['/bin/sh', str(GUARD), 'watch', 't1'],
+                            env={**os.environ, 'PATH': str(SHIM) + ':' + os.environ['PATH']},
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        for _ in range(30):
+            if (STATE / 'watch.ready').exists():
+                break
+            time.sleep(0.05)
+        assert (STATE / 'watch.ready').exists(), 'watcher did not start'
+        time.sleep(0.2)
+        put(STATE / 'cleaning')
+        (STATE / 'active').unlink()
+        stdout, stderr = proc.communicate(timeout=5)
+        assert proc.returncode == 0, (stdout, stderr)
+        events = (STATE / 'events').read_text() if (STATE / 'events').exists() else ''
+        timeline = (STATE / 'timeline').read_text()
+        assert 'drift' not in events and 'watch_cleanup_race' in timeline, (events, timeline)
+    finally:
+        slow_cat.unlink(missing_ok=True)
+        if proc.poll() is None:
+            proc.kill()
+            proc.communicate()
+    print('PASS predicate diagnostics and concurrent cleanup marker race')
 
 
 def test_partial_add():
@@ -229,10 +268,10 @@ def test_root_deadline_gate():
            'WMESH_SAME_OWNER_TOKEN': '0123456789abcdef',
            'WMESH_ROOT_GUARD_CHECKED_EPOCH': now}
     for remaining in ('109', '0'):
-        p = run('/bin/sh', str(GUARD), 'start', 't1', '60', ok=False,
+        p = run('/bin/sh', str(GUARD), 'start', 't1', '75', ok=False,
                 env={**env, 'WMESH_ROOT_GUARD_REMAINING_S': remaining})
         assert 'root_guard_deadline' in p.stderr, p.stderr
-    p = run('/bin/sh', str(GUARD), 'start', 't1', '60', ok=False,
+    p = run('/bin/sh', str(GUARD), 'start', 't1', '75', ok=False,
             env={**env, 'WMESH_ROOT_GUARD_REMAINING_S': '110'})
     assert 'root_guard_deadline' not in p.stderr, p.stderr
     assert p.returncode != 0, 'fixture preflight should stop before any mutation'
@@ -270,6 +309,7 @@ def test_root_guard_monotonic_deadline():
 if __name__ == '__main__':
     setup_guard()
     test_killed_session_watchdog()
+    test_predicate_diagnostic_and_cleanup_race()
     test_partial_add()
     test_restore_retry_after_service_failure()
     test_postboot_delay()
