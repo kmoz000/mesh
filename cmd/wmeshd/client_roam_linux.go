@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -79,8 +80,8 @@ func evaluateClientRoam(socket string, sta, dest [6]byte, minGainDB int, out io.
 	if err != nil {
 		return false, err
 	}
-	if !protectedClientForRoam(sta, live) {
-		return false, errors.New("station lacks a protected, authorized client association on source AP")
+	if !protectedClientForRoam(sta, live) || !clientSupportsBTM(live) {
+		return false, errors.New("station lacks protected authorization or advertised BTM support on source AP")
 	}
 	var target steering.Target
 	if minGainDB == 0 {
@@ -145,7 +146,7 @@ func evaluateClientRoam(socket string, sta, dest [6]byte, minGainDB int, out io.
 			return false, errors.New("target changed during client measurement")
 		}
 		live, err = conn.Request("STA "+steering.MACString(sta), timeout)
-		if err != nil || !protectedClientForRoam(sta, live) {
+		if err != nil || !protectedClientForRoam(sta, live) || !clientSupportsBTM(live) {
 			return false, errors.New("protected client moved during measurement")
 		}
 		for _, o := range observations {
@@ -204,4 +205,19 @@ func protectedClientForRoam(sta [6]byte, reply string) bool {
 		}
 	}
 	return strings.Contains(flags, "[AUTH]") && strings.Contains(flags, "[ASSOC]") && strings.Contains(flags, "[AUTHORIZED]") && strings.Contains(flags, "[MFP]") && !strings.Contains(flags, "[WDS]")
+}
+
+// BSS Transition is bit 19 in the station's Extended Capabilities element.
+func clientSupportsBTM(reply string) bool {
+	seen := false
+	for _, line := range strings.Split(reply, "\n") {
+		if value, ok := strings.CutPrefix(line, "ext_capab="); ok {
+			bits, err := hex.DecodeString(value)
+			if seen || err != nil || len(bits) < 3 || bits[2]&0x08 == 0 {
+				return false
+			}
+			seen = true
+		}
+	}
+	return seen
 }
