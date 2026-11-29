@@ -26,10 +26,12 @@ daemon's exact procd command/PID/executable after rollback. A
 that the ten-second fence detects registration inside its window, then found
 a completed-action cleanup gap. The disposable service and tmpfs state were
 manually cleared, and production `wmeshd` remained unchanged. A new exact
-completion receipt and timing guards pass local faults; a fresh target trial
-with the exact CI helper remains outstanding. An out-of-group registration
-can still be delayed beyond a finite check, so production rollout remains
-disabled. Neither T2 runs this branch.
+completion receipt and timing guards passed local faults and an exact-helper
+relay retest. The retest detected a three-second registration, observed a
+sixteen-second registration after the ten-second fence, and cleaned the
+disposable service. This proves that an out-of-group registration can occur
+beyond the finite check; production rollout remains disabled. Neither T2
+runs this branch.
 
 The retained MLO AP lease now requires two live, exact-identity bridge
 rollback watchers. Local fault tests kill the primary watchdog and show the
