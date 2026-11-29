@@ -165,6 +165,13 @@ re-adding a missing BSS, and rolls back if repair takes down its partner.
 Fault-injection tests pass. It has no daemon caller or T2 survivor trial;
 the earlier MLO link-loss failure remains the hardware result.
 
+A [retained-VIF BSS lease](../design/mlo-retained-bss-lease.md) now checks the
+existing root MLD interfaces against exact current-boot identity, channel,
+bridge, EHT capability and fallback readback. It cannot serve as a creation
+receipt or authorize netdev deletion. The retained parent still needs a
+separate guarded bridge attach; relay MLO association and survivor traffic
+remain unproved.
+
 The [relay netifd reconciliation trial](t2-relay-netifd-reconcile-2026-11-29.md)
 found stale `.1` operating state after the `.2` LAN migration. The guarded
 `ifdown/ifup lan` trial reconciled UCI, kernel and netifd to `.2`, and both
