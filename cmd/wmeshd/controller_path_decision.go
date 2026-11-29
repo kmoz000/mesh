@@ -1,0 +1,280 @@
+package main
+
+import (
+	"time"
+
+	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/coord"
+	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/wmproto"
+)
+
+// parentSideReadback is supplied by a target AP, independently of the child
+// whose STA will be changed. Its implementation must bind the child NodeID to
+// the actual station MAC for later reconciliation. A nil source prevents all
+// issuance. The agent separately validates its own current association.
+type parentSideReadback interface {
+	CanObserve(node, parent wmproto.NodeID, bssid [6]byte) bool
+	Observe(node, parent wmproto.NodeID, bssid [6]byte, now time.Time) (observedAt time.Time, ok bool)
+}
+
+type pathIssueDecision struct {
+	Node      wmproto.NodeID
+	Boot      wmproto.BootID
+	ReportSeq uint64
+	FromBSSID [6]byte
+	Directive wmproto.PathDirective
+	Scheduled coord.PendingParentSwitch
+}
+
+// pathTrialControl is implemented by Controller. Keeping this boundary small
+// lets the decision gate be exercised without a packet socket or RF device.
+type pathTrialControl interface {
+	ArmPathDirective(wmproto.NodeID, wmproto.BootID, uint64, [6]byte, wmproto.PathDirective, time.Time) error
+	PendingPathTrial(wmproto.NodeID) (controller.PathTrial, bool)
+	ResolvePathDirective(wmproto.NodeID, [6]byte, time.Time, time.Time) error
+}
+
+// controllerPathActor serializes all automatic parent transactions. A lost
+// command, outcome, or proof leaves the pending slot occupied; timeout alone
+// never permits another switch. The runtime must explicitly construct it with
+// a parent-side readback source after enabling v3 and the experimental gate.
+type controllerPathActor struct {
+	root    wmproto.NodeID
+	control pathTrialControl
+	proof   parentSideReadback
+	policy  coord.SwitchSchedulePolicy
+	nextID  uint64
+	pending *pathIssueDecision
+}
+
+func newControllerPathActor(root wmproto.NodeID, c pathTrialControl,
+	proof parentSideReadback, policy coord.SwitchSchedulePolicy) *controllerPathActor {
+	if root == (wmproto.NodeID{}) || c == nil || proof == nil ||
+		policy.MaxAge <= 0 || policy.TrialTimeout <= 0 ||
+		policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
+		return nil
+	}
+	return &controllerPathActor{root: root, control: c, proof: proof,
+		policy: policy, nextID: 1}
+}
+
+// Tick may be called at the normal controller cadence. The caller supplies
+// current trusted root AP and authenticated node snapshots. Resolution uses a
+// separate parent-side station observation, never the child's outcome alone.
+func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.Node,
+	applied map[wmproto.NodeID]coord.AppliedParent, now time.Time) coord.ScheduleStatus {
+	if a == nil || now.IsZero() {
+		return coord.ScheduleInvalidInput
+	}
+	if a.pending != nil {
+		p := a.pending
+		trial, active := a.control.PendingPathTrial(p.Node)
+		if !active || trial.Directive != p.Directive || trial.AgentBoot != p.Boot {
+			return coord.ScheduleReconcileRequired
+		}
+		if trial.Outcome.Status == wmproto.PathOutcomeAccepted ||
+			trial.Outcome == (wmproto.PathOutcome{}) {
+			if now.After(p.Scheduled.Deadline) {
+				return coord.ScheduleReconcileRequired
+			}
+			return coord.SchedulePending
+		}
+		if trial.Outcome.ID != p.Directive.ID ||
+			(trial.Outcome.Status != wmproto.PathOutcomeApplied &&
+				trial.Outcome.Status != wmproto.PathOutcomeRolledBack &&
+				trial.Outcome.Status != wmproto.PathOutcomeRejected) {
+			return coord.ScheduleReconcileRequired
+		}
+		parent, bssid := p.Scheduled.From, p.FromBSSID
+		if trial.Outcome.Status == wmproto.PathOutcomeApplied {
+			parent, bssid = p.Scheduled.To, p.Directive.TargetBSSID
+		}
+		observedAt, ok := a.proof.Observe(p.Node, parent, bssid, now)
+		if !ok || !freshPathEvidenceAt(now, a.policy.MaxAge, observedAt) ||
+			!observedAt.After(trial.FirstIssuedAt) ||
+			a.control.ResolvePathDirective(p.Node, bssid, observedAt, now) != nil {
+			return coord.ScheduleReconcileRequired
+		}
+		a.pending = nil
+		return coord.ScheduleReady
+	}
+	decision, status := choosePathDirective(a.root, local, nodes, applied,
+		a.proof, now, a.nextID, a.policy)
+	if status != coord.ScheduleReady {
+		return status
+	}
+	if err := a.control.ArmPathDirective(decision.Node, decision.Boot,
+		decision.ReportSeq, decision.FromBSSID, decision.Directive, now); err != nil {
+		return coord.ScheduleNoEligibleProposal
+	}
+	a.pending = &decision
+	a.nextID++
+	return coord.ScheduleReady
+}
+
+// choosePathDirective is the fail-closed deterministic controller decision.
+// It consumes a single immutable snapshot and emits at most one proposal. It
+// neither calls hostapd nor actuates a radio. The caller must opt in, then
+// pass its result to Controller.ArmPathDirective against the same report boot
+// and sequence. No capability is inferred from Wi-Fi generation, radio count,
+// channel width or MLO presence; EligibleCandidatePath verifies the reported
+// operating state and security of each exact BSSID.
+func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
+	nodes []controller.Node, applied map[wmproto.NodeID]coord.AppliedParent,
+	proof parentSideReadback, now time.Time, nextID uint64,
+	policy coord.SwitchSchedulePolicy) (pathIssueDecision, coord.ScheduleStatus) {
+	if root == (wmproto.NodeID{}) || proof == nil || now.IsZero() ||
+		policy.MaxAge <= 0 || nextID == 0 || !local.Verified ||
+		!freshPathEvidenceAt(now, policy.MaxAge, local.ObservedAt) {
+		return pathIssueDecision{}, coord.ScheduleInvalidInput
+	}
+	rootBSSIDs := make([][6]byte, 0, len(local.APBSS))
+	for _, ap := range local.APBSS {
+		rootBSSIDs = append(rootBSSIDs, ap.BSSID)
+	}
+	reports := make([]pathReportExtras, 0, len(nodes))
+	byID := make(map[wmproto.NodeID]controller.Node, len(nodes))
+	duplicate := make(map[wmproto.NodeID]bool)
+	for _, n := range nodes {
+		if !freshPathReport(n, now, policy.MaxAge) || n.Boot == (wmproto.BootID{}) ||
+			n.Sequence == 0 || !n.HasPathTelemetry {
+			continue
+		}
+		if _, exists := byID[n.ID]; exists {
+			duplicate[n.ID] = true
+		}
+		byID[n.ID] = n
+		reports = append(reports, pathReportExtras{Node: n.ID, Boot: n.Boot,
+			Sequence: n.Sequence, Extras: n.PathTelemetry, Authenticated: true})
+	}
+	for id := range duplicate {
+		delete(byID, id)
+	}
+	candidates := pathCandidateEdgesFromReports(root, local, nodes, reports, now, policy.MaxAge)
+	currentEdges := pathEdgesFromReports(root, rootBSSIDs, nodes, now, policy.MaxAge)
+	all := append(append([]coord.PathEdge(nil), candidates...), currentEdges...)
+	current := make(map[wmproto.NodeID]coord.ParentState, len(applied))
+	for id, a := range applied {
+		if a.Verified && freshPathEvidenceAt(now, policy.MaxAge, a.SeenAt) {
+			current[id] = coord.ParentState{Parent: a.Parent, SwitchedAt: a.SwitchedAt}
+		}
+	}
+	choices := coord.PlanParents(root, now, all, current,
+		coord.ParentPolicy{MaxAge: policy.MaxAge, MinGain: 1, HoldDown: policy.HoldDown})
+	intent, status := coord.NextParentSwitch(root, now, now, choices, candidates,
+		applied, nil, nextID, policy)
+	if status != coord.ScheduleReady {
+		return pathIssueDecision{}, status
+	}
+	child, ok := byID[intent.Node]
+	if !ok || child.PathOutcome != (wmproto.PathOutcome{}) ||
+		!child.PathTelemetry.DirectiveState.Present ||
+		child.PathTelemetry.DirectiveState.TrialActive ||
+		child.NumRadios < 0 || child.NumRadios > len(child.Radios) ||
+		child.NumLinks < 0 || child.NumLinks > len(child.Links) {
+		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+	}
+	owners := collectPathOwners(root, local, byID)
+	from, ok := currentChildLink(child, intent.From, owners)
+	if !ok {
+		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+	}
+	var target pathtelemetry.Candidate
+	matches := 0
+	for i := 0; i < child.PathTelemetry.NumCandidates && i < len(child.PathTelemetry.Candidates); i++ {
+		c := child.PathTelemetry.Candidates[i]
+		owner, ok := owners[c.BSSID]
+		if !ok || owner.ambiguous || owner.node != intent.To {
+			continue
+		}
+		if _, eligible := coord.EligibleCandidatePath(now, policy.MaxAge, coord.CandidatePathEvidence{
+			Child: intent.Node, Parent: intent.To,
+			ChildRadios: child.Radios[:child.NumRadios], ParentRadios: owner.radios,
+			ChildReportAt: child.LastReport, ParentReportAt: owner.at,
+			ParentAP: owner.ap, ParentAPAt: owner.at,
+			Candidate: c, CandidateReportAt: child.LastReport, Verified: true,
+		}); !eligible {
+			continue
+		}
+		matches++
+		target = c
+	}
+	if matches != 1 || !proof.CanObserve(intent.Node, intent.To, target.BSSID) ||
+		backhaulRadioInMLD(child, target.Radio) ||
+		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
+		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+	}
+	seconds := uint16((policy.TrialTimeout + time.Second - 1) / time.Second)
+	return pathIssueDecision{Node: intent.Node, Boot: child.Boot, ReportSeq: child.Sequence,
+		FromBSSID: from, Scheduled: intent,
+		Directive: wmproto.PathDirective{ID: intent.ID, TargetNode: intent.To,
+			TargetBSSID: target.BSSID, Radio: target.Radio,
+			FrequencyMHz: target.FrequencyMHz, TrialSeconds: seconds}}, coord.ScheduleReady
+}
+
+func currentChildLink(n controller.Node, parent wmproto.NodeID,
+	owners map[[6]byte]ownedPathAP) ([6]byte, bool) {
+	count := 0
+	var bssid [6]byte
+	for i := 0; i < n.NumLinks; i++ {
+		l := n.Links[i]
+		if l.Flags&wmproto.LinkBackhaul == 0 || l.Flags&wmproto.LinkApprox != 0 ||
+			l.Confidence < 200 || l.AgeMs > 3000 {
+			continue
+		}
+		if backhaulRadioInMLD(n, l.LocalRadio) {
+			return [6]byte{}, false
+		}
+		owner, ok := owners[l.Peer]
+		if !ok || owner.ambiguous || owner.node != parent ||
+			l.Flags&wmproto.LinkBidirectional == 0 {
+			return [6]byte{}, false
+		}
+		count++
+		if count == 1 {
+			bssid = l.Peer
+		} else if l.Peer != bssid {
+			return [6]byte{}, false
+		}
+	}
+	return bssid, count == 1
+}
+
+func backhaulRadioInMLD(n controller.Node, index uint8) bool {
+	for i := 0; i < n.NumRadios; i++ {
+		if n.Radios[i].Index == index && n.Radios[i].Flags&wmproto.RadioMLO != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func collectPathOwners(root wmproto.NodeID, local trustedRootPathAPs,
+	nodes map[wmproto.NodeID]controller.Node) map[[6]byte]ownedPathAP {
+	owners := make(map[[6]byte]ownedPathAP)
+	add := func(id wmproto.NodeID, ap pathtelemetry.APBSS, at time.Time, radios []wmproto.RadioRecord) {
+		if !validPathMAC(ap.BSSID) {
+			return
+		}
+		if previous, found := owners[ap.BSSID]; found {
+			previous.ambiguous = true
+			owners[ap.BSSID] = previous
+			return
+		}
+		owners[ap.BSSID] = ownedPathAP{node: id, ap: ap, at: at, radios: radios}
+	}
+	for _, ap := range local.APBSS {
+		add(root, ap, local.ObservedAt, local.Radios)
+	}
+	for id, n := range nodes {
+		if n.NumRadios < 0 || n.NumRadios > len(n.Radios) ||
+			n.PathTelemetry.NumAPBSS < 0 || n.PathTelemetry.NumAPBSS > len(n.PathTelemetry.APBSS) {
+			continue
+		}
+		for i := 0; i < n.PathTelemetry.NumAPBSS; i++ {
+			add(id, n.PathTelemetry.APBSS[i], n.LastReport, n.Radios[:n.NumRadios])
+		}
+	}
+	return owners
+}

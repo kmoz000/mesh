@@ -1,0 +1,203 @@
+package main
+
+import (
+	"testing"
+	"time"
+
+	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/coord"
+	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/wmproto"
+)
+
+type fixedParentProof struct {
+	node, parent wmproto.NodeID
+	bssid        [6]byte
+	at           time.Time
+	target       [6]byte
+	ready        bool
+}
+
+func (p fixedParentProof) CanObserve(node, parent wmproto.NodeID, bssid [6]byte) bool {
+	return p.ready && node == p.node && parent != p.parent && bssid == p.target
+}
+func (p fixedParentProof) Observe(node, parent wmproto.NodeID, bssid [6]byte, _ time.Time) (time.Time, bool) {
+	return p.at, p.ready && node == p.node &&
+		(parent == p.parent && bssid == p.bssid || parent != p.parent && bssid == p.target)
+}
+
+type fakePathControl struct {
+	armed    pathIssueDecision
+	trial    controller.PathTrial
+	active   bool
+	resolved bool
+}
+
+func (f *fakePathControl) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootID,
+	seq uint64, from [6]byte, d wmproto.PathDirective, now time.Time) error {
+	f.armed = pathIssueDecision{Node: id, Boot: boot, ReportSeq: seq,
+		FromBSSID: from, Directive: d}
+	f.trial = controller.PathTrial{Directive: d, AgentBoot: boot, FromBSSID: from,
+		QueuedAt: now, FirstIssuedAt: now}
+	f.active = true
+	return nil
+}
+func (f *fakePathControl) PendingPathTrial(_ wmproto.NodeID) (controller.PathTrial, bool) {
+	return f.trial, f.active
+}
+func (f *fakePathControl) ResolvePathDirective(_ wmproto.NodeID, observed [6]byte, at, now time.Time) error {
+	if at.IsZero() || at.After(now) || observed != f.trial.Outcome.ObservedBSSID {
+		return controller.ErrPathNotReady
+	}
+	f.active, f.resolved = false, true
+	return nil
+}
+
+func pathDecisionFixture() (wmproto.NodeID, trustedRootPathAPs, []controller.Node,
+	map[wmproto.NodeID]coord.AppliedParent, fixedParentProof, time.Time, coord.SwitchSchedulePolicy) {
+	now, root, local, nodes, reports := candidateEdgeFixture()
+	relay, leaf := nodes[0].ID, nodes[1].ID
+	for i := range nodes {
+		nodes[i].HasPathTelemetry = true
+		nodes[i].PathTelemetry = reports[i].Extras
+		nodes[i].PathTelemetry.DirectiveState.Present = true
+	}
+	nodes[0].Links[0] = wmproto.LinkRecord{LocalRadio: 2, Peer: local.APBSS[0].BSSID,
+		Confidence: 220, Flags: wmproto.LinkBackhaul | wmproto.LinkBidirectional}
+	nodes[0].NumLinks = 1
+	relayAP := reports[0].Extras.APBSS[0]
+	nodes[1].Links[0] = wmproto.LinkRecord{LocalRadio: 3, Peer: relayAP.BSSID,
+		Confidence: 220, Flags: wmproto.LinkBackhaul | wmproto.LinkBidirectional}
+	nodes[1].NumLinks = 1
+	nodes[1].PathTelemetry.Candidates[0] = pathtelemetry.Candidate{Radio: 3,
+		BSSID: local.APBSS[0].BSSID, FrequencyMHz: local.APBSS[0].FrequencyMHz,
+		SSID: local.APBSS[0].SSID, Security: local.APBSS[0].Security,
+		SignalDBm: -48, AgeMS: 100}
+	applied := map[wmproto.NodeID]coord.AppliedParent{
+		relay: {Parent: root, SeenAt: now.Add(-time.Second), Verified: true},
+		leaf:  {Parent: relay, SeenAt: now.Add(-time.Second), Verified: true},
+	}
+	proof := fixedParentProof{node: leaf, parent: relay, bssid: relayAP.BSSID,
+		at: now.Add(-time.Second), target: local.APBSS[0].BSSID, ready: true}
+	policy := coord.SwitchSchedulePolicy{MaxAge: 3 * time.Second,
+		TrialTimeout: 8 * time.Second, HoldDown: 0}
+	return root, local, nodes, applied, proof, now, policy
+}
+
+func TestChoosePathDirectiveRequiresIndependentTargetReadback(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy)
+	if status != coord.ScheduleReady || d.Node != nodes[1].ID ||
+		d.Directive.TargetNode != root || d.Directive.TargetBSSID != local.APBSS[0].BSSID ||
+		d.FromBSSID != proof.bssid || d.Directive.Radio != 3 ||
+		d.Directive.TrialSeconds != 8 || d.Boot != nodes[1].Boot ||
+		d.ReportSeq != nodes[1].Sequence {
+		t.Fatalf("wrong directive status=%s decision=%+v", status, d)
+	}
+	if _, status = choosePathDirective(root, local, nodes, applied, nil, now, 17, policy); status == coord.ScheduleReady {
+		t.Fatal("nil parent-side proof authorized directive")
+	}
+	proof.ready = false
+	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+		t.Fatal("unavailable parent-side proof authorized directive")
+	}
+	proof.ready = true
+	proof.target = pathTestMAC(99)
+	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+		t.Fatal("target parent cannot be observed")
+	}
+}
+
+func TestChoosePathDirectiveFailsClosedOnStaleAmbiguousOrUnsupportedEvidence(t *testing.T) {
+	cases := map[string]func(*trustedRootPathAPs, []controller.Node, *fixedParentProof, time.Time){
+		"stale root AP": func(l *trustedRootPathAPs, _ []controller.Node, _ *fixedParentProof, now time.Time) {
+			l.ObservedAt = now.Add(-4 * time.Second)
+		},
+		"stale child": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, now time.Time) {
+			n[1].LastReport = now.Add(-4 * time.Second)
+		},
+		"unknown PMF": func(l *trustedRootPathAPs, _ []controller.Node, _ *fixedParentProof, _ time.Time) {
+			l.APBSS[0].Security.PMFKnown = false
+		},
+		"wrong radio band": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].Radios[0].Band = coord.Band5
+		},
+		"ambiguous owner": func(l *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[0].PathTelemetry.APBSS[0].BSSID = l.APBSS[0].BSSID
+		},
+		"ambiguous current": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].Links[1] = n[1].Links[0]
+			n[1].NumLinks = 2
+		},
+		"active prior trial": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].PathTelemetry.DirectiveState.TrialActive = true
+		},
+		"MLO current link": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].Radios[0].Flags |= wmproto.RadioMLO
+		},
+	}
+	for name, edit := range cases {
+		t.Run(name, func(t *testing.T) {
+			root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+			edit(&local, nodes, &proof, now)
+			if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+				t.Fatalf("unsafe directive: %+v", d)
+			}
+		})
+	}
+}
+
+func TestChoosePathDirectiveUsesObservedFiveGHzOneRadioProfile(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	// The same planner accepts a single 5 GHz 80 MHz backhaul radio. It does
+	// not require EHT, MLO, a second radio, or a fixed 6 GHz width.
+	for i := range local.Radios {
+		local.Radios[i].Band, local.Radios[i].Width, local.Radios[i].Channel = coord.Band5, 80, 36
+	}
+	local.APBSS[0].FrequencyMHz = 5180
+	for i := range nodes {
+		nodes[i].Radios[0].Band, nodes[i].Radios[0].Width, nodes[i].Radios[0].Channel = coord.Band5, 80, 36
+		nodes[i].PathTelemetry.Candidates[0].FrequencyMHz = 5180
+	}
+	nodes[0].PathTelemetry.APBSS[0].FrequencyMHz = 5180
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status != coord.ScheduleReady || d.Directive.FrequencyMHz != 5180 {
+		t.Fatalf("observed 5 GHz profile rejected: status=%s decision=%+v", status, d)
+	}
+}
+
+func TestChoosePathDirectiveUsesOnlySelectedRadioOnTwoRadioNode(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	nodes[1].NumRadios = 2
+	nodes[1].Radios[1] = wmproto.RadioRecord{Index: 4, Band: coord.Band5,
+		Channel: 149, Width: 80, Flags: wmproto.RadioBackhaul}
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status != coord.ScheduleReady || d.Directive.Radio != 3 {
+		t.Fatalf("second radio changed selected candidate: status=%s decision=%+v", status, d)
+	}
+}
+
+func TestControllerPathActorNeverRetriesLostCommandOrSelfReportedOutcome(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	c := &fakePathControl{}
+	a := newControllerPathActor(root, c, proof, policy)
+	if a == nil || a.Tick(local, nodes, applied, now) != coord.ScheduleReady || c.armed.Directive.ID != 1 {
+		t.Fatalf("initial arm failed: actor=%+v command=%+v", a, c.armed)
+	}
+	if status := a.Tick(local, nodes, applied, now.Add(time.Second)); status != coord.SchedulePending || a.nextID != 2 {
+		t.Fatalf("active command was reissued: status=%s next=%d", status, a.nextID)
+	}
+	if status := a.Tick(local, nodes, applied, now.Add(9*time.Second)); status != coord.ScheduleReconcileRequired || a.nextID != 2 {
+		t.Fatalf("lost command auto retried: status=%s next=%d", status, a.nextID)
+	}
+	c.trial.Outcome = wmproto.PathOutcome{ID: 1, Status: wmproto.PathOutcomeApplied,
+		ObservedBSSID: local.APBSS[0].BSSID}
+	// A child outcome alone cannot free the slot. The independent parent-side
+	// readback is stale relative to this reconciliation tick.
+	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReconcileRequired || c.resolved {
+		t.Fatalf("child outcome alone resolved: status=%s", status)
+	}
+	proof.at = now.Add(10 * time.Second)
+	a.proof = proof
+	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReady || !c.resolved || a.pending != nil {
+		t.Fatalf("independent proof did not resolve: status=%s actor=%+v", status, a)
+	}
+}
