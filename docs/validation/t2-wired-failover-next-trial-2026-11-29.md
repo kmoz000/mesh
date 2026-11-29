@@ -1,5 +1,10 @@
 # T2 wired failover: live inventory and next qualifying trial
 
+**Update later on 29 November:** the [guarded LAN qualification](t2-relay-unique-lan-trial-2026-11-29.md)
+persisted a unique relay `192.168.200.2/24` and a local DHCP pool that
+excludes `.2`. The inventory below records the earlier state. The cable,
+four-address bridge and real-client forwarding gates remain open.
+
 Read-only SSH inventory on 29 November 2026 UTC confirmed the following live
 state. No address, bridge, radio, daemon, or port was changed for this check.
 

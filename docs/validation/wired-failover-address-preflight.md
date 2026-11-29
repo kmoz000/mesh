@@ -1,5 +1,10 @@
 # Wired failover duplicate-address preflight
 
+**Update later on 29 November:** the [guarded relay LAN qualification](t2-relay-unique-lan-trial-2026-11-29.md)
+removed the duplicate `192.168.200.1/24` address. This document records the
+earlier failed preflight; client forwarding and wired failover remain
+unqualified.
+
 The opt-in bridge selector now probes the associated but unbridged four-address
 mesh station for another device advertising an IPv4 address assigned to the
 relay LAN bridge. It sends at most three ARP probes per address with a 100 ms
