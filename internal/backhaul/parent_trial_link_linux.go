@@ -188,11 +188,15 @@ func (o *OwnedLinkParentTrial) Join(ctx context.Context, target ParentAssociatio
 		if err != nil {
 			return err
 		}
+		now, err := parentGuardUptime()
+		if err != nil {
+			return err
+		}
 		spec := ParentRollbackSpec{BootID: boot, IfName: o.link.cfg.IfName,
 			IfIndex: o.link.ifindex, GlobalCtrl: o.oldConfig.withDefaults().GlobalCtrl,
 			OldID: o.oldID, TargetID: o.targetID, Old: o.oldAssociation,
 			Target: target, OldProfile: oldFP, NewProfile: newFP,
-			DeadlineNS: time.Now().Add(o.guardDeadline).UnixNano()}
+			DeadlineUptime: now + o.guardDeadline}
 		guard, err := StartDetachedParentGuard(spec)
 		if err != nil {
 			return err

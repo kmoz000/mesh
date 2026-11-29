@@ -185,3 +185,17 @@ func TestParentTrialRejectsMissingSnapshotBeforeMutation(t *testing.T) {
 		t.Fatalf("invalid snapshot entered trial: %+v fake=%+v", got, f)
 	}
 }
+
+// The backend can acknowledge SELECT_NETWORK while the old path is still down.
+type unconfirmedRestore struct{ *fakeParentTrial }
+
+func (f unconfirmedRestore) Restore(context.Context, ParentTrialSnapshot) error { return nil }
+
+func TestParentTrialReportsUnconfirmedRestore(t *testing.T) {
+	f := unconfirmedRestore{newFakeParentTrial()}
+	f.forwardErr = errors.New("candidate cannot forward")
+	got := RunParentTrial(f, ParentTrialTarget{Association: newParent, Deadline: time.Second})
+	if got.Applied || got.Restored || got.RollbackError == nil || !errors.Is(got.Cause, f.forwardErr) {
+		t.Fatalf("unconfirmed rollback: %+v", got)
+	}
+}

@@ -82,11 +82,18 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	deadline := func() time.Duration {
+		now, err := parentGuardUptime()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return now + 500*time.Millisecond
+	}
 	spec := ParentRollbackSpec{BootID: boot, IfName: "lo", IfIndex: lo.Index,
 		GlobalCtrl: path, OldID: "0", TargetID: "1", Old: oldParent, Target: newParent,
-		OldProfile: parentProfileFingerprint{SSID: "\"mesh\"", KeyMgmt: "SAE", PMF: "2", BSSID: formatCandidateMAC(oldParent.BSSID)},
-		NewProfile: parentProfileFingerprint{SSID: "\"mesh\"", KeyMgmt: "SAE", PMF: "2", BSSID: formatCandidateMAC(newParent.BSSID)},
-		DeadlineNS: time.Now().Add(500 * time.Millisecond).UnixNano()}
+		OldProfile:     parentProfileFingerprint{SSID: "\"mesh\"", KeyMgmt: "SAE", PMF: "2", BSSID: formatCandidateMAC(oldParent.BSSID)},
+		NewProfile:     parentProfileFingerprint{SSID: "\"mesh\"", KeyMgmt: "SAE", PMF: "2", BSSID: formatCandidateMAC(newParent.BSSID)},
+		DeadlineUptime: deadline()}
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +106,7 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 	mu.Lock()
 	current = "1" // daemon's SELECT_NETWORK, then simulated daemon crash
 	mu.Unlock()
-	deadline := time.After(4 * time.Second)
+	testTimeout := time.After(4 * time.Second)
 	for {
 		mu.Lock()
 		gotID, calls, removes := current, selectOld, removeCalls
@@ -111,7 +118,7 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 			break
 		}
 		select {
-		case <-deadline:
+		case <-testTimeout:
 			t.Fatalf("detached guard did not restore old network: id=%s calls=%d", gotID, calls)
 		default:
 			time.Sleep(20 * time.Millisecond)
@@ -120,7 +127,7 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 	// Reuse the fake supplicant for a second expiry. A foreign actor replacing
 	// the target profile ID must prevent the detached guard from selecting or
 	// deleting any profile.
-	spec.DeadlineNS = time.Now().Add(500 * time.Millisecond).UnixNano()
+	spec.DeadlineUptime = deadline()
 	foreignGuard, err := startDetachedParentGuardWith(exe, []string{"-test.run=^TestDetachedGuardHelperProcess$"}, spec)
 	if err != nil {
 		t.Fatal(err)

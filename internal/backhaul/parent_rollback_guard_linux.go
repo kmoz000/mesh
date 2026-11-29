@@ -21,17 +21,17 @@ import (
 // ParentRollbackSpec contains no credential. Its exact profile fingerprints
 // prevent a delayed guard from selecting a reused or foreign network ID.
 type ParentRollbackSpec struct {
-	BootID     string
-	IfName     string
-	IfIndex    int
-	GlobalCtrl string
-	OldID      string
-	TargetID   string
-	Old        ParentAssociation
-	Target     ParentAssociation
-	OldProfile parentProfileFingerprint
-	NewProfile parentProfileFingerprint
-	DeadlineNS int64
+	BootID         string
+	IfName         string
+	IfIndex        int
+	GlobalCtrl     string
+	OldID          string
+	TargetID       string
+	Old            ParentAssociation
+	Target         ParentAssociation
+	OldProfile     parentProfileFingerprint
+	NewProfile     parentProfileFingerprint
+	DeadlineUptime time.Duration
 }
 
 type parentProfileFingerprint struct {
@@ -50,8 +50,25 @@ func routerBootID() (string, error) {
 	return id, nil
 }
 
-func (s ParentRollbackSpec) valid() bool {
-	deadline := time.Unix(0, s.DeadlineNS)
+// Router wall time can step when GNSS or NTP returns during a parent trial.
+// Both processes compare the deadline against the same kernel boot clock.
+func parentGuardUptime() (time.Duration, error) {
+	raw, err := os.ReadFile("/proc/uptime")
+	if err != nil {
+		return 0, err
+	}
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 {
+		return 0, ErrParentTrialInvalid
+	}
+	d, err := time.ParseDuration(fields[0] + "s")
+	if err != nil || d < 0 {
+		return 0, ErrParentTrialInvalid
+	}
+	return d, nil
+}
+
+func (s ParentRollbackSpec) validAt(now time.Duration) bool {
 	return s.BootID != "" && s.IfName != "" && !strings.ContainsAny(s.IfName, "/ \t\n") &&
 		s.IfIndex > 0 && s.GlobalCtrl != "" && s.OldID != "" && s.TargetID != "" &&
 		s.OldID != s.TargetID && netIDFromReply(s.OldID) == s.OldID &&
@@ -63,7 +80,7 @@ func (s ParentRollbackSpec) valid() bool {
 		s.OldProfile.PMF == "2" && s.NewProfile.PMF == "2" &&
 		strings.EqualFold(s.NewProfile.BSSID, formatCandidateMAC(s.Target.BSSID)) &&
 		(s.OldProfile.BSSID == "any" || strings.EqualFold(s.OldProfile.BSSID, formatCandidateMAC(s.Old.BSSID))) &&
-		deadline.After(time.Now()) && time.Until(deadline) <= 125*time.Second
+		s.DeadlineUptime > now && s.DeadlineUptime-now <= 125*time.Second
 }
 
 func readParentProfile(conn *hostapd.Conn, pfx, id string) (parentProfileFingerprint, error) {
@@ -142,17 +159,26 @@ func guardStatusMatches(status string, a ParentAssociation) bool {
 // old profile; it never deletes any network or changes addresses/routes.
 func RunParentRollbackGuard(encoded string, ready io.Writer) error {
 	var s ParentRollbackSpec
-	if err := json.Unmarshal([]byte(encoded), &s); err != nil || !s.valid() {
+	now, err := parentGuardUptime()
+	if err != nil || json.Unmarshal([]byte(encoded), &s) != nil || !s.validAt(now) {
 		return ErrParentTrialInvalid
 	}
 	if _, err := guardReadback(s, true); err != nil {
 		return err
 	}
+	now, err = parentGuardUptime()
+	if err != nil || !s.validAt(now) {
+		return ErrParentTrialInvalid
+	}
 	if _, err := ready.Write([]byte{1}); err != nil {
 		return err
 	}
-	if delay := time.Until(time.Unix(0, s.DeadlineNS)); delay > 0 {
-		time.Sleep(delay)
+	for now < s.DeadlineUptime {
+		time.Sleep(min(time.Second, s.DeadlineUptime-now))
+		now, err = parentGuardUptime()
+		if err != nil {
+			break // Already armed. Attempt the ownership-checked restore immediately.
+		}
 	}
 	// Recheck all ownership evidence immediately before the sole mutation.
 	id, err := guardReadback(s, false)
@@ -199,7 +225,8 @@ func StartDetachedParentGuard(s ParentRollbackSpec) (*DetachedParentGuard, error
 }
 
 func startDetachedParentGuardWith(exe string, prefix []string, s ParentRollbackSpec) (*DetachedParentGuard, error) {
-	if !s.valid() {
+	now, err := parentGuardUptime()
+	if err != nil || !s.validAt(now) {
 		return nil, ErrParentTrialInvalid
 	}
 	encoded, err := json.Marshal(s)

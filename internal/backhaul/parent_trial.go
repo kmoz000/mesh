@@ -171,16 +171,23 @@ func RunParentTrial(ops ParentTrialOps, target ParentTrialTarget) ParentTrialRes
 		err = ErrParentTrialTimedOut
 	}
 	rollback()
-	if observed, observeErr := ops.Observe(); observeErr == nil &&
-		sameTrialAssociation(observed, snap.Association) &&
-		ops.VerifyNetwork(snap.Network) == nil && rollbackErr == nil {
-		probeCtx, stop := context.WithTimeout(context.Background(), 4*time.Second)
-		forwardErr := ops.VerifyForwarding(probeCtx, snap.Association)
-		stop()
-		if forwardErr == nil {
-			return ParentTrialResult{Restored: true, ObservedBSSID: observed.BSSID, Cause: err}
-		}
-		return ParentTrialResult{Cause: err, RollbackError: forwardErr}
+	if rollbackErr != nil {
+		return ParentTrialResult{Cause: err, RollbackError: rollbackErr}
 	}
-	return ParentTrialResult{Cause: err, RollbackError: rollbackErr}
+	observed, verifyErr := ops.Observe()
+	if verifyErr == nil && !sameTrialAssociation(observed, snap.Association) {
+		verifyErr = errors.New("backhaul: restored association differs from original parent")
+	}
+	if verifyErr == nil {
+		verifyErr = ops.VerifyNetwork(snap.Network)
+	}
+	if verifyErr == nil {
+		probeCtx, stop := context.WithTimeout(context.Background(), 4*time.Second)
+		verifyErr = ops.VerifyForwarding(probeCtx, snap.Association)
+		stop()
+	}
+	if verifyErr != nil {
+		return ParentTrialResult{Cause: err, RollbackError: verifyErr}
+	}
+	return ParentTrialResult{Restored: true, ObservedBSSID: observed.BSSID, Cause: err}
 }
