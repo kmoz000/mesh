@@ -9,7 +9,7 @@ import (
 
 func statusAt(at time.Time, complete bool) []byte {
 	return []byte(fmt.Sprintf(`{"schema":1,"role":"agent","node_id":"%s","boot":"%s","at":%q,"link_telemetry":[{"model_sample_complete":%t}]}`,
-		strings.Repeat("ab", 16), strings.Repeat("cd", 16), at.UTC().Format(time.RFC3339), complete))
+		strings.Repeat("ab", 16), strings.Repeat("cd", 8), at.UTC().Format(time.RFC3339), complete))
 }
 
 func TestCaptureStatusPreservesValidityAndMissingFeatures(t *testing.T) {

@@ -75,7 +75,7 @@ func captureStatus(raw []byte, now time.Time, uptime, late float64, seq int, max
 	}
 	var status statusHeader
 	if err := json.Unmarshal(raw, &status); err != nil || status.Schema != 1 || status.Role != "agent" ||
-		!validHexID(status.NodeID, 16) || !validHexID(status.Boot, 16) {
+		!validHexID(status.NodeID, 16) || !validHexID(status.Boot, 8) {
 		row.Error = "invalid_agent_status"
 		return row
 	}
