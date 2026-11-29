@@ -1,0 +1,14 @@
+kind=isolated routed three-address client lab; no router mutation
+script_sha256=2e288f8236f759792344c5926c62f539ac5e2c421858aa13ae0f4054b0183c18
+PASS local_relay
+PASS expected loss blocked_by_relay_forward_policy
+shared-subnet root return route before host exception:
+192.168.200.252 from 10.98.98.1 dev rootlan uid 0 
+    cache 
+PASS expected loss blocked_by_root_onlink_return
+PASS shared_subnet_exact_host_route
+PASS expected loss host_route_withdrawn
+PASS distinct_subnet_client_to_root
+PASS distinct_subnet_root_to_client
+PASS expected loss distinct_subnet_route_withdrawn
+PASS rollback removed root return route
