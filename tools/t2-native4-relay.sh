@@ -21,6 +21,10 @@ restore() {
  owned || return 0
  mkdir "$dir/restore.lock" 2>/dev/null || return 1
  trap 'rmdir "$dir/restore.lock" 2>/dev/null || true' EXIT
+ if [ -r "$dir/udhcpc.pid" ]; then
+  p=$(cat "$dir/udhcpc.pid")
+  if [ -r "/proc/$p/cmdline" ] && tr '\000' ' ' < "/proc/$p/cmdline" | grep -q 'udhcpc.*cac88'; then kill "$p" 2>/dev/null || true; fi
+ fi
  ip netns del "$ns" 2>/dev/null || true
  ip link del car88 2>/dev/null || true
  ip link del eth0.4091 2>/dev/null || true
@@ -128,6 +132,12 @@ manager_client)
  [ ! -e /sys/class/net/eth0.4091/master ]
  [ ! -e /sys/class/net/csta88/master ]
  echo manager_client_ready_ports_detached
+ ;;
+manager_dhcp_client)
+ sh "$0" manager_client
+ ip -n "$ns" addr del 198.18.88.3/29 dev cac88
+ [ -z "$(ip -n "$ns" -4 addr show dev cac88 | grep 'inet ')" ]
+ echo manager_dhcp_client_ready_no_address
  ;;
 status)
  echo "owner=$(cat "$owner" 2>/dev/null || true) channel=$(channel)"
