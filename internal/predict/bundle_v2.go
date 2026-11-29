@@ -13,17 +13,19 @@ import (
 // including LF line endings, are part of the bundle format. A formula change
 // requires a new version and hash rather than silently reusing old weights.
 const SchemaV2Descriptor = "wmesh-predict-feature-schema-v2\n" +
-	"q8.8;22 inputs;rate-unit=100kbps;rate-domain=uint32;missing=128;presence=256-or-0\n" +
+	"q8.8;27 inputs;rate-unit=100kbps;rate-domain=uint32;missing=128;presence=256-or-0\n" +
 	"0:rssi=(dbm+30)/70;1:rssi-delta=/30;2:rssi-ewm=77/256;3:rssi-variance=/49\n" +
-	"4:tx-retry=delta/packets;5:tx-fail=delta/packets;6:rx-retry=0\n" +
+	"4:tx-retry=delta/packets;5:tx-fail=delta/packets;6:rx-retry=128-unavailable\n" +
 	"7:tx-rate=octave32;8:tx-rate-delta=(cur-prev)*256/max(cur,prev,1);9:rx-rate=octave32\n" +
 	"octave32:x=uint64(rate)+1;n=floor-log2(x);base=1<<n;frac=floor((x-base)*256/base);out=floor((n*256+frac)/32)\n" +
 	"10:inactive-ms=/10000;11:tx-byte-rate=/1GBps;12:rx-byte-rate=/1GBps\n" +
 	"13:tx-duration=delta-us/elapsed-us;14:rx-duration=delta-us/elapsed-us\n" +
 	"15:survey-noise=(dbm+60)/50;16:busy=raw/255\n" +
 	"17:has-tx-rate;18:has-rx-rate;19:has-tx-duration;20:has-rx-duration;21:has-survey\n" +
+	"22:has-tx-packets-both-ends;23:has-tx-retries-both-ends;24:has-tx-failed-both-ends;25:has-tx-bytes-both-ends;26:has-rx-bytes-both-ends\n" +
 	"value-clamp=[-256,256]-for-signed,[0,256]-for-positive;division=integer-truncate-toward-zero\n" +
 	"rate-missing=128;rate-delta-missing=128;duration-missing=128;survey-missing=128\n" +
+	"retry-or-fail-missing-required-counter-at-either-end=128;byte-rate-missing-counter-at-either-end=128\n" +
 	"delta-ms-zero=2000;tx-ratio-denominator-min-packets=11;rssi-variance-window=8\n" +
 	"counter-delta=uint32-wrap-if-backward-over-2^31;bytes=width-aware-32-or-64\n" +
 	"window=restart-on-generation-or-counter-reset-or-width-change;hidden=16,8;outputs=3\n"

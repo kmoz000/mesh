@@ -140,7 +140,7 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 		Type       string             `json:"type"`
 		SchemaHash string             `json:"schema_hash"`
 		Features   predict.FeaturesV2 `json:"features_q8_8"`
-		Presence   uint8              `json:"presence_mask"`
+		Presence   uint16             `json:"presence_mask"`
 	}
 	if err := json.Unmarshal(trace.Bytes(), &record); err != nil {
 		t.Fatal(err)
@@ -160,5 +160,36 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 	h.observe(1, s, time.Unix(402, 0))
 	if trace.Len() != before {
 		t.Fatal("shadow trace exceeded process row cap")
+	}
+}
+
+func TestLinkHealthShadowCapturesMissingRuleCounters(t *testing.T) {
+	var trace bytes.Buffer
+	h := &linkHealthTracker{shadowTrace: &trace}
+	s := nlwifi.Station{MAC: [6]byte{8}, SignalDBm: -50,
+		TxBitrate100kbps: 120000, HaveSignal: true, HaveTx: true,
+		TxPackets: 100, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	now := time.Unix(500, 0)
+	h.observe(1, s, now)
+	s.TxPackets = 120
+	s.HaveTxRetries = false
+	if got := h.observe(1, s, now.Add(time.Second)); got != 0 {
+		t.Fatalf("missing rules counter set live flags %x", got)
+	}
+	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
+	if state == nil || len(state.samples) != 0 || len(state.v2Samples) != 2 {
+		t.Fatalf("missing counter not captured or V1 not reset: %+v", state)
+	}
+	if state.v2Features[4] != 128 || state.v2Features[23] != 0 || state.v2Features[5] != 0 {
+		t.Fatalf("missing retry not masked: %v", state.v2Features)
+	}
+	if got := bytes.Count(trace.Bytes(), []byte("predict_v2_shadow")); got != 2 {
+		t.Fatalf("trace lines = %d", got)
+	}
+	s.HaveTxRetries = true
+	s.TxPackets = 140
+	h.observe(1, s, now.Add(2*time.Second))
+	if len(state.samples) != 1 || state.v2Features[4] != 128 {
+		t.Fatalf("recovery borrowed missing interval: samples=%d features=%v", len(state.samples), state.v2Features)
 	}
 }

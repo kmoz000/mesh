@@ -53,7 +53,9 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 	// the learned model. They must not be interpreted as a zero RSSI or zero
 	// failure rate. Duration and survey fields can be absent; the model remains
 	// opt-in until it has been validated on the target firmware.
-	if !s.HaveSignal || !s.HaveTx || !s.HaveTxPackets || !s.HaveTxRetries || !s.HaveTxFailed {
+	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
+	shadowActive := h.shadowTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
+	if !s.HaveSignal || (!rulesReady && !shadowActive) {
 		return 0
 	}
 	if h.links == nil {
@@ -74,11 +76,14 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 		h.links[key] = state
 	}
 	if now.Sub(state.last) < time.Second {
+		if !rulesReady {
+			return 0
+		}
 		return healthFlags(state.class)
 	}
 	// Reassociation resets counters and the learned bitrate baseline. Keep a
 	// new history rather than treating the reset as a huge loss spike.
-	if len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
+	if rulesReady && len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
 		state.samples[len(state.samples)-1].TXPackets-s.TxPackets <= 1<<31 {
 		state.samples = state.samples[:0]
 		state.v2Samples = state.v2Samples[:0]
@@ -98,18 +103,29 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 		obs.NoiseDBm = survey.NoiseDBm
 		obs.BusyPct = uint8(survey.Utilization() * 255)
 	}
-	state.samples = append(state.samples, obs)
-	if len(state.samples) > linkHealthWindow {
-		copy(state.samples, state.samples[1:])
-		state.samples = state.samples[:linkHealthWindow]
+	if rulesReady {
+		state.samples = append(state.samples, obs)
+		if len(state.samples) > linkHealthWindow {
+			copy(state.samples, state.samples[1:])
+			state.samples = state.samples[:linkHealthWindow]
+		}
+	} else {
+		// A missing rule counter invalidates the live V1 window. V2 still
+		// records its explicit missingness for field collection.
+		state.samples = state.samples[:0]
+		state.model.Model = nil
+		state.model.MaxTXRate = 0
+		state.bad, state.good, state.candidate, state.class, state.full = 0, 0, 0, 0, 0
 	}
-	if h.shadowTrace != nil || (h.shadow != nil && h.shadow.Version == 2) {
+	if shadowActive {
 		v2 := predict.ObservationV2{
 			Observation: obs, TXRate100Kbps: s.TxBitrate100kbps,
 			RXRate100Kbps: s.RxBitrate100kbps,
 			HasTXRate:     s.HaveTx, HasRXRate: s.HaveRx,
 			HasTXDuration: s.HaveTxDuration, HasRXDuration: s.HaveRxDuration,
-			HasSurvey: survey != nil && survey.NoiseDBm != 0 && survey.ActiveMs != 0,
+			HasSurvey:    survey != nil && survey.NoiseDBm != 0 && survey.ActiveMs != 0,
+			HasTXPackets: s.HaveTxPackets, HasTXRetries: s.HaveTxRetries,
+			HasTXFailed: s.HaveTxFailed, HasTXBytes: s.HaveTxBytes, HasRXBytes: s.HaveRxBytes,
 		}
 		state.v2Samples = append(state.v2Samples, v2)
 		if len(state.v2Samples) > linkHealthWindow {
@@ -119,8 +135,8 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 		state.v2Features = predict.ExtractV2(state.v2Samples)
 		if h.shadowTrace != nil && h.shadowRows < maxV2ShadowRows {
 			h.shadowRows++
-			var presence uint8
-			for i := 0; i < 5; i++ {
+			var presence uint16
+			for i := 0; i < 10; i++ {
 				if state.v2Features[17+i] != 0 {
 					presence |= 1 << i
 				}
@@ -129,17 +145,21 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 			// second per link. This is a feature trace, never an inference result.
 			_ = json.NewEncoder(h.shadowTrace).Encode(struct {
 				Type          string             `json:"type"`
+				TraceVersion  uint16             `json:"trace_version"`
 				SchemaVersion uint16             `json:"schema_version"`
 				SchemaHash    string             `json:"schema_hash"`
 				UnixMs        int64              `json:"unix_ms"`
 				Radio         uint8              `json:"radio"`
 				Peer          string             `json:"peer"`
 				Features      predict.FeaturesV2 `json:"features_q8_8"`
-				Presence      uint8              `json:"presence_mask"`
-			}{"predict_v2_shadow", 2, fmt.Sprintf("%x", predict.V2SchemaHash()), now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence})
+				Presence      uint16             `json:"presence_mask"`
+			}{"predict_v2_shadow", 2, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence})
 		}
 	}
 	state.last = now
+	if !rulesReady {
+		return 0
+	}
 	if fullModelCounters(s) {
 		if state.full < linkHealthWindow {
 			state.full++

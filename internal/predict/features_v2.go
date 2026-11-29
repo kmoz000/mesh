@@ -4,11 +4,13 @@ import "math/bits"
 
 // V2 rates use a 32-bit octave encoding, bounded by the wire type rather
 // than by a particular radio, channel width, stream count or MLO profile.
-const V2InputSize = 22
+const V2InputSize = 27
 
 // FeaturesV2 adds explicit presence channels to the 17 fixed-point values.
-// Channels 17..21 respectively indicate TX rate, RX rate, TX duration,
-// RX duration, and survey availability (0 = absent, 256 = present).
+// Channels 17..21 indicate current TX/RX rate, current TX/RX duration and
+// current survey availability. Channels 22..26 indicate TX packets/retries/
+// failed and TX/RX byte-counter availability at both delta endpoints.
+// Zero means unavailable; 256 means available.
 type FeaturesV2 [V2InputSize]int16
 
 // ObservationV2 uses raw nl80211 rates in 100 kbit/s units. Presence is
@@ -23,6 +25,11 @@ type ObservationV2 struct {
 	HasTXDuration bool
 	HasRXDuration bool
 	HasSurvey     bool
+	HasTXPackets  bool
+	HasTXRetries  bool
+	HasTXFailed   bool
+	HasTXBytes    bool
+	HasRXBytes    bool
 	Generation    uint64
 }
 
@@ -53,6 +60,7 @@ func ExtractV2(ring []ObservationV2) FeaturesV2 {
 	v1 := ExtractV1(legacy)
 	copy(out[:17], v1[:])
 	cur := segment[len(segment)-1]
+	out[6] = q8half // RX retry is unavailable on this telemetry path.
 	if cur.HasTXRate {
 		out[7] = v2Rate(cur.TXRate100Kbps)
 		out[17] = q8one
@@ -92,6 +100,38 @@ func ExtractV2(ring []ObservationV2) FeaturesV2 {
 	} else {
 		out[15], out[16] = q8half, q8half
 	}
+	if len(segment) < 2 {
+		out[4], out[5], out[11], out[12] = q8half, q8half, q8half, q8half
+	} else {
+		prev := segment[len(segment)-2]
+		if cur.HasTXPackets && prev.HasTXPackets {
+			out[22] = q8one
+		}
+		if cur.HasTXRetries && prev.HasTXRetries {
+			out[23] = q8one
+		}
+		if cur.HasTXFailed && prev.HasTXFailed {
+			out[24] = q8one
+		}
+		if cur.HasTXBytes && prev.HasTXBytes {
+			out[25] = q8one
+		}
+		if cur.HasRXBytes && prev.HasRXBytes {
+			out[26] = q8one
+		}
+		if !cur.HasTXPackets || !prev.HasTXPackets || !cur.HasTXRetries || !prev.HasTXRetries {
+			out[4] = q8half
+		}
+		if !cur.HasTXPackets || !prev.HasTXPackets || !cur.HasTXFailed || !prev.HasTXFailed {
+			out[5] = q8half
+		}
+		if !cur.HasTXBytes || !prev.HasTXBytes {
+			out[11] = q8half
+		}
+		if !cur.HasRXBytes || !prev.HasRXBytes {
+			out[12] = q8half
+		}
+	}
 	return out
 }
 
@@ -123,22 +163,22 @@ func v2WindowBreak(prev, cur ObservationV2) bool {
 	if prev.Generation != cur.Generation {
 		return true
 	}
-	if prev.TXBytesBits != cur.TXBytesBits || prev.RXBytesBits != cur.RXBytesBits {
+	if (prev.HasTXBytes && cur.HasTXBytes && prev.TXBytesBits != cur.TXBytesBits) || (prev.HasRXBytes && cur.HasRXBytes && prev.RXBytesBits != cur.RXBytesBits) {
 		return true
 	}
-	if cur.TXPackets < prev.TXPackets && prev.TXPackets-cur.TXPackets <= 1<<31 {
+	if prev.HasTXPackets && cur.HasTXPackets && cur.TXPackets < prev.TXPackets && prev.TXPackets-cur.TXPackets <= 1<<31 {
 		return true
 	}
-	if cur.TXRetries < prev.TXRetries && prev.TXRetries-cur.TXRetries <= 1<<31 {
+	if prev.HasTXRetries && cur.HasTXRetries && cur.TXRetries < prev.TXRetries && prev.TXRetries-cur.TXRetries <= 1<<31 {
 		return true
 	}
-	if cur.TXFailed < prev.TXFailed && prev.TXFailed-cur.TXFailed <= 1<<31 {
+	if prev.HasTXFailed && cur.HasTXFailed && cur.TXFailed < prev.TXFailed && prev.TXFailed-cur.TXFailed <= 1<<31 {
 		return true
 	}
-	if cur.TXBytes < prev.TXBytes && deltaBytes(prev.TXBytes, cur.TXBytes, prev.TXBytesBits, cur.TXBytesBits) == 0 {
+	if prev.HasTXBytes && cur.HasTXBytes && cur.TXBytes < prev.TXBytes && deltaBytes(prev.TXBytes, cur.TXBytes, prev.TXBytesBits, cur.TXBytesBits) == 0 {
 		return true
 	}
-	if cur.RXBytes < prev.RXBytes && deltaBytes(prev.RXBytes, cur.RXBytes, prev.RXBytesBits, cur.RXBytesBits) == 0 {
+	if prev.HasRXBytes && cur.HasRXBytes && cur.RXBytes < prev.RXBytes && deltaBytes(prev.RXBytes, cur.RXBytes, prev.RXBytesBits, cur.RXBytesBits) == 0 {
 		return true
 	}
 	if prev.HasTXDuration && cur.HasTXDuration && cur.TXDurationUs < prev.TXDurationUs {

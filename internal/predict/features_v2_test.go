@@ -70,7 +70,7 @@ func TestV2RatesAndAvailability(t *testing.T) {
 		}
 	}
 	missing := ExtractV2([]ObservationV2{{}})
-	if missing[7] != 128 || missing[9] != 128 || missing[13] != 128 || missing[14] != 128 || missing[15] != 128 || missing[16] != 128 {
+	if missing[4] != 128 || missing[5] != 128 || missing[6] != 128 || missing[7] != 128 || missing[9] != 128 || missing[11] != 128 || missing[12] != 128 || missing[13] != 128 || missing[14] != 128 || missing[15] != 128 || missing[16] != 128 {
 		t.Fatalf("missing mapped to healthy zero: %v", missing)
 	}
 	for i := 17; i < V2InputSize; i++ {
@@ -86,8 +86,40 @@ func TestV2RatesAndAvailability(t *testing.T) {
 	}
 }
 
+func TestV2CounterAvailabilityMasksDerivedValues(t *testing.T) {
+	prev := ObservationV2{Observation: Observation{TXPackets: 100, TXRetries: 10, TXFailed: 2, TXBytes: 1000, RXBytes: 2000}, HasTXPackets: true, HasTXRetries: true, HasTXFailed: true, HasTXBytes: true, HasRXBytes: true}
+	cur := prev
+	cur.TXPackets, cur.TXRetries, cur.TXFailed = 200, 10, 2
+	cur.TXBytes, cur.RXBytes = 3000, 4000
+	full := ExtractV2([]ObservationV2{prev, cur})
+	if full[4] != 0 || full[5] != 0 || full[11] != 0 || full[12] != 0 {
+		t.Fatalf("present zero deltas not preserved: %v", full)
+	}
+	for i := 22; i < V2InputSize; i++ {
+		if full[i] != 256 {
+			t.Fatalf("present channel %d = %d", i, full[i])
+		}
+	}
+	cur.HasTXRetries, cur.HasTXFailed, cur.HasTXBytes, cur.HasRXBytes = false, false, false, false
+	masked := ExtractV2([]ObservationV2{prev, cur})
+	if masked[4] != 128 || masked[5] != 128 || masked[11] != 128 || masked[12] != 128 {
+		t.Fatalf("missing current counters look healthy: %v", masked)
+	}
+	for i := 23; i < V2InputSize; i++ {
+		if masked[i] != 0 {
+			t.Fatalf("missing channel %d = %d", i, masked[i])
+		}
+	}
+	cur = prev
+	prev.HasTXPackets, prev.HasTXBytes, prev.HasRXBytes = false, false, false
+	masked = ExtractV2([]ObservationV2{prev, cur})
+	if masked[4] != 128 || masked[5] != 128 || masked[11] != 128 || masked[12] != 128 {
+		t.Fatalf("missing previous counters look healthy: %v", masked)
+	}
+}
+
 func TestV2WindowRestarts(t *testing.T) {
-	a := ObservationV2{Observation: Observation{RSSI: -50, TXPackets: 1000, TXRetries: 100, TXDurationUs: 5000}, HasTXDuration: true, Generation: 1, TXRate100Kbps: 64000, HasTXRate: true}
+	a := ObservationV2{Observation: Observation{RSSI: -50, TXPackets: 1000, TXRetries: 100, TXDurationUs: 5000}, HasTXDuration: true, HasTXPackets: true, HasTXRetries: true, Generation: 1, TXRate100Kbps: 64000, HasTXRate: true}
 	b := a
 	b.RSSI = -80
 	b.TXPackets = 10
