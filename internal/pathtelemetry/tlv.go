@@ -29,6 +29,7 @@ const (
 	typeParentProof    = 8  // challenged fresh AP station readback; never cached visibility
 	typeClientRoute    = 9  // opt-in routed client prefix readback, not actuation proof
 	typeRouteOutcome   = 10 // acknowledgment of route prepare/commit/withdraw
+	typeServiceMeasure = 11 // optional exact-target measurement gate; older v3 decoders skip it
 	flagKnown          = 0x80
 	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
 )
@@ -391,16 +392,13 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 			r.CurrentBSSID == r.TargetBSSID || !validFreq(r.FrequencyMHz) {
 			return dst[:start], ErrInvalid
 		}
-		length := byte(15)
-		if r.ServiceMeasureReady {
-			length = 16
-		}
-		dst = append(dst, typeTrialReadiness, 0, length, r.Radio)
+		dst = append(dst, typeTrialReadiness, 0, 15, r.Radio)
 		dst = append(dst, r.CurrentBSSID[:]...)
 		dst = append(dst, r.TargetBSSID[:]...)
 		dst = binary.BigEndian.AppendUint16(dst, r.FrequencyMHz)
 		if r.ServiceMeasureReady {
-			dst = append(dst, 1)
+			dst = append(dst, typeServiceMeasure, 0, 6)
+			dst = append(dst, r.TargetBSSID[:]...)
 		}
 	} else if r != (TrialReadiness{}) {
 		return dst[:start], ErrInvalid
@@ -458,6 +456,8 @@ func Parse(raw []byte, out *Extras) error {
 		return ErrCapacity
 	}
 	var result Extras
+	var serviceBSSID [6]byte
+	serviceSeen := false
 	for len(raw) > 0 {
 		if len(raw) < 3 {
 			return ErrInvalid
@@ -550,14 +550,10 @@ func Parse(raw []byte, out *Extras) error {
 			result.ParentStations[result.NumParentStations] = p
 			result.NumParentStations++
 		case typeTrialReadiness:
-			if result.TrialReadiness.Present || len(value) != 15 && len(value) != 16 ||
-				len(value) == 16 && value[15] != 1 {
+			if result.TrialReadiness.Present || len(value) != 15 {
 				return ErrInvalid
 			}
 			r := TrialReadiness{Present: true, Radio: value[0], FrequencyMHz: binary.BigEndian.Uint16(value[13:15])}
-			if len(value) == 16 {
-				r.ServiceMeasureReady = true
-			}
 			copy(r.CurrentBSSID[:], value[1:7])
 			copy(r.TargetBSSID[:], value[7:13])
 			if !validMAC(r.CurrentBSSID) || !validMAC(r.TargetBSSID) ||
@@ -565,6 +561,15 @@ func Parse(raw []byte, out *Extras) error {
 				return ErrInvalid
 			}
 			result.TrialReadiness = r
+		case typeServiceMeasure:
+			if serviceSeen || len(value) != 6 {
+				return ErrInvalid
+			}
+			copy(serviceBSSID[:], value)
+			if !validMAC(serviceBSSID) {
+				return ErrInvalid
+			}
+			serviceSeen = true
 		case typeDirectiveState:
 			if result.DirectiveState.Present || len(value) != 9 || value[8] > 1 {
 				return ErrInvalid
@@ -621,6 +626,12 @@ func Parse(raw []byte, out *Extras) error {
 				return ErrInvalid
 			}
 		}
+	}
+	if serviceSeen {
+		if !result.TrialReadiness.Present || result.TrialReadiness.TargetBSSID != serviceBSSID {
+			return ErrInvalid
+		}
+		result.TrialReadiness.ServiceMeasureReady = true
 	}
 	for i := 0; i < result.NumParentStations; i++ {
 		owned := false

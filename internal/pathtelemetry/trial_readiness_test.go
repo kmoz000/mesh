@@ -44,18 +44,26 @@ func TestTrialReadinessServiceMeasurementProofRoundTrip(t *testing.T) {
 		TargetBSSID:  [6]byte{2, 1, 2, 3, 4, 6}, FrequencyMHz: 6595,
 		ServiceMeasureReady: true}
 	wire, err := Append(nil, Extras{TrialReadiness: r})
-	if err != nil || len(wire) != 19 || wire[2] != 16 || wire[18] != 1 {
+	if err != nil || len(wire) != 27 || wire[2] != 15 ||
+		wire[18] != typeServiceMeasure || wire[20] != 6 {
 		t.Fatalf("measurement readiness encoding: %x %v", wire, err)
 	}
 	var got Extras
 	if err := Parse(wire, &got); err != nil || got.TrialReadiness != r {
 		t.Fatalf("measurement readiness round trip: %+v %v", got.TrialReadiness, err)
 	}
-	for _, flag := range []byte{0, 2, 255} {
-		bad := append([]byte(nil), wire...)
-		bad[18] = flag
+	for _, bad := range [][]byte{
+		append(append([]byte(nil), wire...), wire[18:]...),
+		func() []byte { b := append([]byte(nil), wire...); b[26]++; return b }(),
+		append([]byte(nil), wire[18:]...),
+	} {
 		if err := Parse(bad, &got); err == nil {
-			t.Fatalf("invalid measurement readiness flag %d accepted", flag)
+			t.Fatalf("invalid measurement readiness extension accepted: %x", bad)
 		}
+	}
+	// A decoder that only understands the original 15-byte readiness TLV can
+	// ignore type 11. Its view remains a valid non-measured readiness record.
+	if err := Parse(wire[:18], &got); err != nil || got.TrialReadiness.ServiceMeasureReady {
+		t.Fatalf("base readiness changed: %+v %v", got.TrialReadiness, err)
 	}
 }
