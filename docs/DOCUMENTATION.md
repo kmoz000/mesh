@@ -292,6 +292,19 @@ backhaul radio.
 
 ---
 
+### Experimental client steering
+
+On qualified test APs, set `wmesh.global.steering=1` and put the exact
+client-facing AP netdev names in `wmesh.global.steering_interfaces`.
+Both daemon roles use these settings. Configure same-SSID peers in hostapd's
+neighbor database. The worker checks one client per 15-second pass. It
+requires a protected, authorized association at least 60 seconds old,
+advertised BSS transition support and fresh client measurements showing at
+least 6 dB gain. After hostapd accepts an invitation the worker waits five
+minutes before reconsidering that client. Read `kernel_stack.steering` in
+status JSON for evaluations, invitations and observed client responses.
+Confirm target authorization and traffic separately. [Qualification results](validation/openwrt-client-roaming-2026-11-29.md)
+
 ## GPS distance‑aware topology
 
 Optional (`WMESH_GPS=1`). The board's GPS is read from the fix the vendor daemon

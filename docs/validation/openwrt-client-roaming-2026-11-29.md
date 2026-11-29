@@ -41,3 +41,30 @@ record. The source verifies the authorized client's protected association.
 Missing client measurement support or inconclusive measurements withhold
 the measured invitation. hostapd supplies radio measurements through
 `REQ_BEACON` and `BEACON-RESP-RX`. [Upstream hostapd control implementation](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/hostapd/ctrl_iface.c) · [Upstream radio measurement handling](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/src/ap/rrm.c)
+
+## Autonomous controller and agent trials
+
+In the same three-radio OpenWrt guest, each role ran as a normal daemon with
+`WMESH_STEERING=1` and `WMESH_STEERING_INTERFACES=ap0`. The two AP namespaces
+had separate hostapd sockets. Each had the peer in its neighbor database.
+The client had been associated for at least 60 seconds. Lowering only the
+serving simulated AP's transmit power gave the other AP a 20 dB advantage
+in the client's beacon reports. Neither run supplied a target to cameshd.
+
+| Serving daemon | Client moved to | BTM status | Replies within 1 s | Longest consecutive run missing the deadline |
+| --- | --- | ---: | ---: | ---: |
+| Controller | Relay AP | 0 | 474/500 | 26 probes at 50 ms |
+| Agent | Root AP | 0 | 674/700 | 26 probes at 50 ms |
+
+In each direction the target AP confirmed SAE/PMF authorization, the station
+reported the expected BSSID and three subsequent source-bound service pings
+succeeded. In each probe record 24 replies arrived late and the scheduler
+missed zero sends. The daemon's BTM counters alone cannot establish service
+recovery. These two runs exercise client steering on virtual radios.
+
+The controller ran build `acb3189b724abc7c0a3b57d19cf033e845903dc7b2426e130c6e50a5ecc08a1d`.
+The agent ran the final capability-checked build `247a6a8357882da48fba8a59c7fc53282ccc92746b88a0c878803b1df770ca78`.
+[Controller observations](evidence/openwrt-client-roam/controller-auto.txt) ·
+[Controller probes](evidence/openwrt-client-roam/controller-auto-probe.json.gz) ·
+[Agent observations](evidence/openwrt-client-roam/agent-auto.txt) ·
+[Agent probes](evidence/openwrt-client-roam/agent-auto-probe.json.gz)

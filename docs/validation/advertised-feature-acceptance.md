@@ -96,11 +96,11 @@ two AP widths differ. A guarded, unbridged trial could measure one real
 over-air AP path if those preflights pass. It would still not prove consumer
 client throughput or roaming; no VIF or route was changed in the audit.
 
-The read-only [client-station diagnostic](../design/client-roaming-runtime-gap.md)
-can now check an exact local AP socket, BSSID, security readback and authorized
-station. Status reports roaming dispatch disabled even if its opt-in flag is
-set. Target AP ownership, forwarding and comparable client scores are not
-yet in authenticated runtime telemetry, so no client BTM is sent.
+The opt-in controller and agent now evaluate authorized, PMF-protected clients
+on explicitly configured fronthaul APs. Each role independently selected a
+stronger same-ESS neighbor and verified service resumed in the
+[OpenWrt guest](openwrt-client-roaming-2026-11-29.md#autonomous-controller-and-agent-trials).
+The protected [T2 trial](t2-protected-btm-root-2026-11-29.md) failed target authorization.
 
 The [T2 parser smoke test](t2-client-station-readback-2026-11-29.md) verified
 the authorized relay station on root's backhaul AP and rejected a nonexistent
