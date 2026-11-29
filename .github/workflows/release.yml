@@ -96,10 +96,20 @@ jobs:
             goarch: amd64
     steps:
       - uses: actions/checkout@v4
+        with:
+          # PR test job checks the synthetic merge. Release artifacts must
+          # identify the exact source branch commit that will be deployed.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
       - run: tools/release-build.sh '${{ matrix.arch }}'
+      - env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          tar xOzf build/release/cameshd-linux-${{ matrix.arch }}.tar.gz ./BUILD.txt > build/release/BUILD-verified.txt
+          grep -Fx "source_commit=$EXPECTED_SHA" build/release/BUILD-verified.txt
+          grep -Fx 'source_dirty=false' build/release/BUILD-verified.txt
       - uses: actions/upload-artifact@v4
         with:
           name: cameshd-${{ matrix.arch }}
