@@ -49,6 +49,12 @@ replayed the actual ten injected deauth trials with the independent relay
 probe. It found two three-miss traffic outages and eight apparent precursor
 rows, all attributable to forced faults. There are zero qualified natural
 positive field events, so V2 field accuracy remains unmeasured.
+The [exact-peer counter audit](t2-ai-counter-provenance-2026-11-29.md) also
+confirmed that this QSDK driver does not report TX/RX peer duration or usable
+channel survey fields on the active relay link. Radio-wide `athstats` and
+allocated TDMA slot time cannot substitute for measured peer airtime. The
+candidate now preserves survey presence flags so a missing busy counter is
+never treated as zero utilization.
 
 The [MLO management-route audit](t2-mlo-management-route-audit-2026-11-29.md)
 found both router management IPs and the apparent Ethernet forward reached
