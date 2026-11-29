@@ -24,7 +24,7 @@ def utc(value):
     return parsed
 
 
-def read_faults(path):
+def read_faults(path, expected_trials=10):
     markers = {}
     for line in Path(path).read_text().splitlines():
         match = MARKER.fullmatch(line)
@@ -36,8 +36,9 @@ def read_faults(path):
             raise ValueError("duplicate fault marker")
         markers[key] = (boot, float(uptime), utc(at))
     trials = sorted(n for n, kind in markers if kind == "fault_command")
-    if trials != list(range(1, 11)) or len(markers) != 20:
-        raise ValueError("campaign lacks ten fault and association-down pairs")
+    if expected_trials < 1 or trials != list(range(1, expected_trials+1)) or len(markers) != 2*expected_trials:
+        amount = "ten" if expected_trials == 10 else str(expected_trials)
+        raise ValueError(f"campaign lacks {amount} fault and association-down pairs")
     boots = {boot for boot, _, _ in markers.values()}
     if len(boots) != 1:
         raise ValueError("root boot changed during campaign")
