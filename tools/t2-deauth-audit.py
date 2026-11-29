@@ -33,7 +33,8 @@ def audit(probe, events, trial, actual):
         markers[name] = float(uptime) * 1000
     fault_name = f'root_trial_{trial}_fault_command'
     fault = markers[fault_name]
-    assert times[0] <= fault - 2000 and times[-1] >= fault + 10000
+    # /proc/uptime markers have 10 ms precision; allow one rounding unit.
+    assert times[0] <= fault - 1990 and times[-1] >= fault + 10000
     outage = 0
     longest = 0
     first_lost = None
