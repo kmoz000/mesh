@@ -378,7 +378,7 @@ A mesh control plane can be small, inspectable and safe to add to a production r
 
 ## Availability
 
-WantasticMesh is GPL-3.0-licensed. The validation results and hardware measurements are published alongside this paper at [wmesh.wantastic.app](https://wmesh.wantastic.app/). Prebuilt binaries are available on the project site. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
+WantasticMesh is GPL-3.0-licensed. The validation results and hardware measurements are published alongside this paper at [aiwifimesh.wantastic.app](https://aiwifimesh.wantastic.app/). Prebuilt binaries are available on the project site. Linux, the router firmware, the Wi-Fi driver, `hostapd` and `wpa_supplicant` are separate works under their own licenses.
 
 ## References
 

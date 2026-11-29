@@ -17,7 +17,7 @@ export default function InstallPage() {
       <section class="install-section">
         <h2 id="quick-install">Quick Install</h2>
         <CodeBlock
-          code="curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh"
+          code="curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh"
           language="bash"
         />
         <p class="install-note">

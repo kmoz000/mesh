@@ -94,13 +94,13 @@ condition. No unmeasured throughput uplift or ten-hop capacity is claimed.
 On the device:
 
 ```sh
-curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
+curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh
 ```
 
 No `curl`? Most OpenWrt firmware ships `wget` or `uclient-fetch`:
 
 ```sh
-wget -qO- https://wmesh.wantastic.app/install/get.sh | sh
+wget -qO- https://aiwifimesh.wantastic.app/install/get.sh | sh
 ```
 
 The installer detects the platform, downloads the binary and optional kernel
@@ -113,7 +113,7 @@ Flags: `--uninstall` removes everything, `--no-service` skips service setup.
 ### Manual install
 
 ```sh
-wget https://wmesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz
+wget https://aiwifimesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz
 tar xzf wmeshd-linux-arm64.tar.gz
 cp bin/wmeshd /usr/bin/wmeshd && chmod 0755 /usr/bin/wmeshd
 cp files/etc/init.d/wmeshd /etc/init.d/ && chmod 0755 /etc/init.d/wmeshd

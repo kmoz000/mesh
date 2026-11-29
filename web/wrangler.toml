@@ -4,6 +4,7 @@ workers_dev = true
 main = "src/worker.js"
 
 routes = [
+  { pattern = "aiwifimesh.wantastic.app/*", zone_name = "wantastic.app" },
   { pattern = "wmesh.wantastic.app/*", zone_name = "wantastic.app" }
 ]
 
