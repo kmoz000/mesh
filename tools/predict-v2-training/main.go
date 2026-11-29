@@ -69,7 +69,6 @@ func run() error {
 			return err
 		}
 	}
-	var maxTeacherRate uint16
 	dec := json.NewDecoder(os.Stdin)
 	out := bufio.NewWriter(os.Stdout)
 	var obs predict.ObservationV2
@@ -90,7 +89,6 @@ func run() error {
 			}
 			obs = predict.ObservationV2{}
 			ring = nil
-			maxTeacherRate = 0
 			prevTick = -1
 		}
 		if s.Tick != prevTick+1 {
@@ -129,7 +127,6 @@ func run() error {
 		obs.HasRXBytes = true
 		if other != nil {
 			obs.TXRateKbps = uint16(min(obs.TXRate100Kbps, math.MaxUint16))
-			maxTeacherRate = max(maxTeacherRate, obs.TXRateKbps)
 		}
 		ring = append(ring, obs)
 		if len(ring) > 8 {
@@ -152,6 +149,11 @@ func run() error {
 			// packets for its teacher. Only failures vary in this generator.
 			teacher := -1
 			if obs.HasTXFailed {
+				// Match the daemon's rolling eight-read rate baseline.
+				var maxTeacherRate uint16
+				for _, sample := range ring {
+					maxTeacherRate = max(maxTeacherRate, sample.TXRateKbps)
+				}
 				teacher = int(predict.CheckRules(obs.Observation, ring[len(ring)-2].Observation, maxTeacherRate).Severity)
 			}
 			fmt.Fprintf(out, ",%d,%d,%d", warningMargin(model, features), warningMargin(other, features), teacher)
