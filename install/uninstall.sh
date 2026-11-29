@@ -7,7 +7,11 @@ STA_IF=$(uci -q get wmesh.global.backhaul_sta_if 2>/dev/null); [ -n "$STA_IF" ] 
 
 /etc/init.d/wmeshd stop 2>/dev/null || true
 /etc/init.d/wmeshd-root-ap stop 2>/dev/null || true
-[ -x /usr/sbin/cameshd ] && /usr/sbin/cameshd backhaul down -if "$STA_IF" 2>/dev/null || true
+if [ -x /usr/sbin/cameshd ]; then
+	/usr/sbin/cameshd backhaul down -if "$STA_IF" 2>/dev/null || true
+elif [ -x /usr/sbin/wmeshd ]; then
+	/usr/sbin/wmeshd backhaul down -if "$STA_IF" 2>/dev/null || true
+fi
 /etc/init.d/wmeshd disable 2>/dev/null || true
 /etc/init.d/wmeshd-root-ap disable 2>/dev/null || true
 rm -f /etc/init.d/wmeshd /usr/sbin/cameshd
