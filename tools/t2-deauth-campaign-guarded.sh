@@ -203,7 +203,7 @@ root-trial)
     [ "$1" = "$trial_id" ] && [ "$2" = "$(cat "$d/relay.boot")" ] || die relay_receipt_identity
     valid_number "$3" && valid_number "$4" || die relay_receipt_invalid
     now_utc=$(date -u +%s)
-    [ "$now_utc" -ge "$4" ] && [ "$((now_utc-$4))" -le 15 ] || die relay_receipt_stale
+    [ "$now_utc" -ge "$4" ] && [ "$((now_utc-$4))" -le 8 ] || die relay_receipt_stale
     root_preflight
     [ "$(daemon_hash)" = "$(cat "$d/daemon.sha256")" ] || die root_daemon_changed
     out="$d/root-probe-$n.json"
@@ -213,7 +213,7 @@ root-trial)
     sleep 2
     kill -0 "$probe_pid" 2>/dev/null || { : > "$d/abort"; die root_probe_not_running; }
     now_utc=$(date -u +%s)
-    [ "$now_utc" -ge "$4" ] && [ "$((now_utc-$4))" -le 5 ] || { : > "$d/abort"; die relay_receipt_stale_at_fault; }
+    [ "$now_utc" -ge "$4" ] && [ "$((now_utc-$4))" -le 8 ] || { : > "$d/abort"; die relay_receipt_stale_at_fault; }
     mark "root_trial_${n}_fault_command" >> "$d/events"
     if [ "$mode" = actual ]; then
         reply=$(hostapd_cli -p /var/run/hostapd-wifi2 -i wmbh0 deauthenticate "$relay_mac" 2>&1) || { : > "$d/abort"; die deauth_command_failed; }
