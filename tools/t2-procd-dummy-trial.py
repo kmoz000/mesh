@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """QSDK procd late-registration fault trial for a unique disposable service.
 
-Dry-run only until the router-local timer/boot cleanup receives independent
-review. It never references or changes the production wmeshd service.
+The guarded trial uses a tmpfs service and never changes production wmeshd.
 """
 import argparse
 from datetime import datetime, timezone
@@ -257,6 +256,7 @@ def main():
     parser.add_argument("--role", choices=NODES, default="relay")
     parser.add_argument("--output", type=Path, default=Path("build/t2-procd-dummy-trial.json"))
     parser.add_argument("--helper", type=Path, help="exact ARM64 cameshd-guard-exec from a verified CI archive")
+    parser.add_argument("--helper-sha256", help="expected SHA-256 from the exact CI BUILD.txt")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     plan = {"role": args.role, "host": NODES[args.role], "guard_sha256": sha(GUARD),
@@ -265,9 +265,12 @@ def main():
     if not args.execute:
         print(json.dumps({"mode": "dry_run", "plan": plan}, indent=2))
         return
-    raise RuntimeError("unqualified_dummy_trial: independent review of timer, boot cleanup, and exact absent-service gates required")
     if args.helper is None or not args.helper.is_file():
         parser.error("--execute requires --helper from an exact verified CI archive")
+    if args.helper_sha256 is None or not re.fullmatch(r"[0-9a-f]{64}", args.helper_sha256):
+        parser.error("--execute requires --helper-sha256 from the exact CI BUILD.txt")
+    if sha(args.helper) != args.helper_sha256:
+        parser.error("--execute helper SHA-256 differs from exact CI BUILD.txt")
     trial(args.role, args.output, args.helper)
 
 

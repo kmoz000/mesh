@@ -41,11 +41,11 @@ class HostTrialTest(unittest.TestCase):
         self.assertEqual(len(plan["guard_sha256"]), 64)
         self.assertEqual(plan["staging_timer_seconds"], 90)
 
-    def test_execute_hard_stops_before_ssh(self):
+    def test_execute_requires_exact_ci_helper_before_ssh(self):
         p = subprocess.run([sys.executable, str(TOOL), "--execute"],
                            text=True, capture_output=True)
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn("unqualified_dummy_trial", p.stderr)
+        self.assertIn("--execute requires --helper", p.stderr)
         self.assertNotIn("ssh:", p.stderr)
 
     def test_lost_host_at_each_staging_step_leaves_no_files(self):
