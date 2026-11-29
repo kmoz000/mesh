@@ -1974,7 +1974,7 @@ func runAgent(args []string) error {
 			return err
 		}
 	}
-	pathTrial, err := newRuntimeParentTrialWorker(parentTrialRuntimeConfig{
+	parentRuntimeCfg := parentTrialRuntimeConfig{
 		Enabled: *parentTrial, ProtocolV3: *protocolV3,
 		DynamicTargets: *parentDiscovered,
 		TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
@@ -1983,7 +1983,8 @@ func runAgent(args []string) error {
 		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure,
 			Destination: *parentMeasureIP, Port: uint16(*parentMeasurePort),
 			Resource: *parentMeasurePath, Bytes: uint32(*parentMeasureBytes)},
-	}, bhMgr)
+	}
+	pathTrial, err := newRuntimeParentTrialWorker(parentRuntimeCfg, bhMgr)
 	if err != nil {
 		return err
 	}
@@ -2011,13 +2012,7 @@ func runAgent(args []string) error {
 		defer stopPathTelemetry()
 	}
 	if pathTrial != nil {
-		stopParentReadiness := startParentReadinessWorker(pathTrial, parentTrialRuntimeConfig{
-			Enabled: *parentTrial, ProtocolV3: *protocolV3,
-			DynamicTargets: *parentDiscovered,
-			TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
-			RootIP: *parentRootIP, SourceIP: *parentSourceIP,
-			OwnerMarker: *parentOwnerMarker,
-		}, bhMgr)
+		stopParentReadiness := startParentReadinessWorker(pathTrial, parentRuntimeCfg, bhMgr)
 		defer stopParentReadiness()
 	}
 
