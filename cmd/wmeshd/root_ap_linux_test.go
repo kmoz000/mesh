@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -303,7 +304,7 @@ func TestNumericQSDKRootAPNamesAndProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, expected := range []string{"interface=ath15\n", "wds_sta=1\n", "wds_bridge=br-lan\n", "multi_ap=1\n", "sae_pwe=1\n", "rsn_pairwise=CCMP\n", "ieee80211w=2\n"} {
+	for _, expected := range []string{"op_class=128\n", "vht_oper_chwidth=1\n", "vht_oper_centr_freq_seg0_idx=155\n", "he_oper_chwidth=1\n", "he_oper_centr_freq_seg0_idx=155\n", "interface=ath15\n", "wds_sta=1\n", "wds_bridge=br-lan\n", "multi_ap=1\n", "sae_pwe=1\n", "rsn_pairwise=CCMP\n", "ieee80211w=2\n"} {
 		if !strings.Contains(config, expected) {
 			t.Errorf("missing %q", expected)
 		}
@@ -344,5 +345,17 @@ func TestNumericQSDKAPKernelReceiptRejectsReplacement(t *testing.T) {
 	write("address", "02:12:34:56:78:91\n")
 	if rootAPReceiptMatches(root, iface, mac) {
 		t.Fatal("replacement MAC accepted")
+	}
+}
+
+func TestNumericQSDKRootAPRejectsExistingPeerMAC(t *testing.T) {
+	mac := [6]byte{2, 1, 2, 3, 4, 5}
+	devices := []net.Interface{{Index: 31, HardwareAddr: mac[:]}, {Index: 14, HardwareAddr: net.HardwareAddr{2, 1, 2, 3, 4, 6}}}
+	if !uniqueRootAPMAC(31, mac, devices) {
+		t.Fatal("own AP MAC counted as duplicate")
+	}
+	devices[1].HardwareAddr = mac[:]
+	if uniqueRootAPMAC(31, mac, devices) {
+		t.Fatal("existing vendor MAC collision accepted")
 	}
 }

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -124,6 +125,11 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 	cipher := "wpa_pairwise=CCMP"
 	if isQSDKWDSAPName(c.Interface) && c.MultiAPBackhaul {
 		sae, cipher = "sae_pwe=1", "rsn_pairwise=CCMP"
+		if c.Band == "5g" {
+			// The qualified T2 hostapd advertised the 80 MHz layout to
+			// VHT, HE and EHT stations using the same configured center.
+			radioProfile += fmt.Sprintf("op_class=128\nvht_oper_chwidth=1\nvht_oper_centr_freq_seg0_idx=%d\nhe_oper_chwidth=1\nhe_oper_centr_freq_seg0_idx=%d\n", c.Center, c.Center)
+		}
 	}
 	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%s%sssid=%s\nhw_mode=a\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\n%s\nieee80211w=2\n%s\n",
 		c.Interface, c.Radio, c.Bridge, wds, multiAP, c.SSID, c.Channel, radioProfile, password, sae, cipher), nil
@@ -266,6 +272,15 @@ func rootAPReceiptMatches(root string, iface nl80211.Interface, mac [6]byte) boo
 	return err == nil && strings.TrimSpace(string(address)) == net.HardwareAddr(mac[:]).String()
 }
 
+func uniqueRootAPMAC(ifindex int, mac [6]byte, devices []net.Interface) bool {
+	for _, dev := range devices {
+		if dev.Index != ifindex && bytes.Equal(dev.HardwareAddr, mac[:]) {
+			return false
+		}
+	}
+	return true
+}
+
 func numericAPCandidates(preferred string) []string {
 	names := make([]string, 0, 28)
 	// ath0..ath3 are stock T2 BSSes and can be temporarily absent at boot.
@@ -361,6 +376,10 @@ func rootAPHoldNumeric(args []string) error {
 		}()
 		if !matches() {
 			return errors.New("live AP differs from kernel creation receipt")
+		}
+		devices, err := net.Interfaces()
+		if err != nil || !uniqueRootAPMAC(iface.Ifindex, mac, devices) {
+			return errors.New("firmware-assigned AP MAC could not be confirmed unique")
 		}
 		// Previous owners cannot authorize this newly created ifindex. Publish
 		// the identity last, after every companion file is private and ready.
