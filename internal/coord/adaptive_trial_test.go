@@ -9,14 +9,22 @@ import (
 )
 
 func TestDegradedTrialCapabilitySimulation(t *testing.T) {
-	now := time.Unix(1000, 0)
 	for _, generation := range []int{6, 7} {
 		for _, width := range []int{20, 40, 80, 160, 320} {
 			for _, radios := range []int{1, 2} {
 				for _, mlo := range []bool{false, true} {
-					// Capability and MLO combinations do not fabricate candidate
-					// capacity; they are checked by exact radio eligibility upstream.
-					_, _, _, _ = generation, width, radios, mlo
+					freq, band := uint16(5180), uint8(Band5)
+					if generation == 7 {
+						freq, band = 6595, Band6
+					}
+					now, evidence := candidatePathFixture(freq, band, uint16(width), radios)
+					if mlo {
+						evidence.ChildRadios[0].Flags |= wmproto.RadioMLO
+						evidence.ParentRadios[0].Flags |= wmproto.RadioMLO
+					}
+					if _, ok := EligibleCandidatePath(now, 3*time.Second, evidence); !ok {
+						t.Fatalf("exact candidate rejected: gen=%d width=%d radios=%d mlo=%v", generation, width, radios, mlo)
+					}
 					current := wmproto.LinkRecord{RSSI: -69, NoiseDBm: -91,
 						RetryPermil: 180, AgeMs: 100, Confidence: 230,
 						Flags: wmproto.LinkBackhaul | wmproto.LinkBidirectional}
