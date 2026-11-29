@@ -174,7 +174,7 @@ class BridgeGuardTest(unittest.TestCase):
                               f"echo x >> '{counter}'\n"
                               f"[ $(wc -l < '{counter}') -ne 2 ] || sleep 1\n")
         args = ["sh", str(SCRIPT), "start", "wmmld0", "39", MAC, "br-lan",
-                self.boot.read_text().strip(), "5", str(self.probe)]
+                self.boot.read_text().strip(), "12", str(self.probe)]
         start = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True)
         try:
