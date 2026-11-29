@@ -19,16 +19,26 @@ def percentile(values, fraction):
     return round(ordered[max(0, math.ceil(fraction * len(ordered)) - 1)], 3)
 
 
-def parse_iperf(data, *, server=None, port=None, minimum_seconds=None):
+def parse_iperf(data, *, server=None, port=None, minimum_seconds=None,
+                source=None, streams=None, reverse=None):
     if data.get("error") or not isinstance(data.get("end"), dict):
         raise ValueError("iperf3 did not complete")
+    start = data.get("start", {})
+    connections = start.get("connected", [])
+    profile = start.get("test_start", {})
     if server is not None:
-        start = data.get("start", {})
-        connections = start.get("connected", [])
-        if start.get("test_start", {}).get("protocol") != "TCP" or not connections or any(
+        if profile.get("protocol") != "TCP" or not connections or any(
                 entry.get("remote_host") != server or entry.get("remote_port") != port
                 for entry in connections):
             raise ValueError("iperf3 did not measure TCP to the requested server and port")
+    if source is not None and (not connections or any(c.get("local_host") != source for c in connections)):
+        raise ValueError("iperf3 stream used the wrong client address")
+    if streams is not None and (profile.get("num_streams") != streams or len(connections) != streams):
+        raise ValueError("iperf3 stream count differs from the requested profile")
+    if reverse is not None and profile.get("reverse") != int(reverse):
+        raise ValueError("iperf3 direction differs from the requested profile")
+    if server is not None and profile.get("target_bitrate", 0) != 0:
+        raise ValueError("paced iperf3 data cannot qualify peak TCP goodput")
     end = data["end"]
     received = end.get("sum_received", {})
     sent = end.get("sum_sent", {})
@@ -144,7 +154,8 @@ def run_one(args, output_dir, direction, streams, attempt):
         if result.returncode != 0:
             raise ValueError(f"iperf3 failed: {result.stderr.strip()[:240]}")
         iperf = parse_iperf(json.loads(result.stdout), server=args.server, port=args.port,
-                            minimum_seconds=args.seconds)
+                            minimum_seconds=args.seconds, source=args.source, streams=streams,
+                            reverse=(direction == "server-to-client"))
         stderr = probe.communicate(timeout=args.seconds + 10)[1]
         if probe.returncode != 0:
             raise ValueError(f"traffic probe failed: {stderr.strip()[:240]}")

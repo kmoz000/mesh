@@ -61,6 +61,20 @@ class ThroughputParsingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             measure.parse_iperf(data, **opts)
 
+    def test_physical_wds_receipts_match_each_requested_profile(self):
+        evidence = Path(__file__).resolve().parents[2] / "docs/validation/evidence/t2-native4-relay-2026-11-29"
+        opts = dict(source="198.18.88.3", server="198.18.88.1", port=5201,
+                    minimum_seconds=10, streams=4)
+        for reverse, suffix in [(False, ""), (True, "-reverse")]:
+            data = json.loads((evidence / f"client-ath4-p4{suffix}.json").read_text())
+            measure.parse_iperf(data, reverse=reverse, **opts)
+            for mismatch in (dict(source="198.18.88.2"), dict(streams=1), dict(reverse=not reverse)):
+                with self.subTest(mismatch=mismatch), self.assertRaises(ValueError):
+                    measure.parse_iperf(data, **{**opts, "reverse": reverse, **mismatch})
+            data["start"]["test_start"]["target_bitrate"] = 30000000
+            with self.assertRaisesRegex(ValueError, "paced"):
+                measure.parse_iperf(data, reverse=reverse, **opts)
+
     def test_probe_rejects_missing_timing_and_sequence(self):
         samples = [{"sequence": i, "sent_uptime_ms": 100 * i,
                     "reply_uptime_ms": 100 * i + 2, "rtt_ms": 2.0}
