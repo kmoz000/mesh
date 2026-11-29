@@ -156,7 +156,7 @@ func apEndpointFree() error {
 	if err != nil {
 		return err
 	}
-	_, testnet, _ := net.ParseCIDR("198.18.88.0/30")
+	_, testnet, _ := net.ParseCIDR("198.18.88.0/29")
 	for _, line := range strings.Split(out, "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 {
@@ -239,6 +239,8 @@ func checkTrialBridge(stage, bridge string) error {
 }
 
 func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (err error) {
+	native4 := stock == "ath1" && bridge != "" && ftRole == ""
+	configuresBridge := ftRole != "" || native4
 	r, err := stockAP(stock)
 	if err != nil {
 		return err
@@ -286,6 +288,21 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 		nonce.WriteByte('a' + b&15)
 	}
 	name := "cap" + nonce.String() + "1"
+	if native4 {
+		// The T2 WDS allocator parses the hostapd per-station name as ath%d.sta%d.
+		// Acquire a fresh socket-owned AP and never adopt a pre-existing netdevice.
+		name = ""
+		for unit := 4; unit <= 9; unit++ {
+			candidate := fmt.Sprintf("ath%d", unit)
+			if _, e := os.Lstat("/sys/class/net/" + candidate); errors.Is(e, os.ErrNotExist) {
+				name = candidate
+				break
+			}
+		}
+		if name == "" {
+			return errors.New("no unused QSDK native WDS AP name")
+		}
+	}
 	ssid := "camesh-trial-" + hex.EncodeToString(seed[4:8])
 	ctrl := filepath.Join(dir, "ctrl")
 	var secret [32]byte
@@ -312,8 +329,11 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 			return err
 		}
 	}
-	if ftRole != "" {
+	if configuresBridge {
 		profile += "bridge=" + bridge + "\n"
+	}
+	if native4 {
+		profile += "wds_sta=1\nwds_bridge=" + bridge + "\nmulti_ap=1\n"
 	}
 	if err = os.WriteFile(config, []byte(profile), 0600); err != nil {
 		return err
@@ -480,8 +500,30 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 		if me == nil {
 			enabledBridge = filepath.Base(master)
 		}
-		if ftRole != "" && enabledBridge != bridge || ftRole == "" && !errors.Is(me, os.ErrNotExist) {
+		if configuresBridge && enabledBridge != bridge || !configuresBridge && !errors.Is(me, os.ErrNotExist) {
 			return errors.New("unexpected AP bridge at enablement")
+		}
+		if native4 {
+			// QSDK enables this per-VIF switch separately from hostapd's Multi-AP profile.
+			if now, e := current(name); e != nil || now != owner {
+				return errors.New("native AP ownership changed")
+			}
+			// Both QSDK commands are shell wrappers without a shebang on these T2s.
+			for _, setting := range []struct{ command, name, value string }{
+				{"cfg80211tool_mesh", "map", "1"},
+				{"cfg80211tool_mesh", "MapBSSType", "64"}, // Multi-AP backhaul BSS
+				{"cfg80211tool", "wds", "1"},
+			} {
+				program := "/usr/sbin/" + setting.command
+				if _, e := apRead("/bin/sh", program, name, setting.name, setting.value); e != nil {
+					return fmt.Errorf("set QSDK %s on owned AP: %w", setting.name, e)
+				}
+				get := "get_" + setting.name
+				out, e := apRead("/bin/sh", program, name, get)
+				if e != nil || strings.Join(strings.Fields(out), " ") != name+" "+get+":"+setting.value {
+					return fmt.Errorf("QSDK %s readback mismatch", setting.name)
+				}
+			}
 		}
 		if r.Class == 128 {
 			info, e := apRead("iw", "dev", name, "info")
@@ -495,7 +537,7 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 		if saeFile != "" {
 			endpoint := name
 			if bridge != "" {
-				if !regexp.MustCompile(`^crb[0-9a-f]{8}$`).MatchString(bridge) || stock != "ath0" {
+				if !regexp.MustCompile(`^crb[0-9a-f]{8}$`).MatchString(bridge) || stock != "ath0" && !native4 {
 					return errors.New("unknown test bridge")
 				}
 				if e := endpointRoute(bridge); e != nil {
@@ -521,6 +563,10 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 			}
 			fmt.Printf("ENDPOINT iface=%s src=198.18.88.1 dst=198.18.88.2 bssid=%s device=%s\n", name, got.MAC, endpoint)
 			until := time.Now().Add(75 * time.Second)
+			if native4 {
+				until = time.Now().Add(225 * time.Second)
+				fmt.Printf("NATIVE4 endpoint=%s iface=%s radio=phy%d wds_sta=1 multi_ap=1 vendor_wds=1 map=1 map_bss_type=64 bssid=%s\n", bridge, name, n, got.MAC)
+			}
 			ftPeer := strings.TrimSuffix(ftRole, "-ds") == "b"
 			stopFile := filepath.Join(stage, "ft-stopping")
 			if ftPeer {
@@ -528,6 +574,11 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 			}
 			for time.Now().Before(until) {
 				time.Sleep(time.Second)
+				if native4 {
+					if _, e := os.Stat(filepath.Join(stage, "stop-native")); e == nil {
+						return nil
+					}
+				}
 				if ftPeer {
 					if _, e := os.Stat(stopFile); e == nil {
 						return nil

@@ -105,8 +105,11 @@ func restore(observed identity, read func(string) (identity, error), del func(in
 	}
 	return nil
 }
+
+var nativeAPName = regexp.MustCompile("^ath[4-9]$")
+
 func mode(name string) uint32 {
-	if strings.HasPrefix(name, "cap") {
+	if strings.HasPrefix(name, "cap") || nativeAPName.MatchString(name) {
 		return nl80211.InterfaceTypeAP
 	}
 	return nl80211.InterfaceTypeStation
@@ -284,6 +287,9 @@ func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24" || os.Args[1] == "station-trial5") {
 		deadline = 60 * time.Second
 	}
+	if len(os.Args) > 1 && (os.Args[1] == "bss-native4-5g" || os.Args[1] == "ap-holder" && len(os.Args) > 2 && nativeAPName.MatchString(os.Args[2])) {
+		deadline = 260 * time.Second
+	}
 	timer := time.AfterFunc(deadline, func() { os.Exit(2) })
 	defer timer.Stop()
 	var err error
@@ -292,6 +298,8 @@ func main() {
 		err = stationTrialMain(os.Args[2:], os.Args[1])
 	case len(os.Args) == 2 && os.Args[1] == "bss-endpoint-free":
 		err = apEndpointFree()
+	case len(os.Args) == 4 && os.Args[1] == "bss-native4-5g":
+		err = runAPTrial("ath1", true, os.Args[2], os.Args[3], "")
 	case len(os.Args) == 4 && os.Args[1] == "bss-roam-2g":
 		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], "")
 	case len(os.Args) == 5 && os.Args[1] == "bss-ft-2g":
@@ -314,7 +322,7 @@ func main() {
 			stock = "ath1"
 		}
 		err = runAPTrial(stock, true, file, "", "")
-	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && regexp.MustCompile("^(cap[a-p]{8}|csta[a-p]{8})1$").MatchString(os.Args[2]):
+	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && (nativeAPName.MatchString(os.Args[2]) || regexp.MustCompile("^(cap[a-p]{8}|csta[a-p]{8})1$").MatchString(os.Args[2])):
 		var n int
 		n, err = strconv.Atoi(os.Args[3])
 		if err == nil {

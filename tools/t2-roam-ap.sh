@@ -1,5 +1,5 @@
 #!/bin/sh
-# Two disposable same-channel SAE BSSes with an isolated common test endpoint.
+# Disposable SAE roaming pair or native four-address AP on a private test bridge.
 set -eu
 umask 077
 stage=$(pwd -P)
@@ -17,22 +17,30 @@ cleanup_bridge() {
     if [ -s bridge-index ]; then
         [ "$(cat "/sys/class/net/$br/ifindex")" = "$(cat bridge-index)" ] || return 1
     fi
-    # Both socket-owned APs must have disappeared before deleting the bridge.
+    # Require the socket-owned APs and any hostapd-created WDS ports to be gone.
     [ -z "$(ls -A "/sys/class/net/$br/brif")" ] || return 1
     ip link del dev "$br" type bridge
 }
 if [ "${1:-}" = watchdog ]; then
     stage_id=$(stat -c '%d:%i' "$stage")
-    sleep 125
+    sleep "${2:-125}"
     [ ! -d "$stage" ] && exit 0
     [ "$(stat -c '%d:%i' "$stage")" = "$stage_id" ] || exit 0
     cleanup_bridge || exit 1
     rm -rf "$stage"
     exit
 fi
-case "${1:-}" in ""|ft|ft-ds) ;; *) exit 2;; esac
+case "${1:-}" in ""|ft|ft-ds|native4) ;; *) exit 2;; esac
 mode=${1:-sae}
-./trial bss-preflight-2g
+preflight=bss-preflight-2g
+seconds=125
+prefix=198.18.88.1/30
+if [ "$mode" = native4 ]; then
+    preflight=bss-preflight-5g
+    seconds=300
+    prefix=198.18.88.1/29
+fi
+./trial "$preflight"
 ./trial bss-endpoint-free
 netstat -lnt | grep -q ':5201 '
 nonce=$(cut -c1-8 /proc/sys/kernel/random/uuid)
@@ -42,12 +50,12 @@ mac=$(echo "$nonce" | sed 's/^\(..\)\(..\)\(..\)\(..\)$/02:af:\1:\2:\3:\4/')
 [ ! -e "/sys/class/net/$br" ]
 if ip -o link show | grep -Fq "$mac"; then exit 1; fi
 echo "$br $mac" > bridge
-nohup sh ./roam.sh watchdog </dev/null >/dev/null 2>&1 &
+nohup sh ./roam.sh watchdog "$seconds" </dev/null >/dev/null 2>&1 &
 ip link add name "$br" address "$mac" type bridge
 cat "/sys/class/net/$br/ifindex" > bridge-index
 trap 'cleanup_bridge' EXIT
 ip link set dev "$br" up
-ip -4 addr add 198.18.88.1/30 dev "$br"
+ip -4 addr add "$prefix" dev "$br"
 ready() {
     i=0
     while ! grep -q "^${3:-ENDPOINT} " "$1"; do
@@ -58,6 +66,20 @@ ready() {
     done
     grep "^${3:-ENDPOINT} " "$1"
 }
+if [ "$mode" = native4 ]; then
+    ./trial bss-native4-5g "$stage/test-only.sae" "$br" > native.log 2>&1 &
+    owner=$!
+    ready native.log "$owner" NATIVE4
+    echo "NATIVE_BRIDGE bridge=$br mac=$mac deadline_s=$seconds"
+    wait "$owner"
+    cat native.log
+    cleanup_bridge
+    trap - EXIT
+    ./trial "$preflight"
+    ./trial bss-endpoint-free
+    echo "restored=stock,backhaul,bridge,prefix"
+    exit
+fi
 if [ "$mode" = ft ] || [ "$mode" = ft-ds ]; then
     suffix=""
     if [ "$mode" = ft-ds ]; then suffix=-ds; fi

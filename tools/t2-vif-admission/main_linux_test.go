@@ -48,3 +48,16 @@ func TestRestoreAfterMACChange(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeAPHolderNames(t *testing.T) {
+	for _, name := range []string{"ath4", "ath9"} {
+		if !nativeAPName.MatchString(name) || mode(name) != mode("capabcdefgh1") {
+			t.Fatalf("missing AP mode for trial name %s", name)
+		}
+	}
+	for _, name := range []string{"ath0", "ath1", "ath2", "ath3", "ath21", "ath4.sta1", "ath4x"} {
+		if nativeAPName.MatchString(name) {
+			t.Fatalf("unexpected native AP holder name %s", name)
+		}
+	}
+}
