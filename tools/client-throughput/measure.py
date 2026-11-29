@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Run repeatable client-to-wired-server TCP and latency measurements."""
+
+import argparse
+import hashlib
+import json
+import math
+import subprocess
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def percentile(values, fraction):
+    if not values:
+        return None
+    ordered = sorted(values)
+    return round(ordered[max(0, math.ceil(fraction * len(ordered)) - 1)], 3)
+
+
+def parse_iperf(data):
+    if data.get("error") or not isinstance(data.get("end"), dict):
+        raise ValueError("iperf3 did not complete")
+    end = data["end"]
+    received = end.get("sum_received", {})
+    sent = end.get("sum_sent", {})
+    bps = received.get("bits_per_second")
+    seconds = received.get("seconds")
+    if not isinstance(bps, (int, float)) or not math.isfinite(bps) or bps <= 0 or \
+            not isinstance(seconds, (int, float)) or seconds < 1:
+        raise ValueError("iperf3 lacks valid receiver goodput and duration")
+    retransmits = sent.get("retransmits")
+    if retransmits is not None and (not isinstance(retransmits, int) or retransmits < 0):
+        raise ValueError("iperf3 has invalid TCP retransmits")
+    return {"receiver_gbps": round(bps / 1e9, 4), "receiver_seconds": round(seconds, 3),
+            "sender_tcp_retransmits": retransmits}
+
+
+def parse_probe(data, source, target, expected_interval_ms=100):
+    samples = data.get("samples", [])
+    if data.get("source") != source or data.get("target") != target or \
+            data.get("timing_valid") is not True or data.get("scheduler_misses") != 0 or \
+            data.get("interval_ms") != expected_interval_ms or len(samples) < 10:
+        raise ValueError("concurrent traffic probe is missing or timing-invalid")
+    seqs = [s.get("sequence") for s in samples]
+    if seqs != list(range(1, len(samples) + 1)):
+        raise ValueError("traffic probe has missing sequence slots")
+    if any("reply_uptime_ms" in s and "rtt_ms" not in s for s in samples):
+        raise ValueError("traffic probe has replies without RTT samples")
+    rtts = [s["rtt_ms"] for s in samples if "reply_uptime_ms" in s]
+    return {"probe_sent": len(samples), "probe_lost": len(samples) - len(rtts),
+            "loss_pct": round(100 * (len(samples) - len(rtts)) / len(samples), 3),
+            "rtt_p50_ms": percentile(rtts, .50), "rtt_p95_ms": percentile(rtts, .95),
+            "rtt_p99_ms": percentile(rtts, .99), "boot_id": data.get("boot_id")}
+
+
+def read_link(interface):
+    result = subprocess.run(["iw", "dev", interface, "link"], capture_output=True,
+                            text=True, timeout=5, check=False)
+    if result.returncode != 0 or "Connected to " not in result.stdout:
+        raise ValueError("client is not associated on the requested interface")
+    return result.stdout
+
+
+def run_one(args, output_dir, direction, streams, attempt):
+    stem = f"{direction}-p{streams}-run{attempt:02d}"
+    before = read_link(args.interface)
+    probe_path = output_dir / f"{stem}-probe.json"
+    iperf_path = output_dir / f"{stem}-iperf.json"
+    probe_cmd = [args.probe_bin, "-source", args.source, "-target", args.probe_target,
+                 "-interval", "100ms", "-duration", f"{args.seconds + 4}s",
+                 "-wait", "1s", "-output", str(probe_path)]
+    iperf_cmd = ["iperf3", "-c", args.server, "-B", args.source, "-p", str(args.port),
+                 "-P", str(streams), "-t", str(args.seconds), "-J"]
+    if direction == "server-to-client":
+        iperf_cmd.append("-R")
+    started = datetime.now(timezone.utc).isoformat()
+    probe = subprocess.Popen(probe_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                             text=True)
+    try:
+        time.sleep(.5)
+        result = subprocess.run(iperf_cmd, capture_output=True, text=True,
+                                timeout=args.seconds + 20, check=False)
+        iperf_path.write_text(result.stdout)
+        if result.returncode != 0:
+            raise ValueError(f"iperf3 failed: {result.stderr.strip()[:240]}")
+        iperf = parse_iperf(json.loads(result.stdout))
+        stderr = probe.communicate(timeout=args.seconds + 10)[1]
+        if probe.returncode != 0:
+            raise ValueError(f"traffic probe failed: {stderr.strip()[:240]}")
+        latency = parse_probe(json.loads(probe_path.read_text()), args.source, args.probe_target)
+        after = read_link(args.interface)
+        if before.splitlines()[0] != after.splitlines()[0]:
+            raise ValueError("client BSSID changed during a throughput run")
+        (output_dir / f"{stem}-link-before.txt").write_text(before)
+        (output_dir / f"{stem}-link-after.txt").write_text(after)
+        return {"direction": direction, "streams": streams, "attempt": attempt,
+                "started_utc": started, **iperf, **latency,
+                "raw_iperf": iperf_path.name, "raw_probe": probe_path.name}
+    finally:
+        if probe.poll() is None:
+            probe.terminate()
+            try:
+                probe.communicate(timeout=2)
+            except subprocess.TimeoutExpired:
+                probe.kill()
+                probe.communicate()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--interface", required=True)
+    p.add_argument("--source", required=True, help="client Wi-Fi IPv4 address")
+    p.add_argument("--server", required=True, help="wired iperf3 server IPv4 address")
+    p.add_argument("--probe-target", required=True, help="independent wired latency target IPv4")
+    p.add_argument("--probe-bin", required=True, help="built tools/t2-probe binary")
+    p.add_argument("--port", type=int, default=5201)
+    p.add_argument("--seconds", type=int, default=30)
+    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--scenario", required=True, choices=("direct-root", "client-relay", "two-hop"))
+    p.add_argument("--metadata", required=True, help="JSON of client, AP, firmware and actual radio capability")
+    p.add_argument("--wired-baseline-json", required=True,
+                   help="raw iperf3 JSON from the independent wired path")
+    p.add_argument("--target-gbps", type=float, default=0, help="optional scenario-specific floor")
+    p.add_argument("--output-dir", required=True)
+    args = p.parse_args()
+    if args.seconds < 10 or args.repeats < 1 or args.port < 1 or args.port > 65535 or \
+            not math.isfinite(args.target_gbps) or args.target_gbps < 0:
+        p.error("invalid duration, repeats, port or target")
+    baseline_raw = Path(args.wired_baseline_json).read_bytes()
+    baseline = parse_iperf(json.loads(baseline_raw))
+    if baseline["receiver_gbps"] <= args.target_gbps or baseline["receiver_seconds"] < args.seconds:
+        p.error("wired baseline must exceed the target for at least the run duration")
+    metadata = json.loads(Path(args.metadata).read_text())
+    if not isinstance(metadata, dict) or not metadata.get("client") or not metadata.get("ap") or \
+            not metadata.get("radio"):
+        p.error("metadata must name client, AP and observed radio capability")
+    output = Path(args.output_dir)
+    output.mkdir(parents=True, exist_ok=False)
+    (output / "wired-baseline-iperf.json").write_bytes(baseline_raw)
+    runs = []
+    try:
+        for direction in ("client-to-server", "server-to-client"):
+            for streams in (1, 8):
+                for attempt in range(1, args.repeats + 1):
+                    runs.append(run_one(args, output, direction, streams, attempt))
+    except Exception as exc:
+        (output / "failure.json").write_text(json.dumps({"error": str(exc), "completed_runs": runs}, indent=2))
+        raise
+    summary = {"scenario": args.scenario, "metadata": metadata, "source": args.source,
+               "server": args.server, "probe_target": args.probe_target,
+               "wired_baseline_gbps": baseline["receiver_gbps"],
+               "wired_baseline_sha256": hashlib.sha256(baseline_raw).hexdigest(),
+               "target_gbps": args.target_gbps or None, "run_count": len(runs),
+               "runs": runs, "all_runs_meet_target": (all(r["receiver_gbps"] >= args.target_gbps
+                                                     for r in runs) if args.target_gbps else None),
+               "receiver_min_gbps": min(r["receiver_gbps"] for r in runs),
+               "receiver_median_gbps": percentile([r["receiver_gbps"] for r in runs], .50),
+               "limits": "Router-to-router and PHY rates do not substitute for this client goodput result."}
+    (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps({"output": str(output), "run_count": len(runs),
+                      "receiver_min_gbps": summary["receiver_min_gbps"],
+                      "all_runs_meet_target": summary["all_runs_meet_target"]}))
+
+
+if __name__ == "__main__":
+    main()
