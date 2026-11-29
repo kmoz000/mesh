@@ -129,9 +129,18 @@ case "$action" in
         sleep 1
     done
     if [ -f "$state/restart.group" ]; then
-        cp "$state/restart.group" "$state/late.pending"
+        # The helper can finish between this check and cp. Its receipt has
+        # the same owner and is written before restart.group disappears.
+        cp "$state/restart.group" "$state/late.pending" 2>/dev/null || {
+            [ -f "$state/restart.done" ] || fail late_owner_lost
+            cp "$state/restart.done" "$state/late.pending" || fail late_owner_lost
+        }
     else
-        cp "$state/restart.done" "$state/late.pending"
+        cp "$state/restart.done" "$state/late.pending" || fail late_owner_lost
+    fi
+    [ -s "$state/late.pending" ] || fail late_owner_empty
+    if [ -f "$state/restart.done" ]; then
+        cmp -s "$state/late.pending" "$state/restart.done" || fail late_owner_receipt_mismatch
     fi
     echo late_started
     ;;

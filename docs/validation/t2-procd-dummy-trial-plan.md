@@ -34,6 +34,14 @@ The helper writes an atomic owner completion receipt before removing its
 process-group record. Cleanup accepts a pending action with no group only
 when its saved launch owner matches that receipt exactly; a missing or stale
 receipt keeps the guard armed and fails closed.
+If the helper fails before recording either a group or completion receipt,
+`late.pending` remains empty and automatic cleanup deliberately stops before
+disarming. Manual recovery is limited to this exact token: inspect `/proc`
+for any still-running helper or delayed script referencing its tmpfs path,
+terminate and wait for those exact processes if present, delete only
+`cameshd-procd-trial-<token>` through ubus, verify its verbose list is `{}`,
+then remove only `/tmp/cameshd-procd-dummy-<token>`. An operator must not
+remove the marker while an action's process identity is uncertain.
 The late action records its boot/PID/PGID/start-time owner before returning.
 Cleanup serializes with the launcher, cancels and waits for that group, then
 deletes the dummy service and verifies absence before disarming. The host

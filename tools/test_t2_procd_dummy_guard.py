@@ -22,9 +22,10 @@ class DummyGuardTest(unittest.TestCase):
         self.root = Path(self.tmp.name)
         for part in ("tmp",):
             (self.root / part).mkdir(parents=True, exist_ok=True)
+        self.bin_dir = self.root / "tmp/bin"
+        self.bin_dir.mkdir()
         if shutil.which("flock") is None:
-            (self.root / "tmp/bin").mkdir()
-            fake_flock = self.root / "tmp/bin/flock"
+            fake_flock = self.bin_dir / "flock"
             fake_flock.write_text("#!/bin/sh\nexit 0\n")
             fake_flock.chmod(0o700)
         self.service = self.root / "tmp/dummy-service.json"
@@ -53,8 +54,7 @@ class DummyGuardTest(unittest.TestCase):
                         CAMESHD_GUARD_TEST="1",
                         CAMESHD_DUMMY_TEST_ROOT=str(self.root),
                         CAMESHD_DUMMY_TEST_UBUS=str(self.ubus))
-        if shutil.which("flock") is None:
-            self.env["PATH"] = str(self.root / "tmp/bin") + os.pathsep + self.env.get("PATH", "")
+        self.env["PATH"] = str(self.bin_dir) + os.pathsep + self.env.get("PATH", "")
 
     def call(self, action, token=TOKEN, *args, ok=True):
         result = subprocess.run(["sh", str(GUARD), action, token, *args],
@@ -160,6 +160,29 @@ class DummyGuardTest(unittest.TestCase):
         self.call("cleanup", ok=False)
         self.assertTrue(self.service.exists())
         (state / "restart.done").write_text("mock-boot 123 123 456\n")
+        self.call("cleanup")
+
+    def test_owner_record_disappears_between_check_and_copy(self):
+        trial_tmp = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}"
+        helper = trial_tmp / "guard-exec"
+        helper.write_text("#!/bin/sh\nif test \"$1\" = run; then "
+                          "echo 'mock-boot 123 123 456' > \"$2/restart.group\"; "
+                          "sleep 2; fi\n")
+        helper.chmod(0o700)
+        late = trial_tmp / "late-3.sh"
+        late.write_text("#!/bin/sh\nexit 0\n")
+        late.chmod(0o700)
+        cp_shim = self.bin_dir / "cp"
+        cp_shim.write_text("#!/bin/sh\ncase \"$1\" in */restart.group) "
+                           "/bin/cp \"$1\" \"${1%/*}/restart.done\"; "
+                           "rm -f \"$1\";; esac\nexec /bin/cp \"$@\"\n")
+        cp_shim.chmod(0o700)
+        self.arm()
+        self.call("late-start", TOKEN, "3")
+        state = trial_tmp / "state"
+        self.assertEqual((state / "late.pending").read_text(),
+                         (state / "restart.done").read_text())
+        time.sleep(2.1)
         self.call("cleanup")
 
     @unittest.skipUnless(os.environ.get("CAMESHD_DUMMY_TEST_HELPER"), "requires Linux guard helper")
