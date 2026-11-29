@@ -277,10 +277,33 @@ func run(ap bool, mac string) error {
 	return nil
 }
 func main() {
-	timer := time.AfterFunc(18*time.Second, func() { os.Exit(2) })
+	deadline := 18 * time.Second
+	if len(os.Args) > 1 && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "ap-holder") {
+		deadline = 105 * time.Second
+	}
+	if len(os.Args) > 1 && os.Args[1] == "station-trial" {
+		deadline = 60 * time.Second
+	}
+	timer := time.AfterFunc(deadline, func() { os.Exit(2) })
 	defer timer.Stop()
 	var err error
 	switch {
+	case len(os.Args) > 1 && os.Args[1] == "station-trial":
+		err = stationTrialMain(os.Args[2:])
+	case len(os.Args) == 2 && os.Args[1] == "bss-preflight":
+		err = runAPTrial(false, "")
+	case (len(os.Args) == 2 || len(os.Args) == 3) && os.Args[1] == "bss-trial-indoor":
+		file := ""
+		if len(os.Args) == 3 {
+			file = os.Args[2]
+		}
+		err = runAPTrial(true, file)
+	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && regexp.MustCompile("^(cap[0-9a-f]{8}|csta[a-p]{8})1$").MatchString(os.Args[2]):
+		var n int
+		n, err = strconv.Atoi(os.Args[3])
+		if err == nil {
+			err = heldAP(os.Args[2], n)
+		}
 	case len(os.Args) == 2 && (os.Args[1] == "admit" || os.Args[1] == "admit-ap"):
 		err = run(os.Args[1] == "admit-ap", "")
 	case len(os.Args) == 3 && os.Args[1] == "admit-mac":
@@ -293,7 +316,7 @@ func main() {
 			err = child(os.Args[2], n)
 		}
 	default:
-		err = errors.New("usage: t2-vif-admission admit|admit-ap|admit-mac MAC")
+		err = errors.New("usage: t2-vif-admission admit|admit-ap|admit-mac MAC|bss-preflight|bss-trial-indoor [private-sae-file]|station-trial BSSID MAC private-sae-file")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
