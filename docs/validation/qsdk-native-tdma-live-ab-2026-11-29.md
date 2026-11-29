@@ -43,9 +43,18 @@ four streams each measured:
 | relay `10.98.98.2` → root `10.98.98.1` | 1159.6 Mb/s | 1154.3 Mb/s | 0 |
 
 Raw iperf3 JSON was retained locally during the run as
-`/tmp/tdma-A1-38.json` (SHA256 `3f8f1a73173adf61a0e5f58afe138cea034cc16a8f4c0fe7189bea1af57c095e`)
-and `/tmp/tdma-A1-39.json` (SHA256
+`build/tdma-ab-artifacts-20261129/tdma-A1-38.json` (SHA256 `3f8f1a73173adf61a0e5f58afe138cea034cc16a8f4c0fe7189bea1af57c095e`)
+and `build/tdma-ab-artifacts-20261129/tdma-A1-39.json` (SHA256
 `3dcb7d46901e58af06979c73258370db03b3cccd3ada0bec976d84ed458ea53a`).
+This host build directory is Git-ignored. The raw guard state, including its
+`ready`, `restored`, `original`, `off`, PID and ready marker, is copied there as
+`wmesh-tdma-trial0429/`. The postchecks are `post-38.txt` (SHA256
+`b90c098927cf41267938b66e8190381f15c9f7c1bacb56287297d09d237e612f`)
+and `post-39.txt` (SHA256
+`eb5abb86c4674cad53825a3ac038fe773b5171c18bad0ce601688480f7ceaa4a`).
+The native write error was captured in the command output quoted below; the
+guard watchdog made no log file because BusyBox `start-stop-daemon` detached
+it with standard output closed.
 
 At 04:36:40 UTC, the root guard armed a 180-second local watchdog and tried
 to write only `0 0 5000 10 0 10` to the native `cfg` file. The driver
@@ -66,3 +75,21 @@ writer's presence is not proof that this QSDK build supports live switching
 while the radio is up. Investigate the driver write handler or vendor support
 before considering another live scheduler experiment. Do not infer a 320 MHz
 configuration or an off-state performance result from this attempt.
+
+## Read-only control-path audit
+
+After the stopped trial, a read-only search of `/lib/wifi`, `/etc/init.d`,
+`/etc/config`, and `/usr/lib` on the root found only the vendor `cfg` writer
+above for native QSDK TDMA. The only TDMA debugfs paths were
+`/sys/kernel/debug/tdma_radio/wifi[0-3]` (each with `cfg`, `stats`, `group`,
+`entry`) and an empty `tdma_sta` directory. `group` and `entry` were write-only
+and had no documented readback here. `umac.ko` contained the symbols
+`tdma_radio_set_cfg` and `ieee80211_parse_tdma_config`, but no source or
+diagnostic explaining the EIO was present on device. The separate
+`/etc/init.d/wmeshd` TDMA option controls the project's nl80211 airtime
+weights, not this QSDK scheduler.
+
+Treat runtime native TDMA switching as unsupported on this firmware until
+the driver handler or vendor documents a valid live sequence. Keep the
+existing startup UCI value; do not attempt to work around EIO by restarting
+the radio under this trial plan.
