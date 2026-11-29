@@ -18,36 +18,43 @@
     "stable": {
       "events": 0,
       "hits": 0,
-      "false_alerts": 0
+      "false_alerts": 0,
+      "late_alerts": 0
     },
     "fade": {
       "events": 223,
-      "hits": 61,
-      "false_alerts": 37
+      "hits": 53,
+      "false_alerts": 35,
+      "late_alerts": 109
     },
     "interference": {
       "events": 0,
       "hits": 0,
-      "false_alerts": 0
+      "false_alerts": 0,
+      "late_alerts": 0
     },
     "congestion": {
       "events": 0,
       "hits": 0,
-      "false_alerts": 0
+      "false_alerts": 0,
+      "late_alerts": 0
     },
     "abrupt_loss": {
       "events": 100,
       "hits": 0,
-      "false_alerts": 0
+      "false_alerts": 0,
+      "late_alerts": 0
     },
     "idle": {
       "events": 0,
       "hits": 0,
-      "false_alerts": 0
+      "false_alerts": 0,
+      "late_alerts": 0
     }
   },
-  "false_alerts": 37,
+  "false_alerts": 35,
   "healthy_exposure_seconds": 123364,
-  "false_alerts_per_router_day": 25.91355662916248,
-  "median_warning_seconds": 4.0
+  "false_alerts_per_router_day": 24.51282383839694,
+  "median_warning_seconds": 4.0,
+  "late_alerts": 109
 }

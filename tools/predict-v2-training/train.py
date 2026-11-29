@@ -63,7 +63,7 @@ def fit(matrix):
 
 
 def metrics(rows):
-    by = {k: dict(events=0, hits=0, false_alerts=0) for k in CAUSES}
+    by = {k: dict(events=0, hits=0, false_alerts=0, late_alerts=0) for k in CAUSES}
     leads, exposure = [], 0
     for seq in np.split(rows, np.flatnonzero(np.diff(rows[:, 0])) + 1):
         ep = int(seq[0, 0])
@@ -82,11 +82,14 @@ def metrics(rows):
             if not outage:
                 exposure += 2
             failing = klass == 2
-            if not outage and failing and previous and tick >= next_alert:
-                alerts.append(int(tick))
+            if failing and previous and tick >= next_alert:
+                alerts.append((int(tick), bool(outage)))
                 next_alert = tick + 15
-            previous = failing and not outage
-        for alarm in alerts:
+            previous = failing
+        for alarm, during_outage in alerts:
+            if during_outage:
+                part["late_alerts"] += 1
+                continue
             possible = sorted(t for t in events if 1 <= t - alarm <= 5)
             if possible:
                 hit = possible[0]
@@ -96,7 +99,8 @@ def metrics(rows):
             else:
                 part["false_alerts"] += 1
     false = sum(s["false_alerts"] for s in by.values())
-    return dict(by_scenario=by, false_alerts=false, healthy_exposure_seconds=exposure,
+    return dict(by_scenario=by, false_alerts=false, late_alerts=sum(s["late_alerts"] for s in by.values()),
+                healthy_exposure_seconds=exposure,
                 false_alerts_per_router_day=false * 86400 / exposure,
                 median_warning_seconds=float(np.median(leads)) if leads else None)
 

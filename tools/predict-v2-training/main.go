@@ -94,7 +94,7 @@ func run() error {
 		obs.TXRetries += uint32(float64(packets) * s.Retry)
 		obs.TXDurationUs += uint64(2e6 * min(1, s.Goodput/s.TxPHY))
 		obs.RXDurationUs += uint64(2e6 * min(1, s.Goodput/s.RxPHY))
-		// Independently vary firmware counter visibility across episodes.
+		// Vary firmware counter visibility across episode numbers.
 		obs.HasTXRate = true
 		obs.HasRXRate = s.Episode%13 != 0
 		obs.HasTXDuration = s.Duration
