@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
-	"strings"
 	"syscall"
 	"time"
+
+	"wantasticmesh/internal/iproute"
 )
 
 func bindProbeInterface(conn net.PacketConn, name string) error {
@@ -59,18 +60,8 @@ func verifyProbePath(ifname, source, target string) error {
 	if err != nil {
 		return fmt.Errorf("route readback: %w", err)
 	}
-	fields := strings.Fields(string(out))
-	if routeValue(fields, "dev") != ifname || routeValue(fields, "src") != source {
+	if !iproute.MatchesLookup(string(out), ifname, source, target) {
 		return fmt.Errorf("route does not retain exact source and interface")
 	}
 	return nil
-}
-
-func routeValue(fields []string, key string) string {
-	for i := 0; i+1 < len(fields); i++ {
-		if fields[i] == key {
-			return fields[i+1]
-		}
-	}
-	return ""
 }

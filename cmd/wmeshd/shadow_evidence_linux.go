@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"wantasticmesh/internal/iproute"
 	"wantasticmesh/internal/predict"
 )
 
@@ -53,17 +54,7 @@ func (b shadowEvidenceBinding) verified(ifname string) bool {
 	if err != nil {
 		return false
 	}
-	fields := strings.Fields(string(route))
-	return routeField(fields, "dev") == ifname && routeField(fields, "src") == b.source
-}
-
-func routeField(fields []string, key string) string {
-	for i := 0; i+1 < len(fields); i++ {
-		if fields[i] == key {
-			return fields[i+1]
-		}
-	}
-	return ""
+	return iproute.MatchesLookup(string(route), ifname, b.source, b.target)
 }
 
 func kernelUptimeAt(observed time.Time) (float64, float64, error) {

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/hostapd"
+	"wantasticmesh/internal/iproute"
 )
 
 var ErrFallback = errors.New("mloap: independent fallback forwarding is unproved")
@@ -39,16 +40,6 @@ func (p FallbackProbe) command(name string, args ...string) ([]byte, error) {
 		return p.Command(name, args...)
 	}
 	return exec.Command(name, args...).CombinedOutput()
-}
-
-func fieldEquals(reply, key, want string) bool {
-	f := strings.Fields(reply)
-	for i := 0; i+1 < len(f); i++ {
-		if f[i] == key && f[i+1] == want {
-			return true
-		}
-	}
-	return false
 }
 
 func (p FallbackProbe) Verify() error {
@@ -93,10 +84,7 @@ func (p FallbackProbe) Verify() error {
 		return ErrFallback
 	}
 	route, err := p.command("ip", "-4", "route", "get", p.PeerIP, "from", p.SourceIP)
-	routeFields := strings.Fields(string(route))
-	if err != nil || len(routeFields) == 0 || routeFields[0] != p.PeerIP ||
-		!fieldEquals(string(route), "dev", p.Bridge) ||
-		!fieldEquals(string(route), "src", p.SourceIP) {
+	if err != nil || !iproute.MatchesLookup(string(route), p.Bridge, p.SourceIP, p.PeerIP) {
 		return ErrFallback
 	}
 	_, err = p.command("ping", "-c", "1", "-W", strconv.Itoa(2), "-I", p.SourceIP, p.PeerIP)

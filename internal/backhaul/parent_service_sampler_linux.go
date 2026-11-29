@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"wantasticmesh/internal/iproute"
 )
 
 const (
@@ -204,7 +206,7 @@ func (s *LinuxParentServiceSampler) attest(ctx context.Context, association Pare
 		raw, err = exec.CommandContext(ctx, "ip", family, "route", "get", s.destination.String(), "from", s.source.String()).CombinedOutput()
 		route = string(raw)
 	}
-	if err != nil || !routeUsesParent(route, s.ifname, s.source.String(), s.destination.String()) {
+	if err != nil || !iproute.MatchesLookup(route, s.ifname, s.source.String(), s.destination.String()) {
 		return ErrParentTrialInvalid
 	}
 	return nil

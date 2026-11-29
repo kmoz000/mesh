@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"wantasticmesh/internal/iproute"
 )
 
 func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T) {
@@ -75,7 +77,7 @@ func TestRouteUsesParentAcceptsObservedQSDKFromButRejectsAmbiguity(t *testing.T)
 		{"wrong device", "10.98.98.1 from 10.98.98.2 dev br-lan\n", false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := routeUsesParent(tt.route, "wmbhsta0", "10.98.98.2", "10.98.98.1"); got != tt.want {
+			if got := iproute.MatchesLookup(tt.route, "wmbhsta0", "10.98.98.2", "10.98.98.1"); got != tt.want {
 				t.Fatalf("route accepted=%v, want %v: %q", got, tt.want, tt.route)
 			}
 		})

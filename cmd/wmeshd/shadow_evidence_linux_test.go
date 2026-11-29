@@ -49,10 +49,3 @@ func TestShadowEvidenceFromRulesIsUnlabelledAndSourceBound(t *testing.T) {
 		t.Fatalf("missing counter emitted new evidence: %s", trace.String())
 	}
 }
-
-func TestShadowEvidenceRouteFieldExact(t *testing.T) {
-	fields := []string{"192.0.2.2", "from", "192.0.2.1", "dev", "wmbhsta0", "src", "192.0.2.1"}
-	if routeField(fields, "dev") != "wmbhsta0" || routeField(fields, "src") != "192.0.2.1" || routeField(fields, "missing") != "" {
-		t.Fatal("route parser accepted wrong key")
-	}
-}
