@@ -50,6 +50,15 @@ func main() {
 			os.Exit(2)
 		}
 		err = fence(os.Args[2], os.Args[3], time.Duration(seconds)*time.Second)
+	case "fence-absent":
+		if len(os.Args) != 4 {
+			os.Exit(2)
+		}
+		seconds, parseErr := strconv.Atoi(os.Args[3])
+		if parseErr != nil || seconds < 1 || seconds > 30 {
+			os.Exit(2)
+		}
+		err = fenceAbsent(os.Args[2], time.Duration(seconds)*time.Second)
 	default:
 		os.Exit(2)
 	}

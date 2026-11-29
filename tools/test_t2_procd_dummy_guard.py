@@ -30,8 +30,11 @@ class DummyGuardTest(unittest.TestCase):
                              "  * ) exit 2;;\nesac\n")
         self.ubus.chmod(0o700)
         hook = self.root / "etc/init.d/cameshd-procd-dummy-cleanup"
-        hook.write_text("#!/bin/sh\nexit 0\n")
+        hook.write_bytes((HERE / "t2-procd-dummy-boot.sh").read_bytes())
         hook.chmod(0o700)
+        guard_copy = self.root / "root/t2-procd-dummy-guard.sh"
+        guard_copy.write_bytes(GUARD.read_bytes())
+        guard_copy.chmod(0o700)
         self.env = dict(os.environ, CAMESHD_DUMMY_TEST="1",
                         CAMESHD_DUMMY_TEST_ROOT=str(self.root),
                         CAMESHD_DUMMY_TEST_UBUS=str(self.ubus))
@@ -69,11 +72,14 @@ class DummyGuardTest(unittest.TestCase):
         self.arm("2")
         self.register_dummy()
         for _ in range(60):
-            if not (self.root / "etc/cameshd-procd-dummy.active").exists():
+            if (not (self.root / "etc/cameshd-procd-dummy.active").exists() and
+                    not (self.root / "root/t2-procd-dummy-guard.sh").exists()):
                 break
             time.sleep(.1)
         self.assertFalse(self.service.exists())
         self.assertFalse((self.root / "etc/cameshd-procd-dummy.active").exists())
+        self.assertFalse((self.root / "root/t2-procd-dummy-guard.sh").exists())
+        self.assertFalse((self.root / "etc/init.d/cameshd-procd-dummy-cleanup").exists())
 
     def test_boot_cleans_owned_service(self):
         self.arm()

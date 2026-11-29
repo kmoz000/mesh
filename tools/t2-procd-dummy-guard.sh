@@ -12,6 +12,8 @@ service="cameshd-procd-trial-$token"
 state=$(p "/root/cameshd-procd-dummy-$token")
 active=$(p /etc/cameshd-procd-dummy.active)
 hook=$(p /etc/init.d/cameshd-procd-dummy-cleanup)
+guard_script=$(p /root/t2-procd-dummy-guard.sh)
+trial_tmp=$(p "/tmp/cameshd-procd-dummy-$token")
 ubus=${CAMESHD_DUMMY_TEST_UBUS:-ubus}
 bootid() {
     if [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ]; then echo mock-boot
@@ -45,9 +47,17 @@ cleanup() {
     # This tool may delete only the name derived from its exact owner token.
     "$ubus" call service delete "{\"name\":\"$service\"}" >/dev/null 2>&1 || :
     absent || fail service_still_present
+    [ -f "$guard_script" ] && [ ! -L "$guard_script" ] &&
+        [ "$(sha256sum "$guard_script" | awk '{print $1}')" = "$(cat "$state/guard.sha256")" ] || fail guard_owner_drift
+    [ -f "$hook" ] && [ ! -L "$hook" ] &&
+        [ "$(sha256sum "$hook" | awk '{print $1}')" = "$(cat "$state/hook.sha256")" ] || fail boot_hook_owner_drift
     rm -f "$active" "$state/watch.ready"
     "$hook" disable >/dev/null 2>&1 || :
     sync
+    [ ! -L "$trial_tmp" ] || fail trial_tmp_symlink
+    rm -rf "$trial_tmp"
+    rm -f "$guard_script" "$hook" "$(p /tmp/t2-procd-dummy-guard.sh)" "$(p /tmp/t2-procd-dummy-boot.sh)" "$(p "/tmp/cameshd-procd-dummy-$token.log")"
+    rm -rf "$state"
 }
 case "$action" in
  preflight)
@@ -63,6 +73,9 @@ case "$action" in
     [ "$duration" -eq 60 ] || { [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ] && [ "$duration" -ge 2 ]; } || fail bad_duration
     sh "$0" preflight "$token" >/dev/null
     mkdir -m 0700 "$state"
+    [ -f "$guard_script" ] && [ ! -L "$guard_script" ] || fail guard_missing
+    sha256sum "$guard_script" | awk '{print $1}' > "$state/guard.sha256"
+    sha256sum "$hook" | awk '{print $1}' > "$state/hook.sha256"
     bootid > "$state/boot_id"
     now=$(uptime); printf '%s\n' "$((now + duration))" > "$state/deadline"
     : > "$state/ready"

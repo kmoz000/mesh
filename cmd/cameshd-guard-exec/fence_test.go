@@ -151,3 +151,78 @@ func TestProcdFenceRejectsDuplicateOrMissingProcess(t *testing.T) {
 		t.Fatal("missing /proc executable accepted")
 	}
 }
+
+func TestProcdFenceRejectsCommandAndEnvironmentDrift(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "4242"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/usr/sbin/wmeshd", filepath.Join(dir, "4242", "exe")); err != nil {
+		t.Fatal(err)
+	}
+	baselineJSON := `{"wmeshd":{"instances":{"instance1":{"running":true,"pid":4242,"command":["/usr/sbin/wmeshd","agent","-net","abc"],"env":{"WMESH_AP_MODE":"relay"},"respawn":{"threshold":3600}}}}}`
+	baseline, err := parseProcdInstance([]byte(baselineJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := verifyProcdAgainst([]byte(baselineJSON), dir, "/usr/sbin/wmeshd", &baseline); err != nil {
+		t.Fatal(err)
+	}
+	for _, changed := range []string{
+		strings.Replace(baselineJSON, `"abc"`, `"wrong"`, 1),
+		strings.Replace(baselineJSON, `"relay"`, `"root"`, 1),
+		strings.Replace(baselineJSON, `3600`, `5`, 1),
+	} {
+		if err := verifyProcdAgainst([]byte(changed), dir, "/usr/sbin/wmeshd", &baseline); err == nil {
+			t.Fatal("changed procd definition accepted")
+		}
+	}
+}
+
+func TestDummyAbsentFenceDetectsThreeSecondLateSet(t *testing.T) {
+	dir := t.TempDir()
+	name := "cameshd-procd-trial-0123456789abcdef"
+	state := filepath.Join(dir, "service.json")
+	if err := os.WriteFile(state, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ubus := filepath.Join(dir, "dummy-ubus")
+	if err := os.WriteFile(ubus, []byte(fmt.Sprintf("#!/bin/sh\ncat %q\n", state)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CAMESHD_GUARD_TEST", "1")
+	t.Setenv("CAMESHD_GUARD_TEST_UBUS_BIN", ubus)
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		_ = os.WriteFile(state, []byte(fmt.Sprintf(`{"%s":{"instances":{}}}`, name)), 0600)
+	}()
+	if err := fenceAbsent(name, time.Second); err == nil || !strings.Contains(err.Error(), "late dummy") {
+		t.Fatalf("late dummy set escaped fence: %v", err)
+	}
+}
+
+func TestDummyAbsentFenceCannotProveAfterWindow(t *testing.T) {
+	dir := t.TempDir()
+	name := "cameshd-procd-trial-0123456789abcdef"
+	state := filepath.Join(dir, "service.json")
+	if err := os.WriteFile(state, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ubus := filepath.Join(dir, "dummy-ubus")
+	if err := os.WriteFile(ubus, []byte(fmt.Sprintf("#!/bin/sh\ncat %q\n", state)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CAMESHD_GUARD_TEST", "1")
+	t.Setenv("CAMESHD_GUARD_TEST_UBUS_BIN", ubus)
+	go func() {
+		time.Sleep(1200 * time.Millisecond)
+		_ = os.WriteFile(state, []byte(fmt.Sprintf(`{"%s":{"instances":{}}}`, name)), 0600)
+	}()
+	if err := fenceAbsent(name, time.Second); err != nil {
+		t.Fatalf("fence should only attest its own window: %v", err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if raw, err := os.ReadFile(state); err != nil || string(raw) == "{}" {
+		t.Fatal("after-window late set did not occur")
+	}
+}

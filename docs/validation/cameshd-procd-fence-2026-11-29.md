@@ -6,7 +6,9 @@ its owned `/usr/sbin/cameshd`, and restarts the old daemon. It calls
 `ubus call service list '{"name":"wmeshd","verbose":true}'` repeatedly and
 requires exactly one `wmeshd.instances.instance1` with `running=true`,
 `command[0]=/usr/sbin/wmeshd`, and a PID whose `/proc/PID/exe` resolves to
-that exact path. It scans `/proc` for a duplicate old daemon or a late
+that exact path. The guard records the pretrial verbose procd definition and
+the fence compares the full command array, environment map and respawn
+settings, allowing only the process PID to change. It scans `/proc` for a duplicate old daemon or a late
 `/usr/sbin/cameshd` process. Any missing, malformed, changed or unresponsive
 readback keeps the rollback marker and boot hook armed; it cannot commit or
 disarm the trial.
@@ -22,7 +24,8 @@ defines the ubus calls. A shell restart return code alone is not a service
 identity proof.
 
 Linux tests use a dummy ubus executable and a synthetic `/proc` tree. They
-accept a stable old instance, reject missing or duplicate instances, and
+accept a stable old instance, reject missing or duplicate instances and
+changed command arguments, environment or respawn settings, and
 reject a queued late registration that changes the desired command to
 `cameshd` during the fence. Another test launches an out-of-group delayed
 dummy action: process-group cancellation stops its parent, while the late

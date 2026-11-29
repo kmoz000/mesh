@@ -208,6 +208,11 @@ case "$action" in
     printf '%s\n' "$role" > "$state/role"
     cp -p "$service" "$state/service"; hash "$state/service" > "$state/service.sha256"
     cp -p "$config" "$state/config"; hash "$state/config" > "$state/config.sha256"
+    if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ]; then
+        ubus call service list '{"name":"wmeshd","verbose":true}' > "$state/procd.baseline" || fail procd_baseline_unavailable
+        chmod 0600 "$state/procd.baseline"
+        [ -s "$state/procd.baseline" ] || fail procd_baseline_empty
+    fi
     if [ "$role" = root ]; then
         apservice=$(p /etc/init.d/wmeshd-root-ap)
         aphelper=$(p /usr/libexec/wmeshd-root-ap)

@@ -14,6 +14,7 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
 
 
@@ -82,7 +83,7 @@ def preflight(role, name, evidence):
     record(evidence, "preflight_absent", {})
 
 
-def stage(role):
+def stage(role, token, helper):
     scp(role, GUARD, "/tmp/t2-procd-dummy-guard.sh")
     scp(role, BOOT, "/tmp/t2-procd-dummy-boot.sh")
     ssh(role, "set -e; test ! -e /etc/cameshd-procd-dummy.active; "
@@ -96,6 +97,11 @@ def stage(role):
               "cp /tmp/t2-procd-dummy-boot.sh /etc/init.d/cameshd-procd-dummy-cleanup; "
               "chmod 755 /etc/init.d/cameshd-procd-dummy-cleanup; "
               "/etc/init.d/cameshd-procd-dummy-cleanup enable; sync")
+    remote = f"/tmp/cameshd-procd-dummy-{token}"
+    ssh(role, f"mkdir -m 700 {remote}")
+    scp(role, helper, remote + "/guard-exec")
+    if ssh(role, f"sha256sum {remote}/guard-exec").split()[0] != sha(helper):
+        raise RuntimeError("staged dummy guard helper digest drift")
     hashes = ssh(role, "sha256sum /root/t2-procd-dummy-guard.sh /etc/init.d/cameshd-procd-dummy-cleanup").splitlines()
     if len(hashes) != 2 or [line.split()[0] for line in hashes] != [sha(GUARD), sha(BOOT)]:
         raise RuntimeError("staged dummy rollback tool digest drift")
@@ -123,29 +129,57 @@ def service_delete(role, name):
     return ssh(role, f'''ubus call service delete '{{"name":"{name}"}}' ''')
 
 
+def delayed_set(role, token, name, delay):
+    if delay not in (3, 12) or not re.fullmatch(r"[0-9a-f]{16}", token):
+        raise ValueError("unsafe dummy delayed-set request")
+    remote = f"/tmp/cameshd-procd-dummy-{token}"
+    payload = json.dumps({"name": name, "instances": {"instance1": {"command": ["/bin/sleep", "30"]}}},
+                         separators=(",", ":"))
+    with tempfile.NamedTemporaryFile(mode="w", prefix="cameshd-dummy-late-", delete=True) as file:
+        file.write(f"#!/bin/sh\nsleep {delay}\nubus call service set '{payload}'\n")
+        file.flush()
+        scp(role, file.name, remote + f"/late-{delay}.sh")
+    ssh(role, f"chmod 700 {remote}/late-{delay}.sh; "
+              f"nohup sh {remote}/late-{delay}.sh </dev/null > {remote}/late-{delay}.log 2>&1 & "
+              f"echo $! > {remote}/late-{delay}.pid")
+
+
+def absent_fence(role, token, name, seconds, expect_late):
+    remote = f"/tmp/cameshd-procd-dummy-{token}/guard-exec"
+    result = subprocess.run((["sshpass", "-e"] if os.environ.get("SSHPASS") else []) +
+                            ["ssh", *SSH_OPTS, f"root@{NODES[role]}",
+                             f"{remote} fence-absent {name} {seconds}"],
+                            text=True, capture_output=True, timeout=seconds + 10)
+    if expect_late and (result.returncode == 0 or "late dummy procd registration observed" not in result.stderr):
+        raise RuntimeError("short-delay late registration did not trip procd fence")
+    if not expect_late and result.returncode:
+        raise RuntimeError("long-delay registration arrived inside ten-second fence: " + result.stderr.strip())
+    return {"returncode": result.returncode, "stderr": result.stderr.strip()}
+
+
 def cleanup_tools(role, token, name, evidence):
     try:
         guard(role, "cleanup", token)
     finally:
         if list_service(role, name):
             raise RuntimeError("dummy service remains after cleanup")
-    # Remove only exact staged files after the local timer and boot hook disarm.
+    # The local guard removes every owned file after exact-hash checks.
     ssh(role, "set -e; test ! -e /etc/cameshd-procd-dummy.active; "
-              f"test \"$(sha256sum /root/t2-procd-dummy-guard.sh | cut -d' ' -f1)\" = {sha(GUARD)}; "
-              f"test \"$(sha256sum /etc/init.d/cameshd-procd-dummy-cleanup | cut -d' ' -f1)\" = {sha(BOOT)}; "
-              "/etc/init.d/cameshd-procd-dummy-cleanup disable; "
-              "rm -f /etc/init.d/cameshd-procd-dummy-cleanup /root/t2-procd-dummy-guard.sh; sync")
+              "test ! -e /root/t2-procd-dummy-guard.sh; "
+              "test ! -e /etc/init.d/cameshd-procd-dummy-cleanup; "
+              f"test ! -e /root/cameshd-procd-dummy-{token}; "
+              f"test ! -e /tmp/cameshd-procd-dummy-{token}")
     record(evidence, "postcleanup_absent", list_service(role, name))
 
 
-def trial(role, output):
+def trial(role, output, helper):
     token = secrets.token_hex(8)
     name = f"cameshd-procd-trial-{token}"
     evidence = {"role": role, "host": NODES[role], "token": token, "service": name,
                 "guard_sha256": sha(GUARD), "boot_hook_sha256": sha(BOOT), "events": []}
     try:
         preflight(role, name, evidence)
-        stage(role)
+        stage(role, token, helper)
         guard(role, "preflight", token)
         guard(role, "arm", token, "60")
         record(evidence, "guard_armed", guard(role, "status", token))
@@ -158,12 +192,17 @@ def trial(role, output):
         if list_service(role, name):
             raise RuntimeError("dummy service delete not visible")
         record(evidence, "dummy_deleted", {})
-        # A second, independent SSH command models a queued external ubus set.
-        # The 60-second router-local cleanup timer remains armed throughout.
-        # This sequence is disabled until independent review.
-        time.sleep(2)
-        service_set(role, name, 30)
-        record(evidence, "late_registration", list_service(role, name))
+        delayed_set(role, token, name, 3)
+        record(evidence, "short_fence", absent_fence(role, token, name, 10, expect_late=True))
+        if name not in list_service(role, name):
+            raise RuntimeError("short-delay late registration not visible")
+        service_delete(role, name)
+        delayed_set(role, token, name, 12)
+        record(evidence, "long_fence", absent_fence(role, token, name, 10, expect_late=False))
+        time.sleep(3)
+        if name not in list_service(role, name):
+            raise RuntimeError("post-window registration not visible")
+        record(evidence, "post_window_late_registration", list_service(role, name))
         cleanup_tools(role, token, name, evidence)
         evidence["result"] = "dummy_late_registration_detected_and_cleaned"
     except BaseException as exc:
@@ -183,6 +222,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--role", choices=NODES, default="relay")
     parser.add_argument("--output", type=Path, default=Path("build/t2-procd-dummy-trial.json"))
+    parser.add_argument("--helper", type=Path, help="exact ARM64 cameshd-guard-exec from a verified CI archive")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     plan = {"role": args.role, "host": NODES[args.role], "guard_sha256": sha(GUARD),
@@ -192,7 +232,9 @@ def main():
         print(json.dumps({"mode": "dry_run", "plan": plan}, indent=2))
         return
     raise RuntimeError("unqualified_dummy_trial: independent review of timer, boot cleanup, and exact absent-service gates required")
-    trial(args.role, args.output)
+    if args.helper is None or not args.helper.is_file():
+        parser.error("--execute requires --helper from an exact verified CI archive")
+    trial(args.role, args.output, args.helper)
 
 
 if __name__ == "__main__":

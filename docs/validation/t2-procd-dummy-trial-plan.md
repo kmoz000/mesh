@@ -11,14 +11,23 @@ absent; record boot ID and production file hashes; stage exact cleanup scripts;
 arm a 60-second detached router-local timer and S13 boot hook; register one
 `/bin/sleep 20` dummy instance; verify its verbose ubus readback; delete it;
 submit a delayed registration over a separate SSH session; capture the late
-readback; delete the dummy instance; verify absent service, disarmed marker,
-and unchanged production hashes. A host session loss leaves the local timer
-and boot hook responsible for deletion. All captured readbacks and cleanup
-results are written as timestamped JSON evidence.
+readback; delete the dummy instance; then submit another registration after
+12 seconds while a ten-second `fence-absent` runs. The first registration at
+three seconds must fail the fence, and the after-window registration must
+show why a finite readback cannot prove arbitrary future absence. The guard
+then verifies the service absent, disables its boot hook and removes its
+owned state, script and tmpfs files. A host session loss **after arm** leaves
+the local timer and boot hook responsible for deletion. A host loss between
+staging the persistent tools and arming can leave harmless guard/hook files;
+that gap still needs a router-local cleanup before live execution is enabled.
+All captured readbacks and
+cleanup results are written as timestamped JSON evidence.
 
 The local fake-ubus tests cover existing-service refusal, token ownership,
-host-loss timer cleanup, boot cleanup, watcher death and dry-run execution
-gating. They do not prove how the actual QSDK procd orders concurrent ubus
+host-loss timer cleanup, boot cleanup, watcher death, owned-file removal and
+dry-run execution gating. A separate Linux helper test proves a within-window
+dummy registration fails `fence-absent` and an after-window registration can
+arrive after it returns. These tests do not prove how actual QSDK procd orders concurrent ubus
 requests, whether its dummy instance reaches the expected running state, or
 the behavior of an action arriving after the 60-second timer. The target
 trial must retain the exact no-service readback after cleanup; any late
