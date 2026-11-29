@@ -135,7 +135,8 @@ func (c *Controller) checkRouteOutcome(cfg *agentCfg, h wmproto.Header, o pathte
 		o.DHCPGeneration != p.directive.DHCPGeneration ||
 		o.LeaseGeneration != p.directive.LeaseGeneration ||
 		(p.outcome.Present && p.outcome != o &&
-			!(p.outcome.Status != pathtelemetry.RouteRejected && o.Status == pathtelemetry.RouteRejected)) {
+			!((p.outcome.Status == pathtelemetry.RoutePrepared || p.outcome.Status == pathtelemetry.RouteCommitted) &&
+				o.Status == pathtelemetry.RouteRejected)) {
 		return ErrRouteOutcome
 	}
 	return nil

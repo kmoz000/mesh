@@ -88,7 +88,7 @@ func (c *Coordinator) Advance(now time.Time) (bool, error) {
 		return false, ErrTransaction
 	}
 	if !now.Before(c.deadline) {
-		return false, errors.Join(ErrTransaction, c.withdrawLocal())
+		return false, c.abort(now, ErrTransaction)
 	}
 	n, ok := c.node(now)
 	if !ok {
@@ -96,7 +96,7 @@ func (c *Coordinator) Advance(now time.Time) (bool, error) {
 	}
 	o := n.PathTelemetry.RouteOutcome
 	if o.Present && o.ID == c.active.ID && o.PlanHash == c.active.PlanHash && o.Status == pathtelemetry.RouteRejected {
-		return false, errors.Join(ErrTransaction, c.withdrawLocal())
+		return false, c.abort(now, ErrTransaction)
 	}
 	if !sameOutcomeIdentity(o, c.active) {
 		return false, ErrTransaction
@@ -104,30 +104,30 @@ func (c *Coordinator) Advance(now time.Time) (bool, error) {
 	switch c.phase {
 	case wmproto.RoutePrepare:
 		if o.Phase != uint8(wmproto.RoutePrepare) || o.Status != pathtelemetry.RoutePrepared {
-			return false, ErrTransaction
+			return false, c.abort(now, ErrTransaction)
 		}
 		e, r, err := c.proof.Read(now)
 		if err != nil || !rootPlanMatches(c.manager, now, e, r, c.active) {
-			return false, ErrTransaction
+			return false, c.abort(now, ErrTransaction)
 		}
 		plan, _ := Build(now, c.manager.maxAge, e)
 		if err := c.guard.Arm(plan, time.Duration(c.active.TrialSeconds)*time.Second); err != nil {
-			return false, err
+			return false, c.abort(now, err)
 		}
 		if err := c.manager.Reconcile(now, e); err != nil {
-			return false, errors.Join(err, c.withdrawLocal())
+			return false, c.abort(now, err)
 		}
 		// A second, independent kernel readback must see the newly installed
 		// exact root half. A successful Add/State inside Manager is insufficient
 		// to manufacture the controller's RootHalfPrepared proof.
 		installedEvidence, installed, err := c.proof.Read(now)
 		if err != nil || !rootPlanMatches(c.manager, now, installedEvidence, installed, c.active) || !installed.RootHalfPrepared {
-			return false, errors.Join(ErrTransaction, c.withdrawLocal())
+			return false, c.abort(now, ErrTransaction)
 		}
 		commit := c.active
 		commit.Phase = wmproto.RouteCommit
 		if err := c.controller.ArmRouteDirective(c.agent, n.Boot, n.Sequence, commit, installed, now); err != nil {
-			return false, errors.Join(err, c.withdrawLocal())
+			return false, c.abort(now, err)
 		}
 		c.active, c.phase = commit, wmproto.RouteCommit
 		c.deadline = now.Add(time.Duration(commit.TrialSeconds) * time.Second)
@@ -138,14 +138,14 @@ func (c *Coordinator) Advance(now time.Time) (bool, error) {
 		}
 		e, r, err := c.proof.Read(now)
 		if err != nil || !rootPlanMatches(c.manager, now, e, r, c.active) {
-			return false, errors.Join(ErrTransaction, c.withdrawLocal())
+			return false, c.abort(now, ErrTransaction)
 		}
 		plan, _ := Build(now, c.manager.maxAge, e)
 		if err := c.manager.Reconcile(now, e); err != nil {
-			return false, errors.Join(err, c.withdrawLocal())
+			return false, c.abort(now, err)
 		}
 		if err := c.probe.Bidirectional(plan); err != nil {
-			return false, errors.Join(err, c.withdrawLocal())
+			return false, c.abort(now, err)
 		}
 		return true, nil
 	default:
@@ -159,22 +159,25 @@ func (c *Coordinator) Monitor(now time.Time) error {
 	if c.active.ID == 0 {
 		return nil
 	}
+	if c.phase == wmproto.RouteWithdraw {
+		return nil
+	}
 	if !now.Before(c.deadline) {
-		return errors.Join(ErrTransaction, c.withdrawLocal())
+		return c.abort(now, ErrTransaction)
 	}
 	if n, ok := c.node(now); !ok || !matchesDirective(n.PathTelemetry.ClientRoute, c.active) {
-		return errors.Join(ErrTransaction, c.withdrawLocal())
+		return c.abort(now, ErrTransaction)
 	}
 	e, r, err := c.proof.Read(now)
 	if err != nil || !rootPlanMatches(c.manager, now, e, r, c.active) {
-		return errors.Join(ErrTransaction, c.withdrawLocal())
+		return c.abort(now, ErrTransaction)
 	}
 	plan, _ := Build(now, c.manager.maxAge, e)
 	if err := c.manager.Reconcile(now, e); err != nil {
-		return errors.Join(err, c.withdrawLocal())
+		return c.abort(now, err)
 	}
 	if err := c.guard.Renew(plan, c.deadline.Sub(now)); err != nil {
-		return errors.Join(err, c.withdrawLocal())
+		return c.abort(now, err)
 	}
 	return nil
 }
@@ -219,6 +222,12 @@ func (c *Coordinator) withdrawLocal() error {
 		return err
 	} // watchdog remains armed on incomplete cleanup
 	return c.guard.Disarm()
+}
+
+func (c *Coordinator) abort(now time.Time, cause error) error {
+	// Remote withdrawal may fail when the relay is unreachable. Local cleanup
+	// still runs; the relay's independent deadline/watchdog is the fallback.
+	return errors.Join(cause, c.Withdraw(now))
 }
 
 func (c *Coordinator) node(now time.Time) (controller.Node, bool) {

@@ -122,4 +122,7 @@ func TestCoordinatorMissingProofAndDriftWithdraw(t *testing.T) {
 	if err := c.Monitor(now); err == nil || store.has || guard.armed || ops.states[ReturnRoute] != Absent {
 		t.Fatalf("drift not withdrawn: %v", err)
 	}
+	if len(ctrl.issued) != 3 || ctrl.issued[2].Phase != wmproto.RouteWithdraw {
+		t.Fatal("drift did not queue authenticated remote withdrawal")
+	}
 }
