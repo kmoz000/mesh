@@ -51,7 +51,11 @@ func (p *cachedRootParentProof) Observe(node, parent wmproto.NodeID,
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	at := p.seen[pathStationKey{node: node, bssid: bssid}]
-	return at, freshPathEvidenceAt(now, 3*time.Second, at)
+	checkAt := now
+	if at.After(now) && at.Sub(now) <= time.Second {
+		checkAt = at
+	}
+	return at, freshPathEvidenceAt(checkAt, 3*time.Second, at)
 }
 
 func (p *cachedRootParentProof) refresh(local trustedRootPathAPs) {

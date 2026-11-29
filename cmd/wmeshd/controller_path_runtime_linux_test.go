@@ -64,6 +64,15 @@ func TestCachedRootParentProofIsFreshAndRootOnly(t *testing.T) {
 	if at, ok := p.Observe(child, root, bssid, now); !ok || at != now {
 		t.Fatalf("fresh proof missing at=%v ok=%v", at, ok)
 	}
+	p.seen[pathStationKey{node: child, bssid: bssid}] = now.Add(100 * time.Millisecond)
+	if at, ok := p.Observe(child, root, bssid, now); !ok || at != now.Add(100*time.Millisecond) {
+		t.Fatalf("bounded post-tick readback rejected at=%v ok=%v", at, ok)
+	}
+	p.seen[pathStationKey{node: child, bssid: bssid}] = now.Add(2 * time.Second)
+	if _, ok := p.Observe(child, root, bssid, now); ok {
+		t.Fatal("future station proof accepted")
+	}
+	p.seen[pathStationKey{node: child, bssid: bssid}] = now
 	if _, ok := p.Observe(child, root, bssid, now.Add(4*time.Second)); ok {
 		t.Fatal("stale station proof accepted")
 	}
