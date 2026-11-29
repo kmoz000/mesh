@@ -9,8 +9,9 @@ import (
 )
 
 // VIFProvisionPlan is a read-only inventory. It does not confer ownership.
-// Existing MLD parents or link VIFs are blockers without a same-boot creation
-// receipt. The QSDK AP MLD-parent creation path is not proven by the current
+// Existing MLD parents or link VIFs are blockers to a *provisioning* transaction
+// without a same-boot creation receipt. A separate retained BSS-only lease
+// never creates or deletes them. The QSDK AP MLD-parent creation path is not proven by the current
 // code. AP MLD netdev deletion has rebooted the reference T2, so no
 // reversible VIF transaction can be armed from this evidence.
 type VIFProvisionPlan struct {

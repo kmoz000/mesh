@@ -11,11 +11,20 @@ import (
 )
 
 // ProvisionOwnerManifest persists a creation receipt supplied by the
-// controlled VIF provisioner. It never discovers or creates a VIF. The
+// controlled VIF provisioner. A retained BSS-only lease is rejected here.
+// It never discovers or creates a VIF. The
 // receipt must match the current boot and every live netdev before it is
 // atomically installed at the configured private path. An existing manifest
 // is never replaced, including one left by an earlier failed trial.
 func ProvisionOwnerManifest(o *LinuxOps, p Profile, receipt OwnerManifest) error {
+	if receipt.Scope != "" && receipt.Scope != "created" {
+		return ErrLinuxOwnership
+	}
+	receipt.Scope = "created"
+	return persistOwnerManifest(o, p, receipt)
+}
+
+func persistOwnerManifest(o *LinuxOps, p Profile, receipt OwnerManifest) error {
 	if o == nil || o.ManifestPath == "" || !filepath.IsAbs(o.ManifestPath) ||
 		os.Geteuid() != 0 || o.Fallback == nil {
 		return ErrLinuxOwnership

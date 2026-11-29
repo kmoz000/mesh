@@ -25,6 +25,10 @@ var ErrLinuxOwnership = errors.New("mloap: live MLD ownership does not match man
 // never inferred from a scan or from a matching interface prefix. It is private
 // to root and scoped to one kernel boot.
 type OwnerManifest struct {
+	// Scope distinguishes a controlled creation receipt from a read-only
+	// lease of retained netdevs. Both authorize BSS operations only; neither
+	// authorizes netdev deletion through this package.
+	Scope        string      `json:"scope,omitempty"`
 	BootID       string      `json:"boot_id"`
 	MLDInterface string      `json:"mld_interface"`
 	MLDIfIndex   int         `json:"mld_ifindex"`
@@ -173,7 +177,9 @@ func (o *LinuxOps) readManifest() (OwnerManifest, error) {
 	if err != nil {
 		return m, err
 	}
-	if json.Unmarshal(b, &m) != nil || !validToken(m.MLDInterface, 15) ||
+	if json.Unmarshal(b, &m) != nil ||
+		(m.Scope != "" && m.Scope != "created" && m.Scope != "retained_bss_only") ||
+		!validToken(m.MLDInterface, 15) ||
 		!validMAC(m.MLDAddress) || !validToken(m.Bridge, 15) ||
 		len(m.Links) < 2 || len(m.Links) > 4 ||
 		m.BootID == "" || m.BootID != readValue("/proc/sys/kernel/random/boot_id") {
