@@ -1,0 +1,244 @@
+//go:build linux
+
+package backhaul
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"wantasticmesh/internal/hostapd"
+)
+
+// ParentRollbackSpec contains no credential. Its exact profile fingerprints
+// prevent a delayed guard from selecting a reused or foreign network ID.
+type ParentRollbackSpec struct {
+	BootID     string
+	IfName     string
+	IfIndex    int
+	GlobalCtrl string
+	OldID      string
+	TargetID   string
+	Old        ParentAssociation
+	Target     ParentAssociation
+	OldProfile parentProfileFingerprint
+	NewProfile parentProfileFingerprint
+	DeadlineNS int64
+}
+
+type parentProfileFingerprint struct {
+	SSID, KeyMgmt, PMF, BSSID string
+}
+
+func routerBootID() (string, error) {
+	data, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return "", err
+	}
+	id := strings.TrimSpace(string(data))
+	if len(id) != 36 {
+		return "", ErrParentTrialInvalid
+	}
+	return id, nil
+}
+
+func (s ParentRollbackSpec) valid() bool {
+	deadline := time.Unix(0, s.DeadlineNS)
+	return s.BootID != "" && s.IfName != "" && !strings.ContainsAny(s.IfName, "/ \t\n") &&
+		s.IfIndex > 0 && s.GlobalCtrl != "" && s.OldID != "" && s.TargetID != "" &&
+		s.OldID != s.TargetID && netIDFromReply(s.OldID) == s.OldID &&
+		netIDFromReply(s.TargetID) == s.TargetID && validTrialAssociation(s.Old) &&
+		validTrialAssociation(s.Target) && s.Old.SSID == s.Target.SSID &&
+		s.Old.BSSID != s.Target.BSSID && s.OldProfile.SSID == qc(s.Old.SSID) &&
+		s.NewProfile.SSID == qc(s.Target.SSID) &&
+		s.OldProfile.KeyMgmt == "SAE" && s.NewProfile.KeyMgmt == "SAE" &&
+		s.OldProfile.PMF == "2" && s.NewProfile.PMF == "2" &&
+		strings.EqualFold(s.NewProfile.BSSID, formatCandidateMAC(s.Target.BSSID)) &&
+		(s.OldProfile.BSSID == "any" || strings.EqualFold(s.OldProfile.BSSID, formatCandidateMAC(s.Old.BSSID))) &&
+		deadline.After(time.Now()) && time.Until(deadline) <= 125*time.Second
+}
+
+func readParentProfile(conn *hostapd.Conn, pfx, id string) (parentProfileFingerprint, error) {
+	var fp parentProfileFingerprint
+	for _, field := range []struct {
+		name string
+		dst  *string
+	}{
+		{"ssid", &fp.SSID}, {"key_mgmt", &fp.KeyMgmt},
+		{"ieee80211w", &fp.PMF}, {"bssid", &fp.BSSID},
+	} {
+		value, err := conn.Request(pfx+"GET_NETWORK "+id+" "+field.name, 2*time.Second)
+		if err != nil || strings.HasPrefix(strings.TrimSpace(value), "FAIL") {
+			return parentProfileFingerprint{}, ErrParentTrialInvalid
+		}
+		*field.dst = strings.TrimSpace(value)
+	}
+	return fp, nil
+}
+
+func guardReadback(s ParentRollbackSpec, requireOld bool) (string, error) {
+	iface, err := net.InterfaceByName(s.IfName)
+	if err != nil || iface.Index != s.IfIndex {
+		return "", ErrParentTrialInvalid
+	}
+	boot, err := routerBootID()
+	if err != nil || boot != s.BootID {
+		return "", ErrParentTrialInvalid
+	}
+	conn, err := hostapd.Open(s.GlobalCtrl)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	pfx := "IFNAME=" + s.IfName + " "
+	oldFP, err := readParentProfile(conn, pfx, s.OldID)
+	if err != nil || oldFP != s.OldProfile {
+		return "", ErrParentTrialInvalid
+	}
+	newFP, err := readParentProfile(conn, pfx, s.TargetID)
+	if err != nil || newFP != s.NewProfile {
+		return "", ErrParentTrialInvalid
+	}
+	status, err := conn.Request(pfx+"STATUS", 2*time.Second)
+	if err != nil {
+		return "", err
+	}
+	id := statusField(status, "id")
+	if requireOld {
+		if id != s.OldID || !statusComplete(status) ||
+			!guardStatusMatches(status, s.Old) {
+			return "", ErrParentTrialInvalid
+		}
+	} else if id == s.TargetID {
+		bssid := statusField(status, "bssid")
+		if bssid != "" && bssid != "00:00:00:00:00:00" &&
+			!strings.EqualFold(bssid, formatCandidateMAC(s.Target.BSSID)) {
+			return "", ErrParentTrialInvalid
+		}
+	} else if id != s.OldID {
+		return "", ErrParentTrialInvalid
+	}
+	return id, nil
+}
+
+func guardStatusMatches(status string, a ParentAssociation) bool {
+	freq, err := strconv.ParseUint(statusField(status, "freq"), 10, 16)
+	return err == nil && uint16(freq) == a.FrequencyMHz &&
+		statusField(status, "ssid") == a.SSID &&
+		strings.EqualFold(statusField(status, "bssid"), formatCandidateMAC(a.BSSID))
+}
+
+// RunParentRollbackGuard is invoked by a detached copy of wmeshd. It signals
+// readiness only after independently verifying old association, both exact
+// profiles, interface index, and router boot. On expiry it may SELECT only the
+// old profile; it never deletes any network or changes addresses/routes.
+func RunParentRollbackGuard(encoded string, ready io.Writer) error {
+	var s ParentRollbackSpec
+	if err := json.Unmarshal([]byte(encoded), &s); err != nil || !s.valid() {
+		return ErrParentTrialInvalid
+	}
+	if _, err := guardReadback(s, true); err != nil {
+		return err
+	}
+	if _, err := ready.Write([]byte{1}); err != nil {
+		return err
+	}
+	if delay := time.Until(time.Unix(0, s.DeadlineNS)); delay > 0 {
+		time.Sleep(delay)
+	}
+	// Recheck all ownership evidence immediately before the sole mutation.
+	id, err := guardReadback(s, false)
+	if err != nil || id == s.OldID {
+		return err
+	}
+	conn, err := hostapd.Open(s.GlobalCtrl)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if err := conn.RequestOK("IFNAME="+s.IfName+" SELECT_NETWORK "+s.OldID, 2*time.Second); err != nil {
+		return err
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		status, err := conn.Request("IFNAME="+s.IfName+" STATUS", 2*time.Second)
+		if err == nil && statusField(status, "id") == s.OldID &&
+			statusComplete(status) && guardStatusMatches(status, s.Old) {
+			return nil
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	return errors.New("backhaul: detached guard could not confirm old parent")
+}
+
+// DetachedParentGuard is a separate process, not a goroutine in the daemon.
+type DetachedParentGuard struct{ cmd *exec.Cmd }
+
+func (g *DetachedParentGuard) Disarm() {
+	if g == nil || g.cmd == nil || g.cmd.Process == nil {
+		return
+	}
+	_ = g.cmd.Process.Kill()
+	_ = g.cmd.Wait()
+}
+
+func StartDetachedParentGuard(s ParentRollbackSpec) (*DetachedParentGuard, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	return startDetachedParentGuardWith(exe, []string{"_parent-rollback-guard"}, s)
+}
+
+func startDetachedParentGuardWith(exe string, prefix []string, s ParentRollbackSpec) (*DetachedParentGuard, error) {
+	if !s.valid() {
+		return nil, ErrParentTrialInvalid
+	}
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.Command(exe, append(prefix, string(encoded))...)
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.Stderr, err = os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer cmd.Stderr.(*os.File).Close()
+	pipe, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	ready := make(chan error, 1)
+	go func() {
+		var b [1]byte
+		_, err := io.ReadFull(pipe, b[:])
+		if err == nil && b[0] != 1 {
+			err = ErrParentTrialInvalid
+		}
+		ready <- err
+	}()
+	select {
+	case err := <-ready:
+		if err == nil {
+			return &DetachedParentGuard{cmd: cmd}, nil
+		}
+	case <-time.After(5 * time.Second):
+		err = errors.New("backhaul: detached guard readiness timeout")
+	}
+	_ = cmd.Process.Kill()
+	_ = cmd.Wait()
+	return nil, fmt.Errorf("backhaul: cannot arm detached guard: %w", err)
+}

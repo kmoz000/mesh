@@ -73,8 +73,11 @@ func (f *fakeParentTrial) VerifyNetwork(want ParentNetworkState) error {
 	return nil
 }
 
-func (f *fakeParentTrial) VerifyForwarding(_ context.Context, _ ParentAssociation) error {
-	return f.forwardErr
+func (f *fakeParentTrial) VerifyForwarding(_ context.Context, a ParentAssociation) error {
+	if a.BSSID == newParent.BSSID {
+		return f.forwardErr
+	}
+	return nil
 }
 
 func (f *fakeParentTrial) Commit(_ context.Context, _ ParentAssociation) error { return f.commitErr }

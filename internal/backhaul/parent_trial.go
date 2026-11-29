@@ -152,7 +152,13 @@ func RunParentTrial(ops ParentTrialOps, target ParentTrialTarget) ParentTrialRes
 	if observed, observeErr := ops.Observe(); observeErr == nil &&
 		sameTrialAssociation(observed, snap.Association) &&
 		ops.VerifyNetwork(snap.Network) == nil && rollbackErr == nil {
-		return ParentTrialResult{Restored: true, ObservedBSSID: observed.BSSID, Cause: err}
+		probeCtx, stop := context.WithTimeout(context.Background(), 4*time.Second)
+		forwardErr := ops.VerifyForwarding(probeCtx, snap.Association)
+		stop()
+		if forwardErr == nil {
+			return ParentTrialResult{Restored: true, ObservedBSSID: observed.BSSID, Cause: err}
+		}
+		return ParentTrialResult{Cause: err, RollbackError: forwardErr}
 	}
 	return ParentTrialResult{Cause: err, RollbackError: rollbackErr}
 }

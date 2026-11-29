@@ -168,6 +168,16 @@ func TestOwnedLinkParentTrialPromotionFailureRollsBack(t *testing.T) {
 	}
 }
 
+func TestOwnedLinkParentTrialRequiresDetachedGuardBeforeSelect(t *testing.T) {
+	trial, commands, _ := testOwnedLinkTrial(t, false)
+	trial.RequireDetachedRollback(time.Second)
+	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: time.Second})
+	if result.Applied || !result.Restored || result.Cause == nil ||
+		commands.has("SELECT_NETWORK 1") || !commands.has("SELECT_NETWORK 0") {
+		t.Fatalf("guard arm failure did not prevent target selection: %+v", result)
+	}
+}
+
 func TestNetworkRestorePlanPreservesForeignOwnership(t *testing.T) {
 	want := ParentNetworkState{Interface: "mesh0", BridgeMaster: "br-lan",
 		Addresses: []string{"10.98.98.2/30"}, DefaultRoutes: []string{"-4:default via 10.98.98.1 dev mesh0 metric 100"}}

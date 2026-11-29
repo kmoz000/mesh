@@ -95,6 +95,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	if err != nil {
 		return rejected
 	}
+	trial.RequireDetachedRollback(time.Duration(d.TrialSeconds) * time.Second)
 	snap, err := trial.Snapshot()
 	if err != nil || snap.Association.SSID != manager.cfg.SSID ||
 		snap.Association.BSSID == d.TargetBSSID || !parentSourcePresent(snap.Network, forward.Source) {
@@ -114,16 +115,19 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		Deadline: time.Duration(d.TrialSeconds) * time.Second})
 	if result.Applied {
 		trial.FinishApplied()
+		trial.DisarmDetachedRollback()
 		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeApplied,
 			ObservedBSSID: result.ObservedBSSID}
 	}
 	if result.Restored {
+		trial.DisarmDetachedRollback()
 		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRolledBack,
 			ObservedBSSID: result.ObservedBSSID}
 	}
-	if result.RollbackError != nil {
+	if result.RollbackError != nil || trial.DetachedRollbackArmed() {
 		// Preserve the exclusion gate so the self-heal worker cannot tear
-		// down an interface whose rollback ownership is unresolved.
+		// down an interface whose rollback ownership is unresolved. The
+		// detached process remains armed to retry at its own deadline.
 		release = false
 	}
 	return rejected

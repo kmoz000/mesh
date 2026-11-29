@@ -16,6 +16,7 @@ import (
 	"time"
 	"unsafe"
 
+	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/ieee1905"
 	"wantasticmesh/internal/topology"
 	"wantasticmesh/internal/wmproto"
@@ -34,6 +35,13 @@ func main() {
 		os.Exit(2)
 	}
 	switch args[0] {
+	case "_parent-rollback-guard":
+		if os.Geteuid() != 0 || len(args) != 2 {
+			os.Exit(2)
+		}
+		if err := backhaul.RunParentRollbackGuard(args[1], os.Stdout); err != nil {
+			os.Exit(1)
+		}
 	case "daemon", "observe":
 		fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 		seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")

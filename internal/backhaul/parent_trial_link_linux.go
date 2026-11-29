@@ -31,17 +31,20 @@ type ParentForwardVerifier interface {
 // Only a link created by Form has a known network ID and may use this backend.
 // The manager must exclude its self-heal worker for the whole transaction.
 type OwnedLinkParentTrial struct {
-	link       *Link
-	network    ParentNetworkGuard
-	forward    ParentForwardVerifier
-	promote    func(oldLink, newLink *Link) error
-	mu         sync.Mutex
-	oldID      string
-	targetID   string
-	oldConfig  Config
-	oldNetwork ParentNetworkState
-	newLink    *Link
-	promoted   bool
+	link           *Link
+	network        ParentNetworkGuard
+	forward        ParentForwardVerifier
+	promote        func(oldLink, newLink *Link) error
+	mu             sync.Mutex
+	oldID          string
+	targetID       string
+	oldConfig      Config
+	oldNetwork     ParentNetworkState
+	oldAssociation ParentAssociation
+	guardDeadline  time.Duration
+	detachedGuard  *DetachedParentGuard
+	newLink        *Link
+	promoted       bool
 }
 
 func NewOwnedLinkParentTrial(l *Link, network ParentNetworkGuard, forward ParentForwardVerifier,
@@ -67,8 +70,34 @@ func (o *OwnedLinkParentTrial) Snapshot() (ParentTrialSnapshot, error) {
 	if err != nil {
 		return ParentTrialSnapshot{}, err
 	}
-	o.oldID, o.oldConfig, o.oldNetwork = id, o.link.cfg, network
+	o.oldID, o.oldConfig, o.oldNetwork, o.oldAssociation = id, o.link.cfg, network, association
 	return ParentTrialSnapshot{Association: association, Network: network}, nil
+}
+
+// RequireDetachedRollback makes Join fail closed unless a separate local
+// process has armed before SELECT_NETWORK. Only the explicit runtime opt-in
+// calls this; test-only pure backends can exercise the state machine without
+// launching a process.
+func (o *OwnedLinkParentTrial) RequireDetachedRollback(deadline time.Duration) {
+	o.mu.Lock()
+	o.guardDeadline = deadline
+	o.mu.Unlock()
+}
+
+func (o *OwnedLinkParentTrial) DisarmDetachedRollback() {
+	o.mu.Lock()
+	guard := o.detachedGuard
+	o.detachedGuard = nil
+	o.mu.Unlock()
+	if guard != nil {
+		guard.Disarm()
+	}
+}
+
+func (o *OwnedLinkParentTrial) DetachedRollbackArmed() bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	return o.detachedGuard != nil
 }
 
 func (o *OwnedLinkParentTrial) Join(ctx context.Context, target ParentAssociation) error {
@@ -101,6 +130,33 @@ func (o *OwnedLinkParentTrial) Join(ctx context.Context, target ParentAssociatio
 		if err := o.link.requestOK(o.link.ifpfx+command, 2*time.Second); err != nil {
 			return err
 		}
+	}
+	if o.guardDeadline > 0 {
+		boot, err := routerBootID()
+		if err != nil {
+			return err
+		}
+		oldFP, err := readParentProfile(o.link.g, o.link.ifpfx, o.oldID)
+		if err != nil {
+			return err
+		}
+		newFP, err := readParentProfile(o.link.g, o.link.ifpfx, o.targetID)
+		if err != nil {
+			return err
+		}
+		spec := ParentRollbackSpec{BootID: boot, IfName: o.link.cfg.IfName,
+			IfIndex: o.link.ifindex, GlobalCtrl: o.oldConfig.withDefaults().GlobalCtrl,
+			OldID: o.oldID, TargetID: o.targetID, Old: o.oldAssociation,
+			Target: target, OldProfile: oldFP, NewProfile: newFP,
+			DeadlineNS: time.Now().Add(o.guardDeadline).UnixNano()}
+		guard, err := StartDetachedParentGuard(spec)
+		if err != nil {
+			return err
+		}
+		o.detachedGuard = guard
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := o.link.requestOK(o.link.ifpfx+"SELECT_NETWORK "+id, 2*time.Second); err != nil {
 		return err
@@ -178,6 +234,7 @@ func (o *OwnedLinkParentTrial) Restore(ctx context.Context, snap ParentTrialSnap
 			o.promoted = false
 		}
 	}
+	oldConfirmed := false
 	if err := o.link.requestOK(o.link.ifpfx+"SELECT_NETWORK "+o.oldID, 2*time.Second); err != nil {
 		if first == nil {
 			first = err
@@ -186,8 +243,10 @@ func (o *OwnedLinkParentTrial) Restore(ctx context.Context, snap ParentTrialSnap
 		if first == nil {
 			first = err
 		}
+	} else {
+		oldConfirmed = true
 	}
-	if o.targetID != "" {
+	if o.targetID != "" && oldConfirmed {
 		if err := o.link.requestOK(o.link.ifpfx+"REMOVE_NETWORK "+o.targetID, 2*time.Second); err != nil && first == nil {
 			first = err
 		}
