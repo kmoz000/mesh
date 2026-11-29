@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +18,16 @@ type qsdkStatusView struct {
 	Available  bool   `json:"available"`
 	ReadErrors int    `json:"read_errors"`
 	Radios     []struct {
-		Radio                string `json:"radio"`
+		Radio  string `json:"radio"`
+		Groups []struct {
+			ID    int     `json:"group_id"`
+			Limit *uint32 `json:"limit_mbps"`
+		} `json:"groups"`
+		Stations []struct {
+			MAC   string  `json:"mac"`
+			Limit *uint32 `json:"limit_mbps"`
+			Quota *uint64 `json:"quota_bytes"`
+		} `json:"stations"`
 		Enabled              bool   `json:"enabled"`
 		LimitMbps            int    `json:"limit_mbps"`
 		SlotMS               int    `json:"slot_ms"`
@@ -75,6 +85,20 @@ func TestQSDKTDMAStatusPresentAndAbsent(t *testing.T) {
 	r := got.Radios[0]
 	if r.Radio != "wifi2" || !r.Enabled || r.LimitMbps != 5000 || r.SlotMS != 10 || r.VAPCount != 2 || r.StationCount != 1 || r.ActiveStationCount != 1 || r.TXDroppedPackets != 0 || r.RXDroppedPackets != 3 || !r.DropCountersComplete {
 		t.Fatalf("radio summary: %+v", r)
+	}
+	if len(r.Groups) != 1 || r.Groups[0].Limit != nil || len(r.Stations) != 1 || r.Stations[0].Limit != nil || r.Stations[0].Quota != nil {
+		t.Fatalf("absent group/station fields confused with observed zero: %+v", r)
+	}
+	stats = strings.Replace(stats, "\nSTA[", "\nlimit_mbps: 30 Mbps\nSTA[", 1)
+	stats = strings.Replace(stats, "active: 1", "active: 1\nlimit_mbps: 30 Mbps\nquota bytes: 251658", 1)
+	if err := os.WriteFile(filepath.Join(base, "stats"), []byte(stats), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r = testQSDKStatusAt(t, root).Radios[0]
+	if r.LimitMbps != 5000 || r.Groups[0].ID != 0 || r.Groups[0].Limit == nil || *r.Groups[0].Limit != 30 ||
+		r.Stations[0].MAC != "00:03:7f:12:1b:1b" || r.Stations[0].Limit == nil || *r.Stations[0].Limit != 30 ||
+		r.Stations[0].Quota == nil || *r.Stations[0].Quota != 251658 {
+		t.Fatalf("lost driver-reported peer limit independent of radio cfg: %+v", r)
 	}
 	if err := os.WriteFile(filepath.Join(base, "stats"), []byte("broken"), 0600); err != nil {
 		t.Fatal(err)

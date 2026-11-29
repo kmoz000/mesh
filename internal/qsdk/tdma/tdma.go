@@ -56,13 +56,21 @@ type Station struct {
 	QuotaBytes          uint64
 	HaveQuotaBytes      bool
 	LimitMbps           uint32
+	HaveLimitMbps       bool
 	TX                  Queue
 	RX                  Queue
 	HaveTXQueue         bool
 	HaveRXQueue         bool
 }
 
+type Group struct {
+	ID            int
+	LimitMbps     uint32
+	HaveLimitMbps bool
+}
+
 type Stats struct {
+	Groups     []Group
 	VAPCount   uint32
 	RoundMS    uint32
 	GroupIDMap uint64
@@ -249,6 +257,7 @@ func ParseStats(text string) (Stats, error) {
 			if err != nil || id < 0 {
 				return stats, fmt.Errorf("invalid group header %q", row)
 			}
+			stats.Groups = append(stats.Groups, Group{ID: id})
 			groupID, station, queue = id, -1, ""
 			continue
 		}
@@ -270,6 +279,15 @@ func ParseStats(text string) (Stats, error) {
 		}
 		if station < 0 {
 			switch key {
+			case "limit_mbps":
+				if groupID >= 0 {
+					g := &stats.Groups[len(stats.Groups)-1]
+					n, err := number(value, "Mbps", 1<<32-1)
+					if err != nil || g.HaveLimitMbps {
+						return stats, fmt.Errorf("invalid or duplicate group %d limit %q", groupID, value)
+					}
+					g.LimitMbps, g.HaveLimitMbps = uint32(n), true
+				}
 			case "vap count", "round ms":
 				if seen[key] {
 					return stats, fmt.Errorf("duplicate %s", key)
@@ -325,7 +343,10 @@ func ParseStats(text string) (Stats, error) {
 				if err != nil {
 					return stats, err
 				}
-				st.LimitMbps = uint32(n)
+				if st.HaveLimitMbps {
+					return stats, fmt.Errorf("duplicate limit for station %s", st.MAC)
+				}
+				st.LimitMbps, st.HaveLimitMbps = uint32(n), true
 			}
 			continue
 		}
