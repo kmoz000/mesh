@@ -27,6 +27,11 @@ request that the dispatcher always rejected. Candidate code now leaves that
 weak-link signal advisory and reports `deferred_to_verified_parent_trial` in
 status. A node parent move still requires the separate exact-target trial;
 no client BTM or association outcome follows from this change.
+The real-client throughput runner now attests that its source address, server
+route and latency route use the associated Wi-Fi device before and after each
+run. Client roaming probes can bind their raw ICMP socket to that device and
+the analyzer rejects another interface. Neither tool creates a client or a
+field result.
 
 The [fresh-seed temporal AI game](ai-game-temporal-2026-11-29.md) froze a
 12-feature model before evaluating a second synthetic world. It warned on
@@ -50,6 +55,11 @@ found both router management IPs and the apparent Ethernet forward reached
 through host tunnels. It therefore does not establish an independent
 host-reachable recovery path for another active MLO AP rearm. The retained
 root MLD links remain inert and the relay MLD has no associated link.
+The [MLO survivor readback test](t2-mlo-survivor-readback-2026-11-29.md)
+now rejects stale, wrong-channel or unrelated supplicant links before they
+count as active. A Linux socket sequence exercises both links up, either
+link lost, return and both down without mutating a radio. It proves status
+accounting only; the live two-link forwarding gate remains open.
 
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
@@ -61,6 +71,10 @@ on the installed T2 pair completed one 32 MiB transfer each way at 654/595
 Mbit/s with a 1.872 ms connect time and 200/200 valid concurrent 100 ms probes
 on each of four paths. The temporary endpoint, firewall rule and probe
 binaries were removed. An alternate-parent hardware trial has not passed.
+An experimental discovered-target mode can advertise one fresh, compatible
+scan BSSID without a fixed target flag; the controller still needs independent
+AP ownership proof and the agent rechecks that exact BSSID before a trial.
+This software path has not selected or switched to an alternate parent on T2.
 
 The protocol's decisions must use fresh capability and operating-state reports:
 radio count, bands, current and supported widths when exposed, AP ownership,
