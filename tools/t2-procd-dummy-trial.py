@@ -101,11 +101,17 @@ def stage_init_command(remote, seconds):
         raise ValueError("unsafe staging directory")
     if seconds < 1 or seconds > 90:
         raise ValueError("unsafe staging timeout")
+    token = remote.rsplit("-", 1)[1]
+    guard_hash = sha(GUARD)
     # Timer starts before mkdir. Any SSH loss after mkdir leaves its cleanup
     # process alive; no persistent path is written at any stage.
     return (f"set -e; test ! -e {remote}; test ! -L {remote}; "
-            f"nohup sh -c 'sleep {seconds}; if test ! -f {remote}/active && test ! -L {remote}; "
-            f"then rm -rf {remote}; fi' </dev/null >/dev/null 2>&1 & "
+            f"nohup sh -c 'sleep {seconds}; if test -f {remote}/active; then "
+            f"if test -f {remote}/guard.sh; then got=$(sha256sum {remote}/guard.sh); "
+            f"if test \"${{got%% *}}\" = {guard_hash}; then "
+            f"until sh {remote}/guard.sh stage-watch {token}; do sleep 1; done; fi; fi; "
+            f"elif test ! -L {remote}; then rm -rf {remote}; fi' "
+            f"</dev/null >/dev/null 2>&1 & "
             f"mkdir -m 700 {remote}")
 
 
@@ -145,15 +151,13 @@ def production_snapshot(role):
 def service_set(role, name, seconds):
     if not re.fullmatch(r"cameshd-procd-trial-[0-9a-f]{16}", name) or seconds not in (20, 30):
         raise ValueError("unsafe dummy service specification")
-    payload = json.dumps({"name": name, "instances": {"instance1": {"command": ["/bin/sleep", str(seconds)]}}},
-                         separators=(",", ":"))
-    return ssh(role, "ubus call service set '" + payload + "'")
+    return guard(role, "service-set", name.rsplit("-", 1)[1], str(seconds))
 
 
 def service_delete(role, name):
     if not re.fullmatch(r"cameshd-procd-trial-[0-9a-f]{16}", name):
         raise ValueError("unsafe dummy service name")
-    return ssh(role, f'''ubus call service delete '{{"name":"{name}"}}' ''')
+    return guard(role, "service-delete", name.rsplit("-", 1)[1])
 
 
 def delayed_set(role, token, name, delay):

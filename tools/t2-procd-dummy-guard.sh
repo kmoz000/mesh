@@ -109,6 +109,7 @@ case "$action" in
     [ "$(( $(cat "$state/deadline") - now ))" -gt 20 ] || [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ] || fail insufficient_guard_time
     [ -f "$trial_tmp/late-$delay.sh" ] && [ ! -L "$trial_tmp/late-$delay.sh" ] || fail late_script_missing
     [ "$(sha256sum "$trial_tmp/guard-exec" | awk '{print $1}')" = "$(cat "$state/helper.sha256")" ] || fail late_helper_drift
+    watch_alive
     : > "$state/late.pending"
     sync
     nohup "$trial_tmp/guard-exec" run "$state" "$trial_tmp/late-$delay.sh" "$((now + 20))" </dev/null > "$trial_tmp/late-$delay.log" 2>&1 &
@@ -127,6 +128,25 @@ case "$action" in
     rm -f "$state/late.pending"
     echo late_cleared
     ;;
+ service-set|service-delete)
+    check_active
+    exec 9>"$state/transition.lock"
+    flock -x 9 || fail transition_lock_failed
+    check_active
+    [ ! -f "$state/disarming" ] || fail trial_disarming
+    [ "$(uptime)" -lt "$(cat "$state/deadline")" ] || fail trial_expired
+    watch_alive
+    if [ "$action" = service-set ]; then
+        seconds=${3:-}
+        case "$seconds" in 20|30) ;; *) fail bad_sleep_seconds;; esac
+        "$ubus" call service set "{\"name\":\"$service\",\"instances\":{\"instance1\":{\"command\":[\"/bin/sleep\",\"$seconds\"]}}}" >/dev/null
+        list
+    else
+        "$ubus" call service delete "{\"name\":\"$service\"}" >/dev/null
+        absent || fail service_still_present
+        echo deleted
+    fi
+    ;;
  watch)
     [ -f "$state/ready" ] || fail state_missing
     [ ! -f "$state/watch.ready" ] || fail duplicate_watch
@@ -140,11 +160,25 @@ case "$action" in
     done
     while [ -f "$active" ]; do
         if [ "$(bootid)" != "$(cat "$state/boot_id")" ] || [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
-            until sh "$0" cleanup "$token"; do sleep 1; done
+            while [ -f "$active" ]; do
+                sh "$0" cleanup "$token" && break
+                sleep 1
+            done
             exit 0
         fi
         sleep 1
     done
+    ;;
+ stage-watch)
+    if [ -f "$active" ]; then
+        while [ -f "$active" ]; do
+            sh "$0" cleanup "$token" && break
+            sleep 1
+        done
+    else
+        [ ! -L "$trial_tmp" ] || fail trial_tmp_symlink
+        rm -rf "$trial_tmp"
+    fi
     ;;
  cleanup)
     check_active
@@ -156,5 +190,5 @@ case "$action" in
     watch_alive
     printf 'service=%s\ndeadline=%s\nboot_id=%s\n' "$service" "$(cat "$state/deadline")" "$(cat "$state/boot_id")"
     ;;
- *) echo 'usage: guard preflight|arm|late-start|late-clear|watch|cleanup|status 16-hex-token [60|3|12]' >&2; exit 2;;
+ *) echo 'usage: guard preflight|arm|late-start|late-clear|service-set|service-delete|stage-watch|watch|cleanup|status 16-hex-token [60|3|12|20|30]' >&2; exit 2;;
 esac

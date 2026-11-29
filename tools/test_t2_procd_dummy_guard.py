@@ -118,6 +118,25 @@ class DummyGuardTest(unittest.TestCase):
         self.call("status", ok=False)
         self.call("cleanup")
 
+    def test_host_resume_after_timer_cannot_register_service(self):
+        self.arm("2")
+        for _ in range(60):
+            if not (self.root / f"tmp/cameshd-procd-dummy-{TOKEN}").exists():
+                break
+            time.sleep(.1)
+        self.assertFalse((self.root / f"tmp/cameshd-procd-dummy-{TOKEN}").exists())
+        self.call("service-set", TOKEN, "20", ok=False)
+        self.assertFalse(self.service.exists())
+
+    def test_stage_timer_cleans_if_main_watcher_dies(self):
+        self.arm("60")
+        self.register_dummy()
+        self.stop_watch()
+        time.sleep(.1)
+        self.call("stage-watch")
+        self.assertFalse(self.service.exists())
+        self.assertFalse((self.root / f"tmp/cameshd-procd-dummy-{TOKEN}").exists())
+
     @unittest.skipUnless(os.environ.get("CAMESHD_DUMMY_TEST_HELPER"), "requires Linux guard helper")
     def test_timer_cancels_pending_late_registration_after_host_loss(self):
         self.arm("3")

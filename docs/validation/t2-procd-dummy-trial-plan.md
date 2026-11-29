@@ -23,12 +23,22 @@ token-scoped tmpfs files, which the staging watchdog removes at 90 seconds.
 The trial does not write `/root`, `/etc`, or `/etc/rc.d`. On both target T2s,
 `/proc/mounts` reports `/tmp` as tmpfs. On reboot the tmpfs files and procd's
 runtime dummy definition disappear; no boot hook is installed.
+Every host service set/delete goes through the token-scoped router guard under
+the same `flock` as cleanup. The guard checks the active marker, deadline,
+disarming state and live watcher before calling ubus. A host that resumes
+after the timer has cleaned up cannot register a late dummy service. The
+90-second staging watchdog also invokes guard cleanup if the trial is still
+active, covering a dead 60-second watcher.
 The late action records its boot/PID/PGID/start-time owner before returning.
 Cleanup serializes with the launcher, cancels and waits for that group, then
 deletes the dummy service and verifies absence before disarming. The host
 captures pre/post production procd PID and executable, digests of the full
 command, environment and respawn configuration, and read-only route, radio
 and overlay probes.
+The route, radio and overlay text is captured as evidence but is not an exact
+source-bound connectivity gate yet; the root's route to `10.255.255.38` is
+its local route. This limits what the dummy trial can qualify even if its
+procd fault sequence passes.
 All captured readbacks and
 cleanup results are written as timestamped JSON evidence.
 
