@@ -163,6 +163,10 @@ fault suite, must pass on the exact build commit.
 
 The router-local guard and host driver are implemented under
 `tools/t2-cameshd-rollout-guard.sh` and `tools/t2-cameshd-rollout-host.py`.
+The [procd rollback fence](cameshd-procd-fence-2026-11-29.md) requires a
+stable exact old service command, running PID and `/proc` executable after
+rollback; a synthetic out-of-group delayed registration is detected in its
+dummy fault lab. This is not yet a target QSDK procd fault result.
 Eighteen mock fault tests pass under Linux BusyBox ash, including killed arm,
 dead watcher, partial install, failed restart, stale lock, foreign file drift,
 and commit/boot cuts. Independent review is still holding live rollout because

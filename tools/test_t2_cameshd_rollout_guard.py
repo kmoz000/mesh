@@ -151,6 +151,34 @@ class GuardTrial(unittest.TestCase):
         self.assertFalse(late.exists(), "delayed service child survived rollback")
         self.assert_old()
 
+    @unittest.skipUnless(sys.platform == "linux" and
+                         os.environ.get("CAMESHD_GUARD_HELPER_BIN"),
+                         "requires Linux with the exact built guard helper")
+    def test_procd_late_registration_keeps_rollback_armed(self):
+        helper_bytes = Path(os.environ["CAMESHD_GUARD_HELPER_BIN"]).read_bytes()
+        self.write(f"{self.stage}/bin/cameshd-guard-exec", helper_bytes, 0o755)
+        proc = self.root / "tmp/fake-proc"
+        (proc / "4242").mkdir(parents=True)
+        (proc / "4242/exe").symlink_to("/usr/sbin/wmeshd")
+        old_json = self.root / "tmp/procd-old.json"
+        late_json = self.root / "tmp/procd-late.json"
+        old_json.write_text('{"wmeshd":{"instances":{"instance1":{"running":true,"pid":4242,"command":["/usr/sbin/wmeshd"]}}}}')
+        late_json.write_text('{"wmeshd":{"instances":{"instance1":{"running":true,"pid":4243,"command":["/usr/sbin/cameshd"]}}}}')
+        count = self.root / "tmp/ubus-count"
+        ubus = self.root / "tmp/dummy-ubus"
+        self.write("tmp/dummy-ubus", (f"#!/bin/sh\nn=0; test ! -f {count} || n=$(cat {count}); "
+                                      f"n=$((n+1)); echo $n > {count}; "
+                                      f"if test $n -lt 3; then cat {old_json}; else cat {late_json}; fi\n").encode(), 0o755)
+        self.env.update(CAMESHD_GUARD_TEST_PROCD_FENCE="1",
+                        CAMESHD_GUARD_TEST_PROC_ROOT=str(proc),
+                        CAMESHD_GUARD_TEST_UBUS_BIN=str(ubus))
+        self.arm()
+        self.run_guard("apply", sha(self.new), sha(self.newservice), sha(helper_bytes))
+        result = self.run_guard("rollback", ok=False)
+        self.assertTrue((self.root / "etc/cameshd-rollout.active").exists())
+        self.assert_old()
+        self.assertEqual(count.read_text().strip(), "3", result.stdout + result.stderr)
+
     def test_commit_preserves_new_install(self):
         self.arm()
         self.ready()

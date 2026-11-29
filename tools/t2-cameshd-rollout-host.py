@@ -96,7 +96,7 @@ def guard(role, action, token, *args):
     safe = [action, role, token, *args]
     if any(not re.fullmatch(r"[A-Za-z0-9_.-]+", s) for s in safe):
         raise ValueError("unsafe guard argument")
-    return ssh(role, "sh /root/t2-cameshd-rollout-guard.sh " + " ".join(safe), timeout=25)
+    return ssh(role, "sh /root/t2-cameshd-rollout-guard.sh " + " ".join(safe), timeout=50)
 
 
 def prestage_gate(role):

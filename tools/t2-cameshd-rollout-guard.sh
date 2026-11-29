@@ -174,6 +174,12 @@ restore() {
             }
             if pidof cameshd >/dev/null 2>&1; then fail new_process_remains; fi
         fi
+        if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ] || [ "${CAMESHD_GUARD_TEST_PROCD_FENCE:-0}" = 1 ]; then
+            check_restart_helper
+            fence_oldbin=$oldbin
+            [ "${CAMESHD_GUARD_TEST:-0}" != 1 ] || fence_oldbin=/usr/sbin/wmeshd
+            "$restart_helper" fence "$state" "$fence_oldbin" 10 || fail old_procd_fence_failed
+        fi
     fi
 }
 disarm() {
