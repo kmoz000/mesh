@@ -33,7 +33,7 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 	}
 	v.BridgeMaster = "br-lan"
 	if err := v.Verify(context.Background(), "mesh0", oldParent); err == nil ||
-		!strings.Contains(err.Error(), "lacks per-port proof") {
+		!strings.Contains(err.Error(), "root route does not use parent") {
 		t.Fatalf("bridged path accepted without wireless-port proof: %v", err)
 	}
 	v.BridgeMaster = ""
@@ -81,5 +81,34 @@ func TestRouteUsesParentAcceptsObservedQSDKFromButRejectsAmbiguity(t *testing.T)
 				t.Fatalf("route accepted=%v, want %v: %q", got, tt.want, tt.route)
 			}
 		})
+	}
+}
+
+// The bridge lab supplies a real peer namespace serving the measurement endpoint.
+// The association readback is fixed so this test qualifies only the L3/L2 path.
+func TestParentBridgePortWithKernel(t *testing.T) {
+	if os.Getenv("CAMESHD_PARENT_BRIDGE_LAB") != "1" {
+		t.Skip("requires disposable bridge fixture")
+	}
+	source, dest := "192.0.2.2", "192.0.2.1"
+	v, err := NewLinuxParentForwardVerifier(source, dest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v.BridgeMaster = "brtest"
+	for _, port := range []string{"airtest", "wiretest"} {
+		good := port == "airtest"
+		if err := v.Verify(context.Background(), port, oldParent); (err == nil) != good {
+			t.Fatalf("ICMP on %s: %v", port, err)
+		}
+		s, err := NewLinuxParentServiceSampler(source, dest, port, 8191, "/probe.bin", MinParentSampleBytes,
+			func(context.Context) (ParentAssociation, error) { return oldParent, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := s.Sample(context.Background(), oldParent)
+		if (err == nil) != good || good && !validServiceSample(result) {
+			t.Fatalf("TCP on %s: %+v %v", port, result, err)
+		}
 	}
 }

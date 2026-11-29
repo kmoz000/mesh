@@ -403,16 +403,3 @@ func TestTrialReservationAndUnavailableAPChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 }
-
-func TestFallbackCannotUseCompetingBridgePort(t *testing.T) {
-	const mac = "02:00:00:00:00:01"
-	correct := mac + " dev wmbh0 master br-lan\n"
-	for _, output := range []string{"", mac + " dev wmmld0 master br-lan", correct + mac + " dev wmmld0 master br-lan"} {
-		if fallbackPort(output, mac, "br-lan", "wmbh0") {
-			t.Fatalf("ambiguous fallback passed: %q", output)
-		}
-	}
-	if got := neighborMAC("10.98.98.2 lladdr "+mac+" FAILED", "10.98.98.2"); got != "" {
-		t.Fatal("failed neighbor accepted")
-	}
-}

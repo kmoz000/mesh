@@ -191,7 +191,7 @@ func (s *LinuxParentServiceSampler) attest(ctx context.Context, association Pare
 		return ErrParentTrialInvalid
 	}
 	state, err := s.networkState(ctx, s.ifname)
-	if err != nil || state.BridgeMaster != "" || !sampleSourcePresent(state, s.source) {
+	if err != nil || !sampleSourcePresent(state, s.source) {
 		return ErrParentTrialInvalid
 	}
 	var route string
@@ -206,7 +206,17 @@ func (s *LinuxParentServiceSampler) attest(ctx context.Context, association Pare
 		raw, err = exec.CommandContext(ctx, "ip", family, "route", "get", s.destination.String(), "from", s.source.String()).CombinedOutput()
 		route = string(raw)
 	}
-	if err != nil || !iproute.MatchesLookup(route, s.ifname, s.source.String(), s.destination.String()) {
+	if err != nil {
+		return ErrParentTrialInvalid
+	}
+	if state.BridgeMaster != "" {
+		run := func(name string, args ...string) ([]byte, error) {
+			return exec.CommandContext(ctx, name, args...).CombinedOutput()
+		}
+		if !iproute.BridgeEgress(route, s.source.String(), s.destination.String(), state.BridgeMaster, s.ifname, run) {
+			return ErrParentTrialInvalid
+		}
+	} else if !iproute.MatchesLookup(route, s.ifname, s.source.String(), s.destination.String()) {
 		return ErrParentTrialInvalid
 	}
 	return nil
@@ -238,6 +248,14 @@ func sampleNetworkState(ctx context.Context, ifname string) (ParentNetworkState,
 	master, err := os.Readlink(filepath.Join("/sys/class/net", ifname, "master"))
 	if err == nil {
 		state.BridgeMaster = filepath.Base(master)
+		bridge, err := net.InterfaceByName(state.BridgeMaster)
+		if err != nil {
+			return ParentNetworkState{}, err
+		}
+		state.MasterAddresses, err = interfaceAddresses(bridge)
+		if err != nil {
+			return ParentNetworkState{}, err
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return ParentNetworkState{}, err
 	}

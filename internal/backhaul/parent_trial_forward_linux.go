@@ -46,26 +46,33 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 		v.Source.Is4() != v.Destination.Is4() || v.Source == v.Destination {
 		return ErrParentTrialInvalid
 	}
-	// A route through a bridge and a source-bound reply cannot prove the
-	// packet crossed this STA: another bridge port may have forwarded it.
-	if v.BridgeMaster != "" {
-		return fmt.Errorf("backhaul: bridged parent forwarding lacks per-port proof: %w", ErrParentTrialInvalid)
-	}
 	probeCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
-	routeBinary := v.routeBinary
-	if routeBinary == "" {
-		routeBinary = "ip"
-	}
 	family := "-4"
 	if v.Source.Is6() {
 		family = "-6"
 	}
-	route, err := exec.CommandContext(probeCtx, routeBinary, family, "route", "get",
-		v.Destination.String(), "from", v.Source.String()).CombinedOutput()
-	if err != nil || !iproute.MatchesLookup(string(route), ifname, v.Source.String(), v.Destination.String()) {
-		return fmt.Errorf("backhaul: root route does not use parent %s: %w: %s",
-			ifname, ErrParentTrialInvalid, strings.TrimSpace(string(route)))
+	run := func(name string, args ...string) ([]byte, error) {
+		if name == "ip" && v.routeBinary != "" {
+			name = v.routeBinary
+		}
+		return exec.CommandContext(probeCtx, name, args...).CombinedOutput()
+	}
+	routeDev := ifname
+	if v.BridgeMaster != "" {
+		routeDev = v.BridgeMaster
+	}
+	readRoute := func() (string, error) {
+		out, err := run("ip", family, "route", "get", v.Destination.String(), "from", v.Source.String())
+		if err != nil || !iproute.MatchesLookup(string(out), routeDev, v.Source.String(), v.Destination.String()) {
+			return "", fmt.Errorf("backhaul: root route does not use parent %s: %w: %s",
+				ifname, ErrParentTrialInvalid, strings.TrimSpace(string(out)))
+		}
+		return string(out), nil
+	}
+	route, err := readRoute()
+	if err != nil {
+		return err
 	}
 	name := v.pingBinary
 	if name == "" {
@@ -74,14 +81,35 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	// BusyBox and iputils both accept -I <source address>, -c, and -W.
 	// Binding to the retained source keeps the probe on the existing routed
 	// backhaul path even when the STA itself is a bridge port.
-	args := []string{"-I", v.Source.String(), "-c", "2", "-W", "1", v.Destination.String()}
-	if v.Source.Is6() {
-		args = append([]string{"-6"}, args...)
+	ping := func(count string) ([]byte, error) {
+		args := []string{"-I", v.Source.String(), "-c", count, "-W", "1", v.Destination.String()}
+		if v.Source.Is6() {
+			args = append([]string{"-6"}, args...)
+		}
+		return run(name, args...)
 	}
-	out, err := exec.CommandContext(probeCtx, name, args...).CombinedOutput()
+	provePort := func(route string) bool {
+		return iproute.BridgeEgress(route, v.Source.String(), v.Destination.String(), v.BridgeMaster, ifname, run)
+	}
+	if v.BridgeMaster != "" && !provePort(route) {
+		// A cold ARP/ND cache is common just after association. A single
+		// warm-up packet can populate it but does not count as forwarding proof.
+		_, _ = ping("1")
+		route, err = readRoute()
+		if err != nil || !provePort(route) {
+			return fmt.Errorf("backhaul: bridged parent lacks per-port proof: %w", ErrParentTrialInvalid)
+		}
+	}
+	out, err := ping("2")
 	if err != nil {
 		return fmt.Errorf("backhaul: source-bound forwarding probe to %s on %s: %w: %s",
 			v.Destination, ifname, err, strings.TrimSpace(string(out)))
+	}
+	if v.BridgeMaster != "" {
+		route, err = readRoute()
+		if err != nil || !provePort(route) {
+			return fmt.Errorf("backhaul: bridge forwarding port changed during probe: %w", ErrParentTrialInvalid)
+		}
 	}
 	return nil
 }

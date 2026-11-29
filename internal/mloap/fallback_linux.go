@@ -94,69 +94,8 @@ func (p FallbackProbe) Verify() error {
 	if err != nil {
 		return ErrFallback
 	}
-	nextHop := p.PeerIP
-	fields := strings.Fields(strings.SplitN(string(route), "\n", 2)[0])
-	for i, value := range fields {
-		if value == "via" {
-			if i+1 >= len(fields) || net.ParseIP(fields[i+1]).To4() == nil {
-				return ErrFallback
-			}
-			nextHop = fields[i+1]
-			break
-		}
-	}
-	// Bridge routing alone cannot distinguish the fallback radio from the
-	// MLD attached to the same bridge. Follow the actual next-hop MAC.
-	neigh, err := p.command("ip", "-4", "neigh", "show", "to", nextHop, "dev", p.Bridge)
-	if err != nil {
-		return ErrFallback
-	}
-	hw := neighborMAC(string(neigh), nextHop)
-	if hw == "" {
-		return ErrFallback
-	}
-	fdb, err := p.command("bridge", "fdb", "show", "br", p.Bridge)
-	if err != nil || !fallbackPort(string(fdb), hw, p.Bridge, p.Interface) {
+	if !iproute.BridgeEgress(string(route), p.SourceIP, p.PeerIP, p.Bridge, p.Interface, p.command) {
 		return ErrFallback
 	}
 	return nil
-}
-
-func neighborMAC(reply, nextHop string) string {
-	line := strings.TrimSpace(reply)
-	fields := strings.Fields(line)
-	if strings.Contains(line, "\n") || len(fields) < 4 || fields[0] != nextHop {
-		return ""
-	}
-	for i := 1; i+1 < len(fields); i++ {
-		if fields[i] == "lladdr" {
-			mac, err := net.ParseMAC(fields[i+1])
-			if err == nil && len(mac) == 6 && validMAC([6]byte(mac)) {
-				switch fields[len(fields)-1] {
-				case "REACHABLE", "STALE", "DELAY", "PROBE", "PERMANENT":
-					return mac.String()
-				}
-			}
-		}
-	}
-	return ""
-}
-
-func fallbackPort(reply, mac, bridge, ifname string) bool {
-	found := false
-	for _, line := range strings.Split(reply, "\n") {
-		f := strings.Fields(line)
-		if len(f) < 3 || !strings.EqualFold(f[0], mac) || f[1] != "dev" {
-			continue
-		}
-		for i := 3; i+1 < len(f); i++ {
-			if f[i] == "master" && f[i+1] == bridge {
-				if f[2] != ifname {
-					return false
-				}
-				found = true
-			}
-		}
-	}
-	return found
 }

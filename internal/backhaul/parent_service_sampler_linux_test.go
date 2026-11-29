@@ -191,7 +191,7 @@ func TestParentServiceSamplerRejectsUnattributableOrPartialMeasurement(t *testin
 	s.networkState = func(context.Context, string) (ParentNetworkState, error) {
 		return ParentNetworkState{Interface: "mesh0", BridgeMaster: "br-lan", Addresses: []string{"192.0.2.10/24"}}, nil
 	}
-	if _, err := s.Sample(context.Background(), *a); err == nil || *dials != 0 || *routes != 0 {
+	if _, err := s.Sample(context.Background(), *a); err == nil || *dials != 0 || *routes != 1 {
 		t.Fatalf("bridged path accepted: %v", err)
 	}
 	s, a, routes, dials = testParentSampler(t, rangeResponse)
