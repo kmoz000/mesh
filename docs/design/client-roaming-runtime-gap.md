@@ -25,6 +25,9 @@ observation time. AP AKM/PMF is an AP setting, not proof of the client's
 negotiated AKM. It is a bounded current-association observation, not proof
 that another AP can serve that client. A platform where the netdev MAC differs
 from BSSID fails closed until another exact binding is qualified.
+For a wmeshd-owned backhaul AP, the existing private config owner marker may
+complete otherwise missing PMF readback; a platform-owned client AP cannot
+borrow that proof.
 
 Before runtime steering can use `PlanTargetedRequest`, authenticated node
 reports must identify each client-serving target AP's actual BSSID, SSID,

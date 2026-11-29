@@ -69,9 +69,26 @@ func runClientStation(args []string) error {
 		return err
 	}
 	defer conn.Close()
-	identity, err := conn.ReadIdentity(300 * time.Millisecond)
+	status, err := conn.Request("STATUS", 300*time.Millisecond)
 	if err != nil {
 		return err
+	}
+	config, err := conn.Request("GET_CONFIG", 300*time.Millisecond)
+	if err != nil {
+		return err
+	}
+	identity, err := hostapd.ParseAPIdentity(status, config, time.Now())
+	if err != nil {
+		return err
+	}
+	// A missing PMF field can be completed only by the established exact
+	// wmeshd-owned private config/owner-marker check. Platform BSSes never
+	// inherit this proof.
+	if generated, e := readOwnedAPConfig(*iface, *socket, "/var/run", "/sys/class/net", 0); e == nil {
+		if enriched, e := hostapd.EnrichOwnedPMF(identity, status, generated,
+			*iface, filepath.Dir(*socket)); e == nil {
+			identity = enriched
+		}
 	}
 	var stationMAC [6]byte
 	copy(stationMAC[:], mac)
