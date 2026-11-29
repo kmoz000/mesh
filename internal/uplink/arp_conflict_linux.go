@@ -83,10 +83,6 @@ func (ops LinuxOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
 	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: htons(arpEtherType), Ifindex: sta.Index}); err != nil {
 		return false, fmt.Errorf("uplink: bind ARP probe: %w", err)
 	}
-	timeout := syscall.NsecToTimeval(arpProbeTimeout.Nanoseconds())
-	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &timeout); err != nil {
-		return false, fmt.Errorf("uplink: ARP probe timeout: %w", err)
-	}
 	var recv [256]byte
 	for i := 0; i < nOwn; i++ {
 		frame := buildARPProbe(sta.HardwareAddr, own[i])
@@ -98,8 +94,15 @@ func (ops LinuxOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
 				return false, fmt.Errorf("uplink: send ARP probe: %w", err)
 			}
 			deadline := time.Now().Add(arpProbeTimeout)
-			for time.Now().Before(deadline) {
+			for remaining := time.Until(deadline); remaining > 0; remaining = time.Until(deadline) {
+				timeout := syscall.NsecToTimeval(remaining.Nanoseconds())
+				if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &timeout); err != nil {
+					return false, fmt.Errorf("uplink: ARP probe timeout: %w", err)
+				}
 				n, _, err := syscall.Recvfrom(fd, recv[:], 0)
+				if err == syscall.EINTR {
+					continue
+				}
 				if err == syscall.EAGAIN || err == syscall.EWOULDBLOCK {
 					break
 				}
