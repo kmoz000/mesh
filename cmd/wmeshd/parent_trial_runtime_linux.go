@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"slices"
 	"time"
 
 	"wantasticmesh/internal/agent"
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -120,10 +122,11 @@ func startParentReadinessWorker(w *agent.PathTrialWorker, cfg parentTrialRuntime
 	stop, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
+		var discovery parentDiscovery
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
 		for {
-			ready, candidate := runtimeParentReadiness(cfg, manager)
+			ready, candidate := runtimeParentReadiness(cfg, manager, &discovery)
 			if cache != nil {
 				cache.mu.Lock()
 				cache.readyCandidate = candidate
@@ -140,7 +143,7 @@ func startParentReadinessWorker(w *agent.PathTrialWorker, cfg parentTrialRuntime
 	return func() { close(stop); <-done }
 }
 
-func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManager) (pathtelemetry.TrialReadiness, cachedCandidate) {
+func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManager, discovery *parentDiscovery) (pathtelemetry.TrialReadiness, cachedCandidate) {
 	var absent pathtelemetry.TrialReadiness
 	if manager == nil || !cfg.Enabled {
 		return absent, cachedCandidate{}
@@ -200,7 +203,75 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 			}
 		}
 	}
+	if cfg.DynamicTargets {
+		discovery.refresh(manager, link, int(current.FrequencyMHz), linkCfg.Phy, time.Now())
+	}
 	return absent, cachedCandidate{}
+}
+
+// The readiness worker owns this cursor. Report-only nodes never scan. On
+// cache misses, scan one channel at a time and leave forwarding intervals
+// between scans. The driver supplies channels for dedicated station radios.
+type parentDiscovery struct {
+	next   time.Time
+	cursor int
+}
+
+func (d *parentDiscovery) refresh(manager *backhaulManager, expected *backhaul.Link, current, phy int, now time.Time) {
+	if now.Before(d.next) {
+		return
+	}
+	link, err := manager.beginParentTrial()
+	if err != nil {
+		return
+	}
+	defer manager.endParentTrial()
+	if link != expected {
+		return
+	}
+	d.next = now.Add(10 * time.Second)
+	frequency := current
+	shared, err := link.ParentScanShared()
+	if err != nil {
+		return
+	}
+	if !shared {
+		prober, err := radio.NewLinuxProber("/")
+		if err != nil {
+			return
+		}
+		defer prober.Close()
+		caps, err := prober.Probe()
+		if err != nil {
+			return
+		}
+		for _, r := range caps.Radios {
+			if int(r.Index) == phy {
+				frequency = d.nextFrequency(current, r.Channels)
+				break
+			}
+		}
+	}
+	// A rejected or busy scan stays rate-limited. Only a subsequent actual
+	// BSS readback can cause readiness to be published.
+	_ = link.ScanParentChannel(frequency)
+}
+
+func (d *parentDiscovery) nextFrequency(current int, channels []radio.Channel) int {
+	available := make([]int, 0, len(channels))
+	for _, ch := range channels {
+		if !ch.Disabled && ch.Freq >= 2400 && ch.Freq <= 7125 && int(ch.Freq) != current {
+			available = append(available, int(ch.Freq))
+		}
+	}
+	slices.Sort(available)
+	available = slices.Compact(available)
+	i := d.cursor % (len(available) + 1)
+	d.cursor = (i + 1) % (len(available) + 1)
+	if i == 0 {
+		return current
+	}
+	return available[i-1]
 }
 
 // A dynamic trial advertises only one exact BSS at a time. The controller must

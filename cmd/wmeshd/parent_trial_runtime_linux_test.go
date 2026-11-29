@@ -9,6 +9,7 @@ import (
 
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -205,5 +206,18 @@ func TestParentTrialFreshnessAfterScanReadback(t *testing.T) {
 	}
 	if freshExactParentCandidate(timedScan{4 * time.Second}, cfg, d) {
 		t.Fatal("expired scan accepted")
+	}
+}
+
+func TestParentDiscoveryCyclesOnlyEnabledRadioChannels(t *testing.T) {
+	var d parentDiscovery
+	channels := []radio.Channel{{Freq: 5955, NoIR: true}, {Freq: 5180}, {Freq: 5200}, {Freq: 5200}, {Freq: 5220, Disabled: true}}
+	for _, want := range []int{5180, 5200, 5955, 5180} {
+		if got := d.nextFrequency(5180, channels); got != want {
+			t.Fatalf("got %d, want %d", got, want)
+		}
+	}
+	if got := d.nextFrequency(2412, nil); got != 2412 {
+		t.Fatal(got)
 	}
 }

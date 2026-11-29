@@ -228,6 +228,45 @@ func (l *Link) Scan(freqsMHz []int) error {
 	return l.requestOK(l.ifpfx+cmd, 2*time.Second)
 }
 
+// ParentScanShared reports whether another virtual interface uses this
+// station's PHY. A missing/replaced station makes the topology indeterminate.
+func (l *Link) ParentScanShared() (bool, error) {
+	if l == nil {
+		return false, ErrParentTrialInvalid
+	}
+	interfaces, err := nl80211.Interfaces()
+	if err != nil {
+		return false, err
+	}
+	own, shared := false, false
+	for _, iface := range interfaces {
+		if iface.Wiphy != l.cfg.Phy {
+			continue
+		}
+		if iface.Ifindex == l.ifindex && iface.Name == l.cfg.IfName && iface.Type == nl80211.InterfaceTypeStation {
+			own = true
+		} else {
+			shared = true
+		}
+	}
+	if !own {
+		return false, ErrParentTrialInvalid
+	}
+	return shared, nil
+}
+
+// ScanParentChannel requests one passive scan, with no network selection.
+// A co-located AP may only be scanned on its present channel.
+func (l *Link) ScanParentChannel(frequency int) error {
+	if l == nil || frequency < 2400 || frequency > 7125 {
+		return ErrParentTrialInvalid
+	}
+	if err := CheckAPChannel(l.cfg.Phy, frequency); err != nil {
+		return err
+	}
+	return l.requestOK(l.ifpfx+"SCAN TYPE=ONLY passive=1 freq="+strconv.Itoa(frequency), 2*time.Second)
+}
+
 // SeesFresh reports whether the last scan contains a recently observed BSS
 // for this SSID on a configured frequency. SCAN_RESULTS alone can retain an
 // old BSS after its AP stops, which must never tear down a working fallback.
