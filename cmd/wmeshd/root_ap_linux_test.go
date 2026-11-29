@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"wantasticmesh/internal/nl80211"
@@ -357,5 +358,102 @@ func TestNumericQSDKRootAPRejectsExistingPeerMAC(t *testing.T) {
 	devices[1].HardwareAddr = mac[:]
 	if uniqueRootAPMAC(31, mac, devices) {
 		t.Fatal("existing vendor MAC collision accepted")
+	}
+}
+
+func TestNumericAPShutdownRemovesOnlyExactGeneratedFiles(t *testing.T) {
+	const config = "interface=ath4\nsae_password=test-only\n"
+	iface := nl80211.Interface{Name: "ath4", Wiphy: 2, Ifindex: 77}
+	mac := [6]byte{2, 1, 2, 3, 4, 5}
+	for _, scenario := range []string{"owned", "foreign_config", "copied_config", "edited_config", "replaced_owner", "replaced_index", "foreign_extra", "other_lock", "foreign_ready"} {
+		t.Run(scenario, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "wmeshd-root-ap-ath4")
+			if err := os.Mkdir(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			held, err := os.Open(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer held.Close()
+			write := func(name, value string) {
+				t.Helper()
+				if err := writePrivateAtomic(filepath.Join(dir, name), []byte(value)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for name, value := range map[string]string{"owner": "phy2:ath4\n", "ifindex": "77\n", "mac": "02:01:02:03:04:05\n", "qsdk-ready": "77\n"} {
+				write(name, value)
+			}
+			path := filepath.Join(dir, "hostapd.conf")
+			if err := writeAPFile(path, []byte(config), "77"); err != nil {
+				t.Fatal(err)
+			}
+			switch scenario {
+			case "foreign_config":
+				write("hostapd.conf", "foreign\n")
+			case "copied_config":
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				write("hostapd.conf", string(raw))
+			case "edited_config":
+				f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.WriteString("beacon_int=101\n"); err != nil {
+					t.Fatal(err)
+				}
+				f.Close()
+			case "replaced_owner":
+				write("owner", "phy3:ath4\n")
+			case "replaced_index":
+				write("ifindex", "78\n")
+			case "foreign_extra":
+				write("operator-state", "kept\n")
+			case "foreign_ready":
+				write("qsdk-ready", "78\n")
+			case "other_lock":
+				other, err := os.Open(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer other.Close()
+				if err := syscall.Flock(int(other.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cleanupNumericAPFiles(dir, held, iface, mac)
+			entries, err := os.ReadDir(dir)
+			if scenario == "owned" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("owned directory was retained: %v %v", entries, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch scenario {
+			case "foreign_config", "copied_config", "edited_config":
+				if len(entries) != 1 || entries[0].Name() != "hostapd.conf" {
+					t.Fatalf("wrong residual files: %v", entries)
+				}
+			case "foreign_extra", "foreign_ready":
+				want := "operator-state"
+				if scenario == "foreign_ready" {
+					want = "qsdk-ready"
+				}
+				if len(entries) != 1 || entries[0].Name() != want {
+					t.Fatalf("wrong residual files: %v", entries)
+				}
+			default:
+				if len(entries) != 5 {
+					t.Fatalf("another owner's files were changed: %v", entries)
+				}
+			}
+		})
 	}
 }

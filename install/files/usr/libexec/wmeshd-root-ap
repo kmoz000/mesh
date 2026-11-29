@@ -242,7 +242,7 @@ while :; do
 	keep_bridge_state &
 	keeper=$!
 	wait "$child" || :
-	[ "$auto_ath" = 0 ] || rm -f "$run_dir/qsdk-ready"
+	if [ "$auto_ath" = 1 ] && owns_ap && [ "$(cat "$run_dir/qsdk-ready" 2>/dev/null)" = "$index" ]; then rm -f "$run_dir/qsdk-ready"; fi
 	kill "$keeper" 2>/dev/null || :
 	wait "$keeper" 2>/dev/null || :
 	keeper=

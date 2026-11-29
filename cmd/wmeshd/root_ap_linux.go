@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -136,6 +137,17 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 }
 
 func writePrivateAtomic(path string, data []byte) error {
+	return writeAPFile(path, data, "")
+}
+
+// Only numeric AP hostapd configs carry this comment. It binds a render to
+// its lease, original inode and exact contents without a second secret file.
+func apConfigStamp(st os.FileInfo, index string, data []byte) string {
+	inode := st.Sys().(*syscall.Stat_t)
+	return fmt.Sprintf("# cameshd-generated %s %d %d %x", index, inode.Dev, inode.Ino, sha256.Sum256(data))
+}
+
+func writeAPFile(path string, data []byte, index string) error {
 	if !filepath.IsAbs(path) {
 		return errors.New("output path must be absolute")
 	}
@@ -146,6 +158,15 @@ func writePrivateAtomic(path string, data []byte) error {
 	}
 	defer os.Remove(f.Name())
 	defer f.Close()
+	if index != "" {
+		st, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintln(f, apConfigStamp(st, index, data)); err != nil {
+			return err
+		}
+	}
 	if _, err = f.Write(data); err != nil {
 		return err
 	}
@@ -233,6 +254,18 @@ func rootAPRender(args []string) error {
 		}
 		config += fmt.Sprintf("beacon_int=%d\n", *beacon)
 	}
+	if numericRuntime {
+		raw, e := readPrivateFile(filepath.Join(filepath.Dir(cleanOutput), "ifindex"), 32)
+		if e != nil {
+			return e
+		}
+		index := strings.TrimSpace(string(raw))
+		n, e := strconv.Atoi(index)
+		if e != nil || n <= 0 || strconv.Itoa(n) != index {
+			return errors.New("numeric AP ifindex missing")
+		}
+		return writeAPFile(cleanOutput, []byte(config), index)
+	}
 	return writePrivateAtomic(*output, []byte(config))
 }
 
@@ -270,6 +303,58 @@ func rootAPReceiptMatches(root string, iface nl80211.Interface, mac [6]byte) boo
 	}
 	address, err := os.ReadFile(filepath.Join(base, "address"))
 	return err == nil && strings.TrimSpace(string(address)) == net.HardwareAddr(mac[:]).String()
+}
+
+// Called before releasing the existing directory lock. Anchor file operations
+// to the held directory, even if its public pathname gets renamed meanwhile.
+func cleanupNumericAPFiles(dir string, held *os.File, iface nl80211.Interface, mac [6]byte) {
+	heldInfo, err := held.Stat()
+	current, liveErr := os.Lstat(dir)
+	if err != nil || liveErr != nil || !os.SameFile(heldInfo, current) {
+		return
+	}
+	// Reaffirm the existing exclusive lock. A different open description
+	// holding it means another owner is active, even if stamps look familiar.
+	if syscall.Flock(int(held.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		return
+	}
+	base := "/proc/self/fd/" + strconv.FormatUint(uint64(held.Fd()), 10)
+	private := func(name string) (os.FileInfo, bool) {
+		st, e := os.Lstat(filepath.Join(base, name))
+		return st, e == nil && st.Mode().IsRegular() && st.Mode().Perm() == 0600 && st.Sys().(*syscall.Stat_t).Uid == heldInfo.Sys().(*syscall.Stat_t).Uid
+	}
+	matches := func(name, expected string) bool {
+		if _, ok := private(name); !ok {
+			return false
+		}
+		raw, e := readPrivateFile(filepath.Join(base, name), 128)
+		return e == nil && string(raw) == expected+"\n"
+	}
+	index := strconv.Itoa(iface.Ifindex)
+	if !matches("owner", fmt.Sprintf("phy%d:%s", iface.Wiphy, iface.Name)) || !matches("ifindex", index) || !matches("mac", net.HardwareAddr(mac[:]).String()) {
+		return
+	}
+	configPath := filepath.Join(base, "hostapd.conf")
+	if st, ok := private("hostapd.conf"); ok {
+		raw, e := readPrivateFile(configPath, 65536)
+		if e == nil {
+			stamp, body, found := bytes.Cut(raw, []byte{'\n'})
+			if found && string(stamp) == apConfigStamp(st, index, body) {
+				_ = os.Remove(configPath)
+			}
+			clear(raw)
+		}
+	}
+	if matches("qsdk-ready", index) {
+		_ = os.Remove(filepath.Join(base, "qsdk-ready"))
+	}
+	for _, name := range []string{"owner", "ifindex", "mac"} {
+		_ = os.Remove(filepath.Join(base, name))
+	}
+	// Remove only an empty directory and only while it still names this lock.
+	if current, e := os.Lstat(dir); e == nil && os.SameFile(heldInfo, current) {
+		_ = syscall.Rmdir(dir)
+	}
 }
 
 func uniqueRootAPMAC(ifindex int, mac [6]byte, devices []net.Interface) bool {
@@ -395,8 +480,11 @@ func rootAPHoldNumeric(args []string) error {
 				return e
 			}
 		}
-		defer os.Remove(filepath.Join(dir, "owner"))
-		defer os.Remove(filepath.Join(dir, "qsdk-ready"))
+		defer func() {
+			if matches() {
+				cleanupNumericAPFiles(dir, held, iface, mac)
+			}
+		}()
 		if e := writePrivateAtomic(filepath.Join(leaseDir, "selected"), []byte(name+"\n")); e != nil {
 			return e
 		}
