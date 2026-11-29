@@ -59,9 +59,55 @@ func DecodeV2Shadow(bundle *ModelBundle) (*MLPV2, error) {
 	return m, nil
 }
 
+func (m *MLPV2) digestWeights() [32]byte {
+	h := sha256.New()
+	var buf [2]byte
+	write := func(v int16) { binary.LittleEndian.PutUint16(buf[:], uint16(v)); _, _ = h.Write(buf[:]) }
+	for i := range m.W1 {
+		for _, v := range m.W1[i] {
+			write(v)
+		}
+	}
+	for _, v := range m.B1 {
+		write(v)
+	}
+	for i := range m.W2 {
+		for _, v := range m.W2[i] {
+			write(v)
+		}
+	}
+	for _, v := range m.B2 {
+		write(v)
+	}
+	for i := range m.W3 {
+		for _, v := range m.W3[i] {
+			write(v)
+		}
+	}
+	for _, v := range m.B3 {
+		write(v)
+	}
+	var sum [32]byte
+	copy(sum[:], h.Sum(nil))
+	return sum
+}
+
 // Forward is bit-exact integer inference with saturating ReLU hidden layers.
 // It deliberately has no API that changes a live link class or action.
 func (m *MLPV2) Forward(input FeaturesV2) [OutputSize]int32 {
+	h2 := m.hidden2(input)
+	var out [OutputSize]int32
+	for i := range out {
+		acc := int64(m.B3[i]) << 8
+		for j := range h2 {
+			acc += int64(m.W3[i][j]) * int64(h2[j])
+		}
+		out[i] = int32(acc >> 8)
+	}
+	return out
+}
+
+func (m *MLPV2) hidden2(input FeaturesV2) [Hidden2Size]int16 {
 	var h1 [Hidden1Size]int16
 	for i := range h1 {
 		acc := int64(m.B1[i]) << 8
@@ -78,15 +124,7 @@ func (m *MLPV2) Forward(input FeaturesV2) [OutputSize]int32 {
 		}
 		h2[i] = reluQ8(acc >> 8)
 	}
-	var out [OutputSize]int32
-	for i := range out {
-		acc := int64(m.B3[i]) << 8
-		for j := range h2 {
-			acc += int64(m.W3[i][j]) * int64(h2[j])
-		}
-		out[i] = int32(acc >> 8)
-	}
-	return out
+	return h2
 }
 
 func reluQ8(v int64) int16 {
