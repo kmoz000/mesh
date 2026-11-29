@@ -24,3 +24,11 @@ actual association, MLO link membership, security, candidate age and loaded
 link measurements. Missing evidence means an unavailable optimization, not a
 reason to infer capability. Throughput, latency and recovery are measured
 separately so one favorable metric cannot conceal another regression.
+
+A [single loaded T2 process sample](t2-22c49f1-daemon-efficiency-2026-11-29.md)
+measured candidate `wmeshd` CPU at 0.56% of one core on root and 2.36% on
+relay across a 35-second envelope containing 20 seconds of bidirectional
+traffic; median RSS was 12.4/12.9 MiB. This is daemon cost on this pair, not
+whole-router CPU, power, or a cross-device guarantee. The same run measured
+1.232/0.139 Gbit/s bidirectional router-to-router goodput, reinforcing that
+direction asymmetry remains unresolved.
