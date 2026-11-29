@@ -75,6 +75,14 @@ to about 59 ms p95; the queueing location is not isolated. CPU snapshots do
 not establish a processing ceiling or a safe throughput actuator. This is
 not client goodput or a maximum-capacity result.
 
+The [three-triplet traffic-only A/B/A campaign](t2-capability-queue-trial-2026-11-29.md)
+met its instrumentation gate: four interface-bound probes each returned
+3,300/3,300 replies with valid timing, and QSDK and host samplers covered the
+phases. Capacity-derived sender pacing improved the weaker TCP direction in
+all triplets, but the predeclared combined gate failed all three because
+direct-radio tail RTT regressed or overlay p99 spiked to 432/391 ms. No
+production pacing, TDMA or queue actuator is qualified or deployed.
+
 The [MLO management-route audit](t2-mlo-management-route-audit-2026-11-29.md)
 found both router management IPs and the apparent Ethernet forward reached
 through host tunnels. It therefore does not establish an independent
