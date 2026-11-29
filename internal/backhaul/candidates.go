@@ -95,8 +95,21 @@ func candidateFromDetail(row candidateRow, detail string, now time.Time, maxAge 
 		a.AKMAdvertised = "PSK"
 	}
 	if v := statusField(detail, "ieee80211w"); v != "" {
-		if n, err := strconv.ParseUint(v, 10, 8); err == nil && n <= 2 {
-			a.PMF, a.PMFKnown = uint8(n), true
+		n, err := strconv.ParseUint(v, 10, 8)
+		if err != nil || n > 2 {
+			return Candidate{}, false
+		}
+		a.PMF, a.PMFKnown = uint8(n), true
+	}
+	for _, key := range []string{"ie", "beacon_ie"} {
+		if raw := statusField(detail, key); raw != "" {
+			akm, pmf, ok := cachedRSN(raw)
+			if !ok || a.AKMAdvertised != akm || (a.PMFKnown && a.PMF != pmf) {
+				// Retain the BSS as telemetry but withhold trial security proof.
+				a.PMF, a.PMFKnown = 0, false
+				break
+			}
+			a.PMF, a.PMFKnown = pmf, true
 		}
 	}
 	return a, true
