@@ -1,0 +1,171 @@
+2026-11-29T23:01:07.665798606Z wired_health=true err=<nil>
+2026-11-29T23:01:08.155796229Z wired_health=true err=<nil>
+2026-11-29T23:01:08.675814273Z wired_health=true err=<nil>
+2026-11-29T23:01:09.165801646Z wired_health=true err=<nil>
+2026-11-29T23:01:09.695804275Z wired_health=true err=<nil>
+2026-11-29T23:01:10.195783607Z wired_health=true err=<nil>
+2026-11-29T23:01:10.685793272Z wired_health=true err=<nil>
+2026-11-29T23:01:11.205792233Z wired_health=true err=<nil>
+2026-11-29T23:01:11.685859146Z wired_health=true err=<nil>
+2026-11-29T23:01:12.185792645Z wired_health=true err=<nil>
+2026-11-29T23:01:12.685785602Z wired_health=true err=<nil>
+2026-11-29T23:01:13.090462936Z wired_health=true err=<nil>
+2026-11-29T23:01:13.685819435Z wired_health=true err=<nil>
+2026-11-29T23:01:14.185782309Z wired_health=true err=<nil>
+2026-11-29T23:01:14.665789513Z wired_health=true err=<nil>
+2026-11-29T23:01:15.205807853Z wired_health=true err=<nil>
+2026-11-29T23:01:15.745819525Z wired_health=true err=<nil>
+2026-11-29T23:01:16.195810808Z wired_health=true err=<nil>
+2026-11-29T23:01:16.69578539Z wired_health=true err=<nil>
+2026-11-29T23:01:17.165787593Z wired_health=true err=<nil>
+2026-11-29T23:01:17.685786762Z wired_health=true err=<nil>
+2026-11-29T23:01:18.165788717Z wired_health=true err=<nil>
+2026-11-29T23:01:18.685788178Z wired_health=true err=<nil>
+2026-11-29T23:01:19.165797715Z wired_health=true err=<nil>
+2026-11-29T23:01:19.675799466Z wired_health=true err=<nil>
+2026-11-29T23:01:20.175795674Z wired_health=true err=<nil>
+2026-11-29T23:01:20.665787547Z wired_health=true err=<nil>
+2026-11-29T23:01:21.275789106Z wired_health=false err=<nil>
+2026-11-29T23:01:21.755793602Z wired_health=false err=<nil>
+2026-11-29T23:01:22.278956728Z selected=csta88
+2026-11-29T23:01:22.465953888Z wired_health=false err=<nil>
+2026-11-29T23:01:22.785790897Z wired_health=false err=<nil>
+2026-11-29T23:01:23.195805715Z wired_health=true err=<nil>
+2026-11-29T23:01:23.685801338Z wired_health=true err=<nil>
+2026-11-29T23:01:24.175814252Z wired_health=true err=<nil>
+2026-11-29T23:01:24.695820172Z wired_health=true err=<nil>
+2026-11-29T23:01:24.793820579Z selected=eth0.4091
+2026-11-29T23:01:25.255933141Z wired_health=true err=<nil>
+2026-11-29T23:01:25.705803963Z wired_health=true err=<nil>
+2026-11-29T23:01:26.165792456Z wired_health=false err=uplink: receive wired health ARP: interrupted system call
+reconcile: uplink: wired health probe: uplink: receive wired health ARP: interrupted system call
+2026-11-29T23:01:26.755800345Z wired_health=false err=<nil>
+2026-11-29T23:01:27.285805058Z wired_health=false err=<nil>
+2026-11-29T23:01:27.806595071Z selected=csta88
+2026-11-29T23:01:28.025840806Z wired_health=false err=<nil>
+2026-11-29T23:01:28.16579462Z wired_health=true err=<nil>
+2026-11-29T23:01:28.715798586Z wired_health=true err=<nil>
+2026-11-29T23:01:29.185794455Z wired_health=true err=<nil>
+2026-11-29T23:01:29.785819055Z wired_health=true err=<nil>
+2026-11-29T23:01:29.890440088Z selected=eth0.4091
+2026-11-29T23:01:30.185784412Z wired_health=true err=<nil>
+2026-11-29T23:01:30.665819575Z wired_health=true err=<nil>
+2026-11-29T23:01:31.255800589Z wired_health=false err=<nil>
+2026-11-29T23:01:31.75579738Z wired_health=false err=<nil>
+2026-11-29T23:01:32.277695532Z selected=csta88
+2026-11-29T23:01:32.535796259Z wired_health=false err=<nil>
+2026-11-29T23:01:32.805790929Z wired_health=false err=<nil>
+2026-11-29T23:01:33.255787461Z wired_health=false err=<nil>
+2026-11-29T23:01:33.725805206Z wired_health=true err=<nil>
+2026-11-29T23:01:34.195794075Z wired_health=true err=<nil>
+2026-11-29T23:01:34.725820205Z wired_health=true err=<nil>
+2026-11-29T23:01:35.195799866Z wired_health=true err=<nil>
+2026-11-29T23:01:35.29352677Z selected=eth0.4091
+2026-11-29T23:01:35.735806788Z wired_health=true err=<nil>
+2026-11-29T23:01:36.205801116Z wired_health=true err=<nil>
+2026-11-29T23:01:36.795840547Z wired_health=false err=<nil>
+2026-11-29T23:01:37.25581354Z wired_health=false err=<nil>
+2026-11-29T23:01:37.797591401Z selected=csta88
+2026-11-29T23:01:37.995810704Z wired_health=false err=<nil>
+2026-11-29T23:01:38.265794915Z wired_health=false err=<nil>
+2026-11-29T23:01:38.665793064Z wired_health=true err=<nil>
+2026-11-29T23:01:39.17581744Z wired_health=true err=<nil>
+2026-11-29T23:01:39.675792231Z wired_health=true err=<nil>
+2026-11-29T23:01:40.18579944Z wired_health=true err=<nil>
+2026-11-29T23:01:40.31158295Z selected=eth0.4091
+2026-11-29T23:01:40.695799983Z wired_health=true err=<nil>
+2026-11-29T23:01:41.205800859Z wired_health=true err=<nil>
+2026-11-29T23:01:41.775808245Z wired_health=false err=<nil>
+2026-11-29T23:01:42.295822831Z wired_health=false err=<nil>
+2026-11-29T23:01:42.901023871Z selected=csta88
+2026-11-29T23:01:43.125819927Z wired_health=false err=<nil>
+2026-11-29T23:01:43.305796206Z wired_health=false err=<nil>
+2026-11-29T23:01:43.805808581Z wired_health=false err=<nil>
+2026-11-29T23:01:44.185818394Z wired_health=true err=<nil>
+2026-11-29T23:01:44.685790226Z wired_health=true err=<nil>
+2026-11-29T23:01:45.205797812Z wired_health=true err=<nil>
+2026-11-29T23:01:45.725848107Z wired_health=true err=<nil>
+2026-11-29T23:01:45.87516004Z selected=eth0.4091
+2026-11-29T23:01:46.205805727Z wired_health=true err=<nil>
+2026-11-29T23:01:46.695798142Z wired_health=true err=<nil>
+2026-11-29T23:01:47.305808034Z wired_health=false err=<nil>
+2026-11-29T23:01:47.785795072Z wired_health=false err=<nil>
+2026-11-29T23:01:48.36778511Z selected=csta88
+2026-11-29T23:01:48.625846045Z wired_health=false err=<nil>
+2026-11-29T23:01:48.835828954Z wired_health=false err=<nil>
+2026-11-29T23:01:49.165844342Z wired_health=true err=<nil>
+2026-11-29T23:01:49.695791346Z wired_health=true err=<nil>
+2026-11-29T23:01:50.165850549Z wired_health=true err=<nil>
+2026-11-29T23:01:50.715810473Z wired_health=true err=<nil>
+2026-11-29T23:01:50.822502741Z selected=eth0.4091
+2026-11-29T23:01:51.225841183Z wired_health=true err=<nil>
+2026-11-29T23:01:51.735801975Z wired_health=true err=<nil>
+2026-11-29T23:01:52.285799066Z wired_health=false err=<nil>
+2026-11-29T23:01:52.795802567Z wired_health=false err=<nil>
+2026-11-29T23:01:53.357500139Z selected=csta88
+2026-11-29T23:01:53.565814861Z wired_health=false err=<nil>
+2026-11-29T23:01:53.815864861Z wired_health=false err=<nil>
+2026-11-29T23:01:54.255808142Z wired_health=false err=<nil>
+2026-11-29T23:01:54.685808546Z wired_health=true err=<nil>
+2026-11-29T23:01:55.18578917Z wired_health=true err=<nil>
+2026-11-29T23:01:55.685796086Z wired_health=true err=<nil>
+2026-11-29T23:01:56.165792499Z wired_health=true err=<nil>
+2026-11-29T23:01:56.290991043Z selected=eth0.4091
+2026-11-29T23:01:56.685797335Z wired_health=true err=<nil>
+2026-11-29T23:01:57.165833998Z wired_health=true err=<nil>
+2026-11-29T23:01:57.795805185Z wired_health=false err=<nil>
+2026-11-29T23:01:58.265804638Z wired_health=false err=<nil>
+2026-11-29T23:01:58.797770584Z selected=csta88
+2026-11-29T23:01:59.005813093Z wired_health=false err=<nil>
+2026-11-29T23:01:59.305820768Z wired_health=false err=<nil>
+2026-11-29T23:01:59.685788539Z wired_health=true err=<nil>
+2026-11-29T23:02:00.2058185Z wired_health=true err=<nil>
+2026-11-29T23:02:00.725828461Z wired_health=true err=<nil>
+2026-11-29T23:02:01.165794909Z wired_health=true err=<nil>
+2026-11-29T23:02:01.262451133Z selected=eth0.4091
+2026-11-29T23:02:01.7157905Z wired_health=true err=<nil>
+2026-11-29T23:02:02.185787911Z wired_health=true err=<nil>
+2026-11-29T23:02:02.775885176Z wired_health=false err=<nil>
+2026-11-29T23:02:03.255828171Z wired_health=false err=<nil>
+2026-11-29T23:02:03.787979203Z selected=csta88
+2026-11-29T23:02:04.005839545Z wired_health=false err=<nil>
+2026-11-29T23:02:04.285799633Z wired_health=false err=<nil>
+2026-11-29T23:02:04.815804679Z wired_health=false err=<nil>
+2026-11-29T23:02:05.175793863Z wired_health=true err=<nil>
+2026-11-29T23:02:05.715812411Z wired_health=true err=<nil>
+2026-11-29T23:02:06.16579861Z wired_health=true err=<nil>
+2026-11-29T23:02:06.675796278Z wired_health=true err=<nil>
+2026-11-29T23:02:06.771355571Z selected=eth0.4091
+2026-11-29T23:02:07.165787525Z wired_health=true err=<nil>
+2026-11-29T23:02:07.685779528Z wired_health=true err=<nil>
+2026-11-29T23:02:08.265788832Z wired_health=false err=<nil>
+2026-11-29T23:02:08.765801873Z wired_health=false err=<nil>
+2026-11-29T23:02:09.287092851Z selected=csta88
+2026-11-29T23:02:09.525788541Z wired_health=false err=<nil>
+2026-11-29T23:02:09.785789709Z wired_health=false err=<nil>
+2026-11-29T23:02:10.175802815Z wired_health=true err=<nil>
+2026-11-29T23:02:10.695792276Z wired_health=true err=<nil>
+2026-11-29T23:02:11.175794522Z wired_health=true err=<nil>
+2026-11-29T23:02:11.685785814Z wired_health=true err=<nil>
+2026-11-29T23:02:11.777673478Z selected=eth0.4091
+2026-11-29T23:02:12.175794104Z wired_health=true err=<nil>
+2026-11-29T23:02:12.66578731Z wired_health=true err=<nil>
+2026-11-29T23:02:13.089875764Z wired_health=true err=<nil>
+2026-11-29T23:02:13.685802395Z wired_health=true err=<nil>
+2026-11-29T23:02:14.185828061Z wired_health=true err=<nil>
+2026-11-29T23:02:14.675816892Z wired_health=true err=<nil>
+2026-11-29T23:02:15.175837142Z wired_health=true err=<nil>
+2026-11-29T23:02:15.675802349Z wired_health=true err=<nil>
+2026-11-29T23:02:16.16578493Z wired_health=true err=<nil>
+2026-11-29T23:02:16.685791474Z wired_health=true err=<nil>
+2026-11-29T23:02:17.176115518Z wired_health=true err=<nil>
+2026-11-29T23:02:17.675794513Z wired_health=true err=<nil>
+2026-11-29T23:02:18.175793304Z wired_health=true err=<nil>
+2026-11-29T23:02:18.68579618Z wired_health=true err=<nil>
+2026-11-29T23:02:19.195803181Z wired_health=true err=<nil>
+2026-11-29T23:02:19.665822925Z wired_health=true err=<nil>
+2026-11-29T23:02:20.205864182Z wired_health=true err=<nil>
+2026-11-29T23:02:20.705848514Z wired_health=true err=<nil>
+2026-11-29T23:02:21.215842432Z wired_health=true err=<nil>
+2026-11-29T23:02:21.705831846Z wired_health=true err=<nil>
+2026-11-29T23:02:22.255841187Z wired_health=true err=<nil>

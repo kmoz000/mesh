@@ -23,6 +23,7 @@ restore() {
  trap 'rmdir "$dir/restore.lock" 2>/dev/null || true' EXIT
  ip netns del "$ns" 2>/dev/null || true
  ip link del car88 2>/dev/null || true
+ ip link del eth0.4091 2>/dev/null || true
  ip link del "$bridge" 2>/dev/null || true
  if [ -r "$dir/wpa.pid" ]; then
   p=$(cat "$dir/wpa.pid")
@@ -50,7 +51,7 @@ preflight)
  ip -4 route get 10.255.255.38 | grep -q 'dev wantastic0'
  ip -4 route get 10.98.98.1 from 10.98.98.2 | grep -q 'dev wmbhsta0'
  [ "$(channel)" = 'channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz' ]
- [ ! -e /sys/class/net/$sta ] && [ ! -e /sys/class/net/$bridge ] && [ ! -e /sys/class/net/car88 ]
+ [ ! -e /sys/class/net/$sta ] && [ ! -e /sys/class/net/$bridge ] && [ ! -e /sys/class/net/car88 ] && [ ! -e /sys/class/net/eth0.4091 ]
  [ ! -f "$owner" ]
  [ -f /tmp/ca-native4.sae ] && [ ! -L /tmp/ca-native4.sae ] && [ "$(stat -c '%u:%a:%s' /tmp/ca-native4.sae)" = 0:600:49 ]
  if iw dev ath1 station dump | grep -q '^Station '; then echo ath1_has_client >&2; exit 1; fi
@@ -104,6 +105,29 @@ client)
  ip -n "$ns" link set cac88 up
  ip -n "$ns" addr add 198.18.88.3/29 dev cac88
  echo client_ready
+ ;;
+manager_client)
+ owned
+ iw dev "$sta" info | grep -q '4addr: on'
+ ip link add "$bridge" type bridge
+ ip link set "$bridge" mtu 1400
+ ip link set "$bridge" up
+ ip addr add 198.18.88.2/29 dev "$bridge"
+ ip link add car88 type veth peer name cac88
+ ip netns add "$ns"
+ ip link set cac88 netns "$ns"
+ ip link set car88 master "$bridge"
+ ip link set car88 up
+ ip -n "$ns" link set lo up
+ ip -n "$ns" link set cac88 address 02:ca:fe:88:00:03
+ ip -n "$ns" link set cac88 up
+ ip -n "$ns" addr add 198.18.88.3/29 dev cac88
+ ip link add link eth0 name eth0.4091 type vlan id 4091
+ ip link set eth0.4091 mtu 1400
+ ip link set eth0.4091 up
+ [ ! -e /sys/class/net/eth0.4091/master ]
+ [ ! -e /sys/class/net/csta88/master ]
+ echo manager_client_ready_ports_detached
  ;;
 status)
  echo "owner=$(cat "$owner" 2>/dev/null || true) channel=$(channel)"

@@ -19,7 +19,7 @@ func main() {
 	timeout := flag.Duration("timeout", 80*time.Millisecond, "connect timeout")
 	flag.Parse()
 	ip := net.ParseIP(*source).To4()
-	if ip == nil || *count < 1 || *count > 600 || *interval < 50*time.Millisecond || *interval > time.Second ||
+	if ip == nil || *count < 1 || *count > 1500 || *interval < 50*time.Millisecond || *interval > time.Second ||
 		*timeout < 20*time.Millisecond || *timeout > time.Second {
 		fmt.Fprintln(os.Stderr, "invalid source or timing")
 		os.Exit(2)
