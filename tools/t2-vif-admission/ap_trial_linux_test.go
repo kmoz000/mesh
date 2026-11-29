@@ -34,3 +34,30 @@ func TestAPReceiptOmitsRawDriverText(t *testing.T) {
 		t.Fatalf("receipt %q, want %q", got, want)
 	}
 }
+
+func TestFTProfileRequiresExpectedPeersAndSuite(t *testing.T) {
+	base := trialConfig(apRadio{Freq: 2417, Channel: 2, Class: 81}, "capa", "trial", "/tmp/ctrl", strings.Repeat("a", 48))
+	my := ftBSS{BSSID: "06:03:7f:12:15:15"}
+	peer := ftBSS{BSSID: "0a:03:7f:12:15:15"}
+	key := []byte(strings.Repeat("k", 32))
+	profile, err := ftConfig(base, my, peer, key, "deaf", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := apFields(profile)
+	if f["wpa_key_mgmt"] != "FT-SAE" || f["ieee80211w"] != "2" || f["ft_over_ds"] != "0" || f["mobility_domain"] != "deaf" || f["pmk_r1_push"] != "1" || !strings.HasPrefix(f["r0kh"], peer.BSSID+" t2-0a037f121515 ") || !strings.HasPrefix(f["r1kh"], peer.BSSID+" "+peer.BSSID+" ") {
+		t.Fatal("unexpected FT profile")
+	}
+	overDS, err := ftConfig(base, my, peer, key, "deaf", true)
+	if err != nil || apFields(overDS)["ft_over_ds"] != "1" {
+		t.Fatal("FT-over-DS activation mismatch")
+	}
+	for _, p := range []ftBSS{my, {BSSID: "ff:03:7f:12:15:15"}, {BSSID: "bogus"}} {
+		if _, err := ftConfig(base, my, p, key, "deaf", false); err == nil {
+			t.Fatal("accepted invalid FT identity")
+		}
+	}
+	if _, err := ftConfig(base, my, peer, nil, "deaf", false); err == nil {
+		t.Fatal("accepted missing RRB key")
+	}
+}

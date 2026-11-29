@@ -158,7 +158,7 @@ func endpointRoute(name string) error {
 }
 
 // Keep arbitrary driver output and credential material out of the trial receipt.
-var apEventType = regexp.MustCompile(`AP-STA-(?:CONNECTED|DISCONNECTED)|IEEE 802\.11: (?:authenticated|associated|disassociated)|WPA: pairwise key handshake completed|(?:[Aa]uthentication frame|[Aa]ssociation [Rr]equest)|SAE: (?:Unsupported group|Confirm mismatch|Invalid)|NL80211_CMD_(?:EXTERNAL_AUTH|AUTHENTICATE|ASSOCIATE|DEAUTHENTICATE|DISASSOCIATE|NEW_STATION|DEL_STATION)\b`)
+var apEventType = regexp.MustCompile(`RX_ACTION category 6 action [1-4]\b|Dropped unprotected Robust Action frame from an MFP STA|authentication: STA|FT: PMK-R1 push|AP-STA-(?:CONNECTED|DISCONNECTED)|IEEE 802\.11: (?:authenticated|associated|disassociated)|WPA: (?:pairwise key handshake completed|sending [1-4]/4 msg of 4-Way Handshake|EAPOL-Key timeout|PTKSTART: Retry limit)|(?:[Aa]uthentication frame|[Aa]ssociation [Rr]equest)|SAE: (?:Unsupported group|Confirm mismatch|Invalid)|NL80211_CMD_(?:EXTERNAL_AUTH|AUTHENTICATE|ASSOCIATE|DEAUTHENTICATE|DISASSOCIATE|NEW_STATION|DEL_STATION)\b`)
 var apEventCode = regexp.MustCompile(`\b(?:status_code|reason_code|auth_alg|auth_transaction|auth_type|status|reason|group)=[0-9]{1,5}\b`)
 
 func writeAPEvents(out io.Writer, raw io.Reader) {
@@ -188,7 +188,27 @@ func heldAP(name string, n int) error {
 	_, err = io.Copy(io.Discard, os.Stdin)
 	return err
 }
-func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
+func checkTrialBridge(stage, bridge string) error {
+	if !regexp.MustCompile(`^crb[0-9a-f]{8}$`).MatchString(bridge) {
+		return errors.New("invalid trial bridge name")
+	}
+	owner, err := os.ReadFile(filepath.Join(stage, "bridge"))
+	if err != nil {
+		return err
+	}
+	fields := strings.Fields(string(owner))
+	nic, err := net.InterfaceByName(bridge)
+	if err != nil || len(fields) != 2 || fields[0] != bridge || fields[1] != nic.HardwareAddr.String() {
+		return errors.New("trial bridge identity changed")
+	}
+	index, err := os.ReadFile(filepath.Join(stage, "bridge-index"))
+	if err != nil || strings.TrimSpace(string(index)) != strconv.Itoa(nic.Index) {
+		return errors.New("trial bridge ifindex changed")
+	}
+	return endpointRoute(bridge)
+}
+
+func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (err error) {
 	r, err := stockAP(stock)
 	if err != nil {
 		return err
@@ -256,7 +276,16 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 		key = hex.EncodeToString(secret[:])
 	}
 	config := filepath.Join(dir, "hostapd.conf")
-	if err = os.WriteFile(config, []byte(trialConfig(r, name, ssid, ctrl, key)), 0600); err != nil {
+	profile := trialConfig(r, name, ssid, ctrl, key)
+	if bridge != "" {
+		if err := checkTrialBridge(stage, bridge); err != nil {
+			return err
+		}
+	}
+	if ftRole != "" {
+		profile += "bridge=" + bridge + "\n"
+	}
+	if err = os.WriteFile(config, []byte(profile), 0600); err != nil {
 		return err
 	}
 	n, err := phy(stock)
@@ -336,6 +365,13 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 	defer logFile.Close()
 	// Filter the private hostapd debug log after the child has stopped.
 	defer func() {
+		if strings.TrimSuffix(ftRole, "-ds") == "a" && err != nil {
+			// The paired supervisor's private tmpfs stage expires independently.
+			capture := filepath.Join(stage, "ft-startup-private.log")
+			if os.Rename(logName, capture) == nil {
+				logName = capture
+			}
+		}
 		file, e := os.Open(logName)
 		if e == nil {
 			defer file.Close()
@@ -343,24 +379,37 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 		}
 	}()
 
-	daemon := exec.Command("hostapd", "-d", config)
-	daemon.Stdout, daemon.Stderr = logFile, logFile
-	daemon.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-	if e = daemon.Start(); e != nil {
-		return e
-	}
-	done := make(chan error, 1)
-	go func() { done <- daemon.Wait() }()
-	defer func() {
-		daemon.Process.Signal(syscall.SIGTERM)
-		select {
-		case <-done:
-		case <-time.After(time.Second):
-			daemon.Process.Kill()
-			<-done
+	configs := []string{config}
+	akm := "SAE"
+	if ftRole != "" {
+		configs, e = pairFT(stage, ftRole, ftBSS{Config: config, BSSID: got.MAC})
+		if e != nil {
+			return e
 		}
-	}()
-	for i := 0; i < 7; i++ {
+		akm = "FT-SAE"
+	}
+	var done chan error
+	if len(configs) > 0 {
+		daemon := exec.Command("hostapd", append([]string{"-d"}, configs...)...)
+		daemon.Stdout, daemon.Stderr = logFile, logFile
+		daemon.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+		if e = daemon.Start(); e != nil {
+			return e
+		}
+		done = make(chan error, 1)
+		go func() { done <- daemon.Wait() }()
+		defer func() {
+			daemon.Process.Signal(syscall.SIGTERM)
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				daemon.Process.Kill()
+				<-done
+			}
+		}()
+	}
+
+	for i := 0; i < 18; i++ {
 		time.Sleep(250 * time.Millisecond)
 		if s, e := stockAP(stock); e != nil || s != r {
 			return errors.New("stock radio state changed")
@@ -393,29 +442,67 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 			return e
 		}
 		v := apFields(cfg)
-		if s["bssid[0]"] != got.MAC || s["freq"] != strconv.Itoa(r.Freq) || s["beacon_int"] != strconv.Itoa(r.Beacon) || v["key_mgmt"] != "SAE" || v["ssid"] != ssid || v["wpa"] != "2" {
+		if s["bssid[0]"] != got.MAC || s["freq"] != strconv.Itoa(r.Freq) || s["beacon_int"] != strconv.Itoa(r.Beacon) || v["key_mgmt"] != akm || v["ssid"] != ssid || v["wpa"] != "2" {
 			return errors.New("isolated BSS profile mismatch")
 		}
-		if _, e = os.Lstat("/sys/class/net/" + name + "/master"); !errors.Is(e, os.ErrNotExist) {
-			return errors.New("hostapd attached AP to a bridge")
+		master, me := os.Readlink("/sys/class/net/" + name + "/master")
+		enabledBridge := "none"
+		if me == nil {
+			enabledBridge = filepath.Base(master)
 		}
-		fmt.Printf("BSS_ENABLED iface=%s bssid=%s frequency=%d beacon=%d key_mgmt=SAE required_pmf_config=2 bridge=none\n", name, got.MAC, r.Freq, r.Beacon)
+		if ftRole != "" && enabledBridge != bridge || ftRole == "" && !errors.Is(me, os.ErrNotExist) {
+			return errors.New("unexpected AP bridge at enablement")
+		}
+		fmt.Printf("BSS_ENABLED iface=%s bssid=%s frequency=%d beacon=%d key_mgmt=%s required_pmf_config=2 bridge=%s\n", name, got.MAC, r.Freq, r.Beacon, akm, enabledBridge)
 		if saeFile != "" {
-			if e := apEndpointFree(); e != nil {
-				return e
-			}
-			if _, e := apRead("ip", "-4", "addr", "add", "198.18.88.1/30", "dev", name); e != nil {
-				return fmt.Errorf("trial IPv4: %w", e)
+			endpoint := name
+			if bridge != "" {
+				if !regexp.MustCompile(`^crb[0-9a-f]{8}$`).MatchString(bridge) || stock != "ath0" {
+					return errors.New("unknown test bridge")
+				}
+				if e := endpointRoute(bridge); e != nil {
+					return e
+				}
+				if enabledBridge != bridge {
+					if _, e := apRead("ip", "link", "set", "dev", name, "master", bridge); e != nil {
+						return fmt.Errorf("join trial bridge: %w", e)
+					}
+				}
+				endpoint = bridge
+			} else {
+				if e := apEndpointFree(); e != nil {
+					return e
+				}
+				if _, e := apRead("ip", "-4", "addr", "add", "198.18.88.1/30", "dev", name); e != nil {
+					return fmt.Errorf("trial IPv4: %w", e)
+				}
 			}
 			// The socket-owned VIF lifetime also bounds its connected route.
-			if e := endpointRoute(name); e != nil {
+			if e := endpointRoute(endpoint); e != nil {
 				return e
 			}
-			fmt.Printf("ENDPOINT iface=%s src=198.18.88.1 dst=198.18.88.2 bssid=%s\n", name, got.MAC)
+			fmt.Printf("ENDPOINT iface=%s src=198.18.88.1 dst=198.18.88.2 bssid=%s device=%s\n", name, got.MAC, endpoint)
 			until := time.Now().Add(75 * time.Second)
+			ftPeer := strings.TrimSuffix(ftRole, "-ds") == "b"
+			stopFile := filepath.Join(stage, "ft-stopping")
+			if ftPeer {
+				until = until.Add(5 * time.Second)
+			}
 			for time.Now().Before(until) {
 				time.Sleep(time.Second)
-				if e := endpointRoute(name); e != nil {
+				if ftPeer {
+					if _, e := os.Stat(stopFile); e == nil {
+						return nil
+					}
+					raw, e := apRead("hostapd_cli", "-p", ctrl, "-i", name, "status")
+					if e != nil || apFields(raw)["state"] != "ENABLED" {
+						if _, stopping := os.Stat(stopFile); stopping == nil {
+							return nil
+						}
+						return errors.New("shared FT hostapd is unavailable")
+					}
+				}
+				if e := endpointRoute(endpoint); e != nil {
 					return e
 				}
 				if stock, e := stockAP(stock); e != nil || stock != r {
@@ -424,8 +511,9 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 				if e := apFallback(); e != nil {
 					return errors.New("backhaul not reachable while trial active")
 				}
-				if _, e = os.Lstat("/sys/class/net/" + name + "/master"); !errors.Is(e, os.ErrNotExist) {
-					return errors.New("trial AP acquired a bridge")
+				master, me := os.Readlink("/sys/class/net/" + name + "/master")
+				if bridge == "" && !errors.Is(me, os.ErrNotExist) || bridge != "" && (me != nil || filepath.Base(master) != bridge) {
+					return errors.New("trial AP bridge changed")
 				}
 				select {
 				case de := <-done:
@@ -433,6 +521,12 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 					return fmt.Errorf("hostapd exited during hold: %v", de)
 				default:
 				}
+			}
+			if ftPeer {
+				return errors.New("shared FT supervisor missed its stop deadline")
+			}
+			if ftRole != "" {
+				return os.WriteFile(stopFile, nil, 0600)
 			}
 		}
 		return nil
