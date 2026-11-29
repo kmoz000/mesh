@@ -22,7 +22,7 @@ start_service() {
 	local bh_route_addr bh_route_gw bh_route_metric
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
 	local uplink_failover uplink_bridge uplink_wired_if uplink_health_target
-	local tdma tdma_ifaces tdma_interval
+	local tdma tdma_apply tdma_ifaces tdma_interval tdma_min tdma_base tdma_max
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
 	config_get net           global net ''
@@ -63,6 +63,10 @@ start_service() {
 	config_get_bool m11s_fwd global mesh11s_forwarding 1
 	config_get m11s_bridge   global mesh11s_bridge ''
 	config_get_bool tdma     global tdma 0
+	config_get_bool tdma_apply global tdma_apply_experimental 0
+	config_get tdma_min global tdma_min_weight ''
+	config_get tdma_base global tdma_base_weight ''
+	config_get tdma_max global tdma_max_weight ''
 	config_get tdma_ifaces   global tdma_interfaces ''
 	config_get tdma_interval global tdma_interval_ms ''
 
@@ -181,6 +185,10 @@ start_service() {
 	fi
 	if [ "$tdma" = "1" ]; then
 		procd_append_param env WMESH_TDMA_ENABLE=1
+		[ "$tdma_apply" = "1" ] && procd_append_param env WMESH_TDMA_APPLY_EXPERIMENTAL=1
+		[ -n "$tdma_min" ] && procd_append_param env "WMESH_TDMA_MIN_WEIGHT=$tdma_min"
+		[ -n "$tdma_base" ] && procd_append_param env "WMESH_TDMA_BASE_WEIGHT=$tdma_base"
+		[ -n "$tdma_max" ] && procd_append_param env "WMESH_TDMA_MAX_WEIGHT=$tdma_max"
 		[ -n "$tdma_ifaces" ] && procd_append_param env "WMESH_TDMA_INTERFACES=$tdma_ifaces"
 		[ -n "$tdma_interval" ] && procd_append_param env "WMESH_TDMA_INTERVAL_MS=$tdma_interval"
 	fi

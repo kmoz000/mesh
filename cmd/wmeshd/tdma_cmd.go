@@ -101,7 +101,7 @@ func tdmaPlan(args []string, apply bool) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("applied and read back successfully (%d changed); daemon activation requires UCI tdma_enabled=1\n", writes)
+		fmt.Printf("applied and read back successfully (%d changed); daemon writes require UCI tdma=1 and tdma_apply_experimental=1\n", writes)
 	}
 	return nil
 }

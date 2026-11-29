@@ -45,7 +45,7 @@ Hostapd control sockets provide AP station MAC addresses. Metrics are read via G
 | RX/TX PHY rate | Approximate efficiency | Conservative neutral value |
 | Signal | Coarse link adjustment | No bonus or penalty |
 | Inactivity | Active/idle classification | Use current reported value |
-| Existing weight | Idempotence and baseline | Assume neutral default |
+| Existing weight | Idempotence and baseline | Show a neutral planning reference and refuse automatic writes |
 | Configured priority | Optional relative service policy | Neutral when zero |
 
 These inputs are not application goodput or exact airtime predictions. Counters may include overhead and retries; PHY rate and signal are incomplete link measures. The policy therefore uses bounded factors rather than claiming precise per-packet estimates.
@@ -60,7 +60,7 @@ Weights express relative scheduler preference. Weight 512 does not guarantee twi
 
 The actuator submits `NL80211_CMD_SET_STATION` with interface index, station MAC and the 16-bit airtime weight. It then issues GET_STATION and requires an exact match. Unsupported operation, missing field, mismatch or station disappearance fails the epoch. Earlier writes in that epoch are restored in reverse order on a best-effort basis.
 
-The daemon captures initial station weights and attempts restoration at clean shutdown. A process crash bypasses clean shutdown; disconnected stations cannot be reset while absent. Driver behavior on disconnect and daemon restart requires device validation. `wmeshd tdma reset` sets a uniform value on currently associated stations.
+Both daemon roles can run the planner. The actuator requires a nonzero driver-reported weight before each change and verifies the resulting value. Failed epochs roll back to their pre-epoch values. At clean shutdown the daemon attempts to restore the original weight only for stations it changed whose interface index and most recent owned weight still match. A process crash bypasses clean shutdown; disconnected stations cannot be reset while absent. Driver behavior on disconnect and daemon restart requires device validation. `wmeshd tdma reset` sets a uniform value on currently associated stations.
 
 ## 5. Operation
 
@@ -77,9 +77,9 @@ Status prints APs, station MACs, signal, PHY rates, inactivity and reported weig
 ### Manual apply
 
 ```sh
-wmeshd tdma apply -interfaces ath0 -sample-ms 1000
+WMESH_TDMA_APPLY_EXPERIMENTAL=1 wmeshd tdma apply -interfaces ath0 -sample-ms 1000
 wmeshd tdma status -interfaces ath0
-wmeshd tdma reset -interfaces ath0 -weight 256
+WMESH_TDMA_APPLY_EXPERIMENTAL=1 wmeshd tdma reset -interfaces ath0 -weight 256
 ```
 
 Apply requires root and reports success only after exact driver readback. Use a dedicated test AP and client while maintaining separate wired or wireless management. Leave daemon activation disabled if readback is unavailable.
@@ -87,7 +87,8 @@ Apply requires root and reports success only after exact driver readback. Use a 
 ### Daemon configuration
 
 ```sh
-uci set wmesh.global.tdma_enabled='1'
+uci set wmesh.global.tdma='1'
+uci set wmesh.global.tdma_apply_experimental='1'
 uci set wmesh.global.tdma_interfaces='ath0'
 uci set wmesh.global.tdma_interval_ms='2000'
 uci set wmesh.global.tdma_min_weight='64'
@@ -97,11 +98,12 @@ uci commit wmesh
 /etc/init.d/wmeshd restart
 ```
 
-Set `tdma_enabled='0'`, commit and restart to disable. Default is zero. Start with one explicitly named AP. The daemon logs “armed” while waiting for a station/readback opportunity and “active” only after a verified write. Errors are logged and retried after a cooldown.
+Set `tdma='0'`, commit and restart to disable. Default is zero. Start with one explicitly named AP. The daemon logs “armed” while waiting for a station/readback opportunity and “active” only after a verified write. Errors are logged and retried after a cooldown.
 
 | UCI setting | Default | Meaning |
 |---|---:|---|
-| `tdma_enabled` | `0` | Enable policy and writes |
+| `tdma` | `0` | Enable the planner |
+| `tdma_apply_experimental` | `0` | Permit verified experimental station-weight writes when the planner is enabled |
 | `tdma_interfaces` | empty | Comma-separated AP names; empty discovers hostapd sockets |
 | `tdma_interval_ms` | `2000` | Interval, 1000–60000 ms |
 | `tdma_min_weight` | `64` | Station service floor |

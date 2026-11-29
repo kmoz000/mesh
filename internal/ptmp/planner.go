@@ -213,7 +213,7 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 			old = cfg.BaseWeight
 		}
 		a := Allocation{Interface: s.Interface, IfIndex: s.IfIndex, MAC: s.MAC,
-			OldWeight: old, HaveOldWeight: s.HaveWeight, Active: active,
+			OldWeight: old, HaveOldWeight: s.HaveWeight && s.CurrentWeight != 0, Active: active,
 			Demand: demand, Efficiency: efficiency, Reliability: reliability}
 		rows = append(rows, row{s: s, a: a, raw: raw})
 		if active {

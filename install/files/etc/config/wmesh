@@ -106,6 +106,8 @@ config wmesh 'global'
 	# --- optional TDMA airtime scheduling (used only when tdma is '1';
 	#     tdma_interval_ms is the re-plan period, 1000..60000, empty = 2000) ---
 	option tdma '0'
+	# Planning is read-only unless experimental station-weight writes are enabled.
+	option tdma_apply_experimental '0'
 	option tdma_interfaces ''
 	option tdma_interval_ms ''
 

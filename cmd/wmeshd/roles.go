@@ -1237,6 +1237,11 @@ func runController(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	airtime, err := newTDMAManagerFromEnv()
+	if err != nil {
+		return err
+	}
+	defer airtime.close()
 	if os.Geteuid() != 0 {
 		return errors.New("need root or CAP_NET_RAW for the packet socket")
 	}
@@ -1598,6 +1603,7 @@ func runController(args []string) error {
 
 	lastHostapdRefresh := time.Now()
 	tick := func(now time.Time) {
+		airtime.reconcile(now)
 		if hub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
 			lastHostapdRefresh = now
 			changed := hub.refreshHostapd(loop)
@@ -1879,6 +1885,11 @@ func runAgent(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	airtime, err := newTDMAManagerFromEnv()
+	if err != nil {
+		return err
+	}
+	defer airtime.close()
 	if !*parentMeasure && (*parentMeasureIP != "" || *parentMeasurePort != 0 ||
 		*parentMeasurePath != "" || *parentMeasureBytes != 0) {
 		return errors.New("parent trial measurement endpoint requires -parent-trial-measure-experimental")
@@ -2267,6 +2278,7 @@ func runAgent(args []string) error {
 	var statusLinks [wmproto.MaxLinks]wmproto.LinkRecord
 	lastHostapdRefresh := time.Now()
 	tick := func(now time.Time) {
+		airtime.reconcile(now)
 		if agentHub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
 			lastHostapdRefresh = now
 			changed := agentHub.refreshHostapd(loop)
