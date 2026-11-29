@@ -1,8 +1,8 @@
 //go:build linux
 
-// Package backhaul forms wmeshd's own wireless backhaul STA link in-process,
-// using only standard Linux wireless interfaces — no QCA vendor command and no
-// shelling out. It is the compiled form of the path proven on the target
+// Package backhaul forms the daemon's wireless STA link with nl80211 and a
+// supplicant control socket. Opt-in QSDK Multi-AP stations also require
+// vendor VIF role configuration. The core path was proven on the target
 // (research/BACKHAUL-FORMATION.md): create a managed (station) vdev via
 // NL80211_CMD_NEW_INTERFACE, hand it to the already-running global
 // wpa_supplicant with INTERFACE_ADD, configure a WPA3-SAE network over the

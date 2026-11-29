@@ -46,7 +46,7 @@ func configureQSDKBackhaulSTA(iface, driver, mesh string, run func(string, ...st
 			if !ok || len(names) == 0 || names[len(names)-1] != read {
 				continue
 			}
-			if matched || strings.TrimSpace(value) != setting.value {
+			if len(names) > 2 || (len(names) == 2 && names[0] != iface) || matched || strings.TrimSpace(value) != setting.value {
 				return fmt.Errorf("backhaul: QSDK station did not confirm %s", setting.field)
 			}
 			matched = true
