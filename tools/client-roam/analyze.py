@@ -110,6 +110,8 @@ def longest_loss_run(samples):
 
 def analyze(probe, watch_header, watch, min_trials=10):
     samples, interval = validate_probe(probe, watch_header["boot_id"])
+    if probe.get("interface") != watch_header.get("interface"):
+        raise ValueError("probe is not bound to the observed Wi-Fi interface")
     events = detect_roams(watch)
     trials = []
     max_poll_duration = max(s["poll_duration_ms"] for s in watch)
@@ -145,7 +147,7 @@ def analyze(probe, watch_header, watch, min_trials=10):
                        "rtt_p99_ms": percentile(rtts, .99)})
     observed = [t["recovery_from_first_missing_ms"] for t in trials
                 if t["recovery_from_first_missing_ms"] is not None]
-    return {"measurement": "same-client association polling plus source-bound ICMP",
+    return {"measurement": "same-client association polling plus source- and device-bound ICMP",
             "timebase": "same Linux boot CLOCK_BOOTTIME / proc uptime",
             "boot_id": watch_header["boot_id"], "source": probe["source"], "target": probe["target"],
             "association_interface": watch_header["interface"],

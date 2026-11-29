@@ -37,11 +37,12 @@ def parse_iperf(data):
             "sender_tcp_retransmits": retransmits}
 
 
-def parse_probe(data, source, target, expected_interval_ms=100):
+def parse_probe(data, source, target, expected_interval_ms=100, expected_interface=None):
     samples = data.get("samples", [])
     if data.get("source") != source or data.get("target") != target or \
             data.get("timing_valid") is not True or data.get("scheduler_misses") != 0 or \
-            data.get("interval_ms") != expected_interval_ms or len(samples) < 10:
+            data.get("interval_ms") != expected_interval_ms or len(samples) < 10 or \
+            (expected_interface is not None and data.get("interface") != expected_interface):
         raise ValueError("concurrent traffic probe is missing or timing-invalid")
     seqs = [s.get("sequence") for s in samples]
     if seqs != list(range(1, len(samples) + 1)):
@@ -104,6 +105,7 @@ def run_one(args, output_dir, direction, streams, attempt):
     probe_path = output_dir / f"{stem}-probe.json"
     iperf_path = output_dir / f"{stem}-iperf.json"
     probe_cmd = [args.probe_bin, "-source", args.source, "-target", args.probe_target,
+                 "-interface", args.interface,
                  "-interval", "100ms", "-duration", f"{args.seconds + 4}s",
                  "-wait", "1s", "-output", str(probe_path)]
     iperf_cmd = ["iperf3", "-c", args.server, "-B", args.source, "-p", str(args.port),
@@ -124,7 +126,8 @@ def run_one(args, output_dir, direction, streams, attempt):
         stderr = probe.communicate(timeout=args.seconds + 10)[1]
         if probe.returncode != 0:
             raise ValueError(f"traffic probe failed: {stderr.strip()[:240]}")
-        latency = parse_probe(json.loads(probe_path.read_text()), args.source, args.probe_target)
+        latency = parse_probe(json.loads(probe_path.read_text()), args.source, args.probe_target,
+                              expected_interface=args.interface)
         after = read_link(args.interface)
         if before.splitlines()[0] != after.splitlines()[0]:
             raise ValueError("client BSSID changed during a throughput run")

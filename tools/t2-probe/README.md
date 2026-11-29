@@ -23,8 +23,12 @@ setsid /tmp/t2-probe -source 10.98.98.1 -target 10.98.98.2 \
   >/tmp/t2-radio-probe.stderr 2>&1 </dev/null &
 ```
 
-The probe binds the source IPv4 address and uses one raw ICMP socket. Each
-run has a random ICMP ID and nonce; replies with a different source, ID,
+The probe binds the source IPv4 address and uses one raw ICMP socket. For
+client qualification, pass `-interface wlan0` to bind that socket to
+the observed Wi-Fi device; the JSON records the device. This fails closed if
+the interface cannot be bound and prevents a client probe from silently using
+an overlay route. Router backhaul probes can use the same option when the
+associated interface is known. Each run has a random ICMP ID and nonce; replies with a different source, ID,
 nonce, or sequence are ignored. A single reader runs alongside the paced
 sender, with memory bounded by the configured probe count. `-wait` is both
 the maximum accepted reply age and the final drain time. A delayed reply is

@@ -13,7 +13,8 @@ client boot** start both captures before inducing a roam:
 ```sh
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o t2-probe ./tools/t2-probe
 sudo ./t2-probe -source CLIENT_IP -target WIRED_SERVER_IP \
-  -interval 100ms -duration 180s -wait 1s -output client-probe.json &
+  -interface wlan0 -interval 100ms -duration 180s -wait 1s \
+  -output client-probe.json &
 python3 tools/client-roam/watch.py --interface wlan0 \
   --interval-ms 100 --duration-s 180 --output client-association.jsonl &
 wait
@@ -30,7 +31,9 @@ rejects timing-invalid traces, missing polls, mismatched kernel boots,
 uncovered transitions and overlapping trials. A return to the same BSSID is a
 reconnection, not a roam.
 
-`iw dev IFACE link` is polled without `SCAN`; a transition occurred somewhere
+The probe binds its raw socket to the observed Wi-Fi device, and the analyzer
+rejects a missing or different device. `iw dev IFACE link` is polled without
+`SCAN`; a transition occurred somewhere
 between observations. The reported event uncertainty includes the poll gap and
 command duration. A 100 ms ICMP cadence can miss a shorter outage, so zero
 missed probes means **no sampled loss**, not zero interruption. The analyzer

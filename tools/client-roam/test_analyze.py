@@ -13,7 +13,8 @@ spec.loader.exec_module(module)
 
 def fixture():
     probe = {"boot_id": "boot-A", "timing_valid": True, "scheduler_misses": 0,
-             "interval_ms": 100, "source": "192.0.2.10", "target": "192.0.2.1", "samples": []}
+             "interval_ms": 100, "source": "192.0.2.10", "target": "192.0.2.1",
+             "interface": "wlan0", "samples": []}
     for n, at in enumerate(range(0, 10001, 100), 1):
         sample = {"sequence": n, "sent_uptime_ms": at}
         if at not in (5100, 5200):
@@ -30,6 +31,12 @@ def fixture():
 
 
 class RoamAnalysisTests(unittest.TestCase):
+    def test_rejects_probe_on_another_interface(self):
+        probe, header, watch = fixture()
+        probe["interface"] = "tun0"
+        with self.assertRaisesRegex(ValueError, "not bound"):
+            module.analyze(probe, header, watch)
+
     def test_measures_loss_and_tail_latency_without_claiming_field_qualification(self):
         probe, header, watch = fixture()
         result = module.analyze(probe, header, watch)

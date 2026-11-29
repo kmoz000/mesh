@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -29,6 +30,7 @@ type sample struct {
 type report struct {
 	Target                 string    `json:"target"`
 	Source                 string    `json:"source"`
+	Interface              string    `json:"interface,omitempty"`
 	StartedAt              time.Time `json:"started_at"`
 	BootID                 string    `json:"boot_id"`
 	StartedUptimeMS        float64   `json:"started_uptime_ms"`
@@ -144,6 +146,7 @@ func slotLateness(start time.Time, interval time.Duration, index int, now time.T
 func run() error {
 	targetText := flag.String("target", "10.98.98.2", "relay backhaul IPv4 address")
 	sourceText := flag.String("source", "10.98.98.1", "root backhaul IPv4 address to bind")
+	interfaceName := flag.String("interface", "", "optional device to bind raw ICMP socket (Linux)")
 	interval := flag.Duration("interval", 100*time.Millisecond, "time between ICMP requests")
 	duration := flag.Duration("duration", 60*time.Second, "probe duration")
 	wait := flag.Duration("wait", time.Second, "maximum reply age and final collection time")
@@ -152,6 +155,9 @@ func run() error {
 	target, source := net.ParseIP(*targetText).To4(), net.ParseIP(*sourceText).To4()
 	if target == nil || source == nil {
 		return errors.New("target and source must be IPv4 addresses")
+	}
+	if *interfaceName != "" && !regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`).MatchString(*interfaceName) {
+		return errors.New("invalid interface name")
 	}
 	if *interval <= 0 || *duration <= 0 || *wait <= 0 {
 		return errors.New("interval, duration, and wait must be positive")
@@ -165,6 +171,11 @@ func run() error {
 		return fmt.Errorf("open raw ICMP socket (requires root or CAP_NET_RAW): %w", err)
 	}
 	defer conn.Close()
+	if *interfaceName != "" {
+		if err := bindProbeInterface(conn, *interfaceName); err != nil {
+			return fmt.Errorf("bind raw ICMP socket to %s: %w", *interfaceName, err)
+		}
+	}
 	var token [10]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return fmt.Errorf("create per-run ICMP token: %w", err)
@@ -189,7 +200,7 @@ func run() error {
 		return errors.New("uptime decreased across probe start")
 	}
 	anchor := (before + after) / 2
-	r := report{Target: target.String(), Source: source.String(), StartedAt: start,
+	r := report{Target: target.String(), Source: source.String(), Interface: *interfaceName, StartedAt: start,
 		BootID: strings.TrimSpace(string(boot)), StartedUptimeMS: anchor,
 		UptimeAnchorErrorMS: (after-before)/2 + 10, // /proc/uptime is centisecond-rounded
 		IntervalMs:          float64(*interval) / float64(time.Millisecond),
