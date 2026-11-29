@@ -1,0 +1,18 @@
+time=304952.92 epoch=1795991367
+cab90 rx=2346 tx=1265
+cag90 rx=254 tx=115
+eth0.4091 rx=2114 tx=1174
+fault uptime=304953 eth0_carrier=1 vlan_carrier=1
+time=304953.06 epoch=1795991367
+cab90 rx=2346 tx=1265
+cag90 rx=254 tx=115
+eth0.4091 rx=2114 tx=1174
+time=304956.08 epoch=1795991370
+cab90 rx=2351 tx=1265
+cag90 rx=259 tx=115
+eth0.4091 rx=2121 tx=1174
+return uptime=304956 eth0_carrier=1 vlan_carrier=1
+time=304956.16 epoch=1795991370
+cab90 rx=2351 tx=1265
+cag90 rx=259 tx=115
+eth0.4091 rx=2121 tx=1174
