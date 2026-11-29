@@ -120,6 +120,7 @@ def stage(role, token, work, existing):
     remote = f"/tmp/cameshd-rollout-{token}"
     ssh(role, f"mkdir -p {remote}/bin {remote}/files/etc/init.d")
     scp(role, work / "bin/cameshd", remote + "/bin/cameshd")
+    scp(role, work / "bin/cameshd-guard-exec", remote + "/bin/cameshd-guard-exec")
     scp(role, work / "files/etc/init.d/wmeshd", remote + "/files/etc/init.d/wmeshd")
     if not existing[0]:
         scp(role, HERE / "t2-cameshd-rollout-guard.sh", "/tmp/t2-cameshd-rollout-guard.sh")
@@ -188,7 +189,7 @@ def trial(role, work, manifest, archive, commit):
         time.sleep(.5)
         if errors or any(f.done() and f.exception() for f in probes):
             raise RuntimeError("management or radio baseline probe failed before apply")
-        guard(role, "apply", token, manifest["binary_sha256"], manifest["service_sha256"])
+        guard(role, "apply", token, manifest["binary_sha256"], manifest["service_sha256"], manifest["guard_exec_sha256"])
         guard(role, "verify", token)
         radio_state("root")
         radio_state("relay")
@@ -241,7 +242,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix="cameshd-rollout-") as tmp:
         work = Path(tmp)
         with tarfile.open(args.archive, "r:gz") as tar:
-            for name in ("./bin/cameshd", "./files/etc/init.d/wmeshd"):
+            for name in ("./bin/cameshd", "./bin/cameshd-guard-exec", "./files/etc/init.d/wmeshd"):
                 member = tar.getmember(name)
                 dest = work / name.removeprefix("./")
                 dest.parent.mkdir(parents=True, exist_ok=True)

@@ -12,6 +12,7 @@ RESERVE_KIB = 4096
 SERVICE_MARGIN_KIB = 128
 REQUIRED = (
     "./bin/cameshd",
+    "./bin/cameshd-guard-exec",
     "./BUILD.txt",
     "./files/etc/init.d/wmeshd",
     "./files/etc/init.d/wmeshd-root-ap",
@@ -67,11 +68,18 @@ def inspect(archive: Path, expected_commit: str, expected_archive_sha256: str,
         binary_sha = sha256(binary)
         if manifest.get("binary_sha256") != binary_sha:
             raise ValueError("cameshd digest does not match BUILD.txt")
+        helper = payload("./bin/cameshd-guard-exec")
+        if len(helper) < 20 or helper[:6] != b"\x7fELF\x02\x01" or helper[18:20] != b"\xb7\x00":
+            raise ValueError("guard helper is not little-endian AArch64 ELF")
+        helper_sha = sha256(helper)
+        if manifest.get("guard_exec_sha256") != helper_sha:
+            raise ValueError("guard helper digest does not match BUILD.txt")
         binary_kib = (len(binary) + 1023) // 1024
         minimum_kib = binary_kib + RESERVE_KIB + SERVICE_MARGIN_KIB
         return {
             "archive_sha256": archive_sha,
             "binary_sha256": binary_sha,
+            "guard_exec_sha256": helper_sha,
             "binary_bytes": len(binary),
             "binary_kib": binary_kib,
             "service_sha256": sha256(payload("./files/etc/init.d/wmeshd")),

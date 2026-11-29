@@ -19,6 +19,7 @@ service=$(p /etc/init.d/wmeshd)
 config=$(p /etc/config/wmesh)
 hook=$(p /etc/init.d/cameshd-rollout-rollback)
 stage=$(p "/tmp/cameshd-rollout-$token")
+restart_helper="$stage/bin/cameshd-guard-exec"
 hash() { sha256sum "$1" | awk '{print $1}'; }
 fail() { echo "$1" >&2; exit 1; }
 uptime() {
@@ -87,8 +88,32 @@ lock() {
     trap 'rm -f "$state/lock/owner" "$state/lock/owner.new.$$"; rmdir "$state/lock" 2>/dev/null || :' EXIT
 }
 service_action() { "$service" "$1"; }
+check_restart_helper() {
+    [ -x "$restart_helper" ] && [ ! -L "$restart_helper" ] &&
+        [ -f "$state/helper.sha256" ] &&
+        [ "$(hash "$restart_helper")" = "$(cat "$state/helper.sha256")" ] || fail restart_helper_untrusted
+}
+cancel_restart() {
+    [ -f "$state/helper.sha256" ] || return 0
+    if [ "${CAMESHD_GUARD_BOOT:-0}" = 1 ]; then return 0; fi
+    check_restart_helper
+    "$restart_helper" cancel "$state" || fail restart_group_not_cancelled
+}
 bounded_restart() {
     restart_mode=${1:-apply}
+    if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ] || [ -f "$state/helper.sha256" ]; then
+        check_restart_helper
+        if [ "$restart_mode" = apply ]; then
+            restart_deadline=$(cat "$state/deadline")
+        else
+            restart_deadline=$(( $(uptime) + 20 ))
+        fi
+        if "$restart_helper" run "$state" "$service" "$restart_deadline"; then return 0; fi
+        cancel_restart
+        return 1
+    fi
+    # Existing host-only mock tests lack Linux process groups. Linux fault
+    # tests stage the actual helper and exercise the production branch above.
     rm -f "$state/restart.result"
     (
         rc=0
@@ -219,6 +244,7 @@ case "$action" in
     check_snapshot
     while [ -f "$active" ] && [ ! -f "$state/committed" ] && [ ! -f "$state/rolled_back" ]; do
         if [ "$(bootid)" != "$(cat "$state/boot_id")" ] || [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
+            cancel_restart || :
             until sh "$0" rollback "$role" "$token"; do sleep 2; done
             exit 0
         fi
@@ -226,7 +252,7 @@ case "$action" in
     done
     ;;
  apply)
-    expected_new=${4:-}; expected_service=${5:-}
+    expected_new=${4:-}; expected_service=${5:-}; expected_helper=${6:-}
     check_snapshot
     lock
     check_snapshot
@@ -236,6 +262,11 @@ case "$action" in
     [ ! -e "$newbin" ] && [ ! -L "$newbin" ] && [ ! -e "$state/applied" ] || fail already_applied
     [ "$(hash "$stage/bin/cameshd")" = "$expected_new" ] || fail staged_binary_hash
     [ "$(hash "$stage/files/etc/init.d/wmeshd")" = "$expected_service" ] || fail staged_service_hash
+    if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ] || [ -n "$expected_helper" ]; then
+        [ -x "$restart_helper" ] && [ ! -L "$restart_helper" ] &&
+            [ "$(hash "$restart_helper")" = "$expected_helper" ] || fail staged_restart_helper_hash
+        printf '%s\n' "$expected_helper" > "$state/helper.sha256"
+    fi
     printf '%s %s\n' "$expected_new" "$expected_service" > "$state/planned"
     printf '%s\n' "$expected_new" > "$state/newbin.owned" # Before first binary write.
     sync
@@ -281,6 +312,7 @@ case "$action" in
     ;;
  rollback|boot)
     check_snapshot
+    if [ "$action" != boot ]; then cancel_restart; fi
     lock
     if [ -f "$state/committed" ]; then
         [ "$action" = boot ] || fail already_committed

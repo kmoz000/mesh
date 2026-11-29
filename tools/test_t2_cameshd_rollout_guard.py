@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -126,6 +127,28 @@ class GuardTrial(unittest.TestCase):
             if not (self.root / "etc/cameshd-rollout.active").exists():
                 break
             time.sleep(.1)
+        self.assert_old()
+
+    @unittest.skipUnless(sys.platform == "linux" and
+                         os.environ.get("CAMESHD_GUARD_HELPER_BIN"),
+                         "requires root Linux with the exact built guard helper")
+    def test_timed_out_restart_cancels_delayed_child(self):
+        helper = Path(os.environ["CAMESHD_GUARD_HELPER_BIN"])
+        helper_bytes = helper.read_bytes()
+        self.write(f"{self.stage}/bin/cameshd-guard-exec", helper_bytes, 0o755)
+        late = self.root / "tmp/late.child"
+        started_path = self.root / "tmp/restart.started"
+        new_service = (f"#!/bin/sh\ncase \"$1\" in restart) echo started > {started_path}; (sleep 4; echo late > {late}) & sleep 10;; "
+                       "status|stop|disable) exit 0;; esac\n").encode()
+        self.newservice = new_service
+        self.write(f"{self.stage}/files/etc/init.d/wmeshd", new_service, 0o755)
+        self.arm("3")
+        start_time = time.monotonic()
+        self.run_guard("apply", sha(self.new), sha(new_service), sha(helper_bytes), ok=False)
+        self.assertLess(time.monotonic() - start_time, 5)
+        self.assertTrue(started_path.exists(), "service did not spawn delayed child")
+        time.sleep(4.5)
+        self.assertFalse(late.exists(), "delayed service child survived rollback")
         self.assert_old()
 
     def test_commit_preserves_new_install(self):
