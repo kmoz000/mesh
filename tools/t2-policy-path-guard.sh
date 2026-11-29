@@ -15,14 +15,34 @@ base=/tmp/wmesh-policy-$token
 state=$base/state
 table=2026
 pref=12026
+health_table=2027
+health_pref=12025
+health_src=198.18.254.3
 
 uptime_s() { awk '{print int($1)}' /proc/uptime; }
 bootid() { cat /proc/sys/kernel/random/boot_id; }
 rule_line() { ip -4 rule show | grep "^$pref:" || :; }
 route_line() { ip -4 route show table "$table" 2>/dev/null | grep -E "^$dst(/32)? " || :; }
 addr_line() { ip -4 -o addr show dev lo | grep "inet $src/32 " || :; }
+health_rule() { ip -4 rule show | grep "^$health_pref:" || :; }
+health_route() {
+    if [ "$role" = relay ]; then target=198.18.254.1; else target=$health_src; fi
+    ip -4 route show table "$health_table" 2>/dev/null | grep -E "^$target(/32)? " || :
+}
+health_addr() { ip -4 -o addr show dev lo | grep "inet $health_src/32 " || :; }
+fault_spec() {
+    source=$1; tag=$2
+    iptables "$3" OUTPUT -s "$source/32" -d 198.18.254.1/32 -o eth0 -p tcp --dport 5201 \
+        -m comment --comment "wm-$token-$tag" -j DROP
+}
+fault_present() { fault_spec "$1" "$2" -C >/dev/null 2>&1; }
+clear_fault() {
+    fault_present "$1" "$2" && fault_spec "$1" "$2" -D || :
+}
 assert_clean() {
-    [ -z "$(rule_line)" ] && [ -z "$(route_line)" ] && [ -z "$(addr_line)" ]
+    [ -z "$(rule_line)" ] && [ -z "$(route_line)" ] && [ -z "$(addr_line)" ] &&
+    [ -z "$(health_rule)" ] && [ -z "$(health_route)" ] && [ -z "$(health_addr)" ] &&
+    { [ "$role" != relay ] || { ! fault_present 198.18.254.2 primary && ! fault_present "$health_src" health; }; }
 }
 owned() {
     [ -d "$state" ] && [ ! -L "$state" ] &&
@@ -34,6 +54,19 @@ cleanup() {
     owned || exit 3
     exec 9>"$state/lock"
     flock -x 9
+    if [ "$role" = relay ]; then
+        clear_fault 198.18.254.2 primary
+        clear_fault "$health_src" health
+    fi
+    if [ "$(cat "$state/mode" 2>/dev/null || :)" = auto ]; then
+        if [ "$role" = relay ]; then target=198.18.254.1; else target=$health_src; fi
+        ip -4 route del table "$health_table" "$target/32" 2>/dev/null || :
+        ip -4 rule del pref "$health_pref" from "$health_src/32" to 198.18.254.1/32 table "$health_table" 2>/dev/null || :
+        if [ "$role" = root ]; then
+            ip -4 rule del pref "$health_pref" from 198.18.254.1/32 to "$health_src/32" table "$health_table" 2>/dev/null || :
+        fi
+        if [ "$role" = relay ]; then ip -4 addr del "$health_src/32" dev lo 2>/dev/null || :; fi
+    fi
     ip -4 route del table "$table" "$dst/32" 2>/dev/null || :
     ip -4 rule del pref "$pref" from "$src/32" to "$dst/32" table "$table" 2>/dev/null || :
     ip -4 addr del "$src/32" dev lo 2>/dev/null || :
@@ -49,11 +82,15 @@ preflight)
     [ "$(ip -4 route get "$wired_gw" | sed -n '1p')" != '' ]
     ;;
 arm)
-    [ "$#" -eq 4 ] && [ "$4" -ge 30 ] && [ "$4" -le 180 ] || exit 2
+    [ "$#" -eq 4 ] || [ "$#" -eq 5 ] || exit 2
+    [ "$4" -ge 30 ] && [ "$4" -le 180 ] || exit 2
+    mode=${5:-manual}
+    [ "$mode" = manual ] || [ "$mode" = auto ] || exit 2
     sh "$0" preflight "$role" "$token"
     mkdir -m 700 "$state"
     printf '%s\n' "$role" >"$state/role"
     printf '%s\n' "$token" >"$state/token"
+    printf '%s\n' "$mode" >"$state/mode"
     bootid >"$state/boot"
     printf '%s\n' "$(($(uptime_s) + $4))" >"$state/deadline"
     : >"$state/active"
@@ -69,6 +106,17 @@ arm)
     ip -4 addr add "$src/32" dev lo
     ip -4 rule add pref "$pref" from "$src/32" to "$dst/32" table "$table"
     ip -4 route add table "$table" "$dst/32" via "$wired_gw" dev eth0
+    if [ "$mode" = auto ]; then
+        if [ "$role" = relay ]; then
+            ip -4 addr add "$health_src/32" dev lo
+            ip -4 rule add pref "$health_pref" from "$health_src/32" to 198.18.254.1/32 table "$health_table"
+            ip -4 route add table "$health_table" 198.18.254.1/32 via "$wired_gw" dev eth0
+        else
+            ip -4 rule add pref "$health_pref" from 198.18.254.1/32 to "$health_src/32" table "$health_table"
+            ip -4 route add table "$health_table" "$health_src/32" via "$wired_gw" dev eth0
+        fi
+        [ -n "$(health_rule)" ] && [ -n "$(health_route)" ] || exit 6
+    fi
     [ -n "$(addr_line)" ] && [ -n "$(rule_line)" ] && [ -n "$(route_line)" ] || exit 6
     trap - EXIT
     echo armed
@@ -88,12 +136,38 @@ switch)
     ip -4 route replace table "$table" "$dst/32" via "$gw" dev "$dev"
     ip -4 route get "$dst" from "$src" | grep " dev $dev "
     ;;
+fault-on|fault-off)
+    [ "$#" -eq 3 ] && [ "$role" = relay ] && owned &&
+        [ "$(cat "$state/mode")" = auto ] && [ -f "$state/active" ] || exit 3
+    exec 9>"$state/lock"
+    flock -x 9
+    [ -f "$state/active" ] && [ "$(uptime_s)" -lt "$(cat "$state/deadline")" ] || exit 3
+    if [ "$action" = fault-on ]; then
+        ! fault_present 198.18.254.2 primary && ! fault_present "$health_src" health || exit 4
+        fault_spec 198.18.254.2 primary -I
+        fault_spec "$health_src" health -I
+        fault_present 198.18.254.2 primary && fault_present "$health_src" health || exit 5
+    else
+        clear_fault 198.18.254.2 primary
+        clear_fault "$health_src" health
+        ! fault_present 198.18.254.2 primary && ! fault_present "$health_src" health || exit 5
+    fi
+    echo "$action"
+    ;;
 status)
     owned && [ -f "$state/active" ] || exit 3
     printf 'rule='; rule_line
     printf 'route='; route_line
     printf 'address='; addr_line
     printf 'selection='; ip -4 route get "$dst" from "$src"
+    if [ "$(cat "$state/mode")" = auto ]; then
+        printf 'health_rule='; health_rule
+        printf 'health_route='; health_route
+        if [ "$role" = relay ]; then
+            printf 'primary_fault='; fault_present 198.18.254.2 primary && echo yes || echo no
+            printf 'health_fault='; fault_present "$health_src" health && echo yes || echo no
+        fi
+    fi
     ;;
 cleanup)
     cleanup
