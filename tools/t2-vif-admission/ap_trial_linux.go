@@ -331,6 +331,9 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string, btm
 	}
 	if btm {
 		profile += "bss_transition=1\nrrm_neighbor_report=1\n"
+		if os.Getenv("CAMESH_TRIAL_PACKET_EAPOL") == "1" {
+			profile += "driver_params=control_port=0\n"
+		}
 	}
 	if configuresBridge {
 		profile += "bridge=" + bridge + "\n"

@@ -1,0 +1,65 @@
+interface=caphfehhhgb1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+driver_params=control_port=0
+nl80211: driver param='control_port=0'
+caphfehhhgb1: AP-ENABLED
+interface=cappimgmihb1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+driver_params=control_port=0
+nl80211: driver param='control_port=0'
+cappimgmihb1: AP-ENABLED
+FT-SAE
+FT-SAE
+control_port=0
+control_port_ap=0
+Sun Nov 29 23:56:39 UTC 2026
+a caphfehhhgb1 06:03:7f:12:15:15
+b cappimgmihb1 0a:03:7f:12:15:15
+a-m1.headers 8
+a-m2.headers 0
+a-m3.headers 0
+a-m4.headers 0
+b-m1.headers 8
+b-m2.headers 0
+b-m3.headers 0
+b-m4.headers 0
+a caphfehhhgb1
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: ap_sta_disconnect addr 06:03:7f:12:83:83 reason=15
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=0 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphfehhhgb1: ap_sta_disconnect addr 06:03:7f:12:83:83 reason=15
+b cappimgmihb1
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: ap_sta_disconnect addr 06:03:7f:12:83:83 reason=15
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=0 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+cappimgmihb1: ap_sta_disconnect addr 06:03:7f:12:83:83 reason=15
+a caphfehhhgb1
+source_bound_client_syn=0 service_synack=0
+b cappimgmihb1
+source_bound_client_syn=0 service_synack=0
+owned_stage_bridge_ports_absent=yes
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+Sun Nov 29 23:57:12 UTC 2026
