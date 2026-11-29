@@ -97,6 +97,24 @@ func TestPathEdgesUseOwnedAPBSSIDButNotCandidateCache(t *testing.T) {
 	}
 }
 
+func TestPathEdgesV3PhysicalRadioMACDoesNotClaimAPOwnership(t *testing.T) {
+	now := time.Unix(1000, 0)
+	root, relay, leaf := pathTestID(1), pathTestID(2), pathTestID(3)
+	rootBSSID, relayRadio, relayBSSID := pathTestMAC(1), pathTestMAC(2), pathTestMAC(12)
+	relayNode := pathTestNode(relay, relayRadio, rootBSSID, now)
+	relayNode.HasPathTelemetry = true
+	relayNode.PathTelemetry.APBSS[0] = pathtelemetry.APBSS{BSSID: relayBSSID}
+	relayNode.PathTelemetry.NumAPBSS = 1
+	leafNode := pathTestNode(leaf, pathTestMAC(3), relayRadio, now)
+	if got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second); len(got) != 1 || got[0].From != relay {
+		t.Fatalf("v3 physical radio MAC asserted AP ownership: %+v", got)
+	}
+	leafNode.Links[0].Peer = relayBSSID
+	if got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second); len(got) != 2 || got[1].From != leaf || got[1].To != relay {
+		t.Fatalf("v3 owned BSSID did not resolve: %+v", got)
+	}
+}
+
 func TestPathEdgesRejectUnusableObservations(t *testing.T) {
 	now := time.Unix(1000, 0)
 	root, relay := pathTestID(1), pathTestID(2)

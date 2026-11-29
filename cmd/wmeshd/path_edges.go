@@ -55,8 +55,13 @@ func pathEdgesFromReports(root wmproto.NodeID, rootBSSIDs [][6]byte, nodes []con
 				add(n.PathTelemetry.APBSS[i].BSSID, n.ID)
 			}
 		}
-		for i := 0; i < n.NumRadios && i < len(n.Radios); i++ {
-			add(n.Radios[i].MAC, n.ID)
+		if !n.HasPathTelemetry {
+			// Older peers do not report AP ownership. A v3 peer that does
+			// report it must never gain an extra owner from its physical
+			// radio MAC: a QSDK BSSID can differ from that MAC.
+			for i := 0; i < n.NumRadios && i < len(n.Radios); i++ {
+				add(n.Radios[i].MAC, n.ID)
+			}
 		}
 	}
 
