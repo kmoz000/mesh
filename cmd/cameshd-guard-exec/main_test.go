@@ -25,6 +25,23 @@ func TestGuardExecChild(t *testing.T) {
 	os.Exit(0)
 }
 
+func TestDummyStatePathIsExact(t *testing.T) {
+	t.Setenv("CAMESHD_GUARD_TEST", "0")
+	if !safeState("/root/cameshd-procd-dummy-0123456789abcdef") {
+		t.Fatal("exact dummy state path rejected")
+	}
+	for _, path := range []string{
+		"/root/cameshd-procd-dummy-0123456789abcdeg",
+		"/root/cameshd-procd-dummy-0123456789abcdef/child",
+		"/tmp/cameshd-procd-dummy-0123456789abcdef",
+		"/root/cameshd-procd-dummy-0123456789abcde",
+	} {
+		if safeState(path) {
+			t.Fatalf("accepted unsafe dummy state path %q", path)
+		}
+	}
+}
+
 func TestTimedOutRestartKillsDelayedChild(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CAMESHD_GUARD_TEST", "1")

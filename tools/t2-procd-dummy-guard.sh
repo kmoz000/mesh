@@ -44,6 +44,18 @@ watch_alive() {
     fi
 }
 cleanup() {
+    # Serialize against late-start; retain the timer on cancellation failure.
+    exec 9>"$state/transition.lock"
+    flock -x 9 || fail transition_lock_failed
+    : > "$state/disarming"
+    if [ -f "$state/late.pending" ]; then
+        [ -f "$state/restart.group" ] || fail late_owner_not_recorded
+        [ -x "$trial_tmp/guard-exec" ] && [ ! -L "$trial_tmp/guard-exec" ] &&
+            [ "$(sha256sum "$trial_tmp/guard-exec" | awk '{print $1}')" = "$(cat "$state/helper.sha256")" ] || fail late_helper_drift
+        "$trial_tmp/guard-exec" cancel "$state" || fail late_action_not_cancelled
+        [ ! -f "$state/restart.group" ] || fail late_group_still_owned
+        rm -f "$state/late.pending"
+    fi
     # This tool may delete only the name derived from its exact owner token.
     "$ubus" call service delete "{\"name\":\"$service\"}" >/dev/null 2>&1 || :
     absent || fail service_still_present
@@ -76,6 +88,8 @@ case "$action" in
     [ -f "$guard_script" ] && [ ! -L "$guard_script" ] || fail guard_missing
     sha256sum "$guard_script" | awk '{print $1}' > "$state/guard.sha256"
     sha256sum "$hook" | awk '{print $1}' > "$state/hook.sha256"
+    [ -x "$trial_tmp/guard-exec" ] && [ ! -L "$trial_tmp/guard-exec" ] || fail helper_missing
+    sha256sum "$trial_tmp/guard-exec" | awk '{print $1}' > "$state/helper.sha256"
     bootid > "$state/boot_id"
     now=$(uptime); printf '%s\n' "$((now + duration))" > "$state/deadline"
     : > "$state/ready"
@@ -90,6 +104,36 @@ case "$action" in
     mv -f "$active.new.$token" "$active"
     sync
     echo armed
+    ;;
+ late-start)
+    delay=${3:-}
+    case "$delay" in 3|12) ;; *) fail bad_delay;; esac
+    check_active
+    exec 9>"$state/transition.lock"
+    flock -x 9 || fail transition_lock_failed
+    check_active
+    [ ! -f "$state/disarming" ] && [ ! -f "$state/late.pending" ] || fail late_action_pending
+    now=$(uptime)
+    [ "$(( $(cat "$state/deadline") - now ))" -gt 20 ] || [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ] || fail insufficient_guard_time
+    [ -f "$trial_tmp/late-$delay.sh" ] && [ ! -L "$trial_tmp/late-$delay.sh" ] || fail late_script_missing
+    [ "$(sha256sum "$trial_tmp/guard-exec" | awk '{print $1}')" = "$(cat "$state/helper.sha256")" ] || fail late_helper_drift
+    : > "$state/late.pending"
+    sync
+    nohup "$trial_tmp/guard-exec" run "$state" "$trial_tmp/late-$delay.sh" "$((now + 20))" </dev/null > "$trial_tmp/late-$delay.log" 2>&1 &
+    n=0
+    until [ -f "$state/restart.group" ]; do
+        n=$((n+1)); [ "$n" -lt 30 ] || fail late_owner_not_recorded
+        sleep .1
+    done
+    echo late_started
+    ;;
+ late-clear)
+    check_active
+    exec 9>"$state/transition.lock"
+    flock -x 9 || fail transition_lock_failed
+    [ -f "$state/late.pending" ] && [ ! -f "$state/restart.group" ] || fail late_action_still_running
+    rm -f "$state/late.pending"
+    echo late_cleared
     ;;
  watch)
     [ -f "$state/ready" ] || fail state_missing
@@ -120,5 +164,5 @@ case "$action" in
     watch_alive
     printf 'service=%s\ndeadline=%s\nboot_id=%s\n' "$service" "$(cat "$state/deadline")" "$(cat "$state/boot_id")"
     ;;
- *) echo 'usage: guard preflight|arm|watch|cleanup|boot|status 16-hex-token [60]' >&2; exit 2;;
+ *) echo 'usage: guard preflight|arm|late-start|late-clear|watch|cleanup|boot|status 16-hex-token [60|3|12]' >&2; exit 2;;
 esac

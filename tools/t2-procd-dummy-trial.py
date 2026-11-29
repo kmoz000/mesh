@@ -32,6 +32,10 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def digest_json(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def run(argv, timeout=20):
     result = subprocess.run(argv, text=True, capture_output=True, timeout=timeout)
     if result.returncode:
@@ -65,7 +69,7 @@ def record(evidence, phase, value):
 
 
 def preflight(role, name, evidence):
-    output = ssh(role, "set -e; command -v ubus; cat /proc/sys/kernel/random/boot_id; "
+    output = ssh(role, "set -e; command -v ubus; command -v flock; cat /proc/sys/kernel/random/boot_id; "
                        "test ! -e /etc/cameshd-procd-dummy.active; "
                        "test ! -L /etc/cameshd-procd-dummy.active; "
                        "test ! -e /root/t2-procd-dummy-guard.sh; "
@@ -74,12 +78,13 @@ def preflight(role, name, evidence):
                        "test ! -L /etc/init.d/cameshd-procd-dummy-cleanup; "
                        "sha256sum /usr/sbin/wmeshd /etc/init.d/wmeshd")
     lines = output.splitlines()
-    if len(lines) != 4 or not re.fullmatch(r"[0-9a-f-]{36}", lines[1]):
+    if len(lines) != 5 or not re.fullmatch(r"[0-9a-f-]{36}", lines[2]):
         raise RuntimeError("incomplete dummy trial preflight")
     if list_service(role, name):
         raise RuntimeError("dummy procd service already exists")
-    evidence["boot_id"] = lines[1]
-    evidence["baseline_hashes"] = lines[2:]
+    evidence["boot_id"] = lines[2]
+    evidence["baseline_hashes"] = lines[3:]
+    evidence["production_before"] = production_snapshot(role)
     record(evidence, "preflight_absent", {})
 
 
@@ -100,6 +105,7 @@ def stage(role, token, helper):
     remote = f"/tmp/cameshd-procd-dummy-{token}"
     ssh(role, f"mkdir -m 700 {remote}")
     scp(role, helper, remote + "/guard-exec")
+    ssh(role, f"chmod 700 {remote}/guard-exec")
     if ssh(role, f"sha256sum {remote}/guard-exec").split()[0] != sha(helper):
         raise RuntimeError("staged dummy guard helper digest drift")
     hashes = ssh(role, "sha256sum /root/t2-procd-dummy-guard.sh /etc/init.d/cameshd-procd-dummy-cleanup").splitlines()
@@ -108,11 +114,36 @@ def stage(role, token, helper):
 
 
 def guard(role, action, token, *args):
-    if action not in {"preflight", "arm", "status", "cleanup"} or not re.fullmatch(r"[0-9a-f]{16}", token):
+    if action not in {"preflight", "arm", "status", "cleanup", "late-start", "late-clear"} or not re.fullmatch(r"[0-9a-f]{16}", token):
         raise ValueError("unsafe dummy guard command")
     if any(not re.fullmatch(r"[0-9]+", value) for value in args):
         raise ValueError("unsafe dummy guard argument")
     return ssh(role, "sh /root/t2-procd-dummy-guard.sh " + " ".join((action, token, *args)), 30)
+
+
+def production_snapshot(role):
+    raw = ssh(role, "ubus call service list '{\"name\":\"wmeshd\",\"verbose\":true}'")
+    service = json.loads(raw)
+    if set(service) != {"wmeshd"}:
+        raise RuntimeError("production procd service shape changed")
+    instances = service["wmeshd"].get("instances", {})
+    if set(instances) != {"instance1"}:
+        raise RuntimeError("production procd instances changed")
+    instance = instances["instance1"]
+    pid = instance.get("pid")
+    command = instance.get("command")
+    if instance.get("running") is not True or type(pid) is not int or pid < 2 or not isinstance(command, list) or command[0] != "/usr/sbin/wmeshd":
+        raise RuntimeError("production procd instance unhealthy")
+    exe = ssh(role, f"readlink /proc/{pid}/exe")
+    if exe != "/usr/sbin/wmeshd":
+        raise RuntimeError("production process executable changed")
+    probes = ssh(role, "set -e; df -k /overlay; cat /proc/net/wireless; "
+                       "ip route get 10.255.255.38; "
+                       "sha256sum /usr/sbin/wmeshd /etc/init.d/wmeshd")
+    return {"pid": pid, "exe": exe, "command_sha256": digest_json(command),
+            "env_sha256": digest_json(instance.get("env")),
+            "respawn_sha256": digest_json(instance.get("respawn")),
+            "read_only_probes": probes}
 
 
 def service_set(role, name, seconds):
@@ -139,9 +170,8 @@ def delayed_set(role, token, name, delay):
         file.write(f"#!/bin/sh\nsleep {delay}\nubus call service set '{payload}'\n")
         file.flush()
         scp(role, file.name, remote + f"/late-{delay}.sh")
-    ssh(role, f"chmod 700 {remote}/late-{delay}.sh; "
-              f"nohup sh {remote}/late-{delay}.sh </dev/null > {remote}/late-{delay}.log 2>&1 & "
-              f"echo $! > {remote}/late-{delay}.pid")
+    ssh(role, f"chmod 700 {remote}/late-{delay}.sh")
+    guard(role, "late-start", token, str(delay))
 
 
 def absent_fence(role, token, name, seconds, expect_late):
@@ -170,6 +200,12 @@ def cleanup_tools(role, token, name, evidence):
               f"test ! -e /root/cameshd-procd-dummy-{token}; "
               f"test ! -e /tmp/cameshd-procd-dummy-{token}")
     record(evidence, "postcleanup_absent", list_service(role, name))
+    evidence["production_after"] = production_snapshot(role)
+    before = evidence["production_before"]
+    after = evidence["production_after"]
+    for key in ("pid", "exe", "command_sha256", "env_sha256", "respawn_sha256"):
+        if before[key] != after[key]:
+            raise RuntimeError("production service changed during dummy trial: " + key)
 
 
 def trial(role, output, helper):
@@ -196,12 +232,14 @@ def trial(role, output, helper):
         record(evidence, "short_fence", absent_fence(role, token, name, 10, expect_late=True))
         if name not in list_service(role, name):
             raise RuntimeError("short-delay late registration not visible")
+        guard(role, "late-clear", token)
         service_delete(role, name)
         delayed_set(role, token, name, 12)
         record(evidence, "long_fence", absent_fence(role, token, name, 10, expect_late=False))
         time.sleep(3)
         if name not in list_service(role, name):
             raise RuntimeError("post-window registration not visible")
+        guard(role, "late-clear", token)
         record(evidence, "post_window_late_registration", list_service(role, name))
         cleanup_tools(role, token, name, evidence)
         evidence["result"] = "dummy_late_registration_detected_and_cleaned"
