@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
+from alarms import alarm_ticks, score_alarms
+
 from simulate import SCHEMA, TICK_SECONDS
 from train import load_rows
 
@@ -56,44 +58,29 @@ def evaluate(grouped, lag, drop, rssi_ceiling):
     by_scenario = {}
     for sequence in grouped:
         scenario = sequence[0]["scenario"]
-        part = by_scenario.setdefault(scenario, dict(events=0, hits=0, false_alarms=0))
+        part = by_scenario.setdefault(scenario, dict(events=0, hits=0, false_alarms=0, late_alarms=0))
         starts = incident_starts(sequence)
         scores = trend_scores(sequence, lag, drop, rssi_ceiling)
-        alarms = []
-        cooldown = -1
-        armed = True
-        healthy_ticks = 0
-        for i in range(1, len(sequence)):
-            healthy_ticks = healthy_ticks + 1 if sequence[i]["features"][0] > rssi_ceiling else 0
-            if not armed and healthy_ticks >= COOLDOWN_TICKS:
-                armed = True
-            if i < cooldown or sequence[i]["outage"]:
-                continue
-            if armed and scores[i] and scores[i - 1]:
-                alarms.append(i)
-                cooldown = i + COOLDOWN_TICKS
-                armed = False
-        matched = set()
-        for start in starts:
-            eligible = [i for i, alarm in enumerate(alarms)
-                        if i not in matched and start - LEAD_WINDOW_TICKS <= alarm < start]
-            if eligible:
-                alarm_index = min(eligible)
-                matched.add(alarm_index)
-                hits += 1
-                part["hits"] += 1
-                leads.append((start - alarms[alarm_index]) * TICK_SECONDS)
-        misses = len(alarms) - len(matched)
+        alarms = alarm_ticks(scores, COOLDOWN_TICKS,
+                            [r["features"][0] > rssi_ceiling for r in sequence])
+        lead_ticks, misses, late = score_alarms(
+            alarms, starts, [r["outage"] for r in sequence], LEAD_WINDOW_TICKS)
+        hits += len(lead_ticks)
+        part["hits"] += len(lead_ticks)
+        part["late_alarms"] += late
+        leads.extend(ticks * TICK_SECONDS for ticks in lead_ticks)
         false_alarms += misses
         part["false_alarms"] += misses
         total += len(starts)
         part["events"] += len(starts)
         exposure += sum(not row["outage"] for row in sequence) * TICK_SECONDS / 86400
+    total_alarms = hits + false_alarms + sum(part["late_alarms"] for part in by_scenario.values())
     return dict(outage_events=total, predicted_events=hits,
                 outage_recall=round(hits / total, 5) if total else None,
+                late_alarms=sum(part["late_alarms"] for part in by_scenario.values()),
                 false_alarms=false_alarms,
                 false_alarms_per_router_day=round(false_alarms / exposure, 4),
-                alarm_precision=round(hits / (hits + false_alarms), 5) if hits + false_alarms else None,
+                alarm_precision=round(hits / total_alarms, 5) if total_alarms else None,
                 median_lead_seconds=round(float(np.median(leads)), 2) if leads else None,
                 by_scenario={name: dict(**part, recall=round(part["hits"] / part["events"], 5)
                                                if part["events"] else None)

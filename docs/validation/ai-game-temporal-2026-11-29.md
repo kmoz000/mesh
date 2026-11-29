@@ -1,5 +1,7 @@
 # Compact temporal RF alarm: synthetic holdout result
 
+The original alarm loop suppressed alarms using the outage label. The [corrected replay](../../tools/ai-game/README.md#outcome-blind-replay-of-the-frozen-alarms) reports new results for the frozen models.
+
 This is an offline simulation result, not T2 field accuracy. Two deterministic
 216,000-row worlds were generated at two-second cadence. Training used 151,200
 rows from seed `20261129`; threshold selection used its separate 43,200

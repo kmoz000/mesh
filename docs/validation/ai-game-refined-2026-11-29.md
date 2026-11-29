@@ -1,5 +1,7 @@
 # Bounded synthetic RF alarm refinement, 29 November 2026
 
+The original alarm loop suppressed alarms using the outage label. The [corrected replay](../../tools/ai-game/README.md#outcome-blind-replay-of-the-frozen-alarms) reports new results for the frozen models.
+
 This is a second **synthetic-only** experiment. The [original result](ai-game-2026-11-29.md)
 remains unchanged and failed acceptance. No research alarm or model was enabled
 on T2 devices.

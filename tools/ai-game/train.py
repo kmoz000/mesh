@@ -10,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 
+from alarms import alarm_ticks, score_alarms
+
 from simulate import FEATURES, FORMULAS, HORIZON_TICKS, SCHEMA, TICK_SECONDS
 
 LEAD_WINDOW_TICKS = 15  # credit a warning at most 30 seconds before outage
@@ -105,7 +107,7 @@ def episode_metrics(rows, probs, threshold):
     for episode in by_episode.values():
         episode.sort(key=lambda x: x[0]["tick"])
         cause = episode[0][0]["scenario"]
-        cause_counts = by_cause.setdefault(cause, {"events": 0, "hits": 0, "false_alarms": 0})
+        cause_counts = by_cause.setdefault(cause, {"events": 0, "hits": 0, "false_alarms": 0, "late_alarms": 0})
         raw_starts = [i for i, (row, _) in enumerate(episode) if row["outage"] and (i == 0 or not episode[i - 1][0]["outage"])]
         starts = []
         for onset in raw_starts:
@@ -113,30 +115,22 @@ def episode_metrics(rows, probs, threshold):
                 starts.append(onset)  # one incident for flaps within 30 seconds
         events += len(starts)
         cause_counts["events"] += len(starts)
-        alarms = []
-        cooldown = -1
-        for i in range(1, len(episode)):
-            if i < cooldown or episode[i][0]["outage"]:
-                continue
-            if episode[i][1] >= threshold and episode[i - 1][1] >= threshold:
-                alarms.append(i)
-                cooldown = i + 15
-        matched = set()
-        for start in starts:
-            eligible = [a for a in alarms if start - LEAD_WINDOW_TICKS <= a < start and a not in matched]
-            if eligible:
-                a = min(eligible)
-                matched.add(a)
-                hits += 1
-                cause_counts["hits"] += 1
-                leads.append((start - a) * TICK_SECONDS)
-        false_alarms += len(alarms) - len(matched)
-        cause_counts["false_alarms"] += len(alarms) - len(matched)
+        alarms = alarm_ticks([prob >= threshold for _, prob in episode], 15)
+        lead_ticks, misses, late = score_alarms(
+            alarms, starts, [r["outage"] for r, _ in episode], LEAD_WINDOW_TICKS)
+        hits += len(lead_ticks)
+        cause_counts["hits"] += len(lead_ticks)
+        leads.extend(ticks * TICK_SECONDS for ticks in lead_ticks)
+        false_alarms += misses
+        cause_counts["false_alarms"] += misses
+        cause_counts["late_alarms"] += late
     exposure_days = sum(not r["outage"] for r in rows) * TICK_SECONDS / 86400
+    total_alarms = hits + false_alarms + sum(part["late_alarms"] for part in by_cause.values())
     return dict(outage_events=events, predicted_events=hits,
                 outage_recall=round(hits / events, 5) if events else None,
+                late_alarms=sum(part["late_alarms"] for part in by_cause.values()),
                 false_alarms=false_alarms,
-                alarm_precision=round(hits / (hits + false_alarms), 5) if hits + false_alarms else None,
+                alarm_precision=round(hits / total_alarms, 5) if total_alarms else None,
                 false_alarms_per_router_day=round(false_alarms / exposure_days, 4),
                 median_lead_seconds=round(float(np.median(leads)), 2) if leads else None,
                 by_scenario={k: dict(**v, recall=round(v["hits"] / v["events"], 5) if v["events"] else None)
