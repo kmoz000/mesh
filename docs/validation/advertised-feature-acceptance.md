@@ -56,8 +56,11 @@ requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
 transfers. The improvement gate compares the weaker direction and rejects
 material regression in either direction or connect latency. This is a
-software-qualified decision contract; the dedicated endpoint and an
-alternate-parent hardware trial have not been deployed.
+software-qualified decision contract. A [direct-backhaul endpoint trial](../qualification/parent-service-2026-11-29/README.md)
+on the installed T2 pair completed one 32 MiB transfer each way at 654/595
+Mbit/s with a 1.872 ms connect time and 200/200 valid concurrent 100 ms probes
+on each of four paths. The temporary endpoint, firewall rule and probe
+binaries were removed. An alternate-parent hardware trial has not passed.
 
 The protocol's decisions must use fresh capability and operating-state reports:
 radio count, bands, current and supported widths when exposed, AP ownership,
