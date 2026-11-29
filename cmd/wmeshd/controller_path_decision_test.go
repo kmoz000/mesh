@@ -195,6 +195,28 @@ func TestChoosePathDirectiveUsesOnlySelectedRadioOnTwoRadioNode(t *testing.T) {
 	}
 }
 
+func TestChoosePathDirectiveSelectsReadyBSSIDFromMultiBSSParent(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	other := local.APBSS[0]
+	other.BSSID = pathTestMAC(98)
+	local.APBSS = append(local.APBSS, other)
+	nodes[1].PathTelemetry.Candidates[1] = pathtelemetry.Candidate{
+		Radio: 3, BSSID: other.BSSID, FrequencyMHz: other.FrequencyMHz,
+		SSID: other.SSID, Security: other.Security, SignalDBm: -48, AgeMS: 100,
+	}
+	nodes[1].PathTelemetry.NumCandidates = 2
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy)
+	if status != coord.ScheduleReady || d.Directive.TargetBSSID != proof.target {
+		t.Fatalf("exact ready BSSID among two eligible APs rejected: status=%s decision=%+v", status, d)
+	}
+	// Two independent candidate records claiming the exact same ready BSSID
+	// remain ambiguous and must not authorize a command.
+	nodes[1].PathTelemetry.Candidates[1] = nodes[1].PathTelemetry.Candidates[0]
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+		t.Fatalf("duplicate exact candidate authorized: %+v", d)
+	}
+}
+
 func TestControllerPathActorNeverRetriesLostCommandOrSelfReportedOutcome(t *testing.T) {
 	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
 	c := &fakePathControl{}

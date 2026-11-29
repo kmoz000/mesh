@@ -190,10 +190,21 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 	if !ok {
 		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
 	}
+	readiness := child.PathTelemetry.TrialReadiness
+	if !readiness.Present || readiness.CurrentBSSID != from {
+		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+	}
 	var target pathtelemetry.Candidate
 	matches := 0
 	for i := 0; i < child.PathTelemetry.NumCandidates && i < len(child.PathTelemetry.Candidates); i++ {
 		c := child.PathTelemetry.Candidates[i]
+		// A parent can own multiple BSSIDs. Only the one whose exact local
+		// readiness was independently proven is a command candidate; a
+		// duplicate record for that BSSID remains ambiguous below.
+		if c.BSSID != readiness.TargetBSSID || c.Radio != readiness.Radio ||
+			c.FrequencyMHz != readiness.FrequencyMHz {
+			continue
+		}
 		owner, ok := owners[c.BSSID]
 		if !ok || owner.ambiguous || owner.node != intent.To {
 			continue
@@ -210,10 +221,7 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		matches++
 		target = c
 	}
-	readiness := child.PathTelemetry.TrialReadiness
-	if matches != 1 || !readiness.Present || readiness.CurrentBSSID != from ||
-		readiness.TargetBSSID != target.BSSID || readiness.Radio != target.Radio ||
-		readiness.FrequencyMHz != target.FrequencyMHz ||
+	if matches != 1 ||
 		!proof.CanObserve(intent.Node, intent.To, target.BSSID) ||
 		backhaulRadioInMLD(child, target.Radio) ||
 		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
