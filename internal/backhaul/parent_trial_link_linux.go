@@ -74,6 +74,25 @@ func (o *OwnedLinkParentTrial) Snapshot() (ParentTrialSnapshot, error) {
 	return ParentTrialSnapshot{Association: association, Network: network}, nil
 }
 
+// CurrentParentAssociation obtains one completed, owned-profile STATUS
+// readback for readiness. It changes no supplicant state.
+func (l *Link) CurrentParentAssociation() (ParentAssociation, error) {
+	if l == nil || l.netID == "" || l.cfg.SSID == "" {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	status, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
+	if err != nil || !statusComplete(status) || statusField(status, "id") != l.netID {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	bssid, ok := parseMAC(statusField(status, "bssid"))
+	freq, ferr := strconv.ParseUint(statusField(status, "freq"), 10, 16)
+	a := ParentAssociation{BSSID: bssid, SSID: statusField(status, "ssid"), FrequencyMHz: uint16(freq)}
+	if !ok || ferr != nil || !validTrialAssociation(a) || a.SSID != l.cfg.SSID {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	return a, nil
+}
+
 // RequireDetachedRollback makes Join fail closed unless a separate local
 // process has armed before SELECT_NETWORK. Only the explicit runtime opt-in
 // calls this; test-only pure backends can exercise the state machine without

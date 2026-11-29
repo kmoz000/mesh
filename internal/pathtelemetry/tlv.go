@@ -20,6 +20,7 @@ const (
 	typeAPBSS          = 1
 	typeCandidate      = 2
 	typeDirectiveState = 4 // type 3 is exercised as an unknown optional extension
+	typeTrialReadiness = 5 // noncritical; older v3 decoders skip it
 	flagKnown          = 0x80
 	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
 )
@@ -71,6 +72,17 @@ type Extras struct {
 	Candidates     [MaxCandidates]Candidate
 	NumCandidates  int
 	DirectiveState DirectiveState
+	TrialReadiness TrialReadiness
+}
+
+// TrialReadiness is a short-lived agent-local eligibility statement. It is
+// still rechecked before radio mutation and is not forwarding proof.
+type TrialReadiness struct {
+	Present      bool
+	Radio        uint8
+	CurrentBSSID [6]byte
+	TargetBSSID  [6]byte
+	FrequencyMHz uint16
 }
 
 // DirectiveState is an agent-boot scoped gate snapshot. Present distinguishes
@@ -193,6 +205,18 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 	} else if e.DirectiveState != (DirectiveState{}) {
 		return dst[:start], ErrInvalid
 	}
+	if r := e.TrialReadiness; r.Present {
+		if !validMAC(r.CurrentBSSID) || !validMAC(r.TargetBSSID) ||
+			r.CurrentBSSID == r.TargetBSSID || !validFreq(r.FrequencyMHz) {
+			return dst[:start], ErrInvalid
+		}
+		dst = append(dst, typeTrialReadiness, 0, 15, r.Radio)
+		dst = append(dst, r.CurrentBSSID[:]...)
+		dst = append(dst, r.TargetBSSID[:]...)
+		dst = binary.BigEndian.AppendUint16(dst, r.FrequencyMHz)
+	} else if r != (TrialReadiness{}) {
+		return dst[:start], ErrInvalid
+	}
 	if len(dst)-start > MaxBytes {
 		return dst[:start], ErrCapacity
 	}
@@ -223,6 +247,18 @@ func Parse(raw []byte, out *Extras) error {
 		value := raw[:n]
 		raw = raw[n:]
 		switch typ {
+		case typeTrialReadiness:
+			if result.TrialReadiness.Present || len(value) != 15 {
+				return ErrInvalid
+			}
+			r := TrialReadiness{Present: true, Radio: value[0], FrequencyMHz: binary.BigEndian.Uint16(value[13:15])}
+			copy(r.CurrentBSSID[:], value[1:7])
+			copy(r.TargetBSSID[:], value[7:13])
+			if !validMAC(r.CurrentBSSID) || !validMAC(r.TargetBSSID) ||
+				r.CurrentBSSID == r.TargetBSSID || !validFreq(r.FrequencyMHz) {
+				return ErrInvalid
+			}
+			result.TrialReadiness = r
 		case typeDirectiveState:
 			if result.DirectiveState.Present || len(value) != 9 || value[8] > 1 {
 				return ErrInvalid

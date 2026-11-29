@@ -72,8 +72,9 @@ type PathTrialExecutor interface {
 }
 
 type PathTrialSnapshot struct {
-	Outcome wmproto.PathOutcome
-	Active  bool
+	Outcome   wmproto.PathOutcome
+	Active    bool
+	Readiness pathtelemetry.TrialReadiness
 }
 
 // Agent holds one agent's identity, codec, and liveness state.
@@ -95,6 +96,7 @@ type Agent struct {
 	pathOutcome    wmproto.PathOutcome
 	ackedOutcomeID uint64
 	pathActive     bool
+	pathReadiness  pathtelemetry.TrialReadiness
 	protocolV3     bool // explicit opt-in; default runtime remains v2
 	peerMaxVersion uint8
 	peerCapBoot    wmproto.BootID
@@ -339,6 +341,7 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			a.pathOutcome = wmproto.PathOutcome{}
 			a.ackedOutcomeID = 0
 			a.pathActive = false
+			a.pathReadiness = pathtelemetry.TrialReadiness{}
 		}
 		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
 		a.peerCapBoot, a.peerMaxVersion = h.Boot, h.MaxVersion
@@ -452,6 +455,7 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		}
 		extras.DirectiveState = pathtelemetry.DirectiveState{Present: true,
 			HighestAcceptedID: a.directiveGate.LastID, TrialActive: a.pathActive}
+		extras.TrialReadiness = a.pathReadiness
 		var raw [pathtelemetry.MaxBytes]byte
 		var encodedExtras []byte
 		for {
@@ -514,6 +518,7 @@ func (a *Agent) refreshPathTrial() {
 		return
 	}
 	s := a.pathTrial.Snapshot()
+	a.pathReadiness = s.Readiness
 	if s.Outcome.ID == a.directiveGate.LastID && s.Outcome.ID != 0 &&
 		s.Outcome.ID != a.ackedOutcomeID {
 		switch s.Outcome.Status {

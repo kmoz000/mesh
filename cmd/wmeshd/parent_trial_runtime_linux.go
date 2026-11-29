@@ -44,7 +44,82 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 	run := func(d wmproto.PathDirective) wmproto.PathOutcome {
 		return runRuntimeParentTrial(manager, cfg, forward, d)
 	}
-	return agent.NewPathTrialWorker(run), nil
+	w := agent.NewPathTrialWorker(run)
+	w.RequireReadiness()
+	return w, nil
+}
+
+// startParentReadinessWorker keeps control-socket reads, route inspection and
+// ICMP off the authenticated packet loop. Readiness expires after four seconds
+// unless a new exact local proof refreshes it.
+func startParentReadinessWorker(w *agent.PathTrialWorker, cfg parentTrialRuntimeConfig,
+	manager *backhaulManager) func() {
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(done)
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			w.SetReadiness(runtimeParentReadiness(cfg, manager))
+			select {
+			case <-stop:
+				return
+			case <-ticker.C:
+			}
+		}
+	}()
+	return func() { close(stop); <-done }
+}
+
+func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManager) pathtelemetry.TrialReadiness {
+	var absent pathtelemetry.TrialReadiness
+	if manager == nil || !cfg.Enabled {
+		return absent
+	}
+	link := manager.readyParentTrialLink()
+	if link == nil && cfg.OwnerMarker != "" {
+		if manager.claimAdoptedParentProfile(backhaul.BackhaulOwnerMarkerProof{Path: cfg.OwnerMarker}) == nil {
+			link = manager.readyParentTrialLink()
+		}
+	}
+	if link == nil {
+		return absent
+	}
+	current, err := link.CurrentParentAssociation()
+	if err != nil || current.BSSID == cfg.TargetBSSID || current.SSID != manager.cfg.SSID {
+		return absent
+	}
+	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
+	if err != nil {
+		return absent
+	}
+	guard := backhaul.LinuxParentNetworkGuard{}
+	state, err := guard.Capture(manager.cfg.IfName)
+	if err != nil || !parentSourcePresent(state, forward.Source) {
+		return absent
+	}
+	forward.BridgeMaster = state.BridgeMaster
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	err = forward.Verify(ctx, manager.cfg.IfName, current)
+	cancel()
+	if err != nil {
+		return absent
+	}
+	candidates, err := link.CachedCandidates(manager.cfg.SSID, 3*time.Second)
+	if err != nil {
+		return absent
+	}
+	now := time.Now()
+	for _, raw := range candidates {
+		c, ok := pathtelemetry.CandidateFromCache(raw, uint8(manager.cfg.Phy), now)
+		if ok && c.BSSID == cfg.TargetBSSID && c.SSID == current.SSID && c.AgeMS <= 3000 &&
+			c.Security.AKMKnown && c.Security.AKM&pathtelemetry.AKMSAE != 0 &&
+			c.Security.PMFKnown && c.Security.PMF == 2 {
+			return pathtelemetry.TrialReadiness{Present: true, Radio: c.Radio,
+				CurrentBSSID: current.BSSID, TargetBSSID: c.BSSID, FrequencyMHz: c.FrequencyMHz}
+		}
+	}
+	return absent
 }
 
 func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,

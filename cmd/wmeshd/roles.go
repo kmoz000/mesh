@@ -2013,6 +2013,15 @@ func runAgent(args []string) error {
 		stopPathTelemetry := startPathTelemetryWorker(pathCache)
 		defer stopPathTelemetry()
 	}
+	if pathTrial != nil {
+		stopParentReadiness := startParentReadinessWorker(pathTrial, parentTrialRuntimeConfig{
+			Enabled: *parentTrial, ProtocolV3: *protocolV3,
+			TargetNode: targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
+			RootIP: *parentRootIP, SourceIP: *parentSourceIP,
+			OwnerMarker: *parentOwnerMarker,
+		}, bhMgr)
+		defer stopParentReadiness()
+	}
 
 	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
 	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)

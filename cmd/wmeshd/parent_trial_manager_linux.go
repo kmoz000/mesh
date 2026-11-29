@@ -57,6 +57,19 @@ func (m *backhaulManager) parentTrialInProgress() bool {
 	return m.parentTrialActive
 }
 
+func (m *backhaulManager) readyParentTrialLink() *backhaul.Link {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.parentTrialActive || m.forming || m.standbyRepairing || m.mlo.wanted() ||
+		!m.profileOwned || m.link == nil || !m.downAt.IsZero() {
+		return nil
+	}
+	return m.link
+}
+
 // claimAdoptedParentProfile transfers only control of the supplicant network
 // profile after independent ownership proof. It never takes vdev teardown
 // ownership, so existing platform-created T2 interfaces remain protected.

@@ -48,7 +48,9 @@ func TestAgentV3DirectiveQueueOutcomeAndWatermarkRoundTrip(t *testing.T) {
 	c := newController(t)
 	c.EnableProtocolV3()
 	c.EnablePathDirectivesExperimental()
-	exec := &trialExecutor{}
+	exec := &trialExecutor{state: agent.PathTrialSnapshot{Readiness: pathtelemetry.TrialReadiness{
+		Present: true, Radio: 3, CurrentBSSID: from, TargetBSSID: target,
+		FrequencyMHz: 6595}}}
 	ag, err := agent.New(agent.Config{Network: netID, Self: agentID, Controller: ctrlID,
 		KeyID: 3, Key: key, Neighbors: trialNeighbor{peer: from},
 		PathTelemetry: trialSource{candidate: pathtelemetry.Candidate{BSSID: target,
@@ -216,5 +218,28 @@ func TestPathTrialWorkerControllerRestartWaitsForOldTrial(t *testing.T) {
 	}
 	if !w.Queue(wmproto.PathDirective{ID: 1}) {
 		t.Fatal("new controller ID namespace stayed locked after old trial")
+	}
+}
+
+func TestPathTrialWorkerRequiresExactLocalReadiness(t *testing.T) {
+	w := agent.NewPathTrialWorker(func(d wmproto.PathDirective) wmproto.PathOutcome {
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+	})
+	w.RequireReadiness()
+	d := wmproto.PathDirective{ID: 12, Radio: 3, TargetBSSID: [6]byte{2, 1, 2, 3, 4, 6}, FrequencyMHz: 5955}
+	if w.Queue(d) || w.Snapshot().Readiness.Present {
+		t.Fatal("worker accepted a directive without readiness")
+	}
+	w.SetReadiness(pathtelemetry.TrialReadiness{Present: true, Radio: 3,
+		CurrentBSSID: [6]byte{2, 1, 2, 3, 4, 5}, TargetBSSID: d.TargetBSSID,
+		FrequencyMHz: 5180})
+	if w.Queue(d) {
+		t.Fatal("wrong target frequency accepted")
+	}
+	w.SetReadiness(pathtelemetry.TrialReadiness{Present: true, Radio: 3,
+		CurrentBSSID: [6]byte{2, 1, 2, 3, 4, 5}, TargetBSSID: d.TargetBSSID,
+		FrequencyMHz: d.FrequencyMHz})
+	if !w.Queue(d) {
+		t.Fatal("exact ready directive rejected")
 	}
 }

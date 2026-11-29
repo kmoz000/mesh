@@ -2,7 +2,9 @@ package agent
 
 import (
 	"sync"
+	"time"
 
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -10,11 +12,14 @@ import (
 // loop. The runner must own its own independent rollback deadline; the worker
 // is only a bounded admission and reporting layer.
 type PathTrialWorker struct {
-	mu              sync.Mutex
-	run             func(wmproto.PathDirective) wmproto.PathOutcome
-	state           PathTrialSnapshot
-	lastID          uint64
-	resetAfterTrial bool
+	mu               sync.Mutex
+	run              func(wmproto.PathDirective) wmproto.PathOutcome
+	state            PathTrialSnapshot
+	lastID           uint64
+	resetAfterTrial  bool
+	readiness        pathtelemetry.TrialReadiness
+	readinessAt      time.Time
+	requireReadiness bool
 }
 
 func NewPathTrialWorker(run func(wmproto.PathDirective) wmproto.PathOutcome) *PathTrialWorker {
@@ -28,6 +33,11 @@ func (w *PathTrialWorker) Queue(d wmproto.PathDirective) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.state.Active || w.resetAfterTrial || d.ID <= w.lastID {
+		return false
+	}
+	if w.requireReadiness && (!w.readiness.Present || time.Since(w.readinessAt) > 4*time.Second ||
+		w.readiness.TargetBSSID != d.TargetBSSID || w.readiness.Radio != d.Radio ||
+		w.readiness.FrequencyMHz != d.FrequencyMHz) {
 		return false
 	}
 	w.lastID = d.ID
@@ -80,5 +90,26 @@ func (w *PathTrialWorker) Snapshot() PathTrialSnapshot {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	return w.state
+	s := w.state
+	if !s.Active && w.readiness.Present && time.Since(w.readinessAt) <= 4*time.Second {
+		s.Readiness = w.readiness
+	}
+	return s
+}
+
+// RequireReadiness makes a hardware worker reject even authenticated commands
+// when its independent local eligibility cache is absent or stale.
+func (w *PathTrialWorker) RequireReadiness() {
+	w.mu.Lock()
+	w.requireReadiness = true
+	w.mu.Unlock()
+}
+
+// SetReadiness is called by a slow Linux readback worker, never by the packet
+// loop. A zero value immediately retracts readiness.
+func (w *PathTrialWorker) SetReadiness(r pathtelemetry.TrialReadiness) {
+	w.mu.Lock()
+	w.readiness = r
+	w.readinessAt = time.Now()
+	w.mu.Unlock()
 }
