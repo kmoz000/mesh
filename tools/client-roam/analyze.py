@@ -89,6 +89,8 @@ def detect_roams(watch):
                 pending["confirmed_ms"] = s["uptime_ms"]
                 events.append(pending)
                 old, old_at, old_since, pending = bssid, s["uptime_ms"], s["uptime_ms"], None
+    if pending is not None:
+        raise ValueError("association transition did not complete within capture")
     return events
 
 

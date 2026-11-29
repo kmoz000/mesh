@@ -77,6 +77,14 @@ class RoamAnalysisTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no observed traffic recovery"):
             module.analyze(probe, header, watch)
 
+    def test_unfinished_association_is_reported_as_invalid(self):
+        probe, header, watch = fixture()
+        for s in watch:
+            if s["uptime_ms"] >= 5100:
+                s["bssid"] = None
+        with self.assertRaisesRegex(ValueError, "did not complete"):
+            module.analyze(probe, header, watch)
+
 
 if __name__ == "__main__":
     unittest.main()
