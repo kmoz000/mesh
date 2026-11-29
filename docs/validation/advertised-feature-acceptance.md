@@ -22,6 +22,11 @@ The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
 exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
 finite per-hop queues, cutover drops and traffic-gap arithmetic. Its six
 scenarios are synthetic and do not satisfy the real roaming or MLO gates.
+The [incident status contract](../design/incident-status-contract.md) adds
+read-only GPS degradation and guarded RF/management anomaly classification.
+Current Reports lack the counter-presence and PMF rejection evidence needed
+for a live jamming or attack verdict. GPS status does not gate deterministic
+forwarding, and incident status does not actuate a radio or parent switch.
 The runtime audit found that `HealRelocate` constructed a targetless steering
 request that the dispatcher always rejected. Candidate code now leaves that
 weak-link signal advisory and reports `deferred_to_verified_parent_trial` in
@@ -75,6 +80,15 @@ with sequence, model hash, feature presence, logits and class. Its seeded
 fade warnings, with duration/survey missing throughout. The model output
 does not affect live flags. No natural positive field event has been scored;
 field accuracy remains unqualified.
+
+A [bounded online shadow adapter](t2-v2-online-shadow-adaptation-2026-11-29.md)
+can adjust only the model's output head after a matching local deterministic
+event and later independent, source-bound traffic outcome. It rejects
+suspected attacks, injected faults, model-influenced actions, ambiguous probe
+windows and missing required counters; updates have drift, flash-write and
+frozen-holdout guards. Its clean/adversarial replay is synthetic, and the
+adapter has no daemon feed or live actuator. No field accuracy or continuous
+on-device learning result is claimed yet.
 
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
