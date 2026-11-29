@@ -32,7 +32,7 @@ func synthetic(rows ...string) string {
 }
 func TestReplayMissingAndUint32Rates(t *testing.T) {
 	var dst bytes.Buffer
-	r, err := replay(strings.NewReader(synthetic(syntheticRow(1, 1000, "agent-a", 100), syntheticRow(2, 3000, "agent-a", 200))), &dst)
+	r, err := replay(strings.NewReader(synthetic(syntheticRow(1, 1000, "agent-a", 100), syntheticRow(2, 3000, "agent-a", 200))), &dst, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestReplayMissingAndUint32Rates(t *testing.T) {
 }
 func TestReplayCounterResetStartsWindow(t *testing.T) {
 	var dst bytes.Buffer
-	r, err := replay(strings.NewReader(synthetic(syntheticRow(1, 1000, "agent-a", 100), syntheticRow(2, 3000, "agent-a", 200), syntheticRow(3, 5000, "agent-a", 20))), &dst)
+	r, err := replay(strings.NewReader(synthetic(syntheticRow(1, 1000, "agent-a", 100), syntheticRow(2, 3000, "agent-a", 200), syntheticRow(3, 5000, "agent-a", 20))), &dst, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestReplayRejectsSequenceAndBootChanges(t *testing.T) {
 		{syntheticRow(1, 1000, "agent-a", 100), syntheticRow(2, 3000, "agent-b", 200)},
 		{syntheticRow(1, 1000, "agent-a", 100), syntheticRow(2, 900, "agent-a", 200)},
 	} {
-		if _, err := replay(strings.NewReader(synthetic(rows...)), &bytes.Buffer{}); err == nil {
+		if _, err := replay(strings.NewReader(synthetic(rows...)), &bytes.Buffer{}, nil); err == nil {
 			t.Fatalf("accepted invalid capture: %v", rows)
 		}
 	}

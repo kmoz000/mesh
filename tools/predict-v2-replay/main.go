@@ -1,5 +1,5 @@
 // Command predict-v2-replay converts a field status capture to the production
-// V2 shadow feature schema. It never loads weights or controls a device.
+// V2 shadow feature schema. An optional verified V2 bundle scores complete windows offline.
 package main
 
 import (
@@ -80,6 +80,7 @@ type radio struct {
 }
 
 type featureRow struct {
+	Class      *uint8             `json:"class,omitempty"`
 	Sequence   uint64             `json:"sequence"`
 	UptimeMs   uint64             `json:"uptime_ms"`
 	Link       string             `json:"link"`
@@ -88,6 +89,8 @@ type featureRow struct {
 	Features   predict.FeaturesV2 `json:"features_q8_8"`
 }
 type report struct {
+	ModelSHA256             string             `json:"model_weights_sha256,omitempty"`
+	ScoredRows              int                `json:"scored_rows,omitempty"`
 	SourceSHA256            string             `json:"source_sha256"`
 	SchemaHash              string             `json:"schema_hash"`
 	HeaderBoot              string             `json:"header_boot"`
@@ -197,8 +200,11 @@ func surveyFor(t telemetry, c capture) *survey {
 	return nil
 }
 
-func replay(in io.Reader, features io.Writer) (report, error) {
+func replay(in io.Reader, features io.Writer, model *predict.MLPV2) (report, error) {
 	var out report
+	if model != nil {
+		out.ModelSHA256 = hex.EncodeToString(model.WeightsSHA256[:])
+	}
 	h := sha256.New()
 	s := bufio.NewScanner(io.TeeReader(in, h))
 	s.Buffer(make([]byte, 64*1024), 2*1024*1024)
@@ -364,6 +370,11 @@ func replay(in io.Reader, features io.Writer) (report, error) {
 			}
 			schemaHash := predict.V2SchemaHash()
 			row := featureRow{Sequence: c.Sequence, UptimeMs: c.CapturedUptimeMs, Link: key, Generation: st.generation, SchemaHash: hex.EncodeToString(schemaHash[:]), Features: f}
+			if model != nil && predict.V2WindowReady(st.ring) {
+				class := predict.Argmax(model.Forward(f))
+				row.Class = &class
+				out.ScoredRows++
+			}
 			b, _ := json.Marshal(row)
 			if _, err := w.Write(append(b, '\n')); err != nil {
 				return out, err
@@ -393,10 +404,22 @@ func replay(in io.Reader, features io.Writer) (report, error) {
 func main() {
 	input := flag.String("input", "", "field capture JSONL path")
 	output := flag.String("output", "", "feature JSONL output path")
+	modelPath := flag.String("model", "", "optional schema-verified V2 bundle for offline scoring")
 	flag.Parse()
 	if *input == "" || *output == "" {
 		fmt.Fprintln(os.Stderr, "usage: predict-v2-replay -input capture.jsonl -output features.jsonl")
 		os.Exit(2)
+	}
+	var model *predict.MLPV2
+	if *modelPath != "" {
+		bundle, err := predict.LoadModelBundle(*modelPath)
+		if err != nil {
+			fatal(err)
+		}
+		model, err = predict.DecodeV2Shadow(bundle)
+		if err != nil {
+			fatal(err)
+		}
 	}
 	in, err := os.Open(*input)
 	if err != nil {
@@ -408,7 +431,7 @@ func main() {
 		fatal(err)
 	}
 	defer out.Close()
-	rep, err := replay(in, out)
+	rep, err := replay(in, out, model)
 	if err != nil {
 		out.Close()
 		os.Remove(*output)
