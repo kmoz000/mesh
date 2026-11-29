@@ -1,0 +1,21 @@
+Sun Nov 29 04:59:11 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+115: wantastic0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1420 qdisc fq_codel state UNKNOWN group default qlen 500
+    inet 10.255.255.39/32 scope global wantastic0
+       valid_lft forever preferred_lft forever
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+bssid=02:03:7f:12:dd:df
+freq=6595
+wpa_state=COMPLETED
+ 3946 root     1237m S    /usr/sbin/wmeshd agent -net 0011223344556677 -contro
+31638 root     1477m S    /usr/bin/wantasticd connect --config /etc/wantastic/
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=2.663 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=1.625 ms
+64 bytes from 10.98.98.1: seq=2 ttl=64 time=1.619 ms
+
+--- 10.98.98.1 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.619/1.969/2.663 ms
