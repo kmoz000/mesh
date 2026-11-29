@@ -229,7 +229,9 @@ def test_root_deadline_gate():
     assert source != GUARD.read_text(), 'expected deliberate live gate missing'
     GUARD.write_text(source)
     now = str(int(time.time()))
-    env = {'WMESH_SAME_APPLY': 'YES', 'WMESH_ROOT_GUARD_CHECKED_EPOCH': now}
+    env = {'WMESH_SAME_APPLY': 'YES',
+           'WMESH_SAME_OWNER_TOKEN': '0123456789abcdef',
+           'WMESH_ROOT_GUARD_CHECKED_EPOCH': now}
     for remaining in ('109', '0'):
         p = run('/bin/sh', str(GUARD), 'start', 't1', '60', ok=False,
                 env={**env, 'WMESH_ROOT_GUARD_REMAINING_S': remaining})
