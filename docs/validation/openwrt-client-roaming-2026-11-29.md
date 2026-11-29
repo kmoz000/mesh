@@ -20,3 +20,24 @@ The fixture exercises hostapd, wpa_supplicant, the actual daemon subcommand, Lin
 Run `tools/vlab/vlab.py setup`, then `tools/vlab/vlab.py client-roam --dispatch cameshd --json roam.json` using a tree with the dispatcher, or pass `--bin /path/to/linux-arm64/cameshd`. Use `--dispatch hostapd` to drive the reference AP interface directly. The command saves per-request receipts, AP responses and the complete compressed traffic trace. It exits unsuccessfully if any request, observed target authorization, BTM acceptance, bracketing traffic evidence or post-move service check fails.
 
 Each captured campaign includes a receipt and the raw per-packet records in the adjacent gzip file. [Direct initial](evidence/openwrt-client-roam/baseline.json) · [Direct with observer](evidence/openwrt-client-roam/verified.json) · [Short product trial](evidence/openwrt-client-roam/product0.json) · [Five-second product trial](evidence/openwrt-client-roam/product-final.json)
+
+## Client-measured selection
+
+The conditional command used the client and source hostapd socket as inputs.
+It discovered the other AP from hostapd's neighbor database and asked the
+protected station for fresh passive 802.11k beacon reports for both BSSIDs.
+The minimum gain was 6 dB. With equal simulated transmit settings the serving
+RCPI was 160 and the command held the association. Reducing the serving
+simulated AP's transmit power changed the client's readings to 120 versus
+160, a 20 dB advantage for the other AP. The client accepted the invitation,
+authorized on the expected BSSID and answered a source-bound service probe
+within 1.900 seconds of the power-change command. This was one decision in
+each condition on three hwsim radios. [Measured decision receipt](evidence/openwrt-client-roam/measured-gain.txt)
+
+To reproduce in the isolated guest, install the candidate binary at
+`/root/cameshd`, run `sh client-roam.sh up`, then `sh client-roam.sh quality`
+and `sh client-roam.sh down`. Each AP needs its peer's same-ESS neighbor
+record. The source verifies the authorized client's protected association.
+Missing client measurement support or inconclusive measurements withhold
+the measured invitation. hostapd supplies radio measurements through
+`REQ_BEACON` and `BEACON-RESP-RX`. [Upstream hostapd control implementation](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/hostapd/ctrl_iface.c) · [Upstream radio measurement handling](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/refs/heads/main/src/ap/rrm.c)

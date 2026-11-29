@@ -171,9 +171,38 @@ trials() {
 	cat "$D/events"
 }
 
+# Change the serving simulated transmitter's power while keeping the target
+# AP constant. The measured command discovers the candidate from hostapd.
+quality() {
+	from=$A; to=$B
+	sta=$(ns "$S" cat /sys/class/net/sta0/address)
+	auth "$from" "$(bssid "$from")" "$sta" || { from=$B; to=$A; }
+	auth "$from" "$(bssid "$from")" "$sta"
+	for node in "$A" "$B"; do ns "$node" iw dev ap0 set txpower auto; done
+	eval_roam() { ns "$from" /root/cameshd client-roam -socket "$D/$from.ctrl/ap0" -station "$sta" -min-gain-db 6; }
+	result=$(eval_roam); echo "$result"
+	echo "$result" | grep -q '^decision=hold '
+	auth "$from" "$(bssid "$from")" "$sta"
+	start=$(marker)
+	ns "$from" iw dev ap0 set txpower fixed 0
+	trap 'ns "$from" iw dev ap0 set txpower auto' EXIT
+	result=$(eval_roam); echo "$result"
+	echo "$result" | grep -q '^hostapd_accepted=true '
+	while [ "$(marker)" -lt "$((start+6000))" ]; do
+		if auth "$to" "$(bssid "$to")" "$sta" && service_reply; then
+			echo "target=$(bssid "$to") authorized=true service_reply=true elapsed_ms=$(($(marker)-start))"
+			return
+		fi
+		sleep .05
+	done
+	echo "target authorization or end-to-end service timeout" >&2
+	return 1
+}
+
 case "${1:-}" in
 	up) setup_roam ;;
 	down) down_roam ;;
 	run) trials "${2:-hostapd}" ;;
+ quality) quality ;;
 	*) exit 2 ;;
 esac

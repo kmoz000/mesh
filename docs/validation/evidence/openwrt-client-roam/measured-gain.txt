@@ -1,0 +1,4 @@
+decision=hold source_rcpi=160 measured_candidates=1 min_gain_db=6
+decision=invite source_rcpi=120 target_rcpi=160 min_gain_db=6
+hostapd_accepted=true source=02:00:00:00:01:00 station=02:00:00:00:02:00 target=02:00:00:00:00:00
+target=02:00:00:00:00:00 authorized=true service_reply=true elapsed_ms=1900
