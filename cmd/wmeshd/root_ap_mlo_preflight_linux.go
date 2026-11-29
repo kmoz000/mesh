@@ -93,7 +93,10 @@ func rootAPMLOPreflight(args []string) error {
 			return fmt.Errorf("MLO BSS already active on %s: %w", l.Interface, err)
 		}
 	}
-	fmt.Printf("mlo_preflight=ready links=%d fallback=%s source=%s peer=%s\n",
+	// The router can verify its local fallback, but it cannot see whether the
+	// operator's host SSH path depends on the radio or overlay being changed.
+	// Do not emit a bare 'ready' that could authorize a disruptive MLO trial.
+	fmt.Printf("mlo_preflight=local_ready independent_host_management=unverified links=%d fallback=%s source=%s peer=%s\n",
 		len(spec.Profile.Links), spec.Fallback.Interface, spec.Fallback.SourceIP, spec.Fallback.PeerIP)
 	return nil
 }

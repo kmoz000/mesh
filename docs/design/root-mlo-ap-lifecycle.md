@@ -41,6 +41,13 @@ explicit EHT AP capability in `iw phy ... info`, a working independent
 fallback, and absent MLO BSS sockets. Missing evidence fails closed. The
 current VIF creation path does not emit a controlled receipt, so this CLI
 does not provision VIFs or offer a live `ADD` command yet.
+Even if the local check passes, it reports `mlo_preflight=local_ready` with
+`independent_host_management=unverified`: the router cannot prove how the
+operator's SSH path reaches it. The
+[host route audit](../validation/t2-mlo-management-route-audit-2026-11-29.md)
+currently rejects both management IPs and the apparent Ethernet forward as
+tunnel-routed. A route candidate would still need an outage-survival proof
+before AP/VIF mutation.
 
 Retained T2 MLD VIFs without a creation receipt do not qualify for a silent
 owner manifest based on sysfs alone. An explicit guarded adoption could be
