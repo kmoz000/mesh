@@ -108,8 +108,18 @@ func PlanAdvisoryParents(root wmproto.NodeID, now time.Time, edges []AdvisoryPat
 	})
 }
 
-// AdvisoryUpgradeMeasured requires rate evidence for both links. A normal
-// unassociated candidate has TXRate100K=0 and therefore fails this gate.
-func AdvisoryUpgradeMeasured(current, target AdvisoryLinkEvidence) bool {
-	return current.TXRate100K > 0 && target.TXRate100K > 0
+// AdvisoryUpgradeMeasured requires fresh, verified rate evidence for both
+// edges. A normal unassociated candidate has TXRate100K=0 and fails. This
+// helper alone does not authorize an association or prove forwarding.
+func AdvisoryUpgradeMeasured(current, target AdvisoryPathEdge, now time.Time, maxAge time.Duration) bool {
+	if now.IsZero() || maxAge <= 0 {
+		return false
+	}
+	for _, edge := range []AdvisoryPathEdge{current, target} {
+		if !edge.Verified || edge.SeenAt.IsZero() || edge.SeenAt.After(now) ||
+			now.Sub(edge.SeenAt) > maxAge || edge.Evidence.TXRate100K == 0 {
+			return false
+		}
+	}
+	return true
 }

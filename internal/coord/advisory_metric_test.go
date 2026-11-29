@@ -71,12 +71,20 @@ func TestAdvisoryPlannerDiffersFromHopCountButCannotIssueUnmeasuredUpgrade(t *te
 	}
 	t.Logf("simulation: hop-count parent=1, advisory parent=3; direct cost=%d, relay path cost=%d; target capacity measured=false",
 		AdvisoryPathCost(weak), AdvisoryPathCost(unknownTarget)+AdvisoryPathCost(strong))
-	if AdvisoryUpgradeMeasured(weak, unknownTarget) {
+	if AdvisoryUpgradeMeasured(edges[0], edges[1], pathEpoch, 3*time.Second) {
 		t.Fatal("scan-only target authorized a measured-capacity upgrade")
 	}
-	unknownTarget.TXRate100K = 20000
-	if !AdvisoryUpgradeMeasured(weak, unknownTarget) {
+	edges[1].Evidence.TXRate100K = 20000
+	if !AdvisoryUpgradeMeasured(edges[0], edges[1], pathEpoch, 3*time.Second) {
 		t.Fatal("two measured links rejected")
+	}
+	edges[1].SeenAt = pathEpoch.Add(-4 * time.Second)
+	if AdvisoryUpgradeMeasured(edges[0], edges[1], pathEpoch, 3*time.Second) {
+		t.Fatal("stale target rate authorized an upgrade")
+	}
+	edges[1].SeenAt, edges[1].Verified = pathEpoch, false
+	if AdvisoryUpgradeMeasured(edges[0], edges[1], pathEpoch, 3*time.Second) {
+		t.Fatal("unverified target rate authorized an upgrade")
 	}
 }
 
