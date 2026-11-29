@@ -2,6 +2,7 @@ package agent_test
 
 import (
 	"net/netip"
+	"reflect"
 	"testing"
 	"time"
 
@@ -14,6 +15,22 @@ import (
 type fakeRouteExecutor struct {
 	last    wmproto.RouteDirective
 	outcome pathtelemetry.RouteOutcome
+}
+
+type testClaimStore struct {
+	snapshot controller.ClaimSnapshot
+	exists   bool
+}
+
+func (s *testClaimStore) Load() (controller.ClaimSnapshot, bool, error) {
+	return s.snapshot, s.exists, nil
+}
+func (s *testClaimStore) CompareAndSwap(expected controller.ClaimSnapshot, next controller.ClaimSnapshot) error {
+	if !reflect.DeepEqual(s.snapshot, expected) {
+		return controller.ErrClaimStore
+	}
+	s.snapshot, s.exists = next, true
+	return nil
 }
 
 func (w *fakeRouteExecutor) Queue(d wmproto.RouteDirective) bool {
@@ -49,6 +66,9 @@ func TestAuthenticatedRoutePrepareRejectedWithoutExecutor(t *testing.T) {
 	c := newController(t)
 	c.EnableProtocolV3()
 	c.EnableRouteDirectivesExperimental()
+	if err := c.EnableClientClaimStore(&testClaimStore{}); err != nil {
+		t.Fatal(err)
+	}
 	src := &cachedPathSource{extras: routedExtras()}
 	a := pathAgent(t, agentID, src, true)
 	prove(t, c, a, now)
@@ -109,6 +129,9 @@ func TestAuthenticatedRoutePrepareCommitWithdrawWithMockWorker(t *testing.T) {
 	c := newController(t)
 	c.EnableProtocolV3()
 	c.EnableRouteDirectivesExperimental()
+	if err := c.EnableClientClaimStore(&testClaimStore{}); err != nil {
+		t.Fatal(err)
+	}
 	src := &cachedPathSource{extras: routedExtras()}
 	w := &fakeRouteExecutor{}
 	a, err := agent.New(agent.Config{Network: netID, Self: agentID, Controller: ctrlID,

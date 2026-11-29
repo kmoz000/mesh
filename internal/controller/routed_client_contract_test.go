@@ -14,6 +14,7 @@ func TestRouteControllerPrepareCommitWithdrawGates(t *testing.T) {
 	c := &Controller{protocolV3: true, routeDirectives: true}
 	id, boot := wmproto.NodeID{1}, wmproto.BootID{2}
 	c.agents[0] = agentCfg{used: true, id: id, havePinned: true, pinnedBoot: boot}
+	c.claimStore = &claimStoreMock{}
 	r := pathtelemetry.ClientRoute{Present: true,
 		Prefix: netip.MustParsePrefix("192.168.201.0/24"), Gateway: netip.MustParseAddr("192.168.201.1"),
 		BackhaulIP: netip.MustParseAddr("10.98.98.2"), ClientIf: "br-client", BackhaulIf: "wmbhsta0",
@@ -22,6 +23,8 @@ func TestRouteControllerPrepareCommitWithdrawGates(t *testing.T) {
 	c.nodes[0] = nodeRecord{used: true, Node: Node{ID: id, Boot: boot, Sequence: 10,
 		LastReport: now, HasPathTelemetry: true,
 		PathTelemetry: pathtelemetry.Extras{ClientRoute: r}, ClientRouteClaim: r}}
+	c.claims = ClaimSnapshot{Revision: 1, Claims: []ClientClaim{{AgentID: id, Route: r, Active: true, AcceptedAt: now}}}
+	c.claimStore = &claimStoreMock{snapshot: c.claims, exists: true}
 	hash, err := pathtelemetry.ClientRouteDigest(r)
 	if err != nil {
 		t.Fatal(err)

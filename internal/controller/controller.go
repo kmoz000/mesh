@@ -138,6 +138,8 @@ type Controller struct {
 	protocolV3      bool // explicit opt-in; default runtime remains v2
 	pathDirectives  bool // separate opt-in, never enabled by the current runtime
 	routeDirectives bool // separate opt-in; current daemon never enables this
+	claimStore      ClaimStore
+	claims          ClaimSnapshot
 }
 
 // EnableProtocolV3 opts this controller into v3 capability advertisement and
@@ -525,6 +527,10 @@ func (c *Controller) checkClientRouteClaim(sender wmproto.NodeID, incoming patht
 	if !incoming.Present {
 		return nil
 	}
+	if c.claimStore != nil {
+		if err := c.claimStoreCurrent(); err != nil { return err }
+		return c.checkDurableClaim(sender, incoming)
+	}
 	for i := range c.nodes {
 		n := &c.nodes[i]
 		if !n.used || !n.ClientRouteClaim.Present {
@@ -554,6 +560,9 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, pathExtras patht
 	rec := c.slotFor(h.Sender, now)
 	if rec == nil {
 		return ErrCapacity
+	}
+	if err := c.persistClientClaim(h.Sender, pathExtras.ClientRoute, now); err != nil {
+		return err
 	}
 	if !rec.used || rec.Boot != h.Boot {
 		c.changes++

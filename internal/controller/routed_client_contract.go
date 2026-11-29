@@ -52,10 +52,11 @@ func (c *Controller) EnableRouteDirectivesExperimental() { c.routeDirectives = t
 // calling this; no current daemon path calls it.
 func (c *Controller) ArmRouteDirective(id wmproto.NodeID, boot wmproto.BootID, seq uint64,
 	d wmproto.RouteDirective, root RootRouteReadback, now time.Time) error {
-	if c == nil || !c.protocolV3 || !c.routeDirectives ||
+	if c == nil || !c.protocolV3 || !c.routeDirectives || c.claimStore == nil ||
 		d.ID == 0 || d.PlanHash == ([16]byte{}) || d.TrialSeconds == 0 || d.TrialSeconds > 30 {
 		return ErrRouteNotReady
 	}
+	if err := c.claimStoreCurrent(); err != nil { return ErrRouteNotReady }
 	cfg := c.findAgent(id)
 	n := c.find(id)
 	if cfg == nil || n == nil || !cfg.havePinned || cfg.pinnedBoot != boot ||
@@ -69,6 +70,10 @@ func (c *Controller) ArmRouteDirective(id wmproto.NodeID, boot wmproto.BootID, s
 			return ErrRouteNotReady
 		}
 		r := n.PathTelemetry.ClientRoute
+		i := c.claimIndex(id)
+		if i < 0 || !c.claims.Claims[i].Active || c.claims.Claims[i].Route.Prefix != r.Prefix {
+			return ErrRouteNotReady
+		}
 		if !r.Present || r.AgeMS > 3000 || r.Flags != pathtelemetry.RequiredClientRouteFlags ||
 			r.Prefix != d.ClientPrefix || r.Gateway != d.ClientGateway ||
 			r.DHCPGeneration != d.DHCPGeneration || r.LeaseGeneration != d.LeaseGeneration {
