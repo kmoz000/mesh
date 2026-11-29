@@ -66,6 +66,11 @@ clear_guard() {
         case "$guard_pid" in ''|*[!0-9]*) ;; *) [ "$guard_pid" = "$$" ] || kill "$guard_pid" 2>/dev/null || : ;; esac
     fi
     rm -f "$save_dir/guard.ready" "$save_dir/guard.pid"
+    helper_dir=/tmp/wmeshd-candidate12-helper-$save_id
+    if [ -d "$helper_dir" ] && [ ! -L "$helper_dir" ]; then
+        rm -f "$helper_dir/daemon.gz"
+        rmdir "$helper_dir" 2>/dev/null || :
+    fi
 }
 disarm_boot() {
     active=/etc/wmeshd-candidate12-rollback.active
