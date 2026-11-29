@@ -189,7 +189,7 @@ func TestV2ShadowScoreNeverChangesLiveFlags(t *testing.T) {
 	h := &linkHealthTracker{shadow: bundle, shadowModel: m, shadowTrace: &trace}
 	s := nlwifi.Station{MAC: [6]byte{9}, SignalDBm: -45, TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
 		HaveSignal: true, HaveTx: true, HaveRx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
-		HaveTxBytes: true, HaveRxBytes: true, TxPackets: 100, TXBytesBits: 32, RXBytesBits: 32}
+		HaveTxBytes: true, HaveRxBytes: true, TxPackets: 100, TxBytesBits: 32, RxBytesBits: 32}
 	for i := 0; i < 9; i++ {
 		s.TxPackets += 20
 		s.TxBytes += 2000
