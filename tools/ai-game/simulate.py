@@ -44,7 +44,7 @@ def clamp(x, low=0.0, high=1.0):
     return min(high, max(low, x))
 
 
-def make_episode(seed, episode_id, ticks):
+def make_episode(seed, episode_id, ticks, *, include_raw=False):
     rng = random.Random((seed << 32) ^ episode_id)
     # Each block of ten episodes contains every split, and blocks rotate
     # through causes. The held-out set therefore covers all causes.
@@ -130,10 +130,13 @@ def make_episode(seed, episode_id, ticks):
             float(has_duration), float(has_duration), clamp(math.log2(width / 20) / 4), float(mlo),
         ]
         upcoming = any(r["outage"] for r in raw[t + 1:t + 1 + HORIZON_TICKS])
-        yield dict(schema=SCHEMA, world_seed=seed, split=split, episode=episode_id, tick=t,
+        row = dict(schema=SCHEMA, world_seed=seed, split=split, episode=episode_id, tick=t,
                    scenario=cause, standard=standard, width_mhz=width,
                    duration_available=has_duration, features=[round(x, 6) for x in feature],
                    outage=int(s["outage"]), imminent=int(upcoming and not s["outage"]))
+        if include_raw:
+            row["raw"] = s
+        yield row
 
 
 @contextmanager
