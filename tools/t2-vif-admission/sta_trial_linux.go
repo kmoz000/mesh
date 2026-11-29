@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -54,14 +55,14 @@ func privateSAE(path string) (string, error) {
 
 type relayRadio struct{ State, BSSID, Freq, Beacon, Channel string }
 
-func relayBaseline() (relayRadio, error) {
+func relayBaseline(stock, socket, frequency string) (relayRadio, error) {
 	var state relayRadio
-	raw, err := apRead("hostapd_cli", "-p", "/var/run/hostapd-wifi3", "-i", "ath3", "status")
+	raw, err := apRead("hostapd_cli", "-p", socket, "-i", stock, "status")
 	if err != nil {
 		return state, err
 	}
 	m := apFields(raw)
-	info, err := apRead("iw", "dev", "ath3", "info")
+	info, err := apRead("iw", "dev", stock, "info")
 	if err != nil {
 		return state, err
 	}
@@ -71,7 +72,7 @@ func relayBaseline() (relayRadio, error) {
 			state.Channel = strings.TrimSpace(line)
 		}
 	}
-	if state.State != "ENABLED" || state.BSSID == "" || state.Freq != "5955" || state.Beacon != "100" || m["num_sta[0]"] != "0" || state.Channel == "" {
+	if state.State != "ENABLED" || state.BSSID == "" || state.Freq != frequency || state.Beacon != "100" || m["num_sta[0]"] != "0" || state.Channel == "" {
 		return state, errors.New("stock relay AP unsuitable for trial")
 	}
 	link, e := apRead("iw", "dev", "wmbhsta0", "link")
@@ -85,21 +86,65 @@ func relayBaseline() (relayRadio, error) {
 	_, err = apRead("ping", "-I", "10.98.98.2", "-c", "1", "-W", "1", "10.98.98.1")
 	return state, err
 }
-func staConfig(ctrl, bssid, key string) string {
-	return fmt.Sprintf("ctrl_interface=%s\nupdate_config=0\nsae_pwe=1\npmf=2\nfreq_list=5955\nnetwork={\n ssid=\"%s\"\n bssid=%s\n freq_list=5955\n scan_freq=5955\n key_mgmt=SAE\n proto=RSN\n pairwise=CCMP\n group=CCMP\n ieee80211w=2\n sae_password=\"%s\"\n}\n", ctrl, testSSID, bssid, key)
+func staConfig(ctrl, bssid, key, frequency string) string {
+	return fmt.Sprintf("ctrl_interface=%s\nupdate_config=0\nsae_pwe=1\npmf=2\nfreq_list=%[5]s\nnetwork={\n ssid=\"%[2]s\"\n bssid=%[3]s\n freq_list=%[5]s\n scan_freq=%[5]s\n key_mgmt=SAE\n proto=RSN\n pairwise=CCMP\n group=CCMP\n ieee80211w=2\n sae_password=\"%[4]s\"\n}\n", ctrl, testSSID, bssid, key, frequency)
 }
 
-func verifyCompletedStation(m map[string]string, bssid, addr string) error {
+func verifyCompletedStation(m map[string]string, bssid, addr, frequency string) error {
 	id, err := strconv.Atoi(m["id"])
 	if err != nil || id < 0 || m["wpa_state"] != "COMPLETED" || m["bssid"] != bssid || m["ssid"] != testSSID ||
-		m["freq"] != "5955" || m["key_mgmt"] != "SAE" || m["address"] != addr {
+		m["freq"] != frequency || m["key_mgmt"] != "SAE" || m["address"] != addr {
 		return errors.New("associated station profile mismatch")
 	}
 	return nil
 }
 
+func stationEndpoint(name string, verify func() error) error {
+	if err := apEndpointFree(); err != nil {
+		return err
+	}
+	if _, err := apRead("ip", "-4", "addr", "add", "198.18.88.2/30", "dev", name); err != nil {
+		return err
+	}
+	// Removing the socket-owned device also removes its ephemeral address and route.
+	for _, reverse := range []bool{false, true} {
+		route, err := apRead("ip", "-4", "route", "get", "198.18.88.1", "from", "198.18.88.2")
+		if err != nil || !strings.Contains(route+" ", "198.18.88.1 from 198.18.88.2 dev "+name+" ") {
+			return errors.New("station endpoint route mismatch")
+		}
+		if err := verify(); err != nil {
+			return err
+		}
+		args := []string{"-c", "198.18.88.1", "-B", "198.18.88.2", "-t", "4", "-P", "1", "-J"}
+		direction := "station_to_ap"
+		if reverse {
+			args = append(args, "-R")
+			direction = "ap_to_station"
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
+		data, err := exec.CommandContext(ctx, "iperf3", args...).Output()
+		cancel()
+		if err != nil {
+			return fmt.Errorf("iperf3 %s: %w", direction, err)
+		}
+		var result struct {
+			End struct {
+				Received struct {
+					Bytes uint64
+					Rate  float64 `json:"bits_per_second"`
+				} `json:"sum_received"`
+			}
+		}
+		if err := json.Unmarshal(data, &result); err != nil || result.End.Received.Bytes == 0 || result.End.Received.Rate <= 0 {
+			return errors.New("missing iperf3 receiver result")
+		}
+		fmt.Printf("TCP_RECEIVER direction=%s bytes=%d mbit_per_second=%.3f\n", direction, result.End.Received.Bytes, result.End.Received.Rate/1e6)
+	}
+	return verify()
+}
+
 // Arguments contain only the intended test AP, local address and credential path.
-func stationTrialMain(args []string) (err error) {
+func stationTrialMain(args []string, lowerBand bool) (err error) {
 	if len(args) != 3 {
 		return errors.New("station-trial BSSID PRIVATE_STATION_MAC TMPFS_KEY_FILE")
 	}
@@ -115,7 +160,11 @@ func stationTrialMain(args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	initial, err := relayBaseline()
+	stock, socket, frequency := "ath3", "/var/run/hostapd-wifi3", "5955"
+	if lowerBand {
+		stock, socket, frequency = "ath0", "/var/run/hostapd-wifi0", "2417"
+	}
+	initial, err := relayBaseline(stock, socket, frequency)
 	if err != nil {
 		return err
 	}
@@ -131,7 +180,7 @@ func stationTrialMain(args []string) (err error) {
 			return errors.New("station MAC in use")
 		}
 	}
-	n, err := phy("ath3")
+	n, err := phy(stock)
 	if err != nil {
 		return err
 	}
@@ -214,7 +263,7 @@ func stationTrialMain(args []string) (err error) {
 	defer os.RemoveAll(dir)
 	ctrl := filepath.Join(dir, "ctrl")
 	config := filepath.Join(dir, "station.conf")
-	if e = os.WriteFile(config, []byte(staConfig(ctrl, args[0], key)), 0600); e != nil {
+	if e = os.WriteFile(config, []byte(staConfig(ctrl, args[0], key, frequency)), 0600); e != nil {
 		return e
 	}
 	daemon := exec.Command("wpa_supplicant", "-Dnl80211", "-i", name, "-c", config)
@@ -236,7 +285,7 @@ func stationTrialMain(args []string) (err error) {
 	last := "unavailable"
 	for deadline := time.Now().Add(25 * time.Second); time.Now().Before(deadline); {
 		time.Sleep(300 * time.Millisecond)
-		if state, e := relayBaseline(); e != nil || state != initial {
+		if state, e := relayBaseline(stock, socket, frequency); e != nil || state != initial {
 			return errors.New("production relay radio or fallback changed")
 		}
 		select {
@@ -254,15 +303,29 @@ func stationTrialMain(args []string) (err error) {
 		if last != "COMPLETED" {
 			continue
 		}
-		if e := verifyCompletedStation(m, args[0], target.String()); e != nil {
+		if e := verifyCompletedStation(m, args[0], target.String(), frequency); e != nil {
 			return e
 		}
 		pmf, e := apRead("wpa_cli", "-p", ctrl, "-i", name, "get_network", m["id"], "ieee80211w")
 		if e != nil || strings.TrimSpace(pmf) != "2" {
 			return errors.New("PMF readback failed")
 		}
-		fmt.Printf("STA_COMPLETED iface=%s ifindex=%d station_mac=%s bssid=%s frequency=5955 pmf_required=true key_mgmt=SAE\n", name, owner.Ifindex, target, args[0])
-		return nil
+		fmt.Printf("STA_COMPLETED iface=%s ifindex=%d station_mac=%s bssid=%s frequency=%s pmf_required=true key_mgmt=SAE\n", name, owner.Ifindex, target, args[0], frequency)
+		return stationEndpoint(name, func() error {
+			currentOwner, e := current(name)
+			if e != nil || currentOwner != want {
+				return errors.New("station identity changed")
+			}
+			now, e := relayBaseline(stock, socket, frequency)
+			if e != nil || now != initial {
+				return errors.New("stock AP or backhaul changed")
+			}
+			status, e := apRead("wpa_cli", "-p", ctrl, "-i", name, "status")
+			if e != nil {
+				return e
+			}
+			return verifyCompletedStation(apFields(status), args[0], target.String(), frequency)
+		})
 	}
 	return fmt.Errorf("association deadline; last wpa_state=%q", last)
 }
