@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -71,6 +72,28 @@ func TestPathEdgesFailClosedOnUnresolvedAndAmbiguousMAC(t *testing.T) {
 	duplicate := pathTestNode(other, rootBSSID, pathTestMAC(99), now)
 	if got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, duplicate}, now, time.Second); len(got) != 0 {
 		t.Fatalf("accepted MAC claimed by root and agent: %+v", got)
+	}
+}
+
+func TestPathEdgesUseOwnedAPBSSIDButNotCandidateCache(t *testing.T) {
+	now := time.Unix(1000, 0)
+	root, relay, leaf := pathTestID(1), pathTestID(2), pathTestID(3)
+	rootBSSID, relayBSSID := pathTestMAC(1), pathTestMAC(2)
+	relayNode := pathTestNode(relay, [6]byte{}, rootBSSID, now)
+	relayNode.HasPathTelemetry = true
+	relayNode.PathTelemetry.APBSS[0] = pathtelemetry.APBSS{BSSID: relayBSSID}
+	relayNode.PathTelemetry.NumAPBSS = 1
+	leafNode := pathTestNode(leaf, [6]byte{}, relayBSSID, now)
+	got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second)
+	if len(got) != 2 || got[1].From != leaf || got[1].To != relay {
+		t.Fatalf("owned AP BSSID did not resolve parent: %+v", got)
+	}
+	relayNode.PathTelemetry.NumAPBSS = 0
+	relayNode.PathTelemetry.Candidates[0] = pathtelemetry.Candidate{BSSID: relayBSSID}
+	relayNode.PathTelemetry.NumCandidates = 1
+	got = pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second)
+	if len(got) != 1 || got[0].From != relay {
+		t.Fatalf("candidate cache asserted ownership: %+v", got)
 	}
 }
 

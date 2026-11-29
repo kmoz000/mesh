@@ -48,6 +48,13 @@ func pathEdgesFromReports(root wmproto.NodeID, rootBSSIDs [][6]byte, nodes []con
 		if !freshPathReport(n, now, maxAge) || n.ID == root {
 			continue
 		}
+		// A v3 AP record is the actual locally owned BSSID read from
+		// hostapd. Physical radio MACs remain a fallback for v2 peers.
+		if n.HasPathTelemetry {
+			for i := 0; i < n.PathTelemetry.NumAPBSS; i++ {
+				add(n.PathTelemetry.APBSS[i].BSSID, n.ID)
+			}
+		}
 		for i := 0; i < n.NumRadios && i < len(n.Radios); i++ {
 			add(n.Radios[i].MAC, n.ID)
 		}
