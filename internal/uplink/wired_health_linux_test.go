@@ -39,6 +39,7 @@ func TestARPHealthReplyRequiresExactPortAndTarget(t *testing.T) {
 	copy(frame[22:28], peer)
 	copy(frame[28:32], target[:])
 	copy(frame[32:38], mac)
+	copy(frame[38:42], []byte{0, 0, 0, 0}) // reply targets the probe's unspecified sender IP
 	if !arpHealthReply(frame[:], mac, target) {
 		t.Fatal("valid targeted reply rejected")
 	}
