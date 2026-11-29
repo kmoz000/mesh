@@ -84,6 +84,7 @@ lock() {
 }
 service_action() { "$service" "$1"; }
 bounded_restart() {
+    restart_mode=${1:-apply}
     rm -f "$state/restart.result"
     (
         rc=0
@@ -94,7 +95,7 @@ bounded_restart() {
     n=0
     while [ ! -f "$state/restart.result" ]; do
         n=$((n + 1))
-        if [ "$n" -ge 100 ] || [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
+        if [ "$n" -ge 100 ] || { [ "$restart_mode" = apply ] && [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; }; then
             kill "$restart_pid" 2>/dev/null || :
             sleep .2
             kill -9 "$restart_pid" 2>/dev/null || :
@@ -132,7 +133,7 @@ restore() {
     fi
     [ "$(hash "$oldbin")" = "$(cat "$state/oldbin.sha256")" ] || fail old_binary_drift
     if [ "${CAMESHD_GUARD_BOOT:-0}" != 1 ]; then
-        if [ -f "$state/old.running" ]; then service_action restart || fail old_restart_failed
+        if [ -f "$state/old.running" ]; then bounded_restart rollback || fail old_restart_failed
         else service_action stop || fail old_stop_failed; fi
         if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ]; then
             [ ! -f "$state/old.running" ] || {
