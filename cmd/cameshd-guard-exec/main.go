@@ -105,7 +105,12 @@ func run(state, service, deadlineArg string) error {
 		return errors.New("restart process identity unavailable")
 	}
 	record := filepath.Join(state, recordName)
-	if err := writeOwner(record, owner{strings.TrimSpace(string(boot)), pid, pgid, start}); err != nil {
+	done := filepath.Join(state, "restart.done")
+	if err := os.Remove(done); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	identity := owner{strings.TrimSpace(string(boot)), pid, pgid, start}
+	if err := writeOwner(record, identity); err != nil {
 		return err
 	}
 	// A watchdog can cancel this exact group even if the host or guard process
@@ -131,6 +136,11 @@ func run(state, service, deadlineArg string) error {
 	}
 	if err != nil {
 		return fmt.Errorf("service restart: %w", err)
+	}
+	// The receipt is durable before the group record disappears. A router-local
+	// guard can distinguish successful completion from a launch that never ran.
+	if err := writeOwner(done, identity); err != nil {
+		return err
 	}
 	if err := os.Remove(record); err != nil {
 		return err

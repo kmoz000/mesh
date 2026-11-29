@@ -38,6 +38,7 @@ class DummyGuardTest(unittest.TestCase):
         self.ubus.chmod(0o700)
         trial_tmp = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}"
         trial_tmp.mkdir()
+        (trial_tmp / "stage_start").write_text(str(int(time.time())) + "\n")
         guard_copy = trial_tmp / "guard.sh"
         guard_copy.write_bytes(GUARD.read_bytes())
         guard_copy.chmod(0o700)
@@ -136,6 +137,30 @@ class DummyGuardTest(unittest.TestCase):
         self.call("stage-watch")
         self.assertFalse(self.service.exists())
         self.assertFalse((self.root / f"tmp/cameshd-procd-dummy-{TOKEN}").exists())
+
+    def test_cleanup_accepts_completed_late_action_receipt(self):
+        self.arm()
+        self.register_dummy()
+        state = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/state"
+        receipt = "mock-boot 123 123 456\n"
+        (state / "late.pending").write_text(receipt)
+        (state / "restart.done").write_text(receipt)
+        self.call("cleanup")
+        self.assertFalse(self.service.exists())
+
+    def test_cleanup_rejects_pending_without_matching_receipt(self):
+        self.arm()
+        self.register_dummy()
+        state = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/state"
+        (state / "late.pending").write_text("mock-boot 123 123 456\n")
+        self.call("cleanup", ok=False)
+        self.assertTrue(self.service.exists())
+        self.assertTrue((self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/active").exists())
+        (state / "restart.done").write_text("mock-boot 123 123 789\n")
+        self.call("cleanup", ok=False)
+        self.assertTrue(self.service.exists())
+        (state / "restart.done").write_text("mock-boot 123 123 456\n")
+        self.call("cleanup")
 
     @unittest.skipUnless(os.environ.get("CAMESHD_DUMMY_TEST_HELPER"), "requires Linux guard helper")
     def test_timer_cancels_pending_late_registration_after_host_loss(self):

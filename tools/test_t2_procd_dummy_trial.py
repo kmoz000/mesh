@@ -39,7 +39,7 @@ class HostTrialTest(unittest.TestCase):
         self.assertEqual(plan["service_prefix"], "cameshd-procd-trial-")
         self.assertEqual(plan["production_services_mutated"], [])
         self.assertEqual(len(plan["guard_sha256"]), 64)
-        self.assertEqual(plan["staging_timer_seconds"], 90)
+        self.assertEqual(plan["staging_timer_seconds"], 180)
 
     def test_execute_requires_exact_ci_helper_before_ssh(self):
         p = subprocess.run([sys.executable, str(TOOL), "--execute"],

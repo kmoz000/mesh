@@ -7,19 +7,20 @@ default action is a JSON dry run; `--execute` is hard disabled pending
 independent review of the local timer and boot cleanup.
 
 The proposed live sequence is: verify the unique service and trial marker are
-absent; record boot ID and production file hashes; start a 90-second staging
+absent; record boot ID and production file hashes; start a 180-second staging
 watchdog before creating any token-scoped `/tmp` files; stage the exact guard
 and helper in `/tmp`; arm a 60-second detached router-local timer; register one
 `/bin/sleep 20` dummy instance; verify its verbose ubus readback; delete it;
 submit a delayed registration through the staged process-group helper; capture the late
 readback; delete the dummy instance; then submit another registration after
-12 seconds while a ten-second `fence-absent` runs. The first registration at
+16 seconds while a ten-second `fence-absent` runs. The first registration at
 three seconds must fail the fence, and the after-window registration must
 show why a finite readback cannot prove arbitrary future absence. The guard
 then verifies the service absent, disables its boot hook and removes its
 owned state, script and tmpfs files. A host session loss **after arm** leaves
 the local timer responsible for deletion. A host loss before arm leaves only
-token-scoped tmpfs files, which the staging watchdog removes at 90 seconds.
+token-scoped tmpfs files, which the staging watchdog removes at 180 seconds.
+Arm requires at least 70 seconds of staging watchdog time remaining.
 The trial does not write `/root`, `/etc`, or `/etc/rc.d`. On both target T2s,
 `/proc/mounts` reports `/tmp` as tmpfs. On reboot the tmpfs files and procd's
 runtime dummy definition disappear; no boot hook is installed.
@@ -27,8 +28,12 @@ Every host service set/delete goes through the token-scoped router guard under
 the same `flock` as cleanup. The guard checks the active marker, deadline,
 disarming state and live watcher before calling ubus. A host that resumes
 after the timer has cleaned up cannot register a late dummy service. The
-90-second staging watchdog also invokes guard cleanup if the trial is still
+180-second staging watchdog also invokes guard cleanup if the trial is still
 active, covering a dead 60-second watcher.
+The helper writes an atomic owner completion receipt before removing its
+process-group record. Cleanup accepts a pending action with no group only
+when its saved launch owner matches that receipt exactly; a missing or stale
+receipt keeps the guard armed and fails closed.
 The late action records its boot/PID/PGID/start-time owner before returning.
 Cleanup serializes with the launcher, cancels and waits for that group, then
 deletes the dummy service and verifies absence before disarming. The host

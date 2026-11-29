@@ -49,12 +49,16 @@ cleanup() {
     flock -x 9 || fail transition_lock_failed
     : > "$state/disarming"
     if [ -f "$state/late.pending" ]; then
-        [ -f "$state/restart.group" ] || fail late_owner_not_recorded
-        [ -x "$trial_tmp/guard-exec" ] && [ ! -L "$trial_tmp/guard-exec" ] &&
-            [ "$(sha256sum "$trial_tmp/guard-exec" | awk '{print $1}')" = "$(cat "$state/helper.sha256")" ] || fail late_helper_drift
-        "$trial_tmp/guard-exec" cancel "$state" || fail late_action_not_cancelled
+        if [ -f "$state/restart.group" ]; then
+            [ -x "$trial_tmp/guard-exec" ] && [ ! -L "$trial_tmp/guard-exec" ] &&
+                [ "$(sha256sum "$trial_tmp/guard-exec" | awk '{print $1}')" = "$(cat "$state/helper.sha256")" ] || fail late_helper_drift
+            "$trial_tmp/guard-exec" cancel "$state" || fail late_action_not_cancelled
+        else
+            [ -s "$state/late.pending" ] && [ -f "$state/restart.done" ] &&
+                cmp -s "$state/late.pending" "$state/restart.done" || fail late_completion_unproven
+        fi
         [ ! -f "$state/restart.group" ] || fail late_group_still_owned
-        rm -f "$state/late.pending"
+        rm -f "$state/late.pending" "$state/restart.done"
     fi
     # This tool may delete only the name derived from its exact owner token.
     "$ubus" call service delete "{\"name\":\"$service\"}" >/dev/null 2>&1 || :
@@ -78,6 +82,10 @@ case "$action" in
     case "$duration" in ''|*[!0-9]*) fail bad_duration;; esac
     [ "$duration" -eq 60 ] || { [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ] && [ "$duration" -ge 2 ]; } || fail bad_duration
     sh "$0" preflight "$token" >/dev/null
+    [ -f "$trial_tmp/stage_start" ] || fail stage_start_missing
+    stage_started=$(cat "$trial_tmp/stage_start")
+    case "$stage_started" in ''|*[!0-9]*) fail stage_start_invalid;; esac
+    [ "$(( $(uptime) - stage_started ))" -lt 110 ] || fail insufficient_stage_guard_time
     mkdir -m 0700 "$state"
     [ -f "$guard_script" ] && [ ! -L "$guard_script" ] || fail guard_missing
     sha256sum "$guard_script" | awk '{print $1}' > "$state/guard.sha256"
@@ -100,7 +108,7 @@ case "$action" in
     ;;
  late-start)
     delay=${3:-}
-    case "$delay" in 3|12) ;; *) fail bad_delay;; esac
+    case "$delay" in 3|16) ;; *) fail bad_delay;; esac
     check_active
     exec 9>"$state/transition.lock"
     flock -x 9 || fail transition_lock_failed
@@ -111,6 +119,7 @@ case "$action" in
     [ -f "$trial_tmp/late-$delay.sh" ] && [ ! -L "$trial_tmp/late-$delay.sh" ] || fail late_script_missing
     [ "$(sha256sum "$trial_tmp/guard-exec" | awk '{print $1}')" = "$(cat "$state/helper.sha256")" ] || fail late_helper_drift
     watch_alive
+    rm -f "$state/restart.done"
     : > "$state/late.pending"
     sync
     nohup "$trial_tmp/guard-exec" run "$state" "$trial_tmp/late-$delay.sh" "$((now + 20))" </dev/null > "$trial_tmp/late-$delay.log" 2>&1 &
@@ -119,14 +128,16 @@ case "$action" in
         n=$((n+1)); [ "$n" -lt 30 ] || fail late_owner_not_recorded
         sleep 1
     done
+    cp "$state/restart.group" "$state/late.pending"
     echo late_started
     ;;
  late-clear)
     check_active
     exec 9>"$state/transition.lock"
     flock -x 9 || fail transition_lock_failed
-    [ -f "$state/late.pending" ] && [ ! -f "$state/restart.group" ] || fail late_action_still_running
-    rm -f "$state/late.pending"
+    [ -s "$state/late.pending" ] && [ ! -f "$state/restart.group" ] &&
+        [ -f "$state/restart.done" ] && cmp -s "$state/late.pending" "$state/restart.done" || fail late_action_still_running
+    rm -f "$state/late.pending" "$state/restart.done"
     echo late_cleared
     ;;
  service-set|service-delete)
@@ -191,5 +202,5 @@ case "$action" in
     watch_alive
     printf 'service=%s\ndeadline=%s\nboot_id=%s\n' "$service" "$(cat "$state/deadline")" "$(cat "$state/boot_id")"
     ;;
- *) echo 'usage: guard preflight|arm|late-start|late-clear|service-set|service-delete|stage-watch|watch|cleanup|status 16-hex-token [60|3|12|20|30]' >&2; exit 2;;
+ *) echo 'usage: guard preflight|arm|late-start|late-clear|service-set|service-delete|stage-watch|watch|cleanup|status 16-hex-token [60|3|16|20|30]' >&2; exit 2;;
 esac

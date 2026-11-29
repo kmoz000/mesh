@@ -43,6 +43,28 @@ func TestDummyStatePathIsExact(t *testing.T) {
 	}
 }
 
+func TestCompletedRunWritesOwnerReceipt(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("CAMESHD_GUARD_TEST", "1")
+	service := filepath.Join(dir, "service")
+	if err := os.WriteFile(service, []byte("#!/bin/sh\nsleep 1\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=TestGuardExecChild")
+	cmd.Env = append(os.Environ(), "GUARD_EXEC_CHILD=1", "GUARD_EXEC_STATE="+dir,
+		"GUARD_EXEC_SERVICE="+service, "GUARD_EXEC_DEADLINE="+strconv.FormatInt(time.Now().Unix()+10, 10))
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, recordName)); !os.IsNotExist(err) {
+		t.Fatalf("completed group record remains: %v", err)
+	}
+	receipt, err := os.ReadFile(filepath.Join(dir, "restart.done"))
+	if err != nil || len(bytes.Fields(receipt)) != 4 {
+		t.Fatalf("missing completion identity receipt: %q %v", receipt, err)
+	}
+}
+
 func TestTimedOutRestartKillsDelayedChild(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("CAMESHD_GUARD_TEST", "1")

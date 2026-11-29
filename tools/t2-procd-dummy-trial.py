@@ -84,7 +84,7 @@ def preflight(role, name, evidence):
 
 def stage(role, token, helper):
     remote = f"/tmp/cameshd-procd-dummy-{token}"
-    ssh(role, stage_init_command(remote, 90))
+    ssh(role, stage_init_command(remote, 180))
     scp(role, GUARD, remote + "/guard.sh")
     scp(role, helper, remote + "/guard-exec")
     ssh(role, f"chmod 700 {remote}/guard.sh {remote}/guard-exec")
@@ -98,7 +98,7 @@ def stage(role, token, helper):
 def stage_init_command(remote, seconds):
     if not re.fullmatch(r"/tmp/cameshd-procd-dummy-[0-9a-f]{16}", remote):
         raise ValueError("unsafe staging directory")
-    if seconds < 1 or seconds > 90:
+    if seconds < 1 or seconds > 180:
         raise ValueError("unsafe staging timeout")
     token = remote.rsplit("-", 1)[1]
     guard_hash = sha(GUARD)
@@ -111,7 +111,7 @@ def stage_init_command(remote, seconds):
             f"until sh {remote}/guard.sh stage-watch {token}; do sleep 1; done; fi; fi; "
             f"elif test ! -L {remote}; then rm -rf {remote}; fi' "
             f"</dev/null >/dev/null 2>&1 & "
-            f"mkdir -m 700 {remote}")
+            f"mkdir -m 700 {remote}; awk '{{print int($1)}}' /proc/uptime > {remote}/stage_start")
 
 
 def guard(role, action, token, *args):
@@ -160,7 +160,7 @@ def service_delete(role, name):
 
 
 def delayed_set(role, token, name, delay):
-    if delay not in (3, 12) or not re.fullmatch(r"[0-9a-f]{16}", token):
+    if delay not in (3, 16) or not re.fullmatch(r"[0-9a-f]{16}", token):
         raise ValueError("unsafe dummy delayed-set request")
     remote = f"/tmp/cameshd-procd-dummy-{token}"
     payload = json.dumps({"name": name, "instances": {"instance1": {"command": ["/bin/sleep", "30"]}}},
@@ -175,6 +175,7 @@ def delayed_set(role, token, name, delay):
 
 def absent_fence(role, token, name, seconds, expect_late):
     remote = f"/tmp/cameshd-procd-dummy-{token}/guard-exec"
+    started = time.monotonic()
     result = subprocess.run((["sshpass", "-e"] if os.environ.get("SSHPASS") else []) +
                             ["ssh", *SSH_OPTS, f"root@{NODES[role]}",
                              f"{remote} fence-absent {name} {seconds}"],
@@ -183,7 +184,18 @@ def absent_fence(role, token, name, seconds, expect_late):
         raise RuntimeError("short-delay late registration did not trip procd fence")
     if not expect_late and result.returncode:
         raise RuntimeError("long-delay registration arrived inside ten-second fence: " + result.stderr.strip())
-    return {"returncode": result.returncode, "stderr": result.stderr.strip()}
+    return {"returncode": result.returncode, "stderr": result.stderr.strip(),
+            "elapsed_seconds": round(time.monotonic() - started, 3)}
+
+
+def wait_registered(role, name, timeout=10):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        current = list_service(role, name)
+        if name in current:
+            return current
+        time.sleep(.25)
+    raise RuntimeError("delayed dummy registration not visible before deadline")
 
 
 def cleanup_tools(role, token, name, evidence):
@@ -223,17 +235,19 @@ def trial(role, output, helper):
         if list_service(role, name):
             raise RuntimeError("dummy service delete not visible")
         record(evidence, "dummy_deleted", {})
+        record(evidence, "short_late_launch_begin", {})
         delayed_set(role, token, name, 3)
+        record(evidence, "short_fence_begin", {})
         record(evidence, "short_fence", absent_fence(role, token, name, 10, expect_late=True))
         if name not in list_service(role, name):
             raise RuntimeError("short-delay late registration not visible")
         guard(role, "late-clear", token)
         service_delete(role, name)
-        delayed_set(role, token, name, 12)
+        record(evidence, "long_late_launch_begin", {})
+        delayed_set(role, token, name, 16)
+        record(evidence, "long_fence_begin", {})
         record(evidence, "long_fence", absent_fence(role, token, name, 10, expect_late=False))
-        time.sleep(3)
-        if name not in list_service(role, name):
-            raise RuntimeError("post-window registration not visible")
+        wait_registered(role, name)
         guard(role, "late-clear", token)
         record(evidence, "post_window_late_registration", list_service(role, name))
         cleanup_tools(role, token, name, evidence)
@@ -260,7 +274,7 @@ def main():
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     plan = {"role": args.role, "host": NODES[args.role], "guard_sha256": sha(GUARD),
-            "timer_seconds": 60, "staging_timer_seconds": 90,
+            "timer_seconds": 60, "staging_timer_seconds": 180,
             "service_prefix": "cameshd-procd-trial-", "production_services_mutated": []}
     if not args.execute:
         print(json.dumps({"mode": "dry_run", "plan": plan}, indent=2))
