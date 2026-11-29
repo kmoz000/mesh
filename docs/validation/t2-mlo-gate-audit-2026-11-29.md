@@ -29,8 +29,10 @@ platform-owned, so the daemon correctly refuses to tear it down for promotion.
 1. Establish a host-reachable management path independent of the relay
    overlay and prove it remains reachable through an AP outage. Keep a
    router-local watchdog armed before each radio change. This condition is
-   presently unmet; Ethernet addresses shown by router-side SSH do not prove
-   independent host access.
+   presently unmet; the [host route audit](t2-mlo-management-route-audit-2026-11-29.md)
+   found both router management IPs on `utun0` and the apparent Ethernet
+   forward on `utun5`. Ethernet addresses shown by router-side SSH do not
+   prove independent host access.
 2. Isolate VIF creation, MLD bridge attachment, and BSS activation in
    separate guarded windows with 100 ms **source-bound** traffic probes. Use
    the existing `root-ap mlo-preflight` and a boot- and ifindex-bound creation
