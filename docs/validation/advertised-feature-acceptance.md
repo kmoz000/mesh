@@ -50,6 +50,16 @@ The [fresh-seed temporal AI game](ai-game-temporal-2026-11-29.md) froze a
 both failed the predeclared recall gate. The candidate model was rejected
 without device deployment. Neither result establishes field accuracy.
 
+The [negative-condition replay](t2-ai-negative-replay-2026-11-29.md) aligns
+1,793 one-hour relay status rows and 449 loaded A/B/A host samples with
+reply-complete source-bound probes. The earlier live relay status had zero
+anomaly/degrading flags on its aligned negatives. The A/B/A run lacked a
+concurrent relay classifier trace, so its live false-alarm rate is unknown.
+Root AP inactive-time stayed at 300,000 ms despite delivered probes and
+would trigger a counterfactual silence rule on 216/216 eligible loaded pairs;
+that counter is unsuitable as a relay client-silence label. No natural
+positive incident or V2 field accuracy result follows from this replay.
+
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
 identity to propose a temporary cap only after sustained simultaneous
