@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 
 TOOL = Path(__file__).with_name("t2-procd-dummy-trial.py")
@@ -18,6 +19,14 @@ spec.loader.exec_module(dummy_trial)
 
 
 class HostTrialTest(unittest.TestCase):
+    def test_service_actions_reach_guard(self):
+        name = "cameshd-procd-trial-0123456789abcdef"
+        with patch.object(dummy_trial, "ssh", return_value="ok") as remote:
+            self.assertEqual(dummy_trial.service_set("relay", name, 20), "ok")
+            self.assertEqual(dummy_trial.service_delete("relay", name), "ok")
+        self.assertIn("service-set 0123456789abcdef 20", remote.call_args_list[0].args[1])
+        self.assertIn("service-delete 0123456789abcdef", remote.call_args_list[1].args[1])
+
     def test_dry_run_has_unique_service_and_cleanup_plan(self):
         p = subprocess.run([sys.executable, str(TOOL), "--role", "relay"],
                            text=True, capture_output=True)

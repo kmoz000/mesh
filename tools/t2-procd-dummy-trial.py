@@ -116,7 +116,7 @@ def stage_init_command(remote, seconds):
 
 
 def guard(role, action, token, *args):
-    if action not in {"preflight", "arm", "status", "cleanup", "late-start", "late-clear"} or not re.fullmatch(r"[0-9a-f]{16}", token):
+    if action not in {"preflight", "arm", "status", "cleanup", "late-start", "late-clear", "service-set", "service-delete"} or not re.fullmatch(r"[0-9a-f]{16}", token):
         raise ValueError("unsafe dummy guard command")
     if any(not re.fullmatch(r"[0-9]+", value) for value in args):
         raise ValueError("unsafe dummy guard argument")
