@@ -90,6 +90,11 @@ post-trial 100 ms radio traces returned 300/300 replies. QSDK restarted Wi-Fi
 VIFs and the rollback watcher aborted while `br-lan` was absent. This method
 failed its safety gate and does not establish wired client forwarding.
 
+A [replacement guard](t2-relay-netifd-guard-repair-2026-11-29.md) now keeps
+rollback pending through transient bridge absence and retains a boot hook
+until exact restoration is verified. Six mock tests pass; it has not been
+deployed, and the failed `ifdown/ifup` method remains disallowed.
+
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
