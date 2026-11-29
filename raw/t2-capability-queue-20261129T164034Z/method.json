@@ -1,0 +1,8 @@
+{
+  "stamp": "20261129T164034Z",
+  "remote_tmpfs": "/tmp/wmesh-capqueue-20261129T164034Z",
+  "plan": "docs/validation/t2-capability-queue-next-trial-2026-11-29.md",
+  "probe_duration_s": 270,
+  "source": "traffic only",
+  "probe_limitation": "installed probe source-binds but lacks -interface; route checked before each phase"
+}
