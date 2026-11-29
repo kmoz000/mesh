@@ -23,6 +23,7 @@ jobs:
       - run: python3 tools/t2-probe/test_analyze.py
       - run: python3 -m unittest discover -s tools/client-throughput -p 'test_*.py'
       - run: python3 -m unittest discover -s tools/client-roam -p 'test_*.py'
+      - run: python3 tools/test_t2_relay_netifd_maintenance_guard.py
       - run: python3 tools/mesh3-l2-validate.py --json build/mesh3-l2-results.json
       - run: tools/uplink-lab.sh build/uplink-lab-result.txt
       - run: tools/routefailover-lab.sh build/routefailover-lab-result.txt
