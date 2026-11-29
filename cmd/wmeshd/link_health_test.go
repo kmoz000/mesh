@@ -156,4 +156,9 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 	if state.model.Model != nil || state.class != 0 {
 		t.Fatal("shadow model entered live classification")
 	}
+	h.shadowRows = maxV2ShadowRows
+	h.observe(1, s, time.Unix(402, 0))
+	if trace.Len() != before {
+		t.Fatal("shadow trace exceeded process row cap")
+	}
 }

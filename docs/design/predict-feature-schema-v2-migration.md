@@ -75,7 +75,7 @@ change, counter reset or byte-counter width change starts a new window.
 
 Set `WMESH_PREDICT_V2_SHADOW=1` on the agent to emit one JSON trace per
 accepted link sample, bounded by the existing one-second per-link gate and
-maximum link count. Each line contains the schema hash, all 22 Q8.8 features,
+maximum link count and a 10,000-row process lifetime cap. Each line contains the schema hash, all 22 Q8.8 features,
 the five-bit presence mask, radio, peer and timestamp. The trace needs no
 model file and does not change link flags. It can be paired with independent
 traffic outcomes for field training and calibration.

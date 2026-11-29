@@ -19,6 +19,7 @@ type linkHealthTracker struct {
 	model       *predict.MLP
 	shadow      *predict.ModelBundle
 	shadowTrace io.Writer
+	shadowRows  uint32
 	links       map[linkHealthKey]*linkHealthState
 }
 
@@ -41,6 +42,7 @@ type linkHealthState struct {
 }
 
 const linkHealthWindow = 8
+const maxV2ShadowRows = 10000
 
 func (h *linkHealthTracker) observe(radio uint8, s nlwifi.Station, now time.Time) uint8 {
 	return h.observeWithSurvey(radio, s, nil, now)
@@ -115,7 +117,8 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 			state.v2Samples = state.v2Samples[:linkHealthWindow]
 		}
 		state.v2Features = predict.ExtractV2(state.v2Samples)
-		if h.shadowTrace != nil {
+		if h.shadowTrace != nil && h.shadowRows < maxV2ShadowRows {
+			h.shadowRows++
 			var presence uint8
 			for i := 0; i < 5; i++ {
 				if state.v2Features[17+i] != 0 {
