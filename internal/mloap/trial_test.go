@@ -33,11 +33,20 @@ type fakeOps struct {
 	failAdd, failRemove string
 	failArm             bool
 	staged              bool
+	dropOnAdd           string
+	ambiguous           string
+	failFallback        bool
 }
 
 func (f *fakeOps) note(s string)             { f.events = append(f.events, s) }
 func (f *fakeOps) VerifyOwned(Profile) error { f.note("owned"); return nil }
-func (f *fakeOps) VerifyFallback() error     { f.note("fallback"); return nil }
+func (f *fakeOps) VerifyFallback() error {
+	f.note("fallback")
+	if f.failFallback {
+		return errors.New("fallback forwarding down")
+	}
+	return nil
+}
 func (f *fakeOps) StagePrivate(config map[string]string) (map[string]string, error) {
 	f.note("stage")
 	f.staged = true
@@ -64,6 +73,13 @@ func (f *fakeOps) AddBSS(l Link, path string) error {
 		return errors.New("unowned config")
 	}
 	f.active[l.Interface] = true // model a partial hostapd ADD even on failure
+	if f.dropOnAdd == l.Interface {
+		for name := range f.active {
+			if name != l.Interface {
+				delete(f.active, name)
+			}
+		}
+	}
 	if f.failAdd == l.Interface {
 		return errors.New("injected add failure")
 	}
@@ -86,10 +102,102 @@ func (f *fakeOps) RemoveBSS(l Link) error {
 }
 func (f *fakeOps) VerifyStopped(l Link) error {
 	f.note("down:" + l.Interface)
+	if f.ambiguous == l.Interface {
+		return errors.New("socket present despite failed status")
+	}
 	if f.active[l.Interface] {
 		return errors.New("BSS still up")
 	}
 	return nil
+}
+
+func TestTrialReconcileRepairsMissingBSSOnlyWithSurvivor(t *testing.T) {
+	f := &fakeOps{active: map[string]bool{}}
+	trial, err := Start(testProfile(), strings.Repeat("a", 64), time.Unix(1000, 0), 45*time.Second, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(f.active, "wmml3")
+	f.events = nil
+	repaired, err := trial.Reconcile()
+	if err != nil || !repaired || !f.active["wmml1"] || !f.active["wmml3"] {
+		t.Fatalf("reconcile: repaired=%t err=%v active=%v", repaired, err, f.active)
+	}
+	if strings.Index(strings.Join(f.events, "|"), "up:wmml1") > strings.Index(strings.Join(f.events, "|"), "add:wmml3") {
+		t.Fatalf("repaired before verifying survivor: %v", f.events)
+	}
+	if !f.guard.armed || !f.staged {
+		t.Fatal("repair disarmed rollback")
+	}
+	if err := trial.Stop(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTrialReconcileNeverAddsAmbiguousGuardlessOrFallbacklessBSS(t *testing.T) {
+	for _, tc := range []struct {
+		name                               string
+		ambiguous, guardless, fallbackless bool
+	}{
+		{"ambiguous socket", true, false, false}, {"guard lost", false, true, false}, {"fallback down", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeOps{active: map[string]bool{}}
+			trial, err := Start(testProfile(), strings.Repeat("a", 64), time.Unix(1000, 0), 45*time.Second, f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			delete(f.active, "wmml3")
+			if tc.ambiguous {
+				f.ambiguous = "wmml3"
+			}
+			if tc.guardless {
+				f.guard.armed = false
+			}
+			if tc.fallbackless {
+				f.failFallback = true
+			}
+			f.events = nil
+			if repaired, err := trial.Reconcile(); err == nil || repaired {
+				t.Fatalf("reconcile=%t err=%v", repaired, err)
+			}
+			if strings.Contains(strings.Join(f.events, "|"), "add:") {
+				t.Fatalf("unsafe ADD: %v", f.events)
+			}
+		})
+	}
+}
+
+func TestTrialReconcileRollsBackWhenNoSurvivorOrRepairBreaksPartner(t *testing.T) {
+	for _, tc := range []struct {
+		name                   string
+		bothDown, breakPartner bool
+	}{
+		{"both AP links down", true, false}, {"repair drops surviving AP link", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeOps{active: map[string]bool{}}
+			trial, err := Start(testProfile(), strings.Repeat("a", 64), time.Unix(1000, 0), 45*time.Second, f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			delete(f.active, "wmml3")
+			if tc.bothDown {
+				delete(f.active, "wmml1")
+			}
+			if tc.breakPartner {
+				f.dropOnAdd = "wmml3"
+			}
+			f.events = nil
+			_, err = trial.Reconcile()
+			if err == nil || !trial.closed || f.guard.armed || f.staged || len(f.active) != 0 {
+				t.Fatalf("rollback err=%v closed=%t guard=%t stage=%t active=%v", err, trial.closed, f.guard.armed, f.staged, f.active)
+			}
+			if tc.bothDown && strings.Contains(strings.Join(f.events, "|"), "add:") {
+				t.Fatalf("ADD with no survivor: %v", f.events)
+			}
+		})
+	}
 }
 func (f *fakeOps) CleanStage(_ map[string]string) error {
 	f.note("clean")

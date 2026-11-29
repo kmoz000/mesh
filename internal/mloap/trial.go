@@ -49,6 +49,82 @@ type Trial struct {
 	closed    bool
 }
 
+// Reconcile checks a running, guarded AP trial after a link fault. A missing
+// BSS can be re-added only while another configured BSS is verified and the
+// independent forwarding fallback is healthy. A status error with a BSS
+// socket still present is ambiguous and is never treated as permission to ADD.
+// If the last BSS disappears, or an ADD damages the survivor, stop the trial
+// and leave the detached rollback guard armed if cleanup cannot finish.
+// The caller must invoke this at a bounded cadence; this is not an RF/data
+// forwarding proof and does not itself start a production supervisor.
+func (t *Trial) Reconcile() (repaired bool, err error) {
+	if t == nil || t.closed || t.guard == nil || t.ops == nil {
+		return false, ErrTrial
+	}
+	if err := t.guard.Verify(); err != nil {
+		return false, fmt.Errorf("%w: rollback guard: %v", ErrTrial, err)
+	}
+	if err := t.ops.VerifyOwned(t.profile); err != nil {
+		return false, fmt.Errorf("%w: owned identity: %v", ErrTrial, err)
+	}
+	if err := t.ops.VerifyFallback(); err != nil {
+		return false, fmt.Errorf("%w: independent fallback: %v", ErrTrial, err)
+	}
+	var missing []int
+	var healthy int
+	verified := make(map[string]bool, len(t.links))
+	for i, l := range t.links {
+		if err := t.ops.VerifyBSS(l); err == nil {
+			healthy++
+			verified[l.Interface] = true
+			continue
+		}
+		if err := t.ops.VerifyStopped(l); err != nil {
+			return false, fmt.Errorf("%w: ambiguous BSS %s: %v", ErrTrial, l.Interface, err)
+		}
+		missing = append(missing, i)
+	}
+	if healthy == 0 {
+		return false, errors.Join(fmt.Errorf("%w: no surviving AP BSS", ErrTrial), t.Stop())
+	}
+	for _, i := range missing {
+		l := t.links[i]
+		if err := t.guard.Verify(); err != nil {
+			return repaired, fmt.Errorf("%w: rollback guard before repair: %v", ErrTrial, err)
+		}
+		if err := t.ops.VerifyOwned(t.profile); err != nil {
+			return repaired, fmt.Errorf("%w: identity before repair: %v", ErrTrial, err)
+		}
+		// A failed ADD may create a partial BSS. It was already attempted at
+		// startup, so Stop will remove it along with the survivor.
+		if err := t.ops.AddBSS(l, t.staged[l.Interface]); err != nil {
+			return repaired, errors.Join(fmt.Errorf("%w: repair %s: %v", ErrTrial, l.Interface, err), t.Stop())
+		}
+		if err := t.ops.VerifyBSS(l); err != nil {
+			return repaired, errors.Join(fmt.Errorf("%w: repaired BSS %s: %v", ErrTrial, l.Interface, err), t.Stop())
+		}
+		for _, survivor := range t.links {
+			if !verified[survivor.Interface] {
+				continue
+			}
+			if err := t.ops.VerifyBSS(survivor); err != nil {
+				return repaired, errors.Join(fmt.Errorf("%w: survivor changed during repair: %v", ErrTrial, err), t.Stop())
+			}
+		}
+		verified[l.Interface] = true
+		repaired = true
+	}
+	for _, l := range t.links {
+		if err := t.ops.VerifyBSS(l); err != nil {
+			return repaired, errors.Join(fmt.Errorf("%w: survivor changed during repair: %v", ErrTrial, err), t.Stop())
+		}
+	}
+	if err := t.ops.VerifyFallback(); err != nil {
+		return repaired, errors.Join(fmt.Errorf("%w: fallback after repair: %v", ErrTrial, err), t.Stop())
+	}
+	return repaired, nil
+}
+
 // Start arms independent rollback before the first hostapd ADD. A failure
 // invokes the same reverse-order Stop path; if cleanup fails the guard stays
 // armed and its staged configs remain available to its detached watcher.
