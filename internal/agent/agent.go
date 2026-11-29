@@ -63,6 +63,19 @@ type PathTelemetrySource interface {
 	Snapshot(now time.Time) (pathtelemetry.Extras, bool)
 }
 
+// PathTrialExecutor accepts one authenticated directive without doing socket
+// I/O in the packet loop. Queue must be bounded and nonblocking; its worker
+// owns the local rollback deadline and retains terminal outcome until replaced.
+type PathTrialExecutor interface {
+	Queue(wmproto.PathDirective) bool
+	Snapshot() PathTrialSnapshot
+}
+
+type PathTrialSnapshot struct {
+	Outcome wmproto.PathOutcome
+	Active  bool
+}
+
 // Agent holds one agent's identity, codec, and liveness state.
 type Agent struct {
 	self       wmproto.NodeID
@@ -77,6 +90,10 @@ type Agent struct {
 	radios         RadioSource
 	position       PositionSource
 	pathTelemetry  PathTelemetrySource
+	pathTrial      PathTrialExecutor
+	directiveGate  wmproto.DirectiveGate
+	pathOutcome    wmproto.PathOutcome
+	pathActive     bool
 	protocolV3     bool // explicit opt-in; default runtime remains v2
 	peerMaxVersion uint8
 	peerCapBoot    wmproto.BootID
@@ -137,6 +154,7 @@ type Config struct {
 	Radios        RadioSource         // optional; nil means no radio records
 	Position      PositionSource      // optional; nil means GPS reporting disabled
 	PathTelemetry PathTelemetrySource // optional cached v3 AP/candidate telemetry
+	PathTrial     PathTrialExecutor   // optional nonblocking v3 transaction worker
 	ProtocolV3    bool                // opt-in for v3 negotiation; no path actuation
 	RNG           io.Reader           // nil uses crypto/rand for the boot id and ephemeral key
 }
@@ -189,6 +207,7 @@ func New(cfg Config) (*Agent, error) {
 		radios:        cfg.Radios,
 		position:      cfg.Position,
 		pathTelemetry: cfg.PathTelemetry,
+		pathTrial:     cfg.PathTrial,
 		protocolV3:    cfg.ProtocolV3,
 	}, nil
 }
@@ -310,6 +329,11 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			clear(key[:])
 			a.sessBoot, a.sessPub, a.haveSess = h.Boot, q.CtrlPub, true
 		}
+		if a.haveCtrl && a.ctrlBoot != h.Boot {
+			a.directiveGate = wmproto.DirectiveGate{}
+			a.pathOutcome = wmproto.PathOutcome{}
+			a.pathActive = false
+		}
 		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
 		a.peerCapBoot, a.peerMaxVersion = h.Boot, h.MaxVersion
 		if q.AgentSeq > a.lastEcho {
@@ -340,13 +364,10 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		return dst[:n], nil
 	case wmproto.Ack:
 		var ack wmproto.AckBody
+		var v3 wmproto.AckBodyV3
 		if h.WireVersion >= 3 {
-			var v3 wmproto.AckBodyV3
 			if err := wmproto.ParseAckV3(body, &v3); err != nil {
 				return nil, err
-			}
-			if v3.HasDirective { // directive actuation is not wired in this slice
-				return nil, wmproto.ErrBody
 			}
 			ack = v3.AckBody
 		} else {
@@ -357,6 +378,20 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		if !pinned || !a.haveReport || ack.AgentBoot != a.boot ||
 			ack.ReportSeq != a.reportSeq || h.Exchange != a.reportChal {
 			return nil, wmproto.ErrStale
+		}
+		if h.WireVersion >= 3 {
+			d, err := a.directiveGate.Accept(h, v3, a.boot, a.reportSeq, a.reportChal)
+			if err != nil {
+				return nil, err
+			}
+			if d.ID != 0 {
+				a.pathOutcome = wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+				a.pathActive = false
+				if a.pathTrial != nil && a.pathTrial.Queue(d) {
+					a.pathOutcome.Status = wmproto.PathOutcomeAccepted
+					a.pathActive = true
+				}
+			}
 		}
 		a.ctrlSeq = h.Sequence
 		a.haveReport = false
@@ -395,17 +430,39 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 	var encoded []byte
 	var err error
 	if useV3 {
+		a.refreshPathTrial()
+		rb.Outcome = a.pathOutcome
+		var extras pathtelemetry.Extras
 		if a.pathTelemetry != nil {
-			if extras, ok := a.pathTelemetry.Snapshot(now); ok {
-				var raw [pathtelemetry.MaxBytes]byte
-				encodedExtras, e := pathtelemetry.Append(raw[:0], extras)
+			if snapshot, ok := a.pathTelemetry.Snapshot(now); ok {
+				extras = snapshot
+			}
+		}
+		extras.DirectiveState = pathtelemetry.DirectiveState{Present: true,
+			HighestAcceptedID: a.directiveGate.LastID, TrialActive: a.pathActive}
+		var raw [pathtelemetry.MaxBytes]byte
+		var encodedExtras []byte
+		for {
+			var e error
+			encodedExtras, e = pathtelemetry.Append(raw[:0], extras)
+			if e != pathtelemetry.ErrCapacity {
 				if e != nil {
 					return 0, e
 				}
-				copy(rb.Extras[:], encodedExtras)
-				rb.NumExtras = len(encodedExtras)
+				break
+			}
+			// Preserve owned AP identity and directive state before the
+			// advisory scan-cache tail when the fixed v3 budget fills.
+			if extras.NumCandidates > 0 {
+				extras.NumCandidates--
+			} else if extras.NumAPBSS > 0 {
+				extras.NumAPBSS--
+			} else {
+				return 0, e
 			}
 		}
+		copy(rb.Extras[:], encodedExtras)
+		rb.NumExtras = len(encodedExtras)
 		encoded, err = wmproto.AppendReportV3(body[:0], &rb)
 	} else {
 		encoded, err = wmproto.AppendReport(body[:0], &rb)
@@ -437,4 +494,26 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 	a.reportSeq, a.reportChal, a.haveReport = a.seq, challenge, true
 	a.reportAt, a.reannounced = now, false
 	return n, nil
+}
+
+func (a *Agent) refreshPathTrial() {
+	if a.pathTrial == nil {
+		return
+	}
+	s := a.pathTrial.Snapshot()
+	if s.Outcome.ID == a.directiveGate.LastID && s.Outcome.ID != 0 {
+		switch s.Outcome.Status {
+		case wmproto.PathOutcomeAccepted:
+			if s.Active {
+				a.pathOutcome, a.pathActive = s.Outcome, true
+			}
+		case wmproto.PathOutcomeApplied, wmproto.PathOutcomeRolledBack, wmproto.PathOutcomeRejected:
+			if !s.Active {
+				a.pathOutcome, a.pathActive = s.Outcome, false
+			}
+		}
+	} else if s.Active {
+		// A controller reboot does not cancel an already running local trial.
+		a.pathActive = true
+	}
 }
