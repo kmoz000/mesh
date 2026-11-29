@@ -4,7 +4,10 @@
 // decision of whom to steer and where belongs in the controller.
 package steering
 
-import "errors"
+import (
+	"errors"
+	"strconv"
+)
 
 // ErrUnsupported is returned on platforms that lack the hostapd control path.
 var ErrUnsupported = errors.New("steering: unsupported platform")
@@ -13,10 +16,12 @@ var ErrUnsupported = errors.New("steering: unsupported platform")
 // The fields map 1-to-1 to the 802.11k Neighbor Report element that hostapd's
 // BSS_TM_REQ neighbor= parameter encodes.
 type Target struct {
-	BSSID     [6]byte
-	OperClass uint8
-	Channel   uint8
-	PhyType   uint8
+	BSSID      [6]byte
+	OperClass  uint8
+	Channel    uint8
+	PhyType    uint8
+	BSSIDInfo  uint32
+	Preference uint8
 }
 
 // Request describes a single BSS Transition Management request to be issued
@@ -45,12 +50,22 @@ func (r Request) Command() string {
 		t := &r.Targets[i]
 		buf = append(buf, " neighbor="...)
 		buf = appendMAC(buf, t.BSSID)
-		buf = append(buf, ",0x0000,"...)
+		if t.BSSIDInfo == 0 {
+			buf = append(buf, ",0x0000,"...)
+		} else {
+			buf = append(buf, ",0x"...)
+			buf = strconv.AppendUint(buf, uint64(t.BSSIDInfo), 16)
+			buf = append(buf, ',')
+		}
 		buf = appendUint8(buf, t.OperClass)
 		buf = append(buf, ',')
 		buf = appendUint8(buf, t.Channel)
 		buf = append(buf, ',')
 		buf = appendUint8(buf, t.PhyType)
+		if t.Preference != 0 {
+			buf = append(buf, ",0301"...)
+			buf = append(buf, hexLow[t.Preference>>4], hexLow[t.Preference&15])
+		}
 	}
 
 	if r.Preferred {

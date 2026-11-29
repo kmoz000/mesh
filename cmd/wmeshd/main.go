@@ -108,6 +108,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "cameshd predict-sample:", err)
 			os.Exit(1)
 		}
+	case "client-roam":
+		if err := runClientRoam(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd client-roam:", err)
+			os.Exit(1)
+		}
 	case "client-station":
 		if err := runClientStation(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd client-station:", err)
@@ -143,7 +148,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|tdma|predict-sample|predict-feedback|client-station|backhaul|root-ap|check|selftest|version|help>")
+	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|tdma|predict-sample|predict-feedback|client-station|client-roam|backhaul|root-ap|check|selftest|version|help>")
 	fmt.Fprintln(os.Stderr, "  run [role flags]             pick role from ap_mode env (root=controller, else relay)")
 	fmt.Fprintln(os.Stderr, "  daemon [-duration seconds]   run the read-only packet observer")
 	fmt.Fprintln(os.Stderr, "  observe [-duration seconds]  alias of daemon")
@@ -156,6 +161,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  tdma <status|plan|apply|reset> inspect or plan station weights; writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
 	fmt.Fprintln(os.Stderr, "  predict-feedback              validate paired local RF and independent traffic against a frozen model")
 	fmt.Fprintln(os.Stderr, "  predict-sample -interface IF -peer MAC -model FILE -samples N  score measured RF in shadow mode")
+	fmt.Fprintln(os.Stderr, "  client-roam -socket PATH -station MAC -target BSSID  invite a protected client to a configured neighbor")
 	fmt.Fprintln(os.Stderr, "  client-station -interface IF -socket PATH -station MAC  read exact local AP/client association only")
 	fmt.Fprintln(os.Stderr, "  backhaul <form|status|down>  form/inspect/remove wmeshd's own WPA3-SAE wireless backhaul STA (form/down need root)")
 	fmt.Fprintln(os.Stderr, "  root-ap render              write a private hostapd SAE config from a pre-derived SAE file")
