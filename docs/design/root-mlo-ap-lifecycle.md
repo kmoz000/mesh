@@ -22,9 +22,14 @@ It uses private staged configs and hostapd's global Unix datagram control
 socket for BSS ADD/REMOVE, then verifies the per-BSS STATUS identity. Its
 detached local shell guard retries reverse-order BSS removal after a bounded
 deadline; each removal rechecks the boot and VIF ownership, and it never
-deletes a VIF. The caller must supply the owner manifest from a controlled
-VIF provisioner and a real fallback forwarding probe. The adapter is opt-in
-and is not wired into the daemon or a live trial command.
+deletes a VIF. `ProvisionOwnerManifest` atomically installs a creation receipt
+only after exact readback of the boot, MLD/link ifindices, addresses, phys,
+bridge and channels; it refuses to replace an existing manifest. The caller
+must supply the receipt from controlled VIF creation. `FallbackProbe` can
+verify a specified stock AP BSSID/frequency plus a bound bridge source IP,
+route to a named peer, and sourced ICMP reply. The caller must select a peer
+on the independent fallback path. The adapter is opt-in and is not wired into
+the daemon or a live trial command.
 
 The live T2 cross-band attempt has not proved that the 5 GHz MLO BSS can
 coexist with the stock AP, that the relay discovers and joins both links, or

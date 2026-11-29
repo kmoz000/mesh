@@ -70,8 +70,9 @@ func linuxFixture(t *testing.T) (*LinuxOps, Profile) {
 	}
 	mld := "wmmld0"
 	writeFixture(t, filepath.Join(sysroot, mld, "address"), macString(p.MLDAddress)+"\n")
+	writeFixture(t, filepath.Join(sysroot, mld, "ifindex"), "39\n")
 	fixtureLink(t, filepath.Join(sysroot, mld, "master"), filepath.Join(sysroot, p.Bridge))
-	m := OwnerManifest{BootID: readValue("/proc/sys/kernel/random/boot_id"), MLDInterface: mld,
+	m := OwnerManifest{BootID: readValue("/proc/sys/kernel/random/boot_id"), MLDInterface: mld, MLDIfIndex: 39,
 		MLDAddress: p.MLDAddress, Bridge: p.Bridge}
 	for i, l := range p.Links {
 		phy := "phy" + strconv.Itoa(i+2)
@@ -116,6 +117,78 @@ func TestLinuxOpsVerifyOwnedAndFailClosedOnDrift(t *testing.T) {
 	writeFixture(t, filepath.Join(o.SysRoot, p.Links[0].Interface, "ifindex"), "999\n")
 	if err := o.VerifyOwned(p); err != ErrLinuxOwnership {
 		t.Fatalf("changed VIF accepted: %v", err)
+	}
+}
+
+func TestProvisionOwnerManifestRequiresExactCreationReceipt(t *testing.T) {
+	o, p := linuxFixture(t)
+	b, err := os.ReadFile(o.ManifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var receipt OwnerManifest
+	if err := json.Unmarshal(b, &receipt); err != nil {
+		t.Fatal(err)
+	}
+	o.ManifestPath = filepath.Join(filepath.Dir(o.ManifestPath), "owner-new.json")
+	scratch := filepath.Join(filepath.Dir(o.ManifestPath), "scratch.json")
+	writeFixture(t, scratch, string(b))
+	probe := *o
+	probe.ManifestPath = scratch
+	if err := probe.VerifyOwned(p); err != nil {
+		t.Fatalf("fixture receipt should verify before provisioning: %v", err)
+	}
+	bad := receipt
+	bad.MLDIfIndex++
+	if err := ProvisionOwnerManifest(o, p, bad); !errors.Is(err, ErrLinuxOwnership) {
+		t.Fatalf("wrong creation receipt accepted: %v", err)
+	}
+	if _, err := os.Stat(o.ManifestPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("bad manifest installed: %v", err)
+	}
+	if err := ProvisionOwnerManifest(o, p, receipt); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.VerifyOwned(p); err != nil {
+		t.Fatal(err)
+	}
+	if err := ProvisionOwnerManifest(o, p, receipt); err != ErrLinuxOwnership {
+		t.Fatalf("existing manifest replaced: %v", err)
+	}
+}
+
+func TestFallbackProbeBindsStockAPRouteAndSource(t *testing.T) {
+	o, _ := linuxFixture(t)
+	fallback := FallbackProbe{Interface: "wmbh0", Radio: "wifi2", Bridge: "br-lan",
+		BSSID: [6]byte{2, 3, 0x7f, 0x12, 0xdd, 0xdf}, FrequencyMHz: 6595,
+		SourceIP: "10.98.98.1", PeerIP: "10.98.98.2", SysRoot: o.SysRoot,
+		GlobalSocket: o.GlobalSocket}
+	writeFixture(t, filepath.Join(o.SysRoot, fallback.Interface, "address"), macString(fallback.BSSID)+"\n")
+	fixtureLink(t, filepath.Join(o.SysRoot, fallback.Interface, "master"), filepath.Join(o.SysRoot, fallback.Bridge))
+	status := "state=ENABLED\nbssid=" + macString(fallback.BSSID) + "\nssid=wmesh-bh\nfreq=6595\n"
+	fakeHostapdSocket(t, filepath.Join(filepath.Dir(filepath.Dir(o.GlobalSocket)), "hostapd-wifi2", "wmbh0"),
+		func(string) string { return status })
+	fallback.Command = func(name string, args ...string) ([]byte, error) {
+		switch name {
+		case "ip":
+			if len(args) >= 2 && args[1] == "addr" {
+				return []byte("inet 10.98.98.1/30 scope global br-lan\n"), nil
+			}
+			return []byte("10.98.98.2 from 10.98.98.1 dev br-lan src 10.98.98.1\n"), nil
+		case "ping":
+			if len(args) != 7 || args[5] != fallback.SourceIP || args[6] != fallback.PeerIP {
+				return nil, errors.New("unbound ping")
+			}
+			return []byte("1 received"), nil
+		}
+		return nil, errors.New("unexpected command")
+	}
+	if err := fallback.Verify(); err != nil {
+		t.Fatal(err)
+	}
+	fallback.PeerIP = "10.98.98.3"
+	if err := fallback.Verify(); err != ErrFallback {
+		t.Fatalf("wrong peer accepted: %v", err)
 	}
 }
 

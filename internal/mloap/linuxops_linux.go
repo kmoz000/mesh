@@ -27,6 +27,7 @@ var ErrLinuxOwnership = errors.New("mloap: live MLD ownership does not match man
 type OwnerManifest struct {
 	BootID       string      `json:"boot_id"`
 	MLDInterface string      `json:"mld_interface"`
+	MLDIfIndex   int         `json:"mld_ifindex"`
 	MLDAddress   [6]byte     `json:"mld_address"`
 	Bridge       string      `json:"bridge"`
 	Links        []OwnerLink `json:"links"`
@@ -156,6 +157,9 @@ func (o *LinuxOps) readManifest() (OwnerManifest, error) {
 		m.BootID == "" || m.BootID != readValue("/proc/sys/kernel/random/boot_id") {
 		return OwnerManifest{}, ErrLinuxOwnership
 	}
+	if m.MLDIfIndex <= 0 {
+		return OwnerManifest{}, ErrLinuxOwnership
+	}
 	return m, nil
 }
 
@@ -176,6 +180,7 @@ func (o *LinuxOps) VerifyOwned(p Profile) error {
 	root := o.SysRoot
 	parent := filepath.Join(root, m.MLDInterface)
 	if readValue(filepath.Join(parent, "address")) != macString(m.MLDAddress) ||
+		readValue(filepath.Join(parent, "ifindex")) != strconv.Itoa(m.MLDIfIndex) ||
 		linkBase(filepath.Join(parent, "master")) != m.Bridge {
 		return ErrLinuxOwnership
 	}
