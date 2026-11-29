@@ -146,3 +146,39 @@ func TestPathOutcomeNeedsIssuedCommandExactBSSIDAndIndependentResolution(t *test
 		t.Fatalf("replayed directive ID: %v", err)
 	}
 }
+
+func TestPathDirectiveTravelsOnlyInFreshV3Ack(t *testing.T) {
+	now := time.Unix(1000, 0)
+	c, cfg, n := testPathController(t, now)
+	d := testPathDirective()
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, pathFromBSSID(), d, now); err != nil {
+		t.Fatal(err)
+	}
+	var session [32]byte
+	session[0] = 7
+	cfg.keys[0].codec.SetSession(session)
+	peer, err := wmproto.NewCodec(ctlNet, 1, ctlKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer.SetSession(session)
+	report := wmproto.Header{WireVersion: 3, MaxVersion: 3, Type: wmproto.Report,
+		Boot: n.Boot, Sequence: n.Sequence + 1, Exchange: wmproto.ExchangeID{9}}
+	var wire [wmproto.MaxDatagram]byte
+	length, err := c.buildAck(cfg, 0, report, wire[:], now.Add(time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, body, err := peer.Decode(wire[:length], ctlSelf)
+	if err != nil || h.WireVersion != 3 {
+		t.Fatalf("v3 Ack decode: header=%+v err=%v", h, err)
+	}
+	var ack wmproto.AckBodyV3
+	if err := wmproto.ParseAckV3(body, &ack); err != nil || !ack.HasDirective || ack.Directive != d ||
+		ack.ReportSeq != report.Sequence || ack.AgentBoot != report.Boot {
+		t.Fatalf("directive not bound to Report: ack=%+v err=%v", ack, err)
+	}
+	if cfg.pathTrial.lastIssuedReportSeq != report.Sequence || cfg.pathTrial.firstIssuedAt.IsZero() {
+		t.Fatal("issued Ack did not mark pending transaction")
+	}
+}
