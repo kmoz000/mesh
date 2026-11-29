@@ -47,3 +47,24 @@ actual v2 runtime schema needs field labels, an independently frozen
 device/time holdout, calibration, and a separately versioned bundle before
 the model can affect any parent or health decision. Abrupt unannounced loss
 has no precursor and should not be expected to be predicted perfectly.
+
+## Bounded research refinement
+
+`refine.py` searches a fixed grid of deterministic EMA-decline alarms using
+only development episodes. A new incident requires 30 seconds without an
+outage since the previous one; this avoids counting continued flaps of one
+degraded link as multiple recoveries. The selected rule was committed before
+the fresh-seed world was generated. Reproduce the follow-up with:
+
+```sh
+python3 tools/ai-game/simulate.py --episodes 1200 --ticks 180 \
+  --seed 20261203 --output /tmp/wmesh-ai-game-fresh-20261203.jsonl.gz
+OPENBLAS_NUM_THREADS=1 python3 tools/ai-game/refine.py \
+  --data /tmp/wmesh-ai-game.jsonl.gz \
+  --sealed-test /tmp/wmesh-ai-game-fresh-20261203.jsonl.gz \
+  --report /tmp/wmesh-ai-game-refined-report.json
+```
+
+The [follow-up report](../../docs/validation/ai-game-refined-2026-11-29.md)
+records a failed synthetic acceptance result. This remains an offline game;
+the rule has not been added to the controller or tested against field labels.
