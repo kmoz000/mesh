@@ -260,7 +260,7 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 					if sv, ok, err := nlwifi.SurveyInUse(idx); err == nil && ok {
 						survey = &sv
 					}
-					flags |= m.health.observeWithSurvey(pr.LocalRadio, st, survey, now)
+					flags |= m.health.observeOnInterface(pr.LocalRadio, st, survey, now, pr.StaIfName)
 				}
 			}
 			ms := st.InactiveMs
@@ -1940,6 +1940,15 @@ func runAgent(args []string) error {
 	var health linkHealthTracker
 	if os.Getenv("WMESH_PREDICT_V2_SHADOW") == "1" {
 		health.shadowTrace = os.Stderr
+	}
+	if os.Getenv("WMESH_PREDICT_V2_EVIDENCE") == "1" {
+		boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+		if err != nil || strings.TrimSpace(string(boot)) == "" {
+			return errors.New("agent shadow evidence: kernel boot ID unavailable")
+		}
+		health.kernelBoot = strings.TrimSpace(string(boot))
+		health.evidenceTrace = os.Stderr
+		health.evidenceBinding = shadowEvidenceBinding{source: os.Getenv("WMESH_PREDICT_V2_SOURCE"), target: os.Getenv("WMESH_PREDICT_V2_TARGET")}
 	}
 	if path := os.Getenv("WMESH_PREDICT_WEIGHTS"); path != "" {
 		bundle, loadErr := predict.LoadModelBundle(path)

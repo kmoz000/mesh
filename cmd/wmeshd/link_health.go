@@ -16,12 +16,16 @@ import (
 // linkHealthTracker keeps a short, bounded history for measured backhaul
 // stations. A classifier verdict is telemetry only: it never restarts a link.
 type linkHealthTracker struct {
-	model       *predict.MLP
-	shadow      *predict.ModelBundle
-	shadowModel *predict.MLPV2
-	shadowTrace io.Writer
-	shadowRows  uint32
-	links       map[linkHealthKey]*linkHealthState
+	model           *predict.MLP
+	shadow          *predict.ModelBundle
+	shadowModel     *predict.MLPV2
+	shadowTrace     io.Writer
+	shadowRows      uint32
+	evidenceTrace   io.Writer
+	evidenceRows    uint64
+	kernelBoot      string
+	evidenceBinding shadowEvidenceBinding
+	links           map[linkHealthKey]*linkHealthState
 }
 
 type linkHealthKey struct {
@@ -50,12 +54,16 @@ func (h *linkHealthTracker) observe(radio uint8, s nlwifi.Station, now time.Time
 }
 
 func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time) uint8 {
+	return h.observeOnInterface(radio, s, survey, now, "")
+}
+
+func (h *linkHealthTracker) observeOnInterface(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time, ifname string) uint8 {
 	// Invalid signal and missing packet counters cannot support the rules or
 	// the learned model. They must not be interpreted as a zero RSSI or zero
 	// failure rate. Duration and survey fields can be absent; the model remains
 	// opt-in until it has been validated on the target firmware.
 	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
-	shadowActive := h.shadowTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
+	shadowActive := h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
 		return 0
 	}
@@ -206,6 +214,10 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 		}
 	}
 	assessment := state.model.Assess(state.samples)
+	if h.evidenceTrace != nil && len(state.samples) == linkHealthWindow &&
+		predict.V2WindowReady(state.v2Samples) {
+		h.emitShadowEvidence(radio, s.MAC, ifname, now, state, assessment.Rules)
+	}
 	if assessment.Class == predict.SeverityHealthy {
 		state.bad = 0
 		state.candidate = 0
