@@ -13,6 +13,19 @@ While inducing an AP-side fault, run:
 /tmp/t2-probe -source 10.98.98.1 -target 10.98.98.2 -interval 100ms -duration 60s -wait 1s -output /tmp/t2-radio-probe.json
 ```
 
+For **shadow adaptation evidence only**, add `-adaptation-evidence` and an
+explicit `-interface`. This mode requires an exact 100 ms interval, a 15–60 s
+window, an absolute new output path under `/tmp`, and at most 1 s reply wait.
+It verifies that the source address belongs to the interface and that the
+kernel route to the target retains both source and interface before and after
+the run. It records the kernel boot ID again at the end and a monotonic
+uptime-derived `run_sequence`. It writes a private 0600 JSON file through an
+atomic no-overwrite publish. `evidence_complete` is false if the route, boot,
+timing or local transmissions fail. This profile still cannot prove an
+action-free interval or attack attribution; the online adapter requires a
+separate trusted journal and never trains from a probe alone. Keep evidence
+under the router's `/tmp` tmpfs and remove consumed runs so it cannot fill RAM.
+
 Start it detached **before** a disruptive trial so loss of SSH does not stop
 the measurement. The current T2 firmware has `/usr/bin/nohup` and no
 `setsid`; verify the PID and output from a second SSH session before fault

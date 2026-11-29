@@ -2,6 +2,8 @@ package main
 
 import (
 	"net"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -50,14 +52,48 @@ func TestEchoChecksumAndReplyIdentity(t *testing.T) {
 	}
 }
 
+func TestAdaptationEvidenceOutputIsPrivateAndNoOverwrite(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "wmesh-probe-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	path := filepath.Join(dir, "probe.json")
+	if err := writeAdaptationReport(path, report{EvidenceMode: "adaptation_v1"}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 {
+		t.Fatalf("output mode: %v %v", info, err)
+	}
+	if err := writeAdaptationReport(path, report{}); err == nil {
+		t.Fatal("existing evidence overwritten")
+	}
+	outside, err := os.MkdirTemp("/var/tmp", "wmesh-probe-outside-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(outside)
+	link := filepath.Join(dir, "outside")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateEvidenceOutputPath(filepath.Join(link, "probe.json")); err == nil {
+		t.Fatal("symlink escape accepted")
+	}
+	if err := validateEvidenceOutputPath("/root/probe.json"); err == nil {
+		t.Fatal("overlay output accepted")
+	}
+}
+
 func TestMissedSchedulerSlotDoesNotCatchUpBurst(t *testing.T) {
 	start := time.Unix(0, 0)
 	interval := 100 * time.Millisecond
 	for _, tc := range []struct {
-		name string
-		index int
-		now time.Duration
-		wantLate time.Duration
+		name       string
+		index      int
+		now        time.Duration
+		wantLate   time.Duration
 		wantMissed bool
 	}{
 		{"early", 1, 90 * time.Millisecond, 0, false},

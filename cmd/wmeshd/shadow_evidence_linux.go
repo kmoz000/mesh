@@ -117,8 +117,10 @@ type shadowEvidenceRecord struct {
 	ActionJournalState string             `json:"action_journal_state"`
 }
 
+const maxV2EvidenceRows = 256
+
 func (h *linkHealthTracker) emitShadowEvidence(radio uint8, peer [6]byte, ifname string, now time.Time, state *linkHealthState, rules predict.RuleResult) {
-	if h.evidenceTrace == nil || h.evidenceRows >= maxV2ShadowRows || state == nil {
+	if h.evidenceTrace == nil || h.evidenceRows >= maxV2EvidenceRows || state == nil {
 		return
 	}
 	h.evidenceRows++

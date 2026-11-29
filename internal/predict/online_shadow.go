@@ -52,7 +52,7 @@ type IndependentOutcome struct {
 	ProposalSequence           uint64
 	ProbeJSON                  []byte
 	DeterministicEventJSON     []byte
-	NoRadioActionDuringWindow  bool
+	ActionJournalJSON          []byte
 	NaturalObservationAttested bool
 }
 
@@ -139,7 +139,7 @@ func (a *ShadowAdapter) verify(p ShadowProposal, o IndependentOutcome, now time.
 	if a.state.LastOutcomeBoot == o.BootID && o.Sequence <= a.state.LastOutcomeSequence {
 		return 0, verifiedProbe{}, errors.New("predict: replayed outcome sequence")
 	}
-	if !p.DeterministicHighConfidence || p.ModelInfluenced || p.InjectedFault || p.SuspectedAttack || !o.NoRadioActionDuringWindow {
+	if !p.DeterministicHighConfidence || p.ModelInfluenced || p.InjectedFault || p.SuspectedAttack {
 		return 0, verifiedProbe{}, errors.New("predict: untrusted, adversarial or model-influenced pseudo-label")
 	}
 	probe, err := verifyProbe(o.ProbeJSON, p)
@@ -153,6 +153,12 @@ func (a *ShadowAdapter) verify(p ShadowProposal, o IndependentOutcome, now time.
 		return 0, verifiedProbe{}, errors.New("predict: outcome not fresh and complete")
 	}
 	if _, err := verifyDeterministicEvent(o.DeterministicEventJSON, p); err != nil {
+		return 0, verifiedProbe{}, err
+	}
+	if o.Sequence != probe.RunSequence {
+		return 0, verifiedProbe{}, errors.New("predict: outcome sequence differs from probe kernel-uptime run sequence")
+	}
+	if _, err := verifyActionJournal(o.ActionJournalJSON, p, probe); err != nil {
 		return 0, verifiedProbe{}, err
 	}
 	if err := validateAdaptFeatures(p.Features); err != nil {
@@ -231,6 +237,7 @@ func (a *ShadowAdapter) Apply(p ShadowProposal, o IndependentOutcome, now time.T
 	candidate.LastOutcomeSequence = o.Sequence
 	candidate.LastProbeSHA256 = probe.SHA256
 	candidate.LastEventSHA256 = fmt.Sprintf("%x", sha256.Sum256(o.DeterministicEventJSON))
+	candidate.LastActionJournalSHA256 = fmt.Sprintf("%x", sha256.Sum256(o.ActionJournalJSON))
 	candidate.LastCommitUnixMs = now.UnixMilli()
 	candidate.CountWrite(now)
 	if err := a.store.Save(candidate); err != nil {

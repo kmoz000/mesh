@@ -13,8 +13,10 @@ source-bound probe path. For each event, the source must currently belong to
 the measured interface, and `ip -4 route get TARGET from SOURCE` must return
 that same interface and source. Failure leaves both addresses empty and emits
 `source_route_unverified`. The configured strings alone never prove a path.
-The event stream is bounded to 10,000 rows per process, once per measured
-sample (at most once per second per link).
+The event stream is bounded to 256 rows per process, once per measured
+sample (at most once per second per link). It is opt-in because these JSON
+lines currently reach the daemon log; operators must collect and rotate that
+log rather than treating the overlay as unlimited evidence storage.
 
 Every event currently has `high_confidence=false`, `attack_status=unknown`,
 `outcome_status=not_observed` and `action_journal_state=not_verified`. This is
@@ -33,3 +35,21 @@ time-separated field holdout**. A four-row synthetic holdout is only a unit
 test fixture. Keep adaptation disabled if any independent evidence is missing
 or suspected jamming/management attack is unresolved. No model output should
 control a link until field accuracy and the separate actuation gate pass.
+
+`tools/t2-probe -adaptation-evidence` now supplies a bounded, independent
+traffic outcome file under `/tmp`. It verifies source/device/route before and
+after probing, records boot continuity and a monotonic uptime run sequence,
+and publishes a 0600 file without replacing existing evidence. The adapter
+rejects ordinary probe reports and requires this strict profile. Its action
+journal parser requires exact identity, complete uptime coverage and no
+recorded actions; the current daemon does not produce that journal, so no
+automatic update is authorized. The V2 state schema is now version 2 to
+record the journal digest; a version 1 state must be migrated explicitly,
+not silently reused.
+
+The future journal producer must cover every local radio, association,
+parent-trial, route, wired failover and client-steering action, including
+controller-originated commands and external changes it can detect. A journal
+with a gap, missing producer heartbeat, changed boot or any event in the
+proposal-to-outcome window is unknown rather than action-free. A caller's
+boolean assertion is insufficient.

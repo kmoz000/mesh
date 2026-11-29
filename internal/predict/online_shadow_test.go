@@ -60,7 +60,8 @@ func probeFixture(t *testing.T, startUTC time.Time, outage bool) ([]byte, time.T
 	if outage {
 		received = 197
 	}
-	doc := map[string]any{"source": "10.98.98.2", "target": "10.98.98.1", "interface": "wmbhsta0", "boot_id": "kernel-boot-123", "interval_ms": 100,
+	doc := map[string]any{"source": "10.98.98.2", "target": "10.98.98.1", "interface": "wmbhsta0", "boot_id": "kernel-boot-123", "boot_id_end": "kernel-boot-123", "interval_ms": 100,
+		"evidence_mode": "adaptation_v1", "evidence_complete": true, "route_verified_start": true, "route_verified_end": true, "run_sequence": 1000, "uptime_anchor_error_ms": 10,
 		"timing_valid": true, "scheduler_misses": 0, "late_replies": 0, "sent": 200, "transmitted": 200, "received": received, "lost": 200 - received, "samples": rows}
 	b, err := json.Marshal(doc)
 	if err != nil {
@@ -76,8 +77,18 @@ func adaptPair(t *testing.T, f FeaturesV2, outage bool, start time.Time) (Shadow
 		p.DeterministicSeverity = SeverityFailing
 	}
 	event := eventFixture(p)
-	o := IndependentOutcome{BootID: p.BootID, LinkID: p.LinkID, Radio: p.Radio, PeerMAC: p.PeerMAC, Interface: p.Interface, Source: p.Source, Target: p.Target, Sequence: 1, ProposalSequence: 1, ProbeJSON: raw, DeterministicEventJSON: event, NoRadioActionDuringWindow: true, NaturalObservationAttested: true}
+	o := IndependentOutcome{BootID: p.BootID, LinkID: p.LinkID, Radio: p.Radio, PeerMAC: p.PeerMAC, Interface: p.Interface, Source: p.Source, Target: p.Target, Sequence: 1000, ProposalSequence: 1, ProbeJSON: raw, DeterministicEventJSON: event, NaturalObservationAttested: true}
+	o.ActionJournalJSON = journalFixture(p, 1000, 20900)
 	return p, o, now
+}
+
+func journalFixture(p ShadowProposal, start, end float64) []byte {
+	b, _ := json.Marshal(map[string]any{"origin": "local_action_journal", "version": 1, "boot_id": p.BootID,
+		"link_id": p.LinkID, "radio": p.Radio, "peer_mac": p.PeerMAC, "interface": p.Interface,
+		"source": p.Source, "target": p.Target, "coverage_start_uptime_ms": start,
+		"coverage_end_uptime_ms": end, "first_sequence": 1, "last_sequence": 1,
+		"complete": true, "events": []any{}})
+	return b
 }
 
 func eventFixture(p ShadowProposal) []byte {
@@ -141,11 +152,29 @@ func TestShadowAdaptRejectsPoisoningMissingFeaturesAndDrift(t *testing.T) {
 		{"suspected_jam", func(p *ShadowProposal, _ *IndependentOutcome) { p.SuspectedAttack = true }},
 		{"injected_fault", func(p *ShadowProposal, _ *IndependentOutcome) { p.InjectedFault = true }},
 		{"model_action", func(p *ShadowProposal, _ *IndependentOutcome) { p.ModelInfluenced = true }},
-		{"radio_action", func(_ *ShadowProposal, o *IndependentOutcome) { o.NoRadioActionDuringWindow = false }},
+		{"missing_action_journal", func(_ *ShadowProposal, o *IndependentOutcome) { o.ActionJournalJSON = nil }},
+		{"radio_action", func(_ *ShadowProposal, o *IndependentOutcome) {
+			var j map[string]any
+			_ = json.Unmarshal(o.ActionJournalJSON, &j)
+			j["events"] = []any{map[string]any{"sequence": 2, "at_uptime_ms": 5000, "action": "channel_change"}}
+			o.ActionJournalJSON, _ = json.Marshal(j)
+		}},
 		{"missing_counter", func(p *ShadowProposal, _ *IndependentOutcome) { p.Features[23] = 0; p.Features[4] = 128 }},
 		{"wrong_peer", func(_ *ShadowProposal, o *IndependentOutcome) { o.PeerMAC = "other" }},
 		{"disagreement", func(p *ShadowProposal, _ *IndependentOutcome) { p.DeterministicSeverity = SeverityHealthy }},
 		{"wrong_source", func(_ *ShadowProposal, o *IndependentOutcome) { o.Source = "10.0.0.9" }},
+		{"journal_gap", func(_ *ShadowProposal, o *IndependentOutcome) {
+			var j map[string]any
+			_ = json.Unmarshal(o.ActionJournalJSON, &j)
+			j["coverage_end_uptime_ms"] = float64(5000)
+			o.ActionJournalJSON, _ = json.Marshal(j)
+		}},
+		{"probe_route_missing", func(_ *ShadowProposal, o *IndependentOutcome) {
+			var d map[string]any
+			_ = json.Unmarshal(o.ProbeJSON, &d)
+			d["route_verified_end"] = false
+			o.ProbeJSON, _ = json.Marshal(d)
+		}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -169,11 +198,25 @@ func TestShadowAdaptWearIntervalAndDayBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Sequence = 2
-	o.Sequence = 2
 	o.ProposalSequence = 2
-	o.DeterministicEventJSON = eventFixture(p)
 	raw, later := probeFixture(t, now.Add(time.Minute), true)
-	o.ProbeJSON = raw
+	var second map[string]any
+	if err := json.Unmarshal(raw, &second); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range second["samples"].([]any) {
+		s := item.(map[string]any)
+		s["sent_uptime_ms"] = s["sent_uptime_ms"].(float64) + 60000
+		if reply, ok := s["reply_uptime_ms"]; ok {
+			s["reply_uptime_ms"] = reply.(float64) + 60000
+		}
+	}
+	second["run_sequence"] = float64(61000)
+	o.ProbeJSON, _ = json.Marshal(second)
+	p.AtUptimeMs += 60000
+	o.Sequence = 61000
+	o.DeterministicEventJSON = eventFixture(p)
+	o.ActionJournalJSON = journalFixture(p, 61000, 80900)
 	if r, err := a.Apply(p, o, later); err != nil || r.Reason != "wear_interval" {
 		t.Fatalf("wear interval failed: %+v %v", r, err)
 	}
@@ -251,7 +294,7 @@ func TestSyntheticAdaptationCleanAndAdversarialHoldout(t *testing.T) {
 		offset := float64(i) * 16 * 60 * 1000
 		p.Sequence = uint64(i + 1)
 		p.AtUptimeMs += offset
-		o.Sequence = uint64(i + 1)
+		o.Sequence = uint64(1000 + offset)
 		o.ProposalSequence = p.Sequence
 		o.DeterministicEventJSON = eventFixture(p)
 		var doc map[string]any
@@ -265,7 +308,9 @@ func TestSyntheticAdaptationCleanAndAdversarialHoldout(t *testing.T) {
 				s["reply_uptime_ms"] = v.(float64) + offset
 			}
 		}
+		doc["run_sequence"] = float64(o.Sequence)
 		o.ProbeJSON, _ = json.Marshal(doc)
+		o.ActionJournalJSON = journalFixture(p, float64(o.Sequence), float64(o.Sequence)+19900)
 		if i%3 == 2 {
 			p.SuspectedAttack = true
 		}

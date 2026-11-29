@@ -1,13 +1,36 @@
 {
   "evidence": "synthetic adapter and probe replay only",
   "reproduce": "go test ./internal/predict -run 'TestSyntheticAdaptationCleanAndAdversarialHoldout|TestShadowAdapt' -v",
-  "test_source_sha256": "370bf2a494725a27452a6923e5bda81b3fef8b9d8a09728044af661d3fbae265",
+  "test_source_sha256": "be908a469c01940a9b6af1c40448bd93fe7fcc79164011d5dc3fe0e608b0b8d3",
   "candidate_updates": 3,
   "suspected_attack_updates_refused": 3,
-  "frozen_clean_holdout": {"correct_before": 4, "correct_after": 4, "total": 4},
-  "separate_adversarial_indistinguishable_holdout": {"correct_before": 2, "correct_after": 2, "total": 4},
+  "frozen_clean_holdout": {
+    "correct_before": 4,
+    "correct_after": 4,
+    "total": 4
+  },
+  "separate_adversarial_indistinguishable_holdout": {
+    "correct_before": 2,
+    "correct_after": 2,
+    "total": 4
+  },
   "missing_gps_verified_update_test": "passed; GPS was provenance, independent traffic was the label",
-  "other_refusal_tests": ["injected fault", "model-influenced action", "radio action during outcome", "missing retry counter", "wrong peer", "wrong source", "deterministic/probe disagreement", "single-loss negative", "ambiguous uptime bound", "replayed outcome", "tampered persistent state"],
+  "other_refusal_tests": [
+    "injected fault",
+    "model-influenced action",
+    "missing action journal",
+    "recorded radio action",
+    "journal coverage gap",
+    "probe route missing",
+    "missing retry counter",
+    "wrong peer",
+    "wrong source",
+    "deterministic/probe disagreement",
+    "single-loss negative",
+    "ambiguous uptime bound",
+    "replayed outcome",
+    "tampered persistent state"
+  ],
   "field_accuracy_qualified": false,
-  "limitation": "Hand-built synthetic examples and 4-row holdouts do not estimate field recall, attack attribution, calibration or router-day false alarms. No live outcome feed or action integration exists."
+  "limitation": "Hand-built strict-profile probe and action-journal fixtures and 4-row holdouts do not estimate field recall, attack attribution, calibration or router-day false alarms. No trusted live action-journal producer or training integration exists."
 }

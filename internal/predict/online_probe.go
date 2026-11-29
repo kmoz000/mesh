@@ -16,22 +16,30 @@ type probeSample struct {
 	Error         string   `json:"error"`
 }
 type probeDocument struct {
-	Source          string        `json:"source"`
-	Target          string        `json:"target"`
-	Interface       string        `json:"interface"`
-	BootID          string        `json:"boot_id"`
-	IntervalMs      int           `json:"interval_ms"`
-	Sent            int           `json:"sent"`
-	Transmitted     int           `json:"transmitted"`
-	Received        int           `json:"received"`
-	Lost            int           `json:"lost"`
-	TimingValid     bool          `json:"timing_valid"`
-	SchedulerMisses int           `json:"scheduler_misses"`
-	LateReplies     int           `json:"late_replies"`
-	Samples         []probeSample `json:"samples"`
+	EvidenceMode        string        `json:"evidence_mode"`
+	EvidenceComplete    bool          `json:"evidence_complete"`
+	RouteVerifiedStart  bool          `json:"route_verified_start"`
+	RouteVerifiedEnd    bool          `json:"route_verified_end"`
+	BootIDEnd           string        `json:"boot_id_end"`
+	RunSequence         uint64        `json:"run_sequence"`
+	UptimeAnchorErrorMs float64       `json:"uptime_anchor_error_ms"`
+	Source              string        `json:"source"`
+	Target              string        `json:"target"`
+	Interface           string        `json:"interface"`
+	BootID              string        `json:"boot_id"`
+	IntervalMs          int           `json:"interval_ms"`
+	Sent                int           `json:"sent"`
+	Transmitted         int           `json:"transmitted"`
+	Received            int           `json:"received"`
+	Lost                int           `json:"lost"`
+	TimingValid         bool          `json:"timing_valid"`
+	SchedulerMisses     int           `json:"scheduler_misses"`
+	LateReplies         int           `json:"late_replies"`
+	Samples             []probeSample `json:"samples"`
 }
 type verifiedProbe struct {
 	StartMs, EndMs, OutageMs float64
+	RunSequence              uint64
 	Outage                   bool
 	LossCount                int
 	EndUTC                   time.Time
@@ -75,7 +83,9 @@ func verifyProbe(raw []byte, p ShadowProposal) (verifiedProbe, error) {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return verifiedProbe{}, err
 	}
-	if doc.BootID != p.BootID || doc.Source != p.Source || doc.Target != p.Target || doc.Interface != p.Interface || doc.IntervalMs != 100 || !doc.TimingValid || doc.SchedulerMisses != 0 || doc.LateReplies != 0 || len(doc.Samples) < 3 || doc.Sent != len(doc.Samples) {
+	if doc.EvidenceMode != "adaptation_v1" || !doc.EvidenceComplete || !doc.RouteVerifiedStart || !doc.RouteVerifiedEnd ||
+		doc.BootIDEnd != doc.BootID || doc.RunSequence == 0 || doc.UptimeAnchorErrorMs <= 0 || doc.UptimeAnchorErrorMs > 1000 ||
+		doc.BootID != p.BootID || doc.Source != p.Source || doc.Target != p.Target || doc.Interface != p.Interface || doc.IntervalMs != 100 || !doc.TimingValid || doc.SchedulerMisses != 0 || doc.LateReplies != 0 || len(doc.Samples) < 3 || doc.Sent != len(doc.Samples) {
 		return verifiedProbe{}, errors.New("predict: probe identity, cadence or scheduling invalid")
 	}
 	transmitted, received := 0, 0
@@ -114,5 +124,8 @@ func verifyProbe(raw []byte, p ShadowProposal) (verifiedProbe, error) {
 		return verifiedProbe{}, errors.New("predict: probe summary disagrees with samples")
 	}
 	digest := sha256.Sum256(raw)
-	return verifiedProbe{StartMs: doc.Samples[0].SentUptimeMs, EndMs: last, OutageMs: firstOutage, Outage: firstOutage >= 0, LossCount: transmitted - received, EndUTC: lastUTC, SHA256: fmt.Sprintf("%x", digest)}, nil
+	if float64(doc.RunSequence) > doc.Samples[0].SentUptimeMs+100 || float64(doc.RunSequence) < doc.Samples[0].SentUptimeMs-100 {
+		return verifiedProbe{}, errors.New("predict: probe sequence not bound to kernel uptime")
+	}
+	return verifiedProbe{StartMs: doc.Samples[0].SentUptimeMs, EndMs: last, OutageMs: firstOutage, Outage: firstOutage >= 0, LossCount: transmitted - received, EndUTC: lastUTC, RunSequence: doc.RunSequence, SHA256: fmt.Sprintf("%x", digest)}, nil
 }

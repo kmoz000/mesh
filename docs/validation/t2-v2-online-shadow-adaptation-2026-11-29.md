@@ -8,8 +8,10 @@ verified local outcome feed and held-out field qualification.
 
 An update requires an exact same-kernel-boot, radio, peer, interface and
 source/target match between a local high-confidence deterministic event and
-raw `t2-probe` JSON. The adapter parses all 100 ms probe samples, checks
-sequence, timing, transmitted/replied counts and zero local send errors, and
+raw `t2-probe` JSON from its strict `-adaptation-evidence` profile. The adapter
+parses all 100 ms probe samples, checks route readback at both endpoints,
+kernel boot continuity, uptime-derived run sequence, timing,
+transmitted/replied counts and zero local send errors, and
 accepts only:
 
 - a natural, attested three-miss outage beginning **2–10 seconds after** a
@@ -22,7 +24,11 @@ packet, retry or failure counters refuse an update; missing duration, survey
 and GPS remain explicit and do not become zeros or incident labels. Suspected
 jamming, association attacks, injected faults, model-influenced actions,
 unverified radio actions, local probe errors and deterministic/probe
-disagreement all refuse training. The adapter never trains from its own
+disagreement all refuse training. The caller's old action-free boolean has
+been removed. A versioned same-boot local action journal must cover the full
+proposal and probe window with no actions or gaps. No such complete producer
+is currently wired to the daemon, so field updates remain disabled. The
+adapter never trains from its own
 predictions or from `suspected` incident wording. Without independent
 attribution, congestion and RF anomalies retain **unknown cause**.
 
@@ -32,7 +38,7 @@ base. A separate frozen holdout must contain both healthy and outage examples;
 any candidate that increases its hinge loss is discarded. The previous head
 can be restored with a durable rollback. Accepted updates are atomic, synced,
 versioned and checksummed, with the base/schema hashes, monotonic outcome
-sequence and raw probe/event SHA-256 recorded. The store refuses symlinks,
+sequence and raw probe/event/action-journal SHA-256 recorded. The store refuses symlinks,
 unsafe permissions, corruption and a different base model. A 15-minute
 minimum commit interval allows at most 95 normal writes per UTC day, reserving
 one write for rollback. The checksum detects accidental changes; it is not an

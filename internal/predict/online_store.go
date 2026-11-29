@@ -12,28 +12,29 @@ import (
 	"time"
 )
 
-const adaptStateVersion = 1
+const adaptStateVersion = 2
 
 // AdaptState is a small, versioned output-head delta, not a replacement V2
 // bundle. Its checksum detects accidental edits; local root compromise is out
 // of scope and the source probe/event hashes must be retained separately.
 type AdaptState struct {
-	Version             uint16                         `json:"version"`
-	SchemaHash          string                         `json:"schema_hash"`
-	BaseWeightsSHA256   string                         `json:"base_weights_sha256"`
-	UpdateCount         uint64                         `json:"update_count"`
-	LastOutcomeBoot     string                         `json:"last_outcome_boot"`
-	LastOutcomeSequence uint64                         `json:"last_outcome_sequence"`
-	LastCommitUnixMs    int64                          `json:"last_commit_unix_ms"`
-	DayStartUnix        int64                          `json:"day_start_unix"`
-	WritesToday         uint16                         `json:"writes_today"`
-	W3Delta             [OutputSize][Hidden2Size]int16 `json:"w3_delta"`
-	B3Delta             [OutputSize]int16              `json:"b3_delta"`
-	PreviousW3Delta     [OutputSize][Hidden2Size]int16 `json:"previous_w3_delta"`
-	PreviousB3Delta     [OutputSize]int16              `json:"previous_b3_delta"`
-	LastProbeSHA256     string                         `json:"last_probe_sha256"`
-	LastEventSHA256     string                         `json:"last_event_sha256"`
-	Checksum            string                         `json:"checksum"`
+	Version                 uint16                         `json:"version"`
+	SchemaHash              string                         `json:"schema_hash"`
+	BaseWeightsSHA256       string                         `json:"base_weights_sha256"`
+	UpdateCount             uint64                         `json:"update_count"`
+	LastOutcomeBoot         string                         `json:"last_outcome_boot"`
+	LastOutcomeSequence     uint64                         `json:"last_outcome_sequence"`
+	LastCommitUnixMs        int64                          `json:"last_commit_unix_ms"`
+	DayStartUnix            int64                          `json:"day_start_unix"`
+	WritesToday             uint16                         `json:"writes_today"`
+	W3Delta                 [OutputSize][Hidden2Size]int16 `json:"w3_delta"`
+	B3Delta                 [OutputSize]int16              `json:"b3_delta"`
+	PreviousW3Delta         [OutputSize][Hidden2Size]int16 `json:"previous_w3_delta"`
+	PreviousB3Delta         [OutputSize]int16              `json:"previous_b3_delta"`
+	LastProbeSHA256         string                         `json:"last_probe_sha256"`
+	LastEventSHA256         string                         `json:"last_event_sha256"`
+	LastActionJournalSHA256 string                         `json:"last_action_journal_sha256"`
+	Checksum                string                         `json:"checksum"`
 }
 
 type AdaptStore struct{ Path string }
