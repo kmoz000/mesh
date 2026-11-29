@@ -49,6 +49,11 @@ achieved 400 Mbit/s UDP in each direction with under 1% receiver loss while
 four-stream TCP remained asymmetric at 1.244/0.241 Gbit/s. The 600/600 Mbit/s
 UDP request was not generated at that rate, so it does not establish maximum
 MAC capacity. The TCP bottleneck and scheduler contribution remain unproven.
+The [read-only PTMP diagnostic](t2-ptmp-readonly-2026-11-29.md) found one
+associated root station but no reported nl80211 airtime weight. The candidate
+now exposes `tdma status`/`plan` and gates weight writes behind an
+experimental flag; no station weight was changed. This QSDK firmware has not
+provided a readback-qualified runtime scheduler actuator.
 
 An [instrumented four-stream TCP run](t2-tcp-path-profile-2026-11-29.md)
 measured 1.347/0.196 Gbit/s relay-to-root/root-to-relay with no retransmits;

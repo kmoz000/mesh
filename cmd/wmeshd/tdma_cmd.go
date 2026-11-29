@@ -23,8 +23,14 @@ func runTDMA(args []string) error {
 	case "plan":
 		return tdmaPlan(args[1:], false)
 	case "apply", "activate":
+		if !envEnabled("WMESH_TDMA_APPLY_EXPERIMENTAL") {
+			return errors.New("tdma weight writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
+		}
 		return tdmaPlan(args[1:], true)
 	case "reset", "disable":
+		if !envEnabled("WMESH_TDMA_APPLY_EXPERIMENTAL") {
+			return errors.New("tdma weight writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
+		}
 		return tdmaReset(args[1:])
 	default:
 		return fmt.Errorf("unknown tdma action %q", args[0])
