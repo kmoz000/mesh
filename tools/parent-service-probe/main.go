@@ -1,3 +1,5 @@
+//go:build linux
+
 // parent-service-probe runs one explicit, source-bound parent service sample.
 // It is a field qualification tool, not an installed daemon or parent switch.
 package main
