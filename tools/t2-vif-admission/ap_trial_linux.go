@@ -238,7 +238,7 @@ func checkTrialBridge(stage, bridge string) error {
 	return endpointRoute(bridge)
 }
 
-func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (err error) {
+func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string, btm bool) (err error) {
 	native4 := stock == "ath1" && bridge != "" && ftRole == ""
 	configuresBridge := ftRole != "" || native4
 	r, err := stockAP(stock)
@@ -329,6 +329,9 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 			return err
 		}
 	}
+	if btm {
+		profile += "bss_transition=1\nrrm_neighbor_report=1\n"
+	}
 	if configuresBridge {
 		profile += "bridge=" + bridge + "\n"
 	}
@@ -350,7 +353,11 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 		return err
 	}
 	defer l.Close()
-	hold := exec.Command(os.Args[0], "ap-holder", name, strconv.Itoa(n))
+	holder := "ap-holder"
+	if btm {
+		holder = "btm-ap-holder"
+	}
+	hold := exec.Command(os.Args[0], holder, name, strconv.Itoa(n))
 	hold.Stderr = os.Stderr
 	hold.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	ack, err := hold.StdoutPipe()
@@ -563,6 +570,9 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 			}
 			fmt.Printf("ENDPOINT iface=%s src=198.18.88.1 dst=198.18.88.2 bssid=%s device=%s\n", name, got.MAC, endpoint)
 			until := time.Now().Add(75 * time.Second)
+			if btm {
+				until = time.Now().Add(170 * time.Second)
+			}
 			if native4 {
 				until = time.Now().Add(225 * time.Second)
 				fmt.Printf("NATIVE4 endpoint=%s iface=%s radio=phy%d wds_sta=1 multi_ap=1 vendor_wds=1 map=1 map_bss_type=64 bssid=%s\n", bridge, name, n, got.MAC)
@@ -574,7 +584,7 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 			}
 			for time.Now().Before(until) {
 				time.Sleep(time.Second)
-				if native4 {
+				if native4 || btm {
 					if _, e := os.Stat(filepath.Join(stage, "stop-native")); e == nil {
 						return nil
 					}

@@ -30,11 +30,16 @@ if [ "${1:-}" = watchdog ]; then
     rm -rf "$stage"
     exit
 fi
-case "${1:-}" in ""|ft|ft-ds|native4) ;; *) exit 2;; esac
+case "${1:-}" in ""|ft|ft-ds|native4|btm) ;; *) exit 2;; esac
 mode=${1:-sae}
 preflight=bss-preflight-2g
 seconds=125
 prefix=198.18.88.1/30
+roam=bss-roam-2g
+if [ "$mode" = btm ]; then
+    roam=bss-btm-2g
+    seconds=210
+fi
 if [ "$mode" = native4 ]; then
     preflight=bss-preflight-5g
     seconds=300
@@ -90,10 +95,10 @@ if [ "$mode" = ft ] || [ "$mode" = ft-ds ]; then
     b=$!
     ready a.log "$a"
 else
-    ./trial bss-roam-2g "$stage/test-only.sae" "$br" > a.log 2>&1 &
+    ./trial "$roam" "$stage/test-only.sae" "$br" > a.log 2>&1 &
     a=$!
     ready a.log "$a"
-    ./trial bss-roam-2g "$stage/test-only.sae" "$br" > b.log 2>&1 &
+    ./trial "$roam" "$stage/test-only.sae" "$br" > b.log 2>&1 &
     b=$!
 fi
 ready b.log "$b"

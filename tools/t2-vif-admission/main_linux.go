@@ -287,7 +287,7 @@ func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24" || os.Args[1] == "station-trial5") {
 		deadline = 60 * time.Second
 	}
-	if len(os.Args) > 1 && (os.Args[1] == "bss-native4-5g" || os.Args[1] == "ap-holder" && len(os.Args) > 2 && nativeAPName.MatchString(os.Args[2])) {
+	if len(os.Args) > 1 && (os.Args[1] == "bss-native4-5g" || os.Args[1] == "btm-ap-holder" || os.Args[1] == "bss-btm-2g" || os.Args[1] == "ap-holder" && len(os.Args) > 2 && nativeAPName.MatchString(os.Args[2])) {
 		deadline = 260 * time.Second
 	}
 	timer := time.AfterFunc(deadline, func() { os.Exit(2) })
@@ -299,17 +299,19 @@ func main() {
 	case len(os.Args) == 2 && os.Args[1] == "bss-endpoint-free":
 		err = apEndpointFree()
 	case len(os.Args) == 4 && os.Args[1] == "bss-native4-5g":
-		err = runAPTrial("ath1", true, os.Args[2], os.Args[3], "")
+		err = runAPTrial("ath1", true, os.Args[2], os.Args[3], "", false)
+	case len(os.Args) == 4 && os.Args[1] == "bss-btm-2g":
+		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], "", true)
 	case len(os.Args) == 4 && os.Args[1] == "bss-roam-2g":
-		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], "")
+		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], "", false)
 	case len(os.Args) == 5 && os.Args[1] == "bss-ft-2g":
-		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], os.Args[4])
+		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], os.Args[4], false)
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight":
-		err = runAPTrial("ath3", false, "", "", "")
+		err = runAPTrial("ath3", false, "", "", "", false)
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight-5g":
-		err = runAPTrial("ath1", false, "", "", "")
+		err = runAPTrial("ath1", false, "", "", "", false)
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight-2g":
-		err = runAPTrial("ath0", false, "", "", "")
+		err = runAPTrial("ath0", false, "", "", "", false)
 	case (len(os.Args) == 2 || len(os.Args) == 3) && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g" || os.Args[1] == "bss-trial-5g"):
 		file := ""
 		if len(os.Args) == 3 {
@@ -321,8 +323,8 @@ func main() {
 		} else if os.Args[1] == "bss-trial-5g" {
 			stock = "ath1"
 		}
-		err = runAPTrial(stock, true, file, "", "")
-	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && (nativeAPName.MatchString(os.Args[2]) || regexp.MustCompile("^(cap[a-p]{8}|csta[a-p]{8})1$").MatchString(os.Args[2])):
+		err = runAPTrial(stock, true, file, "", "", false)
+	case len(os.Args) == 4 && (os.Args[1] == "ap-holder" && (nativeAPName.MatchString(os.Args[2]) || regexp.MustCompile("^(cap[a-p]{8}|csta[a-p]{8})1$").MatchString(os.Args[2])) || os.Args[1] == "btm-ap-holder" && regexp.MustCompile("^cap[a-p]{8}1$").MatchString(os.Args[2])):
 		var n int
 		n, err = strconv.Atoi(os.Args[3])
 		if err == nil {
