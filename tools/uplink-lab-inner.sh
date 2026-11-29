@@ -217,3 +217,21 @@ echo "wired_carrier_after=$(ip netns exec relay cat /sys/class/net/ew0/carrier)"
 [ "$(ip netns exec relay cat /sys/class/net/ew0/carrier)" = 1 ]
 ip -n relay -o link show ew0
 ip -n relay -o link show em0
+
+echo 'CASE local wired admin-down and restore while mesh remains associated'
+ip netns exec relay /uplink-lab -bridge br-relay -wired ew0 -mesh em0 -health-target 10.77.0.1 -duration 12s >/tmp/uplink-admin.log 2>&1 &
+admin_manager=$!
+ip -n relay link set ew0 down
+sleep 2
+ip -n relay -o link show em0 | grep -q 'master br-relay'
+! ip -n relay -o link show ew0 | grep -q 'master br-relay' || exit 1
+ip netns exec client ping -c 2 -W 1 10.77.0.1 >/dev/null
+ip -n relay link set ew0 up
+sleep 3
+ip -n relay -o link show ew0 | grep -q 'master br-relay'
+! ip -n relay -o link show em0 | grep -q 'master br-relay' || exit 1
+ip netns exec client ping -c 2 -W 1 10.77.0.1 >/dev/null
+kill "$admin_manager"
+wait "$admin_manager" || :
+cat /tmp/uplink-admin.log
+! grep -q '^reconcile:' /tmp/uplink-admin.log || exit 1
