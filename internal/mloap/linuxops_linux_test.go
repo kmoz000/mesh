@@ -169,8 +169,9 @@ func TestProvisionPlanNeverAdoptsRetainedVIFs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if plan.Ready() || len(plan.Missing) != 3 || len(plan.Blockers) != 1 ||
-		!strings.Contains(plan.Blockers[0], "parent creator") {
+	if plan.Ready() || len(plan.Missing) != 3 || len(plan.Blockers) != 2 ||
+		!strings.Contains(plan.Blockers[0], "parent creator") ||
+		!strings.Contains(plan.Blockers[1], "deletion and rollback") {
 		t.Fatalf("unproven AP parent creator qualified: %+v", plan)
 	}
 }

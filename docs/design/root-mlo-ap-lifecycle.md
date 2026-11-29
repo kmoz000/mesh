@@ -67,6 +67,21 @@ which the platform can recreate the retained parent and links through that
 controlled path while an independent management and fallback route remains
 available. This code does not reload Wi-Fi or remove the retained VIFs.
 
+The provision plan also blocks a reversible VIF transaction on T2 because
+the [cross-band root AP trial](../validation/t2-crossband-root-ap-2026-11-28.md)
+records a QSDK reboot during MLD netdev deletion. Its guard intentionally
+retained a newly created `wmml1` after rollback. The later
+[rearm analysis](../validation/t2-crossband-rearm-offline-analysis-2026-11-28.md)
+also records an overlay management outage during combined VIF creation,
+bridge attachment and BSS activation; it could not isolate the cause.
+`backhaul.MLO.Teardown` deletes **station** links, which is not proof that AP
+MLD link deletion is safe. A production AP/VIF transaction requires a
+same-boot controlled creation receipt, a verified AP MLD-parent creator,
+demonstrated safe AP-link deletion/rollback on the target QSDK build, and an
+independent management route with a local guard. Until then, the default and
+opt-in code both refuse AP VIF provisioning; the BSS-only transaction remains
+separate and cannot establish one-link survivor by itself.
+
 The live T2 cross-band attempt has not proved that the 5 GHz MLO BSS can
 coexist with the stock AP, that the relay discovers and joins both links, or
 that the 6595 MHz link beacons. Earlier work proved only the 5955 MHz link-3

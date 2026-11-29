@@ -11,7 +11,8 @@ import (
 // VIFProvisionPlan is a read-only inventory. It does not confer ownership.
 // Existing MLD parents or link VIFs are blockers without a same-boot creation
 // receipt. The QSDK AP MLD-parent creation path is not proven by the current
-// code, so even an empty namespace requires a controlled platform creator.
+// code. AP MLD netdev deletion has rebooted the reference T2, so no
+// reversible VIF transaction can be armed from this evidence.
 type VIFProvisionPlan struct {
 	Existing []string
 	Missing  []string
@@ -59,6 +60,7 @@ func (o *LinuxOps) PlanVIFProvision(p Profile, mldInterface string) (VIFProvisio
 	if len(plan.Existing) == 0 {
 		plan.Blockers = append(plan.Blockers, "AP MLD parent creator has no qualified QSDK command or receipt hook")
 	}
+	plan.Blockers = append(plan.Blockers, "safe AP MLD link VIF deletion and rollback are unqualified on QSDK T2")
 	if o.Fallback == nil || o.VerifyFallback() != nil {
 		plan.Blockers = append(plan.Blockers, "independent fallback forwarding unproved")
 	}
