@@ -5,8 +5,11 @@ package pathtelemetry
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"errors"
+	"net/netip"
+	"regexp"
 	"sort"
 )
 
@@ -20,10 +23,12 @@ const (
 
 	typeAPBSS          = 1
 	typeCandidate      = 2
-	typeDirectiveState = 4 // type 3 is exercised as an unknown optional extension
-	typeTrialReadiness = 5 // noncritical; older v3 decoders skip it
-	typeParentStation  = 7 // type 6 is exercised as an unknown optional extension
-	typeParentProof    = 8 // challenged fresh AP station readback; never cached visibility
+	typeDirectiveState = 4  // type 3 is exercised as an unknown optional extension
+	typeTrialReadiness = 5  // noncritical; older v3 decoders skip it
+	typeParentStation  = 7  // type 6 is exercised as an unknown optional extension
+	typeParentProof    = 8  // challenged fresh AP station readback; never cached visibility
+	typeClientRoute    = 9  // opt-in routed client prefix readback, not actuation proof
+	typeRouteOutcome   = 10 // acknowledgment of route prepare/commit/withdraw
 	flagKnown          = 0x80
 	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
 )
@@ -79,6 +84,103 @@ type Extras struct {
 	ParentStations    [MaxParentStations]ParentStation
 	NumParentStations int
 	ParentProof       ParentProof
+	ClientRoute       ClientRoute
+	RouteOutcome      RouteOutcome
+}
+
+type RouteOutcomeStatus uint8
+
+const (
+	RoutePrepared  RouteOutcomeStatus = 1
+	RouteCommitted RouteOutcomeStatus = 2
+	RouteWithdrawn RouteOutcomeStatus = 3
+	RouteRejected  RouteOutcomeStatus = 4
+)
+
+// RouteOutcome is an authenticated statement by the agent, never independent
+// proof that the kernel route/firewall or a physical client path works.
+type RouteOutcome struct {
+	Present         bool
+	ID              uint64
+	Phase           uint8
+	Status          RouteOutcomeStatus
+	PlanHash        [16]byte
+	DHCPGeneration  uint64
+	LeaseGeneration uint64
+}
+
+func validRouteOutcome(o RouteOutcome) bool {
+	return o.Present && o.ID != 0 && o.Phase >= 1 && o.Phase <= 3 &&
+		o.Status >= RoutePrepared && o.Status <= RouteRejected &&
+		o.PlanHash != ([16]byte{}) && o.DHCPGeneration != 0 && o.LeaseGeneration != 0 &&
+		(o.Status == RouteRejected || uint8(o.Status) == o.Phase)
+}
+
+// ClientRoute is an authenticated report of local readbacks. Its flags are
+// assertions by the reporting agent; the controller must independently check
+// DHCP ownership, parent identity and the root return-path policy.
+type ClientRoute struct {
+	Present         bool
+	Prefix          netip.Prefix
+	Gateway         netip.Addr
+	BackhaulIP      netip.Addr
+	ClientIf        string
+	BackhaulIf      string
+	ParentBSSID     [6]byte
+	DHCPGeneration  uint64
+	LeaseGeneration uint64
+	AgeMS           uint16
+	Flags           uint8
+}
+
+const (
+	ClientGatewayPresent uint8 = 1 << iota
+	ClientDHCPExclusive
+	ClientNoDuplicateLease
+	ClientBackhaulAssociated
+	ClientThreeAddress
+	ClientFirewallPolicyAllowed
+)
+
+const RequiredClientRouteFlags = ClientGatewayPresent | ClientDHCPExclusive |
+	ClientNoDuplicateLease | ClientBackhaulAssociated | ClientThreeAddress |
+	ClientFirewallPolicyAllowed
+
+var clientIfName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`)
+
+func validClientRoute(r ClientRoute) bool {
+	return r.Present && r.Prefix.IsValid() && r.Prefix.Addr().Is4() &&
+		r.Prefix == r.Prefix.Masked() && r.Prefix.Bits() >= 1 && r.Prefix.Bits() <= 30 &&
+		r.Gateway.Is4() && r.Prefix.Contains(r.Gateway) &&
+		r.Gateway != r.Prefix.Addr() && r.Gateway != lastIPv4(r.Prefix) &&
+		r.BackhaulIP.Is4() && !r.Prefix.Contains(r.BackhaulIP) &&
+		clientIfName.MatchString(r.ClientIf) && clientIfName.MatchString(r.BackhaulIf) &&
+		r.ClientIf != r.BackhaulIf && validMAC(r.ParentBSSID) &&
+		r.DHCPGeneration != 0 && r.LeaseGeneration != 0 && r.AgeMS <= 3000 &&
+		r.Flags == RequiredClientRouteFlags
+}
+
+func lastIPv4(p netip.Prefix) netip.Addr {
+	a := p.Masked().Addr().As4()
+	u := uint32(a[0])<<24 | uint32(a[1])<<16 | uint32(a[2])<<8 | uint32(a[3])
+	u |= uint32(0xffffffff) >> p.Bits()
+	return netip.AddrFrom4([4]byte{byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)})
+}
+
+// ClientRouteDigest binds a route transaction to one exact authenticated
+// client-prefix report, including DHCP/lease generations and parent identity.
+func ClientRouteDigest(r ClientRoute) ([16]byte, error) {
+	var out [16]byte
+	// Age dates a readback and changes on every Report; it is checked by
+	// freshness gates but is not part of the stable transaction identity.
+	r.AgeMS = 0
+	raw, err := Append(nil, Extras{ClientRoute: r})
+	if err != nil {
+		return out, err
+	}
+	sum := sha256.Sum256(raw)
+	copy(out[:], sum[:16])
+	return out, nil
 }
 
 // ParentProof binds a fresh parent-side read to a controller Query exchange.
@@ -293,6 +395,42 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 	} else if r != (TrialReadiness{}) {
 		return dst[:start], ErrInvalid
 	}
+	if r := e.ClientRoute; r.Present {
+		if !validClientRoute(r) {
+			return dst[:start], ErrInvalid
+		}
+		valueLen := 4 + 1 + 4 + 4 + 1 + len(r.ClientIf) + 1 + len(r.BackhaulIf) + 6 + 8 + 8 + 2 + 1
+		dst = append(dst, typeClientRoute, byte(valueLen>>8), byte(valueLen))
+		p, g, b := r.Prefix.Addr().As4(), r.Gateway.As4(), r.BackhaulIP.As4()
+		dst = append(dst, p[:]...)
+		dst = append(dst, byte(r.Prefix.Bits()))
+		dst = append(dst, g[:]...)
+		dst = append(dst, b[:]...)
+		dst = append(dst, byte(len(r.ClientIf)))
+		dst = append(dst, r.ClientIf...)
+		dst = append(dst, byte(len(r.BackhaulIf)))
+		dst = append(dst, r.BackhaulIf...)
+		dst = append(dst, r.ParentBSSID[:]...)
+		dst = binary.BigEndian.AppendUint64(dst, r.DHCPGeneration)
+		dst = binary.BigEndian.AppendUint64(dst, r.LeaseGeneration)
+		dst = binary.BigEndian.AppendUint16(dst, r.AgeMS)
+		dst = append(dst, r.Flags)
+	} else if r != (ClientRoute{}) {
+		return dst[:start], ErrInvalid
+	}
+	if o := e.RouteOutcome; o.Present {
+		if !validRouteOutcome(o) {
+			return dst[:start], ErrInvalid
+		}
+		dst = append(dst, typeRouteOutcome, 0, 42)
+		dst = binary.BigEndian.AppendUint64(dst, o.ID)
+		dst = append(dst, o.Phase, byte(o.Status))
+		dst = append(dst, o.PlanHash[:]...)
+		dst = binary.BigEndian.AppendUint64(dst, o.DHCPGeneration)
+		dst = binary.BigEndian.AppendUint64(dst, o.LeaseGeneration)
+	} else if o != (RouteOutcome{}) {
+		return dst[:start], ErrInvalid
+	}
 	if len(dst)-start > MaxBytes {
 		return dst[:start], ErrCapacity
 	}
@@ -323,6 +461,53 @@ func Parse(raw []byte, out *Extras) error {
 		value := raw[:n]
 		raw = raw[n:]
 		switch typ {
+		case typeRouteOutcome:
+			if result.RouteOutcome.Present || len(value) != 42 {
+				return ErrInvalid
+			}
+			o := RouteOutcome{Present: true, ID: binary.BigEndian.Uint64(value[:8]),
+				Phase: value[8], Status: RouteOutcomeStatus(value[9]),
+				DHCPGeneration:  binary.BigEndian.Uint64(value[26:34]),
+				LeaseGeneration: binary.BigEndian.Uint64(value[34:42])}
+			copy(o.PlanHash[:], value[10:26])
+			if !validRouteOutcome(o) {
+				return ErrInvalid
+			}
+			result.RouteOutcome = o
+		case typeClientRoute:
+			if result.ClientRoute.Present || len(value) < 41 {
+				return ErrInvalid
+			}
+			r := ClientRoute{Present: true}
+			r.Prefix = netip.PrefixFrom(netip.AddrFrom4([4]byte(value[:4])), int(value[4]))
+			r.Gateway = netip.AddrFrom4([4]byte(value[5:9]))
+			r.BackhaulIP = netip.AddrFrom4([4]byte(value[9:13]))
+			nClient := int(value[13])
+			if nClient < 1 || nClient > 15 || len(value) < 14+nClient+1 {
+				return ErrInvalid
+			}
+			r.ClientIf = string(value[14 : 14+nClient])
+			off := 14 + nClient
+			nBH := int(value[off])
+			off++
+			if nBH < 1 || nBH > 15 || len(value) != off+nBH+6+8+8+2+1 {
+				return ErrInvalid
+			}
+			r.BackhaulIf = string(value[off : off+nBH])
+			off += nBH
+			copy(r.ParentBSSID[:], value[off:off+6])
+			off += 6
+			r.DHCPGeneration = binary.BigEndian.Uint64(value[off : off+8])
+			off += 8
+			r.LeaseGeneration = binary.BigEndian.Uint64(value[off : off+8])
+			off += 8
+			r.AgeMS = binary.BigEndian.Uint16(value[off : off+2])
+			off += 2
+			r.Flags = value[off]
+			if !validClientRoute(r) {
+				return ErrInvalid
+			}
+			result.ClientRoute = r
 		case typeParentProof:
 			if result.ParentProof.Present || len(value) != 30 {
 				return ErrInvalid

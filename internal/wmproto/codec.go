@@ -535,7 +535,8 @@ func validateHeader(h Header, bodyLen int, wireVersion uint8) error {
 		if wireVersion >= 3 {
 			ackSize = AckBodySizeV3
 		}
-		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != ackSize {
+		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 ||
+			(bodyLen != ackSize && !(wireVersion >= 3 && bodyLen == AckBodySizeV3Route)) {
 			return ErrHeader
 		}
 	case Report:

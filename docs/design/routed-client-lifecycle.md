@@ -4,7 +4,7 @@
 
 `Manager` owns one node's half of the data plane: a root return route or the relay's two scoped `FORWARD` rules. `LinuxOps` tags the root route with protocol `242` and an owner-derived high metric, and tags relay rules with separate `wmesh-routed:<owner>:out` and `:in` comments. It checks exact attributes before removal. A durable `FileStore` ownership intent is written before the first mutation; another manager's intent or a competing route blocks installation. Every add and delete is read back. A partial add is rolled back, including a mutation that returned an error after taking effect. On stale qualification, plan change, or missing owned object, `Reconcile` withdraws its local objects and reports failure. A failed withdrawal retains the ownership record for a later retry. A restarted daemon can inspect the intent and either verify the exact objects or withdraw them.
 
-The package is **not wired into the daemon loop**. This is intentional until the authenticated topology exchange supplies the inputs below. Constructing `NewManager` is the opt-in boundary; no installed T2 daemon creates one. It also does not add the client gateway, DHCP scope, or Wi-Fi BSS. Those must be owned and qualified separately before the route/firewall manager runs.
+The package is **not wired into the daemon loop**. This is intentional until the [authenticated route contract](routed-client-authenticated-contract.md) supplies the inputs and hardware checks below. Constructing `NewManager` is the opt-in boundary; no installed T2 daemon creates one. It also does not add the client gateway, DHCP scope, or Wi-Fi BSS. Those must be owned and qualified separately before the route/firewall manager runs.
 
 ## Integration sequence
 

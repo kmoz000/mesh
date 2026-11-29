@@ -1,10 +1,15 @@
 package wmproto
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"net/netip"
+)
 
 const (
 	// V3 keeps the v2 Ack prefix and appends one fixed-size optional directive.
-	AckBodySizeV3 = AckBodySize + 1 + 8 + 16 + 6 + 1 + 2 + 2
+	AckBodySizeV3           = AckBodySize + 1 + 8 + 16 + 6 + 1 + 2 + 2
+	AckRouteExtensionSizeV3 = 1 + 8 + 1 + 4 + 1 + 4 + 8 + 8 + 16 + 2
+	AckBodySizeV3Route      = AckBodySizeV3 + AckRouteExtensionSizeV3
 	// V3 keeps the v2 Report records and appends one fixed-size outcome.
 	ReportOutcomeSizeV3   = 1 + 8 + 1 + 6
 	ReportExtrasLenSizeV3 = 2
@@ -27,8 +32,50 @@ type PathDirective struct {
 
 type AckBodyV3 struct {
 	AckBody
-	HasDirective bool
-	Directive    PathDirective
+	HasDirective      bool
+	Directive         PathDirective
+	HasRouteDirective bool
+	RouteDirective    RouteDirective
+}
+
+type RoutePhase uint8
+
+const (
+	RoutePrepare  RoutePhase = 1
+	RouteCommit   RoutePhase = 2
+	RouteWithdraw RoutePhase = 3
+)
+
+// RouteDirective is an optional authenticated v3 Ack extension. The agent
+// accepts it only after advertising route capability in its own Report. It
+// never authorizes a kernel mutation without independent local readbacks.
+type RouteDirective struct {
+	ID              uint64
+	Phase           RoutePhase
+	ClientPrefix    netip.Prefix
+	ClientGateway   netip.Addr
+	DHCPGeneration  uint64
+	LeaseGeneration uint64
+	PlanHash        [16]byte
+	TrialSeconds    uint16
+}
+
+func validRouteDirective(d RouteDirective) bool {
+	return d.ID != 0 && d.Phase >= RoutePrepare && d.Phase <= RouteWithdraw &&
+		d.ClientPrefix.IsValid() && d.ClientPrefix.Addr().Is4() &&
+		d.ClientPrefix == d.ClientPrefix.Masked() && d.ClientPrefix.Bits() >= 1 &&
+		d.ClientPrefix.Bits() <= 30 && d.ClientGateway.Is4() &&
+		d.ClientPrefix.Contains(d.ClientGateway) && d.ClientGateway != d.ClientPrefix.Addr() &&
+		d.ClientGateway != routeLastIPv4(d.ClientPrefix) &&
+		d.DHCPGeneration != 0 && d.LeaseGeneration != 0 && d.PlanHash != ([16]byte{}) &&
+		d.TrialSeconds >= 1 && d.TrialSeconds <= 30
+}
+
+func routeLastIPv4(p netip.Prefix) netip.Addr {
+	a := p.Masked().Addr().As4()
+	u := uint32(a[0])<<24 | uint32(a[1])<<16 | uint32(a[2])<<8 | uint32(a[3])
+	u |= uint32(0xffffffff) >> p.Bits()
+	return netip.AddrFrom4([4]byte{byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)})
 }
 
 func validPathDirective(d PathDirective) bool {
@@ -51,6 +98,13 @@ func AppendAckV3(dst []byte, a *AckBodyV3) ([]byte, error) {
 	} else if a.Directive != (PathDirective{}) {
 		return dst, ErrBody
 	}
+	if a.HasRouteDirective {
+		if !validRouteDirective(a.RouteDirective) || a.HasDirective {
+			return dst, ErrBody // never combine unrelated path and route actuation
+		}
+	} else if a.RouteDirective != (RouteDirective{}) {
+		return dst, ErrBody
+	}
 	dst = AppendAck(dst, &a.AckBody)
 	if a.HasDirective {
 		dst = append(dst, 1)
@@ -63,11 +117,25 @@ func AppendAckV3(dst []byte, a *AckBodyV3) ([]byte, error) {
 	dst = append(dst, a.Directive.Radio)
 	dst = binary.BigEndian.AppendUint16(dst, a.Directive.FrequencyMHz)
 	dst = binary.BigEndian.AppendUint16(dst, a.Directive.TrialSeconds)
+	if a.HasRouteDirective {
+		d := a.RouteDirective
+		dst = append(dst, 1)
+		dst = binary.BigEndian.AppendUint64(dst, d.ID)
+		dst = append(dst, byte(d.Phase))
+		p, g := d.ClientPrefix.Addr().As4(), d.ClientGateway.As4()
+		dst = append(dst, p[:]...)
+		dst = append(dst, byte(d.ClientPrefix.Bits()))
+		dst = append(dst, g[:]...)
+		dst = binary.BigEndian.AppendUint64(dst, d.DHCPGeneration)
+		dst = binary.BigEndian.AppendUint64(dst, d.LeaseGeneration)
+		dst = append(dst, d.PlanHash[:]...)
+		dst = binary.BigEndian.AppendUint16(dst, d.TrialSeconds)
+	}
 	return dst, nil
 }
 
 func ParseAckV3(body []byte, out *AckBodyV3) error {
-	if out == nil || len(body) != AckBodySizeV3 {
+	if out == nil || (len(body) != AckBodySizeV3 && len(body) != AckBodySizeV3Route) {
 		return ErrBody
 	}
 	var a AckBodyV3
@@ -85,9 +153,26 @@ func ParseAckV3(body []byte, out *AckBodyV3) error {
 	a.Directive.Radio = p[30]
 	a.Directive.FrequencyMHz = binary.BigEndian.Uint16(p[31:33])
 	a.Directive.TrialSeconds = binary.BigEndian.Uint16(p[33:35])
+	if len(body) == AckBodySizeV3Route {
+		r := body[AckBodySizeV3:]
+		if r[0] != 1 {
+			return ErrBody
+		}
+		a.HasRouteDirective = true
+		d := &a.RouteDirective
+		d.ID = binary.BigEndian.Uint64(r[1:9])
+		d.Phase = RoutePhase(r[9])
+		d.ClientPrefix = netip.PrefixFrom(netip.AddrFrom4([4]byte(r[10:14])), int(r[14]))
+		d.ClientGateway = netip.AddrFrom4([4]byte(r[15:19]))
+		d.DHCPGeneration = binary.BigEndian.Uint64(r[19:27])
+		d.LeaseGeneration = binary.BigEndian.Uint64(r[27:35])
+		copy(d.PlanHash[:], r[35:51])
+		d.TrialSeconds = binary.BigEndian.Uint16(r[51:53])
+	}
 	if a.AgentBoot == (BootID{}) || a.ReportSeq == 0 ||
 		(a.HasDirective && !validPathDirective(a.Directive)) ||
-		(!a.HasDirective && a.Directive != (PathDirective{})) {
+		(!a.HasDirective && a.Directive != (PathDirective{})) ||
+		(a.HasRouteDirective && (!validRouteDirective(a.RouteDirective) || a.HasDirective)) {
 		return ErrBody
 	}
 	*out = a

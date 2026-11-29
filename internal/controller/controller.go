@@ -75,6 +75,8 @@ type agentCfg struct {
 	sessPub             [wmproto.PubKeySize]byte
 	pathTrial           pathTrialState
 	lastPathDirectiveID uint64
+	routeTxn            routeTxnState
+	lastRouteID         uint64
 }
 
 func (a *agentCfg) keyIndex(keyID uint16) int {
@@ -99,9 +101,10 @@ type Node struct {
 	HasPosition      bool
 	PathTelemetry    pathtelemetry.Extras // authenticated v3 Report; cached candidates remain advisory
 	HasPathTelemetry bool
-	PathOutcome      wmproto.PathOutcome // authenticated v3 outcome; not independent forwarding proof
-	LastSeen         time.Time           // newest moment the node is proven to have been alive
-	LastReport       time.Time           // the same for the newest accepted Report: the age of the telemetry above
+	PathOutcome      wmproto.PathOutcome       // authenticated v3 outcome; not independent forwarding proof
+	ClientRouteClaim pathtelemetry.ClientRoute // retained DHCP/prefix claim; absence is not release
+	LastSeen         time.Time                 // newest moment the node is proven to have been alive
+	LastReport       time.Time                 // the same for the newest accepted Report: the age of the telemetry above
 	Stale            bool
 	// TelemetryStale: the node is alive, but no Report has been accepted from
 	// it within the stale TTL, so Radios, Links and Position are old.
@@ -128,12 +131,13 @@ type Controller struct {
 	cookieKey [32]byte  // secret for probe cookies; gone at exit
 	started   time.Time // origin of the cookie clock, set on first use
 
-	ex             wmproto.Controller
-	agents         [MaxAgents]agentCfg
-	nAgents        int
-	nodes          [MaxAgents]nodeRecord
-	protocolV3     bool // explicit opt-in; default runtime remains v2
-	pathDirectives bool // separate opt-in, never enabled by the current runtime
+	ex              wmproto.Controller
+	agents          [MaxAgents]agentCfg
+	nAgents         int
+	nodes           [MaxAgents]nodeRecord
+	protocolV3      bool // explicit opt-in; default runtime remains v2
+	pathDirectives  bool // separate opt-in, never enabled by the current runtime
+	routeDirectives bool // separate opt-in; current daemon never enables this
 }
 
 // EnableProtocolV3 opts this controller into v3 capability advertisement and
@@ -295,8 +299,14 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 			if err := pathtelemetry.Parse(checked.Extras[:checked.NumExtras], &pathExtras); err != nil {
 				return h.Sender, wmproto.VerdictDrop, nil, err
 			}
+			if err := c.checkRouteOutcome(cfg, h, pathExtras.RouteOutcome); err != nil {
+				return h.Sender, wmproto.VerdictDrop, nil, err
+			}
 			if c.duplicateAPOwner(h.Sender, &pathExtras, now) {
 				return h.Sender, wmproto.VerdictDrop, nil, ErrDuplicate
+			}
+			if err := c.checkClientRouteClaim(h.Sender, pathExtras.ClientRoute); err != nil {
+				return h.Sender, wmproto.VerdictDrop, nil, err
 			}
 		}
 		// The session vouches only for the boot it was derived against.
@@ -316,6 +326,7 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 			if err := wmproto.ParseReport(body, &rb, h.WireVersion); err == nil {
 				c.recordPathOutcome(cfg, rb.Outcome, now)
 			}
+			c.recordRouteOutcome(cfg, pathExtras.RouteOutcome, now)
 		}
 		n, ackErr := c.buildAck(cfg, k, h, ackBuf, now)
 		if ackErr != nil {
@@ -430,7 +441,7 @@ func (c *Controller) buildProbe(cfg *agentCfg, k int, ann wmproto.Header, pub *[
 }
 
 func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst []byte, now time.Time) (int, error) {
-	var buf [wmproto.AckBodySizeV3]byte
+	var buf [wmproto.AckBodySizeV3Route]byte
 	var body []byte
 	if c.protocolV3 && report.WireVersion >= 3 {
 		var err error
@@ -443,6 +454,13 @@ func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst [
 			if p.firstIssuedAt.IsZero() {
 				p.firstIssuedAt = now
 			}
+			p.lastIssuedReportSeq = report.Sequence
+		}
+		if p := &cfg.routeTxn; c.routeDirectives && p.active && p.outcome == (pathtelemetry.RouteOutcome{}) &&
+			p.agentBoot == report.Boot && report.Sequence > p.afterSeq &&
+			!now.Before(p.queuedAt) && now.Sub(p.queuedAt) <= 3*time.Second &&
+			cfg.pathTrial.active == false {
+			ack.HasRouteDirective, ack.RouteDirective = true, p.directive
 			p.lastIssuedReportSeq = report.Sequence
 		}
 		body, err = wmproto.AppendAckV3(buf[:0], &ack)
@@ -500,6 +518,34 @@ func (c *Controller) duplicateAPOwner(sender wmproto.NodeID, incoming *pathtelem
 	return false
 }
 
+// A client prefix is DHCP/lease ownership, not a fleeting radio candidate.
+// Missing telemetry or a stale node never transfers that ownership. A future
+// root-owned lease withdrawal protocol must explicitly release the claim.
+func (c *Controller) checkClientRouteClaim(sender wmproto.NodeID, incoming pathtelemetry.ClientRoute) error {
+	if !incoming.Present {
+		return nil
+	}
+	for i := range c.nodes {
+		n := &c.nodes[i]
+		if !n.used || !n.ClientRouteClaim.Present {
+			continue
+		}
+		old := n.ClientRouteClaim
+		if n.ID != sender {
+			if old.Prefix.Contains(incoming.Prefix.Addr()) || incoming.Prefix.Contains(old.Prefix.Addr()) {
+				return ErrDuplicate
+			}
+			continue
+		}
+		if incoming.DHCPGeneration < old.DHCPGeneration || incoming.LeaseGeneration < old.LeaseGeneration ||
+			incoming.Prefix != old.Prefix || incoming.Gateway != old.Gateway ||
+			incoming.ClientIf != old.ClientIf || incoming.BackhaulIf != old.BackhaulIf {
+			return ErrDuplicate
+		}
+	}
+	return nil
+}
+
 func (c *Controller) storeReport(h wmproto.Header, body []byte, pathExtras pathtelemetry.Extras, provenAt, now time.Time) error {
 	var rb wmproto.ReportBody
 	if err := wmproto.ParseReport(body, &rb, h.WireVersion); err != nil {
@@ -522,6 +568,9 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, pathExtras patht
 	rec.Links = rb.Links
 	rec.NumLinks = rb.NumLinks
 	rec.PathTelemetry = pathExtras
+	if pathExtras.ClientRoute.Present {
+		rec.ClientRouteClaim = pathExtras.ClientRoute
+	}
 	rec.HasPathTelemetry = h.WireVersion >= 3 && rb.NumExtras > 0
 	rec.PathOutcome = rb.Outcome
 	if rb.NumPositions > 0 {
@@ -561,6 +610,9 @@ func (c *Controller) slotFor(id wmproto.NodeID, now time.Time) *nodeRecord {
 		}
 		if r.ID == id {
 			return r
+		}
+		if r.ClientRouteClaim.Present {
+			continue // DHCP ownership cannot be evicted by a newer reporter
 		}
 		if oldest < 0 || r.LastSeen.Before(c.nodes[oldest].LastSeen) {
 			oldest = i

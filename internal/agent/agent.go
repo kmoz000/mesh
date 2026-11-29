@@ -78,6 +78,15 @@ type PathTrialExecutor interface {
 	Snapshot() PathTrialSnapshot
 }
 
+// RouteTransactionExecutor is an optional nonblocking, independently guarded
+// worker. The production daemon does not supply one. Its Snapshot must be
+// based on exact route/firewall readback, not merely queued work.
+type RouteTransactionExecutor interface {
+	Queue(wmproto.RouteDirective) bool
+	Snapshot() pathtelemetry.RouteOutcome
+	ControllerEpochChanged()
+}
+
 type PathTrialSnapshot struct {
 	Outcome   wmproto.PathOutcome
 	Active    bool
@@ -99,11 +108,15 @@ type Agent struct {
 	position       PositionSource
 	pathTelemetry  PathTelemetrySource
 	pathTrial      PathTrialExecutor
+	routeTxn       RouteTransactionExecutor
 	directiveGate  wmproto.DirectiveGate
 	pathOutcome    wmproto.PathOutcome
 	ackedOutcomeID uint64
 	pathActive     bool
 	pathReadiness  pathtelemetry.TrialReadiness
+	routeGate      wmproto.RouteGate
+	routeOutcome   pathtelemetry.RouteOutcome
+	reportRoute    pathtelemetry.ClientRoute
 	protocolV3     bool // explicit opt-in; default runtime remains v2
 	peerMaxVersion uint8
 	peerCapBoot    wmproto.BootID
@@ -162,12 +175,13 @@ type Config struct {
 	KeyID         uint16
 	Key           []byte // 32 bytes
 	Neighbors     NeighborSource
-	Radios        RadioSource         // optional; nil means no radio records
-	Position      PositionSource      // optional; nil means GPS reporting disabled
-	PathTelemetry PathTelemetrySource // optional cached v3 AP/candidate telemetry
-	PathTrial     PathTrialExecutor   // optional nonblocking v3 transaction worker
-	ProtocolV3    bool                // opt-in for v3 negotiation; no path actuation
-	RNG           io.Reader           // nil uses crypto/rand for the boot id and ephemeral key
+	Radios        RadioSource              // optional; nil means no radio records
+	Position      PositionSource           // optional; nil means GPS reporting disabled
+	PathTelemetry PathTelemetrySource      // optional cached v3 AP/candidate telemetry
+	PathTrial     PathTrialExecutor        // optional nonblocking v3 transaction worker
+	RouteTxn      RouteTransactionExecutor // optional; no production implementation wired
+	ProtocolV3    bool                     // opt-in for v3 negotiation; no path actuation
+	RNG           io.Reader                // nil uses crypto/rand for the boot id and ephemeral key
 }
 
 // New builds an agent. It draws a random per-process boot id so a restart is
@@ -219,6 +233,7 @@ func New(cfg Config) (*Agent, error) {
 		position:      cfg.Position,
 		pathTelemetry: cfg.PathTelemetry,
 		pathTrial:     cfg.PathTrial,
+		routeTxn:      cfg.RouteTxn,
 		protocolV3:    cfg.ProtocolV3,
 	}, nil
 }
@@ -357,6 +372,12 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			a.ackedOutcomeID = 0
 			a.pathActive = false
 			a.pathReadiness = pathtelemetry.TrialReadiness{}
+			a.routeGate = wmproto.RouteGate{}
+			a.routeOutcome = pathtelemetry.RouteOutcome{}
+			a.reportRoute = pathtelemetry.ClientRoute{}
+			if a.routeTxn != nil {
+				a.routeTxn.ControllerEpochChanged()
+			}
 		}
 		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
 		a.peerCapBoot, a.peerMaxVersion = h.Boot, h.MaxVersion
@@ -429,6 +450,33 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 					a.pathActive = true
 				}
 			}
+			if v3.HasRouteDirective {
+				if v3.RouteDirective.Phase != wmproto.RouteWithdraw {
+					if !a.reportRoute.Present {
+						return nil, wmproto.ErrStale
+					}
+					digest, err := pathtelemetry.ClientRouteDigest(a.reportRoute)
+					if err != nil || digest != v3.RouteDirective.PlanHash ||
+						a.reportRoute.Prefix != v3.RouteDirective.ClientPrefix ||
+						a.reportRoute.Gateway != v3.RouteDirective.ClientGateway ||
+						a.reportRoute.DHCPGeneration != v3.RouteDirective.DHCPGeneration ||
+						a.reportRoute.LeaseGeneration != v3.RouteDirective.LeaseGeneration {
+						return nil, wmproto.ErrStale
+					}
+				}
+				rd, err := a.routeGate.Accept(h, v3, a.boot, a.reportSeq, a.reportChal)
+				if err != nil {
+					return nil, err
+				}
+				if a.routeTxn == nil || !a.routeTxn.Queue(rd) {
+					// The installed daemon supplies no executor: it reports a
+					// terminal rejection and never touches Linux networking.
+					a.routeOutcome = pathtelemetry.RouteOutcome{Present: true, ID: rd.ID,
+						Phase: uint8(rd.Phase), Status: pathtelemetry.RouteRejected,
+						PlanHash: rd.PlanHash, DHCPGeneration: rd.DHCPGeneration,
+						LeaseGeneration: rd.LeaseGeneration}
+				}
+			}
 		}
 		a.ctrlSeq = h.Sequence
 		a.haveReport = false
@@ -478,6 +526,12 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		extras.DirectiveState = pathtelemetry.DirectiveState{Present: true,
 			HighestAcceptedID: a.directiveGate.LastID, TrialActive: a.pathActive}
 		extras.TrialReadiness = a.pathReadiness
+		if a.routeTxn != nil {
+			if snapshot := a.routeTxn.Snapshot(); snapshot.Present {
+				a.routeOutcome = snapshot
+			}
+		}
+		extras.RouteOutcome = a.routeOutcome
 		var raw [pathtelemetry.MaxBytes]byte
 		var encodedExtras []byte
 		for {
@@ -505,6 +559,7 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		}
 		copy(rb.Extras[:], encodedExtras)
 		rb.NumExtras = len(encodedExtras)
+		a.reportRoute = extras.ClientRoute
 		encoded, err = wmproto.AppendReportV3(body[:0], &rb)
 	} else {
 		encoded, err = wmproto.AppendReport(body[:0], &rb)

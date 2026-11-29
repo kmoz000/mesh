@@ -146,3 +146,40 @@ func TestFileStoreRoundTripAndNoOverwrite(t *testing.T) {
 		t.Fatalf("ownership persisted after clear: %v %v", exists, err)
 	}
 }
+
+func TestFileStoreRejectsSymlinkAndWritableDirectory(t *testing.T) {
+	dir := t.TempDir()
+	store := FileStore{Path: filepath.Join(dir, "owner.json")}
+	other := filepath.Join(dir, "other.json")
+	if err := os.WriteFile(other, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, store.Path); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Load(); err == nil {
+		t.Fatal("followed symlink intent")
+	}
+	if err := store.Clear(); err == nil {
+		t.Fatal("cleared symlink intent")
+	}
+	if err := os.Remove(store.Path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0777); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(Intent{Role: Root, Owner: "node42"}); err == nil {
+		t.Fatal("wrote into untrusted intent directory")
+	}
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	alias := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(dir, alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := (FileStore{Path: filepath.Join(alias, "owner.json")}).Save(Intent{Role: Root, Owner: "node42"}); err == nil {
+		t.Fatal("wrote through symlinked directory")
+	}
+}
