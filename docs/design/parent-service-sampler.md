@@ -30,10 +30,12 @@ or the caller's earlier deadline. Baseline and target use the same endpoint,
 path, and byte count. The sampler changes no association, address, or route.
 
 Before, between, and after the transfers it checks the exact BSSID, SSID,
-frequency, source address on the selected interface, absence of a bridge
-master, and the source-specific route to the endpoint. Each TCP connection
-binds its local address to that source. A bridged STA needs independent
-per-port proof and is rejected.
+frequency, source address and source-specific route to the endpoint. Each
+TCP connection binds its local address to that source. For a bridged STA,
+the kernel next-hop neighbor and bridge forwarding database must identify
+the station port. If either entry is cold at the initial check, one empty,
+source-bound TCP connection may populate it. A known competing port fails
+qualification. The sampler rechecks the path around the upload and download.
 
 `UploadBps` counts acknowledged request bytes and `DownloadBps` counts
 response bytes over their respective complete request intervals. `RTT` is
@@ -57,3 +59,10 @@ parent hardware qualification yet.
 For a non-root target, the controller also needs
 `-remote-parent-proof-experimental` and fresh challenged parent-side station
 readback; root-only AP readback cannot authorize or reconcile that switch.
+
+
+The agent records the directive ID, BSSID, acknowledged upload and download
+rates, and TCP connect latency for each successful measurement. When the
+baseline transfer outlasts the candidate scan, the agent may perform one
+passive scan on the instructed channel. The target must still pass its exact
+BSSID, frequency, freshness and security checks before association.
