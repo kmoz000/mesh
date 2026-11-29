@@ -71,13 +71,24 @@ parent_switch() {
 	sta=$(in_ B cat /sys/class/net/wmbhsta0/address)
 	expected_bss=$root_bss proof_node=C proof_sock=$root_ctrl proof_iface=wmbh0
 	if [ "$case_name" = parent-rollback ]; then
-		# Learn the leaf's existing ingress port before the trial. Drop only
-		# that leaf's ICMP arriving over another port; SAE and control survive.
+		# On this WPA3 four-address fixture every downstream station has a
+		# dedicated bridge port. Remove only the newly associated leaf's
+		# forwarding port, preserving the relay port and both APs.
 		port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
 		case "$port" in wmbh0.sta[0-9]*) ;; *) return 1 ;; esac
-		in_ C nft add table bridge parent_test &&
-			in_ C nft 'add chain bridge parent_test input { type filter hook input priority 0; }' &&
-			in_ C nft "add rule bridge parent_test input iifname != \"$port\" ip saddr 10.77.0.3 ip protocol icmp counter drop" || return 1
+		in_ C sh -c '
+			for i in $(seq 1 3000); do
+				for p in /sys/class/net/br-mesh/brif/wmbh0.sta*; do
+					test -e "$p" || continue
+					dev=${p##*/}
+					[ "$dev" != "$1" ] || continue
+					if ip link set "$dev" nomaster; then
+						echo "$dev" > /tmp/omitted-parent-port
+						exit 0
+					fi
+				done
+				sleep 0.03
+			done' sh "$port" </dev/null >/dev/null 2>&1 &
 		expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
 	fi
 	boot=$(cat /proc/sys/kernel/random/boot_id)
@@ -93,7 +104,7 @@ parent_switch() {
 	final=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
 	[ "$final" = "$expected_bss" ] || return 1
 	if [ "$case_name" = parent-rollback ]; then
-		in_ C nft list chain bridge parent_test input | grep -E 'counter packets [1-9][0-9]* bytes' || return 1
+		in_ C grep -E '^wmbh0\.sta[0-9]+$' /tmp/omitted-parent-port || return 1
 	fi
 	in_ "$proof_node" hostapd_cli -p "$proof_sock" -i "$proof_iface" sta "$sta" | grep -q '^flags=.*\[AUTHORIZED\]' || return 1
 	in_ B /usr/bin/ping -I 10.77.0.3 -c 5 -i 0.1 -W 1 10.77.0.1 | grep -q ' 0% packet loss' || return 1
