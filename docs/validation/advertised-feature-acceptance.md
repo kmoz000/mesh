@@ -22,9 +22,11 @@ The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
 exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
 finite per-hop queues, cutover drops and traffic-gap arithmetic. Its six
 scenarios are synthetic and do not satisfy the real roaming or MLO gates.
-The runtime audit also found that the `HealRelocate` path constructs a
-targetless steering request that the dispatcher rejects; no client BTM or
-association outcome follows from that path.
+The runtime audit found that `HealRelocate` constructed a targetless steering
+request that the dispatcher always rejected. Candidate code now leaves that
+weak-link signal advisory and reports `deferred_to_verified_parent_trial` in
+status. A node parent move still requires the separate exact-target trial;
+no client BTM or association outcome follows from this change.
 
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
