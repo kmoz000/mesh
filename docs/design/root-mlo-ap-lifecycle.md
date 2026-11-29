@@ -16,12 +16,19 @@ and deletes staged private configs only after all BSSes are absent and the
 fallback forwards. Failed cleanup leaves the guard armed and returns a retry
 handle. It never deletes or downs an MLD parent or link VIF.
 
-There is deliberately no production `Ops` implementation yet. The live T2
-cross-band attempt has not proved that the 5 GHz MLO BSS can coexist with the
-stock AP, that the relay discovers and joins both links, or that the 6595 MHz
-link beacons. Earlier work proved only the 5955 MHz link-3 beacon and safe
-short BSS coexistence. A field `Ops` adapter must bind the exact active boot,
-netdev ifindices, parent phy, hostapd control sockets, config hashes, bridge
-ownership and fallback traffic to the guard; `StagePrivate` and `ArmRollback`
-must be atomic on failure, and `RemoveBSS` must be safe to retry. A successful
-two-link forwarding baseline is required before any one-link fault trial.
+Linux/QSDK `LinuxOps` now binds a root-owned, boot-scoped manifest to exact
+MLD/link VIF MACs, ifindices, phys, radios, bridge and observed channel/width.
+It uses private staged configs and hostapd's global Unix datagram control
+socket for BSS ADD/REMOVE, then verifies the per-BSS STATUS identity. Its
+detached local shell guard retries reverse-order BSS removal after a bounded
+deadline; each removal rechecks the boot and VIF ownership, and it never
+deletes a VIF. The caller must supply the owner manifest from a controlled
+VIF provisioner and a real fallback forwarding probe. The adapter is opt-in
+and is not wired into the daemon or a live trial command.
+
+The live T2 cross-band attempt has not proved that the 5 GHz MLO BSS can
+coexist with the stock AP, that the relay discovers and joins both links, or
+that the 6595 MHz link beacons. Earlier work proved only the 5955 MHz link-3
+beacon and safe short BSS coexistence. A successful two-link forwarding
+baseline is required before any one-link fault trial. The Linux fake-sysfs
+and fake-socket tests establish transaction behavior, not RF compatibility.
