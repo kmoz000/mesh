@@ -18,6 +18,7 @@ import (
 type linkHealthTracker struct {
 	model       *predict.MLP
 	shadow      *predict.ModelBundle
+	shadowModel *predict.MLPV2
 	shadowTrace io.Writer
 	shadowRows  uint32
 	links       map[linkHealthKey]*linkHealthState
@@ -142,18 +143,38 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 				}
 			}
 			// One bounded JSON line per accepted link sample, at most once per
-			// second per link. This is a feature trace, never an inference result.
+			// second per link. Scores are uncalibrated shadow outputs only.
+			var logits *[predict.OutputSize]int32
+			var predicted *uint8
+			scoreReason := "no_v2_model"
+			modelSHA := ""
+			if h.shadowModel != nil {
+				modelSHA = fmt.Sprintf("%x", h.shadowModel.WeightsSHA256)
+				scoreReason = "window_not_ready"
+				if predict.V2WindowReady(state.v2Samples) {
+					result := h.shadowModel.Forward(state.v2Features)
+					class := predict.Argmax(result)
+					logits, predicted = &result, &class
+					scoreReason = ""
+				}
+			}
 			_ = json.NewEncoder(h.shadowTrace).Encode(struct {
-				Type          string             `json:"type"`
-				TraceVersion  uint16             `json:"trace_version"`
-				SchemaVersion uint16             `json:"schema_version"`
-				SchemaHash    string             `json:"schema_hash"`
-				UnixMs        int64              `json:"unix_ms"`
-				Radio         uint8              `json:"radio"`
-				Peer          string             `json:"peer"`
-				Features      predict.FeaturesV2 `json:"features_q8_8"`
-				Presence      uint16             `json:"presence_mask"`
-			}{"predict_v2_shadow", 2, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence})
+				Type           string                     `json:"type"`
+				TraceVersion   uint16                     `json:"trace_version"`
+				SchemaVersion  uint16                     `json:"schema_version"`
+				SchemaHash     string                     `json:"schema_hash"`
+				Sequence       uint32                     `json:"trace_sequence"`
+				UnixMs         int64                      `json:"unix_ms"`
+				Radio          uint8                      `json:"radio"`
+				Peer           string                     `json:"peer"`
+				Features       predict.FeaturesV2         `json:"features_q8_8"`
+				Presence       uint16                     `json:"presence_mask"`
+				ModelSHA256    string                     `json:"model_sha256,omitempty"`
+				ScoreAvailable bool                       `json:"score_available"`
+				ScoreReason    string                     `json:"score_reason,omitempty"`
+				Logits         *[predict.OutputSize]int32 `json:"logits_q8_8,omitempty"`
+				Predicted      *uint8                     `json:"predicted_class,omitempty"`
+			}{"predict_v2_shadow", 3, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
 		}
 	}
 	state.last = now

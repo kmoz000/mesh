@@ -138,15 +138,18 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 		t.Fatalf("wide rates or missing-duration mask lost: %v", got)
 	}
 	var record struct {
-		Type       string             `json:"type"`
-		SchemaHash string             `json:"schema_hash"`
-		Features   predict.FeaturesV2 `json:"features_q8_8"`
-		Presence   uint16             `json:"presence_mask"`
+		Type           string             `json:"type"`
+		TraceVersion   uint16             `json:"trace_version"`
+		SchemaHash     string             `json:"schema_hash"`
+		Features       predict.FeaturesV2 `json:"features_q8_8"`
+		Presence       uint16             `json:"presence_mask"`
+		ScoreAvailable bool               `json:"score_available"`
+		ScoreReason    string             `json:"score_reason"`
 	}
 	if err := json.Unmarshal(trace.Bytes(), &record); err != nil {
 		t.Fatal(err)
 	}
-	if record.Type != "predict_v2_shadow" || len(record.SchemaHash) != 64 || record.Features != state.v2Features || record.Presence != 3 {
+	if record.Type != "predict_v2_shadow" || record.TraceVersion != 3 || len(record.SchemaHash) != 64 || record.Features != state.v2Features || record.Presence != 3 || record.ScoreAvailable || record.ScoreReason != "no_v2_model" {
 		t.Fatalf("bad shadow trace: %+v", record)
 	}
 	before := trace.Len()
@@ -161,6 +164,60 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 	h.observe(1, s, time.Unix(402, 0))
 	if trace.Len() != before {
 		t.Fatal("shadow trace exceeded process row cap")
+	}
+}
+
+func TestV2ShadowScoreNeverChangesLiveFlags(t *testing.T) {
+	// A deliberately unqualified fixture always proposes class 2. The live
+	// deterministic rule path must remain healthy throughout this replay.
+	raw := make([]byte, (16*predict.V2InputSize+16+8*16+8+3*8+3)*2)
+	raw[len(raw)-2] = 0 // class 2 bias = 256 in little endian
+	raw[len(raw)-1] = 1
+	bundleBytes, err := predict.BundleWeightsV2(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle, err := predict.ParseModelBundle(bundleBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := predict.DecodeV2Shadow(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var trace bytes.Buffer
+	h := &linkHealthTracker{shadow: bundle, shadowModel: m, shadowTrace: &trace}
+	s := nlwifi.Station{MAC: [6]byte{9}, SignalDBm: -45, TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
+		HaveSignal: true, HaveTx: true, HaveRx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
+		HaveTxBytes: true, HaveRxBytes: true, TxPackets: 100, TXBytesBits: 32, RXBytesBits: 32}
+	for i := 0; i < 9; i++ {
+		s.TxPackets += 20
+		s.TxBytes += 2000
+		s.RxBytes += 2000
+		if flags := h.observe(1, s, time.Unix(800+int64(i)*2, 0)); flags != 0 {
+			t.Fatalf("shadow score changed live flags at %d: %x", i, flags)
+		}
+	}
+	rows := bytes.Split(bytes.TrimSpace(trace.Bytes()), []byte("\n"))
+	if len(rows) != 9 {
+		t.Fatalf("trace rows=%d", len(rows))
+	}
+	var first, last struct {
+		TraceVersion   uint16 `json:"trace_version"`
+		ScoreAvailable bool   `json:"score_available"`
+		ScoreReason    string `json:"score_reason"`
+		Predicted      *uint8 `json:"predicted_class"`
+		ModelSHA       string `json:"model_sha256"`
+		Sequence       uint32 `json:"trace_sequence"`
+	}
+	if err := json.Unmarshal(rows[0], &first); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(rows[8], &last); err != nil {
+		t.Fatal(err)
+	}
+	if first.ScoreAvailable || first.ScoreReason != "window_not_ready" || last.TraceVersion != 3 || !last.ScoreAvailable || last.Predicted == nil || *last.Predicted != 2 || last.Sequence != 9 || len(last.ModelSHA) != 64 {
+		t.Fatalf("shadow trace first=%+v last=%+v", first, last)
 	}
 }
 

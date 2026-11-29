@@ -1949,11 +1949,16 @@ func runAgent(args []string) error {
 		if bundle == nil {
 			return fmt.Errorf("agent prediction model: %s does not exist", path)
 		}
-		// V2 has no inference path: collect features for shadow inspection only.
+		// V2 scores are trace-only; no V2 output enters live link flags.
 		if bundle.Version == 1 {
 			health.model = bundle.V1
 		} else {
 			health.shadow = bundle
+			shadowModel, err := predict.DecodeV2Shadow(bundle)
+			if err != nil {
+				return fmt.Errorf("agent shadow model: %w", err)
+			}
+			health.shadowModel = shadowModel
 		}
 	}
 	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
