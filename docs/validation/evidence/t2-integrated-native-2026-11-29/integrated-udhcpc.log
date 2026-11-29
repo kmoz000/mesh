@@ -1,0 +1,8 @@
+udhcpc: started, v1.35.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 198.18.88.3, server 198.18.88.4
+udhcpc: lease of 198.18.88.3 obtained from 198.18.88.4, lease time 120
+udhcpc: sending renew to server 198.18.88.4
+udhcpc: lease of 198.18.88.3 obtained from 198.18.88.4, lease time 120
+udhcpc: sending renew to server 198.18.88.4
+udhcpc: lease of 198.18.88.3 obtained from 198.18.88.4, lease time 120

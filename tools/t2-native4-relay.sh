@@ -57,7 +57,8 @@ preflight)
  [ "$(channel)" = 'channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz' ]
  [ ! -e /sys/class/net/$sta ] && [ ! -e /sys/class/net/$bridge ] && [ ! -e /sys/class/net/car88 ] && [ ! -e /sys/class/net/eth0.4091 ]
  [ ! -f "$owner" ]
- [ -f /tmp/ca-native4.sae ] && [ ! -L /tmp/ca-native4.sae ] && [ "$(stat -c '%u:%a:%s' /tmp/ca-native4.sae)" = 0:600:49 ]
+ [ -f /tmp/ca-native4.sae ] && [ ! -L /tmp/ca-native4.sae ]
+ case "$(stat -c '%u:%a:%s' /tmp/ca-native4.sae)" in 0:600:49|0:600:65) ;; *) exit 1;; esac
  if iw dev ath1 station dump | grep -q '^Station '; then echo ath1_has_client >&2; exit 1; fi
  echo preflight_ok
  ;;

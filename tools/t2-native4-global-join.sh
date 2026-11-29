@@ -14,7 +14,7 @@ case "$id" in ''|*[!0-9]*) echo add_network_failed >&2; exit 1;; esac
 [ "$(ctl set_network "$id" ssid '"camesh-trial-local"')" = OK ]
 [ "$(ctl set_network "$id" key_mgmt SAE)" = OK ]
 key=$(cat "$key_file")
-[ "${#key}" = 48 ]
+case "${#key}" in 48|64) ;; *) exit 1;; esac
 printf 'SET_NETWORK %s sae_password "%s"\nQUIT\n' "$id" "$key" | wpa_cli -i "$sta" >/dev/null 2>&1
 unset key
 [ "$(ctl set_network "$id" ieee80211w 2)" = OK ]
