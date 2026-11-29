@@ -53,8 +53,16 @@ protocols or inherits their performance.
    Run synthetic adversarial graphs first, then a real three-node alternate
    parent test with source-bound traffic and independent management.
 
-QSDK TDMA is a radio scheduler, not a parent selection API. Its current live
-setting remains unchanged. The 902-byte neural model remains advisory: the
+QSDK schedules airtime on each radio. When qualifying a capacity change, read
+the radio's configured limit and the active group's and peer's limits under
+`qsdk_tdma.radios[]` in daemon status. Pair the peer MAC and BSSID with the
+measured path. On the T2, an existing group kept its 30 Mbit/s limit after
+the radio reported 5000 Mbit/s. A new AP and station brought up after the
+change reported the higher peer quota and carried gigabit TCP. The service
+sampler still requires bidirectional transfers to measure path performance.
+[Native WDS trial](../validation/t2-native-wds-capacity-root-2026-11-29.md)
+
+The 902-byte neural model remains advisory: the
 T2 driver omitted required duration counters in all 900 captured samples,
 so none of 893 full windows qualified. Its current rate feature also saturates
 above about 2.4 Gbit/s. It must be schema-versioned, retrained with complete
