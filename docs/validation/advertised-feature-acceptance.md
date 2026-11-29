@@ -56,6 +56,14 @@ allocated TDMA slot time cannot substitute for measured peer airtime. The
 candidate now preserves survey presence flags so a missing busy counter is
 never treated as zero utilization.
 
+The [bounded EHT160 throughput diagnostic](t2-throughput-cpu-2026-11-29.md)
+reproduced 1.445 Gbit/s relay-to-root router TCP with zero retransmits and
+350/350 device-bound 100 ms replies on each of four paths. Loaded direct
+radio RTT was about 4 ms p95, while the `wantastic0` management overlay rose
+to about 59 ms p95; the queueing location is not isolated. CPU snapshots do
+not establish a processing ceiling or a safe throughput actuator. This is
+not client goodput or a maximum-capacity result.
+
 The [MLO management-route audit](t2-mlo-management-route-audit-2026-11-29.md)
 found both router management IPs and the apparent Ethernet forward reached
 through host tunnels. It therefore does not establish an independent
