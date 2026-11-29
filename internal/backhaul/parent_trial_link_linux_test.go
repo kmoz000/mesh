@@ -146,6 +146,68 @@ func TestOwnedLinkParentTrialProfileAndPromotion(t *testing.T) {
 	}
 }
 
+func TestCurrentParentAssociationRequiresUnchangedOwnedSecurity(t *testing.T) {
+	for _, tc := range []struct {
+		name, keyMgmt, pmf, lock string
+		wantOK                   bool
+	}{
+		{"SAE with required PMF", "SAE", "2", "any", true},
+		{"PSK downgrade", "WPA-PSK", "2", "any", false},
+		{"optional PMF", "SAE", "1", "any", false},
+		{"unknown PMF", "SAE", "", "any", false},
+		{"foreign BSSID lock", "SAE", "2", "02:01:02:03:04:07", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "supplicant")
+			server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { server.Close() })
+			go func() {
+				var buf [512]byte
+				for {
+					n, peer, err := server.ReadFromUnix(buf[:])
+					if err != nil {
+						return
+					}
+					cmd := strings.TrimPrefix(string(buf[:n]), "IFNAME=mesh0 ")
+					var reply string
+					switch cmd {
+					case "STATUS":
+						reply = "bssid=02:01:02:03:04:05\nssid=mesh\nfreq=5180\nid=0\nwpa_state=COMPLETED\n"
+					case "GET_NETWORK 0 ssid":
+						reply = "\"mesh\"\n"
+					case "GET_NETWORK 0 key_mgmt":
+						reply = tc.keyMgmt + "\n"
+					case "GET_NETWORK 0 ieee80211w":
+						reply = tc.pmf + "\n"
+					case "GET_NETWORK 0 bssid":
+						reply = tc.lock + "\n"
+					default:
+						reply = "FAIL\n"
+					}
+					_, _ = server.WriteToUnix([]byte(reply), peer)
+				}
+			}()
+			conn, err := hostapd.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { conn.Close() })
+			link := &Link{cfg: Config{IfName: "mesh0", SSID: "mesh", SAEPassword: "key"},
+				netID: "0", ifpfx: "IFNAME=mesh0 ", g: conn}
+			a, err := link.CurrentParentAssociation()
+			if (err == nil) != tc.wantOK {
+				t.Fatalf("association=%+v err=%v wantOK=%v", a, err, tc.wantOK)
+			}
+			if tc.wantOK && a.BSSID != ([6]byte{2, 1, 2, 3, 4, 5}) {
+				t.Fatalf("wrong current BSSID: %x", a.BSSID)
+			}
+		})
+	}
+}
+
 func TestOwnedLinkParentTrialTimerRestoresOldProfile(t *testing.T) {
 	trial, commands, _ := testOwnedLinkTrial(t, true)
 	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: 25 * time.Millisecond})

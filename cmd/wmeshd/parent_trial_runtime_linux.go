@@ -37,6 +37,9 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 		cfg.TargetBSSID[0]&1 != 0 || manager.cfg.Phy < 0 || manager.cfg.Phy > 255 {
 		return nil, errors.New("parent trial: missing qualified v3 single-link target")
 	}
+	if _, ok := configuredParentTrialSecurity(manager.cfg); !ok {
+		return nil, errors.New("parent trial: no executable configured security profile")
+	}
 	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
 	if err != nil {
 		return nil, fmt.Errorf("parent trial: source/root probe: %w", err)
@@ -84,6 +87,10 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 	if link == nil {
 		return absent
 	}
+	required, ok := configuredParentTrialSecurity(manager.cfg)
+	if !ok {
+		return absent
+	}
 	current, err := link.CurrentParentAssociation()
 	if err != nil || current.BSSID == cfg.TargetBSSID || current.SSID != manager.cfg.SSID {
 		return absent
@@ -112,8 +119,7 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 	for _, raw := range candidates {
 		c, ok := pathtelemetry.CandidateFromCache(raw, uint8(manager.cfg.Phy), now)
 		if ok && c.BSSID == cfg.TargetBSSID && c.SSID == current.SSID && c.AgeMS <= 3000 &&
-			c.Security.AKMKnown && c.Security.AKM&pathtelemetry.AKMSAE != 0 &&
-			c.Security.PMFKnown && c.Security.PMF == 2 {
+			candidateSupportsTrialSecurity(c.Security, required) {
 			return pathtelemetry.TrialReadiness{Present: true, Radio: c.Radio,
 				CurrentBSSID: current.BSSID, TargetBSSID: c.BSSID, FrequencyMHz: c.FrequencyMHz}
 		}
@@ -147,7 +153,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			manager.endParentTrial()
 		}
 	}()
-	if !freshExactParentCandidate(link, manager.cfg.SSID, d, time.Now()) {
+	if !freshExactParentCandidate(link, manager.cfg, d, time.Now()) {
 		return rejected
 	}
 	guard := backhaul.LinuxParentNetworkGuard{}
@@ -209,23 +215,40 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	return rejected
 }
 
-func freshExactParentCandidate(link *backhaul.Link, ssid string, d wmproto.PathDirective, now time.Time) bool {
-	if link == nil || ssid == "" || now.IsZero() {
+func freshExactParentCandidate(link *backhaul.Link, cfg backhaul.Config, d wmproto.PathDirective, now time.Time) bool {
+	required, ok := configuredParentTrialSecurity(cfg)
+	if link == nil || !ok || now.IsZero() {
 		return false
 	}
-	candidates, err := link.CachedCandidates(ssid, 3*time.Second)
+	candidates, err := link.CachedCandidates(cfg.SSID, 3*time.Second)
 	if err != nil {
 		return false
 	}
 	for _, raw := range candidates {
 		c, ok := pathtelemetry.CandidateFromCache(raw, d.Radio, now)
 		if ok && c.BSSID == d.TargetBSSID && c.FrequencyMHz == d.FrequencyMHz &&
-			c.SSID == ssid && c.AgeMS <= 3000 && c.Security.AKMKnown &&
-			c.Security.AKM&pathtelemetry.AKMSAE != 0 && c.Security.PMFKnown && c.Security.PMF == 2 {
+			c.SSID == cfg.SSID && c.AgeMS <= 3000 && candidateSupportsTrialSecurity(c.Security, required) {
 			return true
 		}
 	}
 	return false
+}
+
+// The current backhaul configuration can build only a WPA3-SAE profile with
+// required PMF. Its RF generation, band and width are discovered separately;
+// none changes the authentication requirement or permits a downgrade.
+func configuredParentTrialSecurity(cfg backhaul.Config) (pathtelemetry.Security, bool) {
+	if cfg.SSID == "" || cfg.SAEPassword == "" {
+		return pathtelemetry.Security{}, false
+	}
+	return pathtelemetry.Security{AKM: pathtelemetry.AKMSAE, AKMKnown: true,
+		PMF: 2, PMFKnown: true}, true
+}
+
+func candidateSupportsTrialSecurity(advertised, required pathtelemetry.Security) bool {
+	return required.AKMKnown && required.PMFKnown && required.AKM != 0 &&
+		advertised.AKMKnown && advertised.AKM&required.AKM == required.AKM &&
+		advertised.PMFKnown && advertised.PMF >= required.PMF
 }
 
 func parentSourcePresent(state backhaul.ParentNetworkState, source netip.Addr) bool {

@@ -23,6 +23,17 @@ ineligible for this single-STA trial. A Wi-Fi 6 5 GHz one-radio node and a
 Wi-Fi 7 6 GHz two-radio node take the same evidence path; neither width nor
 MLO capability is assumed.
 
+The Linux STA trial backend currently knows how to reproduce only the
+configured WPA3-SAE profile with required PMF. The readiness worker rereads
+the selected supplicant network's SSID, AKM, PMF and BSSID lock; a changed or
+unknown source profile suppresses readiness. Target eligibility is derived
+from that configured profile: an AP advertising SAE plus PSK is eligible only
+when it explicitly advertises required PMF, and the trial still selects SAE.
+PSK-only, optional-PMF and unknown-security candidates fail closed. This
+works across Wi-Fi 6/7 bands supported by the radio, but does not qualify a
+WPA2-PSK parent transaction; that would require a separately owned credential
+profile and rollback proof.
+
 Candidate and applied edges currently cost **one hop each**. This can propose
 a shorter rootward path when the reports and parent-side proof allow it, but
 it does not optimize measured goodput, loaded latency or airtime. Those need

@@ -7,16 +7,22 @@ import (
 	"testing"
 
 	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
 func TestRuntimeParentTrialOptInAndMissingProofFailClosed(t *testing.T) {
-	m := &backhaulManager{cfg: backhaul.Config{SSID: "mesh", Phy: 2, IfName: "mesh0"}}
+	m := &backhaulManager{cfg: backhaul.Config{SSID: "mesh", SAEPassword: "key", Phy: 2, IfName: "mesh0"}}
 	base := parentTrialRuntimeConfig{Enabled: true, ProtocolV3: true,
 		TargetNode: wmproto.NodeID{1}, TargetBSSID: [6]byte{2, 1, 2, 3, 4, 6},
 		RootIP: "192.0.2.1", SourceIP: "192.0.2.10"}
 	if worker, err := newRuntimeParentTrialWorker(parentTrialRuntimeConfig{}, m); err != nil || worker != nil {
 		t.Fatalf("default path actuation enabled: %v %v", worker, err)
+	}
+	missingAuth := &backhaulManager{cfg: m.cfg}
+	missingAuth.cfg.SAEPassword = ""
+	if worker, err := newRuntimeParentTrialWorker(base, missingAuth); err == nil || worker != nil {
+		t.Fatal("trial worker accepted a backhaul with no executable security profile")
 	}
 	for _, bad := range []parentTrialRuntimeConfig{
 		{Enabled: true},
@@ -36,6 +42,36 @@ func TestRuntimeParentTrialOptInAndMissingProofFailClosed(t *testing.T) {
 		TargetBSSID: base.TargetBSSID, Radio: 2, FrequencyMHz: 5955, TrialSeconds: 5}
 	if worker.Queue(d) || worker.Snapshot().Readiness.Present || m.parentTrialInProgress() {
 		t.Fatal("worker accepted directive without owned profile and local readiness")
+	}
+}
+
+func TestParentTrialSecurityFollowsConfiguredProfileAndRejectsDowngrade(t *testing.T) {
+	for _, cfg := range []backhaul.Config{{}, {SSID: "mesh"}, {SAEPassword: "key"}} {
+		if _, ok := configuredParentTrialSecurity(cfg); ok {
+			t.Fatalf("incomplete configured profile admitted: %+v", cfg)
+		}
+	}
+	required, ok := configuredParentTrialSecurity(backhaul.Config{SSID: "mesh", SAEPassword: "key"})
+	if !ok || required.AKM != pathtelemetry.AKMSAE || required.PMF != 2 {
+		t.Fatalf("unexpected required profile: %+v", required)
+	}
+	for _, test := range []struct {
+		name string
+		got  pathtelemetry.Security
+		want bool
+	}{
+		{"SAE required PMF", pathtelemetry.Security{AKM: pathtelemetry.AKMSAE, AKMKnown: true, PMF: 2, PMFKnown: true}, true},
+		{"transition AP can use SAE", pathtelemetry.Security{AKM: pathtelemetry.AKMSAE | pathtelemetry.AKMPSK, AKMKnown: true, PMF: 2, PMFKnown: true}, true},
+		{"PSK only", pathtelemetry.Security{AKM: pathtelemetry.AKMPSK, AKMKnown: true, PMF: 2, PMFKnown: true}, false},
+		{"optional PMF", pathtelemetry.Security{AKM: pathtelemetry.AKMSAE, AKMKnown: true, PMF: 1, PMFKnown: true}, false},
+		{"unknown PMF", pathtelemetry.Security{AKM: pathtelemetry.AKMSAE, AKMKnown: true}, false},
+		{"unknown AKM", pathtelemetry.Security{PMF: 2, PMFKnown: true}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := candidateSupportsTrialSecurity(test.got, required); got != test.want {
+				t.Fatalf("candidate security %+v accepted=%v want=%v", test.got, got, test.want)
+			}
+		})
 	}
 }
 

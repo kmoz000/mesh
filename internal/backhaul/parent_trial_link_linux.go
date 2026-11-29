@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -85,7 +86,7 @@ func (o *OwnedLinkParentTrial) RequireOldBSSID(bssid [6]byte) {
 // CurrentParentAssociation obtains one completed, owned-profile STATUS
 // readback for readiness. It changes no supplicant state.
 func (l *Link) CurrentParentAssociation() (ParentAssociation, error) {
-	if l == nil || l.netID == "" || l.cfg.SSID == "" {
+	if l == nil || l.netID == "" || l.cfg.SSID == "" || l.cfg.SAEPassword == "" {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
 	status, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
@@ -96,6 +97,22 @@ func (l *Link) CurrentParentAssociation() (ParentAssociation, error) {
 	freq, ferr := strconv.ParseUint(statusField(status, "freq"), 10, 16)
 	a := ParentAssociation{BSSID: bssid, SSID: statusField(status, "ssid"), FrequencyMHz: uint16(freq)}
 	if !ok || ferr != nil || !validTrialAssociation(a) || a.SSID != l.cfg.SSID {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	// The trial backend can reproduce only an SAE, PMF-required profile. A
+	// completed association alone is insufficient if another actor has edited
+	// the selected supplicant network since ownership was established.
+	for _, field := range []struct{ name, want string }{
+		{"ssid", qc(l.cfg.SSID)}, {"key_mgmt", "SAE"}, {"ieee80211w", "2"},
+	} {
+		value, err := l.request(l.ifpfx+"GET_NETWORK "+l.netID+" "+field.name, 2*time.Second)
+		if err != nil || strings.TrimSpace(value) != field.want {
+			return ParentAssociation{}, ErrParentTrialInvalid
+		}
+	}
+	lock, err := l.request(l.ifpfx+"GET_NETWORK "+l.netID+" bssid", 2*time.Second)
+	if err != nil || strings.TrimSpace(lock) != "any" &&
+		!strings.EqualFold(strings.TrimSpace(lock), formatCandidateMAC(a.BSSID)) {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
 	return a, nil
