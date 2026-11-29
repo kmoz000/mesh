@@ -9,8 +9,9 @@ and boot IDs `f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35` and
 `ca6c9a17-1b59-4e82-9844-dee69d2c5a70`. The root AP authorized the relay;
 the relay supplicant reported `COMPLETED` at BSSID `02:03:7f:12:dd:df`.
 Radio routes were source-bound to `10.98.98.1` on root `br-lan` and
-`10.98.98.2` on relay `wmbhsta0`. Independent overlay management used
-`wantastic0` over Ethernet.
+`10.98.98.2` on relay `wmbhsta0`. Router-side overlay routing used
+`wantastic0` over Ethernet; the host's route was still tunnel-dependent and
+does not prove independent host management.
 
 The relay's original `tc -d qdisc` was exactly `qdisc noqueue 0: root refcnt
 2 ` (plus newline). The unchanged staged guard SHA-256 was

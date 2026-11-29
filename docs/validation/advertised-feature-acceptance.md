@@ -104,3 +104,13 @@ outputs. The original `noqueue` was restored byte for byte; both source-bound
 returned 258/258 per router. This is one diagnostic B/A sequence. It does
 not establish a safe adaptive shaping policy, client performance, or maximum
 throughput.
+
+A [raw-captured guarded cap sweep](t2-fairness-sweep-2026-11-29.md) repeated
+the direction split at three capability-derived temporary caps. In its valid
+850 Mb/s confirmation, weak-direction TCP goodput rose from 463 to
+727 Mb/s, but root-source loaded RTT p95 rose from 5.471 to 8.033 ms;
+aggregate goodput stayed near 1.52 Gb/s. Both 100 ms probes returned
+1,100/1,100 replies. The first three cap runs lacked radio probes because
+BusyBox lacked the launcher's `setsid`; their saved throughput JSON does not
+qualify latency. This tradeoff does not pass a combined throughput/latency
+policy gate.
