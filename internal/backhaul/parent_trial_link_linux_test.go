@@ -1,0 +1,171 @@
+//go:build linux
+
+package backhaul
+
+import (
+	"context"
+	"errors"
+	"net"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"wantasticmesh/internal/hostapd"
+)
+
+type fakeNetworkGuard struct{ state ParentNetworkState }
+
+func (f *fakeNetworkGuard) Capture(string) (ParentNetworkState, error) { return f.state, nil }
+func (f *fakeNetworkGuard) Verify(want ParentNetworkState) error {
+	if f.state.BridgeMaster != want.BridgeMaster {
+		return errors.New("bridge changed")
+	}
+	return nil
+}
+func (f *fakeNetworkGuard) Restore(want ParentNetworkState) error { f.state = want; return nil }
+
+type fakeForward struct{ fail bool }
+
+type trialCommandLog struct {
+	mu       sync.Mutex
+	commands []string
+}
+
+func (l *trialCommandLog) add(cmd string) {
+	l.mu.Lock()
+	l.commands = append(l.commands, cmd)
+	l.mu.Unlock()
+}
+
+func (l *trialCommandLog) has(cmd string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for _, got := range l.commands {
+		if got == cmd {
+			return true
+		}
+	}
+	return false
+}
+
+func (f fakeForward) Verify(_ context.Context, _ string, _ ParentAssociation) error {
+	if f.fail {
+		return errors.New("no forwarding")
+	}
+	return nil
+}
+
+func testOwnedLinkTrial(t *testing.T, noJoin bool) (*OwnedLinkParentTrial, *trialCommandLog) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "supplicant")
+	server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { server.Close() })
+	var mu sync.Mutex
+	current := oldParent
+	currentID := "0"
+	commands := &trialCommandLog{}
+	go func() {
+		var buf [512]byte
+		for {
+			n, peer, err := server.ReadFromUnix(buf[:])
+			if err != nil {
+				return
+			}
+			cmd := strings.TrimPrefix(string(buf[:n]), "IFNAME=mesh0 ")
+			mu.Lock()
+			commands.add(cmd)
+			var reply string
+			switch {
+			case cmd == "STATUS":
+				reply = "bssid=" + formatCandidateMAC(current.BSSID) + "\nssid=mesh\nfreq=" +
+					map[string]string{"0": "5180", "1": "5955"}[currentID] + "\nid=" + currentID + "\nwpa_state=COMPLETED\n"
+			case cmd == "ADD_NETWORK":
+				reply = "1\n"
+			case cmd == "SELECT_NETWORK 1":
+				if !noJoin {
+					current, currentID = newParent, "1"
+				}
+				reply = "OK\n"
+			case cmd == "SELECT_NETWORK 0":
+				current, currentID = oldParent, "0"
+				reply = "OK\n"
+			default:
+				reply = "OK\n"
+			}
+			mu.Unlock()
+			_, _ = server.WriteToUnix([]byte(reply), peer)
+		}
+	}()
+	conn, err := hostapd.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Close() })
+	link := &Link{cfg: Config{IfName: "mesh0", SSID: "mesh", SAEPassword: "dummy", GlobalCtrl: path,
+		BSSID: formatCandidateMAC(oldParent.BSSID), ScanFreqMHz: 5180},
+		netID: "0", ifpfx: "IFNAME=mesh0 ", g: conn}
+	network := &fakeNetworkGuard{state: ParentNetworkState{Interface: "mesh0", BridgeMaster: "br-lan"}}
+	trial, err := NewOwnedLinkParentTrial(link, network, fakeForward{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return trial, commands
+}
+
+func TestOwnedLinkParentTrialProfileAndPromotion(t *testing.T) {
+	trial, commands := testOwnedLinkTrial(t, false)
+	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: time.Second})
+	if !result.Applied {
+		t.Fatalf("trial=%+v", result)
+	}
+	newLink, err := trial.Promote(newParent)
+	if err != nil || newLink.netID != "1" || newLink.cfg.BSSID != formatCandidateMAC(newParent.BSSID) ||
+		trial.link.netID != "0" {
+		t.Fatalf("promotion new=%+v err=%v", newLink, err)
+	}
+	defer newLink.Detach()
+	want := []string{"ADD_NETWORK", "SET_NETWORK 1 bssid " + formatCandidateMAC(newParent.BSSID),
+		"SET_NETWORK 1 scan_freq 5955", "SELECT_NETWORK 1", "REMOVE_NETWORK 0"}
+	for _, command := range want {
+		if !commands.has(command) {
+			t.Fatalf("missing %q", command)
+		}
+	}
+}
+
+func TestOwnedLinkParentTrialTimerRestoresOldProfile(t *testing.T) {
+	trial, commands := testOwnedLinkTrial(t, true)
+	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: 25 * time.Millisecond})
+	if result.Applied || !result.Restored || result.ObservedBSSID != oldParent.BSSID {
+		t.Fatalf("timeout result=%+v", result)
+	}
+	for _, want := range []string{"SELECT_NETWORK 0", "REMOVE_NETWORK 1"} {
+		if !commands.has(want) {
+			t.Fatalf("missing rollback %q", want)
+		}
+	}
+}
+
+func TestNetworkRestorePlanPreservesForeignOwnership(t *testing.T) {
+	want := ParentNetworkState{Interface: "mesh0", BridgeMaster: "br-lan",
+		Addresses: []string{"10.98.98.2/30"}, DefaultRoutes: []string{"-4:default via 10.98.98.1 dev mesh0 metric 100"}}
+	got := ParentNetworkState{Interface: "mesh0"}
+	commands, err := planParentNetworkRestore(want, got)
+	if err != nil || len(commands) != 3 {
+		t.Fatalf("repair plan=%v err=%v", commands, err)
+	}
+	got.Addresses = []string{"10.98.98.9/30"}
+	if _, err := planParentNetworkRestore(want, got); err == nil {
+		t.Fatal("foreign address accepted")
+	}
+	got.Addresses = nil
+	got.BridgeMaster = "foreign"
+	if _, err := planParentNetworkRestore(want, got); err == nil {
+		t.Fatal("foreign bridge accepted")
+	}
+}
