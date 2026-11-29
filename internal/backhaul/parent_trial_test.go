@@ -21,6 +21,7 @@ type fakeParentTrial struct {
 	wrongAssociation bool
 	breakNetwork     bool
 	forwardErr       error
+	commitErr        error
 	joins, restores  int
 }
 
@@ -76,6 +77,8 @@ func (f *fakeParentTrial) VerifyForwarding(_ context.Context, _ ParentAssociatio
 	return f.forwardErr
 }
 
+func (f *fakeParentTrial) Commit(_ context.Context, _ ParentAssociation) error { return f.commitErr }
+
 func (f *fakeParentTrial) Restore(_ context.Context, snap ParentTrialSnapshot) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -98,9 +101,10 @@ func TestParentTrialCommitsOnlyAfterExactAssociationAndForwarding(t *testing.T) 
 
 func TestParentTrialRollsBackWrongAssociationForwardingAndNetwork(t *testing.T) {
 	for name, edit := range map[string]func(*fakeParentTrial){
-		"wrong AP":      func(f *fakeParentTrial) { f.wrongAssociation = true },
-		"no forwarding": func(f *fakeParentTrial) { f.forwardErr = errors.New("probe failed") },
-		"bridge drift":  func(f *fakeParentTrial) { f.breakNetwork = true },
+		"wrong AP":         func(f *fakeParentTrial) { f.wrongAssociation = true },
+		"no forwarding":    func(f *fakeParentTrial) { f.forwardErr = errors.New("probe failed") },
+		"promotion failed": func(f *fakeParentTrial) { f.commitErr = errors.New("promotion failed") },
+		"bridge drift":     func(f *fakeParentTrial) { f.breakNetwork = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFakeParentTrial()

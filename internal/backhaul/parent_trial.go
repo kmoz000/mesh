@@ -51,6 +51,7 @@ type ParentTrialOps interface {
 	Observe() (ParentAssociation, error)
 	VerifyNetwork(ParentNetworkState) error
 	VerifyForwarding(context.Context, ParentAssociation) error
+	Commit(context.Context, ParentAssociation) error
 	Restore(context.Context, ParentTrialSnapshot) error
 }
 
@@ -131,6 +132,9 @@ func RunParentTrial(ops ParentTrialOps, target ParentTrialTarget) ParentTrialRes
 		}
 		if err == nil {
 			err = ops.VerifyForwarding(ctx, target.Association)
+		}
+		if err == nil {
+			err = ops.Commit(ctx, target.Association)
 		}
 	}
 	if err == nil {

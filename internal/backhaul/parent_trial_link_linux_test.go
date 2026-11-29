@@ -57,7 +57,7 @@ func (f fakeForward) Verify(_ context.Context, _ string, _ ParentAssociation) er
 	return nil
 }
 
-func testOwnedLinkTrial(t *testing.T, noJoin bool) (*OwnedLinkParentTrial, *trialCommandLog) {
+func testOwnedLinkTrial(t *testing.T, noJoin bool) (*OwnedLinkParentTrial, *trialCommandLog, **Link) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "supplicant")
 	server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
@@ -109,28 +109,36 @@ func testOwnedLinkTrial(t *testing.T, noJoin bool) (*OwnedLinkParentTrial, *tria
 	link := &Link{cfg: Config{IfName: "mesh0", SSID: "mesh", SAEPassword: "dummy", GlobalCtrl: path,
 		BSSID: formatCandidateMAC(oldParent.BSSID), ScanFreqMHz: 5180},
 		netID: "0", ifpfx: "IFNAME=mesh0 ", g: conn}
+	selected := link
 	network := &fakeNetworkGuard{state: ParentNetworkState{Interface: "mesh0", BridgeMaster: "br-lan"}}
-	trial, err := NewOwnedLinkParentTrial(link, network, fakeForward{})
+	trial, err := NewOwnedLinkParentTrial(link, network, fakeForward{}, func(oldLink, newLink *Link) error {
+		if selected != oldLink {
+			return errors.New("wrong selected link")
+		}
+		selected = newLink
+		return nil
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return trial, commands
+	return trial, commands, &selected
 }
 
 func TestOwnedLinkParentTrialProfileAndPromotion(t *testing.T) {
-	trial, commands := testOwnedLinkTrial(t, false)
+	trial, commands, selected := testOwnedLinkTrial(t, false)
 	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: time.Second})
 	if !result.Applied {
 		t.Fatalf("trial=%+v", result)
 	}
-	newLink, err := trial.Promote(newParent)
-	if err != nil || newLink.netID != "1" || newLink.cfg.BSSID != formatCandidateMAC(newParent.BSSID) ||
+	newLink := *selected
+	if newLink.netID != "1" || newLink.cfg.BSSID != formatCandidateMAC(newParent.BSSID) ||
 		trial.link.netID != "0" {
-		t.Fatalf("promotion new=%+v err=%v", newLink, err)
+		t.Fatalf("promotion new=%+v", newLink)
 	}
+	trial.FinishApplied()
 	defer newLink.Detach()
 	want := []string{"ADD_NETWORK", "SET_NETWORK 1 bssid " + formatCandidateMAC(newParent.BSSID),
-		"SET_NETWORK 1 scan_freq 5955", "SELECT_NETWORK 1", "REMOVE_NETWORK 0"}
+		"SET_NETWORK 1 scan_freq 5955", "SELECT_NETWORK 1"}
 	for _, command := range want {
 		if !commands.has(command) {
 			t.Fatalf("missing %q", command)
@@ -139,7 +147,7 @@ func TestOwnedLinkParentTrialProfileAndPromotion(t *testing.T) {
 }
 
 func TestOwnedLinkParentTrialTimerRestoresOldProfile(t *testing.T) {
-	trial, commands := testOwnedLinkTrial(t, true)
+	trial, commands, _ := testOwnedLinkTrial(t, true)
 	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: 25 * time.Millisecond})
 	if result.Applied || !result.Restored || result.ObservedBSSID != oldParent.BSSID {
 		t.Fatalf("timeout result=%+v", result)
@@ -148,6 +156,15 @@ func TestOwnedLinkParentTrialTimerRestoresOldProfile(t *testing.T) {
 		if !commands.has(want) {
 			t.Fatalf("missing rollback %q", want)
 		}
+	}
+}
+
+func TestOwnedLinkParentTrialPromotionFailureRollsBack(t *testing.T) {
+	trial, commands, _ := testOwnedLinkTrial(t, false)
+	trial.promote = func(*Link, *Link) error { return errors.New("manager refused promotion") }
+	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: time.Second})
+	if result.Applied || !result.Restored || result.Cause == nil || !commands.has("SELECT_NETWORK 0") {
+		t.Fatalf("promotion failure did not restore old parent: %+v", result)
 	}
 }
 
