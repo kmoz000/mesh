@@ -174,7 +174,7 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 				ScoreReason    string                     `json:"score_reason,omitempty"`
 				Logits         *[predict.OutputSize]int32 `json:"logits_q8_8,omitempty"`
 				Predicted      *uint8                     `json:"predicted_class,omitempty"`
-			}{"predict_v2_shadow", 3, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
+			}{"predict_v2_shadow", 3, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
 		}
 	}
 	state.last = now
