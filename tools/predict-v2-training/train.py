@@ -14,8 +14,10 @@ TRAIN_SEED, TEST_SEED, INIT_SEED = 61521, 71343, 1024
 TICKS = 120
 
 
-def observations(exe, seed, episodes, csv, model=None):
+def observations(exe, seed, episodes, csv, model=None, comparison=None):
     command = [str(exe)] + (["-model", str(model)] if model else [])
+    if comparison is not None:
+        command += ["-compare", str(comparison)]
     with csv.open("wb") as output, subprocess.Popen(command, stdin=subprocess.PIPE, stdout=output) as proc:
         for episode in range(episodes):
             for row in make_episode(seed, episode, TICKS, include_raw=True):

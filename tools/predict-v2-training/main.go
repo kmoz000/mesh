@@ -22,8 +22,22 @@ type reading struct {
 	Duration                                             bool
 }
 
+func loadModel(path string) (*predict.MLPV2, error) {
+	bundle, err := predict.LoadModelBundle(path)
+	if err != nil {
+		return nil, err
+	}
+	return predict.DecodeV2Shadow(bundle)
+}
+
+func warningMargin(model *predict.MLPV2, features predict.FeaturesV2) int32 {
+	scores := model.Forward(features)
+	return scores[2] - max(scores[0], scores[1])
+}
+
 func run() error {
 	bundlePath := flag.String("model", "", "optional V2 bundle for integer scoring")
+	comparison := flag.String("compare", "", "compare a second frozen model against -model and the deterministic teacher")
 	pack := flag.String("pack", "", "read Q8.8 payload from this file and write a V2 bundle to stdout")
 	flag.Parse()
 	if *pack != "" {
@@ -38,17 +52,24 @@ func run() error {
 		_, err = os.Stdout.Write(bundle)
 		return err
 	}
-	var model *predict.MLPV2
+	var model, other *predict.MLPV2
+	var err error
 	if *bundlePath != "" {
-		bundle, err := predict.LoadModelBundle(*bundlePath)
-		if err != nil {
-			return err
-		}
-		model, err = predict.DecodeV2Shadow(bundle)
+		model, err = loadModel(*bundlePath)
 		if err != nil {
 			return err
 		}
 	}
+	if *comparison != "" {
+		if model == nil {
+			return fmt.Errorf("-compare requires -model")
+		}
+		other, err = loadModel(*comparison)
+		if err != nil {
+			return err
+		}
+	}
+	var maxTeacherRate uint16
 	dec := json.NewDecoder(os.Stdin)
 	out := bufio.NewWriter(os.Stdout)
 	var obs predict.ObservationV2
@@ -69,6 +90,7 @@ func run() error {
 			}
 			obs = predict.ObservationV2{}
 			ring = nil
+			maxTeacherRate = 0
 			prevTick = -1
 		}
 		if s.Tick != prevTick+1 {
@@ -105,6 +127,10 @@ func run() error {
 		obs.HasTXFailed = s.Episode%2 != 0
 		obs.HasTXBytes = true
 		obs.HasRXBytes = true
+		if other != nil {
+			obs.TXRateKbps = uint16(min(obs.TXRate100Kbps, math.MaxUint16))
+			maxTeacherRate = max(maxTeacherRate, obs.TXRateKbps)
+		}
 		ring = append(ring, obs)
 		if len(ring) > 8 {
 			ring = ring[1:]
@@ -121,7 +147,15 @@ func run() error {
 			label = 1
 		}
 		fmt.Fprintf(out, "%d,%d,%d,%d", s.Episode, s.Tick, s.Outage, label)
-		if model != nil {
+		if other != nil {
+			// The real daemon requires signal, TX rate, retries, failures and
+			// packets for its teacher. Only failures vary in this generator.
+			teacher := -1
+			if obs.HasTXFailed {
+				teacher = int(predict.CheckRules(obs.Observation, ring[len(ring)-2].Observation, maxTeacherRate).Severity)
+			}
+			fmt.Fprintf(out, ",%d,%d,%d", warningMargin(model, features), warningMargin(other, features), teacher)
+		} else if model != nil {
 			fmt.Fprintf(out, ",%d", predict.Argmax(model.Forward(features)))
 		} else {
 			for _, v := range features {
