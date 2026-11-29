@@ -113,6 +113,12 @@ through `.251`, while relay serves `.3–.251`. Root's pool includes relay's
 gateway `.2` and the pools overlap. No shared LAN or client-roaming claim is
 safe until lease ownership and nonoverlapping allocations are enforced.
 
+The [source-bound routed fallback lab](routed-client-fallback-lab-2026-11-29.md)
+reproduces the relay firewall and root return-route failures, then restores
+bidirectional client traffic with a distinct relay subnet and scoped route.
+Its planner rejects the current overlapping T2 LANs and missing route or
+firewall proof; no fallback configuration has been applied to either router.
+
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
