@@ -80,9 +80,19 @@ type MLOState struct {
 // Complete reports whether the station is joined with every configured link.
 func (s MLOState) Complete(links int) bool { return s.Primary != "" && len(s.Active) == links }
 
-func mloStatusHasChannel(status string) bool {
+// mloStatusMatchesLink rejects stale or unrelated STATUS replies before a
+// link can count toward MLO capacity or survival. A zero configured frequency
+// permits scan-based discovery; a pinned link must report its own channel.
+func mloStatusMatchesLink(link MLOLinkConfig, status string) bool {
 	freq, err := strconv.Atoi(statusField(status, "freq"))
-	return err == nil && freq > 0
+	if err != nil || freq <= 0 || (link.FreqMHz > 0 && freq != link.FreqMHz) {
+		return false
+	}
+	mac, ok := parseMAC(statusField(status, "bssid"))
+	if !ok || mac == [6]byte{} || mac[0]&1 != 0 {
+		return false
+	}
+	return true
 }
 
 // mloState folds the per-link STATUS replies (keyed by link name, in the
@@ -91,7 +101,7 @@ func mloState(cfg MLOConfig, status map[string]string) MLOState {
 	st := MLOState{PeerBSSIDs: map[string]string{}}
 	for _, l := range cfg.Links {
 		s := status[l.IfName]
-		if statusComplete(s) && statusField(s, "ssid") == cfg.SSID && mloStatusHasChannel(s) {
+		if statusComplete(s) && statusField(s, "ssid") == cfg.SSID && mloStatusMatchesLink(l, s) {
 			st.Primary = l.IfName
 			break
 		}
@@ -105,7 +115,8 @@ func mloState(cfg MLOConfig, status map[string]string) MLOState {
 		switch {
 		case l.IfName == st.Primary:
 			st.Active = append([]string{l.IfName}, st.Active...)
-		case st.Primary != "" && state == "ASSOCIATED" && mloStatusHasChannel(s):
+		case st.Primary != "" && state == "ASSOCIATED" && mloStatusMatchesLink(l, s) &&
+			(statusField(s, "ssid") == "" || statusField(s, "ssid") == cfg.SSID):
 			st.Active = append(st.Active, l.IfName)
 		case st.Primary == "" && statusReconnecting(s):
 			st.Rejoining = true
