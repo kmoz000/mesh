@@ -27,3 +27,32 @@ python3 tools/predict-v2-training/quiet.py build/v2-trained/labels.jsonl build/v
 ```
 
 The [holdout report](evidence/v2-trained/report.json) records seeds and per-scenario counts. The [field report](evidence/v2-trained/quiet.json) records the score and label hashes. The [frozen bundle](evidence/v2-trained/synthetic.bundle) has SHA-256 `7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4`.
+
+## Live scoring at both ends of the T2 backhaul
+
+The frozen bundle ran directly against local nl80211 station measurements on
+both T2s. Each sampler ran from a private tmpfs directory, observed 25 samples
+at two-second cadence, and emitted 18 complete windows after warmup. Each
+router independently sent 600 source-bound ICMP requests at 100 ms cadence.
+All 1,200 returned. On root, the source belonged to br-lan and the relay MAC
+mapped to wmbh0 in the bridge forwarding table before and after capture. On
+relay the source and route both resolved to wmbhsta0. Both devices completed
+their 60-second traffic measurements without a timing violation.
+
+| Local radio | Healthy proposals | Degrading proposals | Failing proposals |
+| --- | ---: | ---: | ---: |
+| Root AP wmbh0 | 18 | 0 | 0 |
+| Relay STA wmbhsta0 | 4 | 14 | 0 |
+
+The two radios observe different directional counters on the same association.
+The relay proposed degradation on 14 windows while the independent probes
+continued to return. This interval contains zero observed outages, so it
+cannot estimate incident recall. No weights or radio settings changed.
+
+The first sampling attempt collected live features but failed to bind the
+traffic evidence. QSDK emitted the selected source as `from`, and the root
+source address belonged to the bridge. The repeat used verified source and
+interface lookups on both routers. The [paired report](evidence/v2-trained/live-pair.json)
+includes boot, binary, bundle, schema and raw trace digests and forwarding
+readbacks. Each direction can be independently checked with
+`tools/predict-v2-training/live_quiet.py` on the original capture files.

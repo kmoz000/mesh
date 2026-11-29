@@ -1,0 +1,70 @@
+{
+  "mode": "live shadow on two ends of the same T2 link",
+  "build_sha256": "baa150f576c6ad1246c5cfe06ff02ba07a6ec54c4c14cd8e28946fa6dd682265",
+  "bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "root": {
+    "radio_interface": "wmbh0",
+    "probe_interface": "br-lan",
+    "source": "10.98.98.1",
+    "target": "10.98.98.2",
+    "peer_mac": "00:03:7f:12:1b:1b",
+    "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+    "ifindex": 61,
+    "phy": 3,
+    "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+    "weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+    "rf_samples": 25,
+    "eligible_scored_windows": 18,
+    "classes": {
+      "0": 18
+    },
+    "independent_received": 600,
+    "independent_sent": 600,
+    "trace_sha256": "7eb76a921ab3175c6155bd2951b3e7068ef49d340558c5fe52d9448d8999b4d6",
+    "probe_sha256": "c9f661570f12a61b9b3da9a28c65f54c09aea032ba3956b2d94b3c1552e932a7",
+    "route_before": [
+      "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+      "    cache ",
+      "10.98.98.2 lladdr 00:03:7f:12:1b:1b REACHABLE",
+      "00:03:7f:12:1b:1b dev wmbh0 master br-lan "
+    ],
+    "route_after": [
+      "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+      "    cache ",
+      "10.98.98.2 lladdr 00:03:7f:12:1b:1b REACHABLE",
+      "00:03:7f:12:1b:1b dev wmbh0 master br-lan "
+    ]
+  },
+  "relay": {
+    "radio_interface": "wmbhsta0",
+    "probe_interface": "wmbhsta0",
+    "source": "10.98.98.2",
+    "target": "10.98.98.1",
+    "peer_mac": "02:03:7f:12:dd:df",
+    "boot_id": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+    "ifindex": 121,
+    "phy": 3,
+    "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+    "weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+    "rf_samples": 25,
+    "eligible_scored_windows": 18,
+    "classes": {
+      "0": 4,
+      "1": 14
+    },
+    "independent_received": 600,
+    "independent_sent": 600,
+    "trace_sha256": "bb4e0f970cd2b960ccca080537ecc25b7371c18e0a8454ba2cdfec7728f1d037",
+    "probe_sha256": "b145d1c83539c2e96d31ab641d4c71646e65c79c669d79dc3567e406c602b3bb",
+    "route_before": [
+      "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+      "    cache ",
+      "10.98.98.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE"
+    ],
+    "route_after": [
+      "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+      "    cache ",
+      "10.98.98.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE"
+    ]
+  }
+}
