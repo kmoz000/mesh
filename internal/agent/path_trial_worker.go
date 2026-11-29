@@ -90,6 +90,10 @@ func (w *PathTrialWorker) ControllerEpochChanged() {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	// A controller epoch changes the command namespace. Require a new local
+	// eligibility proof before advertising or accepting another command.
+	w.readiness = pathtelemetry.TrialReadiness{}
+	w.readinessAt = time.Time{}
 	if w.state.Active {
 		w.resetAfterTrial = true
 		return

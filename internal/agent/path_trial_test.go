@@ -244,6 +244,23 @@ func TestPathTrialWorkerRequiresExactLocalReadiness(t *testing.T) {
 	}
 }
 
+func TestControllerEpochClearsQualifiedTrialReadiness(t *testing.T) {
+	w := agent.NewQualifiedPathTrialWorker(func(d wmproto.PathDirective, _ [6]byte) wmproto.PathOutcome {
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+	})
+	d := wmproto.PathDirective{ID: 1, Radio: 3, TargetBSSID: [6]byte{2, 1, 2, 3, 4, 6}, FrequencyMHz: 5955}
+	w.SetReadiness(pathtelemetry.TrialReadiness{Present: true, Radio: 3,
+		CurrentBSSID: [6]byte{2, 1, 2, 3, 4, 5}, TargetBSSID: d.TargetBSSID,
+		FrequencyMHz: d.FrequencyMHz})
+	if !w.Snapshot().Readiness.Present {
+		t.Fatal("fresh readiness not advertised")
+	}
+	w.ControllerEpochChanged()
+	if w.Snapshot().Readiness.Present || w.Queue(d) {
+		t.Fatal("old controller readiness survived epoch change")
+	}
+}
+
 func TestQualifiedTrialWorkerPassesCurrentBSSIDSnapshot(t *testing.T) {
 	observed := make(chan [6]byte, 1)
 	w := agent.NewQualifiedPathTrialWorker(func(d wmproto.PathDirective, current [6]byte) wmproto.PathOutcome {
