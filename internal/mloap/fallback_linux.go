@@ -22,12 +22,16 @@ var ErrFallback = errors.New("mloap: independent fallback forwarding is unproved
 // evidence before, during and after the MLO BSS trial. The caller must choose
 // a peer on the independent fallback path.
 type FallbackProbe struct {
-	Interface, Radio, Bridge string
-	BSSID                    [6]byte
-	FrequencyMHz             int
-	SourceIP, PeerIP         string
-	SysRoot, GlobalSocket    string
-	Command                  func(string, ...string) ([]byte, error)
+	Interface    string  `json:"interface"`
+	Radio        string  `json:"radio"`
+	Bridge       string  `json:"bridge"`
+	BSSID        [6]byte `json:"bssid"`
+	FrequencyMHz int     `json:"frequency_mhz"`
+	SourceIP     string  `json:"source_ip"`
+	PeerIP       string  `json:"peer_ip"`
+	SysRoot      string  `json:"sys_root,omitempty"`
+	GlobalSocket string  `json:"global_socket,omitempty"`
+	Command      func(string, ...string) ([]byte, error)
 }
 
 func (p FallbackProbe) command(name string, args ...string) ([]byte, error) {

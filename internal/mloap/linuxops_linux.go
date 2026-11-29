@@ -122,23 +122,25 @@ func (o *LinuxOps) command(name string, args ...string) ([]byte, error) {
 	return exec.Command(name, args...).CombinedOutput()
 }
 
-var channelLine = regexp.MustCompile(`(?m)^\s*channel ([0-9]+) \([0-9]+ MHz\), width: ([0-9]+) MHz`)
+var channelLine = regexp.MustCompile(`(?m)^\s*channel ([0-9]+) \([0-9]+ MHz\), width: ([0-9]+) MHz, center1: ([0-9]+) MHz`)
+var ehtAPLine = regexp.MustCompile(`(?mi)^\s*EHT Iftypes:\s*AP\b`)
 
-func (o *LinuxOps) observedChannel(iface string) (int, int, error) {
+func (o *LinuxOps) observedChannel(iface string) (int, int, int, error) {
 	out, err := o.command("iw", "dev", iface, "info")
 	if err != nil {
-		return 0, 0, ErrLinuxOwnership
+		return 0, 0, 0, ErrLinuxOwnership
 	}
 	m := channelLine.FindSubmatch(out)
-	if len(m) != 3 {
-		return 0, 0, ErrLinuxOwnership
+	if len(m) != 4 {
+		return 0, 0, 0, ErrLinuxOwnership
 	}
 	ch, e1 := strconv.Atoi(string(m[1]))
 	width, e2 := strconv.Atoi(string(m[2]))
-	if e1 != nil || e2 != nil {
-		return 0, 0, ErrLinuxOwnership
+	center, e3 := strconv.Atoi(string(m[3]))
+	if e1 != nil || e2 != nil || e3 != nil {
+		return 0, 0, 0, ErrLinuxOwnership
 	}
-	return ch, width, nil
+	return ch, width, center, nil
 }
 
 func (o *LinuxOps) readManifest() (OwnerManifest, error) {
@@ -207,12 +209,42 @@ func (o *LinuxOps) VerifyOwned(p Profile) error {
 			linkBase(filepath.Join(root, expected.Radio, "phy80211")) != owned.Phy {
 			return ErrLinuxOwnership
 		}
-		ch, width, err := o.observedChannel(expected.Interface)
-		if err != nil || ch != expected.Channel || width != expected.WidthMHz {
+		ch, width, center, err := o.observedChannel(expected.Interface)
+		if err != nil || ch != expected.Channel || width != expected.WidthMHz ||
+			center != linkCenterFrequency(expected) {
 			return ErrLinuxOwnership
 		}
 	}
 	o.manifest = m
+	return nil
+}
+
+// VerifyCapabilities requires evidence that each observed radio exposes EHT
+// and all links belong to the same QSDK MLD phy. Unsupported or unreported
+// capability is a preflight failure, even if the current channel is valid.
+func (o *LinuxOps) VerifyCapabilities(p Profile) error {
+	if err := o.VerifyOwned(p); err != nil {
+		return err
+	}
+	var mldPhy string
+	for _, l := range p.Links {
+		group := readValue(filepath.Join(o.SysRoot, l.Radio, "mldphy_name"))
+		if !validToken(group, 32) || (mldPhy != "" && group != mldPhy) {
+			return ErrLinuxOwnership
+		}
+		mldPhy = group
+		var phy string
+		for _, owned := range o.manifest.Links {
+			if owned.Link.Interface == l.Interface {
+				phy = owned.Phy
+				break
+			}
+		}
+		out, err := o.command("iw", "phy", phy, "info")
+		if err != nil || !ehtAPLine.Match(out) {
+			return ErrLinuxOwnership
+		}
+	}
 	return nil
 }
 
@@ -267,6 +299,13 @@ func linkFrequency(l Link) int {
 		return 5950 + 5*l.Channel
 	}
 	return 5000 + 5*l.Channel
+}
+
+func linkCenterFrequency(l Link) int {
+	if l.Band == "6g" {
+		return 5950 + 5*l.Center
+	}
+	return 5000 + 5*l.Center
 }
 
 func (o *LinuxOps) globalCommand(cmd string) error {

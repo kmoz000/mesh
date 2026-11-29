@@ -84,6 +84,7 @@ func linuxFixture(t *testing.T) (*LinuxOps, Profile) {
 		if err := os.MkdirAll(filepath.Join(sysroot, l.Radio), 0700); err != nil {
 			t.Fatal(err)
 		}
+		writeFixture(t, filepath.Join(sysroot, l.Radio, "mldphy_name"), "mld-phy0\n")
 		fixtureLink(t, filepath.Join(sysroot, l.Radio, "phy80211"), filepath.Join(sysroot, phy))
 		m.Links = append(m.Links, OwnerLink{Link: l, IfIndex: i + 40, Phy: phy})
 	}
@@ -96,12 +97,15 @@ func linuxFixture(t *testing.T) (*LinuxOps, Profile) {
 	o := &LinuxOps{ManifestPath: manifestPath, RunRoot: runroot, SysRoot: sysroot,
 		GlobalSocket: filepath.Join(dir, "hostapd", "global"), Fallback: func() error { return nil },
 		Command: func(name string, args ...string) ([]byte, error) {
+			if name == "iw" && len(args) == 3 && args[0] == "phy" && args[2] == "info" {
+				return []byte("EHT Iftypes: AP\n"), nil
+			}
 			if name != "iw" || len(args) != 3 || args[0] != "dev" || args[2] != "info" {
 				return nil, errors.New("unexpected command")
 			}
 			for _, l := range p.Links {
 				if l.Interface == args[1] {
-					return []byte("Interface " + l.Interface + "\n\tchannel " + strconv.Itoa(l.Channel) + " (5745 MHz), width: " + strconv.Itoa(l.WidthMHz) + " MHz, center1: 5775 MHz\n"), nil
+					return []byte("Interface " + l.Interface + "\n\tchannel " + strconv.Itoa(l.Channel) + " (" + strconv.Itoa(linkFrequency(l)) + " MHz), width: " + strconv.Itoa(l.WidthMHz) + " MHz, center1: " + strconv.Itoa(linkCenterFrequency(l)) + " MHz\n"), nil
 				}
 			}
 			return nil, errors.New("unknown interface")
@@ -117,6 +121,28 @@ func TestLinuxOpsVerifyOwnedAndFailClosedOnDrift(t *testing.T) {
 	writeFixture(t, filepath.Join(o.SysRoot, p.Links[0].Interface, "ifindex"), "999\n")
 	if err := o.VerifyOwned(p); err != ErrLinuxOwnership {
 		t.Fatalf("changed VIF accepted: %v", err)
+	}
+}
+
+func TestPreflightRequiresObservedCommonMLDAndEHT(t *testing.T) {
+	o, p := linuxFixture(t)
+	if err := o.VerifyCapabilities(p); err != nil {
+		t.Fatal(err)
+	}
+	original := o.Command
+	o.Command = func(name string, args ...string) ([]byte, error) {
+		if name == "iw" && len(args) == 3 && args[0] == "phy" {
+			return []byte("EHT not supported\n"), nil
+		}
+		return original(name, args...)
+	}
+	if err := o.VerifyCapabilities(p); err != ErrLinuxOwnership {
+		t.Fatalf("unproved EHT AP capability accepted: %v", err)
+	}
+	o.Command = original
+	writeFixture(t, filepath.Join(o.SysRoot, p.Links[1].Radio, "mldphy_name"), "mld-phy1\n")
+	if err := o.VerifyCapabilities(p); err != ErrLinuxOwnership {
+		t.Fatalf("split MLD phy accepted: %v", err)
 	}
 }
 

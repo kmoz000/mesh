@@ -133,10 +133,17 @@ func writePrivateAtomic(path string, data []byte) error {
 }
 
 func runRootAP(args []string) error {
-	if len(args) == 0 || args[0] != "render" {
-		return errors.New("usage: root-ap render -sae-file PATH -output PATH [-if wmbh0] [-radio wifi2] [-band 6g] [-bridge br-lan] [-ssid wmesh-bh] [-channel 129] [-center 143] [-width 160|320] [-wds] [-multi-ap-backhaul]")
+	if len(args) == 0 {
+		return errors.New("usage: root-ap <render|mlo-preflight> ...")
 	}
-	return rootAPRender(args[1:])
+	switch args[0] {
+	case "render":
+		return rootAPRender(args[1:])
+	case "mlo-preflight":
+		return rootAPMLOPreflight(args[1:])
+	default:
+		return errors.New("usage: root-ap <render|mlo-preflight> ...")
+	}
 }
 
 func readRootAPSAEFile(path string) ([]byte, error) {

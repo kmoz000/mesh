@@ -31,6 +31,28 @@ route to a named peer, and sourced ICMP reply. The caller must select a peer
 on the independent fallback path. The adapter is opt-in and is not wired into
 the daemon or a live trial command.
 
+`wmeshd root-ap mlo-preflight -spec PATH` is a read-only CLI gate. `PATH` must
+be root-owned and mode 0600 JSON with `manifest_path`, `sae_file`, `profile`
+and `fallback`. The profile and fallback use the fields of Go's `Profile` and
+`FallbackProbe` types; their MACs are six-byte JSON arrays. It requires an
+installed creation receipt, exact current channel, width and center
+frequency on each owned VIF, the same QSDK `mldphy_name` for all radios,
+explicit EHT AP capability in `iw phy ... info`, a working independent
+fallback, and absent MLO BSS sockets. Missing evidence fails closed. The
+current VIF creation path does not emit a controlled receipt, so this CLI
+does not provision VIFs or offer a live `ADD` command yet.
+
+Retained T2 MLD VIFs without a creation receipt do not qualify for a silent
+owner manifest based on sysfs alone. An explicit guarded adoption could be
+safe only if a same-boot root-created record from the original VIF creation
+transaction binds each ifindex, MAC, phy, radio, MLD parent, bridge and
+creation intent, and the adoption step rechecks that record, the live state,
+the independent fallback and absent BSSes before writing a no-replace owner
+marker. The existing fixed shell guard's `owner` text lacks ifindices and a
+full creation receipt, so it cannot establish this proof. This candidate
+therefore leaves retained VIFs untouched; a controlled fresh creation path
+that emits the receipt is needed for a positive preflight.
+
 The live T2 cross-band attempt has not proved that the 5 GHz MLO BSS can
 coexist with the stock AP, that the relay discovers and joins both links, or
 that the 6595 MHz link beacons. Earlier work proved only the 5955 MHz link-3
