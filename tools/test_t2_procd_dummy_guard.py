@@ -188,10 +188,10 @@ class DummyGuardTest(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("CAMESHD_DUMMY_TEST_HELPER"), "requires Linux guard helper")
     def test_timer_cancels_pending_late_registration_after_host_loss(self):
         self.arm("3")
-        script = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/late-12.sh"
+        script = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/late-16.sh"
         script.write_text("#!/bin/sh\nsleep 5\n\"$CAMESHD_DUMMY_TEST_UBUS\" call service set '{\"name\":\"" + SERVICE + "\"}'\n")
         script.chmod(0o700)
-        self.call("late-start", TOKEN, "12")
+        self.call("late-start", TOKEN, "16")
         state = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/state"
         self.assertTrue((state / "restart.group").exists())
         for _ in range(80):
