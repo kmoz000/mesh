@@ -54,3 +54,6 @@ and rollback eligibility. The trial's measured bidirectional comparison
 determines commit or rollback; a scan signal or hop count does not stand in
 for target throughput. This path is disabled by default and has no alternate-
 parent hardware qualification yet.
+For a non-root target, the controller also needs
+`-remote-parent-proof-experimental` and fresh challenged parent-side station
+readback; root-only AP readback cannot authorize or reconcile that switch.
