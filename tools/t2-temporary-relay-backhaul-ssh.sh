@@ -1,0 +1,61 @@
+#!/bin/sh
+# Open relay SSH only from the root's source-bound backhaul address, with
+# router-local timed cleanup. Run on the relay only.
+set -eu
+set +x
+umask 077
+id=${2:-}
+case "$id" in ''|*[!A-Za-z0-9_-]*) echo invalid_id >&2; exit 2;; esac
+[ "${#id}" -le 32 ] || exit 2
+state=/tmp/wmesh-backhaul-ssh-$id
+comment=wmesh-bhssh-$id
+rule() { iptables "$1" INPUT ${2:+$2} -s 10.98.98.1/32 -d 10.98.98.2/32 -i wmbhsta0 -p tcp --dport 22 -m comment --comment "$comment" -j ACCEPT; }
+boot() { cat /proc/sys/kernel/random/boot_id; }
+owned() { [ -d "$state" ] && [ ! -L "$state" ] && [ "$(cat "$state/boot" 2>/dev/null)" = "$(boot)" ]; }
+cleanup() {
+    rule -D '' 2>/dev/null || :
+    rm -f "$state/ready" "$state/watch.pid"
+    : > "$state/done"
+}
+case "${1:-}" in
+arm)
+    [ "$(id -u)" = 0 ] || exit 2
+    ip -o -4 addr show dev wmbhsta0 | grep -q '10.98.98.2/30' || { echo wrong_address >&2; exit 1; }
+    wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status 2>/dev/null | grep -qx 'wpa_state=COMPLETED' || { echo not_associated >&2; exit 1; }
+    if rule -C '' 2>/dev/null; then echo rule_already_present >&2; exit 1; fi
+    [ ! -e "$state" ] && [ ! -L "$state" ] || { echo stale_state >&2; exit 1; }
+    mkdir -m 0700 "$state"
+    boot > "$state/boot"
+    start-stop-daemon -S -b -m -p "$state/watch.pid" -x /bin/sh -- "$0" watch "$id" > "$state/watch.log" 2>&1 || exit 1
+    n=0
+    while [ "$n" -lt 5 ] && [ ! -f "$state/ready" ]; do sleep 1; n=$((n+1)); done
+    owned && [ -f "$state/ready" ] && kill -0 "$(cat "$state/watch.pid")" 2>/dev/null && rule -C '' || { echo watcher_failed >&2; exit 1; }
+    echo "ready=$id pid=$(cat "$state/watch.pid") boot=$(boot)"
+    ;;
+watch)
+    owned || exit 1
+    trap cleanup EXIT HUP INT TERM
+    rule -I 1
+    : > "$state/ready"
+    start=$(awk '{print $1}' /proc/uptime)
+    while awk -v now="$(awk '{print $1}' /proc/uptime)" -v start="$start" 'BEGIN { exit !(now-start<900) }'; do
+        [ ! -f "$state/stop" ] || break
+        sleep 1
+    done
+    ;;
+status)
+    owned || exit 1
+    [ -f "$state/ready" ] && [ ! -f "$state/done" ] && kill -0 "$(cat "$state/watch.pid")" 2>/dev/null && rule -C '' || exit 1
+    echo "active=$id pid=$(cat "$state/watch.pid") boot=$(boot)"
+    ;;
+stop)
+    owned || exit 1
+    : > "$state/stop"
+    kill "$(cat "$state/watch.pid")" 2>/dev/null || :
+    n=0
+    while [ "$n" -lt 5 ] && [ ! -f "$state/done" ]; do sleep 1; n=$((n+1)); done
+    [ -f "$state/done" ] && ! rule -C '' 2>/dev/null || { echo cleanup_failed >&2; exit 1; }
+    echo "stopped=$id"
+    ;;
+*) echo 'usage: script arm|watch|status|stop ID' >&2; exit 2;;
+esac
