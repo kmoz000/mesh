@@ -124,6 +124,26 @@ func (o *LinuxOps) command(name string, args ...string) ([]byte, error) {
 
 var channelLine = regexp.MustCompile(`(?m)^\s*channel ([0-9]+) \([0-9]+ MHz\), width: ([0-9]+) MHz, center1: ([0-9]+) MHz`)
 var ehtAPLine = regexp.MustCompile(`(?mi)^\s*EHT Iftypes:\s*AP\b`)
+var phyBandLine = regexp.MustCompile(`(?m)^\s*Band [0-9]+:`)
+
+func bandHasEHTAP(out []byte, frequencyMHz int) bool {
+	starts := phyBandLine.FindAllIndex(out, -1)
+	if len(starts) == 0 {
+		return false
+	}
+	freq := regexp.MustCompile(`(?m)^\s*\*\s*` + strconv.Itoa(frequencyMHz) + ` MHz\b`)
+	for i, start := range starts {
+		end := len(out)
+		if i+1 < len(starts) {
+			end = starts[i+1][0]
+		}
+		block := out[start[0]:end]
+		if freq.Match(block) && ehtAPLine.Match(block) {
+			return true
+		}
+	}
+	return false
+}
 
 func (o *LinuxOps) observedChannel(iface string) (int, int, int, error) {
 	out, err := o.command("iw", "dev", iface, "info")
@@ -241,7 +261,7 @@ func (o *LinuxOps) VerifyCapabilities(p Profile) error {
 			}
 		}
 		out, err := o.command("iw", "phy", phy, "info")
-		if err != nil || !ehtAPLine.Match(out) {
+		if err != nil || !bandHasEHTAP(out, linkFrequency(l)) {
 			return ErrLinuxOwnership
 		}
 	}

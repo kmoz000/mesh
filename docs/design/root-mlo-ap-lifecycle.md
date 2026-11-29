@@ -53,6 +53,20 @@ full creation receipt, so it cannot establish this proof. This candidate
 therefore leaves retained VIFs untouched; a controlled fresh creation path
 that emits the receipt is needed for a positive preflight.
 
+`PlanVIFProvision` now inventories the requested MLD parent and links without
+creating or deleting them. It checks EHT AP evidence in the frequency's own
+`iw phy` band block, not anywhere on a multiband phy. It reports retained VIFs
+as blockers. Even if all names are absent, it reports the missing qualified
+AP MLD-parent creator: the repository proves QSDK `iw ... type __ap mld_iface`
+for a **link** under a parent, but does not prove an AP parent creation command
+or a receipt hook. The concrete readiness path is to add a same-boot receipt
+hook to the platform's controlled AP MLD-parent and link VIF creator, then
+invoke `ProvisionOwnerManifest` with those creation results and rerun
+`mlo-preflight`. On the current T2, first choose a maintenance window in
+which the platform can recreate the retained parent and links through that
+controlled path while an independent management and fallback route remains
+available. This code does not reload Wi-Fi or remove the retained VIFs.
+
 The live T2 cross-band attempt has not proved that the 5 GHz MLO BSS can
 coexist with the stock AP, that the relay discovers and joins both links, or
 that the 6595 MHz link beacons. Earlier work proved only the 5955 MHz link-3

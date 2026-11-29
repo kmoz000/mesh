@@ -98,7 +98,12 @@ func linuxFixture(t *testing.T) (*LinuxOps, Profile) {
 		GlobalSocket: filepath.Join(dir, "hostapd", "global"), Fallback: func() error { return nil },
 		Command: func(name string, args ...string) ([]byte, error) {
 			if name == "iw" && len(args) == 3 && args[0] == "phy" && args[2] == "info" {
-				return []byte("EHT Iftypes: AP\n"), nil
+				for i, l := range p.Links {
+					if args[1] == "phy"+strconv.Itoa(i+2) {
+						return []byte("Band 1:\n\t* " + strconv.Itoa(linkFrequency(l)) + " MHz [1]\n\tEHT Iftypes: AP\n"), nil
+					}
+				}
+				return nil, errors.New("unknown phy")
 			}
 			if name != "iw" || len(args) != 3 || args[0] != "dev" || args[2] != "info" {
 				return nil, errors.New("unexpected command")
@@ -132,7 +137,7 @@ func TestPreflightRequiresObservedCommonMLDAndEHT(t *testing.T) {
 	original := o.Command
 	o.Command = func(name string, args ...string) ([]byte, error) {
 		if name == "iw" && len(args) == 3 && args[0] == "phy" {
-			return []byte("EHT not supported\n"), nil
+			return []byte("Band 1:\n\t* 5180 MHz [36]\n\tEHT Iftypes: AP\nBand 2:\n\t* 5745 MHz [149]\n"), nil
 		}
 		return original(name, args...)
 	}
@@ -143,6 +148,30 @@ func TestPreflightRequiresObservedCommonMLDAndEHT(t *testing.T) {
 	writeFixture(t, filepath.Join(o.SysRoot, p.Links[1].Radio, "mldphy_name"), "mld-phy1\n")
 	if err := o.VerifyCapabilities(p); err != ErrLinuxOwnership {
 		t.Fatalf("split MLD phy accepted: %v", err)
+	}
+}
+
+func TestProvisionPlanNeverAdoptsRetainedVIFs(t *testing.T) {
+	o, p := linuxFixture(t)
+	plan, err := o.PlanVIFProvision(p, "wmmld0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Ready() || len(plan.Existing) != 3 {
+		t.Fatalf("retained VIFs qualified: %+v", plan)
+	}
+	for _, name := range plan.Existing {
+		if err := os.RemoveAll(filepath.Join(o.SysRoot, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	plan, err = o.PlanVIFProvision(p, "wmmld0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Ready() || len(plan.Missing) != 3 || len(plan.Blockers) != 1 ||
+		!strings.Contains(plan.Blockers[0], "parent creator") {
+		t.Fatalf("unproven AP parent creator qualified: %+v", plan)
 	}
 }
 
