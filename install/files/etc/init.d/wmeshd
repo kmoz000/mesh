@@ -109,6 +109,47 @@ start_service() {
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 	fi
 
+	# Configure the supported v3 roles through normal procd startup.
+	# Only switching nodes need a local forwarding and rollback witness.
+	local parent_mode bindings root_ip source_ip owner_marker degraded
+	local measure_ip measure_port measure_path measure_bytes
+	config_get parent_mode global parent_mode 'off'
+	case "$parent_mode" in
+	off) ;;
+	observe) set -- "$@" -protocol-v3-experimental ;;
+	auto)
+		set -- "$@" -protocol-v3-experimental
+		if [ "$role" = root ]; then
+			config_get bindings global parent_station_bindings ''
+			[ -f "$bindings" ] || { echo 'cameshd: parent_mode auto requires parent_station_bindings on the root' >&2; return 1; }
+			set -- "$@" -auto-parent-experimental -remote-parent-proof-experimental -parent-stations-file "$bindings"
+			config_get_bool degraded global parent_degraded_trials 0
+			[ "$degraded" = 1 ] && set -- "$@" -auto-parent-degraded-explore-experimental
+		else
+			config_get root_ip global parent_root_ip ''
+			config_get source_ip global parent_source_ip ''
+			[ -n "$root_ip" ] && [ -n "$source_ip" ] && [ -n "$bh_ssid" ] && [ -z "$mlo_ssid" ] || {
+				echo 'cameshd: parent_mode auto requires single-link backhaul, parent_root_ip and parent_source_ip on a relay' >&2
+				return 1
+			}
+			set -- "$@" -parent-trial-experimental -parent-trial-discovered-target-experimental \
+				-parent-trial-root-ip "$root_ip" -parent-trial-source-ip "$source_ip"
+			config_get owner_marker global parent_owner_marker ''
+			[ -n "$owner_marker" ] && set -- "$@" -parent-trial-owner-marker "$owner_marker"
+			config_get measure_ip global parent_measure_ip ''
+			if [ -n "$measure_ip" ]; then
+				config_get measure_port global parent_measure_port '8080'
+				config_get measure_path global parent_measure_path '/probe.bin'
+				config_get measure_bytes global parent_measure_bytes '1048576'
+				set -- "$@" -parent-trial-measure-experimental -parent-trial-measure-ip "$measure_ip" \
+					-parent-trial-measure-port "$measure_port" -parent-trial-measure-path "$measure_path" \
+					-parent-trial-measure-bytes "$measure_bytes"
+			fi
+		fi
+		;;
+	*) echo 'cameshd: parent_mode must be off, observe or auto' >&2; return 1 ;;
+	esac
+
 	procd_open_instance
 	procd_set_param command "$BIN" "$@"
 	procd_set_param env "WMESH_AP_MODE=$apmode"

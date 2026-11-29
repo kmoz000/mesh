@@ -36,6 +36,20 @@ config wmesh 'global'
 	option root_fallback_ap_width_mhz '80'
 	option root_fallback_ap_wds '0'
 
+	# Automatic parent trials on qualified single-link installations.
+	# off uses the existing protocol. observe participates in v3 telemetry.
+	# auto enables discovered-target trials with forwarding and rollback checks.
+	option parent_mode 'off'
+	# Root: private boot-scoped NodeID/STA bindings, optionally measured degraded-link trials.
+	option parent_station_bindings ''
+	option parent_degraded_trials '0'
+	# Relay: existing backhaul source and reachable root forwarding witness.
+	option parent_source_ip ''
+	option parent_root_ip ''
+	option parent_owner_marker ''
+	# Optional endpoint for bidirectional comparisons (port 8080, /probe.bin, 1 MiB).
+	option parent_measure_ip ''
+
 	# --- optional wireless backhaul (leave backhaul_ssid empty to disable) ---
 	option backhaul_ssid ''
 	option backhaul_radio ''
