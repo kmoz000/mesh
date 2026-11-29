@@ -1,0 +1,11 @@
+# Parent trial hardware qualification
+
+The agent accepts a v3 parent directive only with `--protocol-v3-experimental` and `--parent-trial-experimental`. The second flag installs the asynchronous trial worker. It is off by default. The controller runtime still does not issue directives by default.
+
+The opt-in agent also requires `--parent-trial-target-node`, `--parent-trial-target-bssid`, `--parent-trial-root-ip`, and `--parent-trial-source-ip`. The target node/BSSID values must come from an independent ownership readback, not the directive itself. The root IP must answer source-bound ICMP through the current backhaul. The source IP must be assigned to the STA or its captured bridge. The worker checks the unforced `ip route get` result uses that STA or bridge, and repeats the route and ICMP proof after switching. It requires a fresh exact-BSSID scan-cache candidate advertising SAE and required PMF, an exact current association, unchanged address/route/bridge ownership, and an exact target association before manager promotion.
+
+For an adopted platform STA, `--parent-trial-owner-marker` must name a separately staged root-owned, mode `0600` marker in a root-owned mode `0700` directory. Its contents must exactly name the current `ifname`, `ifindex`, supplicant `network_id`, and `bssid`. The marker must be younger than 30 seconds when claimed. Claiming transfers control of the supplicant profile only; the daemon does not take vdev teardown ownership. Without this proof, the adopted T2 STA stays observation-only.
+
+The local timer rolls back independently of controller contact. A rollback failure keeps the manager work exclusion gate engaged for operator inspection. Successful trials retain the disabled old supplicant profile for guarded recovery. The worker publishes `Applied` only after exact association, forwarding proof, and manager promotion.
+
+Controller reconciliation requires a later independent observation from the parent side: root hostapd station association readback or an authenticated target-parent AP station report. The child's `PathOutcome` and child `LinkRecord` are insufficient. When parent-side evidence is unavailable, keep the directive pending and do not promote it to a production result.
