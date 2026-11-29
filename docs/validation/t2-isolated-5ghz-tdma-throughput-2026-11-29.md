@@ -17,3 +17,5 @@ The higher-limit run reported 10 sender retransmissions in the station-to-AP dir
 The temporary VIF is specific to this paired T2 measurement. The experiment does not establish that overriding an operator's configured rate is appropriate on other networks. Neither 320 MHz nor a consumer client was tested.
 
 At teardown the relay returned to its original channel 116, 5580 MHz with 80 MHz width and center 5610 MHz. Its original AP interface index, BSSID and wireless configuration hash matched. Both the UCI tuple and live rate returned to 30 Mbit/s. No isolated route, test station, credentials, guard or test binary remained on the relay. The production source-bound backhaul probe received all three replies.
+
+The final read-only check waited for the native DFS CAC state to return to 0. At relay uptime 312897 seconds QSDK reported channel 116 and the original 80 MHz width; hostapd reported ENABLED at 5580 MHz with zero associated clients, and the live scheduler still reported 30 Mbit/s.
