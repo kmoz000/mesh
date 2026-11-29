@@ -118,3 +118,22 @@ func TestLinkHealthModelNeedsFullTelemetryWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
+	h := &linkHealthTracker{shadow: &predict.ModelBundle{Version: 2}}
+	s := nlwifi.Station{MAC: [6]byte{7}, SignalDBm: -45,
+		TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
+		HaveSignal: true, HaveTx: true, HaveRx: true,
+		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	h.observe(1, s, time.Unix(400, 0))
+	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
+	if state == nil || len(state.v2Samples) != 1 {
+		t.Fatal("v2 shadow sample absent")
+	}
+	if got := state.v2Features; got[7] != 204 || got[9] != 153 || got[19] != 0 || got[20] != 0 || got[13] != 128 || got[14] != 128 {
+		t.Fatalf("wide rates or missing-duration mask lost: %v", got)
+	}
+	if state.model.Model != nil || state.class != 0 {
+		t.Fatal("shadow model entered live classification")
+	}
+}

@@ -1959,14 +1959,19 @@ func runAgent(args []string) error {
 	}
 	var health linkHealthTracker
 	if path := os.Getenv("WMESH_PREDICT_WEIGHTS"); path != "" {
-		model, loadErr := predict.LoadVerifiedWeights(path)
+		bundle, loadErr := predict.LoadModelBundle(path)
 		if loadErr != nil {
 			return fmt.Errorf("agent prediction model: %w", loadErr)
 		}
-		if model == nil {
+		if bundle == nil {
 			return fmt.Errorf("agent prediction model: %s does not exist", path)
 		}
-		health.model = model
+		// V2 has no inference path: collect features for shadow inspection only.
+		if bundle.Version == 1 {
+			health.model = bundle.V1
+		} else {
+			health.shadow = bundle
+		}
 	}
 	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
 	var pathCache *pathTelemetryCache

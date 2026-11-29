@@ -57,3 +57,26 @@ not identify the formulas or units of the 17 features.
   any on-device model action is enabled. Simulated labels alone do not pass.
 
 No production feature formula or live model activation changes in this design.
+
+## Implemented schema plumbing
+
+`ExtractV1` preserves the original 17-input formulas; `Extract` remains its
+compatibility alias. A V2 observation carries the raw `uint32` nl80211 rates
+in 100 kbit/s units and explicit presence flags. V2 normalizes rates against
+80,000 units (8 Gbit/s), retaining distinct Q8.8 values for 2.4, 4.8 and
+6.4 Gbit/s. Its first 17 channels follow the v1 layout with widened rate
+channels 7–9. Channels 17–21 identify whether TX/RX rate, TX/RX duration and
+survey values are present. Missing measurements use midpoint 128 in their
+value channels, while the matching presence channel is zero. A generation
+change, counter reset or byte-counter width change starts a new window.
+
+The V2 bundle has an 80-byte header: the original magic, version 2, 22 input
+count, 531 weight count, reserved zero, SHA-256 of the canonical descriptor
+in `SchemaV2Descriptor`, and SHA-256 of the 1,062-byte payload. The parser
+rejects any other layout or digest. The agent can collect V2 feature windows
+when explicitly given a V2 bundle, but does not decode or infer with those
+weights. Its link flags still come from deterministic rules. A V1 bundle
+continues through the original 902-byte, 950-byte-on-disk inference path.
+
+This is schema plumbing only. V2 weights need labeled field training and
+independent device/time validation before any live inference or action.

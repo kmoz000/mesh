@@ -13,8 +13,9 @@ import (
 // linkHealthTracker keeps a short, bounded history for measured backhaul
 // stations. A classifier verdict is telemetry only: it never restarts a link.
 type linkHealthTracker struct {
-	model *predict.MLP
-	links map[linkHealthKey]*linkHealthState
+	model  *predict.MLP
+	shadow *predict.ModelBundle
+	links  map[linkHealthKey]*linkHealthState
 }
 
 type linkHealthKey struct {
@@ -23,14 +24,16 @@ type linkHealthKey struct {
 }
 
 type linkHealthState struct {
-	samples   []predict.Observation
-	model     predict.Predictor
-	last      time.Time
-	bad       uint8
-	good      uint8
-	candidate uint8
-	class     uint8
-	full      uint8 // consecutive samples with all neural-model counters
+	samples    []predict.Observation
+	v2Samples  []predict.ObservationV2
+	v2Features predict.FeaturesV2
+	model      predict.Predictor
+	last       time.Time
+	bad        uint8
+	good       uint8
+	candidate  uint8
+	class      uint8
+	full       uint8 // consecutive samples with all neural-model counters
 }
 
 const linkHealthWindow = 8
@@ -72,6 +75,7 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 	if len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
 		state.samples[len(state.samples)-1].TXPackets-s.TxPackets <= 1<<31 {
 		state.samples = state.samples[:0]
+		state.v2Samples = state.v2Samples[:0]
 		state.model.MaxTXRate = 0
 		state.bad, state.good, state.candidate, state.class, state.full = 0, 0, 0, 0, 0
 	}
@@ -92,6 +96,21 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 	if len(state.samples) > linkHealthWindow {
 		copy(state.samples, state.samples[1:])
 		state.samples = state.samples[:linkHealthWindow]
+	}
+	if h.shadow != nil && h.shadow.Version == 2 {
+		v2 := predict.ObservationV2{
+			Observation: obs, TXRate100Kbps: s.TxBitrate100kbps,
+			RXRate100Kbps: s.RxBitrate100kbps,
+			HasTXRate:     s.HaveTx, HasRXRate: s.HaveRx,
+			HasTXDuration: s.HaveTxDuration, HasRXDuration: s.HaveRxDuration,
+			HasSurvey: survey != nil && survey.NoiseDBm != 0 && survey.ActiveMs != 0,
+		}
+		state.v2Samples = append(state.v2Samples, v2)
+		if len(state.v2Samples) > linkHealthWindow {
+			copy(state.v2Samples, state.v2Samples[1:])
+			state.v2Samples = state.v2Samples[:linkHealthWindow]
+		}
+		state.v2Features = predict.ExtractV2(state.v2Samples)
 	}
 	state.last = now
 	if fullModelCounters(s) {
