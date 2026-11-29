@@ -3,9 +3,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -84,7 +84,7 @@ func monitor(listener *nl80211.EventListener, name string, phy int) (identity, e
 	}
 	return identity{}, errors.New("event timed out")
 }
-func restore(observed identity, read func(string) (identity, error), del func(int) error) error {
+func restore(observed identity, read func(string) (identity, error), del func(int) error, alternateMAC string) error {
 	live, err := read(observed.Name)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -92,7 +92,9 @@ func restore(observed identity, read func(string) (identity, error), del func(in
 	if err != nil {
 		return err
 	}
-	if observed != live || live.Ifindex <= 0 {
+	alternate := observed
+	alternate.MAC = alternateMAC
+	if (observed != live && (alternateMAC == "" || alternate != live)) || live.Ifindex <= 0 {
 		return errors.New("receipt mismatch; VIF retained")
 	}
 	if err := del(live.Ifindex); err != nil {
@@ -109,7 +111,68 @@ func mode(name string) uint32 {
 	}
 	return nl80211.InterfaceTypeStation
 }
-func run(ap bool) error {
+
+// changeMAC addresses the owned netdevice by ifindex. IFF_UP and all routes
+// are left untouched.
+func changeMAC(idx int, mac net.HardwareAddr) error {
+	if idx <= 0 || len(mac) != 6 || mac[0]&3 != 2 {
+		return errors.New("invalid private MAC or ifindex")
+	}
+	fd, err := syscall.Socket(syscall.AF_NETLINK, syscall.SOCK_RAW, syscall.NETLINK_ROUTE)
+	if err != nil {
+		return err
+	}
+	defer syscall.Close(fd)
+	timeout := syscall.NsecToTimeval(int64(time.Second))
+	if err = syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &timeout); err != nil {
+		return err
+	}
+	var req [44]byte
+	e := binary.NativeEndian
+	e.PutUint32(req[:], uint32(len(req)))
+	e.PutUint16(req[4:], syscall.RTM_NEWLINK)
+	e.PutUint16(req[6:], syscall.NLM_F_REQUEST|syscall.NLM_F_ACK)
+	e.PutUint32(req[8:], 1)
+	e.PutUint32(req[20:], uint32(idx))
+	e.PutUint16(req[32:], 10)
+	e.PutUint16(req[34:], syscall.IFLA_ADDRESS)
+	copy(req[36:], mac)
+	if err = syscall.Sendto(fd, req[:], 0, &syscall.SockaddrNetlink{Family: syscall.AF_NETLINK}); err != nil {
+		return err
+	}
+	var buf [256]byte
+	n, from, err := syscall.Recvfrom(fd, buf[:], 0)
+	if err != nil {
+		return err
+	}
+	kernel, ok := from.(*syscall.SockaddrNetlink)
+	if !ok || kernel.Pid != 0 || n < 20 || e.Uint16(buf[4:]) != syscall.NLMSG_ERROR || e.Uint32(buf[8:]) != 1 {
+		return errors.New("missing kernel link acknowledgment")
+	}
+	if errno := int32(e.Uint32(buf[16:])); errno != 0 {
+		return syscall.Errno(-errno)
+	}
+	return nil
+}
+func run(ap bool, mac string) error {
+	var desired net.HardwareAddr
+	if mac != "" {
+		var err error
+		desired, err = net.ParseMAC(mac)
+		if err != nil || len(desired) != 6 || desired[0]&3 != 2 || desired.String() != mac {
+			return errors.New("expected six-octet private unicast MAC")
+		}
+		links, err := net.Interfaces()
+		if err != nil {
+			return err
+		}
+		for _, link := range links {
+			if link.HardwareAddr.String() == mac {
+				return errors.New("address already in use")
+			}
+		}
+	}
+
 	n, err := phy("ath3")
 	if err != nil {
 		return err
@@ -143,8 +206,10 @@ func run(ap bool) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, os.Args[0], "child", name, strconv.Itoa(n))
-	var reply bytes.Buffer
-	cmd.Stdout = &reply
+	reply, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		return err
@@ -160,9 +225,28 @@ func run(ap bool) error {
 		}
 		fmt.Printf("event=%+v readback=%+v read_error=%v\n", event, readback, err)
 	}
-	childErr := cmd.Wait()
 	var unicast identity
-	decoded := json.Unmarshal(reply.Bytes(), &unicast) == nil && unicast.Name == name && unicast.PHY == n && unicast.Ifindex > 0 && unicast.MAC != ""
+	decoded := json.NewDecoder(reply).Decode(&unicast) == nil && unicast.Name == name && unicast.PHY == n && unicast.Ifindex > 0 && unicast.MAC != ""
+	var macErr error
+	if mac != "" {
+		if !decoded || eventErr != nil || readback != event || unicast != event || !observedDown {
+			macErr = errors.New("missing exact identity before changing MAC")
+		} else {
+			macErr = changeMAC(unicast.Ifindex, desired)
+			if macErr == nil {
+				updated, e := current(name)
+				want := unicast
+				want.MAC = mac
+				nic, ne := net.InterfaceByIndex(unicast.Ifindex)
+				if e != nil || updated != want || ne != nil || nic.Flags&net.FlagUp != 0 {
+					macErr = errors.New("MAC or admin-down readback mismatch")
+				} else {
+					fmt.Printf("updated=%+v admin_down=true\n", updated)
+				}
+			}
+		}
+	}
+	childErr := cmd.Wait()
 	fmt.Printf("reply=%+v child_error=%v event_error=%v\n", unicast, childErr, eventErr)
 	owner := event
 	if eventErr != nil {
@@ -176,7 +260,7 @@ func run(ap bool) error {
 	}
 	time.Sleep(300 * time.Millisecond)
 	_, probeErr := current(name)
-	cleanupErr := restore(owner, current, nl80211.DeleteInterface)
+	cleanupErr := restore(owner, current, nl80211.DeleteInterface, mac)
 	if cleanupErr != nil {
 		return cleanupErr
 	}
@@ -185,6 +269,9 @@ func run(ap bool) error {
 	}
 	if eventErr != nil || !decoded || childErr != nil || readback != owner || !observedDown {
 		return errors.New("incomplete creation evidence")
+	}
+	if macErr != nil {
+		return fmt.Errorf("set station MAC: %w", macErr)
 	}
 	fmt.Println("confirmed=kernel_creation_reply,event,sysfs,socket_cleanup")
 	return nil
@@ -195,7 +282,9 @@ func main() {
 	var err error
 	switch {
 	case len(os.Args) == 2 && (os.Args[1] == "admit" || os.Args[1] == "admit-ap"):
-		err = run(os.Args[1] == "admit-ap")
+		err = run(os.Args[1] == "admit-ap", "")
+	case len(os.Args) == 3 && os.Args[1] == "admit-mac":
+		err = run(false, os.Args[2])
 	case len(os.Args) == 4 && os.Args[1] == "child" && regexp.MustCompile("^(cap|csta)[a-p]{8}1$").MatchString(os.Args[2]):
 		n, e := strconv.Atoi(os.Args[3])
 		if e != nil {
@@ -204,7 +293,7 @@ func main() {
 			err = child(os.Args[2], n)
 		}
 	default:
-		err = errors.New("usage: t2-vif-admission admit|admit-ap")
+		err = errors.New("usage: t2-vif-admission admit|admit-ap|admit-mac MAC")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
