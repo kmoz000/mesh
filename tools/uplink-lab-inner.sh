@@ -36,6 +36,21 @@ ip -n relay link set br-relay up
 ip -n client link set c0 up
 ip -n client addr add 10.77.0.2/24 dev c0
 
+echo 'CASE local-only negative control: client reaches relay, but not root'
+ip -n relay addr add 10.77.0.254/24 dev br-relay
+ip -n root link set rw0 down
+ip -n root link set rm0 down
+ip netns exec client ping -c 2 -W 1 10.77.0.254
+if ip netns exec client ping -c 1 -W 1 10.77.0.1 >/tmp/uplink-local-only-root.log 2>&1; then
+	echo 'FAIL: root reachable in isolated local-only negative control' >&2
+	exit 1
+fi
+echo 'local_relay_reachable=true root_forwarding=false'
+ip -n relay addr del 10.77.0.254/24 dev br-relay
+ip -n root link set rw0 up
+ip -n root link set rm0 up
+ip -n client neigh flush dev c0
+
 echo 'CASE baseline: wired path forwards client-to-root traffic'
 ip netns exec client ping -c 2 -W 1 10.77.0.1
 
