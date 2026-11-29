@@ -32,3 +32,12 @@ traffic; median RSS was 12.4/12.9 MiB. This is daemon cost on this pair, not
 whole-router CPU, power, or a cross-device guarantee. The same run measured
 1.232/0.139 Gbit/s bidirectional router-to-router goodput, reinforcing that
 direction asymmetry remains unresolved.
+
+The [guarded native QSDK TDMA trial](qsdk-native-tdma-live-ab-2026-11-29.md)
+stopped when this firmware rejected a live disable write with an I/O error;
+the enabled setting and forwarding remained intact. There is no disabled-state
+throughput result. A [bounded TCP/UDP path diagnosis](t2-bidir-udp-diagnosis-2026-11-29.md)
+achieved 400 Mbit/s UDP in each direction with under 1% receiver loss while
+four-stream TCP remained asymmetric at 1.244/0.241 Gbit/s. The 600/600 Mbit/s
+UDP request was not generated at that rate, so it does not establish maximum
+MAC capacity. The TCP bottleneck and scheduler contribution remain unproven.
