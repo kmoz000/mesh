@@ -28,6 +28,12 @@ weak-link signal advisory and reports `deferred_to_verified_parent_trial` in
 status. A node parent move still requires the separate exact-target trial;
 no client BTM or association outcome follows from this change.
 
+The [fresh-seed temporal AI game](ai-game-temporal-2026-11-29.md) froze a
+12-feature model before evaluating a second synthetic world. It warned on
+0/15 fading incidents versus 3/15 for its frozen deterministic comparator;
+both failed the predeclared recall gate. The candidate model was rejected
+without device deployment. Neither result establishes field accuracy.
+
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
 identity to propose a temporary cap only after sustained simultaneous
