@@ -16,6 +16,7 @@ hostapd and wpa_supplicant, not radio range or throughput.
 Usage:
   tools/vlab/vlab.py setup          download OpenWrt, boot the VM, install packages
   tools/vlab/vlab.py test [--json OUT] [--only W4,W7] [--bin wmeshd]
+  tools/vlab/vlab.py client-roam [--dispatch hostapd|cameshd] [--json result.json]
   tools/vlab/vlab.py parent-switch       test automatic two-hop to one-hop reelection
   tools/vlab/vlab.py parent-rollback     reject an associated parent that drops traffic
   tools/vlab/vlab.py parent-service-gain  verify a measured move toward a root service
@@ -24,7 +25,9 @@ Usage:
   tools/vlab/vlab.py stop           shut the VM down
 Needs qemu-system-aarch64 with HVF or KVM on an arm64 host, and Go.
 """
-import argparse, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.request
+import argparse, gzip, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.request
+
+from client_roam_results import summarize as summarize_roam
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = os.path.join(ROOT, "build", "vlab")
@@ -147,7 +150,7 @@ def push(binary=None):
     vm("rm -f /root/wmeshd; cat > /root/wmeshd; chmod +x /root/wmeshd", stdin=open(binary, "rb").read())
     vm("ln -sf /root/wmeshd /root/cameshd")
     vm("cat > /root/bhpsk", stdin=(psk + "\n").encode())
-    for script in ("lab.sh", "parent-switch.sh"):
+    for script in ("lab.sh", "parent-switch.sh", "client-roam.sh"):
         with open(os.path.join(os.path.dirname(__file__), script), "rb") as source:
             vm(f"cat > /root/{script}", stdin=source.read())
 
@@ -350,10 +353,11 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
+    ap.add_argument("--dispatch", choices=("hostapd", "cameshd"), default="hostapd")
     ap.add_argument("--only", default="")
     ap.add_argument("--keep", action="store_true", help="leave the mesh running after the tests")
     a = ap.parse_args()
@@ -368,6 +372,36 @@ def main():
         print(vm(" ".join(a.rest), check=False))
         return
     push(a.bin)
+    if a.cmd == "client-roam":
+        probe = os.path.join(DIR, "t2-probe")
+        env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
+        subprocess.run(["go", "build", "-trimpath", "-o", probe, "./tools/t2-probe"], cwd=ROOT, env=env, check=True)
+        with open(probe, "rb") as source:
+            vm("cat > /root/t2-probe && chmod 755 /root/t2-probe", stdin=source.read())
+        try:
+            print(lab("client-roam up"))
+            print(lab("client-roam run " + a.dispatch))
+            directory = "/tmp/vlab-client-roam"
+            raw = vm("cat " + directory + "/traffic.json")
+            result = summarize_roam(a.dispatch, vm("cat " + directory + "/events"),
+                                    vm("cat " + directory + "/ap-events"), json.loads(raw))
+            result["dispatcher_output"] = vm("cat " + directory + "/dispatch.log").splitlines()
+            if a.json:
+                with open(a.json, "w") as out:
+                    json.dump(result, out, indent=2)
+                    out.write("\n")
+                with open(a.json + ".traffic.json.gz", "wb") as out:
+                    out.write(gzip.compress(raw.encode(), mtime=0))
+            print(f"{result['authorized']}/10 authorized, {result['accepted_responses']}/10 BTM accepted, "
+                  f"{result['verified_service']}/10 service verified")
+            if (not all(result[k] == 10 for k in ("authorized", "accepted_responses", "verified_service"))
+                    or any(row["max_bracketing_reply_gap_ms"] is None or row["control_reply"] != "OK"
+                           for row in result["attempts"])):
+                raise SystemExit(1)
+        finally:
+            if not a.keep:
+                lab("client-roam down", check=False)
+        return
     try:
         if a.cmd in ("parent-service-gain", "parent-service-loss"):
             endpoint = os.path.join(DIR, "wmesh-measure-endpoint")
