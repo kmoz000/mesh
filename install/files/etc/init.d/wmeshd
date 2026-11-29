@@ -7,11 +7,14 @@
 USE_PROCD=1
 START=99
 STOP=10
-BIN=/usr/sbin/wmeshd
+BIN=/usr/sbin/cameshd
 
 start_service() {
 	. /lib/functions.sh
 	config_load wmesh
+	# Keep the former executable available as a rollback target after upgrade.
+	config_get BIN global daemon_bin '/usr/sbin/cameshd'
+	case "$BIN" in /usr/sbin/cameshd|/usr/sbin/wmeshd) ;; *) echo 'wmeshd: unsupported daemon_bin' >&2; return 1;; esac
 
 	local enabled role net nodeid controller_id key_file key_id
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file bh_orphan_takeover gps rssi_magnitude

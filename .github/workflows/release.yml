@@ -29,7 +29,7 @@ jobs:
       - run: tools/routefailover-lab.sh build/routefailover-lab-result.txt
       - run: tools/routed-client-lab.sh build/routed-client-lab-result.txt
       - run: tools/installer-lab.sh build/installer-lab-result.txt
-      - run: tools/candidate-installer-rollback-lab.sh build/installer-lab/release/wmeshd-linux-arm64.tar.gz
+      - run: tools/candidate-installer-rollback-lab.sh build/installer-lab/release/cameshd-linux-arm64.tar.gz
       - run: tools/source-installer-lab.sh
       - run: tools/test_t2_activate_root_ap_ownership.sh
       - uses: actions/upload-artifact@v4
@@ -102,7 +102,7 @@ jobs:
       - run: tools/release-build.sh '${{ matrix.arch }}'
       - uses: actions/upload-artifact@v4
         with:
-          name: wmeshd-${{ matrix.arch }}
+          name: cameshd-${{ matrix.arch }}
           path: build/release/*.tar.gz
 
   publish:

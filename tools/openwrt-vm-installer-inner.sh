@@ -2,8 +2,8 @@
 # Run only in the isolated OpenWrt ARM64 VM. The host wrapper stages inputs.
 set -eu
 lab=/tmp/wmeshd-vm-installer-lab
-archive=$lab/release/wmeshd-linux-arm64.tar.gz
-binary=/usr/sbin/wmeshd
+archive=$lab/release/cameshd-linux-arm64.tar.gz
+binary=/usr/sbin/cameshd
 config=/etc/config/wmesh
 
 cleanup() {
@@ -94,7 +94,7 @@ old_helper=$(sha256sum /usr/libexec/wmeshd-root-ap | awk '{print $1}')
 "$binary" & old_pid=$!
 cat > "$lab/mock/mv" <<'MV'
 #!/bin/sh
-if [ "$1" = -f ] && [ "$3" = /usr/sbin/wmeshd ]; then
+if [ "$1" = -f ] && [ "$3" = /usr/sbin/cameshd ]; then
     case "$2" in *.new) exit 73 ;; esac
 fi
 exec /bin/mv "$@"

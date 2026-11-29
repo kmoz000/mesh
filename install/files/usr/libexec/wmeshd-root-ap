@@ -4,7 +4,7 @@
 set -u
 umask 077
 
-bin=${WMESH_ROOT_AP_BIN:-/usr/sbin/wmeshd}
+bin=${WMESH_ROOT_AP_BIN:-/usr/sbin/cameshd}
 radio=${WMESH_ROOT_AP_RADIO:-wifi2}
 band=${WMESH_ROOT_AP_BAND:-6g}
 width=${WMESH_ROOT_AP_WIDTH_MHZ:-}

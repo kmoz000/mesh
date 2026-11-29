@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hash all source inputs that define a wmeshd release and its web installer."""
+"""Hash all source inputs that define a cameshd release and its web installer."""
 
 import hashlib
 from pathlib import Path

@@ -9,7 +9,7 @@ export default function InstallPage() {
 
       <h1>Install</h1>
       <p>
-        <code>wmeshd</code> is a static ARM64 binary. The measured release profile
+        <code>cameshd</code> is a static ARM64 binary. The measured release profile
         is a single 6 GHz backhaul on the Qualcomm QSDK T2 pair. Review the
         hardware and firmware requirements before installing on another router.
       </p>
@@ -22,8 +22,8 @@ export default function InstallPage() {
         />
         <p class="install-note">
           Detects architecture, downloads the latest release, installs
-          <code>wmeshd</code> to <code>/usr/bin/</code>, and registers the
-          init script.
+          <code>cameshd</code> to <code>/usr/sbin/</code> on OpenWrt and
+          registers the existing <code>wmeshd</code> service name.
         </p>
       </section>
 
@@ -33,15 +33,15 @@ export default function InstallPage() {
           <li>
             <strong>Download</strong>
             <CodeBlock
-              code="wget https://github.com/kmoz000/mesh/releases/latest/download/wmeshd-linux-arm64.tar.gz"
+              code="wget https://github.com/kmoz000/mesh/releases/latest/download/cameshd-linux-arm64.tar.gz"
               language="bash"
             />
           </li>
           <li>
             <strong>Extract and place the binary</strong>
             <CodeBlock
-              code={`tar xzf wmeshd-linux-arm64.tar.gz
-install -m 0755 bin/wmeshd /usr/sbin/wmeshd`}
+              code={`tar xzf cameshd-linux-arm64.tar.gz
+install -m 0755 bin/cameshd /usr/sbin/cameshd`}
               language="bash"
             />
           </li>

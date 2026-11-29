@@ -1,6 +1,8 @@
 config wmesh 'global'
 	option enabled '0'
 	option role 'relay'
+	# Release executable. Set to /usr/sbin/wmeshd to roll back to the legacy binary.
+	option daemon_bin '/usr/sbin/cameshd'
 	option net ''
 	option id ''
 	option controller_id ''

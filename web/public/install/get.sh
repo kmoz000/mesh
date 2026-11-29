@@ -1,15 +1,15 @@
 #!/bin/sh
-# WantasticMesh installer — https://wmesh.wantastic.app
-# Usage: curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
+# WantasticMesh installer — https://aiwifimesh.wantastic.app
+# Usage: curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh
 #        sh get.sh --uninstall
 #        sh get.sh --no-service
 #        sh get.sh --help
 set -eu
 
 INSTALLER_VERSION="1.1.0"
-BASE_URL="${WMESH_URL:-https://wmesh.wantastic.app}"
+BASE_URL="${WMESH_URL:-https://aiwifimesh.wantastic.app}"
 RELEASE_URL="${WMESH_RELEASE_URL:-https://github.com/kmoz000/mesh/releases/latest/download}"
-BIN_DST=/usr/bin/wmeshd
+BIN_DST=/usr/bin/cameshd
 CONF_DIR=/etc/wmesh
 CONF_FILE="$CONF_DIR/wmesh.conf"
 
@@ -44,7 +44,7 @@ Usage: get.sh [OPTIONS]
   --uninstall    Remove WantasticMesh from this device
   --no-service   Install binary and config only, skip service setup
 Environment:
-  WMESH_URL      Override base URL (default: https://wmesh.wantastic.app)
+  WMESH_URL      Override base URL (default: https://aiwifimesh.wantastic.app)
   WMESH_RELEASE_URL  Override the release download directory
 EOF
     exit 0
@@ -68,7 +68,7 @@ detect_platform() {
     command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ] && HAS_SYSTEMD=true
     [ "$ARCH" = "aarch64" ] || die "this installer requires aarch64; found $ARCH"
     if $IS_OPENWRT; then
-        BIN_DST=/usr/sbin/wmeshd
+        BIN_DST=/usr/sbin/cameshd
         CONF_FILE=/etc/config/wmesh
     fi
 }
@@ -112,8 +112,8 @@ download_archive() {
     TMP=$(mktemp -d /tmp/wmeshd-install.XXXXXX 2>/dev/null) || {
         TMP=/tmp/wmeshd-install.$$; mkdir -p "$TMP"; }
     trap 'rm -rf "$TMP"' EXIT INT TERM
-    info "downloading wmeshd ARM64 release..."
-    archive=wmeshd-linux-arm64.tar.gz
+    info "downloading cameshd ARM64 release..."
+    archive=cameshd-linux-arm64.tar.gz
     dl "$RELEASE_URL/$archive" "$TMP/$archive" \
         || die "download failed from $RELEASE_URL/$archive"
     dl "$RELEASE_URL/SHA256SUMS" "$TMP/SHA256SUMS" \
@@ -129,16 +129,16 @@ download_archive() {
     fi
     [ "$actual" = "$expected" ] || die "release checksum mismatch"
     info "release checksum verified"
-    tar -xzf "$TMP/$archive" -C "$TMP" ./bin/wmeshd ./files/etc/init.d/wmeshd ./files/etc/init.d/wmeshd-root-ap ./files/usr/libexec/wmeshd-root-ap ./files/etc/config/wmesh ./BUILD.txt \
+    tar -xzf "$TMP/$archive" -C "$TMP" ./bin/cameshd ./files/etc/init.d/wmeshd ./files/etc/init.d/wmeshd-root-ap ./files/usr/libexec/wmeshd-root-ap ./files/etc/config/wmesh ./BUILD.txt \
         || die "release archive is missing required files"
     # OpenWrt BusyBox images may include hexdump without od. Read exact ELF
     # header bytes and fail closed if neither tool can do so.
     elf_hex() {
         offset=$1; count=$2
         if command -v hexdump >/dev/null 2>&1; then
-            hexdump -s "$offset" -n "$count" -v -e '1/1 "%02x"' "$TMP/bin/wmeshd" 2>/dev/null
+            hexdump -s "$offset" -n "$count" -v -e '1/1 "%02x"' "$TMP/bin/cameshd" 2>/dev/null
         elif command -v od >/dev/null 2>&1; then
-            od -An -tx1 -j "$offset" -N "$count" "$TMP/bin/wmeshd" 2>/dev/null | tr -d ' \n'
+            od -An -tx1 -j "$offset" -N "$count" "$TMP/bin/cameshd" 2>/dev/null | tr -d ' \n'
         else
             die "need hexdump or od to verify release ELF header"
         fi
@@ -150,18 +150,20 @@ download_archive() {
     elf_machine=$(elf_hex 18 2)
     [ "$elf_class_data" = "0201" ] && [ "$elf_machine" = "b700" ] \
         || die "release binary is not little-endian ARM64 ELF"
+    declared_name=$(sed -n 's/^binary_name=//p' "$TMP/BUILD.txt")
+    [ "$declared_name" = cameshd ] || die "release build manifest has the wrong binary name"
     declared=$(sed -n 's/^binary_sha256=//p' "$TMP/BUILD.txt")
     [ -n "$declared" ] || die "release build manifest has no binary hash"
     if command -v sha256sum >/dev/null 2>&1; then
-        binary_actual=$(sha256sum "$TMP/bin/wmeshd" | awk '{print $1}')
+        binary_actual=$(sha256sum "$TMP/bin/cameshd" | awk '{print $1}')
     else
-        binary_actual=$(shasum -a 256 "$TMP/bin/wmeshd" | awk '{print $1}')
+        binary_actual=$(shasum -a 256 "$TMP/bin/cameshd" | awk '{print $1}')
     fi
     [ "$binary_actual" = "$declared" ] || die "release binary does not match its build manifest"
 }
 install_binary() {
     info "installing $BIN_DST..."
-    cp "$TMP/bin/wmeshd" "${BIN_DST}.new"; chmod 0755 "${BIN_DST}.new"
+    cp "$TMP/bin/cameshd" "${BIN_DST}.new"; chmod 0755 "${BIN_DST}.new"
     mv -f "${BIN_DST}.new" "$BIN_DST"   # atomic to avoid ETXTBSY
 }
 install_config() {
@@ -170,7 +172,7 @@ install_config() {
     info "writing default config to $CONF_FILE"
     cat > "$CONF_FILE" <<'CONF'
 # WantasticMesh configuration
-# See https://wmesh.wantastic.app/docs/documentation for details
+# See https://aiwifimesh.wantastic.app/docs/documentation for details
 # Uncomment and set the required values before starting the service.
 
 # Network ID (required, 16 hex chars / 8 bytes, same on all nodes)
@@ -198,6 +200,7 @@ install_config() {
 # WMESH_STATUS=/tmp/wmesh-status.json
 
 # --- Backhaul configuration (optional, read from env by the binary) ---
+# To roll back an existing installation: WMESH_DAEMON_BIN=/usr/bin/wmeshd
 # WMESH_BACKHAUL_SSID=
 # WMESH_BACKHAUL_RADIO=
 # WMESH_BACKHAUL_FREQ=
@@ -236,7 +239,7 @@ install_openwrt_transaction() (
     }
     trap rollback EXIT
     trap 'exit 1' HUP INT TERM
-    cp "$TMP/bin/wmeshd" "$BIN_DST$suffix.new"; chmod 0755 "$BIN_DST$suffix.new"
+    cp "$TMP/bin/cameshd" "$BIN_DST$suffix.new"; chmod 0755 "$BIN_DST$suffix.new"
     if [ -f "$CONF_FILE" ]; then
         info "config $CONF_FILE exists, not overwriting"
         if command -v uci >/dev/null 2>&1; then
@@ -283,7 +286,7 @@ After=network.target
 [Service]
 Type=simple
 EnvironmentFile=-/etc/wmesh/wmesh.conf
-ExecStart=/bin/sh -c 'role=${WMESH_ROLE:-agent}; case $role in controller|root) role=controller ;; *) role=agent ;; esac; args="$role -net $WMESH_NET"; [ -n "${WMESH_ID:-}" ] && args="$args -id $WMESH_ID"; [ -n "${WMESH_STATUS:-}" ] && args="$args -status $WMESH_STATUS"; if [ "$role" = "controller" ]; then args="$args -agents $WMESH_AGENTS"; else args="$args -controller-id $WMESH_CONTROLLER_ID"; [ -n "${WMESH_KEY_FILE:-}" ] && args="$args -key-file $WMESH_KEY_FILE"; fi; exec /usr/bin/wmeshd $args'
+ExecStart=/bin/sh -c 'role=${WMESH_ROLE:-agent}; case $role in controller|root) role=controller ;; *) role=agent ;; esac; args="$role -net $WMESH_NET"; [ -n "${WMESH_ID:-}" ] && args="$args -id $WMESH_ID"; [ -n "${WMESH_STATUS:-}" ] && args="$args -status $WMESH_STATUS"; if [ "$role" = "controller" ]; then args="$args -agents $WMESH_AGENTS"; else args="$args -controller-id $WMESH_CONTROLLER_ID"; [ -n "${WMESH_KEY_FILE:-}" ] && args="$args -key-file $WMESH_KEY_FILE"; fi; exec "${WMESH_DAEMON_BIN:-/usr/bin/cameshd}" $args'
 Restart=on-failure
 RestartSec=5
 [Install]
@@ -313,6 +316,9 @@ done_msg() {
     fi
     printf '\n'; info "$(green 'WantasticMesh installed successfully!')"; printf '\n'
     info "Binary:  $BIN_DST"; info "Config:  $CONF_FILE"; info "Service: $svc_line"; printf '\n'
+    if $IS_OPENWRT && [ -x /usr/sbin/wmeshd ]; then
+        info "Legacy /usr/sbin/wmeshd retained for rollback (set wmesh.global.daemon_bin)."
+    fi
     if $is_upgrade; then
         info "$(bold 'Upgrade detected.') Restart the service to use the new binary:"
         info "  $start_cmd"

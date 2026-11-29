@@ -103,19 +103,22 @@ No `curl`? Most OpenWrt firmware ships `wget` or `uclient-fetch`:
 wget -qO- https://aiwifimesh.wantastic.app/install/get.sh | sh
 ```
 
-The installer detects the platform, downloads the binary and optional kernel
-modules (`wmesh_ethertype`, `wmesh_genl`), writes a default config at
-`/etc/wmesh/wmesh.conf`, and registers the service (procd on OpenWrt, systemd
-elsewhere). It never edits `/etc/config/wireless`.
+The installer detects the platform, verifies the release archive and binary,
+and registers the service (procd on OpenWrt, systemd elsewhere). It writes a
+disabled default `/etc/config/wmesh` on OpenWrt or `/etc/wmesh/wmesh.conf` on
+other Linux hosts only when no config exists. It never edits
+`/etc/config/wireless` or installs kernel modules.
 
-Flags: `--uninstall` removes everything, `--no-service` skips service setup.
+Flags: `--uninstall` removes the installed `cameshd` binary and service after
+confirmation, while retaining any pre-existing legacy `wmeshd` binary;
+`--no-service` skips service setup.
 
 ### Manual install
 
 ```sh
-wget https://aiwifimesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz
-tar xzf wmeshd-linux-arm64.tar.gz
-cp bin/wmeshd /usr/bin/wmeshd && chmod 0755 /usr/bin/wmeshd
+wget https://github.com/kmoz000/mesh/releases/latest/download/cameshd-linux-arm64.tar.gz
+tar xzf cameshd-linux-arm64.tar.gz
+install -m 0755 bin/cameshd /usr/sbin/cameshd
 cp files/etc/init.d/wmeshd /etc/init.d/ && chmod 0755 /etc/init.d/wmeshd
 cp files/etc/config/wmesh /etc/config/wmesh
 ```
