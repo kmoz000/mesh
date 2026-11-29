@@ -25,13 +25,8 @@ type Ops interface {
 	Master(ifname string) (string, error)
 	Add(bridge, ifname string) error
 	Del(bridge, ifname string) error
-}
-
-// OwnAddressConflictOps is an optional pre-handoff check. LinuxOps probes the
-// unbridged mesh port for another host using a local bridge IPv4 address. A
-// positive answer prevents a duplicate LAN address from being bridged into
-// the upstream network. Probe errors fail closed.
-type OwnAddressConflictOps interface {
+	// OwnAddressConflict must fail closed when the duplicate-address probe
+	// cannot run. Every mesh handoff needs this check before bridge mutation.
 	OwnAddressConflict(bridge, mesh string) (bool, error)
 }
 
@@ -128,14 +123,12 @@ func (m *Manager) Reconcile(meshReady bool) (selected string, changed bool, err 
 		}
 	} else {
 		if meshMaster != m.cfg.Bridge {
-			if probe, ok := m.ops.(OwnAddressConflictOps); ok {
-				conflict, probeErr := probe.OwnAddressConflict(m.cfg.Bridge, m.cfg.Mesh)
-				if probeErr != nil {
-					return m.selected, false, fmt.Errorf("uplink: mesh address preflight: %w", probeErr)
-				}
-				if conflict {
-					return m.selected, false, errors.New("uplink: mesh address preflight found duplicate bridge IPv4 address")
-				}
+			conflict, probeErr := m.ops.OwnAddressConflict(m.cfg.Bridge, m.cfg.Mesh)
+			if probeErr != nil {
+				return m.selected, false, fmt.Errorf("uplink: mesh address preflight: %w", probeErr)
+			}
+			if conflict {
+				return m.selected, false, errors.New("uplink: mesh address preflight found duplicate bridge IPv4 address")
 			}
 		}
 		if wiredMaster == m.cfg.Bridge {

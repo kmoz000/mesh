@@ -28,8 +28,9 @@ func (p *addressProbeOps) OwnAddressConflict(_, _ string) (bool, error) {
 	return p.conflict, p.err
 }
 
-func (f *fakeOps) Carrier(string) (bool, error)       { return f.carrier, nil }
-func (f *fakeOps) Master(name string) (string, error) { return f.master[name], nil }
+func (f *fakeOps) Carrier(string) (bool, error)                 { return f.carrier, nil }
+func (f *fakeOps) Master(name string) (string, error)           { return f.master[name], nil }
+func (f *fakeOps) OwnAddressConflict(_, _ string) (bool, error) { return false, nil }
 func (f *fakeOps) Add(bridge, name string) error {
 	f.log = append(f.log, "add "+name)
 	if name == f.failAdd {
