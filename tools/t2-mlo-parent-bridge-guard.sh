@@ -74,7 +74,7 @@ restore() {
     # A reboot discards the transient bridge membership. Do not mutate the
     # new boot, even if the same interface name has been reused.
     if [ "$(value "$bootfile")" != "$boot" ]; then
-        rm -f "$state"/receipt.json "$state"/ready "$state"/watchdog.log "$state"/boot "$state"/mld "$state"/index "$state"/mac "$state"/bridge "$state"/deadline_uptime "$state"/lock
+        rm -f "$state"/receipt.json "$state"/ready1 "$state"/ready2 "$state"/watchdog1.log "$state"/watchdog2.log "$state"/boot "$state"/mld "$state"/index "$state"/mac "$state"/bridge "$state"/deadline_uptime "$state"/lock
         rmdir "$state"
         return
     fi
@@ -85,7 +85,7 @@ restore() {
         bounded "$ip" link set dev "$mld" nomaster || return 5
         [ "$(master "$mld")" = none ] || return 6
     fi
-    rm -f "$state"/receipt.json "$state"/ready "$state"/watchdog.log "$state"/boot "$state"/mld "$state"/index "$state"/mac "$state"/bridge "$state"/deadline_uptime "$state"/lock
+    rm -f "$state"/receipt.json "$state"/ready1 "$state"/ready2 "$state"/watchdog1.log "$state"/watchdog2.log "$state"/boot "$state"/mld "$state"/index "$state"/mac "$state"/bridge "$state"/deadline_uptime "$state"/lock
     rmdir "$state"
 }
 
@@ -115,14 +115,19 @@ start)
     printf '%s\n' "$mac" > "$state/mac"
     printf '%s\n' "$bridge" > "$state/bridge"
     printf '%s\n' "$deadline" > "$state/deadline_uptime"
-    nohup "$0" watchdog > "$state/watchdog.log" 2>&1 </dev/null &
+    nohup "$0" watchdog 1 > "$state/watchdog1.log" 2>&1 </dev/null &
     watcher=$!
+    nohup "$0" watchdog 2 > "$state/watchdog2.log" 2>&1 </dev/null &
+    backup=$!
     ready=0
     n=0
     while [ "$n" -lt 20 ]; do
         watcher_start=$(pid_start "$watcher" || :)
-        [ -n "$watcher_start" ] && [ "$(value "$state/ready")" = "$watcher:$watcher_start" ] && ready=1 && break
-        kill -0 "$watcher" 2>/dev/null || break
+        backup_start=$(pid_start "$backup" || :)
+        [ -n "$watcher_start" ] && [ -n "$backup_start" ] &&
+        [ "$(value "$state/ready1")" = "$watcher:$watcher_start" ] &&
+        [ "$(value "$state/ready2")" = "$backup:$backup_start" ] && ready=1 && break
+        kill -0 "$watcher" 2>/dev/null && kill -0 "$backup" 2>/dev/null || break
         sleep 1; n=$((n + 1))
     done
     [ "$ready" = 1 ] || { restore || :; exit 5; }
@@ -131,13 +136,14 @@ start)
     [ "$(uptime)" -lt "$deadline" ] && [ -d "$state" ] || { restore || :; exit 4; }
     bounded "$ip" link set dev "$mld" master "$bridge" || { restore || :; exit 5; }
     identity && [ "$(master "$mld")" = "$bridge" ] && bounded "$probe" && [ "$(uptime)" -lt "$deadline" ] || { restore || :; exit 6; }
-    printf '{"boot_id":"%s","mld_interface":"%s","mld_ifindex":%s,"mld_address":"%s","bridge":"%s","watchdog_pid":%s,"watchdog_start_ticks":%s,"deadline_uptime":%s}\n' \
-        "$boot" "$mld" "$index" "$mac" "$bridge" "$watcher" "$watcher_start" "$deadline" > "$state/receipt.json"
+    printf '{"boot_id":"%s","mld_interface":"%s","mld_ifindex":%s,"mld_address":"%s","bridge":"%s","watchdog_pid":%s,"watchdog_start_ticks":%s,"backup_watchdog_pid":%s,"backup_watchdog_start_ticks":%s,"deadline_uptime":%s}\n' \
+        "$boot" "$mld" "$index" "$mac" "$bridge" "$watcher" "$watcher_start" "$backup" "$backup_start" "$deadline" > "$state/receipt.json"
     echo "$state/receipt.json"
     ;;
 watchdog)
+    [ "$#" -eq 2 ] && { [ "$2" = 1 ] || [ "$2" = 2 ]; } || exit 2
     load || exit 2
-    printf '%s:%s\n' "$$" "$(pid_start "$$")" > "$state/ready"
+    printf '%s:%s\n' "$$" "$(pid_start "$$")" > "$state/ready$2"
     while [ "$(uptime)" -lt "$deadline" ] && [ -d "$state" ]; do sleep 1; done
     [ -d "$state" ] || exit 0
     while [ -d "$state" ]; do

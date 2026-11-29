@@ -13,7 +13,7 @@ expected bridge, no active trial BSS socket, and exact current-boot readback
 of each interface's ifindex, MAC, radio PHY, MLD membership, AP type, down
 flag, channel, width, center frequency, and EHT AP capability. It requires
 an active, private 0600 bridge-attach receipt with exact boot, MLD ifindex,
-MAC, bridge, live watchdog PID plus `/proc` start ticks, and a monotonic uptime
+MAC, bridge, two distinct live watchdog PIDs plus `/proc` start ticks, and a monotonic uptime
 deadline within 180 seconds. A bridge
 membership alone no longer authorizes the lease. It snapshots those values
 in a root-owned 0600 manifest with `scope=retained_bss_only`; existing manifests
@@ -34,7 +34,7 @@ operation refuses to delete modified artifacts or an un-restored trial.
 target differs. `start` accepts the observed boot ID, parent ifindex/MAC,
 target bridge, a 5–180 second duration, and a root-owned executable fallback
 probe. It refuses an already-bridged parent or preflight drift, starts a
-detached router-local watcher before attachment, serializes attach/restore
+two independent detached router-local watchers before attachment, serializes attach/restore
 with `flock`, bounds each probe and `ip` operation to two seconds through a
 separate process-group runner that kills descendants, and checks
 monotonic uptime before and after attach. It confirms fallback after
@@ -56,7 +56,8 @@ reject a new provisioning transaction without those platform operations.
 
 Verification for the original lease: `go test ./internal/mloap -count=1`
 passed on macOS and in a root Linux container. The bridge-attach follow-up
-has eleven mock-sysfs shell fault tests, two process-group runner tests, and a
+has twelve mock-sysfs shell fault tests, including SIGKILL of the primary
+watcher with backup restore at deadline, two process-group runner tests, and a
 Linux arm64 test-binary build. The install/remove script has syntax checks
 but has not been exercised on QSDK, so live attachment remains **NO-GO**.
 The new root-only Go tests still require a Linux runtime after the local Docker

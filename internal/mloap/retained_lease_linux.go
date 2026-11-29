@@ -14,14 +14,16 @@ import (
 )
 
 type bridgeAttachReceipt struct {
-	BootID             string `json:"boot_id"`
-	MLDInterface       string `json:"mld_interface"`
-	MLDIfIndex         int    `json:"mld_ifindex"`
-	MLDAddress         string `json:"mld_address"`
-	Bridge             string `json:"bridge"`
-	WatchdogPID        int    `json:"watchdog_pid"`
-	WatchdogStartTicks uint64 `json:"watchdog_start_ticks"`
-	DeadlineUptime     int64  `json:"deadline_uptime"`
+	BootID                   string `json:"boot_id"`
+	MLDInterface             string `json:"mld_interface"`
+	MLDIfIndex               int    `json:"mld_ifindex"`
+	MLDAddress               string `json:"mld_address"`
+	Bridge                   string `json:"bridge"`
+	WatchdogPID              int    `json:"watchdog_pid"`
+	WatchdogStartTicks       uint64 `json:"watchdog_start_ticks"`
+	BackupWatchdogPID        int    `json:"backup_watchdog_pid"`
+	BackupWatchdogStartTicks uint64 `json:"backup_watchdog_start_ticks"`
+	DeadlineUptime           int64  `json:"deadline_uptime"`
 }
 
 func processStartTicks(pid int) (uint64, error) {
@@ -64,14 +66,19 @@ func verifyBridgeAttachReceipt(o *LinuxOps, p Profile, mld string, index int, bo
 	}
 	uptime, uptimeErr := currentUptimeSeconds()
 	startTicks, startErr := processStartTicks(r.WatchdogPID)
+	backupTicks, backupErr := processStartTicks(r.BackupWatchdogPID)
 	if r.BootID != boot || r.MLDInterface != mld ||
 		r.MLDIfIndex != index || r.MLDAddress != macString(p.MLDAddress) ||
-		r.Bridge != p.Bridge || r.WatchdogPID <= 1 ||
+		r.Bridge != p.Bridge || r.WatchdogPID <= 1 || r.BackupWatchdogPID <= 1 ||
+		r.WatchdogPID == r.BackupWatchdogPID ||
 		uptimeErr != nil || r.DeadlineUptime <= uptime || r.DeadlineUptime > uptime+181 ||
 		startErr != nil || r.WatchdogStartTicks != startTicks ||
-		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready")) !=
+		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready1")) !=
 			strconv.Itoa(r.WatchdogPID)+":"+strconv.FormatUint(r.WatchdogStartTicks, 10) ||
-		syscall.Kill(r.WatchdogPID, 0) != nil {
+		backupErr != nil || r.BackupWatchdogStartTicks != backupTicks ||
+		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready2")) !=
+			strconv.Itoa(r.BackupWatchdogPID)+":"+strconv.FormatUint(r.BackupWatchdogStartTicks, 10) ||
+		syscall.Kill(r.WatchdogPID, 0) != nil || syscall.Kill(r.BackupWatchdogPID, 0) != nil {
 		return ErrLinuxOwnership
 	}
 	return nil

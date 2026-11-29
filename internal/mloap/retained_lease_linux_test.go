@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -61,16 +62,28 @@ func retainedLeaseFixture(t *testing.T) (*LinuxOps, Profile) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	backup := exec.Command("sleep", "120")
+	if err := backup.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = backup.Process.Kill(); _ = backup.Wait() })
+	backupTicks, err := processStartTicks(backup.Process.Pid)
+	if err != nil {
+		t.Fatal(err)
+	}
 	bridge, err := json.Marshal(bridgeAttachReceipt{BootID: readValue("/proc/sys/kernel/random/boot_id"),
 		MLDInterface: "wmmld0", MLDIfIndex: 39, MLDAddress: macString(p.MLDAddress),
-		Bridge: p.Bridge, WatchdogPID: os.Getpid(), WatchdogStartTicks: startTicks, DeadlineUptime: uptime + 90})
+		Bridge: p.Bridge, WatchdogPID: os.Getpid(), WatchdogStartTicks: startTicks,
+		BackupWatchdogPID: backup.Process.Pid, BackupWatchdogStartTicks: backupTicks,
+		DeadlineUptime: uptime + 90})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(o.BridgeAttachReceiptPath, bridge, 0600); err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, filepath.Join(root, "ready"), strconv.Itoa(os.Getpid())+":"+strconv.FormatUint(startTicks, 10)+"\n")
+	writeFixture(t, filepath.Join(root, "ready1"), strconv.Itoa(os.Getpid())+":"+strconv.FormatUint(startTicks, 10)+"\n")
+	writeFixture(t, filepath.Join(root, "ready2"), strconv.Itoa(backup.Process.Pid)+":"+strconv.FormatUint(backupTicks, 10)+"\n")
 	return o, p
 }
 
@@ -136,6 +149,11 @@ func TestRetainedBSSLeaseRejectsIdentityCapabilityAndFallbackDrift(t *testing.T)
 			r.WatchdogStartTicks++
 			b, _ = json.Marshal(r)
 			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
+		}},
+		{"missing_backup_watchdog", func(t *testing.T, o *LinuxOps, _ Profile) {
+			if err := os.Remove(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready2")); err != nil {
+				t.Fatal(err)
+			}
 		}},
 		{"expired_attach_receipt", func(t *testing.T, o *LinuxOps, _ Profile) {
 			var r bridgeAttachReceipt

@@ -2,6 +2,7 @@
 """Root-only, fake-sysfs fault cases; never touches a router interface."""
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import tempfile
@@ -112,6 +113,18 @@ class BridgeGuardTest(unittest.TestCase):
                 break
             time.sleep(0.1)
         self.assertFalse(self.state.exists())
+        self.assertFalse((self.parent / "master").exists())
+
+    def test_backup_watchdog_detaches_after_primary_sigkill(self):
+        self.start()
+        receipt = json.loads((self.state / "receipt.json").read_text())
+        self.assertNotEqual(receipt["watchdog_pid"], receipt["backup_watchdog_pid"])
+        os.kill(receipt["watchdog_pid"], signal.SIGKILL)
+        for _ in range(80):
+            if not self.state.exists():
+                break
+            time.sleep(0.1)
+        self.assertFalse(self.state.exists(), "backup timer did not restore bridge")
         self.assertFalse((self.parent / "master").exists())
 
     def test_slow_second_probe_cannot_orphan_attachment(self):
