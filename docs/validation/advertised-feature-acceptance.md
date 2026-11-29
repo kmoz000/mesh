@@ -108,6 +108,11 @@ likewise proves that a local relay ping can pass while end-to-end client
 forwarding fails. This is a measured failure of the current routed profile,
 not a physical four-address or wired-client result.
 
+Read-only DHCP configuration also found root's pool starts at `.2` and spans
+through `.251`, while relay serves `.3–.251`. Root's pool includes relay's
+gateway `.2` and the pools overlap. No shared LAN or client-roaming claim is
+safe until lease ownership and nonoverlapping allocations are enforced.
+
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
