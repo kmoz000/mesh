@@ -92,10 +92,6 @@ func (LinuxOps) WiredReachable(bridge, wired, target string) (bool, error) {
 			return false, err
 		}
 	}
-	tv := syscall.NsecToTimeval(wiredARPTimeout.Nanoseconds())
-	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
-		return false, err
-	}
 	var target4 [4]byte
 	copy(target4[:], ip)
 	frame := buildARPProbe(port.HardwareAddr, target4)
@@ -107,8 +103,15 @@ func (LinuxOps) WiredReachable(bridge, wired, target string) (bool, error) {
 	}
 	var recv [256]byte
 	deadline := time.Now().Add(wiredARPTimeout)
-	for time.Now().Before(deadline) {
+	for remaining := time.Until(deadline); remaining > 0; remaining = time.Until(deadline) {
+		tv := syscall.NsecToTimeval(remaining.Nanoseconds())
+		if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
+			return false, err
+		}
 		n, from, recvErr := syscall.Recvfrom(fd, recv[:], 0)
+		if recvErr == syscall.EINTR {
+			continue
+		}
 		if recvErr == syscall.EAGAIN || recvErr == syscall.EWOULDBLOCK {
 			return false, nil
 		}
