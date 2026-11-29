@@ -1,0 +1,21 @@
+cleanup_fix_pass_2
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+vap count: 2
+round ms: 0
+group id map: 0x0
+stock_frequency=5745 op_class=128 beacon=100 center=155 fallback=reachable
+SUPERVISOR_READY ifindex=143 bssid=0e:03:7f:12:41:41 bridge=cint88 mac=02:af:32:87:cb:88
+142: cint88    inet 198.18.88.1/29 scope global cint88\       valid_lft forever preferred_lft forever
+ath4	get_map:1
+ath4	get_MapBSSType:64
+ath4	get_wds:1
+state=ENABLED
+freq=5745
+beacon_int=100
+bssid[0]=0e:03:7f:12:41:41
+Sun Nov 29 23:31:09 UTC 2026

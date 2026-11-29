@@ -1,0 +1,9 @@
+308437.86 B 5000 ath4.sta1 51444693 48165438 42570 48176 0 0
+308437.90 A2 30 ath4.sta1 51444693 48165438 42570 48176 0 0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+Sun Nov 29 23:27:32 UTC 2026
