@@ -14,10 +14,12 @@ An isolated Linux namespace lab models root, relay and a downstream client
 with two routed veth links. It does **not** model QSDK Wi-Fi or prove the live
 forwarding path. The [script](../../tools/routed-client-lab-inner.sh) and
 [retained result](evidence/routed-client-lab/result.txt) have SHA-256
-`2e288f8236f759792344c5926c62f539ac5e2c421858aa13ae0f4054b0183c18`
-and `7c315bbcee6b02f7e24b04243fc53662be982d7cf9e7699aaecc8b9fad363d71`,
+`fdcd4ce964b35c46fef01ba5c94031c958eb98e165a336d241c038e6f01e591c`
+and `88c0918bef279b1c5c463068e4c8b9ca264f0e5b5e338b1e8241a0052eaff24d`,
 respectively. Reproduce with `tools/routed-client-lab.sh` in a disposable
 privileged Docker container; it never touches the T2s.
+Both client directions explicitly bind the ping source address, and root
+binds its backhaul source for the reverse test.
 
 | Case | Namespace traffic result | Meaning |
 | --- | --- | --- |

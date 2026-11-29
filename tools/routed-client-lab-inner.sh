@@ -43,8 +43,8 @@ expect_no_reply() {
     echo "PASS expected loss $label"
 }
 
-expect_reply local_relay ip netns exec client ping -c 2 -W 1 192.168.200.2
-expect_no_reply blocked_by_relay_forward_policy ip netns exec client ping -c 2 -W 1 10.98.98.1
+expect_reply local_relay ip netns exec client ping -I 192.168.200.252 -c 2 -W 1 192.168.200.2
+expect_no_reply blocked_by_relay_forward_policy ip netns exec client ping -I 192.168.200.252 -c 2 -W 1 10.98.98.1
 ip netns exec relay iptables -nvL FORWARD | grep 'REJECT' | grep -q '192.168.200.252'
 ip netns exec relay iptables -F FORWARD
 ip netns exec relay iptables -A FORWARD -i ecl -o ebh -s 192.168.200.252/32 -d 10.98.98.1/32 -j ACCEPT
@@ -52,15 +52,15 @@ ip netns exec relay iptables -A FORWARD -i ebh -o ecl -s 10.98.98.1/32 -d 192.16
 echo 'shared-subnet root return route before host exception:'
 ip -n root route get 192.168.200.252 from 10.98.98.1
 ip -n root route get 192.168.200.252 from 10.98.98.1 | grep -q 'dev rootlan'
-expect_no_reply blocked_by_root_onlink_return ip netns exec client ping -c 2 -W 1 10.98.98.1
+expect_no_reply blocked_by_root_onlink_return ip netns exec client ping -I 192.168.200.252 -c 2 -W 1 10.98.98.1
 
 # A per-client host route can rescue one stable owner but must be withdrawn
 # on every roam; it is not a general or autonomous fallback.
 ip -n root route add 192.168.200.252/32 via 10.98.98.2 dev rbh
 ip -n root route get 192.168.200.252 from 10.98.98.1 | grep -q 'via 10.98.98.2 dev rbh'
-expect_reply shared_subnet_exact_host_route ip netns exec client ping -c 2 -W 1 10.98.98.1
+expect_reply shared_subnet_exact_host_route ip netns exec client ping -I 192.168.200.252 -c 2 -W 1 10.98.98.1
 ip -n root route del 192.168.200.252/32 via 10.98.98.2 dev rbh
-expect_no_reply host_route_withdrawn ip netns exec client ping -c 2 -W 1 10.98.98.1
+expect_no_reply host_route_withdrawn ip netns exec client ping -I 192.168.200.252 -c 2 -W 1 10.98.98.1
 
 # Distinct per-node LANs avoid per-client route churn. This is routed L3,
 # not a transparent bridged mesh, and a roam would require address continuity
@@ -75,8 +75,8 @@ ip netns exec relay iptables -A FORWARD -i ecl -o ebh -s 192.168.201.0/24 -d 10.
 ip netns exec relay iptables -A FORWARD -i ebh -o ecl -s 10.98.98.1/32 -d 192.168.201.0/24 -j ACCEPT
 ip -n root route add 192.168.201.0/24 via 10.98.98.2 dev rbh
 ip -n root route get 192.168.201.2 from 10.98.98.1 | grep -q 'via 10.98.98.2 dev rbh'
-expect_reply distinct_subnet_client_to_root ip netns exec client ping -c 3 -W 1 10.98.98.1
+expect_reply distinct_subnet_client_to_root ip netns exec client ping -I 192.168.201.2 -c 3 -W 1 10.98.98.1
 expect_reply distinct_subnet_root_to_client ip netns exec root ping -I 10.98.98.1 -c 3 -W 1 192.168.201.2
 ip -n root route del 192.168.201.0/24 via 10.98.98.2 dev rbh
-expect_no_reply distinct_subnet_route_withdrawn ip netns exec client ping -c 2 -W 1 10.98.98.1
+expect_no_reply distinct_subnet_route_withdrawn ip netns exec client ping -I 192.168.201.2 -c 2 -W 1 10.98.98.1
 echo 'PASS rollback removed root return route'

@@ -1,5 +1,5 @@
 kind=isolated routed three-address client lab; no router mutation
-script_sha256=2e288f8236f759792344c5926c62f539ac5e2c421858aa13ae0f4054b0183c18
+script_sha256=fdcd4ce964b35c46fef01ba5c94031c958eb98e165a336d241c038e6f01e591c
 PASS local_relay
 PASS expected loss blocked_by_relay_forward_policy
 shared-subnet root return route before host exception:
