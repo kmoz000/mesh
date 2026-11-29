@@ -135,6 +135,7 @@ func TestPathOutcomeNeedsIssuedCommandExactBSSIDAndIndependentResolution(t *test
 		now.Add(2*time.Second), now.Add(2*time.Second)); err != ErrPathNotReady {
 		t.Fatalf("resolved with old BSSID: %v", err)
 	}
+	n.PathOutcome = wmproto.PathOutcome{} // agent received Ack before independent readback
 	if err := c.ResolvePathDirective(ctlAgent, d.TargetBSSID,
 		now.Add(2*time.Second), now.Add(2*time.Second)); err != nil {
 		t.Fatalf("independently verified resolution: %v", err)
@@ -155,6 +156,7 @@ func TestPathOutcomeNeedsIssuedCommandExactBSSIDAndIndependentResolution(t *test
 	n.LastReport = now.Add(3 * time.Second)
 	next := d
 	next.ID++
+	n.PathOutcome = applied // a repeated terminal Report still blocks a new command
 	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, next, now.Add(3*time.Second)); err != ErrPathNotReady {
 		t.Fatalf("new directive armed before terminal outcome Ack: %v", err)
 	}

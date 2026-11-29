@@ -210,7 +210,9 @@ func (c *Controller) ResolvePathDirective(id wmproto.NodeID,
 		observedAt.After(now) || now.Sub(observedAt) > 3*time.Second ||
 		n.Boot != p.agentBoot || n.LastReport.IsZero() ||
 		!n.LastReport.After(p.firstIssuedAt) || n.LastReport.After(now) ||
-		now.Sub(n.LastReport) > 3*time.Second || n.PathOutcome != p.outcome ||
+		now.Sub(n.LastReport) > 3*time.Second ||
+		p.outcomeAt.IsZero() || n.LastReport.Before(p.outcomeAt) ||
+		(n.PathOutcome != (wmproto.PathOutcome{}) && n.PathOutcome != p.outcome) ||
 		!n.HasPathTelemetry ||
 		!n.PathTelemetry.DirectiveState.Present || n.PathTelemetry.DirectiveState.TrialActive ||
 		n.PathTelemetry.DirectiveState.HighestAcceptedID < p.directive.ID {
