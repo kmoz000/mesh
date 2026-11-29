@@ -40,6 +40,10 @@ station. Status reports roaming dispatch disabled even if its opt-in flag is
 set. Target AP ownership, forwarding and comparable client scores are not
 yet in authenticated runtime telemetry, so no client BTM is sent.
 
+The [T2 parser smoke test](t2-client-station-readback-2026-11-29.md) verified
+the authorized relay station on root's backhaul AP and rejected a nonexistent
+station. It is local readback proof, not a client roaming trial.
+
 The [fresh-seed temporal AI game](ai-game-temporal-2026-11-29.md) froze a
 12-feature model before evaluating a second synthetic world. It warned on
 0/15 fading incidents versus 3/15 for its frozen deterministic comparator;
@@ -94,6 +98,15 @@ A [replacement guard](t2-relay-netifd-guard-repair-2026-11-29.md) now keeps
 rollback pending through transient bridge absence and retains a boot hook
 until exact restoration is verified. Six mock tests pass; it has not been
 deployed, and the failed `ifdown/ifup` method remains disallowed.
+
+The [relay virtual-client trial](t2-virtual-client-forwarding-2026-11-29.md)
+reached its relay gateway 2/2 but root 0/5. All five packets reached the
+relay firewall's final reject path; root's later return lookup also selected
+its on-link `br-lan`, without proven delivery to that client. The
+[namespace negative control](wired-client-forwarding-negative-control-2026-11-29.md)
+likewise proves that a local relay ping can pass while end-to-end client
+forwarding fails. This is a measured failure of the current routed profile,
+not a physical four-address or wired-client result.
 
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
