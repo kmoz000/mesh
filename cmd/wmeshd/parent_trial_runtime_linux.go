@@ -116,14 +116,20 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 // ICMP off the authenticated packet loop. Readiness expires after four seconds
 // unless a new exact local proof refreshes it.
 func startParentReadinessWorker(w *agent.PathTrialWorker, cfg parentTrialRuntimeConfig,
-	manager *backhaulManager) func() {
+	manager *backhaulManager, cache *pathTelemetryCache) func() {
 	stop, done := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
 		for {
-			w.SetReadiness(runtimeParentReadiness(cfg, manager))
+			ready, candidate := runtimeParentReadiness(cfg, manager)
+			if cache != nil {
+				cache.mu.Lock()
+				cache.readyCandidate = candidate
+				cache.mu.Unlock()
+			}
+			w.SetReadiness(ready)
 			select {
 			case <-stop:
 				return
@@ -134,10 +140,10 @@ func startParentReadinessWorker(w *agent.PathTrialWorker, cfg parentTrialRuntime
 	return func() { close(stop); <-done }
 }
 
-func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManager) pathtelemetry.TrialReadiness {
+func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManager) (pathtelemetry.TrialReadiness, cachedCandidate) {
 	var absent pathtelemetry.TrialReadiness
 	if manager == nil || !cfg.Enabled {
-		return absent
+		return absent, cachedCandidate{}
 	}
 	link := manager.readyParentTrialLink()
 	if link == nil && cfg.OwnerMarker != "" {
@@ -146,44 +152,55 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 		}
 	}
 	if link == nil {
-		return absent
+		return absent, cachedCandidate{}
 	}
-	required, ok := configuredParentTrialSecurity(manager.cfg)
+	manager.mu.Lock()
+	linkCfg := manager.cfg
+	manager.mu.Unlock()
+	required, ok := configuredParentTrialSecurity(linkCfg)
 	if !ok {
-		return absent
+		return absent, cachedCandidate{}
 	}
 	current, err := link.CurrentParentAssociation()
-	if err != nil || (!cfg.DynamicTargets && current.BSSID == cfg.TargetBSSID) || current.SSID != manager.cfg.SSID {
-		return absent
+	if err != nil || (!cfg.DynamicTargets && current.BSSID == cfg.TargetBSSID) || current.SSID != linkCfg.SSID {
+		return absent, cachedCandidate{}
 	}
 	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
 	if err != nil {
-		return absent
+		return absent, cachedCandidate{}
 	}
 	guard := backhaul.LinuxParentNetworkGuard{}
-	state, err := guard.Capture(manager.cfg.IfName)
+	state, err := guard.Capture(linkCfg.IfName)
 	if err != nil || !parentSourcePresent(state, forward.Source) {
-		return absent
+		return absent, cachedCandidate{}
 	}
 	forward.BridgeMaster = state.BridgeMaster
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
-	err = forward.Verify(ctx, manager.cfg.IfName, current)
+	err = forward.Verify(ctx, linkCfg.IfName, current)
 	cancel()
 	if err != nil {
-		return absent
+		return absent, cachedCandidate{}
 	}
-	candidates, err := link.CachedCandidates(manager.cfg.SSID, 3*time.Second)
+	candidates, err := link.CachedCandidates(linkCfg.SSID, 3*time.Second)
 	if err != nil {
-		return absent
+		return absent, cachedCandidate{}
 	}
-	target, ok := selectRuntimeParentCandidate(candidates, uint8(manager.cfg.Phy),
+	candidates, err = backhaul.CompatibleParentCandidates(linkCfg.Phy, candidates)
+	if err != nil {
+		return absent, cachedCandidate{}
+	}
+	target, ok := selectRuntimeParentCandidate(candidates, uint8(linkCfg.Phy),
 		current, required, cfg.TargetBSSID, cfg.DynamicTargets, time.Now())
 	if ok {
-		return pathtelemetry.TrialReadiness{Present: true, Radio: target.Radio,
-			CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID,
-			FrequencyMHz: target.FrequencyMHz, ServiceMeasureReady: cfg.Measure.Enabled}
+		for _, raw := range candidates {
+			if raw.BSSID == target.BSSID && raw.FrequencyMHz == int(target.FrequencyMHz) {
+				return pathtelemetry.TrialReadiness{Present: true, Radio: target.Radio,
+					CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID, FrequencyMHz: target.FrequencyMHz,
+					ServiceMeasureReady: cfg.Measure.Enabled}, cachedCandidate{radio: target.Radio, candidate: raw}
+			}
+		}
 	}
-	return absent
+	return absent, cachedCandidate{}
 }
 
 // A dynamic trial advertises only one exact BSS at a time. The controller must
@@ -245,7 +262,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			manager.endParentTrial()
 		}
 	}()
-	if !freshExactParentCandidate(link, manager.cfg, d) {
+	if backhaul.CheckAPChannel(manager.cfg.Phy, int(d.FrequencyMHz)) != nil || !freshExactParentCandidate(link, manager.cfg, d) {
 		return rejected
 	}
 	guard := backhaul.LinuxParentNetworkGuard{}

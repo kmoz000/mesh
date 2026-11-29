@@ -2021,7 +2021,7 @@ func runAgent(args []string) error {
 		defer stopPathTelemetry()
 	}
 	if pathTrial != nil {
-		stopParentReadiness := startParentReadinessWorker(pathTrial, parentRuntimeCfg, bhMgr)
+		stopParentReadiness := startParentReadinessWorker(pathTrial, parentRuntimeCfg, bhMgr, pathCache)
 		defer stopParentReadiness()
 	}
 

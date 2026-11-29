@@ -167,3 +167,26 @@ func TestPathTelemetryCacheFindsMeshAPAfterUnrelatedHostapdSockets(t *testing.T)
 		t.Fatalf("mesh AP hidden by unrelated sockets: %+v, %v", extras, ok)
 	}
 }
+
+func TestTrialScanPrecedesOlderAdvisoryCacheAndKeepsItsOriginalAge(t *testing.T) {
+	now := time.Now()
+	target := backhaul.Candidate{SSID: "mesh", BSSID: [6]byte{2, 1}, FrequencyMHz: 5180, SignalDBm: -46,
+		ObservedAt: now.Add(-time.Second), AKMAdvertised: "SAE", PMFKnown: true, PMF: 2}
+	cache := newPathTelemetryCache(nil, nil)
+	cache.readyCandidate = cachedCandidate{3, target}
+	stale := target
+	stale.ObservedAt = now.Add(-8 * time.Second)
+	cache.cachedCandidate[0] = cachedCandidate{3, stale}
+	other := target
+	other.BSSID[1]++
+	cache.cachedCandidate[1] = cachedCandidate{3, other}
+	cache.numCachedCandidate = 2
+	got, _ := cache.Snapshot(now)
+	if got.NumCandidates != 2 || got.Candidates[0].BSSID != target.BSSID || got.Candidates[0].AgeMS != 1000 {
+		t.Fatalf("lost or duplicated ready candidate: %+v", got.Candidates)
+	}
+	got, _ = cache.Snapshot(now.Add(3 * time.Second))
+	if got.NumCandidates != 2 || got.Candidates[0].AgeMS != 11000 {
+		t.Fatalf("expired readiness refreshed old scan: %+v", got.Candidates)
+	}
+}

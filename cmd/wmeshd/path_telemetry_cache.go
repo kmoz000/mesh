@@ -74,6 +74,7 @@ type pathTelemetryCache struct {
 	refreshing              bool
 	cachedAP                [pathtelemetry.MaxAPBSS]cachedAP
 	numCachedAP             int
+	readyCandidate          cachedCandidate // last independently read BSS advertised for a guarded trial
 	cachedCandidate         [pathtelemetry.MaxCandidates]cachedCandidate
 	numCachedCandidate      int
 	cachedParentStations    [pathtelemetry.MaxParentStations]cachedParentStation
@@ -277,7 +278,7 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 		return out, false
 	}
 	c.mu.Lock()
-	aps, candidates := c.cachedAP, c.cachedCandidate
+	aps, candidates, ready := c.cachedAP, c.cachedCandidate, c.readyCandidate
 	nAP, nCandidate := c.numCachedAP, c.numCachedCandidate
 	parentStations, nParentStations := c.cachedParentStations, c.numCachedParentStations
 	proof := c.parentProof
@@ -288,9 +289,24 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 			out.NumAPBSS++
 		}
 	}
-	for i := 0; i < nCandidate; i++ {
-		if candidate, ok := pathtelemetry.CandidateFromCache(candidates[i].candidate, candidates[i].radio, now); ok {
-			out.Candidates[out.NumCandidates] = candidate
+	// Put the exact trial BSS first so truncating advisory candidates for
+	// the wire budget cannot separate fresh readiness from its scan evidence.
+	if candidate, ok := pathtelemetry.CandidateFromCache(ready.candidate, ready.radio, now); ok && candidate.AgeMS <= 3000 {
+		local := false
+		for _, ap := range out.APBSS[:out.NumAPBSS] {
+			local = local || ap.BSSID == candidate.BSSID
+		}
+		if !local {
+			out.Candidates[0] = candidate
+			out.NumCandidates++
+		}
+	}
+	for i := 0; i < nCandidate && out.NumCandidates < len(out.Candidates); i++ {
+		if c, ok := pathtelemetry.CandidateFromCache(candidates[i].candidate, candidates[i].radio, now); ok {
+			if out.NumCandidates > 0 && c.BSSID == out.Candidates[0].BSSID && c.Radio == out.Candidates[0].Radio {
+				continue
+			}
+			out.Candidates[out.NumCandidates] = c
 			out.NumCandidates++
 		}
 	}
