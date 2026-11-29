@@ -56,7 +56,9 @@ func (c *Controller) ArmRouteDirective(id wmproto.NodeID, boot wmproto.BootID, s
 		d.ID == 0 || d.PlanHash == ([16]byte{}) || d.TrialSeconds == 0 || d.TrialSeconds > 30 {
 		return ErrRouteNotReady
 	}
-	if err := c.claimStoreCurrent(); err != nil { return ErrRouteNotReady }
+	if err := c.claimStoreCurrent(); err != nil {
+		return ErrRouteNotReady
+	}
 	cfg := c.findAgent(id)
 	n := c.find(id)
 	if cfg == nil || n == nil || !cfg.havePinned || cfg.pinnedBoot != boot ||
@@ -132,7 +134,8 @@ func (c *Controller) checkRouteOutcome(cfg *agentCfg, h wmproto.Header, o pathte
 		o.PlanHash != p.directive.PlanHash ||
 		o.DHCPGeneration != p.directive.DHCPGeneration ||
 		o.LeaseGeneration != p.directive.LeaseGeneration ||
-		(p.outcome.Present && p.outcome != o) {
+		(p.outcome.Present && p.outcome != o &&
+			!(p.outcome.Status != pathtelemetry.RouteRejected && o.Status == pathtelemetry.RouteRejected)) {
 		return ErrRouteOutcome
 	}
 	return nil
