@@ -105,6 +105,12 @@ count as active. A Linux socket sequence exercises both links up, either
 link lost, return and both down without mutating a radio. It proves status
 accounting only; the live two-link forwarding gate remains open.
 
+A guarded [AP BSS fault-transition API](mlo-ap-link-fault-reconcile-2026-11-29.md)
+now requires a verified surviving BSS and independent fallback before
+re-adding a missing BSS, and rolls back if repair takes down its partner.
+Fault-injection tests pass. It has no daemon caller or T2 survivor trial;
+the earlier MLO link-loss failure remains the hardware result.
+
 The [relay netifd reconciliation trial](t2-relay-netifd-reconcile-2026-11-29.md)
 found stale `.1` operating state after the `.2` LAN migration. The guarded
 `ifdown/ifup lan` trial reconciled UCI, kernel and netifd to `.2`, and both
@@ -151,8 +157,23 @@ rules and a root return route. Concurrent source-bound 100 ms traffic passed
 100/100 in each direction; post-cleanup radio probes passed 30/30 each way.
 The route, rules, namespace and veth were removed, with boot/config/daemon
 identities unchanged. This proves a possible L3 path on the T2 pair, but no
-physical client, roaming continuity, production route lifecycle or wired
+physical client, roaming continuity, qualified production route lifecycle or wired
 failover.
+
+An opt-in [routed-client lifecycle](../design/routed-client-lifecycle.md)
+now writes a durable local intent before installing scoped routes or firewall
+rules, verifies their readback, and withdraws on stale evidence or drift.
+Its planner distinguishes client and management prefixes and requires exact
+client DHCP/gateway proof. The daemon does not construct this manager yet;
+authenticated two-node coordination and a qualified client DHCP scope remain
+missing, so the live routers still use their original client path.
+
+An [isolated live DHCP/L3 trial](t2-relay-client-dhcp-lab-2026-11-29.md)
+used a temporary relay bridge and standalone DHCP server to lease `.201.10`
+with gateway `.201.1`. A virtual client reached root 3/3 in each direction;
+the bridge, route, rules and server were removed. Since `ath3` and the
+production `br-lan` did not participate, this remains a laboratory result
+on the real routers, not qualification of client AP forwarding.
 
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
