@@ -27,6 +27,14 @@ type Ops interface {
 	Del(bridge, ifname string) error
 }
 
+// OwnAddressConflictOps is an optional pre-handoff check. LinuxOps probes the
+// unbridged mesh port for another host using a local bridge IPv4 address. A
+// positive answer prevents a duplicate LAN address from being bridged into
+// the upstream network. Probe errors fail closed.
+type OwnAddressConflictOps interface {
+	OwnAddressConflict(bridge, mesh string) (bool, error)
+}
+
 // Manager keeps wired and wireless forwarding mutually exclusive. Reconcile
 // is intended for the agent's single-threaded 500 ms tick.
 type Manager struct {
@@ -119,6 +127,17 @@ func (m *Manager) Reconcile(meshReady bool) (selected string, changed bool, err 
 			changed = true
 		}
 	} else {
+		if meshMaster != m.cfg.Bridge {
+			if probe, ok := m.ops.(OwnAddressConflictOps); ok {
+				conflict, probeErr := probe.OwnAddressConflict(m.cfg.Bridge, m.cfg.Mesh)
+				if probeErr != nil {
+					return m.selected, false, fmt.Errorf("uplink: mesh address preflight: %w", probeErr)
+				}
+				if conflict {
+					return m.selected, false, errors.New("uplink: mesh address preflight found duplicate bridge IPv4 address")
+				}
+			}
+		}
 		if wiredMaster == m.cfg.Bridge {
 			if err := m.ops.Del(m.cfg.Bridge, m.cfg.Wired); err != nil {
 				return m.selected, false, fmt.Errorf("uplink: detach wired: %w", err)

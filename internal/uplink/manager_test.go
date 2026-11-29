@@ -16,6 +16,18 @@ type fakeOps struct {
 	failAfterAdd string
 }
 
+type addressProbeOps struct {
+	*fakeOps
+	conflict bool
+	err      error
+	checks   int
+}
+
+func (p *addressProbeOps) OwnAddressConflict(_, _ string) (bool, error) {
+	p.checks++
+	return p.conflict, p.err
+}
+
 func (f *fakeOps) Carrier(string) (bool, error)       { return f.carrier, nil }
 func (f *fakeOps) Master(name string) (string, error) { return f.master[name], nil }
 func (f *fakeOps) Add(bridge, name string) error {
@@ -75,6 +87,47 @@ func TestWiredMeshFailoverNeverBridgesBoth(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f.log, []string{"del eth1", "add wmbhsta0", "del wmbhsta0", "add eth1"}) {
 		t.Fatalf("restore order: %v", f.log)
+	}
+}
+
+func TestMeshHandoffRefusesDuplicateAddressOrFailedPreflight(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		conflict bool
+		err      error
+	}{
+		{name: "duplicate root LAN address", conflict: true},
+		{name: "probe unavailable", err: errors.New("injected raw socket failure")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeOps{carrier: false, master: map[string]string{"eth1": "br-lan"}}
+			p := &addressProbeOps{fakeOps: f, conflict: tc.conflict, err: tc.err}
+			m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0"}, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, changed, err := m.Reconcile(true); err == nil || changed {
+				t.Fatalf("unsafe handoff accepted: changed=%v err=%v", changed, err)
+			}
+			if p.checks != 1 || len(f.log) != 0 || f.master["eth1"] != "br-lan" || f.master["wmbhsta0"] != "" {
+				t.Fatalf("preflight changed bridge: checks=%d log=%v masters=%v", p.checks, f.log, f.master)
+			}
+		})
+	}
+	f := &fakeOps{carrier: false, master: map[string]string{"eth1": "br-lan"}}
+	p := &addressProbeOps{fakeOps: f}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0"}, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected, changed, err := m.Reconcile(true); err != nil || !changed || selected != "wmbhsta0" {
+		t.Fatalf("verified handoff failed: selected=%q changed=%v err=%v", selected, changed, err)
+	}
+	if p.checks != 1 {
+		t.Fatalf("preflight checks=%d", p.checks)
+	}
+	if _, _, err := m.Reconcile(true); err != nil || p.checks != 1 {
+		t.Fatalf("re-probed an already attached mesh: checks=%d err=%v", p.checks, err)
 	}
 }
 
