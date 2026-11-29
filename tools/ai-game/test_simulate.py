@@ -1,6 +1,8 @@
 import unittest
+import tempfile
+from pathlib import Path
 
-from simulate import CAUSES, FEATURES, FORMULAS, HORIZON_TICKS, make_episode
+from simulate import CAUSES, FEATURES, FORMULAS, HORIZON_TICKS, make_episode, open_output
 
 
 class GameTest(unittest.TestCase):
@@ -27,6 +29,15 @@ class GameTest(unittest.TestCase):
         rows = list(make_episode(5, 7, 64))
         self.assertTrue(all(not row["duration_available"] for row in rows))
         self.assertTrue(all(row["features"][14:18] == [0.5, 0.5, 0.0, 0.0] for row in rows))
+
+    def test_compressed_output_has_reproducible_header(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.jsonl.gz"
+            second = Path(directory) / "second.jsonl.gz"
+            for path in (first, second):
+                with open_output(path) as out:
+                    out.write('{"episode":1}\n')
+            self.assertEqual(first.read_bytes(), second.read_bytes())
 
 
 if __name__ == "__main__":

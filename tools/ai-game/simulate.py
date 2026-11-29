@@ -7,9 +7,11 @@ is deliberately not a device trace and cannot establish field accuracy.
 
 import argparse
 import gzip
+import io
 import json
 import math
 import random
+from contextlib import contextmanager
 from pathlib import Path
 
 SCHEMA = "wmesh-rf-v2-research-20-20261129"
@@ -134,9 +136,19 @@ def make_episode(seed, episode_id, ticks):
                    outage=int(s["outage"]), imminent=int(upcoming and not s["outage"]))
 
 
+@contextmanager
 def open_output(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    return gzip.open(path, "wt", encoding="utf-8") if path.suffix == ".gz" else path.open("w", encoding="utf-8")
+    if path.suffix == ".gz":
+        # gzip.open records the path and wall-clock time in the header. Fix
+        # both so the compressed artifact hash is reproducible across runs.
+        with path.open("wb") as raw:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as compressed:
+                with io.TextIOWrapper(compressed, encoding="utf-8") as out:
+                    yield out
+    else:
+        with path.open("w", encoding="utf-8") as out:
+            yield out
 
 
 def main():
