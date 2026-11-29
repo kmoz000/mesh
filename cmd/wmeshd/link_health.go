@@ -99,7 +99,7 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 		TXBytesBits: s.TxBytesBits, RXBytesBits: s.RxBytesBits,
 		TXDurationUs: s.TxDurationUS, RXDurationUs: s.RxDurationUS,
 	}
-	if survey != nil && survey.NoiseDBm != 0 && survey.ActiveMs != 0 {
+	if survey != nil && survey.CompleteForModel() {
 		obs.NoiseDBm = survey.NoiseDBm
 		obs.BusyPct = uint8(survey.Utilization() * 255)
 	}
@@ -123,7 +123,7 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 			RXRate100Kbps: s.RxBitrate100kbps,
 			HasTXRate:     s.HaveTx, HasRXRate: s.HaveRx,
 			HasTXDuration: s.HaveTxDuration, HasRXDuration: s.HaveRxDuration,
-			HasSurvey:    survey != nil && survey.NoiseDBm != 0 && survey.ActiveMs != 0,
+			HasSurvey:    survey != nil && survey.CompleteForModel(),
 			HasTXPackets: s.HaveTxPackets, HasTXRetries: s.HaveTxRetries,
 			HasTXFailed: s.HaveTxFailed, HasTXBytes: s.HaveTxBytes, HasRXBytes: s.HaveRxBytes,
 		}

@@ -76,7 +76,8 @@ func TestLinkHealthUsesValidSurveyWithoutInventingMissingData(t *testing.T) {
 		TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true,
 		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
 	now := time.Unix(250, 0)
-	h.observeWithSurvey(1, s, &nlwifi.Survey{FreqMHz: 6595, NoiseDBm: -94, ActiveMs: 100, BusyMs: 20}, now)
+	h.observeWithSurvey(1, s, &nlwifi.Survey{FreqMHz: 6595, NoiseDBm: -94, ActiveMs: 100, BusyMs: 20,
+		HaveFreq: true, HaveNoise: true, HaveTime: true, HaveBusy: true}, now)
 	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
 	if got := state.samples[0]; got.NoiseDBm != -94 || got.BusyPct != 51 {
 		t.Fatalf("valid survey was not copied: %+v", got)

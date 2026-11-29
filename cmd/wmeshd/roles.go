@@ -2334,7 +2334,7 @@ func runAgent(args []string) error {
 					continue
 				}
 				sv, ok, serr := nlwifi.SurveyInUse(idx)
-				if serr != nil || !ok {
+				if serr != nil || !ok || !sv.CompleteForModel() {
 					continue
 				}
 				surveys = append(surveys, surveyInfo{

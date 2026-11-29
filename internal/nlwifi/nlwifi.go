@@ -48,10 +48,22 @@ func (s Station) RxMbps() float64 { return float64(s.RxBitrate100kbps) / 10 }
 func (s Station) TxMbps() float64 { return float64(s.TxBitrate100kbps) / 10 }
 
 type Survey struct {
-	FreqMHz  uint32
-	NoiseDBm int8
-	ActiveMs uint64
-	BusyMs   uint64
+	FreqMHz   uint32
+	NoiseDBm  int8
+	ActiveMs  uint64
+	BusyMs    uint64
+	HaveFreq  bool
+	HaveNoise bool
+	HaveTime  bool
+	HaveBusy  bool
+}
+
+// CompleteForModel requires the raw driver to report every channel feature.
+// A missing busy counter is not an idle channel, and a missing noise value is
+// not a 0 dBm observation.
+func (s Survey) CompleteForModel() bool {
+	return s.HaveFreq && s.HaveNoise && s.HaveTime && s.HaveBusy &&
+		s.FreqMHz > 0 && s.NoiseDBm < 0 && s.ActiveMs > 0 && s.BusyMs <= s.ActiveMs
 }
 
 func (s Survey) Utilization() float64 {
@@ -128,7 +140,13 @@ func SurveyInUse(ifindex int) (Survey, bool, error) {
 	if err != nil || !ok {
 		return Survey{}, ok, err
 	}
-	return Survey{FreqMHz: s.FrequencyMHz, NoiseDBm: s.NoiseDBm, ActiveMs: s.TimeMs, BusyMs: s.BusyMs}, true, nil
+	return Survey{
+		FreqMHz: s.FrequencyMHz, NoiseDBm: s.NoiseDBm, ActiveMs: s.TimeMs, BusyMs: s.BusyMs,
+		HaveFreq:  s.Have&nl80211.SurveyHasFrequency != 0,
+		HaveNoise: s.Have&nl80211.SurveyHasNoise != 0,
+		HaveTime:  s.Have&nl80211.SurveyHasTime != 0,
+		HaveBusy:  s.Have&nl80211.SurveyHasBusy != 0,
+	}, true, nil
 }
 
 func SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16) error {

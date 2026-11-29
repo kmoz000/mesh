@@ -7,7 +7,9 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 
@@ -18,7 +20,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: nlprobe <iface> [iface...] | --interfaces | --check-ap-channel PHY FREQ_MHZ")
+		fmt.Fprintln(os.Stderr, "usage: nlprobe <iface> [iface...] | --interfaces | --station-json IFACE PEER_MAC | --check-ap-channel PHY FREQ_MHZ")
 		os.Exit(2)
 	}
 	if os.Args[1] == "--interfaces" {
@@ -38,6 +40,44 @@ func main() {
 			}
 			fmt.Printf("ifindex=%d name=%s phy=%d type=%d freq_mhz=%s\n",
 				iface.Ifindex, iface.Name, iface.Wiphy, iface.Type, channel)
+		}
+		return
+	}
+	if os.Args[1] == "--station-json" {
+		if len(os.Args) != 4 {
+			fmt.Fprintln(os.Stderr, "usage: nlprobe --station-json IFACE PEER_MAC")
+			os.Exit(2)
+		}
+		ifindex, err := nlwifi.IfIndex(os.Args[2])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "interface:", err)
+			os.Exit(1)
+		}
+		mac, err := net.ParseMAC(os.Args[3])
+		if err != nil || len(mac) != 6 || mac[0]&1 != 0 {
+			fmt.Fprintln(os.Stderr, "invalid unicast peer MAC")
+			os.Exit(2)
+		}
+		var peer [6]byte
+		copy(peer[:], mac)
+		station, found, err := nlwifi.GetStation(ifindex, peer)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "exact peer station:", err)
+			os.Exit(1)
+		}
+		if !found {
+			fmt.Fprintln(os.Stderr, "exact peer station unavailable")
+			os.Exit(1)
+		}
+		survey, surveyFound, surveyErr := nlwifi.SurveyInUse(ifindex)
+		if surveyErr != nil {
+			fmt.Fprintln(os.Stderr, "survey:", surveyErr)
+			os.Exit(1)
+		}
+		doc := stationDiagnostic(os.Args[2], ifindex, station, survey, surveyFound)
+		if err := json.NewEncoder(os.Stdout).Encode(doc); err != nil {
+			fmt.Fprintln(os.Stderr, "encode:", err)
+			os.Exit(1)
 		}
 		return
 	}
@@ -68,9 +108,12 @@ func main() {
 		fmt.Printf("=== %s (ifindex %d) ===\n", iface, idx)
 		if sv, ok, err := nlwifi.SurveyInUse(idx); err != nil {
 			fmt.Printf("  survey: error: %v\n", err)
-		} else if ok {
+		} else if ok && sv.CompleteForModel() {
 			fmt.Printf("  survey: freq=%dMHz noise=%ddBm util=%.1f%% (busy=%d active=%d ms)\n",
 				sv.FreqMHz, sv.NoiseDBm, sv.Utilization()*100, sv.BusyMs, sv.ActiveMs)
+		} else if ok {
+			fmt.Printf("  survey: incomplete in-use entry (freq=%t noise=%t time=%t busy=%t)\n",
+				sv.HaveFreq, sv.HaveNoise, sv.HaveTime, sv.HaveBusy)
 		} else {
 			fmt.Println("  survey: no in-use channel reported")
 		}
