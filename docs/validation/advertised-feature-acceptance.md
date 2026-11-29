@@ -18,6 +18,25 @@ topology, traffic endpoints, raw samples, failures and rollback outcome.
 | On-device AI | Compact model remains disabled on T2. A [216,000-row synthetic game and separate-seed evaluation](ai-game-2026-11-29.md) failed its predeclared gate: 3/50 outages recalled at 4.19 false alarms per simulated router-day. A [frozen deterministic refinement on a fresh seed](ai-game-refined-2026-11-29.md) also failed: 4/13 fading incidents at 10.42 false alarms per simulated router-day. The [one-hour relay capture](t2-field-hour-2026-11-29.md) had 1,800 valid rows, zero complete v1 model inputs because TX/RX duration was missing, and no positive traffic-outage labels; deterministic anomaly/degrading flags stayed clear in all 1,800 rows. The [V2 offline replay](../../tools/predict-v2-replay/README.md) reproduced 1,800/1,800 feature rows with no sequence, boot, counter-reset or timing gaps (source SHA-256 `34bca748608dfffdcb3541d963a1f7ccb8dee14eab0d46e90b1835c228cf8366`; feature SHA-256 `743b4edb333b34537d1bd35f671968cd5b4d0da81ea52390ec4581f2542c566d`). TX/RX durations and survey were absent in every row, and zero TX-failed remained unknown. V2 can emit a bounded opt-in shadow trace without inference. This establishes feature integrity, not model accuracy. | Collect labelled histories across devices, sites and faults; freeze a device/time holdout; train and calibrate V2; show false alarms per router-day, outage recall and lead time, and prove deterministic fallback under missing features before any model action. |
 | Install and rollback | The [exact CI candidate 22c49f1](t2-22c49f1-guarded-rollout-2026-11-29.md) was installed relay-first and root-second on both T2s with timer and boot rollback guards, exact binary hashes and bidirectional 100 ms probes. Both guards were committed and disarmed after clean postinstall windows. The [independent management monitor](t2-candidate22-independent-management-2026-11-29.md) records three isolated overlay misses during root restart and separate `wantasticd` update outages. | Install and rollback on each supported firmware/device profile with binary hashes, independent management and traffic checks. Publish only profiles that passed; detect unsupported capabilities instead of assuming Wi-Fi 7, 320 MHz, two radios or MLO. |
 
+The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
+exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
+finite per-hop queues, cutover drops and traffic-gap arithmetic. Its six
+scenarios are synthetic and do not satisfy the real roaming or MLO gates.
+The runtime audit also found that the `HealRelocate` path constructs a
+targetless steering request that the dispatcher rejects; no client BTM or
+association outcome follows from that path.
+
+The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
+uses fresh, source-bound capacity, demand, goodput, latency, loss and path
+identity to propose a temporary cap only after sustained simultaneous
+contention. Its 10,000-epoch gain is synthetic; there is no production
+actuator or field-qualified adaptive policy. The
+[field AI provenance audit](t2-deauth-field-ai-provenance-2026-11-29.md)
+replayed the actual ten injected deauth trials with the independent relay
+probe. It found two three-miss traffic outages and eight apparent precursor
+rows, all attributable to forced faults. There are zero qualified natural
+positive field events, so V2 field accuracy remains unmeasured.
+
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
