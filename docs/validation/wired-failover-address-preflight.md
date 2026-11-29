@@ -18,8 +18,12 @@ the unbridged simulated mesh port. The selector logged the conflict and left
 the wired port attached while the mesh port remained outside the relay bridge.
 The reproducible test is `sh tools/uplink-lab.sh build/uplink-lab-result.txt`.
 
-The T2 relay and root have both previously carried `192.168.200.1` on their
-LAN bridges, so this closes a specific unsafe handoff path. It does not
-replace the required unique-address configuration, prove ARP behavior through
-QSDK four-address Wi-Fi, or qualify a physical cable-loss/client-forwarding
-trial. The runtime feature remains opt-in and excludes MLO forwarding.
+On 29 November 2026 UTC, a temporary ARM64 binary invoking the same
+`LinuxOps.OwnAddressConflict` method ran on the live relay without changing a
+bridge or radio. The relay reported `192.168.200.1/24` on `br-lan` and
+`10.98.98.2/30` on `wmbhsta0`; the probe returned `conflict=true`. The test
+binary was removed. This verifies that the conflicting upstream address is
+observable over the current QSDK backhaul. It does not replace the required
+unique-address configuration or qualify a physical cable-loss/client-
+forwarding trial. The runtime feature remains opt-in and excludes MLO
+forwarding.
