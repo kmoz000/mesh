@@ -1,15 +1,10 @@
 # Client roaming proof path
 
-The targeted BTM planner in `internal/steering` can form a non-forcing
-802.11v suggestion, but the controller has no production call site for it.
-`WMESH_STEERING=1` records a steering opt-in request; hostapd event observation
-is independent of that flag. Status reports `enabled=false`,
-`opt_in_requested=true`, and
-`client_roaming=unavailable_missing_verified_target_and_score` when requested.
-No client BTM is sent from the weak backhaul
-`HealRelocate` signal.
+The current local scheduler can invite a protected client to an operator-configured hostapd neighbor. Controller and agent services expose this opt-in through `wmesh.global.steering=1` and `wmesh.global.steering_interfaces`, a space- or comma-separated list of client-facing AP netdevs. The default scope is empty. Each node visits one AP and one station per 15-second pass. It requires a current authorized PMF client with at least 60 seconds of association, fresh client beacon measurements and a candidate advantage of at least 6 dB. Accepted invitations suppress further evaluations of that client on the same node for five minutes. Held and failed evaluations wait at least one minute. `kernel_stack.steering` reports the interface scope, evaluation counts, errors, hostapd-accepted sends and observed BTM responses. The separate cross-node ownership and forwarding requirements below apply to controller-selected targets outside this local neighbor-database path.
 
-Candidate code adds the read-only `wmeshd client-station` diagnostic for the
+The controller's weak backhaul `HealRelocate` signal remains advisory. Client invitations originate in the separately configured fronthaul scheduler. When steering is requested without an AP interface, status reports `enabled=false` and `client_roaming=waiting_for_fronthaul_interfaces`.
+
+Use the read-only `wmeshd client-station` diagnostic for the
 node currently hosting a client AP:
 
 ```sh

@@ -93,6 +93,8 @@ config wmesh 'global'
 
 	# --- client steering (requires a verified target BSS; opt-in) ---
 	option steering '0'
+	# Space- or comma-separated client-facing AP netdevs allowed to steer.
+	option steering_interfaces ''
 
 	# --- optional 802.11s mesh path (runtime vdev; used only when mesh11s is '1') ---
 	option mesh11s '0'

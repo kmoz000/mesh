@@ -1527,6 +1527,11 @@ func runController(args []string) error {
 	// Open event listeners for nl80211 multicast and hostapd events.
 	kmet := &kstackMetrics{}
 	hubState := &eventHubState{}
+	stopClientRoaming, err := startClientRoaming(kmet, hubState)
+	if err != nil {
+		return err
+	}
+	defer stopClientRoaming()
 
 	// HealRelocate is an advisory weak-link signal. It has no destination BSS,
 	// station security, or comparable target score. The separate parent-trial
@@ -1554,15 +1559,7 @@ func runController(args []string) error {
 			kmet.StaDisconnects.Add(1)
 			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
-		hub.onBTMResponse = func(ev hostapd.BTMResponseEvent) {
-			kmet.BTMResponses.Add(1)
-			if ev.StatusCode == 0 {
-				kmet.BTMAccepts.Add(1)
-			} else {
-				kmet.BTMRejects.Add(1)
-			}
-			fmt.Fprintf(os.Stderr, "steering: observed BTM response sta=%x status=%d iface=%s (association outcome unverified)\n", ev.MAC, ev.StatusCode, ev.Iface)
-		}
+		hub.onBTMResponse = kmet.observeBTM
 		hub.onCSAFinished = func(ev hostapd.CSAEvent) {
 			kmet.CSAEvents.Add(1)
 			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)
@@ -1579,12 +1576,6 @@ func runController(args []string) error {
 			}
 		}
 		hub.addToLoop(loop)
-	}
-	if steeringEnabled() {
-		hubState.SteeringRequested = true
-		fmt.Fprintln(os.Stderr, "steering: opt-in requested; client dispatch unavailable without verified target and score")
-	} else {
-		fmt.Fprintln(os.Stderr, "steering: disabled (opt-in WMESH_STEERING=1 required)")
 	}
 
 	// Inject vendor IE into AP beacons.
@@ -2180,6 +2171,11 @@ func runAgent(args []string) error {
 	// Open event listeners for nl80211 multicast and hostapd events.
 	agentKmet := &kstackMetrics{}
 	agentHubState := &eventHubState{}
+	stopClientRoaming, err := startClientRoaming(agentKmet, agentHubState)
+	if err != nil {
+		return err
+	}
+	defer stopClientRoaming()
 	agentHub, agentHubErr := openEventHub()
 	if agentHubErr != nil {
 		fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", agentHubErr)
@@ -2199,6 +2195,7 @@ func runAgent(args []string) error {
 			agentKmet.StaDisconnects.Add(1)
 			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
+		agentHub.onBTMResponse = agentKmet.observeBTM
 		agentHub.onCSAFinished = func(ev hostapd.CSAEvent) {
 			agentKmet.CSAEvents.Add(1)
 			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)

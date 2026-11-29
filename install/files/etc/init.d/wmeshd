@@ -18,7 +18,7 @@ start_service() {
 
 	local enabled role net nodeid controller_id key_file key_id
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file bh_orphan_takeover gps rssi_magnitude
-	local mlo_ssid mlo_radios mlo_freqs gps_file steering busy_poll_us predict_model
+	local mlo_ssid mlo_radios mlo_freqs gps_file steering steering_ifaces busy_poll_us predict_model
 	local bh_route_addr bh_route_gw bh_route_metric
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
 	local uplink_failover uplink_bridge uplink_wired_if uplink_health_target
@@ -53,6 +53,7 @@ start_service() {
 	config_get_bool gps      global gps 0
 	config_get gps_file      global gps_file ''
 	config_get_bool steering global steering 0
+	config_get steering_ifaces global steering_interfaces ''
 	config_get busy_poll_us  global busy_poll_us ''
 	config_get predict_model global predict_model ''
 	config_get_bool mesh11s  global mesh11s 0
@@ -171,7 +172,10 @@ start_service() {
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	[ -n "$gps_file" ] && procd_append_param env "WMESH_GPS_FILE=$gps_file"
-	[ "$steering" = "1" ] && procd_append_param env WMESH_STEERING=1
+	if [ "$steering" = "1" ]; then
+		procd_append_param env WMESH_STEERING=1
+		[ -n "$steering_ifaces" ] && procd_append_param env "WMESH_STEERING_INTERFACES=$steering_ifaces"
+	fi
 	[ -n "$busy_poll_us" ] && procd_append_param env "WMESH_BUSY_POLL_US=$busy_poll_us"
 	[ "$role" != "root" ] && [ -n "$predict_model" ] && procd_append_param env "WMESH_PREDICT_WEIGHTS=$predict_model"
 	if [ "$mesh11s" = "1" ]; then

@@ -476,7 +476,11 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 		if s.BackhaulRelocation != "deferred_to_verified_parent_trial" {
 			t.Fatalf("kernel_stack.steering backhaul relocation contract: %s", raw)
 		}
-		if s.ClientRoaming != "unavailable_missing_verified_target_and_score" {
+		wantMode := "disabled"
+		if requested {
+			wantMode = "waiting_for_fronthaul_interfaces"
+		}
+		if s.ClientRoaming != wantMode {
 			t.Fatalf("kernel_stack.steering client roaming contract: %s", raw)
 		}
 		if s.Responses == nil || *s.Responses != 4 || s.Accepted == nil || *s.Accepted != 2 || s.Rejected == nil || *s.Rejected != 2 {
