@@ -30,6 +30,10 @@ AP
 
 parent_agent() { # namespace, ID, pairwise key, radio, initial AP, extra CLI flags
 	n=$1 id=$2 key=$3 dev=$4 first=$5; shift 5
+	if [ "$n" = B ] && [ -n "${measure_ip:-}" ]; then
+		set -- "$@" -parent-trial-measure-experimental -parent-trial-measure-ip "$measure_ip" \
+			-parent-trial-measure-port 8191 -parent-trial-measure-path /probe.bin -parent-trial-measure-bytes 1048576
+	fi
 	# Caller passes only fixture-owned arguments.
 	in_ "$n" sh -c "umask 077; echo '$key' > /etc/wmeshd/control.key
 		WMESH_AP_MODE=relay WMESH_BACKHAUL_SSID='$SSID' WMESH_BACKHAUL_RADIO='$dev' \
@@ -46,6 +50,11 @@ parent_reconciled() {
 
 parent_switch() {
 	case_name=${1:-parent-switch}
+	measure_ip=
+	case "$case_name" in
+		parent-service-gain) measure_node=C; measure_ip=10.77.0.1 ;;
+		parent-service-loss) measure_node=A; measure_ip=10.77.0.2 ;;
+	esac
 	down; mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB" || return 1
 	radios
 	set -- $(cat "$LAB/phys")
@@ -86,6 +95,19 @@ parent_switch() {
 			in_ C nft list chain inet parent_fault input | grep -q 'counter packets 0 bytes' || return 1
 		expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
 	fi
+	if [ -n "$measure_ip" ]; then
+		# Shape both directions of the relay-to-root hop. The leaf reaches a
+		# root-hosted service more directly after switching, but a service
+		# hosted on its old relay now crosses the impaired hop.
+		port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
+		case "$port" in wmbh0.sta[0-9]*) ;; *) return 1 ;; esac
+		in_ C tc qdisc add dev "$port" root netem delay 4ms rate 30mbit &&
+			in_ A tc qdisc add dev wmbhsta0 root netem delay 4ms rate 30mbit || return 1
+		in_ "$measure_node" sh -c "/root/wmesh-measure-endpoint -listen '$measure_ip:8191' -path /probe.bin -bytes 1048576 </dev/null >/tmp/service.log 2>&1 &"
+		if [ "$case_name" = parent-service-loss ]; then
+			expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
+		fi
+	fi
 	boot=$(cat /proc/sys/kernel/random/boot_id)
 	in_ C sh -ec "umask 077
 		printf '%s\n' '$AID 1 $KEY_A' '$BID 1 $KEY_B' > /etc/wmeshd/agents.txt
@@ -97,6 +119,29 @@ parent_switch() {
 	echo "initial_parent=$start target=$root_bss station=$sta"
 	wait_ 90 parent_reconciled || return 1
 	final=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+	if [ -n "$measure_ip" ]; then
+		in_ B grep 'parent-service:' /tmp/wmeshd.log
+		# Tie both complete measurements to the reconciled directive.
+		trial_id=$(in_ C sed -n 's/.*parent-trial: reconciled id=\([0-9]*\) .*/\1/p' /tmp/wmeshd.log | tail -1)
+		for stage in baseline candidate; do
+			in_ B grep -Eq "parent-service: id=$trial_id stage=$stage .* upload_bps=[1-9][0-9]* download_bps=[1-9][0-9]* connect_us=[1-9][0-9]*$" /tmp/wmeshd.log || return 1
+		done
+		in_ B awk -v id="id=$trial_id" -v mode="$case_name" '
+			$1=="parent-service:" && $2==id {
+				split($5,u,"="); split($6,d,"="); split($7,l,"=")
+				if ($3=="stage=baseline") {up=u[2]+0; down=d[2]+0; latency=l[2]+0}
+				if ($3=="stage=candidate") {u2=u[2]+0; d2=d[2]+0; l2=l[2]+0}
+			}
+			END {
+				if (!up || !down || !latency || !u2 || !d2 || !l2) exit 1
+				gain=(u2<d2?u2:d2)>1.10*(up<down?up:down)
+				accept=gain && u2>=0.9*up && d2>=0.9*down && l2<=1.10*latency
+				exit accept!=(mode=="parent-service-gain")
+			}' /tmp/wmeshd.log || return 1
+		outcome=2
+		[ "$case_name" != parent-service-loss ] || outcome=3
+		in_ C grep -q "reconciled id=$trial_id node=$BID outcome=$outcome bssid=$(echo "$expected_bss" | tr -d :)" /tmp/wmeshd.log || return 1
+	fi
 	if [ "$final" != "$expected_bss" ]; then
 		echo "expected_parent=$expected_bss actual_parent=$final" >&2
 		in_ C grep 'parent-trial:' /tmp/wmeshd.log >&2

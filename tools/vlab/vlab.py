@@ -18,6 +18,8 @@ Usage:
   tools/vlab/vlab.py test [--json OUT] [--only W4,W7] [--bin wmeshd]
   tools/vlab/vlab.py parent-switch       test automatic two-hop to one-hop reelection
   tools/vlab/vlab.py parent-rollback     reject an associated parent that drops traffic
+  tools/vlab/vlab.py parent-service-gain  verify a measured move toward a root service
+  tools/vlab/vlab.py parent-service-loss  verify rollback for a slower candidate service path
   tools/vlab/vlab.py sh CMD...      run a command in the VM
   tools/vlab/vlab.py stop           shut the VM down
 Needs qemu-system-aarch64 with HVF or KVM on an arm64 host, and Go.
@@ -31,7 +33,7 @@ BASE = f"https://downloads.openwrt.org/releases/{REL}/targets/armsr/armv8"
 KERNEL = f"openwrt-{REL}-armsr-armv8-generic-kernel.bin"
 ROOTFS = f"openwrt-{REL}-armsr-armv8-generic-ext4-rootfs.img.gz"
 PKGS = ("kmod-mac80211-hwsim wpad-openssl hostapd-utils wpa-cli iw-full ip-full ip-bridge "
-        "tcpdump resize2fs unshare nsenter coreutils-sleep iputils-ping")
+        "tcpdump resize2fs unshare nsenter coreutils-sleep iputils-ping kmod-netem tc-full")
 PORT = 2222
 SSH = ["ssh", "-p", str(PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
        "-o", "ConnectTimeout=5", "-o", "LogLevel=ERROR", "-o", "ControlMaster=auto",
@@ -108,8 +110,8 @@ def setup():
     vm("ip route replace default via 192.168.1.2; uci set network.lan.gateway=192.168.1.2; "
        "uci -q del network.lan.dns; uci add_list network.lan.dns=192.168.1.3; uci commit network; "
        "echo 'nameserver 192.168.1.3' > /tmp/resolv.conf.d/resolv.conf.auto")
-    vm(f"command -v hostapd_cli >/dev/null && command -v unshare >/dev/null && lsmod | grep -q . && opkg list-installed | grep -q kmod-mac80211-hwsim || "
-       f"(opkg update >/dev/null && opkg install {PKGS} >/dev/null && resize2fs /dev/vda >/dev/null 2>&1; true)", timeout=600)
+    vm(f"command -v hostapd_cli >/dev/null && command -v unshare >/dev/null && lsmod | grep -q . && opkg list-installed | grep -q kmod-mac80211-hwsim && opkg list-installed | grep -q kmod-netem && command -v tc >/dev/null || "
+       f"(opkg update >/dev/null && opkg install {PKGS} >/dev/null && (resize2fs /dev/vda >/dev/null 2>&1 || true))", timeout=600)
     print(vm("cat /etc/openwrt_release | grep DESCRIPTION; uname -r; opkg list-installed | grep -E '^(wpad|kmod-mac80211-hwsim)'"))
 
 
@@ -303,7 +305,7 @@ def run_cases(only):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "parent-switch", "parent-rollback", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -322,7 +324,13 @@ def main():
         return
     push(a.bin)
     try:
-        if a.cmd in ("parent-switch", "parent-rollback"):
+        if a.cmd in ("parent-service-gain", "parent-service-loss"):
+            endpoint = os.path.join(DIR, "wmesh-measure-endpoint")
+            env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
+            subprocess.run(["go", "build", "-trimpath", "-o", endpoint, "./cmd/wmesh-measure-endpoint"], cwd=ROOT, env=env, check=True)
+            with open(endpoint, "rb") as source:
+                vm("cat > /root/wmesh-measure-endpoint && chmod 755 /root/wmesh-measure-endpoint", stdin=source.read())
+        if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss"):
             print(lab(a.cmd))
             return
         run_cases(set(filter(None, a.only.split(","))))
