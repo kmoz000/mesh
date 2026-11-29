@@ -18,6 +18,8 @@ root→relay**. The diagnostic cap was derived as
 `floor_to_25_Mbit(0.55 × min(1234, 1459)) = 675 Mbit/s`.
 The 55% factor reserved airtime for the reverse direction; it is a trial
 parameter, not a production setting or a radio capability constant.
+These iperf summaries were contemporaneous terminal readings; the original
+iperf output was not saved as a raw file.
 
 The staged guard `tools/t2-relay-egress-trial-guard.sh` required the exact
 `noqueue` snapshot, no class/filter, expected STA identity, association and
@@ -39,7 +41,9 @@ Both runs used `iperf3 -c 10.98.98.1 -B 10.98.98.2 -p 5201 -P 4 -t 15
 At the end of the shaped run, the TBF reported **1,256,936,428 bytes**,
 **1,373,066 packets**, **562,562 overlimits**, and **zero drops**. This
 demonstrates that the Linux qdisc intercepted this router-to-router egress
-traffic despite the available Qualcomm acceleration modules.
+traffic despite the available Qualcomm acceleration modules. The `tc -s`
+snapshot was a contemporaneous terminal reading and was not saved as a raw
+file.
 
 We explicitly restored `noqueue` immediately after the shaped run. The
 restored `tc -d qdisc` output byte-matched the pretrial snapshot, and the

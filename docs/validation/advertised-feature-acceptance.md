@@ -68,8 +68,9 @@ verified that Linux `tc` intercepted backhaul egress on this T2 firmware. A
 temporary cap derived from fresh separate-direction results changed one
 bidirectional TCP run from 1.349/0.183 to 0.620/0.909 Gbit/s
 relay-to-root/root-to-relay, with aggregate goodput essentially unchanged.
-The original `noqueue` was restored byte for byte; both source-bound 100 ms
-probe streams returned 800/800 replies and independent overlay checks
+The throughput and `tc` values were terminal readings rather than saved raw
+outputs. The original `noqueue` was restored byte for byte; both source-bound
+100 ms probe streams returned 800/800 replies and independent overlay checks
 returned 258/258 per router. This is one diagnostic B/A sequence. It does
 not establish a safe adaptive shaping policy, client performance, or maximum
 throughput.
