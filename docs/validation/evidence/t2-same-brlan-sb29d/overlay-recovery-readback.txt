@@ -1,0 +1,42 @@
+Sun Nov 29 18:24:44 UTC 2026
+PING 10.255.255.39 (10.255.255.39): 56 data bytes
+Request timeout for icmp_seq 0
+64 bytes from 10.255.255.39: icmp_seq=0 ttl=64 time=175.914 ms
+64 bytes from 10.255.255.39: icmp_seq=1 ttl=64 time=174.518 ms
+64 bytes from 10.255.255.39: icmp_seq=2 ttl=64 time=197.191 ms
+64 bytes from 10.255.255.39: icmp_seq=3 ttl=64 time=173.860 ms
+64 bytes from 10.255.255.39: icmp_seq=4 ttl=64 time=174.297 ms
+64 bytes from 10.255.255.39: icmp_seq=5 ttl=64 time=173.973 ms
+64 bytes from 10.255.255.39: icmp_seq=6 ttl=64 time=175.449 ms
+64 bytes from 10.255.255.39: icmp_seq=7 ttl=64 time=174.067 ms
+64 bytes from 10.255.255.39: icmp_seq=8 ttl=64 time=174.568 ms
+64 bytes from 10.255.255.39: icmp_seq=9 ttl=64 time=174.931 ms
+64 bytes from 10.255.255.39: icmp_seq=10 ttl=64 time=174.755 ms
+64 bytes from 10.255.255.39: icmp_seq=11 ttl=64 time=174.334 ms
+64 bytes from 10.255.255.39: icmp_seq=12 ttl=64 time=174.778 ms
+64 bytes from 10.255.255.39: icmp_seq=13 ttl=64 time=174.304 ms
+64 bytes from 10.255.255.39: icmp_seq=14 ttl=64 time=173.969 ms
+64 bytes from 10.255.255.39: icmp_seq=15 ttl=64 time=174.895 ms
+64 bytes from 10.255.255.39: icmp_seq=16 ttl=64 time=175.675 ms
+64 bytes from 10.255.255.39: icmp_seq=17 ttl=64 time=174.502 ms
+64 bytes from 10.255.255.39: icmp_seq=18 ttl=64 time=175.709 ms
+64 bytes from 10.255.255.39: icmp_seq=19 ttl=64 time=174.130 ms
+
+--- 10.255.255.39 ping statistics ---
+20 packets transmitted, 20 packets received, 0.0% packet loss
+round-trip min/avg/max/stddev = 173.860/175.791/197.191/4.946 ms
+Sun Nov 29 18:24:49 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+123: br-lan    inet 192.168.200.2/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+121: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\       valid_lft forever preferred_lft forever
+144: wantastic0    inet 10.255.255.39/32 scope global wantastic0\       valid_lft forever preferred_lft forever
+10.255.255.38 from 10.255.255.39 dev wantastic0 uid 0 
+    cache 
+ 3946 root     1237m S    /usr/sbin/wmeshd agent -net 0011223344556677 -contro
+11472 dnsmasq   2892 S    /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf.cfg01411c
+11735 root     1477m S    /usr/bin/wantasticd connect --config /etc/wantastic/
+bssid=02:03:7f:12:dd:df
+wpa_state=COMPLETED
+84e97037b342a1e6e0a0699fba1e392f51538d6498d28d27c8d637841c40039d  /etc/config/network
+61be0033f0b2a55f8cd7cffeac028ef81d491cf20d8ea753459d409379a64fc8  /etc/config/dhcp
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd

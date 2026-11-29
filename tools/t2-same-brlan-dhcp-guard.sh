@@ -132,8 +132,8 @@ cleanup() (
     [ -d "$state" ] || return 0
     mkdir "$state/restore.lock" 2>/dev/null || return 1
     trap 'rmdir "$state/restore.lock" 2>/dev/null || :' EXIT
-    timeline cleanup_begin
     : > "$state/cleaning"
+    timeline cleanup_begin
     timeline cleanup_marked
     [ -f "$state/dhcp" ] && [ "$(hash "$state/dhcp")" = "$(cat "$state/dhcp.sha")" ] || return 1
     owned_process "$state/dnsmasq.pid" "$state/private.leases" && kill "$(cat "$state/dnsmasq.pid")" 2>/dev/null || :
@@ -305,6 +305,14 @@ watch)
         sleep 1
     done
     [ -f "$state/active" ] || exit 0
+    if [ -f "$state/cleaning" ]; then
+        timeline cleanup_in_progress_at_deadline
+        n=0
+        while [ -f "$state/active" ] && [ "$n" -lt 10 ]; do
+            n=$((n+1)); sleep 1
+        done
+        [ -f "$state/active" ] || exit 0
+    fi
     timeline watchdog_cleanup
     echo watchdog_cleanup >> "$state/events"
     until /bin/sh "$self" restore "$id"; do sleep 1; done

@@ -13,7 +13,7 @@ def check(path: Path, source: str, target: str, duration_seconds: int) -> dict:
     if (data.get("source") != source or data.get("target") != target or
             data.get("interval_ms") != 100 or data.get("timing_valid") is not True or
             data.get("scheduler_misses") != 0 or not data.get("boot_id") or
-            not expected - 1 <= len(samples) <= expected + 1 or
+            len(samples) != expected or
             data.get("sent") != len(samples) or
             data.get("transmitted") != len(samples) or data.get("received") != len(samples) or
             data.get("lost") != 0):

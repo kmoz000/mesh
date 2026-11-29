@@ -1,6 +1,5 @@
 #!/bin/sh
-# Host-side driver for the guarded same-br-lan DHCP trial. The relay guard's
-# start action remains disabled until VM rollback and DHCP authority gates pass.
+# Host-side driver for the guarded same-br-lan DHCP trial.
 set -eu
 set +x
 id=${1:-}
@@ -23,16 +22,17 @@ close_masters() {
     rm -f "$relay_sock" "$root_sock"
 }
 root_armed=0
+relay_cleaned=0
 owner_token=$(openssl rand -hex 8)
 relay_owned() {
     ssh_relay "test -f /root/wmesh-same-$id/owner.token && test \"\$(cat /root/wmesh-same-$id/owner.token)\" = $owner_token"
 }
 cleanup() {
-    if relay_owned >/dev/null 2>&1; then
-        ssh_relay "/bin/sh $relay_guard restore $id" >/dev/null 2>&1 || :
+    if [ "$relay_cleaned" = 0 ] && relay_owned >/dev/null 2>&1; then
+        if ssh_relay "/bin/sh $relay_guard restore $id" >/dev/null 2>&1; then relay_cleaned=1; fi
     fi
     if [ "$root_armed" = 1 ]; then
-        ssh_root "/bin/sh $root_guard cleanup root $id" >/dev/null 2>&1 || :
+        if ssh_root "/bin/sh $root_guard cleanup root $id" >/dev/null 2>&1; then root_armed=0; fi
     fi
 }
 trap 'cleanup; close_masters' EXIT
@@ -71,6 +71,9 @@ ssh_relay "/bin/sh $relay_guard check $id"
 ssh_root "/bin/sh $root_guard verify root $id"
 out="build/t2-same-brlan-$id"
 mkdir -p "$out"
+cleanup
+ssh_relay "/bin/sh $relay_guard restored $id"
+ssh_root "test -z \"\$(ip -4 route show 192.168.201.0/24)\""
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:$client_trace" "$out/client-probe.json"
 scp $scp_opts -o BatchMode=yes -o ControlPath="$root_sock" "root@$root_ip:$root_trace" "$out/root-probe.json"
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/dhcp.pcap" "$out/dhcp.pcap"
@@ -78,7 +81,6 @@ scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/roo
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/dhcp-client-packets.txt" "$out/dhcp-client-packets.txt"
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/lease.result" "$out/lease.result"
 python3 "$(dirname "$0")/t2-same-brlan-check-traces.py" "$out/client-probe.json" "$out/root-probe.json" 60 > "$out/trace-summary.json"
-cleanup
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/timeline" "$out/relay-timeline.txt"
 scp $scp_opts -o BatchMode=yes -o ControlPath="$relay_sock" "root@$relay_ip:/root/wmesh-same-$id/events" "$out/relay-events.txt"
 ssh_relay "date -u; cat /proc/sys/kernel/random/boot_id; ip -o -4 addr show dev br-lan; ip -o -4 addr show dev wmbhsta0; ip netns list; ip -4 route show 192.168.201.0/24; sha256sum /etc/config/network /etc/config/dhcp /usr/sbin/wmeshd; grep -F 'dhcp-range=set:lan,192.168.200.' /var/etc/dnsmasq.conf.cfg01411c; wpa_cli -p /var/run/wpa_supplicant -i wmbhsta0 status; ps | grep '[d]nsmasq'; ls /etc/wmesh-same.active /etc/rc.d/S14wmesh-same-restore /etc/rc.d/S95wmesh-same-verify 2>&1 || :; iptables -C INPUT -i br-lan -p udp -s 0.0.0.0/32 -d 255.255.255.255/32 --sport 68 --dport 67 -j ACCEPT 2>&1 || :; iptables -C FORWARD -i br-lan -o wmbhsta0 -s 192.168.201.10/32 -d 10.98.98.1/32 -j ACCEPT 2>&1 || :; iptables -C FORWARD -i wmbhsta0 -o br-lan -s 10.98.98.1/32 -d 192.168.201.10/32 -j ACCEPT 2>&1 || :" > "$out/relay-postcleanup.txt"
