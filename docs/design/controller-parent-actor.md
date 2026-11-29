@@ -7,15 +7,24 @@ directive globally. A timeout or lost Ack never frees the slot. A terminal
 agent outcome is accepted only as an outcome; `ResolvePathDirective` still
 requires a later independent parent-side station observation.
 
-The actor is a reusable controller component, **not enabled in `runController`
-or the installed T2 profile**. Runtime wiring must refresh local AP/radio
-readback off the packet loop, retain and independently check the applied tree,
-and opt in to both protocol v3 and path directives. A fresh agent Report must
+The actor is **disabled by default**. `runController` requires both
+`-protocol-v3-experimental` and `-auto-parent-experimental`, plus a
+`-parent-stations-file` containing the private binding below. A worker refreshes
+owned local AP/radio readback and authorized station presence outside the
+packet loop; the controller tick reads those cached snapshots. The applied
+tree comes from fresh authenticated child backhaul records. A fresh agent Report must
 name one current backhaul BSSID, one target candidate with known matching
 AKM/PMF, and a radio with observed band/channel/width. Active MLO links are
 ineligible for this single-STA trial. A Wi-Fi 6 5 GHz one-radio node and a
 Wi-Fi 7 6 GHz two-radio node take the same evidence path; neither width nor
 MLO capability is assumed.
+
+Candidate and applied edges currently cost **one hop each**. This can propose
+a shorter rootward path when the reports and parent-side proof allow it, but
+it does not optimize measured goodput, loaded latency or airtime. Those need
+capability-relative calibrated path costs before any throughput-optimization
+claim. The actor also cannot act after the current link has disappeared,
+because the local timed rollback trial requires a known current BSSID.
 
 `rootHostapdReadback` is an available parent-side implementation for a target
 AP owned by this controller. It requires a root-owned mode-0600 JSON binding

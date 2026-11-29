@@ -1228,7 +1228,9 @@ func runController(args []string) error {
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
-	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
+	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (path directives need separate opt-in)")
+	autoParent := fs.Bool("auto-parent-experimental", false, "opt in to guarded v3 parent trials with root AP station proof")
+	parentStationsFile := fs.String("parent-stations-file", "", "root-owned boot-scoped NodeID-to-STA-MAC binding for experimental parent trials")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -1250,6 +1252,27 @@ func runController(args []string) error {
 	}
 	if *protocolV3 {
 		ctrl.EnableProtocolV3()
+	}
+	var pathActor *controllerPathActor
+	var rootEvidence *rootPathEvidence
+	if *autoParent {
+		if !*protocolV3 || *parentStationsFile == "" {
+			return errors.New("experimental automatic parent trials require -protocol-v3-experimental and -parent-stations-file")
+		}
+		bindings, err := loadRootStationBindings(*parentStationsFile)
+		if err != nil {
+			return err
+		}
+		ctrl.EnablePathDirectivesExperimental()
+		var stopRootEvidence func()
+		rootEvidence, stopRootEvidence = startRootPathEvidence(self, bindings)
+		defer stopRootEvidence()
+		pathActor = newControllerPathActor(self, ctrl, rootEvidence.proof,
+			coord.SwitchSchedulePolicy{MaxAge: 10 * time.Second, HoldDown: 30 * time.Second,
+				TrialTimeout: 15 * time.Second})
+		if pathActor == nil {
+			return errors.New("experimental automatic parent actor unavailable")
+		}
 	}
 	if *staleTTL > 0 {
 		ctrl.SetStaleTTL(time.Duration(*staleTTL) * time.Second)
@@ -1297,6 +1320,8 @@ func runController(args []string) error {
 	wasStale := map[wmproto.NodeID]bool{}
 	oldTelemetry := map[wmproto.NodeID]bool{}
 	nodeBuf := make([]controller.Node, controller.MaxAgents)
+	pathApplied := make(map[wmproto.NodeID]coord.AppliedParent)
+	var pathTickAt time.Time
 
 	// reach is where a boot was when it proved itself; it is the place to
 	// query until that boot's first Report puts an address on file.
@@ -1651,6 +1676,23 @@ func runController(args []string) error {
 			// sent would only age the ones the agent can still answer.
 			if addr, ok := target(id); ok && ctrl.NeedsQuery(id, now) {
 				query(id, addr, now)
+			}
+		}
+		if pathActor != nil && now.Sub(pathTickAt) >= tickInterval {
+			pathTickAt = now
+			n := ctrl.Nodes(nodeBuf)
+			local := rootEvidence.snapshot()
+			pathApplied = observedAppliedParents(self, local, nodeBuf[:n], pathApplied,
+				now, pathActor.policy.MaxAge)
+			before := pathActor.pending
+			status := pathActor.Tick(local, nodeBuf[:n], pathApplied, now)
+			if before == nil && pathActor.pending != nil {
+				fmt.Fprintf(os.Stderr, "parent-trial: queued id=%d node=%x target=%x\n",
+					pathActor.pending.Directive.ID, pathActor.pending.Node,
+					pathActor.pending.Directive.TargetNode)
+			} else if before != nil && pathActor.pending == nil && status == coord.ScheduleReady {
+				fmt.Fprintf(os.Stderr, "parent-trial: reconciled id=%d node=%x\n",
+					before.Directive.ID, before.Node)
 			}
 		}
 		// Publish the view every tickInterval, and at once when a node joined,
