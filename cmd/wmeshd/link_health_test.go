@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -120,7 +122,8 @@ func TestLinkHealthModelNeedsFullTelemetryWindow(t *testing.T) {
 }
 
 func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
-	h := &linkHealthTracker{shadow: &predict.ModelBundle{Version: 2}}
+	var trace bytes.Buffer
+	h := &linkHealthTracker{shadowTrace: &trace}
 	s := nlwifi.Station{MAC: [6]byte{7}, SignalDBm: -45,
 		TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
 		HaveSignal: true, HaveTx: true, HaveRx: true,
@@ -130,8 +133,25 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 	if state == nil || len(state.v2Samples) != 1 {
 		t.Fatal("v2 shadow sample absent")
 	}
-	if got := state.v2Features; got[7] != 204 || got[9] != 153 || got[19] != 0 || got[20] != 0 || got[13] != 128 || got[14] != 128 {
+	if got := state.v2Features; got[7] != 127 || got[9] != 123 || got[19] != 0 || got[20] != 0 || got[13] != 128 || got[14] != 128 {
 		t.Fatalf("wide rates or missing-duration mask lost: %v", got)
+	}
+	var record struct {
+		Type       string             `json:"type"`
+		SchemaHash string             `json:"schema_hash"`
+		Features   predict.FeaturesV2 `json:"features_q8_8"`
+		Presence   uint8              `json:"presence_mask"`
+	}
+	if err := json.Unmarshal(trace.Bytes(), &record); err != nil {
+		t.Fatal(err)
+	}
+	if record.Type != "predict_v2_shadow" || len(record.SchemaHash) != 64 || record.Features != state.v2Features || record.Presence != 3 {
+		t.Fatalf("bad shadow trace: %+v", record)
+	}
+	before := trace.Len()
+	h.observe(1, s, time.Unix(400, 0).Add(100*time.Millisecond))
+	if trace.Len() != before {
+		t.Fatal("duplicate sample emitted extra shadow trace")
 	}
 	if state.model.Model != nil || state.class != 0 {
 		t.Fatal("shadow model entered live classification")

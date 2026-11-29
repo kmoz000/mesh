@@ -13,10 +13,11 @@ import (
 // including LF line endings, are part of the bundle format. A formula change
 // requires a new version and hash rather than silently reusing old weights.
 const SchemaV2Descriptor = "wmesh-predict-feature-schema-v2\n" +
-	"q8.8;22 inputs;rate-unit=100kbps;rate-scale=80000;missing=128;presence=256-or-0\n" +
+	"q8.8;22 inputs;rate-unit=100kbps;rate-domain=uint32;missing=128;presence=256-or-0\n" +
 	"0:rssi=(dbm+30)/70;1:rssi-delta=/30;2:rssi-ewm=77/256;3:rssi-variance=/49\n" +
 	"4:tx-retry=delta/packets;5:tx-fail=delta/packets;6:rx-retry=0\n" +
-	"7:tx-rate=/80000;8:tx-rate-delta=/80000;9:rx-rate=/80000\n" +
+	"7:tx-rate=octave32;8:tx-rate-delta=(cur-prev)*256/max(cur,prev,1);9:rx-rate=octave32\n" +
+	"octave32:x=uint64(rate)+1;n=floor-log2(x);base=1<<n;frac=floor((x-base)*256/base);out=floor((n*256+frac)/32)\n" +
 	"10:inactive-ms=/10000;11:tx-byte-rate=/1GBps;12:rx-byte-rate=/1GBps\n" +
 	"13:tx-duration=delta-us/elapsed-us;14:rx-duration=delta-us/elapsed-us\n" +
 	"15:survey-noise=(dbm+60)/50;16:busy=raw/255\n" +

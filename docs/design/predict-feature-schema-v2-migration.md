@@ -62,13 +62,23 @@ No production feature formula or live model activation changes in this design.
 
 `ExtractV1` preserves the original 17-input formulas; `Extract` remains its
 compatibility alias. A V2 observation carries the raw `uint32` nl80211 rates
-in 100 kbit/s units and explicit presence flags. V2 normalizes rates against
-80,000 units (8 Gbit/s), retaining distinct Q8.8 values for 2.4, 4.8 and
-6.4 Gbit/s. Its first 17 channels follow the v1 layout with widened rate
+in 100 kbit/s units and explicit presence flags. V2 maps the full `uint32`
+range using deterministic octave encoding (`log2(1+rate)` with integer
+interpolation) and maps TX-rate change relative to the larger endpoint.
+This retains distinct Q8.8 values at 2.4, 4.8, 6.4, 12 and 16 Gbit/s
+without assuming a radio, channel width, stream count or MLO profile.
+Its first 17 channels follow the v1 layout with widened rate
 channels 7–9. Channels 17–21 identify whether TX/RX rate, TX/RX duration and
 survey values are present. Missing measurements use midpoint 128 in their
 value channels, while the matching presence channel is zero. A generation
 change, counter reset or byte-counter width change starts a new window.
+
+Set `WMESH_PREDICT_V2_SHADOW=1` on the agent to emit one JSON trace per
+accepted link sample, bounded by the existing one-second per-link gate and
+maximum link count. Each line contains the schema hash, all 22 Q8.8 features,
+the five-bit presence mask, radio, peer and timestamp. The trace needs no
+model file and does not change link flags. It can be paired with independent
+traffic outcomes for field training and calibration.
 
 The V2 bundle has an 80-byte header: the original magic, version 2, 22 input
 count, 531 weight count, reserved zero, SHA-256 of the canonical descriptor

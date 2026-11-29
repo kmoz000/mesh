@@ -3,6 +3,9 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
 	"time"
 
 	"wantasticmesh/internal/nlwifi"
@@ -13,9 +16,10 @@ import (
 // linkHealthTracker keeps a short, bounded history for measured backhaul
 // stations. A classifier verdict is telemetry only: it never restarts a link.
 type linkHealthTracker struct {
-	model  *predict.MLP
-	shadow *predict.ModelBundle
-	links  map[linkHealthKey]*linkHealthState
+	model       *predict.MLP
+	shadow      *predict.ModelBundle
+	shadowTrace io.Writer
+	links       map[linkHealthKey]*linkHealthState
 }
 
 type linkHealthKey struct {
@@ -97,7 +101,7 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 		copy(state.samples, state.samples[1:])
 		state.samples = state.samples[:linkHealthWindow]
 	}
-	if h.shadow != nil && h.shadow.Version == 2 {
+	if h.shadowTrace != nil || (h.shadow != nil && h.shadow.Version == 2) {
 		v2 := predict.ObservationV2{
 			Observation: obs, TXRate100Kbps: s.TxBitrate100kbps,
 			RXRate100Kbps: s.RxBitrate100kbps,
@@ -111,6 +115,26 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 			state.v2Samples = state.v2Samples[:linkHealthWindow]
 		}
 		state.v2Features = predict.ExtractV2(state.v2Samples)
+		if h.shadowTrace != nil {
+			var presence uint8
+			for i := 0; i < 5; i++ {
+				if state.v2Features[17+i] != 0 {
+					presence |= 1 << i
+				}
+			}
+			// One bounded JSON line per accepted link sample, at most once per
+			// second per link. This is a feature trace, never an inference result.
+			_ = json.NewEncoder(h.shadowTrace).Encode(struct {
+				Type          string             `json:"type"`
+				SchemaVersion uint16             `json:"schema_version"`
+				SchemaHash    string             `json:"schema_hash"`
+				UnixMs        int64              `json:"unix_ms"`
+				Radio         uint8              `json:"radio"`
+				Peer          string             `json:"peer"`
+				Features      predict.FeaturesV2 `json:"features_q8_8"`
+				Presence      uint8              `json:"presence_mask"`
+			}{"predict_v2_shadow", 2, fmt.Sprintf("%x", predict.V2SchemaHash()), now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence})
+		}
 	}
 	state.last = now
 	if fullModelCounters(s) {

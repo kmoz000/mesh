@@ -1,8 +1,9 @@
 package predict
 
-// V2RateScale100Kbps is 8 Gbit/s in 100 kbit/s units. It covers the
-// observed 6.38 Gbit/s T2 PHY without collapsing it to v1's 2.401 Gbit/s.
-const V2RateScale100Kbps uint64 = 80000
+import "math/bits"
+
+// V2 rates use a 32-bit octave encoding, bounded by the wire type rather
+// than by a particular radio, channel width, stream count or MLO profile.
 const V2InputSize = 22
 
 // FeaturesV2 adds explicit presence channels to the 17 fixed-point values.
@@ -66,7 +67,7 @@ func ExtractV2(ring []ObservationV2) FeaturesV2 {
 	}
 	if len(segment) >= 2 && cur.HasTXRate && segment[len(segment)-2].HasTXRate {
 		delta := int64(cur.TXRate100Kbps) - int64(segment[len(segment)-2].TXRate100Kbps)
-		out[8] = v2RateDelta(delta)
+		out[8] = v2RateDelta(segment[len(segment)-2].TXRate100Kbps, cur.TXRate100Kbps, delta)
 	} else {
 		out[8] = q8half
 	}
@@ -95,21 +96,27 @@ func ExtractV2(ring []ObservationV2) FeaturesV2 {
 }
 
 func v2Rate(rate uint32) int16 {
-	v := uint64(rate)
-	if v >= V2RateScale100Kbps {
-		return q8one
-	}
-	return int16(v * q8one / V2RateScale100Kbps)
+	// Encode log2(1+rate) across all 32 bits of the 100-kbit/s input.
+	// The fractional octave is linearly interpolated with integer math.
+	// This remains monotone through MaxUint32 and never wraps on overflow.
+	x := uint64(rate) + 1
+	octave := bits.Len64(x) - 1
+	base := uint64(1) << octave
+	fraction := (x - base) * q8one / base
+	return int16((uint64(octave)*q8one + fraction) / 32)
 }
 
-func v2RateDelta(delta int64) int16 {
-	if delta >= int64(V2RateScale100Kbps) {
-		return q8one
+func v2RateDelta(previous, current uint32, delta int64) int16 {
+	// Relative movement retains the same meaning across radio capabilities.
+	// The maximum observed endpoint is always positive for nonzero delta.
+	scale := previous
+	if current > scale {
+		scale = current
 	}
-	if delta <= -int64(V2RateScale100Kbps) {
-		return -q8one
+	if scale == 0 {
+		return 0
 	}
-	return int16(delta * q8one / int64(V2RateScale100Kbps))
+	return int16(delta * q8one / int64(scale))
 }
 
 func v2WindowBreak(prev, cur ObservationV2) bool {

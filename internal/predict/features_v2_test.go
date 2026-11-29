@@ -63,7 +63,7 @@ func TestV2RatesAndAvailability(t *testing.T) {
 	for _, tc := range []struct {
 		rate uint32
 		want int16
-	}{{24000, 76}, {48000, 153}, {64000, 204}, {80000, 256}, {^uint32(0), 256}} {
+	}{{24000, 115}, {48000, 123}, {64000, 127}, {120000, 134}, {160000, 137}, {^uint32(0), 256}} {
 		got := ExtractV2([]ObservationV2{{TXRate100Kbps: tc.rate, RXRate100Kbps: tc.rate, HasTXRate: true, HasRXRate: true}})
 		if got[7] != tc.want || got[9] != tc.want || got[17] != 256 || got[18] != 256 {
 			t.Fatalf("rate %d: %v", tc.rate, got)
@@ -77,6 +77,12 @@ func TestV2RatesAndAvailability(t *testing.T) {
 		if missing[i] != 0 {
 			t.Fatalf("missing presence channel %d: %d", i, missing[i])
 		}
+	}
+	if got := ExtractV2([]ObservationV2{{TXRate100Kbps: 24000, HasTXRate: true}, {TXRate100Kbps: 48000, HasTXRate: true}}); got[8] != 128 {
+		t.Fatalf("relative 2x rate increase = %d, want 128", got[8])
+	}
+	if got := ExtractV2([]ObservationV2{{TXRate100Kbps: 160000, HasTXRate: true}, {TXRate100Kbps: 120000, HasTXRate: true}}); got[8] != -64 {
+		t.Fatalf("relative high-rate decrease = %d, want -64", got[8])
 	}
 }
 

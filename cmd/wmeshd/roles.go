@@ -1958,6 +1958,9 @@ func runAgent(args []string) error {
 		}
 	}
 	var health linkHealthTracker
+	if os.Getenv("WMESH_PREDICT_V2_SHADOW") == "1" {
+		health.shadowTrace = os.Stderr
+	}
 	if path := os.Getenv("WMESH_PREDICT_WEIGHTS"); path != "" {
 		bundle, loadErr := predict.LoadModelBundle(path)
 		if loadErr != nil {
