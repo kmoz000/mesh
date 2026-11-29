@@ -52,6 +52,13 @@ The [quiet-field replay](t2-v2-quiet-field-replay-2026-11-29.md) scored
 zero alerts across 3,584 seconds with complete probe delivery. Natural outage
 recall and performance at an independent site remain open.
 
+The [trained V2 model](v2-trained-synthetic-2026-11-29.md) used 216,000
+synthetic observations. Its frozen integer scorer warned before 53 of 223
+synthetic fades and 0 of 100 abrupt outages, with 24.51 false alerts per
+simulated router-day. The [ARM64 replay](t2-v2-trained-arm64-parity-2026-11-29.md)
+produced the same output bytes on the host and root T2 for 29 relay status
+samples. The model missed its simulation target and remains offline.
+
 The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
 exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
 finite per-hop queues, cutover drops and traffic-gap arithmetic. Its six
