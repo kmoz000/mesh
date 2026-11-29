@@ -6,7 +6,7 @@ STOP=11
 
 start_ap_instance() {
 	local name="$1" radio="$2" ifname="$3" bridge="$4" ssid="$5"
-	local band="$6" channel="$7" center="$8" sae_file="$9" ap_wds="${10}" ap_multi_ap="${11}" width="${12}" daemon_bin="${13}"
+	local band="$6" channel="$7" center="$8" sae_file="$9" ap_wds="${10}" ap_multi_ap="${11}" width="${12}" daemon_bin="${13:-/usr/sbin/cameshd}"
 	procd_open_instance "$name"
 	procd_set_param command /bin/sh /usr/libexec/wmeshd-root-ap
 	procd_set_param env "WMESH_ROOT_AP_RADIO=$radio" "WMESH_ROOT_AP_IF=$ifname" \
@@ -41,7 +41,7 @@ start_service() {
 		config_get primary_if global root_ap_if wmbh0
 		config_get fallback_radio global root_fallback_ap_radio wifi1
 		config_get fallback_if global root_fallback_ap_if wmbh1
-		if [ "$primary_radio" = "$fallback_radio" ] || [ "$primary_if" = "$fallback_if" ]; then
+		if [ "$primary_radio" = "$fallback_radio" ] || { [ "$primary_if" = "$fallback_if" ] && [ "$primary_if" != auto-ath ]; }; then
 			echo "wmeshd-root-ap: primary and fallback need distinct radios and interfaces" >&2
 			return 1
 		fi

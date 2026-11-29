@@ -15,6 +15,8 @@ config wmesh 'global'
 	option root_ap_enabled '0'
 	option root_ap_sae_file '/etc/wmeshd/backhaul.sae'
 	option root_ap_radio 'wifi2'
+	# On QSDK, choose 'auto-ath' with WDS and Multi-AP enabled for native
+	# four-address clients. The supervisor creates a free dedicated ath4..ath31.
 	option root_ap_if 'wmbh0'
 	option root_ap_band '6g'
 	option root_ap_bridge 'br-lan'
@@ -23,6 +25,7 @@ config wmesh 'global'
 	option root_ap_center '143'
 	option root_ap_width_mhz '160'
 	option root_ap_wds '0'
+	option root_ap_multi_ap '0'
 	# Optional independent 5 GHz fallback AP on the root's wifi1 radio.
 	# Requires hardware qualification before enabling on T2.
 	option root_fallback_ap_enabled '0'
@@ -35,6 +38,7 @@ config wmesh 'global'
 	option root_fallback_ap_center '155'
 	option root_fallback_ap_width_mhz '80'
 	option root_fallback_ap_wds '0'
+	option root_fallback_ap_multi_ap '0'
 
 	# Automatic parent trials on qualified single-link installations.
 	# off uses the existing protocol. observe participates in v3 telemetry.

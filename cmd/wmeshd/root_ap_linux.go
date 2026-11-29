@@ -3,18 +3,33 @@
 package main
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
+	"time"
+
+	"wantasticmesh/internal/nl80211"
 )
 
 var rootAPToken = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,32}$`)
+
+func isQSDKWDSAPName(name string) bool {
+	if !strings.HasPrefix(name, "ath") {
+		return false
+	}
+	unit, err := strconv.Atoi(name[3:])
+	return err == nil && unit >= 0 && unit <= 31 && name == "ath"+strconv.Itoa(unit)
+}
 
 type rootAPConfig struct {
 	Interface, Bridge, SSID, Radio, Band string
@@ -48,7 +63,7 @@ func validRootAP320Channel(control, center int) bool {
 // renderRootAPConfig keeps the derived SAE password out of process arguments
 // and logs. The caller writes this to a root-only file in volatile storage.
 func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
-	if !rootAPToken.MatchString(c.Interface) || !strings.HasPrefix(c.Interface, "wmbh") || len(c.Interface) >= 16 ||
+	if !rootAPToken.MatchString(c.Interface) || !(strings.HasPrefix(c.Interface, "wmbh") || c.WDS && isQSDKWDSAPName(c.Interface)) || len(c.Interface) >= 16 ||
 		!rootAPToken.MatchString(c.Bridge) || len(c.Bridge) >= 16 ||
 		!rootAPToken.MatchString(c.SSID) || !rootAPToken.MatchString(c.Radio) || len(c.Radio) >= 16 ||
 		len(password) != 64 {
@@ -105,8 +120,13 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 		}
 		multiAP = "multi_ap=1\n"
 	}
-	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%s%sssid=%s\nhw_mode=a\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\nsae_pwe=2\nieee80211w=2\nwpa_pairwise=CCMP\n",
-		c.Interface, c.Radio, c.Bridge, wds, multiAP, c.SSID, c.Channel, radioProfile, password), nil
+	sae := "sae_pwe=2"
+	cipher := "wpa_pairwise=CCMP"
+	if isQSDKWDSAPName(c.Interface) && c.MultiAPBackhaul {
+		sae, cipher = "sae_pwe=1", "rsn_pairwise=CCMP"
+	}
+	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%s%sssid=%s\nhw_mode=a\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\n%s\nieee80211w=2\n%s\n",
+		c.Interface, c.Radio, c.Bridge, wds, multiAP, c.SSID, c.Channel, radioProfile, password, sae, cipher), nil
 }
 
 func writePrivateAtomic(path string, data []byte) error {
@@ -137,6 +157,8 @@ func runRootAP(args []string) error {
 		return errors.New("usage: root-ap <render|mlo-preflight|mlo-lease|mlo-trial> ...")
 	}
 	switch args[0] {
+	case "hold-auto-ath":
+		return rootAPHoldNumeric(args[1:])
 	case "render":
 		return rootAPRender(args[1:])
 	case "mlo-trial", "mlo-lease":
@@ -172,13 +194,15 @@ func rootAPRender(args []string) error {
 	channel := fs.Int("channel", 129, "6 GHz control channel")
 	center := fs.Int("center", 143, "operating center channel (143 for 160 MHz; 159 for 320 MHz on channel 129)")
 	width := fs.Int("width", 0, "6 GHz width: 160 (default) or 320 MHz; 5 GHz width: 80 MHz")
+	beacon := fs.Int("beacon", 0, "same-PHY stock AP beacon interval for a numeric QSDK WDS VAP")
 	wds := fs.Bool("wds", false, "allow four-address station forwarding into the configured bridge")
 	multiAP := fs.Bool("multi-ap-backhaul", false, "advertise a Multi-AP backhaul BSS; requires -wds")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	cleanOutput := filepath.Clean(*output)
-	if fs.NArg() != 0 || *saeFile == "" || *output == "" || !strings.HasPrefix(cleanOutput, "/tmp/") {
+	numericRuntime := isQSDKWDSAPName(*iface) && *wds && cleanOutput == "/var/run/wmeshd-root-ap-"+*iface+"/hostapd.conf"
+	if fs.NArg() != 0 || *saeFile == "" || *output == "" || !(strings.HasPrefix(cleanOutput, "/tmp/") || numericRuntime) {
 		return errors.New("root-ap render needs -sae-file and a /tmp output path")
 	}
 	secret, err := readRootAPSAEFile(*saeFile)
@@ -197,5 +221,187 @@ func rootAPRender(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *beacon != 0 {
+		if !isQSDKWDSAPName(*iface) || *beacon < 15 || *beacon > 65535 {
+			return errors.New("invalid QSDK AP beacon interval")
+		}
+		config += fmt.Sprintf("beacon_int=%d\n", *beacon)
+	}
 	return writePrivateAtomic(*output, []byte(config))
+}
+
+// The privileged supervisor passes a private rendezvous directory. The helper
+// keeps both the lease lock and the nl80211 owner socket until the supervisor
+// stops. Never adopt an extant device, even if a stale marker names it.
+func privateAPDir(path string, create bool) (*os.File, error) {
+	if create {
+		if err := os.Mkdir(path, 0700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+	}
+	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	f := os.NewFile(uintptr(fd), path)
+	info, err := f.Stat()
+	if err != nil || info.Mode().Perm() != 0700 || info.Sys().(*syscall.Stat_t).Uid != 0 {
+		f.Close()
+		return nil, errors.New("unsafe root AP lease directory")
+	}
+	return f, nil
+}
+
+func rootAPReceiptMatches(root string, iface nl80211.Interface, mac [6]byte) bool {
+	base := filepath.Join(root, iface.Name)
+	raw, err := os.ReadFile(filepath.Join(base, "ifindex"))
+	if err != nil || strings.TrimSpace(string(raw)) != strconv.Itoa(iface.Ifindex) {
+		return false
+	}
+	link, err := os.Readlink(filepath.Join(base, "phy80211"))
+	if err != nil || filepath.Base(link) != "phy"+strconv.Itoa(iface.Wiphy) {
+		return false
+	}
+	address, err := os.ReadFile(filepath.Join(base, "address"))
+	return err == nil && strings.TrimSpace(string(address)) == net.HardwareAddr(mac[:]).String()
+}
+
+func numericAPCandidates(preferred string) []string {
+	names := make([]string, 0, 28)
+	// ath0..ath3 are stock T2 BSSes and can be temporarily absent at boot.
+	for n := 4; n <= 31; n++ {
+		name := "ath" + strconv.Itoa(n)
+		if name == preferred {
+			names = append([]string{name}, names...)
+		} else {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+func rootAPHoldNumeric(args []string) error {
+	fs := flag.NewFlagSet("hold-auto-ath", flag.ContinueOnError)
+	radio := fs.String("radio", "", "QSDK radio netdev")
+	ready := fs.String("ready-dir", "", "private supervisor rendezvous under /tmp/run")
+	parent := fs.Int("parent", 0, "supervisor PID")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || *parent <= 1 || os.Getppid() != *parent || !rootAPToken.MatchString(*radio) ||
+		len(*radio) >= 16 || filepath.Dir(*ready) != "/tmp/run" || !strings.HasPrefix(filepath.Base(*ready), "wmeshd-ap-ready.") {
+		return errors.New("invalid parent, radio or rendezvous")
+	}
+	rd, err := privateAPDir(*ready, false)
+	if err != nil {
+		return err
+	}
+	defer rd.Close()
+	raw, err := os.Readlink(filepath.Join("/sys/class/net", *radio, "phy80211"))
+	if err != nil {
+		return err
+	}
+	label := filepath.Base(raw)
+	phy, err := strconv.Atoi(strings.TrimPrefix(label, "phy"))
+	if err != nil || phy < 0 || label != "phy"+strconv.Itoa(phy) {
+		return errors.New("invalid AP phy")
+	}
+	leaseDir := "/var/run/wmeshd-auto-ath-" + label
+	lock, err := privateAPDir(leaseDir, true)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return errors.New("AP allocator already running on radio")
+	}
+	prior, _ := os.ReadFile(filepath.Join(leaseDir, "selected"))
+	socket, err := nl80211.Open()
+	if err != nil {
+		return err
+	}
+	defer socket.Close()
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+	defer stop()
+	for _, name := range numericAPCandidates(strings.TrimSpace(string(prior))) {
+		if _, e := os.Lstat(filepath.Join("/sys/class/net", name)); !errors.Is(e, os.ErrNotExist) {
+			continue
+		}
+		// Reserve configured QSDK radio-unit aliases even if their stock BSS
+		// is currently down. Kernel NEW_INTERFACE arbitrates concurrent creators.
+		if _, e := os.Lstat(filepath.Join("/sys/class/net", "wifi"+name[3:])); !errors.Is(e, os.ErrNotExist) {
+			continue
+		}
+		dir := "/var/run/wmeshd-root-ap-" + name
+		held, e := privateAPDir(dir, true)
+		if e != nil {
+			return e
+		}
+		if e = syscall.Flock(int(held.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
+			held.Close()
+			continue
+		}
+		iface, mac, e := socket.NewOwnedInterface(phy, name, nl80211.InterfaceTypeAP)
+		if e != nil {
+			held.Close()
+			if errors.Is(e, syscall.EEXIST) {
+				continue
+			}
+			return fmt.Errorf("create numeric AP on %s: %w", label, e)
+		}
+		defer held.Close()
+		if iface.Name != name || iface.Wiphy != phy || iface.Ifindex <= 0 || mac == ([6]byte{}) || mac[0]&1 != 0 {
+			return errors.New("invalid nl80211 AP creation receipt")
+		}
+		matches := func() bool { return rootAPReceiptMatches("/sys/class/net", iface, mac) }
+		defer func() {
+			if matches() {
+				_ = socket.DeleteInterface(iface.Ifindex)
+			}
+		}()
+		if !matches() {
+			return errors.New("live AP differs from kernel creation receipt")
+		}
+		// Previous owners cannot authorize this newly created ifindex. Publish
+		// the identity last, after every companion file is private and ready.
+		for _, stale := range []string{"owner", "qsdk-ready"} {
+			if e := os.Remove(filepath.Join(dir, stale)); e != nil && !errors.Is(e, os.ErrNotExist) {
+				return e
+			}
+		}
+		for _, item := range []struct{ file, value string }{
+			{"ifindex", strconv.Itoa(iface.Ifindex)}, {"mac", net.HardwareAddr(mac[:]).String()}, {"owner", label + ":" + name},
+		} {
+			if e := writePrivateAtomic(filepath.Join(dir, item.file), []byte(item.value+"\n")); e != nil {
+				return e
+			}
+		}
+		defer os.Remove(filepath.Join(dir, "owner"))
+		defer os.Remove(filepath.Join(dir, "qsdk-ready"))
+		if e := writePrivateAtomic(filepath.Join(leaseDir, "selected"), []byte(name+"\n")); e != nil {
+			return e
+		}
+		if !matches() {
+			return errors.New("numeric VIF changed before activation")
+		}
+		if e := writePrivateAtomic(filepath.Join(*ready, "interface"), []byte(name+"\n")); e != nil {
+			return e
+		}
+		tick := time.NewTicker(250 * time.Millisecond)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return nil
+			case <-tick.C:
+				if os.Getppid() != *parent {
+					return nil
+				}
+				if !matches() {
+					return errors.New("numeric AP replaced or removed")
+				}
+			}
+		}
+	}
+	return errors.New("no free QSDK WDS AP unit in ath4..ath31")
 }

@@ -23,6 +23,9 @@ config=$run_dir/hostapd.conf
 owner=$run_dir/owner
 child=
 keeper=
+holder=
+ready_dir=
+auto_ath=0
 
 safe_name() {
 	case "$1" in ''|*[!A-Za-z0-9_.-]*) return 1;; esac
@@ -32,6 +35,8 @@ safe_name() {
 stop_child() {
 	[ -n "$keeper" ] && { kill "$keeper" 2>/dev/null || :; wait "$keeper" 2>/dev/null || :; }
 	[ -n "$child" ] && { kill "$child" 2>/dev/null || :; wait "$child" 2>/dev/null || :; }
+	[ -n "$holder" ] && { kill "$holder" 2>/dev/null || :; wait "$holder" 2>/dev/null || :; }
+	[ -z "$ready_dir" ] || { rm -f "$ready_dir/interface"; rmdir "$ready_dir" 2>/dev/null || :; }
 	exit 0
 }
 ensure_bridge_address() {
@@ -40,11 +45,26 @@ ensure_bridge_address() {
 		ip addr add 10.98.98.1/30 dev "$bridge"
 }
 
+private_root_file() {
+	[ -f "$1" ] && [ ! -L "$1" ] &&
+		ls -ldn "$1" | awk 'NR==1 && $1=="-rw-------" && $3=="0" { ok=1 } END { exit !ok }'
+}
 owns_ap() {
 	[ -f "$owner" ] && [ "$(cat "$owner" 2>/dev/null)" = "$phy:$ifname" ] || return 1
 	[ -d "$net_root/$ifname" ] || return 1
 	owned_phy=$(readlink "$net_root/$ifname/phy80211" 2>/dev/null || :)
-	[ "${owned_phy##*/}" = "$phy" ]
+	[ "${owned_phy##*/}" = "$phy" ] || return 1
+	if [ "$auto_ath" = 1 ]; then
+		[ -n "$holder" ] && kill -0 "$holder" 2>/dev/null || return 1
+		private_root_file "$owner" || return 1
+		private_root_file "$run_dir/ifindex" || return 1
+		index=$(cat "$run_dir/ifindex") || return 1
+		case "$index" in ''|0*|*[!0-9]*) return 1;; esac
+		[ "$index" = "$(cat "$net_root/$ifname/ifindex" 2>/dev/null)" ] || return 1
+		private_root_file "$run_dir/mac" || return 1
+		[ "$(cat "$run_dir/mac")" = "$(cat "$net_root/$ifname/address" 2>/dev/null)" ] || return 1
+	fi
+	return 0
 }
 
 reconcile_owned_bridge() {
@@ -59,10 +79,66 @@ reconcile_owned_bridge() {
 	ensure_bridge_address
 }
 
+# QSDK ships these setters as shell scripts without an interpreter line.
+qsdk_setting() {
+	owns_ap || return 1
+	/bin/sh "$1" "$ifname" "$2" "$3" >/dev/null 2>&1 || return 1
+	owns_ap || return 1
+	out=$(/bin/sh "$1" "$ifname" "get_$2" 2>/dev/null) || return 1
+	[ "$(printf '%s\n' "$out" | awk '{$1=$1; print}')" = "$ifname get_$2:$3" ]
+}
+
+numeric_ap_ready() {
+	owns_ap || return 1
+	ctrl=/var/run/hostapd-$radio
+	st=$(hostapd_cli -p "$ctrl" -i "$ifname" status 2>/dev/null) || return 1
+	cfg=$(hostapd_cli -p "$ctrl" -i "$ifname" get_config 2>/dev/null) || return 1
+	printf '%s\n' "$st" | grep -qx 'state=ENABLED' || return 1
+	printf '%s\n' "$st" | grep -Fqx "bssid[0]=$(cat "$run_dir/mac")" || return 1
+	printf '%s\n' "$st" | grep -Fqx "freq=$freq" || return 1
+	printf '%s\n' "$st" | grep -Fqx "beacon_int=$beacon" || return 1
+	printf '%s\n' "$cfg" | grep -Fqx "ssid=$ssid" || return 1
+	printf '%s\n' "$cfg" | grep -qx 'key_mgmt=SAE' || return 1
+	printf '%s\n' "$cfg" | grep -qx 'wpa=2' || return 1
+	grep -qx 'ieee80211w=2' "$config" || return 1
+	info=$(iw dev "$ifname" info 2>/dev/null) || return 1
+	printf '%s\n' "$info" | grep -Fq "channel $channel ($freq MHz), width: $width MHz, center1: $center_freq MHz" || return 1
+	reconcile_owned_bridge || return 1
+	master=$(readlink "$net_root/$ifname/master") || return 1
+	[ "${master##*/}" = "$bridge" ]
+}
+
+numeric_ap_parameters() {
+	if [ "$band" = 6g ]; then base_mhz=5950; else base_mhz=5000; fi
+	case "$channel:$center" in *[!0-9:]*|:*|*:) return 1;; esac
+	freq=$((base_mhz + 5 * channel))
+	center_freq=$((base_mhz + 5 * center))
+	beacon=100
+	# Share the interval of any existing AP on this PHY. A radio without
+	# active stock BSSes uses hostapd's ordinary 100 TU default.
+	for nic in "$net_root"/*; do
+		name=${nic##*/}
+		[ "$name" != "$ifname" ] || continue
+		link=$(readlink "$nic/phy80211" 2>/dev/null) || continue
+		[ "${link##*/}" = "$phy" ] || continue
+		st=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$name" status 2>/dev/null) || continue
+		printf '%s\n' "$st" | grep -qx 'state=ENABLED' || continue
+		printf '%s\n' "$st" | grep -Fqx "freq=$freq" || return 1
+		value=$(printf '%s\n' "$st" | sed -n 's/^beacon_int=//p')
+		case "$value" in ''|*[!0-9]*) return 1;; esac
+		beacon=$value
+		break
+	done
+}
+
 keep_bridge_state() {
 	while kill -0 "$child" 2>/dev/null; do
 		# QSDK can recreate br-lan while hostapd remains alive, detaching
 		# both the bridge address and this service's AP interface.
+		if [ "$auto_ath" = 1 ] && ! owns_ap; then
+			kill "$child" 2>/dev/null || :
+			return
+		fi
 		reconcile_owned_bridge 2>/dev/null || :
 		sleep 1
 	done
@@ -74,7 +150,7 @@ trap stop_child TERM INT HUP
 
 safe_name "$radio" && safe_name "$ifname" && safe_name "$bridge" || exit 1
 [ -x "$bin" ] || exit 1
-case "$ifname" in wmbh*) :;; *) exit 1;; esac
+case "$ifname" in wmbh*) :;; auto-ath) [ "$wds" = 1 ] || exit 1; auto_ath=1;; *) exit 1;; esac
 [ "$radio" != "$ifname" ] && [ "$ifname" != "$bridge" ] || exit 1
 [ "$wds" = 0 ] || [ "$wds" = 1 ] || exit 1
 [ "$multi_ap" = 0 ] || [ "$multi_ap" = 1 ] || exit 1
@@ -82,22 +158,51 @@ case "$ifname" in wmbh*) :;; *) exit 1;; esac
 [ "$band" = 5g ] || [ "$band" = 6g ] || exit 1
 [ -n "$width" ] || { [ "$band" = 6g ] && width=160 || width=80; }
 case "$band:$width" in 6g:160|6g:320|5g:80) :;; *) exit 1;; esac
-mkdir -p "$run_dir" || exit 1
-chmod 0700 "$run_dir" || exit 1
+if [ "$auto_ath" = 1 ]; then
+	ready_dir=$(mktemp -d /tmp/run/wmeshd-ap-ready.XXXXXX) || exit 1
+else
+	mkdir -p "$run_dir" || exit 1
+	chmod 0700 "$run_dir" || exit 1
+fi
 
 while :; do
 	# The QSDK radio and bridge can appear after procd starts this service.
-	phy_path=$(readlink "/sys/class/net/$radio/phy80211" 2>/dev/null || :)
+	phy_path=$(readlink "$net_root/$radio/phy80211" 2>/dev/null || :)
 	phy=${phy_path##*/}
 	case "$phy" in phy[0-9]*) :;; *) sleep 2; continue;; esac
 	[ -d "$net_root/$bridge/bridge" ] && [ -r "$sae_file" ] || { sleep 2; continue; }
 	set --
-	[ "$wds" = 1 ] && set -- -wds
+	if [ "$auto_ath" = 1 ]; then
+		if [ -z "$holder" ]; then
+			rm -f "$ready_dir/interface"
+			"$bin" root-ap hold-auto-ath -parent "$$" -radio "$radio" -ready-dir "$ready_dir" &
+			holder=$!
+			while [ ! -f "$ready_dir/interface" ] && kill -0 "$holder" 2>/dev/null; do sleep 1; done
+			if [ ! -f "$ready_dir/interface" ]; then wait "$holder" 2>/dev/null || :; holder=; sleep 2; continue; fi
+			ifname=$(cat "$ready_dir/interface")
+			case "$ifname" in ath[4-9]|ath[12][0-9]|ath3[01]) :;; *) stop_child;; esac
+			run_dir=/var/run/wmeshd-root-ap-$ifname
+			owner=$run_dir/owner
+			config=$run_dir/hostapd.conf
+		fi
+		if ! owns_ap; then
+			kill "$holder" 2>/dev/null || :
+			wait "$holder" 2>/dev/null || :
+			holder=
+			sleep 2
+			continue
+		fi
+		numeric_ap_parameters || { sleep 2; continue; }
+		set -- -beacon "$beacon"
+	fi
+	[ "$wds" = 1 ] && set -- "$@" -wds
 	[ "$multi_ap" = 1 ] && set -- "$@" -multi-ap-backhaul
 	"$bin" root-ap render "$@" -sae-file "$sae_file" -output "$config" \
 		-if "$ifname" -radio "$radio" -band "$band" -bridge "$bridge" -ssid "$ssid" \
 		-channel "$channel" -center "$center" -width "$width" || { sleep 2; continue; }
-	if [ -d "$net_root/$ifname" ]; then
+	if [ "$auto_ath" = 1 ]; then
+		owns_ap || { sleep 2; continue; }
+	elif [ -d "$net_root/$ifname" ]; then
 		# Never seize a QSDK or operator-created AP with this name.
 		[ -f "$owner" ] && [ "$(cat "$owner" 2>/dev/null)" = "$phy:$ifname" ] || { sleep 2; continue; }
 		owned_phy=$(readlink "$net_root/$ifname/phy80211" 2>/dev/null || :)
@@ -110,11 +215,30 @@ while :; do
 
 	# The address belongs to the existing root bridge, not a transient vdev.
 	ensure_bridge_address || { sleep 2; continue; }
+	[ "$auto_ath" = 0 ] || rm -f "$run_dir/qsdk-ready"
 	hostapd "$config" &
 	child=$!
+	if [ "$auto_ath" = 1 ]; then
+		attempt=0
+		while [ "$attempt" -lt 15 ] && kill -0 "$child" 2>/dev/null && owns_ap; do
+			numeric_ap_ready && break
+			attempt=$((attempt + 1)); sleep 1
+		done
+		if ! numeric_ap_ready ||
+			{ [ "$multi_ap" = 1 ] && ! qsdk_setting /usr/sbin/cfg80211tool_mesh map 1; } ||
+			{ [ "$multi_ap" = 1 ] && ! qsdk_setting /usr/sbin/cfg80211tool_mesh MapBSSType 64; } ||
+			! qsdk_setting /usr/sbin/cfg80211tool wds 1 ||
+			! owns_ap ||
+			! { cat "$run_dir/ifindex" > "$run_dir/.qsdk-ready.$$" && mv "$run_dir/.qsdk-ready.$$" "$run_dir/qsdk-ready"; }; then
+			echo "wmeshd-root-ap: QSDK WDS readiness or driver readback failed on $ifname" >&2
+			kill "$child" 2>/dev/null || :; wait "$child" 2>/dev/null || :
+			child=; sleep 2; continue
+		fi
+	fi
 	keep_bridge_state &
 	keeper=$!
 	wait "$child" || :
+	[ "$auto_ath" = 0 ] || rm -f "$run_dir/qsdk-ready"
 	kill "$keeper" 2>/dev/null || :
 	wait "$keeper" 2>/dev/null || :
 	keeper=

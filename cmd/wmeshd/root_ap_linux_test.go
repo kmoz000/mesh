@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"wantasticmesh/internal/nl80211"
 )
 
 func TestRenderRootAPConfig(t *testing.T) {
@@ -271,5 +273,76 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 	}
 	if _, err := readRootAPSAEFile(key); err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("unsafe secret file error: %v", err)
+	}
+}
+
+func TestNumericQSDKRootAPNamesAndProfile(t *testing.T) {
+	for _, name := range []string{"ath0", "ath4", "ath9", "ath10", "ath31"} {
+		if !isQSDKWDSAPName(name) {
+			t.Errorf("rejected %s", name)
+		}
+	}
+	for _, name := range []string{"ath", "ath04", "ath-1", "ath+5", "ath32", "ath5.sta1", "auto-ath", "ath9999999999999999999999"} {
+		if isQSDKWDSAPName(name) {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	list := numericAPCandidates("ath15")
+	if len(list) != 28 || list[0] != "ath15" || list[1] != "ath4" || list[27] != "ath31" {
+		t.Fatalf("wrong retained-name order: %v", list)
+	}
+	seen := map[string]bool{}
+	for _, name := range list {
+		if seen[name] {
+			t.Fatalf("duplicate candidate %s", name)
+		}
+		seen[name] = true
+	}
+	c := rootAPConfig{"ath15", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, 80, true, true}
+	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"interface=ath15\n", "wds_sta=1\n", "wds_bridge=br-lan\n", "multi_ap=1\n", "sae_pwe=1\n", "rsn_pairwise=CCMP\n", "ieee80211w=2\n"} {
+		if !strings.Contains(config, expected) {
+			t.Errorf("missing %q", expected)
+		}
+	}
+	c.WDS = false
+	if _, err := renderRootAPConfig(c, strings.Repeat("a", 64)); err == nil {
+		t.Fatal("numeric AP without WDS accepted")
+	}
+}
+
+func TestNumericQSDKAPKernelReceiptRejectsReplacement(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "ath4")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../ieee80211/phy2", filepath.Join(path, "phy80211")); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, value string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(path, name), []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ifindex", "77\n")
+	write("address", "02:12:34:56:78:90\n")
+	mac := [6]byte{2, 0x12, 0x34, 0x56, 0x78, 0x90}
+	iface := nl80211.Interface{Name: "ath4", Ifindex: 77, Wiphy: 2}
+	if !rootAPReceiptMatches(root, iface, mac) {
+		t.Fatal("exact device receipt refused")
+	}
+	write("ifindex", "78\n")
+	if rootAPReceiptMatches(root, iface, mac) {
+		t.Fatal("same name, MAC and phy with replacement ifindex accepted")
+	}
+	write("ifindex", "77\n")
+	write("address", "02:12:34:56:78:91\n")
+	if rootAPReceiptMatches(root, iface, mac) {
+		t.Fatal("replacement MAC accepted")
 	}
 }
