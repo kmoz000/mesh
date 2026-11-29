@@ -1,0 +1,1952 @@
+{
+  "deterministic_rule_baseline": {
+    "approximation": "six wmeshd thresholds mapped to synthetic feature units; not Go CheckRules",
+    "dev": {
+      "alarm_precision": 0.19364,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 12,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 13,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 135,
+          "hits": 67,
+          "recall": 1.0
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 53,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 61,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 5,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 279,
+      "false_alarms_per_router_day": 290.1283,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.62617,
+      "predicted_events": 67
+    },
+    "held_out_test": {
+      "alarm_precision": 0.19481,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 1,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 6,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 54,
+          "hits": 30,
+          "recall": 1.0
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 33,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 23,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 7,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 124,
+      "false_alarms_per_router_day": 259.8874,
+      "median_lead_seconds": 14.0,
+      "outage_events": 50,
+      "outage_recall": 0.6,
+      "predicted_events": 30
+    }
+  },
+  "dev": {
+    "alarm_precision": 0.66667,
+    "by_scenario": {
+      "abrupt_loss": {
+        "events": 40,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": 0.0
+      },
+      "congestion": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      },
+      "fade": {
+        "events": 67,
+        "false_alarms": 8,
+        "hits": 16,
+        "recall": 0.23881
+      },
+      "idle": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      },
+      "interference": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      },
+      "stable": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      }
+    },
+    "false_alarms": 8,
+    "false_alarms_per_router_day": 8.3191,
+    "median_lead_seconds": 12.0,
+    "outage_events": 107,
+    "outage_recall": 0.14953,
+    "predicted_events": 16
+  },
+  "dev_curve": [
+    {
+      "alarm_precision": 0.03623,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 368,
+          "hits": 33,
+          "recall": 0.825
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 425,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 351,
+          "hits": 59,
+          "recall": 0.8806
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 429,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 418,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 456,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 2447,
+      "false_alarms_per_router_day": 2544.602,
+      "median_lead_seconds": 17.0,
+      "outage_events": 107,
+      "outage_recall": 0.85981,
+      "predicted_events": 92,
+      "threshold": 0.1
+    },
+    {
+      "alarm_precision": 0.06137,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 141,
+          "hits": 14,
+          "recall": 0.35
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 185,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 212,
+          "hits": 57,
+          "recall": 0.85075
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 187,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 153,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 208,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 1086,
+      "false_alarms_per_router_day": 1129.3166,
+      "median_lead_seconds": 14.0,
+      "outage_events": 107,
+      "outage_recall": 0.66355,
+      "predicted_events": 71,
+      "threshold": 0.15
+    },
+    {
+      "alarm_precision": 0.13712,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 16,
+          "hits": 1,
+          "recall": 0.025
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 67,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 112,
+          "hits": 57,
+          "recall": 0.85075
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 64,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 22,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 84,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 365,
+      "false_alarms_per_router_day": 379.5585,
+      "median_lead_seconds": 11.0,
+      "outage_events": 107,
+      "outage_recall": 0.54206,
+      "predicted_events": 58,
+      "threshold": 0.2
+    },
+    {
+      "alarm_precision": 0.27586,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 10,
+          "hits": 1,
+          "recall": 0.025
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 5,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 92,
+          "hits": 55,
+          "recall": 0.8209
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 8,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 8,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 24,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 147,
+      "false_alarms_per_router_day": 152.8633,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.52336,
+      "predicted_events": 56,
+      "threshold": 0.25
+    },
+    {
+      "alarm_precision": 0.38462,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 3,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 85,
+          "hits": 55,
+          "recall": 0.8209
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 88,
+      "false_alarms_per_router_day": 91.51,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.51402,
+      "predicted_events": 55,
+      "threshold": 0.3
+    },
+    {
+      "alarm_precision": 0.42969,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 73,
+          "hits": 55,
+          "recall": 0.8209
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 73,
+      "false_alarms_per_router_day": 75.9117,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.51402,
+      "predicted_events": 55,
+      "threshold": 0.35
+    },
+    {
+      "alarm_precision": 0.43651,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 71,
+          "hits": 55,
+          "recall": 0.8209
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 71,
+      "false_alarms_per_router_day": 73.8319,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.51402,
+      "predicted_events": 55,
+      "threshold": 0.4
+    },
+    {
+      "alarm_precision": 0.44715,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 68,
+          "hits": 55,
+          "recall": 0.8209
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 68,
+      "false_alarms_per_router_day": 70.7123,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.51402,
+      "predicted_events": 55,
+      "threshold": 0.45
+    },
+    {
+      "alarm_precision": 0.45,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 66,
+          "hits": 54,
+          "recall": 0.80597
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 66,
+      "false_alarms_per_router_day": 68.6325,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.50467,
+      "predicted_events": 54,
+      "threshold": 0.5
+    },
+    {
+      "alarm_precision": 0.44915,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 65,
+          "hits": 53,
+          "recall": 0.79104
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 65,
+      "false_alarms_per_router_day": 67.5926,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.49533,
+      "predicted_events": 53,
+      "threshold": 0.55
+    },
+    {
+      "alarm_precision": 0.45299,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 64,
+          "hits": 53,
+          "recall": 0.79104
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 64,
+      "false_alarms_per_router_day": 66.5527,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.49533,
+      "predicted_events": 53,
+      "threshold": 0.6
+    },
+    {
+      "alarm_precision": 0.46364,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 59,
+          "hits": 51,
+          "recall": 0.76119
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 59,
+      "false_alarms_per_router_day": 61.3533,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.47664,
+      "predicted_events": 51,
+      "threshold": 0.65
+    },
+    {
+      "alarm_precision": 0.49057,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 54,
+          "hits": 52,
+          "recall": 0.77612
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 54,
+      "false_alarms_per_router_day": 56.1539,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.48598,
+      "predicted_events": 52,
+      "threshold": 0.7
+    },
+    {
+      "alarm_precision": 0.48485,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 51,
+          "hits": 48,
+          "recall": 0.71642
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 51,
+      "false_alarms_per_router_day": 53.0342,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.4486,
+      "predicted_events": 48,
+      "threshold": 0.75
+    },
+    {
+      "alarm_precision": 0.51685,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 43,
+          "hits": 46,
+          "recall": 0.68657
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 43,
+      "false_alarms_per_router_day": 44.7151,
+      "median_lead_seconds": 9.0,
+      "outage_events": 107,
+      "outage_recall": 0.42991,
+      "predicted_events": 46,
+      "threshold": 0.8
+    },
+    {
+      "alarm_precision": 0.5443,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 36,
+          "hits": 43,
+          "recall": 0.64179
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 36,
+      "false_alarms_per_router_day": 37.4359,
+      "median_lead_seconds": 10.0,
+      "outage_events": 107,
+      "outage_recall": 0.40187,
+      "predicted_events": 43,
+      "threshold": 0.85
+    },
+    {
+      "alarm_precision": 0.60345,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 23,
+          "hits": 35,
+          "recall": 0.52239
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 23,
+      "false_alarms_per_router_day": 23.9174,
+      "median_lead_seconds": 8.0,
+      "outage_events": 107,
+      "outage_recall": 0.3271,
+      "predicted_events": 35,
+      "threshold": 0.9
+    },
+    {
+      "alarm_precision": 0.66667,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 40,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 67,
+          "false_alarms": 8,
+          "hits": 16,
+          "recall": 0.23881
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 8,
+      "false_alarms_per_router_day": 8.3191,
+      "median_lead_seconds": 12.0,
+      "outage_events": 107,
+      "outage_recall": 0.14953,
+      "predicted_events": 16,
+      "threshold": 0.95
+    }
+  ],
+  "development_budget_met": false,
+  "evidence": "synthetic simulation only",
+  "held_out_test": {
+    "alarm_precision": 0.6,
+    "by_scenario": {
+      "abrupt_loss": {
+        "events": 20,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": 0.0
+      },
+      "congestion": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      },
+      "fade": {
+        "events": 30,
+        "false_alarms": 2,
+        "hits": 3,
+        "recall": 0.1
+      },
+      "idle": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      },
+      "interference": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      },
+      "stable": {
+        "events": 0,
+        "false_alarms": 0,
+        "hits": 0,
+        "recall": null
+      }
+    },
+    "false_alarms": 2,
+    "false_alarms_per_router_day": 4.1917,
+    "median_lead_seconds": 2.0,
+    "outage_events": 50,
+    "outage_recall": 0.06,
+    "predicted_events": 3
+  },
+  "held_out_test_curve": [
+    {
+      "alarm_precision": 0.03591,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 196,
+          "hits": 19,
+          "recall": 0.95
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 201,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 163,
+          "hits": 26,
+          "recall": 0.86667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 192,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 234,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 222,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 1208,
+      "false_alarms_per_router_day": 2531.8067,
+      "median_lead_seconds": 14.0,
+      "outage_events": 50,
+      "outage_recall": 0.9,
+      "predicted_events": 45,
+      "threshold": 0.1
+    },
+    {
+      "alarm_precision": 0.05751,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 75,
+          "hits": 6,
+          "recall": 0.3
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 81,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 90,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 72,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 100,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 90,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 508,
+      "false_alarms_per_router_day": 1064.7002,
+      "median_lead_seconds": 16.0,
+      "outage_events": 50,
+      "outage_recall": 0.62,
+      "predicted_events": 31,
+      "threshold": 0.15
+    },
+    {
+      "alarm_precision": 0.13472,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 14,
+          "hits": 1,
+          "recall": 0.05
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 18,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 67,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 12,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 36,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 20,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 167,
+      "false_alarms_per_router_day": 350.0097,
+      "median_lead_seconds": 12.0,
+      "outage_events": 50,
+      "outage_recall": 0.52,
+      "predicted_events": 26,
+      "threshold": 0.2
+    },
+    {
+      "alarm_precision": 0.28571,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 10,
+          "hits": 1,
+          "recall": 0.05
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 38,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 16,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 1,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 65,
+      "false_alarms_per_router_day": 136.2313,
+      "median_lead_seconds": 17.0,
+      "outage_events": 50,
+      "outage_recall": 0.52,
+      "predicted_events": 26,
+      "threshold": 0.25
+    },
+    {
+      "alarm_precision": 0.38462,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 3,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 37,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 40,
+      "false_alarms_per_router_day": 83.8347,
+      "median_lead_seconds": 14.0,
+      "outage_events": 50,
+      "outage_recall": 0.5,
+      "predicted_events": 25,
+      "threshold": 0.3
+    },
+    {
+      "alarm_precision": 0.4386,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 32,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 32,
+      "false_alarms_per_router_day": 67.0677,
+      "median_lead_seconds": 14.0,
+      "outage_events": 50,
+      "outage_recall": 0.5,
+      "predicted_events": 25,
+      "threshold": 0.35
+    },
+    {
+      "alarm_precision": 0.45455,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 30,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 30,
+      "false_alarms_per_router_day": 62.876,
+      "median_lead_seconds": 14.0,
+      "outage_events": 50,
+      "outage_recall": 0.5,
+      "predicted_events": 25,
+      "threshold": 0.4
+    },
+    {
+      "alarm_precision": 0.4717,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 28,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 28,
+      "false_alarms_per_router_day": 58.6843,
+      "median_lead_seconds": 10.0,
+      "outage_events": 50,
+      "outage_recall": 0.5,
+      "predicted_events": 25,
+      "threshold": 0.45
+    },
+    {
+      "alarm_precision": 0.4717,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 28,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 28,
+      "false_alarms_per_router_day": 58.6843,
+      "median_lead_seconds": 10.0,
+      "outage_events": 50,
+      "outage_recall": 0.5,
+      "predicted_events": 25,
+      "threshold": 0.5
+    },
+    {
+      "alarm_precision": 0.4902,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 26,
+          "hits": 25,
+          "recall": 0.83333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 26,
+      "false_alarms_per_router_day": 54.4925,
+      "median_lead_seconds": 12.0,
+      "outage_events": 50,
+      "outage_recall": 0.5,
+      "predicted_events": 25,
+      "threshold": 0.55
+    },
+    {
+      "alarm_precision": 0.47917,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 25,
+          "hits": 23,
+          "recall": 0.76667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 25,
+      "false_alarms_per_router_day": 52.3967,
+      "median_lead_seconds": 12.0,
+      "outage_events": 50,
+      "outage_recall": 0.46,
+      "predicted_events": 23,
+      "threshold": 0.6
+    },
+    {
+      "alarm_precision": 0.5,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 23,
+          "hits": 23,
+          "recall": 0.76667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 23,
+      "false_alarms_per_router_day": 48.2049,
+      "median_lead_seconds": 10.0,
+      "outage_events": 50,
+      "outage_recall": 0.46,
+      "predicted_events": 23,
+      "threshold": 0.65
+    },
+    {
+      "alarm_precision": 0.5,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 23,
+          "hits": 23,
+          "recall": 0.76667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 23,
+      "false_alarms_per_router_day": 48.2049,
+      "median_lead_seconds": 10.0,
+      "outage_events": 50,
+      "outage_recall": 0.46,
+      "predicted_events": 23,
+      "threshold": 0.7
+    },
+    {
+      "alarm_precision": 0.52273,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 21,
+          "hits": 23,
+          "recall": 0.76667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 21,
+      "false_alarms_per_router_day": 44.0132,
+      "median_lead_seconds": 10.0,
+      "outage_events": 50,
+      "outage_recall": 0.46,
+      "predicted_events": 23,
+      "threshold": 0.75
+    },
+    {
+      "alarm_precision": 0.55,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 18,
+          "hits": 22,
+          "recall": 0.73333
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 18,
+      "false_alarms_per_router_day": 37.7256,
+      "median_lead_seconds": 6.0,
+      "outage_events": 50,
+      "outage_recall": 0.44,
+      "predicted_events": 22,
+      "threshold": 0.8
+    },
+    {
+      "alarm_precision": 0.48571,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 18,
+          "hits": 17,
+          "recall": 0.56667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 18,
+      "false_alarms_per_router_day": 37.7256,
+      "median_lead_seconds": 8.0,
+      "outage_events": 50,
+      "outage_recall": 0.34,
+      "predicted_events": 17,
+      "threshold": 0.85
+    },
+    {
+      "alarm_precision": 0.47826,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 12,
+          "hits": 11,
+          "recall": 0.36667
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 12,
+      "false_alarms_per_router_day": 25.1504,
+      "median_lead_seconds": 8.0,
+      "outage_events": 50,
+      "outage_recall": 0.22,
+      "predicted_events": 11,
+      "threshold": 0.9
+    },
+    {
+      "alarm_precision": 0.6,
+      "by_scenario": {
+        "abrupt_loss": {
+          "events": 20,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": 0.0
+        },
+        "congestion": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "fade": {
+          "events": 30,
+          "false_alarms": 2,
+          "hits": 3,
+          "recall": 0.1
+        },
+        "idle": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "interference": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        },
+        "stable": {
+          "events": 0,
+          "false_alarms": 0,
+          "hits": 0,
+          "recall": null
+        }
+      },
+      "false_alarms": 2,
+      "false_alarms_per_router_day": 4.1917,
+      "median_lead_seconds": 2.0,
+      "outage_events": 50,
+      "outage_recall": 0.06,
+      "predicted_events": 3,
+      "threshold": 0.95
+    }
+  ],
+  "limitation": "No T2 field accuracy or deployable wmeshd model bundle",
+  "positive_class_weight": 30.0,
+  "rows": {
+    "dev": 43200,
+    "sealed_test": 21600,
+    "train": 151200
+  },
+  "schema": "wmesh-rf-v2-research-20-20261129",
+  "schema_sha256": "d0c896b49d28a7a595f90fa18347346081c2cff0367a2b581a56dd482abda92e",
+  "synthetic_acceptance_bounds": {
+    "false_alarms_per_router_day_max": 5.0,
+    "median_lead_seconds_min": 2.0,
+    "predictable_fade_recall_min": 0.5
+  },
+  "synthetic_acceptance_passed": false,
+  "threshold": 0.95,
+  "train_positive": 1712,
+  "world_seeds": {
+    "development": [
+      20261129
+    ],
+    "sealed_test": [
+      20261201
+    ]
+  }
+}
