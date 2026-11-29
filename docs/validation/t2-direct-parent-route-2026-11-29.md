@@ -25,6 +25,20 @@ accepts exact `from` or `src`, requires the requested destination and exact
 station device, and rejects conflicting or repeated source tokens. The
 source-bound ping remains the independent forwarding check.
 
+A read-only ARM64 diagnostic built from this change ran the same
+`LinuxParentNetworkGuard.Capture` and `LinuxParentForwardVerifier.Verify`
+code on relay `.39`, with the current BSSID/SSID/frequency and two
+source-bound ICMP requests. It exited 0 and reported:
+
+```text
+bridge_master="" direct_forward_ok=true
+```
+
+The diagnostic binary SHA-256 was
+`bfed48932a8ccdbf5806c973583bd2ce8ee5dab0ae302924b131cc636dd70893`.
+This proves the direct route parser and forwarding probe work on the
+installed layout; it does not qualify a parent switch or a bridge path.
+
 Bridge routes still fail closed. A route through `br-lan`, a successful ping,
 and interface counters do not identify which bridge port carried the packet.
 The installed profile provides no bridged backhaul trial on which to qualify
