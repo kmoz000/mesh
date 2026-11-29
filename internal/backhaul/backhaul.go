@@ -100,6 +100,18 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	}
 	l.ifindex = ifindex
 
+	// Apply QSDK's native Multi-AP role only to the STA just created by
+	// this transaction. Other nl80211 drivers use the standard profile.
+	qsdkMesh := ""
+	if cfg.MultiAPBackhaul {
+		qsdkMesh = findTool("cfg80211tool_mesh")
+		if qsdkMesh != "" {
+			if err := configureQSDKBackhaulSTA(cfg.IfName, findTool("cfg80211tool"), qsdkMesh, vendorVIFCommand); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	// 2. Adopt the vdev into the running global supplicant.
 	g, err := hostapd.Open(cfg.GlobalCtrl)
 	if err != nil {
@@ -115,7 +127,17 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	}
 
 	// 3. Configure the SAE network over the interface (via the global socket).
-	_ = g.RequestOK(l.ifpfx+"SET sae_pwe 2", 2*time.Second) // 6 GHz needs H2E; best effort
+	if qsdkMesh != "" {
+		if err := g.RequestOK(l.ifpfx+"SET sae_pwe 1", 2*time.Second); err != nil {
+			return nil, fmt.Errorf("backhaul: enable H2E on owned Multi-AP station: %w", err)
+		}
+		pwe, err := g.Request(l.ifpfx+"GET sae_pwe", 2*time.Second)
+		if err != nil || strings.TrimSpace(pwe) != "1" {
+			return nil, errors.New("backhaul: owned Multi-AP station did not confirm H2E")
+		}
+	} else {
+		_ = g.RequestOK(l.ifpfx+"SET sae_pwe 2", 2*time.Second)
+	}
 	reply, err := g.Request(l.ifpfx+"ADD_NETWORK", 3*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("backhaul: ADD_NETWORK: %w", err)
@@ -127,7 +149,7 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	l.netID = netID
 	for _, cmd := range netCommands(cfg, netID) {
 		if err := g.RequestOK(l.ifpfx+cmd, 2*time.Second); err != nil {
-			return nil, fmt.Errorf("backhaul: %q: %w", cmd, err)
+			return nil, fmt.Errorf("backhaul: configure owned supplicant network: %w", err)
 		}
 	}
 
