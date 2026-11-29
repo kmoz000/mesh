@@ -4,24 +4,28 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 
 	"wantasticmesh/internal/mloap"
 )
 
 type rootAPMLOSpec struct {
-	ManifestPath string              `json:"manifest_path"`
-	SAEFile      string              `json:"sae_file"`
-	Profile      mloap.Profile       `json:"profile"`
-	Fallback     mloap.FallbackProbe `json:"fallback"`
+	BridgeAttachReceiptPath string              `json:"bridge_attach_receipt_path,omitempty"`
+	ManifestPath            string              `json:"manifest_path"`
+	SAEFile                 string              `json:"sae_file"`
+	Profile                 mloap.Profile       `json:"profile"`
+	Fallback                mloap.FallbackProbe `json:"fallback"`
 }
 
 // rootAPMLOPreflight is deliberately read-only. The current QSDK VIF creator
@@ -29,13 +33,28 @@ type rootAPMLOSpec struct {
 // and install an exact owner manifest. This command reports the missing
 // evidence and never starts a hostapd BSS.
 func rootAPMLOPreflight(args []string) error {
-	fs := flag.NewFlagSet("root-ap mlo-preflight", flag.ContinueOnError)
+	return rootAPMLO(args, "mlo-preflight")
+}
+
+func rootAPMLO(args []string, mode string) error {
+	fs := flag.NewFlagSet("root-ap "+mode, flag.ContinueOnError)
+	var mld string
+	if mode == "mlo-lease" {
+		fs.StringVar(&mld, "mld-if", "", "retained MLD parent interface")
+	}
+	duration := 45 * time.Second
+	if mode == "mlo-trial" {
+		fs.DurationVar(&duration, "duration", duration, "foreground trial duration (15s to 150s)")
+	}
 	path := fs.String("spec", "", "root-owned 0600 JSON trial spec")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if duration < 15*time.Second || duration > 150*time.Second {
+		return errors.New("duration must be 15s to 150s")
+	}
 	if fs.NArg() != 0 || !filepath.IsAbs(*path) || os.Geteuid() != 0 {
-		return errors.New("mlo-preflight requires root and -spec PATH")
+		return errors.New("MLO operation requires root and -spec PATH")
 	}
 	st, err := os.Lstat(*path)
 	if err != nil {
@@ -80,18 +99,42 @@ func rootAPMLOPreflight(args []string) error {
 	if _, err := spec.Profile.Render(strings.TrimSpace(string(secret))); err != nil {
 		return fmt.Errorf("profile and SAE: %w", err)
 	}
-	o := &mloap.LinuxOps{ManifestPath: spec.ManifestPath, SysRoot: spec.Fallback.SysRoot,
+	o := &mloap.LinuxOps{ManifestPath: spec.ManifestPath, BridgeAttachReceiptPath: spec.BridgeAttachReceiptPath, SysRoot: spec.Fallback.SysRoot,
 		GlobalSocket: spec.Fallback.GlobalSocket, Fallback: spec.Fallback.Verify}
-	if err := o.VerifyCapabilities(spec.Profile); err != nil {
-		return fmt.Errorf("owned VIF or EHT/MLD capability readback: %w", err)
+	if mode == "mlo-lease" {
+		if !filepath.IsAbs(spec.BridgeAttachReceiptPath) || mld == "" {
+			return errors.New("retained MLO lease requires a guarded bridge receipt and -mld-if")
+		}
+		return mloap.AcquireRetainedBSSLease(o, spec.Profile, mld)
 	}
 	if err := o.VerifyFallback(); err != nil {
 		return fmt.Errorf("independent fallback forwarding: %w", err)
+	}
+	fmt.Printf("mlo_fallback=verified interface=%s source=%s peer=%s\n", spec.Fallback.Interface, spec.Fallback.SourceIP, spec.Fallback.PeerIP)
+	if err := o.VerifyCapabilities(spec.Profile); err != nil {
+		return fmt.Errorf("owned VIF or EHT/MLD capability readback: %w", err)
 	}
 	for _, l := range spec.Profile.Links {
 		if err := o.VerifyStopped(l); err != nil {
 			return fmt.Errorf("MLO BSS already active on %s: %w", l.Interface, err)
 		}
+	}
+	if mode == "mlo-trial" {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+		defer cancel()
+		ctx, end := context.WithTimeout(ctx, duration)
+		defer end()
+		// Leave the detached guard time to take over if the foreground
+		// worker is interrupted in an association check or cleanup.
+		trial, err := mloap.Start(spec.Profile, strings.TrimSpace(string(secret)), time.Now(), duration+30*time.Second, o)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("mlo_trial=started links=%d duration=%s\n", len(spec.Profile.Links), duration)
+		return trial.Supervise(ctx, time.Second, func() error {
+			_, err := fmt.Fprintln(os.Stdout, "mlo_trial=repaired")
+			return err
+		})
 	}
 	// The router can verify its local fallback, but it cannot see whether the
 	// operator's host SSH path depends on the radio or overlay being changed.

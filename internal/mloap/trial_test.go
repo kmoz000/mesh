@@ -1,6 +1,7 @@
 package mloap
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -260,5 +261,33 @@ func TestTrialArmErrorWithGuardCleansItBeforeReturning(t *testing.T) {
 	trial, err := Start(testProfile(), strings.Repeat("a", 64), time.Unix(1000, 0), 45*time.Second, f)
 	if err == nil || trial != nil || f.guard.armed || f.staged || len(f.active) != 0 {
 		t.Fatalf("partial arm left state: trial=%v err=%v guard=%v staged=%v", trial, err, f.guard.armed, f.staged)
+	}
+}
+
+func TestSupervisedMLOTrialHandlesFaultAndStops(t *testing.T) {
+	for _, allLost := range []bool{false, true} {
+		ops := &fakeOps{active: map[string]bool{}}
+		p := testProfile()
+		trial, err := Start(p, strings.Repeat("f", 64), time.Now(), time.Minute, ops)
+		if err != nil {
+			t.Fatal(err)
+		}
+		delete(ops.active, p.Links[0].Interface)
+		if allLost {
+			delete(ops.active, p.Links[1].Interface)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		repairs := 0
+		err = trial.Supervise(ctx, time.Millisecond, func() error { repairs++; cancel(); return nil })
+		cancel()
+		if allLost && (err == nil || repairs != 0) {
+			t.Fatalf("lost both: err=%v repairs=%d", err, repairs)
+		}
+		if !allLost && (err != nil || repairs != 1) {
+			t.Fatalf("survivor: err=%v repairs=%d", err, repairs)
+		}
+		if !trial.closed || len(ops.active) != 0 || ops.guard.armed {
+			t.Fatal("trial or guard still active")
+		}
 	}
 }

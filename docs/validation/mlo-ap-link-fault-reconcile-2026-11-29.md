@@ -4,6 +4,35 @@ The 2026-11-17 T2 M5 trial disabled one AP link and observed the whole MLO assoc
 
 `Trial.Reconcile` now provides a deterministic, opt-in AP-side step for a **running guarded trial**. It requires a live detached rollback guard, exact owned VIF receipt, and verified independent fallback forwarding before any action. It checks every configured BSS. If exactly one or more BSSes are absent and another remains verified, it re-adds absent BSSes from their staged private configs, then verifies every BSS and fallback again. If no BSS survives, or repair causes its partner to drop, it stops the trial through the existing reverse-order cleanup. An ambiguous failed `STATUS` with a BSS socket still present cannot authorize an `ADD`. Failed cleanup leaves the detached guard armed.
 
-The fault-injection tests exercise missing-link repair, both-link loss, a repair that takes down the surviving partner, ambiguous BSS status, lost guard, and failed independent fallback. These are state-transition checks with fake hostapd operations; they do not model RF forwarding or prove that QSDK preserves the MLO association when an AP link fails. The API has no daemon caller or timer yet; it cannot repair today's routers by itself. A production supervisor must run this bounded step only after the independent management route, BSS ownership/capability preflight, and root-side service isolation gates pass. It must record actual client/source-bound traffic across a one-link fault, including whether the driver takes down the partner BSS. If the partner drops as in M5, deterministic fallback is the expected software response; zero-gap single-link survival remains a separate hardware gate.
+The fault-injection tests exercise missing-link repair, both-link loss, a repair that takes down the surviving partner, ambiguous BSS status, lost guard, and failed independent fallback. These are state-transition checks with fake hostapd operations; they do not model RF forwarding or prove that QSDK preserves the MLO association when an AP link fails. The original API had no daemon caller or timer. The foreground trial below now invokes it. A production supervisor must run this bounded step only after the independent management route, BSS ownership/capability preflight, and root-side service isolation gates pass. It must record actual client/source-bound traffic across a one-link fault, including whether the driver takes down the partner BSS. If the partner drops as in M5, deterministic fallback is the expected software response; zero-gap single-link survival remains a separate hardware gate.
 
 Verification: `go test ./internal/mloap -count=1` passes on the development host. No router mutation was performed.
+
+## Foreground supervision in cameshd
+
+A bounded opt-in caller now runs the AP repair loop. A retained MLD already
+attached through the guarded bridge procedure can acquire a BSS-only receipt
+with `cameshd root-ap mlo-lease -spec PATH -mld-if MLD`. The private spec
+identifies the existing profile, owner manifest, SAE file, independent
+fallback and `bridge_attach_receipt_path`. The lease command refuses to
+replace an existing manifest or change a netdev. After read-only
+`mlo-preflight`, `cameshd root-ap mlo-trial -spec PATH -duration 45s`
+arms rollback, starts the owned BSSes, checks them every second and cleans
+them up on expiry, signal or error. The two retained bridge watchers must
+remain live and have enough time left for BSS teardown.
+
+The foreground writer and detached watcher serialize ADD and rollback. A
+shared reservation prevents overlapping trials. A hostapd PING from the
+watcher drains prior global control requests before it declares a socket
+absent. The monitor can report repair only after both the surviving and
+restored BSSes and the independent forwarding path verify. Receiver traffic
+on the MLO association still has to be measured separately. The root T2 ran
+the ARM64 tests with synthetic peers and isolated control sockets. No live
+two-link AP or STA was started in that test.
+
+
+The [target test receipt](evidence/t2-mlo-guarded-supervisor-2026-11-29.json)
+also records the actual root preflight. With the root at 10.98.98.1, it
+verified an ICMP reply from 10.98.98.2, the neighbor MAC, and a unique
+forwarding-table port on wmbh0. With the ownership manifest intentionally
+absent, preflight stopped before BSS startup.

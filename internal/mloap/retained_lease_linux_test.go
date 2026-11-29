@@ -221,3 +221,23 @@ func TestAcquireRetainedBSSLeaseDoesNotReplaceOwner(t *testing.T) {
 		t.Fatal("retained VIF changed during lease")
 	}
 }
+
+func TestRetainedBSSRepairRequiresStillLiveBridgeLease(t *testing.T) {
+	o, p := retainedLeaseFixture(t)
+	if err := AcquireRetainedBSSLease(o, p, "wmmld0"); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.VerifyOwned(p); err != nil {
+		t.Fatal(err)
+	}
+	ready := filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready2")
+	if err := os.Remove(ready); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.VerifyOwned(p); !errors.Is(err, ErrLinuxOwnership) {
+		t.Fatalf("stale bridge guard allowed repair: %v", err)
+	}
+	if err := o.verifyInterfaces(p); err != nil {
+		t.Fatalf("exact retained interfaces unavailable for teardown: %v", err)
+	}
+}

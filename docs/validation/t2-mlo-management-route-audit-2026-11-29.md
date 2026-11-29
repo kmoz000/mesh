@@ -39,3 +39,28 @@ active trial requires a genuinely independent host-reachable management path
 that is tested for outage survival, along with the existing router-local
 watchdog and source-bound traffic probes. No AP, radio, route, bridge,
 supplicant, or daemon setting changed in this audit.
+
+## Router-side underlay during authenticated management traffic
+
+Both T2s were reached at their overlay management addresses from the Mac. Each
+sent two incompressible SSH payloads, interleaved with two zero-payload controls.
+The receiving host acknowledged the full payload before the router ended each
+capture. On each router, /proc socket inode ownership identified the IPv4 UDP
+ports held by the process owning the wantastic0 tunnel. Header-only tcpdump
+captures counted outgoing UDP payload bytes from the router WAN address on
+those ports. A source-bound ICMP exchange appeared on the working backhaul in
+every phase. All captures reported zero kernel drops.
+
+| SSH payload received on Mac | Root eth0 UDP bytes | Relay eth0 UDP bytes |
+| ---: | ---: | ---: |
+| 0 | 15,264 | 1,088 |
+| 196,608 | 237,124 | 209,940 |
+| 0 | 36,704 | 176 |
+| 294,912 | 360,804 | 314,628 |
+
+The corresponding outgoing UDP count was zero on root wmbh0 and wmbh1 and
+on relay wmbhsta0. This places the observed router-side overlay egress on
+Ethernet during the transfers. The captures include other traffic sharing
+the same UDP socket. They do not demonstrate access after the overlay itself
+fails or after an MLO fault. The [phase results](evidence/t2-overlay-ethernet-underlay-2026-11-29.json)
+include payload hashes, per-interface counts and boot IDs.

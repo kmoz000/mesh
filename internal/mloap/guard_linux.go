@@ -17,14 +17,28 @@ import (
 const rollbackScript = `#!/bin/sh
 set -eu
 set +x
-dir=$1; boot=$2; mld=$3; mld_mac=$4; bridge=$5; sysroot=$6; global=$7; wpa=$8; delay=$9
+dir=$1; boot=$2; mld=$3; mld_mac=$4; bridge=$5; sysroot=$6; global=$7; wpa=$8; expires=$9; parent_index=${10}
+# Open the same transition lock as the foreground writer. The marker stops
+# new writers before the watcher waits for an in-flight control request.
+exec 9>"$dir/transition.lock"
+command -v flock >/dev/null
 printf '%s\n' "$$" > "$dir/ready"
-sleep "$delay"
+while [ -e "$dir/active" ]; do
+    now=$(awk '{ print int($1) }' /proc/uptime) || break
+    [ "$now" -lt "$expires" ] || break
+    sleep 1
+done
 [ -e "$dir/active" ] || exit 0
+: > "$dir/rolling-back"
+flock -x 9
 while [ -e "$dir/active" ]; do
     [ "$(cat /proc/sys/kernel/random/boot_id)" = "$boot" ] || exit 2
     [ "$(cat "$sysroot/$mld/address" 2>/dev/null)" = "$mld_mac" ] || exit 2
+    [ "$(cat "$sysroot/$mld/ifindex" 2>/dev/null)" = "$parent_index" ] || exit 2
     [ "$(basename "$(readlink "$sysroot/$mld/master" 2>/dev/null)")" = "$bridge" ] || exit 2
+    # A prior ADD may have reached the global socket but timed out before
+    # the per-BSS socket was created. Drain it before testing for absence.
+    if [ "$("$wpa" -g "$global" raw PING 2>/dev/null)" != PONG ]; then sleep 1; continue; fi
     done_all=1
     while IFS='|' read -r iface index mac phy radio; do
         [ -n "$iface" ] || continue
@@ -43,12 +57,18 @@ done
 `
 
 type localGuard struct {
-	dir string
-	pid int
+	dir        string
+	pid        int
+	startTicks uint64
+	deadline   time.Time
 }
 
 func (g *localGuard) Verify() error {
-	if g == nil || g.pid <= 0 ||
+	if g == nil || g.pid <= 0 || !time.Now().Before(g.deadline) {
+		return errors.New("mloap: rollback reservation expired")
+	}
+	start, err := processStartTicks(g.pid)
+	if err != nil || start != g.startTicks ||
 		readValue(filepath.Join(g.dir, "ready")) != strconv.Itoa(g.pid) ||
 		readValue(filepath.Join(g.dir, "active")) == "" ||
 		syscall.Kill(g.pid, 0) != nil {
@@ -74,13 +94,21 @@ func (g *localGuard) Disarm() error {
 // VIF indices/MACs, and retries BSS REMOVE until both sockets disappear.
 // The script never deletes or downs a netdev. It stays armed if cleanup fails.
 func (o *LinuxOps) ArmRollback(p Profile, names []string, deadline time.Time) (Guard, error) {
-	if o == nil || o.stagedDir == "" || deadline.IsZero() ||
+	if o == nil || o.stagedDir == "" || o.reservation == nil || !deadline.After(time.Now()) ||
 		len(names) != len(p.Links) || o.VerifyOwned(p) != nil {
 		return nil, ErrLinuxOwnership
 	}
 	delay := int(time.Until(deadline).Seconds()) + 1
-	if delay < 1 || delay > 181 {
+	uptime, uptimeErr := currentUptimeSeconds()
+	if uptimeErr != nil || delay < 1 || delay > 181 {
 		return nil, ErrTrial
+	}
+	if o.manifest.Scope == "retained_bss_only" {
+		// Keep the independently armed bridge attached through BSS rollback.
+		// Otherwise its watchdog can detach the MLD before REMOVE is verified.
+		if err := verifyBridgeAttachThrough(o, p, o.manifest.MLDInterface, o.manifest.MLDIfIndex, o.manifest.BootID, int64(delay)+5); err != nil {
+			return nil, err
+		}
 	}
 	wpa, err := exec.LookPath("wpa_cli")
 	if err != nil {
@@ -135,15 +163,21 @@ func (o *LinuxOps) ArmRollback(p Profile, names []string, deadline time.Time) (G
 	defer log.Close()
 	cmd := exec.Command("/bin/sh", scriptPath, o.stagedDir, o.manifest.BootID,
 		o.manifest.MLDInterface, macString(o.manifest.MLDAddress), o.manifest.Bridge,
-		o.SysRoot, o.GlobalSocket, wpa, strconv.Itoa(delay))
+		o.SysRoot, o.GlobalSocket, wpa, strconv.FormatInt(uptime+int64(delay)+1, 10), strconv.Itoa(o.manifest.MLDIfIndex))
+	cmd.ExtraFiles = []*os.File{o.reservation}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, log, log
 	if err := cmd.Start(); err != nil {
 		_ = os.Remove(activePath)
 		return nil, err
 	}
-	g := &localGuard{dir: o.stagedDir, pid: cmd.Process.Pid}
-	_ = cmd.Process.Release()
+	start, startErr := processStartTicks(cmd.Process.Pid)
+	g := &localGuard{dir: o.stagedDir, pid: cmd.Process.Pid, startTicks: start, deadline: deadline}
+	go func() { _ = cmd.Wait() }()
+	if startErr != nil {
+		return g, startErr
+	}
+	o.guard = g
 	for i := 0; i < 40; i++ {
 		if g.Verify() == nil {
 			return g, nil

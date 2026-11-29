@@ -1,6 +1,7 @@
 package mloap
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -125,6 +126,36 @@ func (t *Trial) Reconcile() (repaired bool, err error) {
 	return repaired, nil
 }
 
+// Supervise owns a started trial until the context expires, a link check
+// fails, or an event cannot be reported. Reconcile and Stop run serially.
+func (t *Trial) Supervise(ctx context.Context, interval time.Duration, onRepair func() error) (err error) {
+	defer func() { err = errors.Join(err, t.Stop()) }()
+	if t == nil || t.closed || ctx == nil || interval <= 0 {
+		return ErrTrial
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			if ctx.Err() != nil {
+				return nil
+			}
+			repaired, err := t.Reconcile()
+			if err != nil {
+				return err
+			}
+			if repaired && onRepair != nil {
+				if err := onRepair(); err != nil {
+					return err
+				}
+			}
+		}
+	}
+}
+
 // Start arms independent rollback before the first hostapd ADD. A failure
 // invokes the same reverse-order Stop path; if cleanup fails the guard stays
 // armed and its staged configs remain available to its detached watcher.
@@ -166,6 +197,13 @@ func Start(p Profile, sae string, now time.Time, limit time.Duration, ops Ops) (
 		}
 		paths[path] = true
 		order[i] = l.Interface
+	}
+	// A competing trial could have started after preflight. Staging has
+	// now acquired the shared reservation, so verify vacancy again.
+	for _, link := range links {
+		if err := ops.VerifyStopped(link); err != nil {
+			return nil, errors.Join(fmt.Errorf("%w: BSS no longer vacant: %v", ErrTrial, err), ops.CleanStage(staged))
+		}
 	}
 	guard, err := ops.ArmRollback(p, order, now.Add(limit))
 	if err != nil || guard == nil {

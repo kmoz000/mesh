@@ -1,0 +1,21 @@
+{
+  "target": "root T2",
+  "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+  "test_binary_sha256": "7229366041cd9398576e4b9958494a5539fd7397b2927de525c58dd03ea3b826",
+  "tests": [
+    "TestLinuxOpsHostapdControlUsesExactOwnedBSS",
+    "TestDetachedGuardRemovesOnlyOwnedBSSSockets",
+    "TestTrialReservationAndUnavailableAPChannel",
+    "TestRetainedBSSRepairRequiresStillLiveBridgeLease",
+    "TestSupervisedMLOTrialHandlesFaultAndStops"
+  ],
+  "fixture": "synthetic hostapd peers, disposable sockets and sysfs fixtures on real QSDK kernel",
+  "staging_removed": true,
+  "live_read_only_preflight": {
+    "binary_sha256": "2f1a75bf4471db9cec68950a4fbed02b453d660b7db0b9c563becc52d0b016ca",
+    "stdout": "mlo_fallback=verified interface=wmbh0 source=10.98.98.1 peer=10.98.98.2",
+    "stderr": "wmeshd root-ap: owned VIF or EHT/MLD capability readback: mloap: live MLD ownership does not match manifest",
+    "exit_code": 1,
+    "owner_manifest": "deliberately absent"
+  }
+}

@@ -3,6 +3,7 @@
 package mloap
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,6 +57,8 @@ type LinuxOps struct {
 	GlobalSocket            string
 	Fallback                func() error
 	Command                 func(string, ...string) ([]byte, error) // nil uses exec.Command
+	reservation             *os.File
+	guard                   *localGuard
 	stagedDir               string
 	manifest                OwnerManifest
 }
@@ -126,7 +129,9 @@ func (o *LinuxOps) command(name string, args ...string) ([]byte, error) {
 	if o.Command != nil {
 		return o.Command(name, args...)
 	}
-	return exec.Command(name, args...).CombinedOutput()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, name, args...).CombinedOutput()
 }
 
 var channelLine = regexp.MustCompile(`(?m)^\s*channel ([0-9]+) \([0-9]+ MHz\), width: ([0-9]+) MHz, center1: ([0-9]+) MHz`)
@@ -138,14 +143,17 @@ func bandHasEHTAP(out []byte, frequencyMHz int) bool {
 	if len(starts) == 0 {
 		return false
 	}
-	freq := regexp.MustCompile(`(?m)^\s*\*\s*` + strconv.Itoa(frequencyMHz) + ` MHz\b`)
+	freq := regexp.MustCompile(`(?m)^\s*\*\s*` + strconv.Itoa(frequencyMHz) + ` MHz\b[^\n]*`)
 	for i, start := range starts {
 		end := len(out)
 		if i+1 < len(starts) {
 			end = starts[i+1][0]
 		}
 		block := out[start[0]:end]
-		if freq.Match(block) && ehtAPLine.Match(block) {
+		frequencyLine := strings.ToLower(string(freq.Find(block)))
+		if frequencyLine != "" && !strings.Contains(frequencyLine, "disabled") &&
+			!strings.Contains(frequencyLine, "no ir") && !strings.Contains(frequencyLine, "no-ir") &&
+			ehtAPLine.Match(block) {
 			return true
 		}
 	}
@@ -197,6 +205,18 @@ func (o *LinuxOps) readManifest() (OwnerManifest, error) {
 func sameLink(a, b Link) bool { return a == b }
 
 func (o *LinuxOps) VerifyOwned(p Profile) error {
+	if err := o.verifyInterfaces(p); err != nil {
+		return err
+	}
+	if o.manifest.Scope == "retained_bss_only" {
+		return verifyBridgeAttachReceipt(o, p, o.manifest.MLDInterface, o.manifest.MLDIfIndex, o.manifest.BootID)
+	}
+	return nil
+}
+
+// A retained bridge lease can expire before teardown. Removal still needs
+// exact live interface identities, while adding a BSS needs a live lease.
+func (o *LinuxOps) verifyInterfaces(p Profile) error {
 	if err := p.Validate(); err != nil {
 		return err
 	}
@@ -360,6 +380,23 @@ func (o *LinuxOps) AddBSS(l Link, configPath string) error {
 	if _, err := privateRootFile(configPath, 4096); err != nil {
 		return err
 	}
+	if o.guard == nil {
+		return ErrLinuxOwnership
+	}
+	lock, err := os.OpenFile(filepath.Join(o.stagedDir, "transition.lock"), os.O_RDWR|syscall.O_NOFOLLOW, 0)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(filepath.Join(o.stagedDir, "rolling-back")); !errors.Is(err, os.ErrNotExist) {
+		return ErrLinuxOwnership
+	}
+	if err := o.guard.Verify(); err != nil {
+		return err
+	}
 	return o.globalCommand("ADD bss_config=" + l.Interface + ":" + configPath)
 }
 
@@ -375,12 +412,28 @@ func (o *LinuxOps) RemoveBSS(l Link) error {
 	if o == nil || o.stagedDir == "" {
 		return ErrLinuxOwnership
 	}
-	if err := o.VerifyOwned(Profile{MLDAddress: o.manifest.MLDAddress, Bridge: o.manifest.Bridge,
+	if err := o.verifyInterfaces(Profile{MLDAddress: o.manifest.MLDAddress, Bridge: o.manifest.Bridge,
 		SSID: "placeholder", Links: manifestLinks(o.manifest)}); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(o.bssSocket(l)); errors.Is(err, os.ErrNotExist) {
-		return nil
+		// A previous ADD can be queued at the global socket after its
+		// caller timed out. Confirm hostapd has drained earlier requests.
+		if err := privateRootSocket(o.GlobalSocket); err != nil {
+			return err
+		}
+		conn, err := hostapd.Open(o.GlobalSocket)
+		if err != nil {
+			return err
+		}
+		reply, err := conn.Request("PING", time.Second)
+		conn.Close()
+		if err != nil || strings.TrimSpace(reply) != "PONG" {
+			return ErrLinuxOwnership
+		}
+		if _, err := os.Lstat(o.bssSocket(l)); errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
 	}
 	return o.globalCommand("REMOVE " + l.Interface)
 }
@@ -401,6 +454,27 @@ func (o *LinuxOps) StagePrivate(configs map[string]string) (map[string]string, e
 		_ = os.Remove(dir)
 		return nil, err
 	}
+	// All MLO trials on this router share a reservation. Its open file
+	// description is inherited by the detached rollback watcher.
+	reservation, err := os.OpenFile(filepath.Join(o.RunRoot, ".cameshd-mlo-trial.lock"),
+		os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
+	if err != nil {
+		_ = os.Remove(dir)
+		return nil, err
+	}
+	info, err := reservation.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 ||
+		info.Sys().(*syscall.Stat_t).Uid != 0 {
+		reservation.Close()
+		_ = os.Remove(dir)
+		return nil, ErrLinuxOwnership
+	}
+	if err := syscall.Flock(int(reservation.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		reservation.Close()
+		_ = os.Remove(dir)
+		return nil, fmt.Errorf("mloap: another trial has reserved the BSSes: %w", err)
+	}
+	o.reservation = reservation
 	o.stagedDir = dir
 	out := make(map[string]string, len(configs))
 	for name, config := range configs {
@@ -432,6 +506,12 @@ func (o *LinuxOps) CleanStage(paths map[string]string) error {
 		return err
 	}
 	o.stagedDir = ""
+	o.guard = nil
+	if o.reservation != nil {
+		err := o.reservation.Close()
+		o.reservation = nil
+		return err
+	}
 	return nil
 }
 

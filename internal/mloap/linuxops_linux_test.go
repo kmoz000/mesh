@@ -226,7 +226,12 @@ func TestFallbackProbeBindsStockAPRouteAndSource(t *testing.T) {
 		func(string) string { return status })
 	fallback.Command = func(name string, args ...string) ([]byte, error) {
 		switch name {
+		case "bridge":
+			return []byte("02:00:00:00:00:01 dev " + fallback.Interface + " master br-lan\n"), nil
 		case "ip":
+			if len(args) > 1 && args[1] == "neigh" {
+				return []byte("10.98.98.2 lladdr 02:00:00:00:00:01 REACHABLE\n"), nil
+			}
 			if len(args) >= 2 && args[1] == "addr" {
 				return []byte("inet 10.98.98.1/30 scope global br-lan\n"), nil
 			}
@@ -266,6 +271,26 @@ func TestLinuxOpsHostapdControlUsesExactOwnedBSS(t *testing.T) {
 	status := "state=ENABLED\nbssid=" + macString(l.BSSID) + "\nssid=" + p.SSID +
 		"\nfreq=" + strconv.Itoa(linkFrequency(l)) + "\n"
 	bss := fakeHostapdSocket(t, o.bssSocket(l), func(string) string { return status })
+	// Exercise the guard checks and the syscall lock at the hostapd boundary.
+	if err := o.AddBSS(l, staged[l.Interface]); err == nil {
+		t.Fatal("ADD succeeded without an armed guard")
+	}
+	pid := os.Getpid()
+	ticks, err := processStartTicks(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.guard = &localGuard{dir: o.stagedDir, pid: pid, startTicks: ticks, deadline: time.Now().Add(time.Minute)}
+	for name, value := range map[string]string{"ready": strconv.Itoa(pid), "active": "1", "transition.lock": ""} {
+		writeFixture(t, filepath.Join(o.stagedDir, name), value)
+	}
+	writeFixture(t, filepath.Join(o.stagedDir, "rolling-back"), "1")
+	if err := o.AddBSS(l, staged[l.Interface]); err == nil {
+		t.Fatal("ADD overlapped rollback")
+	}
+	if err := os.Remove(filepath.Join(o.stagedDir, "rolling-back")); err != nil {
+		t.Fatal(err)
+	}
 	if err := o.AddBSS(l, staged[l.Interface]); err != nil {
 		t.Fatal(err)
 	}
@@ -288,6 +313,9 @@ func TestLinuxOpsHostapdControlUsesExactOwnedBSS(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := o.VerifyStopped(l); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.guard.Disarm(); err != nil {
 		t.Fatal(err)
 	}
 	if err := o.CleanStage(staged); err != nil {
@@ -314,7 +342,7 @@ func TestDetachedGuardRemovesOnlyOwnedBSSSockets(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "wpa_cli")
 	// The fake command removes only the named BSS socket, modeling hostapd
 	// global REMOVE. It cannot touch VIFs or unrelated AP sockets.
-	writeFixture(t, bin, "#!/bin/sh\n[ \"$1\" = -g ] && [ \"$3\" = raw ] && [ \"$4\" = REMOVE ] || exit 2\nbase=$(dirname \"$(dirname \"$2\")\")\nrm -f \"$base/hostapd-wifi1/$5\" \"$base/hostapd-wifi3/$5\"\n")
+	writeFixture(t, bin, "#!/bin/sh\nif [ \"$4\" = PING ]; then echo PONG; exit 0; fi\n[ \"$1\" = -g ] && [ \"$3\" = raw ] && [ \"$4\" = REMOVE ] || exit 2\nbase=$(dirname \"$(dirname \"$2\")\")\nrm -f \"$base/hostapd-wifi1/$5\" \"$base/hostapd-wifi3/$5\"\n")
 	if err := os.Chmod(bin, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -346,5 +374,45 @@ func TestDetachedGuardRemovesOnlyOwnedBSSSockets(t *testing.T) {
 	}
 	if err := o.CleanStage(staged); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTrialReservationAndUnavailableAPChannel(t *testing.T) {
+	o, _ := linuxFixture(t)
+	for _, flag := range []string{"disabled", "no IR"} {
+		if bandHasEHTAP([]byte("Band 1:\n * 5955 MHz [1] ("+flag+")\n EHT Iftypes: AP\n"), 5955) {
+			t.Fatalf("unavailable AP channel accepted: %s", flag)
+		}
+	}
+	other := *o
+	first, err := o.StagePrivate(map[string]string{"wmml1": "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.StagePrivate(map[string]string{"wmml1": "fixture"}); err == nil {
+		t.Fatal("two trials reserved the same BSSes")
+	}
+	if err := o.CleanStage(first); err != nil {
+		t.Fatal(err)
+	}
+	second, err := other.StagePrivate(map[string]string{"wmml1": "fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := other.CleanStage(second); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFallbackCannotUseCompetingBridgePort(t *testing.T) {
+	const mac = "02:00:00:00:00:01"
+	correct := mac + " dev wmbh0 master br-lan\n"
+	for _, output := range []string{"", mac + " dev wmmld0 master br-lan", correct + mac + " dev wmmld0 master br-lan"} {
+		if fallbackPort(output, mac, "br-lan", "wmbh0") {
+			t.Fatalf("ambiguous fallback passed: %q", output)
+		}
+	}
+	if got := neighborMAC("10.98.98.2 lladdr "+mac+" FAILED", "10.98.98.2"); got != "" {
+		t.Fatal("failed neighbor accepted")
 	}
 }

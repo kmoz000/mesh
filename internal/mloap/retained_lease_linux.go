@@ -53,6 +53,10 @@ func currentUptimeSeconds() (int64, error) {
 // verifyBridgeAttachReceipt makes a retained BSS lease depend on an active,
 // same-boot local rollback guard, not just an observed bridge membership.
 func verifyBridgeAttachReceipt(o *LinuxOps, p Profile, mld string, index int, boot string) error {
+	return verifyBridgeAttachThrough(o, p, mld, index, boot, 0)
+}
+
+func verifyBridgeAttachThrough(o *LinuxOps, p Profile, mld string, index int, boot string, seconds int64) error {
 	if o.BridgeAttachReceiptPath == "" || !filepath.IsAbs(o.BridgeAttachReceiptPath) {
 		return ErrLinuxOwnership
 	}
@@ -71,7 +75,7 @@ func verifyBridgeAttachReceipt(o *LinuxOps, p Profile, mld string, index int, bo
 		r.MLDIfIndex != index || r.MLDAddress != macString(p.MLDAddress) ||
 		r.Bridge != p.Bridge || r.WatchdogPID <= 1 || r.BackupWatchdogPID <= 1 ||
 		r.WatchdogPID == r.BackupWatchdogPID ||
-		uptimeErr != nil || r.DeadlineUptime <= uptime || r.DeadlineUptime > uptime+181 ||
+		uptimeErr != nil || r.DeadlineUptime <= uptime+seconds || r.DeadlineUptime > uptime+181 ||
 		startErr != nil || r.WatchdogStartTicks != startTicks ||
 		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready1")) !=
 			strconv.Itoa(r.WatchdogPID)+":"+strconv.FormatUint(r.WatchdogStartTicks, 10) ||

@@ -134,15 +134,17 @@ func writePrivateAtomic(path string, data []byte) error {
 
 func runRootAP(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: root-ap <render|mlo-preflight> ...")
+		return errors.New("usage: root-ap <render|mlo-preflight|mlo-lease|mlo-trial> ...")
 	}
 	switch args[0] {
 	case "render":
 		return rootAPRender(args[1:])
+	case "mlo-trial", "mlo-lease":
+		return rootAPMLO(args[1:], args[0])
 	case "mlo-preflight":
 		return rootAPMLOPreflight(args[1:])
 	default:
-		return errors.New("usage: root-ap <render|mlo-preflight> ...")
+		return errors.New("usage: root-ap <render|mlo-preflight|mlo-lease|mlo-trial> ...")
 	}
 }
 
