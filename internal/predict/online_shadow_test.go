@@ -92,7 +92,7 @@ func journalFixture(p ShadowProposal, start, end float64) []byte {
 }
 
 func eventFixture(p ShadowProposal) []byte {
-	b, _ := json.Marshal(map[string]any{"origin": "local_rules", "boot_id": p.BootID, "link_id": p.LinkID, "radio": p.Radio, "peer_mac": p.PeerMAC, "interface": p.Interface, "source": p.Source, "sequence": p.Sequence, "observed_uptime_ms": p.AtUptimeMs, "severity": p.DeterministicSeverity, "high_confidence": true})
+	b, _ := json.Marshal(map[string]any{"type": "predict_v2_deterministic_evidence", "target": p.Target, "uptime_error_ms": p.UptimeErrorMs, "features_q8_8": p.Features, "origin": "local_rules", "boot_id": p.BootID, "link_id": p.LinkID, "radio": p.Radio, "peer_mac": p.PeerMAC, "interface": p.Interface, "source": p.Source, "sequence": p.Sequence, "observed_uptime_ms": p.AtUptimeMs, "severity": p.DeterministicSeverity, "high_confidence": true})
 	return b
 }
 
@@ -152,6 +152,13 @@ func TestShadowAdaptRejectsPoisoningMissingFeaturesAndDrift(t *testing.T) {
 		{"suspected_jam", func(p *ShadowProposal, _ *IndependentOutcome) { p.SuspectedAttack = true }},
 		{"injected_fault", func(p *ShadowProposal, _ *IndependentOutcome) { p.InjectedFault = true }},
 		{"model_action", func(p *ShadowProposal, _ *IndependentOutcome) { p.ModelInfluenced = true }},
+		{"substituted_features", func(p *ShadowProposal, _ *IndependentOutcome) { p.Features[0]++ }},
+		{"substituted_event_target", func(p *ShadowProposal, o *IndependentOutcome) {
+			other := *p
+			other.Target = "10.0.0.9"
+			o.DeterministicEventJSON = eventFixture(other)
+		}},
+		{"substituted_uptime_uncertainty", func(p *ShadowProposal, _ *IndependentOutcome) { p.UptimeErrorMs++ }},
 		{"missing_action_journal", func(_ *ShadowProposal, o *IndependentOutcome) { o.ActionJournalJSON = nil }},
 		{"radio_action", func(_ *ShadowProposal, o *IndependentOutcome) {
 			var j map[string]any

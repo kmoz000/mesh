@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -47,6 +48,10 @@ type verifiedProbe struct {
 }
 
 type deterministicEvent struct {
+	Type             string  `json:"type"`
+	Target           string  `json:"target"`
+	UptimeErrorMs    float64 `json:"uptime_error_ms"`
+	Features         []int16 `json:"features_q8_8"`
 	Origin           string  `json:"origin"`
 	BootID           string  `json:"boot_id"`
 	LinkID           string  `json:"link_id"`
@@ -68,7 +73,12 @@ func verifyDeterministicEvent(raw []byte, p ShadowProposal) (string, error) {
 	if err := json.Unmarshal(raw, &event); err != nil {
 		return "", err
 	}
-	if event.Origin != "local_rules" || event.BootID != p.BootID || event.LinkID != p.LinkID || event.Radio != p.Radio || event.PeerMAC != p.PeerMAC || event.Interface != p.Interface || event.Source != p.Source || event.Sequence != p.Sequence || event.ObservedUptimeMs != p.AtUptimeMs || event.Severity != p.DeterministicSeverity || !event.HighConfidence || !p.DeterministicHighConfidence {
+	if event.Type != "predict_v2_deterministic_evidence" || event.Origin != "local_rules" ||
+		event.BootID != p.BootID || event.LinkID != p.LinkID || event.Radio != p.Radio ||
+		event.PeerMAC != p.PeerMAC || event.Interface != p.Interface || event.Source != p.Source ||
+		event.Target != p.Target || event.Sequence != p.Sequence || event.ObservedUptimeMs != p.AtUptimeMs ||
+		event.UptimeErrorMs != p.UptimeErrorMs || !slices.Equal(event.Features, p.Features[:]) ||
+		event.Severity != p.DeterministicSeverity || !event.HighConfidence || !p.DeterministicHighConfidence {
 		return "", errors.New("predict: deterministic event does not match local proposal")
 	}
 	digest := sha256.Sum256(raw)
