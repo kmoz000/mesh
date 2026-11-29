@@ -10,6 +10,7 @@ band=${WMESH_ROOT_AP_BAND:-6g}
 width=${WMESH_ROOT_AP_WIDTH_MHZ:-}
 ifname=${WMESH_ROOT_AP_IF:-wmbh0}
 bridge=${WMESH_ROOT_AP_BRIDGE:-br-lan}
+manage_address=${WMESH_ROOT_AP_MANAGE_ADDRESS:-1}
 ssid=${WMESH_ROOT_AP_SSID:-wmesh-bh}
 channel=${WMESH_ROOT_AP_CHANNEL:-129}
 center=${WMESH_ROOT_AP_CENTER:-143}
@@ -41,6 +42,8 @@ stop_child() {
 }
 ensure_bridge_address() {
 	[ -d "$net_root/$bridge/bridge" ] || return 1
+	[ "$manage_address" = 0 ] && return 0
+	[ "$manage_address" = 1 ] || return 1
 	ip -4 addr show dev "$bridge" | grep -q 'inet 10\.98\.98\.1/30 ' ||
 		ip addr add 10.98.98.1/30 dev "$bridge"
 }
@@ -148,6 +151,7 @@ keep_bridge_state() {
 [ "${WMESH_ROOT_AP_SOURCE_ONLY:-0}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 trap stop_child TERM INT HUP
 
+case "$manage_address" in 0|1) :;; *) exit 1;; esac
 safe_name "$radio" && safe_name "$ifname" && safe_name "$bridge" || exit 1
 [ -x "$bin" ] || exit 1
 case "$ifname" in wmbh*) :;; auto-ath) [ "$wds" = 1 ] || exit 1; auto_ath=1;; *) exit 1;; esac

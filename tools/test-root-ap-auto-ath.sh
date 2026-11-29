@@ -21,6 +21,14 @@ printf '57\n' > "$run_dir/ifindex"
 printf '02:ab:cd:ef:01:23\n' > "$run_dir/mac"
 cp "$run_dir/ifindex" "$net_root/ath4/ifindex"
 cp "$run_dir/mac" "$net_root/ath4/address"
+# A network-owned bridge keeps all addressing under its existing manager.
+ip() { echo "$*" >> "$fixture/address-called"; }
+manage_address=0
+ensure_bridge_address
+[ ! -e "$fixture/address-called" ]
+manage_address=1
+ensure_bridge_address
+grep -Fxq 'addr add 10.98.98.1/30 dev br-lan' "$fixture/address-called"
 if [ "$(id -u)" -ne 0 ]; then
 	! owns_ap || exit 1 # unprivileged ownership files cannot authorize the AP
 	exit 0
