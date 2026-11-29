@@ -23,9 +23,12 @@ python3 tools/client-throughput/measure.py \
 
 The runner performs five 30-second repetitions by default for each direction
 and one/eight TCP streams (20 runs total). Every run has concurrent 100 ms
-source-bound ICMP, plus pre/post `iw` association readback. It retains raw
-`iperf3` JSON, probe JSON and link output, and stops if the client changes
-BSSID during a run or a probe has missed schedule slots. It reports receiver
+source-bound ICMP, plus pre/post `iw` association and Linux route readback.
+It verifies that the source address belongs to the associated Wi-Fi interface
+and that both the server and probe routes select that interface. It retains raw
+`iperf3` JSON, probe JSON, link output and route snapshots, and stops if the
+BSSID or selected route changes during a run or a probe has missed schedule
+slots. It reports receiver
 goodput, retransmits, sampled loss and RTT p50/p95/p99. The `--target-gbps`
 option is scenario-specific and optional; it is **not** a protocol threshold.
 Use `direct-root`, `client-relay` and `two-hop` as separate captures. Compare

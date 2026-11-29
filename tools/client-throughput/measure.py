@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import math
 import subprocess
@@ -62,9 +63,44 @@ def read_link(interface):
     return result.stdout
 
 
+def read_wifi_route(interface, source, target):
+    """Attest that a bound client flow actually leaves via its Wi-Fi device."""
+    try:
+        address = ipaddress.IPv4Address(source)
+        ipaddress.IPv4Address(target)
+    except ipaddress.AddressValueError as exc:
+        raise ValueError("client source and target must be IPv4 addresses") from exc
+    if not interface or any(c not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-"
+                            for c in interface):
+        raise ValueError("invalid client interface")
+    addresses = subprocess.run(["ip", "-j", "-4", "addr", "show", "dev", interface],
+                               capture_output=True, text=True, timeout=5, check=True)
+    interfaces = json.loads(addresses.stdout)
+    if len(interfaces) != 1 or interfaces[0].get("ifname") != interface or \
+            not any(item.get("family") == "inet" and item.get("local") == str(address)
+                    for item in interfaces[0].get("addr_info", [])):
+        raise ValueError("source IPv4 address is not assigned to client Wi-Fi interface")
+    route = subprocess.run(["ip", "-j", "-4", "route", "get", target, "from", source],
+                           capture_output=True, text=True, timeout=5, check=True)
+    entries = json.loads(route.stdout)
+    if len(entries) != 1 or entries[0].get("dev") != interface or \
+            entries[0].get("type") in ("blackhole", "unreachable", "prohibit"):
+        raise ValueError("bound client route does not use the associated Wi-Fi interface")
+    return {"source": source, "target": target, "dev": entries[0]["dev"],
+            "gateway": entries[0].get("gateway"), "route": entries[0]}
+
+
+def route_identity(routes):
+    return {name: (entry["source"], entry["target"], entry["dev"], entry["gateway"],
+                   entry["route"].get("prefsrc"), entry["route"].get("table"))
+            for name, entry in routes.items()}
+
+
 def run_one(args, output_dir, direction, streams, attempt):
     stem = f"{direction}-p{streams}-run{attempt:02d}"
     before = read_link(args.interface)
+    routes_before = {"server": read_wifi_route(args.interface, args.source, args.server),
+                     "probe": read_wifi_route(args.interface, args.source, args.probe_target)}
     probe_path = output_dir / f"{stem}-probe.json"
     iperf_path = output_dir / f"{stem}-iperf.json"
     probe_cmd = [args.probe_bin, "-source", args.source, "-target", args.probe_target,
@@ -92,11 +128,18 @@ def run_one(args, output_dir, direction, streams, attempt):
         after = read_link(args.interface)
         if before.splitlines()[0] != after.splitlines()[0]:
             raise ValueError("client BSSID changed during a throughput run")
+        routes_after = {"server": read_wifi_route(args.interface, args.source, args.server),
+                        "probe": read_wifi_route(args.interface, args.source, args.probe_target)}
+        (output_dir / f"{stem}-routes.json").write_text(
+            json.dumps({"before": routes_before, "after": routes_after}, indent=2) + "\n")
+        if route_identity(routes_before) != route_identity(routes_after):
+            raise ValueError("client server or probe route changed during throughput run")
         (output_dir / f"{stem}-link-before.txt").write_text(before)
         (output_dir / f"{stem}-link-after.txt").write_text(after)
         return {"direction": direction, "streams": streams, "attempt": attempt,
                 "started_utc": started, **iperf, **latency,
-                "raw_iperf": iperf_path.name, "raw_probe": probe_path.name}
+                "raw_iperf": iperf_path.name, "raw_probe": probe_path.name,
+                "raw_routes": f"{stem}-routes.json"}
     finally:
         if probe.poll() is None:
             probe.terminate()

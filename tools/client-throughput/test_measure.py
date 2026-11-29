@@ -1,6 +1,8 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 spec = importlib.util.spec_from_file_location("client_throughput_measure", Path(__file__).with_name("measure.py"))
@@ -9,6 +11,34 @@ spec.loader.exec_module(measure)
 
 
 class ThroughputParsingTests(unittest.TestCase):
+    def test_route_attestation_requires_assigned_wifi_source_and_device(self):
+        class Result:
+            def __init__(self, value):
+                self.stdout = json.dumps(value)
+
+        address = Result([{"ifname": "wlan0", "addr_info": [
+            {"family": "inet", "local": "192.0.2.10"}]}])
+        wifi = Result([{"dst": "198.51.100.1", "dev": "wlan0", "gateway": "192.0.2.1"}])
+        overlay = Result([{"dst": "198.51.100.1", "dev": "tun0"}])
+        with patch.object(measure.subprocess, "run", side_effect=[address, wifi]):
+            got = measure.read_wifi_route("wlan0", "192.0.2.10", "198.51.100.1")
+        self.assertEqual((got["dev"], got["gateway"]), ("wlan0", "192.0.2.1"))
+        with patch.object(measure.subprocess, "run", side_effect=[address, overlay]):
+            with self.assertRaisesRegex(ValueError, "does not use"):
+                measure.read_wifi_route("wlan0", "192.0.2.10", "198.51.100.1")
+        with patch.object(measure.subprocess, "run", return_value=Result([{"ifname": "wlan0"}])):
+            with self.assertRaisesRegex(ValueError, "not assigned"):
+                measure.read_wifi_route("wlan0", "192.0.2.10", "198.51.100.1")
+
+    def test_route_identity_ignores_volatile_cache_fields(self):
+        before = {"server": {"source": "192.0.2.10", "target": "198.51.100.1",
+                             "dev": "wlan0", "gateway": "192.0.2.1",
+                             "route": {"cache": "first"}}}
+        after = {"server": {**before["server"], "route": {"cache": "second"}}}
+        self.assertEqual(measure.route_identity(before), measure.route_identity(after))
+        after["server"]["dev"] = "tun0"
+        self.assertNotEqual(measure.route_identity(before), measure.route_identity(after))
+
     def test_receiver_goodput_and_retransmits_are_separate(self):
         result = measure.parse_iperf({"end": {"sum_received": {"bits_per_second": 2.25e9,
                                                                 "seconds": 30.01},
