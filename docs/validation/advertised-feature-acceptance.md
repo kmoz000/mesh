@@ -179,10 +179,13 @@ missing, so the live routers still use their original client path.
 The [authenticated routed-client contract](../design/routed-client-authenticated-contract.md)
 adds an opt-in v3 Report claim for exact client prefix, gateway, BSSID and
 DHCP/lease generations, plus prepare/commit/withdraw acknowledgments and
-controller root-readback admission. It rejects duplicate prefix claims and
-replays in software tests. No route executor is supplied by the daemon;
-authoritative lease ownership after controller reboot, two-node transaction
-coordination and physical-client qualification are still required.
+controller root-readback admission. A durable controller claim ledger now
+rebuilds prefix ownership and replay-blocking tombstones after restart. It
+rejects overlapping prefixes, changed peer identity, generation rollback and
+same-revision store tampering in software tests; release requires fresh exact
+root/relay absence proof. The installed daemon does not enable this ledger or
+supply a route executor. An independent release-proof collector, two-node
+transaction coordination and physical-client qualification are still required.
 
 An [isolated live DHCP/L3 trial](t2-relay-client-dhcp-lab-2026-11-29.md)
 used a temporary relay bridge and standalone DHCP server to lease `.201.10`
@@ -190,6 +193,15 @@ with gateway `.201.1`. A virtual client reached root 3/3 in each direction;
 the bridge, route, rules and server were removed. Since `ath3` and the
 production `br-lan` did not participate, this remains a laboratory result
 on the real routers, not qualification of client AP forwarding.
+
+A later [guarded same-bridge trial](t2-same-brlan-dhcp-trial-2026-11-29.md)
+attached a virtual client to the relay's actual `br-lan`. Packet capture
+confirmed a `.201.10` lease from `.201.1`, no observed legacy `.200` offer to
+an unknown test MAC, and 100/100 routed replies in both directions at 100 ms
+(p95 3.203/3.417 ms). The relay watchdog reported drift after the ten-second
+probes and restored the baseline; its failing predicate was not retained.
+This establishes a short virtual-client packet path, while the 60-second
+stability gate and physical `ath3` client service remain unproved.
 
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
