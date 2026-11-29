@@ -21,10 +21,22 @@ topology, traffic endpoints, raw samples, failures and rollback outcome.
 The new `cameshd` [guarded rollout plan](t2-cameshd-guarded-rollout-plan-2026-11-29.md)
 and [procd fence lab](cameshd-procd-fence-2026-11-29.md) remain review-only.
 The staged helper cancels direct restart descendants and checks the old
-daemon's exact procd command/PID/executable after rollback; local faults pass.
-An out-of-group registration can be delayed beyond a finite check, so live
-execution remains disabled pending a target QSDK dummy-service fault trial.
-Neither T2 runs this branch.
+daemon's exact procd command/PID/executable after rollback. A
+[target QSDK dummy-service trial](t2-procd-dummy-live-2026-11-29.md) confirmed
+that the ten-second fence detects registration inside its window, then found
+a completed-action cleanup gap. The disposable service and tmpfs state were
+manually cleared, and production `wmeshd` remained unchanged. A new exact
+completion receipt and timing guards pass local faults; a fresh target trial
+with the exact CI helper remains outstanding. An out-of-group registration
+can still be delayed beyond a finite check, so production rollout remains
+disabled. Neither T2 runs this branch.
+
+The retained MLO AP lease now requires two live, exact-identity bridge
+rollback watchers. Local fault tests kill the primary watchdog and show the
+backup detaching the parent at its deadline. This supports a guarded
+installer and rollback diagnostic on the root T2 only after exact artifacts
+and an independent fallback probe are staged. No QSDK bridge attach, two-link
+association, forwarding survivor, or target rollback result has passed yet.
 
 The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
 exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
@@ -102,7 +114,7 @@ event and later independent, source-bound traffic outcome. It rejects
 suspected attacks, injected faults, model-influenced actions, ambiguous probe
 windows and missing required counters; updates have drift, flash-write and
 frozen-holdout guards. Its clean/adversarial replay is synthetic, and the
- adapter has no qualified daemon outcome feed or live actuator. No field accuracy or continuous
+adapter has no qualified daemon outcome feed or live actuator. No field accuracy or continuous
 on-device learning result is claimed yet.
 
 An opt-in [runtime deterministic evidence stream](../design/online-shadow-runtime-evidence.md)

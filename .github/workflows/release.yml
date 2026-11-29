@@ -25,7 +25,7 @@ jobs:
           mkdir -p build
           go build -o build/cameshd-guard-exec-test ./cmd/cameshd-guard-exec
           CAMESHD_GUARD_HELPER_BIN="$PWD/build/cameshd-guard-exec-test" python3 tools/test_t2_cameshd_rollout_guard.py
-      - run: python3 tools/test_t2_procd_dummy_guard.py
+      - run: CAMESHD_DUMMY_TEST_HELPER="$PWD/build/cameshd-guard-exec-test" python3 tools/test_t2_procd_dummy_guard.py
       - run: python3 tools/test_t2_procd_dummy_trial.py
       - run: python3 tools/test_t2_mlo_parent_bridge_guard.py
       - run: python3 tools/t2-probe/test_analyze.py
