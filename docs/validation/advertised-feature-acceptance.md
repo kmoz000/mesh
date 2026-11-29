@@ -40,6 +40,17 @@ installer and rollback diagnostic on the root T2 only after exact artifacts
 and an independent fallback probe are staged. No QSDK bridge attach, two-link
 association, forwarding survivor, or target rollback result has passed yet.
 
+On the installed EHT160 backhaul, [paired station readbacks and iperf3
+measurements](t2-paired-rate-readback-2026-11-29.md) found 1.797 Gbit/s
+root to relay and 1.435 Gbit/s relay to root in separate 20-second runs
+with eight TCP streams. Under a paced 100 Mbit/s load all 28 paired PHY
+readbacks agreed. Idle root-to-relay readbacks agreed once in twelve samples.
+
+The [quiet-field replay](t2-v2-quiet-field-replay-2026-11-29.md) scored
+1,793 eligible relay observations with the frozen RSSI fixture. It recorded
+zero alerts across 3,584 seconds with complete probe delivery. Natural outage
+recall and performance at an independent site remain open.
+
 The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
 exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
 finite per-hop queues, cutover drops and traffic-gap arithmetic. Its six
