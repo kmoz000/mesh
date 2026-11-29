@@ -48,6 +48,14 @@ func (f *fakePathControl) PendingPathTrial(_ wmproto.NodeID) (controller.PathTri
 	return f.trial, f.active
 }
 func (f *fakePathControl) HasPendingPathTrial() bool { return f.active }
+func (f *fakePathControl) ExpireUnissuedPathDirective(id wmproto.NodeID, boot wmproto.BootID, directiveID uint64, now time.Time) bool {
+	if f.active && f.armed.Node == id && f.trial.AgentBoot == boot && f.trial.Directive.ID == directiveID &&
+		f.trial.FirstIssuedAt.IsZero() && now.After(f.trial.QueuedAt.Add(10*time.Second)) {
+		f.active = false
+		return true
+	}
+	return false
+}
 func (f *fakePathControl) ResolvePathDirective(_ wmproto.NodeID, observed [6]byte, at, now time.Time) error {
 	if at.IsZero() || at.After(now) || observed != f.trial.Outcome.ObservedBSSID {
 		return controller.ErrPathNotReady
@@ -95,15 +103,15 @@ func TestAdaptiveParentTrialOnlyExploresDegradedFreshPath(t *testing.T) {
 	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
 	policy.ExploreDegraded = true
 	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
-	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status == coord.ScheduleReady {
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy, nil); status == coord.ScheduleReady {
 		t.Fatal("healthy current path admitted")
 	}
 	nodes[1].Links[0].RetryPermil = 180
-	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status != coord.ScheduleReady {
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy, nil); status != coord.ScheduleReady {
 		t.Fatalf("fresh degraded path denied: %s", status)
 	}
 	nodes[1].PathTelemetry.Candidates[0].AgeMS = 3001
-	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status == coord.ScheduleReady {
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy, nil); status == coord.ScheduleReady {
 		t.Fatal("stale candidate admitted")
 	}
 }
@@ -125,27 +133,27 @@ func TestDegradedDirectLinkCanTrialLongerRootwardAlternate(t *testing.T) {
 	nodes[1].PathTelemetry.TrialReadiness.CurrentBSSID = rootBSSID
 	nodes[1].PathTelemetry.TrialReadiness.TargetBSSID = relayAP.BSSID
 	proof.parent, proof.bssid, proof.target = root, rootBSSID, relayAP.BSSID
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
 		t.Fatalf("hop planner unexpectedly selected unmeasured longer path: %+v", d)
 	}
 	policy.ExploreDegraded = true
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
 		t.Fatalf("unmeasured exploratory target admitted: %+v", d)
 	}
 	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
-	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy)
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil)
 	if status != coord.ScheduleReady || d.Node != leaf || d.Directive.TargetNode != relay ||
 		d.Directive.TargetBSSID != relayAP.BSSID {
 		t.Fatalf("degraded link failed to trial exact rootward alternate: %s %+v", status, d)
 	}
 	// The exploratory target must have a separately observed path to root.
 	delete(applied, relay)
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
 		t.Fatalf("unrooted alternate admitted: %+v", d)
 	}
 	applied[relay] = coord.AppliedParent{Parent: root, SeenAt: now.Add(-time.Second), Verified: true}
 	nodes[1].Links[0].RetryPermil = 0
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
 		t.Fatalf("healthy direct link explored: %+v", d)
 	}
 }
@@ -166,7 +174,7 @@ func TestAdaptiveParentRetryCooldown(t *testing.T) {
 
 func TestChoosePathDirectiveRequiresIndependentTargetReadback(t *testing.T) {
 	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
-	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy)
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil)
 	if status != coord.ScheduleReady || d.Node != nodes[1].ID ||
 		d.Directive.TargetNode != root || d.Directive.TargetBSSID != local.APBSS[0].BSSID ||
 		d.FromBSSID != proof.bssid || d.Directive.Radio != 3 ||
@@ -174,21 +182,21 @@ func TestChoosePathDirectiveRequiresIndependentTargetReadback(t *testing.T) {
 		d.ReportSeq != nodes[1].Sequence {
 		t.Fatalf("wrong directive status=%s decision=%+v", status, d)
 	}
-	if _, status = choosePathDirective(root, local, nodes, applied, nil, now, 17, policy); status == coord.ScheduleReady {
+	if _, status = choosePathDirective(root, local, nodes, applied, nil, now, 17, policy, nil); status == coord.ScheduleReady {
 		t.Fatal("nil parent-side proof authorized directive")
 	}
 	proof.ready = false
-	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status == coord.ScheduleReady {
 		t.Fatal("unavailable parent-side proof authorized directive")
 	}
 	proof.ready = true
 	proof.sourceReady = false
-	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status == coord.ScheduleReady {
 		t.Fatal("unobservable old parent authorized an unresolvable trial")
 	}
 	proof.sourceReady = true
 	proof.target = pathTestMAC(99)
-	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status == coord.ScheduleReady {
 		t.Fatal("target parent cannot be observed")
 	}
 }
@@ -240,7 +248,7 @@ func TestChoosePathDirectiveFailsClosedOnStaleAmbiguousOrUnsupportedEvidence(t *
 		t.Run(name, func(t *testing.T) {
 			root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
 			edit(&local, nodes, &proof, now)
-			if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+			if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status == coord.ScheduleReady {
 				t.Fatalf("unsafe directive: %+v", d)
 			}
 		})
@@ -261,7 +269,7 @@ func TestChoosePathDirectiveUsesObservedFiveGHzOneRadioProfile(t *testing.T) {
 	}
 	nodes[0].PathTelemetry.APBSS[0].FrequencyMHz = 5180
 	nodes[1].PathTelemetry.TrialReadiness.FrequencyMHz = 5180
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status != coord.ScheduleReady || d.Directive.FrequencyMHz != 5180 {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status != coord.ScheduleReady || d.Directive.FrequencyMHz != 5180 {
 		t.Fatalf("observed 5 GHz profile rejected: status=%s decision=%+v", status, d)
 	}
 }
@@ -271,7 +279,7 @@ func TestChoosePathDirectiveUsesOnlySelectedRadioOnTwoRadioNode(t *testing.T) {
 	nodes[1].NumRadios = 2
 	nodes[1].Radios[1] = wmproto.RadioRecord{Index: 4, Band: coord.Band5,
 		Channel: 149, Width: 80, Flags: wmproto.RadioBackhaul}
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status != coord.ScheduleReady || d.Directive.Radio != 3 {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status != coord.ScheduleReady || d.Directive.Radio != 3 {
 		t.Fatalf("second radio changed selected candidate: status=%s decision=%+v", status, d)
 	}
 }
@@ -286,14 +294,14 @@ func TestChoosePathDirectiveSelectsReadyBSSIDFromMultiBSSParent(t *testing.T) {
 		SSID: other.SSID, Security: other.Security, SignalDBm: -48, AgeMS: 100,
 	}
 	nodes[1].PathTelemetry.NumCandidates = 2
-	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy)
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil)
 	if status != coord.ScheduleReady || d.Directive.TargetBSSID != proof.target {
 		t.Fatalf("exact ready BSSID among two eligible APs rejected: status=%s decision=%+v", status, d)
 	}
 	// Two independent candidate records claiming the exact same ready BSSID
 	// remain ambiguous and must not authorize a command.
 	nodes[1].PathTelemetry.Candidates[1] = nodes[1].PathTelemetry.Candidates[0]
-	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy, nil); status == coord.ScheduleReady {
 		t.Fatalf("duplicate exact candidate authorized: %+v", d)
 	}
 }
@@ -328,5 +336,68 @@ func TestControllerPathActorNeverRetriesLostCommandOrSelfReportedOutcome(t *test
 	a.proof = proof
 	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReady || !c.resolved || a.pending != nil {
 		t.Fatalf("independent proof did not resolve: status=%s actor=%+v", status, a)
+	}
+}
+
+type boundParentProof map[wmproto.NodeID]fixedParentProof
+
+func (p boundParentProof) CanObserve(node, parent wmproto.NodeID, bssid [6]byte) bool {
+	return p[node].CanObserve(node, parent, bssid)
+}
+func (p boundParentProof) Observe(node, parent wmproto.NodeID, bssid [6]byte, now time.Time) (time.Time, bool) {
+	return p[node].Observe(node, parent, bssid, now)
+}
+
+func TestAutomaticParentSkipsIneligibleSibling(t *testing.T) {
+	for _, reason := range []string{"missing readiness", "missing binding", "expired scan", "cooldown"} {
+		t.Run(reason, func(t *testing.T) {
+			root, local, nodes, applied, firstProof, now, policy := pathDecisionFixture()
+			first := nodes[1].ID
+			second := nodes[1]
+			second.ID, second.Boot = pathTestID(4), wmproto.BootID{4}
+			nodes = append(nodes, second)
+			applied[second.ID] = applied[first]
+			proof := boundParentProof{first: firstProof}
+			secondProof := firstProof
+			secondProof.node = second.ID
+			proof[second.ID] = secondProof
+			policy.MaxAge = 10 * time.Second
+			control := &fakePathControl{}
+			actor := newControllerPathActor(root, control, proof, policy)
+			switch reason {
+			case "missing readiness":
+				nodes[1].PathTelemetry.TrialReadiness.Present = false
+			case "missing binding":
+				delete(proof, first)
+			case "expired scan":
+				nodes[1].PathTelemetry.Candidates[0].AgeMS = 2500
+			case "cooldown":
+				actor.policy.ExploreDegraded = true
+				actor.policy.HoldDown = 30 * time.Second
+				actor.lastAttempt[first] = now.Add(-time.Second)
+				for i := 1; i < len(nodes); i++ {
+					nodes[i].Links[0].RetryPermil = 180
+					nodes[i].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
+				}
+			}
+			if status := actor.Tick(local, nodes, applied, now); status != coord.ScheduleReady ||
+				control.armed.Node != second.ID || control.armed.Directive.TargetNode != root {
+				t.Fatalf("eligible sibling did not receive directive: %s %+v", status, control.armed)
+			}
+		})
+	}
+}
+
+func TestAutomaticParentReleasesNeverIssuedCommand(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	control := &fakePathControl{}
+	actor := newControllerPathActor(root, control, proof, policy)
+	if status := actor.Tick(local, nodes, applied, now); status != coord.ScheduleReady {
+		t.Fatal(status)
+	}
+	control.trial.FirstIssuedAt = time.Time{}
+	actor.Tick(local, nodes, applied, now.Add(11*time.Second))
+	if control.active || actor.pending != nil || actor.nextID != 2 {
+		t.Fatal("expired unsent directive retained the mesh-wide slot or reused its ID")
 	}
 }

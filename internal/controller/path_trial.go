@@ -8,6 +8,8 @@ import (
 	"wantasticmesh/internal/wmproto"
 )
 
+const pathCommandQueueLifetime = 10 * time.Second
+
 var (
 	ErrPathNotReady = errors.New("controller: path directive is not ready")
 	ErrPathPending  = errors.New("controller: path directive needs reconciliation")
@@ -40,7 +42,7 @@ type PathTrial struct {
 }
 
 // EnablePathDirectivesExperimental is a second gate beyond v3 negotiation.
-// The current daemon never calls it, so no live Ack contains a directive.
+// The controller enables it only when automatic parent trials are configured.
 func (c *Controller) EnablePathDirectivesExperimental() {
 	if c.protocolV3 {
 		c.pathDirectives = true
@@ -70,13 +72,8 @@ func (c *Controller) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootID,
 	cfg := c.findAgent(id)
 	n := c.find(id)
 	if cfg == nil || n == nil || !cfg.havePinned || cfg.pinnedBoot != boot ||
-		n.Boot != boot || n.Sequence != reportSeq || n.Stale || n.TelemetryStale ||
-		n.PathOutcome != (wmproto.PathOutcome{}) ||
-		n.LastReport.IsZero() || n.LastReport.After(now) ||
-		now.Sub(n.LastReport) > 3*time.Second ||
-		!currentBackhaulBSSID(n, fromBSSID) ||
-		!trialReadinessMatches(n.PathTelemetry.TrialReadiness, fromBSSID, directive) ||
-		!freshPathCandidate(n, directive, now) {
+		n.Boot != boot || n.Sequence != reportSeq ||
+		!n.ReadyForPathDirective(fromBSSID, directive, now) {
 		return ErrPathNotReady
 	}
 	if cfg.pathTrial.active {
@@ -89,6 +86,31 @@ func (c *Controller) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootID,
 		fromBSSID: fromBSSID, directive: directive, queuedAt: now}
 	cfg.lastPathDirectiveID = directive.ID
 	return nil
+}
+
+// ReadyForPathDirective checks the child report used to queue or issue a
+// directive. Readiness can disappear between those two authenticated reports.
+func (n *Node) ReadyForPathDirective(from [6]byte, d wmproto.PathDirective, now time.Time) bool {
+	return n != nil && !n.Stale && !n.TelemetryStale && n.PathOutcome == (wmproto.PathOutcome{}) &&
+		!n.LastReport.IsZero() && !n.LastReport.After(now) && now.Sub(n.LastReport) <= 3*time.Second &&
+		currentBackhaulBSSID(n, from) && trialReadinessMatches(n.PathTelemetry.TrialReadiness, from, d) &&
+		freshPathCandidate(n, d, now)
+}
+
+// ExpireUnissuedPathDirective clears a queued command only after its ACK
+// issuance window has closed and the controller has never built an ACK for it.
+func (c *Controller) ExpireUnissuedPathDirective(id wmproto.NodeID, boot wmproto.BootID, directiveID uint64, now time.Time) bool {
+	cfg := c.findAgent(id)
+	if cfg == nil {
+		return false
+	}
+	p := &cfg.pathTrial
+	if !p.active || p.agentBoot != boot || p.directive.ID != directiveID || !p.firstIssuedAt.IsZero() ||
+		p.outcome != (wmproto.PathOutcome{}) || !now.After(p.queuedAt.Add(pathCommandQueueLifetime)) {
+		return false
+	}
+	*p = pathTrialState{}
+	return true
 }
 
 func trialReadinessMatches(r pathtelemetry.TrialReadiness, from [6]byte, d wmproto.PathDirective) bool {

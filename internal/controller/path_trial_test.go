@@ -256,4 +256,50 @@ func TestPathDirectiveTravelsOnlyInFreshV3Ack(t *testing.T) {
 	if cfg.pathTrial.lastIssuedReportSeq != report.Sequence || cfg.pathTrial.firstIssuedAt.IsZero() {
 		t.Fatal("issued Ack did not mark pending transaction")
 	}
+	if c.ExpireUnissuedPathDirective(ctlAgent, n.Boot, d.ID, now.Add(time.Minute)) {
+		t.Fatal("released a command after its first ACK was built")
+	}
+}
+
+func TestWithdrawnReadinessPreventsFirstIssueAndExpiredQueueCanBeReleased(t *testing.T) {
+	now := time.Unix(1000, 0)
+	c, cfg, n := testPathController(t, now)
+	d := testPathDirective()
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, pathFromBSSID(), d, now); err != nil {
+		t.Fatal(err)
+	}
+	cfg.keys[0].codec.SetSession([32]byte{7})
+	n.Sequence++
+	n.LastReport = now.Add(time.Second)
+	n.PathTelemetry.TrialReadiness.Present = false
+	report := wmproto.Header{WireVersion: 3, MaxVersion: 3, Type: wmproto.Report,
+		Boot: n.Boot, Sequence: n.Sequence, Exchange: wmproto.ExchangeID{9}}
+	var wire [wmproto.MaxDatagram]byte
+	length, err := c.buildAck(cfg, 0, report, wire[:], n.LastReport)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer, err := wmproto.NewCodec(ctlNet, 1, ctlKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer.SetSession([32]byte{7})
+	_, body, err := peer.Decode(wire[:length], ctlSelf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ack wmproto.AckBodyV3
+	if err := wmproto.ParseAckV3(body, &ack); err != nil || ack.HasDirective || !cfg.pathTrial.firstIssuedAt.IsZero() {
+		t.Fatalf("withdrawn child received a directive: %+v, %v", ack, err)
+	}
+	deadline := now.Add(pathCommandQueueLifetime)
+	late := deadline.Add(time.Nanosecond)
+	if c.ExpireUnissuedPathDirective(ctlAgent, n.Boot, d.ID, deadline) ||
+		c.ExpireUnissuedPathDirective(ctlAgent, wmproto.BootID{99}, d.ID, late) ||
+		c.ExpireUnissuedPathDirective(ctlAgent, n.Boot, d.ID+1, late) {
+		t.Fatal("expired the wrong command or expired within send window")
+	}
+	if !c.ExpireUnissuedPathDirective(ctlAgent, n.Boot, d.ID, late) || c.HasPendingPathTrial() || cfg.lastPathDirectiveID != d.ID {
+		t.Fatal("expired unsent command still active or replay floor lost")
+	}
 }

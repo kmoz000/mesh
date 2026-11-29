@@ -450,7 +450,8 @@ func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst [
 		ack := wmproto.AckBodyV3{AckBody: wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence}}
 		if p := &cfg.pathTrial; c.pathDirectives && p.active && p.outcome == (wmproto.PathOutcome{}) &&
 			p.agentBoot == report.Boot && report.Sequence > p.afterSeq &&
-			!now.Before(p.queuedAt) && now.Sub(p.queuedAt) <= 10*time.Second &&
+			!now.Before(p.queuedAt) && now.Sub(p.queuedAt) <= pathCommandQueueLifetime &&
+			c.find(cfg.id).ReadyForPathDirective(p.fromBSSID, p.directive, now) &&
 			(p.firstIssuedAt.IsZero() || now.Sub(p.firstIssuedAt) <= time.Duration(p.directive.TrialSeconds)*time.Second) {
 			ack.HasDirective, ack.Directive = true, p.directive
 			if p.firstIssuedAt.IsZero() {

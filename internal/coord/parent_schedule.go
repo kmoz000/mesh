@@ -65,6 +65,14 @@ const (
 func NextParentSwitch(root wmproto.NodeID, now, proposalAt time.Time, proposals []ParentChoice,
 	candidates []PathEdge, applied map[wmproto.NodeID]AppliedParent, pending *PendingParentSwitch,
 	nextID uint64, policy SwitchSchedulePolicy) (PendingParentSwitch, ScheduleStatus) {
+	return NextEligibleParentSwitch(root, now, proposalAt, proposals, candidates, applied, pending, nextID, policy, nil)
+}
+
+// NextEligibleParentSwitch continues in deterministic node order when an
+// otherwise loop-safe move lacks the caller's per-station execution evidence.
+func NextEligibleParentSwitch(root wmproto.NodeID, now, proposalAt time.Time, proposals []ParentChoice,
+	candidates []PathEdge, applied map[wmproto.NodeID]AppliedParent, pending *PendingParentSwitch,
+	nextID uint64, policy SwitchSchedulePolicy, eligible func(PendingParentSwitch) bool) (PendingParentSwitch, ScheduleStatus) {
 	if root == (wmproto.NodeID{}) || now.IsZero() || nextID == 0 ||
 		policy.MaxAge <= 0 || policy.HoldDown < 0 ||
 		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Minute {
@@ -115,10 +123,13 @@ func NextParentSwitch(root wmproto.NodeID, now, proposalAt time.Time, proposals 
 		if !appliedRootward(p.Parent, root, p.Node, applied, now, policy.MaxAge) {
 			continue
 		}
-		return PendingParentSwitch{
+		intent := PendingParentSwitch{
 			ID: nextID, Node: p.Node, From: cur.Parent, To: p.Parent,
 			IssuedAt: now, Deadline: now.Add(policy.TrialTimeout),
-		}, ScheduleReady
+		}
+		if eligible == nil || eligible(intent) {
+			return intent, ScheduleReady
+		}
 	}
 	return PendingParentSwitch{}, ScheduleNoEligibleProposal
 }

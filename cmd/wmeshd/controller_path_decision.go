@@ -34,6 +34,7 @@ type pathTrialControl interface {
 	PendingPathTrial(wmproto.NodeID) (controller.PathTrial, bool)
 	ResolvePathDirective(wmproto.NodeID, [6]byte, time.Time, time.Time) error
 	HasPendingPathTrial() bool
+	ExpireUnissuedPathDirective(wmproto.NodeID, wmproto.BootID, uint64, time.Time) bool
 }
 
 // controllerPathActor serializes all automatic parent transactions. A lost
@@ -78,6 +79,10 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		trial, active := a.control.PendingPathTrial(p.Node)
 		if !active || trial.Directive != p.Directive || trial.AgentBoot != p.Boot {
 			return coord.ScheduleReconcileRequired
+		}
+		if trial.FirstIssuedAt.IsZero() && a.control.ExpireUnissuedPathDirective(p.Node, p.Boot, p.Directive.ID, now) {
+			a.pending = nil
+			return coord.ScheduleNoEligibleProposal
 		}
 		if trial.Outcome.Status == wmproto.PathOutcomeAccepted ||
 			trial.Outcome == (wmproto.PathOutcome{}) {
@@ -161,15 +166,9 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		return coord.ScheduleReconcileRequired
 	}
 	decision, status := choosePathDirective(a.root, local, nodes, applied,
-		a.proof, now, a.nextID, a.policy)
+		a.proof, now, a.nextID, a.policy, a.lastAttempt)
 	if status != coord.ScheduleReady {
 		return status
-	}
-	if a.policy.ExploreDegraded && a.policy.HoldDown > 0 {
-		if last := a.lastAttempt[decision.Node]; !last.IsZero() &&
-			(now.Before(last) || now.Sub(last) < a.policy.HoldDown) {
-			return coord.ScheduleNoEligibleProposal
-		}
 	}
 	if err := a.control.ArmPathDirective(decision.Node, decision.Boot,
 		decision.ReportSeq, decision.FromBSSID, decision.Directive, now); err != nil {
@@ -191,7 +190,7 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 	nodes []controller.Node, applied map[wmproto.NodeID]coord.AppliedParent,
 	proof parentSideReadback, now time.Time, nextID uint64,
-	policy coord.SwitchSchedulePolicy) (pathIssueDecision, coord.ScheduleStatus) {
+	policy coord.SwitchSchedulePolicy, lastAttempt map[wmproto.NodeID]time.Time) (pathIssueDecision, coord.ScheduleStatus) {
 	if root == (wmproto.NodeID{}) || proof == nil || now.IsZero() ||
 		policy.MaxAge <= 0 || nextID == 0 || !local.Verified ||
 		!freshPathEvidenceAt(now, policy.MaxAge, local.ObservedAt) {
@@ -239,33 +238,47 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		choices = degradedExplorationChoices(choices, byID, applied, owners,
 			candidates, now, policy.MaxAge)
 	}
-	intent, status := coord.NextParentSwitch(root, now, now, choices, candidates,
-		applied, nil, nextID, policy)
-	if status != coord.ScheduleReady {
-		return pathIssueDecision{}, status
-	}
-	child, ok := byID[intent.Node]
-	if !ok || child.PathOutcome != (wmproto.PathOutcome{}) ||
-		!child.PathTelemetry.DirectiveState.Present ||
-		child.PathTelemetry.DirectiveState.TrialActive ||
+	var decision pathIssueDecision
+	_, status := coord.NextEligibleParentSwitch(root, now, now, choices, candidates,
+		applied, nil, nextID, policy, func(intent coord.PendingParentSwitch) bool {
+			if last := lastAttempt[intent.Node]; policy.ExploreDegraded && policy.HoldDown > 0 &&
+				!last.IsZero() && (now.Before(last) || now.Sub(last) < policy.HoldDown) {
+				return false
+			}
+			child, found := byID[intent.Node]
+			if !found {
+				return false
+			}
+			var ok bool
+			decision, ok = qualifyPathDirective(child, intent, owners, proof, now, policy)
+			return ok
+		})
+	return decision, status
+}
+
+func qualifyPathDirective(child controller.Node, intent coord.PendingParentSwitch, owners map[[6]byte]ownedPathAP,
+	proof parentSideReadback, now time.Time, policy coord.SwitchSchedulePolicy) (pathIssueDecision, bool) {
+	if child.PathOutcome != (wmproto.PathOutcome{}) ||
+		!child.PathTelemetry.DirectiveState.Present || child.PathTelemetry.DirectiveState.TrialActive ||
 		child.NumRadios < 0 || child.NumRadios > len(child.Radios) ||
-		child.NumLinks < 0 || child.NumLinks > len(child.Links) {
-		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+		child.NumLinks < 0 || child.NumLinks > len(child.Links) ||
+		child.PathTelemetry.NumCandidates < 0 || child.PathTelemetry.NumCandidates > len(child.PathTelemetry.Candidates) {
+		return pathIssueDecision{}, false
 	}
 	from, ok := currentChildLink(child, intent.From, owners)
 	// A failed or rolled-back trial must be reconciled against the old
 	// parent's independent station readback. Root-only proof cannot resolve
 	// a child that currently belongs to an uninstrumented remote parent.
 	if !ok || !proof.CanObserve(intent.Node, intent.From, from) {
-		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+		return pathIssueDecision{}, false
 	}
 	readiness := child.PathTelemetry.TrialReadiness
 	if !readiness.Present || readiness.CurrentBSSID != from {
-		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+		return pathIssueDecision{}, false
 	}
 	var target pathtelemetry.Candidate
 	matches := 0
-	for i := 0; i < child.PathTelemetry.NumCandidates && i < len(child.PathTelemetry.Candidates); i++ {
+	for i := 0; i < child.PathTelemetry.NumCandidates; i++ {
 		c := child.PathTelemetry.Candidates[i]
 		// A parent can own multiple BSSIDs. Only the one whose exact local
 		// readiness was independently proven is a command candidate; a
@@ -294,11 +307,11 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		!proof.CanObserve(intent.Node, intent.To, target.BSSID) ||
 		backhaulRadioInMLD(child, target.Radio) ||
 		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
-		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+		return pathIssueDecision{}, false
 	}
 	if policy.ExploreDegraded {
 		if !readiness.ServiceMeasureReady {
-			return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+			return pathIssueDecision{}, false
 		}
 		var current wmproto.LinkRecord
 		matches := 0
@@ -310,15 +323,17 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		}
 		if matches != 1 || !coord.AdmitDegradedTrial(now, child.LastReport,
 			policy.MaxAge, current, target) {
-			return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+			return pathIssueDecision{}, false
 		}
 	}
 	seconds := uint16((policy.TrialTimeout + time.Second - 1) / time.Second)
+	directive := wmproto.PathDirective{ID: intent.ID, TargetNode: intent.To, TargetBSSID: target.BSSID,
+		Radio: target.Radio, FrequencyMHz: target.FrequencyMHz, TrialSeconds: seconds}
+	if !child.ReadyForPathDirective(from, directive, now) {
+		return pathIssueDecision{}, false
+	}
 	return pathIssueDecision{Node: intent.Node, Boot: child.Boot, ReportSeq: child.Sequence,
-		FromBSSID: from, Scheduled: intent,
-		Directive: wmproto.PathDirective{ID: intent.ID, TargetNode: intent.To,
-			TargetBSSID: target.BSSID, Radio: target.Radio,
-			FrequencyMHz: target.FrequencyMHz, TrialSeconds: seconds}}, coord.ScheduleReady
+		FromBSSID: from, Scheduled: intent, Directive: directive}, true
 }
 
 func currentChildLink(n controller.Node, parent wmproto.NodeID,
