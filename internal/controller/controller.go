@@ -69,10 +69,12 @@ type agentCfg struct {
 	pinnedKey  int // index into keys the agent last proved it holds
 
 	// What the installed session key was derived against.
-	haveSess bool
-	sessKey  int
-	sessBoot wmproto.BootID
-	sessPub  [wmproto.PubKeySize]byte
+	haveSess            bool
+	sessKey             int
+	sessBoot            wmproto.BootID
+	sessPub             [wmproto.PubKeySize]byte
+	pathTrial           pathTrialState
+	lastPathDirectiveID uint64
 }
 
 func (a *agentCfg) keyIndex(keyID uint16) int {
@@ -97,8 +99,9 @@ type Node struct {
 	HasPosition      bool
 	PathTelemetry    pathtelemetry.Extras // authenticated v3 Report; cached candidates remain advisory
 	HasPathTelemetry bool
-	LastSeen         time.Time // newest moment the node is proven to have been alive
-	LastReport       time.Time // the same for the newest accepted Report: the age of the telemetry above
+	PathOutcome      wmproto.PathOutcome // authenticated v3 outcome; not independent forwarding proof
+	LastSeen         time.Time           // newest moment the node is proven to have been alive
+	LastReport       time.Time           // the same for the newest accepted Report: the age of the telemetry above
 	Stale            bool
 	// TelemetryStale: the node is alive, but no Report has been accepted from
 	// it within the stale TTL, so Radios, Links and Position are old.
@@ -125,11 +128,12 @@ type Controller struct {
 	cookieKey [32]byte  // secret for probe cookies; gone at exit
 	started   time.Time // origin of the cookie clock, set on first use
 
-	ex         wmproto.Controller
-	agents     [MaxAgents]agentCfg
-	nAgents    int
-	nodes      [MaxAgents]nodeRecord
-	protocolV3 bool // explicit opt-in; default runtime remains v2
+	ex             wmproto.Controller
+	agents         [MaxAgents]agentCfg
+	nAgents        int
+	nodes          [MaxAgents]nodeRecord
+	protocolV3     bool // explicit opt-in; default runtime remains v2
+	pathDirectives bool // separate opt-in, never enabled by the current runtime
 }
 
 // EnableProtocolV3 opts this controller into v3 capability advertisement and
@@ -285,9 +289,8 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 			if err := wmproto.ParseReport(body, &checked, h.WireVersion); err != nil {
 				return h.Sender, wmproto.VerdictDrop, nil, err
 			}
-			if checked.Outcome != (wmproto.PathOutcome{}) {
-				// No path directive has been issued in this slice.
-				return h.Sender, wmproto.VerdictDrop, nil, wmproto.ErrBody
+			if err := c.checkPathOutcome(cfg, h, checked.Outcome); err != nil {
+				return h.Sender, wmproto.VerdictDrop, nil, err
 			}
 			if err := pathtelemetry.Parse(checked.Extras[:checked.NumExtras], &pathExtras); err != nil {
 				return h.Sender, wmproto.VerdictDrop, nil, err
@@ -308,7 +311,13 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 		if err := c.storeReport(h, body, pathExtras, provenAt, now); err != nil {
 			return h.Sender, wmproto.VerdictFresh, nil, err
 		}
-		n, ackErr := c.buildAck(cfg, k, h, ackBuf)
+		if h.WireVersion >= 3 {
+			var rb wmproto.ReportBody
+			if err := wmproto.ParseReport(body, &rb, h.WireVersion); err == nil {
+				c.recordPathOutcome(cfg, rb.Outcome, now)
+			}
+		}
+		n, ackErr := c.buildAck(cfg, k, h, ackBuf, now)
 		if ackErr != nil {
 			return h.Sender, wmproto.VerdictFresh, nil, ackErr
 		}
@@ -420,14 +429,23 @@ func (c *Controller) buildProbe(cfg *agentCfg, k int, ann wmproto.Header, pub *[
 	return c.encodeQuery(cfg, cfg.keys[k].codec, k, wmproto.Probe, ann.Boot, ann.Sequence, chal, dst)
 }
 
-func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst []byte) (int, error) {
+func (c *Controller) buildAck(cfg *agentCfg, k int, report wmproto.Header, dst []byte, now time.Time) (int, error) {
 	var buf [wmproto.AckBodySizeV3]byte
 	var body []byte
 	if c.protocolV3 && report.WireVersion >= 3 {
 		var err error
-		body, err = wmproto.AppendAckV3(buf[:0], &wmproto.AckBodyV3{
-			AckBody: wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence},
-		})
+		ack := wmproto.AckBodyV3{AckBody: wmproto.AckBody{AgentBoot: report.Boot, ReportSeq: report.Sequence}}
+		if p := &cfg.pathTrial; c.pathDirectives && p.active && p.outcome == (wmproto.PathOutcome{}) &&
+			p.agentBoot == report.Boot && report.Sequence > p.afterSeq &&
+			!now.Before(p.queuedAt) && now.Sub(p.queuedAt) <= 10*time.Second &&
+			(p.firstIssuedAt.IsZero() || now.Sub(p.firstIssuedAt) <= time.Duration(p.directive.TrialSeconds)*time.Second) {
+			ack.HasDirective, ack.Directive = true, p.directive
+			if p.firstIssuedAt.IsZero() {
+				p.firstIssuedAt = now
+			}
+			p.lastIssuedReportSeq = report.Sequence
+		}
+		body, err = wmproto.AppendAckV3(buf[:0], &ack)
 		if err != nil {
 			return 0, err
 		}
@@ -505,6 +523,7 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, pathExtras patht
 	rec.NumLinks = rb.NumLinks
 	rec.PathTelemetry = pathExtras
 	rec.HasPathTelemetry = h.WireVersion >= 3 && rb.NumExtras > 0
+	rec.PathOutcome = rb.Outcome
 	if rb.NumPositions > 0 {
 		rec.Position = rb.Positions[0]
 		rec.HasPosition = true
