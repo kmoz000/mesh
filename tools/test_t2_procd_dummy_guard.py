@@ -31,7 +31,7 @@ class DummyGuardTest(unittest.TestCase):
         self.ubus = self.root / "tmp/fake-ubus"
         self.ubus.write_text("#!/bin/sh\ncase \"$*\" in\n  'call service list '* )\n"
                              "    if test -f \"$CAMESHD_DUMMY_TEST_ROOT/tmp/dummy-service.json\"; then "
-                             "cat \"$CAMESHD_DUMMY_TEST_ROOT/tmp/dummy-service.json\"; else echo '{}'; fi;;\n"
+                             "cat \"$CAMESHD_DUMMY_TEST_ROOT/tmp/dummy-service.json\"; else printf '{\\n\\t\\n}\\n'; fi;;\n"
                              "  'call service delete '* ) rm -f \"$CAMESHD_DUMMY_TEST_ROOT/tmp/dummy-service.json\"; echo '{}';;\n"
                              "  'call service set '* ) echo \"$4\" > \"$CAMESHD_DUMMY_TEST_ROOT/tmp/dummy-service.json\"; echo '{}';;\n"
                              "  * ) exit 2;;\nesac\n")

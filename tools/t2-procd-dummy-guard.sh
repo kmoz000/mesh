@@ -25,7 +25,8 @@ uptime() {
 fail() { echo "$1" >&2; exit 1; }
 list() { "$ubus" call service list "{\"name\":\"$service\",\"verbose\":true}"; }
 absent() {
-    value=$(list | tr -d '[:space:]') || return 1
+    # QSDK BusyBox tr treats [:space:] as literal characters.
+    value=$(list | tr -d ' \t\r\n') || return 1
     [ "$value" = '{}' ]
 }
 check_active() {
