@@ -6,8 +6,15 @@ import "strings"
 // ip route get reply. QSDK can echo an explicit source as from instead of src.
 func MatchesLookup(route, ifname, source, destination string) bool {
 	lines := strings.Split(strings.TrimSpace(route), "\n")
-	if len(lines) > 2 || (len(lines) == 2 && strings.TrimSpace(lines[1]) != "cache") {
+	if len(lines) > 2 {
 		return false
+	}
+	if len(lines) == 2 {
+		// iproute2 can append cache metadata such as a PMTU and expiry.
+		cache := strings.Fields(lines[1])
+		if len(cache) == 0 || cache[0] != "cache" {
+			return false
+		}
 	}
 	fields := strings.Fields(lines[0])
 	if ifname == "" || source == "" || destination == "" || len(fields) == 0 || fields[0] != destination {

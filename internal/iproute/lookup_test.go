@@ -9,6 +9,7 @@ func TestSourceBoundQSDKLookup(t *testing.T) {
 		ok    bool
 	}{
 		{route + "\n    cache", true},
+		{route + "\n    cache expires 120sec mtu 1492", true},
 		{route + " src 10.98.98.2", true},
 		{"10.98.98.1 dev wmbhsta0 src 10.98.98.2", true},
 		{route + " src 10.98.98.9", false},
