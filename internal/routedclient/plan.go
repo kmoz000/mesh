@@ -14,27 +14,32 @@ var ifName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`)
 // Evidence must come from current, independently checked radio, address,
 // forwarding and route readbacks. A desired configuration is not evidence.
 type Evidence struct {
-	ObservedAt                time.Time
-	BackhaulThreeAddress      bool
-	BackhaulAssociated        bool
-	ExactPeerVerified         bool
-	RootForwarding            bool
-	RelayForwarding           bool
-	RelayLANToBackhaulAllowed bool // exact firewall forward path, not just net.ipv4.ip_forward
-	RelayBackhaulToLANAllowed bool
-	RootReturnPolicyAllowed   bool
-	RootReturnRouteClear      bool // no existing route for RelayLAN owned by another path
-	RootLAN                   netip.Prefix
-	RelayLAN                  netip.Prefix
-	Backhaul                  netip.Prefix
-	RootGateway               netip.Addr
-	RelayGateway              netip.Addr
-	RootBackhaul              netip.Addr
-	RelayBackhaul             netip.Addr
-	RootBackhaulIf            string
-	RelayBackhaulIf           string
-	RootDHCPServes            netip.Prefix
-	RelayDHCPServes           netip.Prefix
+	ObservedAt                 time.Time
+	BackhaulThreeAddress       bool
+	BackhaulAssociated         bool
+	ExactPeerVerified          bool
+	RootForwarding             bool
+	RelayForwarding            bool
+	RelayLANToBackhaulAllowed  bool // policy authorizes scoped exception; not proof of installed rule
+	RelayBackhaulToLANAllowed  bool // same admission for reverse direction
+	RootReturnPolicyAllowed    bool
+	RootReturnRouteClear       bool         // no existing route for RelayLAN owned by another path
+	RootLAN                    netip.Prefix // root client prefix, not management aliases
+	RelayLAN                   netip.Prefix // relay client prefix, not management aliases
+	RelayManagement            netip.Prefix // optional; may overlap RootLAN but never RelayLAN
+	RelayClientGatewayPresent  bool         // observed on RelayClientIf
+	RelayDHCPAuthorityVerified bool         // exact client-facing scope and lease pool readback
+	RootExcludesRelayClientLAN bool         // root DHCP/pool never allocates RelayLAN
+	Backhaul                   netip.Prefix
+	RootGateway                netip.Addr
+	RelayGateway               netip.Addr
+	RootBackhaul               netip.Addr
+	RelayBackhaul              netip.Addr
+	RootBackhaulIf             string
+	RelayBackhaulIf            string
+	RelayClientIf              string
+	RootDHCPServes             netip.Prefix
+	RelayDHCPServes            netip.Prefix
 }
 
 // Plan is the route and DHCP separation required for a 3-address fallback.
@@ -46,6 +51,8 @@ type Plan struct {
 	RelayClientLAN   netip.Prefix
 	RelayGateway     netip.Addr
 	RootGateway      netip.Addr
+	RelayBackhaulIf  string
+	RelayClientIf    string
 }
 
 var ErrUnqualified = errors.New("routedclient: fresh, non-overlapping three-address forwarding evidence required")
@@ -57,8 +64,11 @@ func Build(now time.Time, maxAge time.Duration, e Evidence) (Plan, error) {
 		!e.ExactPeerVerified || !e.RootForwarding || !e.RelayForwarding ||
 		!e.RelayLANToBackhaulAllowed || !e.RelayBackhaulToLANAllowed ||
 		!e.RootReturnPolicyAllowed ||
+		!e.RelayClientGatewayPresent || !e.RelayDHCPAuthorityVerified ||
+		!e.RootExcludesRelayClientLAN ||
 		!e.RootReturnRouteClear || !ifName.MatchString(e.RootBackhaulIf) ||
-		!ifName.MatchString(e.RelayBackhaulIf) || !e.RootLAN.IsValid() ||
+		!ifName.MatchString(e.RelayBackhaulIf) || !ifName.MatchString(e.RelayClientIf) ||
+		e.RelayClientIf == e.RelayBackhaulIf || !e.RootLAN.IsValid() ||
 		!e.RelayLAN.IsValid() || !e.Backhaul.IsValid() ||
 		!e.RootDHCPServes.IsValid() || !e.RelayDHCPServes.IsValid() {
 		return Plan{}, ErrUnqualified
@@ -71,6 +81,10 @@ func Build(now time.Time, maxAge time.Duration, e Evidence) (Plan, error) {
 		// this planner must not install a mobility route.
 		return Plan{}, ErrOverlappingLAN
 	}
+	if e.RelayManagement.IsValid() && (!e.RelayManagement.Addr().Is4() ||
+		overlaps(e.RelayManagement.Masked(), relay)) {
+		return Plan{}, ErrUnqualified
+	}
 	if !validLAN(root, e.RootGateway) || !validLAN(relay, e.RelayGateway) ||
 		!validLAN(bh, e.RootBackhaul) || !validLAN(bh, e.RelayBackhaul) ||
 		e.RootGateway == e.RelayGateway || e.RootBackhaul == e.RelayBackhaul ||
@@ -80,7 +94,8 @@ func Build(now time.Time, maxAge time.Duration, e Evidence) (Plan, error) {
 	}
 	return Plan{RootReturnPrefix: relay, RootReturnVia: e.RelayBackhaul,
 		RootReturnIf: e.RootBackhaulIf, RelayClientLAN: relay,
-		RelayGateway: e.RelayGateway, RootGateway: e.RootGateway}, nil
+		RelayGateway: e.RelayGateway, RootGateway: e.RootGateway,
+		RelayBackhaulIf: e.RelayBackhaulIf, RelayClientIf: e.RelayClientIf}, nil
 }
 
 func validLAN(prefix netip.Prefix, gateway netip.Addr) bool {
