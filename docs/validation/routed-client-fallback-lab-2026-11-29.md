@@ -6,9 +6,11 @@ back to the shared `192.168.200.0/24` client address selected its own on-link
 `br-lan`. A working router-to-router backhaul and relay DHCP lease therefore
 do not establish client forwarding. A read-only root UCI check found DHCP
 `start=2, limit=250` on `.1/24`, or configured pool `.2–.251`; relay local
-DHCP uses `.3–.251`. The pools overlap on `.3–.251`, and root's configured
-pool includes relay's `.2` gateway. This is an address-collision risk, not
-proof an active lease collided.
+DHCP used `.3–.251`. The pools overlapped on `.3–.251`, and root's configured
+pool included relay's `.2` gateway. This was an address-collision risk, not
+proof an active lease collided. A later [guarded DHCP split](t2-dhcp-pool-split-2026-11-29.md)
+changed the live ranges to root `.3–.126` and relay `.127–.251`; the
+shared client `/24` and forwarding failure remain.
 
 An isolated Linux namespace lab models root, relay and a downstream client
 with two routed veth links. It does **not** model QSDK Wi-Fi or prove the live
@@ -35,8 +37,9 @@ verified firewall policies in both directions and no conflicting root route.
 It derives the prefix and next hop from observed inputs; it contains no Wi-Fi
 generation, width, radio-count or MLO threshold. It does not apply routes.
 Its tests explicitly refuse the current shared root/relay client prefix even
-if a `/32` lab route could reach one client: two DHCP authorities in that
-prefix have overlapping configured pools and no verified common lease owner.
+if a `/32` lab route could reach one client: two DHCP authorities still use
+that prefix without verified per-client route and lease ownership. The live
+DHCP ranges are now disjoint; that does not establish forwarding or roaming.
 Tests also
 reject stale association, missing peer,
 blocked firewall, duplicate DHCP prefix and conflicting route ownership.

@@ -10,6 +10,10 @@ The QSDK `/etc/init.d/dnsmasq` implements `reload_service()` with `rc_procd star
 
 `tools/t2-dhcp-pool-guard.sh` snapshots the exact DHCP file, creates a local timed watchdog and early boot restore hook, verifies the radio/management path and dnsmasq's generated range, and removes the hook only after explicit commit. It refuses unexpected UCI ranges, root leases, relay leases other than the known `.215` lease, active associated clients, and other active maintenance guards. The source guard's retry exits if a commit races with a watcher decision; boot recovery keeps its marker if the restored dnsmasq runtime cannot be verified.
 
+This guard is specific to the observed two-node T2 baseline. The disposable
+DHCP checks added lease rows after commit, so its original preflight cannot
+be rerun unchanged. It is retained for audit, not as a general upgrade script.
+
 The first root start attempt hit a guard bug before any UCI mutation: it tried to read the relay-only `wmbhsta0` interface on the root. The original file was restored and active markers cleared. The guard was corrected to record that interface only on the relay; the second root attempt and relay attempt passed. This first-start failure is a guard validation event, not a radio fault.
 
 ## Committed live result
@@ -22,6 +26,10 @@ The first root start attempt hit a guard bug before any UCI mutation: it tried t
 Both pools are disjoint and exclude the router addresses `.1` and `.2`. On each router, exact UCI values matched the generated `/var/etc/dnsmasq.conf.cfg01411c` range after reload and after commit. Each watchdog reported a healthy trial with no drift events. Final checks found no active marker, early boot hook, or guard process. Root dnsmasq PID changed from `2028` to `8457`; relay PID changed from `18597` to `28923`, consistent with dnsmasq-only reload.
 
 The repository's `t2-probe` sent ICMP every 100 ms for five seconds per direction and path. Each of four source-bound runs sent 50 packets, received 50, and reported zero loss and zero estimated no-reply interval. Raw JSON is in [evidence/t2-dhcp-split-2026-11-29](evidence/t2-dhcp-split-2026-11-29/).
+The [SHA-256 manifest](evidence/t2-dhcp-split-2026-11-29/SHA256SUMS)
+covers the four probe files and both trial scripts. An independent postcommit
+readback confirmed both boot IDs, exact UCI and generated ranges, the expected
+lease rows, running dnsmasq, and cleared guard markers.
 
 ## Bridge-side DHCP client gate
 
