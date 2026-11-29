@@ -185,7 +185,9 @@ class BridgeGuardTest(unittest.TestCase):
             self.assertTrue(counter.exists())
             self.call("stop")
             stdout, stderr = start.communicate(timeout=8)
-            self.assertEqual(start.returncode, 0, (stdout, stderr))
+            # Stop may acquire the transition lock before attach; start then
+            # fails closed because the state directory has been removed.
+            self.assertIn(start.returncode, (0, 4), (stdout, stderr))
             self.assertFalse((self.parent / "master").exists())
             self.assertFalse(self.state.exists())
         finally:
