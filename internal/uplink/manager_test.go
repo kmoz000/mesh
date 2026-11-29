@@ -16,6 +16,25 @@ type fakeOps struct {
 	failAfterAdd string
 }
 
+type dropDuringProbeOps struct{ *fakeOps }
+
+func (o dropDuringProbeOps) WiredReachable(_, _, _ string) (bool, error) {
+	o.carrier = false
+	return false, errors.New("network is down")
+}
+
+func TestCarrierLossDuringProbeSwitchesInSameTick(t *testing.T) {
+	ports := &fakeOps{carrier: true, master: map[string]string{"eth1": "br-lan"}}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "sta0", WiredHealthTarget: "auto"}, dropDuringProbeOps{ports})
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, changed, err := m.Reconcile(true)
+	if err != nil || !changed || selected != "sta0" || ports.master["eth1"] != "" || ports.master["sta0"] != "br-lan" {
+		t.Fatalf("selected=%q changed=%v ports=%v err=%v", selected, changed, ports.master, err)
+	}
+}
+
 type addressProbeOps struct {
 	*fakeOps
 	conflict bool

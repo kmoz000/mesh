@@ -99,9 +99,15 @@ func (m *Manager) Reconcile(meshReady bool) (selected string, changed bool, err 
 		probe := m.ops.(WiredHealthProbe)
 		wiredHealthy, err = probe.WiredReachable(m.cfg.Bridge, m.cfg.Wired, m.cfg.WiredHealthTarget)
 		if err != nil {
-			m.wiredFailed = 0
-			m.wiredStable = 0
-			return m.selected, false, fmt.Errorf("uplink: wired health probe: %w", err)
+			// Carrier can fall between the first check and the ARP send.
+			// A fresh down reading permits immediate failover in this tick.
+			stillUp, carrierErr := m.ops.Carrier(m.cfg.Wired)
+			if carrierErr != nil || stillUp {
+				m.wiredFailed = 0
+				m.wiredStable = 0
+				return m.selected, false, fmt.Errorf("uplink: wired health probe: %w", err)
+			}
+			wiredUp, wiredHealthy = false, false
 		}
 	}
 	if wiredHealthy {
