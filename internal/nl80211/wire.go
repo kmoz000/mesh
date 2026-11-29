@@ -585,3 +585,12 @@ func parseEvent(cmd uint8, attrs []byte) Event {
 	})
 	return e
 }
+
+// CreatedStation decodes the station identity in a NEW_INTERFACE event/reply.
+func (e Event) CreatedStation() (Interface, bool) {
+	if e.Cmd != nl80211CmdNewIf || e.MAC == ([6]byte{}) || e.MAC[0]&1 != 0 {
+		return Interface{}, false
+	}
+	it, ok, err := parseInterface(e.Attrs)
+	return it, ok && err == nil && it.Type == nl80211IftypeStation && it.Ifindex == e.Ifindex
+}

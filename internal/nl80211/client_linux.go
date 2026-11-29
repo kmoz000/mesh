@@ -5,6 +5,7 @@ package nl80211
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"strings"
 	"syscall"
 	"time"
@@ -305,6 +306,60 @@ func (c *Client) newInterface(phy int, ifname string, iftype uint32, fourAddr bo
 // NewStationInterface creates a managed station vdev on phy.
 func (c *Client) NewStationInterface(phy int, ifname string, fourAddr bool) error {
 	return c.newInterface(phy, ifname, nl80211IftypeStation, fourAddr)
+}
+
+// WiphyFeatures returns the standard 32-bit feature mask for one PHY.
+func (c *Client) WiphyFeatures(phy int) (uint32, error) {
+	const getWiphy, featureFlags = 1, 143
+	var flags uint32
+	var found bool
+	if phy < 0 {
+		return 0, ErrInvalid
+	}
+	err := c.execute(c.family, getWiphy, 0, nlmFRequest, false, false,
+		[]attribute{u32attr(nl80211AttrWiphy, uint32(phy))}, func(_ uint8, attrs []byte) error {
+			id, ok, err := findAttr(attrs, nl80211AttrWiphy)
+			if err != nil || !ok || len(id) != 4 || binary.NativeEndian.Uint32(id) != uint32(phy) {
+				return ErrMalformed
+			}
+			v, ok, err := findAttr(attrs, featureFlags)
+			if err != nil || !ok || len(v) != 4 {
+				return ErrMalformed
+			}
+			flags, found = binary.NativeEndian.Uint32(v), true
+			return nil
+		})
+	if err == nil && !found {
+		return 0, ErrMalformed
+	}
+	return flags, err
+}
+
+// NewOwnedStation asks the driver to assign the MAC and binds the VIF
+// lifetime to this socket. The kernel's creation reply identifies the VIF.
+func (c *Client) NewOwnedStation(phy int, name string) (Interface, [6]byte, error) {
+	var it Interface
+	var mac [6]byte
+	if phy < 0 || len(name) == 0 || len(name) > 15 || strings.IndexByte(name, 0) >= 0 {
+		return it, mac, ErrInvalid
+	}
+	const socketOwner = 204
+	err := c.execute(c.family, nl80211CmdNewIf, 0, nlmFRequest|nlmFAck, false, true, []attribute{
+		u32attr(nl80211AttrWiphy, uint32(phy)), stringAttr(nl80211AttrIfname, name), u32attr(nl80211AttrIftype, nl80211IftypeStation), {typ: socketOwner},
+	}, func(cmd uint8, attrs []byte) error {
+		ev := parseEvent(cmd, attrs)
+		var ok bool
+		it, ok = ev.CreatedStation()
+		if !ok || it.Name != name || it.Wiphy != phy {
+			return fmt.Errorf("%w: requested %s phy%d, got cmd %d interface %+v MAC %x", ErrMalformed, name, phy, cmd, it, ev.MAC)
+		}
+		mac = ev.MAC
+		return nil
+	})
+	if err == nil && it.Ifindex <= 0 {
+		err = ErrMalformed
+	}
+	return it, mac, err
 }
 
 // NewMeshInterface creates an IEEE 802.11s mesh-point vdev on phy.
