@@ -48,7 +48,7 @@ def ssh(role, command, timeout=20):
 
 def scp(role, source, target):
     prefix = ["sshpass", "-e"] if os.environ.get("SSHPASS") else []
-    run(prefix + ["scp", "-O", *SSH_OPTS, str(source), f"root@{NODES[role]}:{target}"], 30)
+    run(prefix + ["scp", "-O", "-C", *SSH_OPTS, str(source), f"root@{NODES[role]}:{target}"], 60)
 
 
 def list_service(role, name):
