@@ -1,0 +1,7 @@
+Sun Nov 29 18:01:51 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+49: br-lan    inet 10.98.98.1/30 scope global br-lan\       valid_lft forever preferred_lft forever
+829b9841156e2b263bb5fb5c5369eeef0598c73174396d61f73ac8bf4d60927a  /etc/config/network
+e25714690c67c0782f8a6d4b61f667a31bc9261ed7b1f6a74cd58844fc5f93cd  /etc/config/dhcp
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd

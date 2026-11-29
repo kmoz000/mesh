@@ -89,6 +89,7 @@ arm)
     hash /etc/config/network > "$state/network.sha"
     hash /etc/config/dhcp > "$state/dhcp.sha"
     hash /usr/sbin/wmeshd > "$state/daemon.sha"
+    awk '{print int($1)}' /proc/uptime > "$state/armed.uptime"
     : > "$state/active"
     start-stop-daemon -S -b -m -p "$state/watch.pid" -x /bin/sh -- "$self" watch "$role" "$id" > "$state/watch.log" 2>&1 || { cleanup; exit 1; }
     n=0
@@ -151,14 +152,22 @@ EOS
     ;;
 verify) verify && echo "verified=$role:$id" ;;
 cleanup) cleanup && echo "cleaned=$role:$id" ;;
+deadline)
+    [ "$role" = root ] && verify || exit 1
+    armed=$(cat "$state/armed.uptime")
+    now=$(awk '{print int($1)}' /proc/uptime)
+    remaining=$((armed+120-now))
+    [ "$remaining" -gt 0 ] || exit 1
+    echo "root_guard_remaining_s=$remaining trial=$id"
+    ;;
 watch)
     [ -f "$state/active" ] || exit 0
     : > "$state/watch.ready"
-    n=0
-    while [ "$n" -lt 120 ] && [ -f "$state/active" ]; do
+    armed=$(cat "$state/armed.uptime")
+    while [ "$(awk '{print int($1)}' /proc/uptime)" -lt "$((armed+120))" ] && [ -f "$state/active" ]; do
         if ! base_ok; then event invariant_failed; break; fi
         if [ -f "$state/applied" ] && [ ! -f "$state/cleaning" ] && ! verify; then event apply_drift; break; fi
-        n=$((n+1)); sleep 1
+        sleep 1
     done
     [ -f "$state/active" ] && event watchdog_cleanup || :
     n=0

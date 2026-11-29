@@ -224,10 +224,6 @@ def test_postboot_delay():
 
 
 def test_root_deadline_gate():
-    # Strip the one deliberate live gate only in this disposable container.
-    source = GUARD.read_text().replace('    fail unqualified_live_trial\n', '')
-    assert source != GUARD.read_text(), 'expected deliberate live gate missing'
-    GUARD.write_text(source)
     now = str(int(time.time()))
     env = {'WMESH_SAME_APPLY': 'YES',
            'WMESH_SAME_OWNER_TOKEN': '0123456789abcdef',
