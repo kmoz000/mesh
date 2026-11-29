@@ -86,14 +86,14 @@ func relayBaseline(stock, socket, frequency string) (relayRadio, error) {
 	_, err = apRead("ping", "-I", "10.98.98.2", "-c", "1", "-W", "1", "10.98.98.1")
 	return state, err
 }
-func staConfig(ctrl, bssid, key, frequency string) string {
-	return fmt.Sprintf("ctrl_interface=%s\nupdate_config=0\nsae_pwe=1\npmf=2\nfreq_list=%[5]s\nnetwork={\n ssid=\"%[2]s\"\n bssid=%[3]s\n freq_list=%[5]s\n scan_freq=%[5]s\n key_mgmt=SAE\n proto=RSN\n pairwise=CCMP\n group=CCMP\n ieee80211w=2\n sae_password=\"%[4]s\"\n}\n", ctrl, testSSID, bssid, key, frequency)
+func staConfig(ctrl, bssid, key, frequency, suite string) string {
+	return fmt.Sprintf("ctrl_interface=%s\nupdate_config=0\nsae_pwe=1\npmf=2\nfreq_list=%[5]s\nnetwork={\n ssid=\"%[2]s\"\n bssid=%[3]s\n freq_list=%[5]s\n scan_freq=%[5]s\n key_mgmt=%[6]s\n proto=RSN\n pairwise=CCMP\n group=CCMP\n ieee80211w=2\n sae_password=\"%[4]s\"\n}\n", ctrl, testSSID, bssid, key, frequency, suite)
 }
 
-func verifyCompletedStation(m map[string]string, bssid, addr, frequency string) error {
+func verifyCompletedStation(m map[string]string, bssid, addr, frequency, suite string) error {
 	id, err := strconv.Atoi(m["id"])
 	if err != nil || id < 0 || m["wpa_state"] != "COMPLETED" || m["bssid"] != bssid || m["ssid"] != testSSID ||
-		m["freq"] != frequency || m["key_mgmt"] != "SAE" || m["address"] != addr {
+		m["freq"] != frequency || m["key_mgmt"] != suite || m["address"] != addr {
 		return errors.New("associated station profile mismatch")
 	}
 	return nil
@@ -143,10 +143,16 @@ func stationEndpoint(name string, verify func() error) error {
 	return verify()
 }
 
-// Arguments contain only the intended test AP, local address and credential path.
+// Supply a second owned BSSID and private bridge address for a controlled handoff.
 func stationTrialMain(args []string, lowerBand bool) (err error) {
-	if len(args) != 3 {
-		return errors.New("station-trial BSSID PRIVATE_STATION_MAC TMPFS_KEY_FILE")
+	controlledReconnect := len(args) == 6 && args[5] == "reconnect"
+	ft := len(args) == 6 && args[5] == "ft"
+	suite := "SAE"
+	if ft {
+		suite = "FT-SAE"
+	}
+	if len(args) != 3 && !(lowerBand && (len(args) == 5 || controlledReconnect || ft)) {
+		return errors.New("station-trial[24] BSSID PRIVATE_STATION_MAC TMPFS_KEY_FILE [SECOND_BSSID BRIDGE_MAC [reconnect|ft]]")
 	}
 	bssid, err := net.ParseMAC(args[0])
 	if err != nil || len(bssid) != 6 || bssid[0]&1 != 0 || bssid.String() != args[0] {
@@ -167,6 +173,13 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 	initial, err := relayBaseline(stock, socket, frequency)
 	if err != nil {
 		return err
+	}
+	if len(args) >= 5 {
+		second, e := net.ParseMAC(args[3])
+		bridge, e2 := net.ParseMAC(args[4])
+		if e != nil || e2 != nil || len(second) != 6 || len(bridge) != 6 || second[0]&1 != 0 || bridge[0]&1 != 0 || second.String() != args[3] || bridge.String() != args[4] || second.String() == args[0] || second.String() == initial.BSSID || second.String() == args[1] {
+			return errors.New("invalid second BSSID or endpoint MAC")
+		}
 	}
 	if initial.BSSID == args[0] {
 		return errors.New("refusing stock BSSID")
@@ -263,7 +276,7 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 	defer os.RemoveAll(dir)
 	ctrl := filepath.Join(dir, "ctrl")
 	config := filepath.Join(dir, "station.conf")
-	if e = os.WriteFile(config, []byte(staConfig(ctrl, args[0], key, frequency)), 0600); e != nil {
+	if e = os.WriteFile(config, []byte(staConfig(ctrl, args[0], key, frequency, suite)), 0600); e != nil {
 		return e
 	}
 	daemon := exec.Command("wpa_supplicant", "-Dnl80211", "-i", name, "-c", config)
@@ -303,14 +316,27 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 		if last != "COMPLETED" {
 			continue
 		}
-		if e := verifyCompletedStation(m, args[0], target.String(), frequency); e != nil {
+		if e := verifyCompletedStation(m, args[0], target.String(), frequency, suite); e != nil {
 			return e
 		}
 		pmf, e := apRead("wpa_cli", "-p", ctrl, "-i", name, "get_network", m["id"], "ieee80211w")
 		if e != nil || strings.TrimSpace(pmf) != "2" {
 			return errors.New("PMF readback failed")
 		}
-		fmt.Printf("STA_COMPLETED iface=%s ifindex=%d station_mac=%s bssid=%s frequency=%s pmf_required=true key_mgmt=SAE\n", name, owner.Ifindex, target, args[0], frequency)
+		fmt.Printf("STA_COMPLETED iface=%s ifindex=%d station_mac=%s bssid=%s frequency=%s pmf_required=true key_mgmt=%s\n", name, owner.Ifindex, target, args[0], frequency, suite)
+		if len(args) >= 5 {
+			return roamTrial(name, ctrl, args[0], args[3], args[4], target.String(), m["id"], suite, controlledReconnect, func() error {
+				live, e := current(name)
+				if e != nil || live != want {
+					return errors.New("station ownership changed")
+				}
+				now, e := relayBaseline(stock, socket, frequency)
+				if e != nil || now != initial {
+					return errors.New("stock AP or backhaul changed")
+				}
+				return nil
+			})
+		}
 		return stationEndpoint(name, func() error {
 			currentOwner, e := current(name)
 			if e != nil || currentOwner != want {
@@ -324,7 +350,7 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 			if e != nil {
 				return e
 			}
-			return verifyCompletedStation(apFields(status), args[0], target.String(), frequency)
+			return verifyCompletedStation(apFields(status), args[0], target.String(), frequency, suite)
 		})
 	}
 	return fmt.Errorf("association deadline; last wpa_state=%q", last)
