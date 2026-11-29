@@ -34,6 +34,9 @@ up selected `eth0.4091` at 23:18:20; DHCP renewed the same lease at
 client's DHCP and TCP on the expected physical/WDS paths. The relay logs,
 DHCP events and TCP CSVs are in
 [`evidence/t2-integrated-native-2026-11-29/`](evidence/t2-integrated-native-2026-11-29/).
+The independent root captures and cleanup proof are in
+[`t2-native-dhcp-root-2026-11-29.md`](t2-native-dhcp-root-2026-11-29.md)
+(root companion commits `3370678` and `ef1ecf7`).
 
 The optional native TDMA throughput A/B/A trial was **not qualified**:
 Manager had ended and relay VLAN remained in the client bridge, while root
