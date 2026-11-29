@@ -35,10 +35,11 @@ runs this branch.
 
 The retained MLO AP lease now requires two live, exact-identity bridge
 rollback watchers. Local fault tests kill the primary watchdog and show the
-backup detaching the parent at its deadline. This supports a guarded
-installer and rollback diagnostic on the root T2 only after exact artifacts
-and an independent fallback probe are staged. No QSDK bridge attach, two-link
-association, forwarding survivor, or target rollback result has passed yet.
+backup detaching the parent at its deadline. The [root T2 rehearsal](t2-mlo-probe-runner-target-2026-11-29.md)
+verified process cleanup and exercised installer readback and removal inside
+a temporary chroot. Source-bound fallback probes returned 10/10 before and
+after installation. Boot recovery, live bridge attachment, two-link association
+and forwarding under link loss still require target trials.
 
 On the installed EHT160 backhaul, [paired station readbacks and iperf3
 measurements](t2-paired-rate-readback-2026-11-29.md) found 1.797 Gbit/s
