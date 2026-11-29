@@ -2,11 +2,12 @@
 
 ## Status and exact baseline
 
-**No-go for installation as of 2026-11-29 18:36 UTC.** A clean local archive
+**Rollout HOLD.** A clean local archive
 was built from exact integrated commit `2a3941c`, but the PR CI ARM64 artifact
 reports `source_commit=2ae0219`, GitHub's synthetic merge commit. It is not an
-exact-head deployment artifact. A branch-ref `workflow_dispatch` build and a
-`cameshd`-specific rollback guard are still required. The old candidate12
+exact-head deployment artifact. A branch-ref `workflow_dispatch` build with
+matching source commit and an independently approved `cameshd` rollback guard
+are still required. The old candidate12
 rollback guard writes `/usr/sbin/wmeshd`; it cannot guard a separate
 `/usr/sbin/cameshd` install. This record does not authorize using that guard
 unchanged. Neither router's daemon, service, wireless configuration, bridge,
@@ -160,15 +161,22 @@ branch-ref CI artifact with its own verified hashes. Full CI, including
 `go test ./...`, `go vet ./...`, installer rollback labs, and the same-bridge
 fault suite, must pass on the exact build commit.
 
-The next **implementation** step is the new guard, not a router command. Its
-required router-local command contract is `preflight`, `arm <role> <id> 240`,
-`apply <role> <id> <archive> <expected-sha256>`, `verify <role> <id>`,
+The router-local guard and host driver are implemented under
+`tools/t2-cameshd-rollout-guard.sh` and `tools/t2-cameshd-rollout-host.py`.
+Eighteen mock fault tests pass under Linux BusyBox ash, including killed arm,
+dead watcher, partial install, failed restart, stale lock, foreign file drift,
+and commit/boot cuts. Independent review is still holding live rollout because
+a timed-out service wrapper may leave a delayed child after rollback. The host
+driver intentionally rejects `--execute` until that concern and exact-head CI
+provenance are resolved. The guard's command contract is `preflight`,
+`arm <role> <id> 240 <old-binary-sha256>`,
+`apply <role> <id> <new-binary-sha256> <new-service-sha256>`, `verify <role> <id>`,
 `rollback <role> <id>`, and `commit <role> <id>`. The host orchestrator must
 derive the owner token and exact hashes, keep independent SSH monitors open,
 and invoke `rollback` on any failed start or probe. A broken host session
 must leave the detached timer and S14 hook armed. Until that tool and its
-VM killed-session/reboot tests exist, **no live `cameshd` install command is
-approved by this plan**.
+remaining Linux fault tests and independent review pass, **no live
+`cameshd` install command is approved by this plan**.
 
 ## Sequential rollout
 

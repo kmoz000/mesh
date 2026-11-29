@@ -50,6 +50,10 @@ watch_alive() {
     wpid=$(cat "$state/watch.pid")
     case "$wpid" in ''|*[!0-9]*) fail watchdog_pid_invalid;; esac
     kill -0 "$wpid" 2>/dev/null || fail watchdog_dead
+    if [ -r "/proc/$wpid/stat" ]; then
+        process_state=$(awk '{print $3}' "/proc/$wpid/stat")
+        [ "$process_state" != Z ] && [ "$process_state" != X ] || fail watchdog_dead
+    fi
     if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ]; then
         cmdline=$(tr '\000' ' ' < "/proc/$wpid/cmdline") || fail watchdog_cmdline_unreadable
         case "$cmdline" in *"t2-cameshd-rollout-guard.sh watch $role $token"*) ;; *) fail watchdog_pid_reused;; esac

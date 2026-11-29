@@ -237,6 +237,7 @@ def main():
     if not args.execute:
         print("DRY RUN: no router commands issued; --execute requires independent review and exact-head CI artifact")
         return
+    raise RuntimeError("unqualified_live_trial: independent rollback review and exact-head CI artifact required")
     with tempfile.TemporaryDirectory(prefix="cameshd-rollout-") as tmp:
         work = Path(tmp)
         with tarfile.open(args.archive, "r:gz") as tar:
