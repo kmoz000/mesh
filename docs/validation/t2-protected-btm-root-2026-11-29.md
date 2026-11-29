@@ -19,3 +19,9 @@ The 4.61 seconds between source disconnect and source reauthorization describe a
 Both root test APs, bridge, route, temporary executables and credential stages were removed. Root ath0 read back on 2417/20, Ethernet carrier was up, the bound management route to the relay used eth0 and the stock backhaul probe passed.
 
 [Root neighbor rows, authorized station flags, cameshd receipt, hostapd events and final device readback](evidence/t2-protected-btm-root/session.txt)
+
+## EAPOL capture control
+
+At 23:49 UTC a fresh unpinned station associated to B. Both ends had packet-socket captures armed before association. Each filter matched the station's EAPOL-Key message type and used a 21-byte snapshot, ending at the Key Information field. The AP's hostapd control path recorded M1, M2, M3 and M4. The tested AP and station Ethernet netdev captures counted zero for every message type. This positive control shows those capture points could not resolve whether the target's M1 reached the station or whether the station sent M2 in the preceding BTM attempt. The team ended this diagnostic before issuing another invitation and restored the fixtures.
+
+[Root capture counters, control-port events and cleanup](evidence/t2-protected-btm-root/handshake-control.txt)
