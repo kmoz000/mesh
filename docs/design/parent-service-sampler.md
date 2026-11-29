@@ -2,9 +2,17 @@
 
 `backhaul.LinuxParentServiceSampler` implements the existing
 `ParentServiceSampler` interface for an optional adaptive parent trial. The
-daemon does not construct or invoke it by default. A caller must provide a
-fresh, context-aware current-association readback and an explicit LAN
-measurement endpoint.
+agent constructs it only with `-parent-trial-experimental` and
+`-parent-trial-measure-experimental`, plus explicit
+`-parent-trial-measure-ip`, `-parent-trial-measure-port`,
+`-parent-trial-measure-path`, and `-parent-trial-measure-bytes`. The CLI
+rejects an incomplete endpoint before installing a trial worker. The
+sampler reads the current owned association immediately before and after each
+sample, and rechecks the target's fresh candidate/security evidence after
+the baseline transfer. A missing or inconclusive sample rejects or rolls
+back the trial. Without these flags, the daemon does not construct or invoke
+the sampler. The controller does not enable degraded-link exploration from
+this agent flag alone.
 
 The endpoint must serve an HTTP `GET` for one immutable resource and honor
 `Range: bytes=0-(N-1)` with status 206, exact `Content-Range`, exact

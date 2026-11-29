@@ -26,6 +26,72 @@ type parentTrialRuntimeConfig struct {
 	RootIP      string
 	SourceIP    string
 	OwnerMarker string
+	Measure     parentTrialMeasureConfig
+}
+
+// An optional, explicit endpoint for a source-bound service comparison. A
+// missing endpoint keeps legacy recovery trials unchanged; enabling it adds a
+// measured-improvement gate before the target association can be committed.
+type parentTrialMeasureConfig struct {
+	Enabled     bool
+	Destination string
+	Port        uint16
+	Resource    string
+	Bytes       uint32
+}
+
+// A service baseline can last several seconds. Recheck the exact scan cache
+// after it completes so a candidate that aged out during measurement cannot
+// be joined on stale capability or security evidence.
+type measuredRuntimeImprovement struct {
+	inner  *backhaul.MeasuredParentImprovement
+	link   *backhaul.Link
+	cfg    backhaul.Config
+	target wmproto.PathDirective
+}
+
+func (m *measuredRuntimeImprovement) Baseline(ctx context.Context,
+	a backhaul.ParentAssociation) error {
+	if m == nil || m.inner == nil {
+		return backhaul.ErrParentTrialInvalid
+	}
+	if err := m.inner.Baseline(ctx, a); err != nil {
+		return err
+	}
+	if !freshExactParentCandidate(m.link, m.cfg, m.target, time.Now()) {
+		return backhaul.ErrParentTrialInvalid
+	}
+	return nil
+}
+
+func (m *measuredRuntimeImprovement) Improved(ctx context.Context,
+	a backhaul.ParentAssociation) error {
+	if m == nil || m.inner == nil {
+		return backhaul.ErrParentTrialInvalid
+	}
+	return m.inner.Improved(ctx, a)
+}
+
+func (cfg parentTrialRuntimeConfig) measureSampler(link *backhaul.Link,
+	ifname string) (*backhaul.LinuxParentServiceSampler, error) {
+	if !cfg.Measure.Enabled {
+		return nil, nil
+	}
+	if link == nil {
+		return nil, backhaul.ErrParentTrialInvalid
+	}
+	return backhaul.NewLinuxParentServiceSampler(cfg.SourceIP,
+		cfg.Measure.Destination, ifname, cfg.Measure.Port, cfg.Measure.Resource,
+		cfg.Measure.Bytes, func(ctx context.Context) (backhaul.ParentAssociation, error) {
+			if err := ctx.Err(); err != nil {
+				return backhaul.ParentAssociation{}, err
+			}
+			a, err := link.CurrentParentAssociation()
+			if err != nil {
+				return a, err
+			}
+			return a, ctx.Err()
+		})
 }
 
 func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaulManager) (*agent.PathTrialWorker, error) {
@@ -43,6 +109,19 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
 	if err != nil {
 		return nil, fmt.Errorf("parent trial: source/root probe: %w", err)
+	}
+	if cfg.Measure.Enabled {
+		// Validate the measurement contract before installing any worker. The
+		// actual association readback is bound to the owned link at trial time.
+		_, err := backhaul.NewLinuxParentServiceSampler(cfg.SourceIP,
+			cfg.Measure.Destination, manager.cfg.IfName, cfg.Measure.Port,
+			cfg.Measure.Resource, cfg.Measure.Bytes,
+			func(context.Context) (backhaul.ParentAssociation, error) {
+				return backhaul.ParentAssociation{}, backhaul.ErrParentTrialInvalid
+			})
+		if err != nil {
+			return nil, fmt.Errorf("parent trial: invalid measurement endpoint: %w", err)
+		}
 	}
 	run := func(d wmproto.PathDirective, current [6]byte) wmproto.PathOutcome {
 		return runRuntimeParentTrial(manager, cfg, forward, current, d)
@@ -153,6 +232,16 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			manager.endParentTrial()
 		}
 	}()
+	var improvement backhaul.ParentTrialImprovement
+	if cfg.Measure.Enabled {
+		sampler, err := cfg.measureSampler(link, manager.cfg.IfName)
+		if err != nil {
+			return rejected
+		}
+		improvement = &measuredRuntimeImprovement{
+			inner: &backhaul.MeasuredParentImprovement{Sampler: sampler},
+			link:  link, cfg: manager.cfg, target: d}
+	}
 	if !freshExactParentCandidate(link, manager.cfg, d, time.Now()) {
 		return rejected
 	}
@@ -194,7 +283,8 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	result := backhaul.RunParentTrial(trial, backhaul.ParentTrialTarget{
 		Association: backhaul.ParentAssociation{BSSID: d.TargetBSSID,
 			SSID: manager.cfg.SSID, FrequencyMHz: d.FrequencyMHz},
-		Deadline: time.Duration(d.TrialSeconds) * time.Second})
+		Deadline:    time.Duration(d.TrialSeconds) * time.Second,
+		Improvement: improvement})
 	if result.Applied {
 		trial.FinishApplied()
 		trial.DisarmDetachedRollback()

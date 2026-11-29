@@ -22,7 +22,7 @@ seconds. A Report sent immediately in answer to the challenge may contain no
 proof if the worker has not finished yet; the normal two-second Query cadence
 allows a later Report to carry it.
 
-The controller actor now has an **injected, simulation-only** remote proof
+The controller actor has an injected remote proof
 adapter. It treats an authenticated owned-AP Report plus an independently
 bound station MAC as the ability to attempt a challenge, not as proof of a
 completed switch. After a terminal child outcome it sends one exact v3 Query,
@@ -34,9 +34,13 @@ controller's pending command occupied. The actor globally serializes trials,
 so a second child cannot replace an outstanding challenge. Software tests
 cover those cases and the full Query → agent queue → later Report wire path.
 
-**Live runtime wiring remains disabled.** The production T2 runtime still
-supplies root-only AP readback, not the remote adapter or a remote Query
-sender. The actor's software tests do not prove RF association, link
-forwarding, or router-local rollback. Per-port forwarding proof is also
-missing for bridged traffic. Remote parent trial issuance and resolution
-remain fail-closed until those hardware gates pass.
+The controller constructs this adapter only with
+`-protocol-v3-experimental`, `-auto-parent-experimental`,
+`-parent-stations-file`, and `-remote-parent-proof-experimental`. The last
+flag installs an authenticated Query sender through the controller's learned
+address book; a missing destination or failed send retains the challenged
+exchange for bounded retry. Without it, runtime proof stays root-only.
+No T2 router has been run with the remote flag. Software tests do not prove
+RF association, link forwarding, or router-local rollback. Per-port
+forwarding proof is also missing for bridged traffic; the existing gates
+remain fail closed in that case.

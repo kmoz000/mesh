@@ -1,11 +1,33 @@
 package main
 
 import (
+	"errors"
 	"time"
 
 	"wantasticmesh/internal/controller"
 	"wantasticmesh/internal/wmproto"
 )
+
+// enableChallengedParentProof is the runtime boundary for remote AP proof.
+// It changes only the actor's readback adapter; issuing a trial still needs
+// the separate automatic-parent opt-in and all deterministic eligibility.
+func enableChallengedParentProof(actor *controllerPathActor,
+	queries parentProofQueryBuilder, send func(wmproto.NodeID, []byte) error,
+	bindings map[wmproto.NodeID][6]byte) error {
+	if actor == nil || actor.proof == nil {
+		return errors.New("remote parent proof: actor unavailable")
+	}
+	if _, already := actor.proof.(postOutcomeParentProof); already {
+		return errors.New("remote parent proof: adapter already installed")
+	}
+	proof := newChallengedParentReadback(actor.root, actor.proof,
+		queries, send, bindings)
+	if proof == nil {
+		return errors.New("remote parent proof: exact station bindings unavailable")
+	}
+	actor.proof = proof
+	return nil
+}
 
 // parentProofQueryBuilder is the authenticated Controller query boundary.
 // Sending remains a separate injected operation so no packet socket I/O is

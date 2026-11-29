@@ -57,6 +57,36 @@ func challengeActorFixture(t *testing.T) (*controllerPathActor, *fakePathControl
 	return actor, control, proof, queries, nodes, local, applied, now, sends, packets
 }
 
+func TestRuntimeRemoteProofRequiresExactBindingAndInstallsChallenge(t *testing.T) {
+	root, local, nodes, _, localProof, now, policy := pathDecisionFixture()
+	actor := newControllerPathActor(root, &fakePathControl{}, localProof, policy)
+	if err := enableChallengedParentProof(actor, &fakeParentQueryBuilder{},
+		func(wmproto.NodeID, []byte) error { return nil }, nil); err == nil || actor.proof != localProof {
+		t.Fatal("missing station binding changed actor proof")
+	}
+	child, remote := nodes[1].ID, nodes[0].ID
+	station := [6]byte{2, 6, 7, 8, 9, 10}
+	if err := enableChallengedParentProof(actor, &fakeParentQueryBuilder{},
+		func(wmproto.NodeID, []byte) error { return nil },
+		map[wmproto.NodeID][6]byte{child: station}); err != nil {
+		t.Fatal(err)
+	}
+	if err := enableChallengedParentProof(actor, &fakeParentQueryBuilder{},
+		func(wmproto.NodeID, []byte) error { return nil },
+		map[wmproto.NodeID][6]byte{child: station}); err == nil {
+		t.Fatal("nested remote proof adapter accepted")
+	}
+	proof, ok := actor.proof.(postOutcomeParentProof)
+	if !ok {
+		t.Fatal("actor did not receive challenged readback")
+	}
+	proof.RefreshParents(nodes, now)
+	if !proof.CanObserve(child, remote, nodes[0].PathTelemetry.APBSS[0].BSSID) ||
+		proof.CanObserve(child, remote, local.APBSS[0].BSSID) {
+		t.Fatal("remote proof ignored exact parent AP ownership")
+	}
+}
+
 func TestActorRemoteRollbackNeedsFreshChallengedParentReport(t *testing.T) {
 	a, control, proof, queries, nodes, local, applied, now, sends, packets := challengeActorFixture(t)
 	child, parent := nodes[1].ID, nodes[0].ID

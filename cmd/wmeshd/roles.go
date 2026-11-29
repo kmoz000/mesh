@@ -1230,6 +1230,7 @@ func runController(args []string) error {
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (path directives need separate opt-in)")
 	autoParent := fs.Bool("auto-parent-experimental", false, "opt in to guarded v3 parent trials with root AP station proof")
+	remoteParentProof := fs.Bool("remote-parent-proof-experimental", false, "opt in to challenged remote parent AP proof for guarded v3 trials")
 	parentStationsFile := fs.String("parent-stations-file", "", "root-owned boot-scoped NodeID-to-STA-MAC binding for experimental parent trials")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
@@ -1255,6 +1256,10 @@ func runController(args []string) error {
 	}
 	var pathActor *controllerPathActor
 	var rootEvidence *rootPathEvidence
+	var stationBindings map[wmproto.NodeID][6]byte
+	if *remoteParentProof && !*autoParent {
+		return errors.New("remote parent proof requires -auto-parent-experimental")
+	}
 	if *autoParent {
 		if !*protocolV3 || *parentStationsFile == "" {
 			return errors.New("experimental automatic parent trials require -protocol-v3-experimental and -parent-stations-file")
@@ -1263,6 +1268,7 @@ func runController(args []string) error {
 		if err != nil {
 			return err
 		}
+		stationBindings = bindings
 		ctrl.EnablePathDirectivesExperimental()
 		var stopRootEvidence func()
 		rootEvidence, stopRootEvidence = startRootPathEvidence(self, bindings)
@@ -1331,6 +1337,26 @@ func runController(args []string) error {
 			return addr, true
 		}
 		return reach.lookup(id)
+	}
+	if *remoteParentProof {
+		if err := enableChallengedParentProof(pathActor, ctrl,
+			func(parent wmproto.NodeID, packet []byte) error {
+				addr, ok := target(parent)
+				if !ok {
+					return errors.New("remote parent proof: parent address unavailable")
+				}
+				if err := raw.SendTo(addr, packet); err != nil {
+					return err
+				}
+				met.TxFrames++
+				met.TxBytes += uint64(len(packet))
+				met.QueriesSent++
+				met.ExchangesStarted++
+				met.LastTxAt = time.Now()
+				return nil
+			}, stationBindings); err != nil {
+			return err
+		}
 	}
 	// The newest Query sent to each agent, kept so that a bounded replay can
 	// reach an alternate source. sentAt is the original userspace TX time for
@@ -1892,10 +1918,23 @@ func runAgent(args []string) error {
 	parentRootIP := fs.String("parent-trial-root-ip", "", "reachable root probe IP on the backhaul path")
 	parentSourceIP := fs.String("parent-trial-source-ip", "", "retained backhaul source IP for root probe")
 	parentOwnerMarker := fs.String("parent-trial-owner-marker", "", "optional short-lived root-owned proof for adopted STA profile")
+	parentMeasure := fs.Bool("parent-trial-measure-experimental", false, "require measured source-bound service improvement before committing a parent trial")
+	parentMeasureIP := fs.String("parent-trial-measure-ip", "", "explicit LAN measurement endpoint IP")
+	parentMeasurePort := fs.Int("parent-trial-measure-port", 0, "explicit LAN measurement endpoint TCP port")
+	parentMeasurePath := fs.String("parent-trial-measure-path", "", "immutable HTTP range resource on measurement endpoint")
+	parentMeasureBytes := fs.Uint("parent-trial-measure-bytes", 0, "response bytes for each baseline and candidate measurement (1–64 MiB)")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if !*parentMeasure && (*parentMeasureIP != "" || *parentMeasurePort != 0 ||
+		*parentMeasurePath != "" || *parentMeasureBytes != 0) {
+		return errors.New("parent trial measurement endpoint requires -parent-trial-measure-experimental")
+	}
+	if *parentMeasure && (!*parentTrial || *parentMeasurePort < 1 || *parentMeasurePort > 65535 ||
+		*parentMeasureBytes > uint(backhaul.MaxParentSampleBytes)) {
+		return errors.New("parent trial measurement requires guarded trial, valid TCP port and bounded byte count")
 	}
 	if os.Geteuid() != 0 {
 		return errors.New("need root or CAP_NET_RAW for the packet observer")
@@ -1994,6 +2033,9 @@ func runAgent(args []string) error {
 		TargetNode: targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
 		RootIP: *parentRootIP, SourceIP: *parentSourceIP,
 		OwnerMarker: *parentOwnerMarker,
+		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure,
+			Destination: *parentMeasureIP, Port: uint16(*parentMeasurePort),
+			Resource: *parentMeasurePath, Bytes: uint32(*parentMeasureBytes)},
 	}, bhMgr)
 	if err != nil {
 		return err

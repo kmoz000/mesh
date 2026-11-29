@@ -45,6 +45,32 @@ func TestRuntimeParentTrialOptInAndMissingProofFailClosed(t *testing.T) {
 	}
 }
 
+func TestRuntimeParentMeasurementRequiresExplicitBoundedEndpoint(t *testing.T) {
+	m := &backhaulManager{cfg: backhaul.Config{SSID: "mesh", SAEPassword: "key", Phy: 2, IfName: "mesh0"}}
+	base := parentTrialRuntimeConfig{Enabled: true, ProtocolV3: true,
+		TargetNode: wmproto.NodeID{1}, TargetBSSID: [6]byte{2, 1, 2, 3, 4, 6},
+		RootIP: "192.0.2.1", SourceIP: "192.0.2.10",
+		Measure: parentTrialMeasureConfig{Enabled: true, Destination: "192.0.2.20",
+			Port: 8080, Resource: "/fixed.bin", Bytes: 4 << 20}}
+	if w, err := newRuntimeParentTrialWorker(base, m); err != nil || w == nil {
+		t.Fatalf("complete measurement envelope rejected: worker=%v err=%v", w, err)
+	}
+	for _, change := range []func(*parentTrialRuntimeConfig){
+		func(c *parentTrialRuntimeConfig) { c.Measure.Destination = "" },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Port = 0 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Resource = "http://other/" },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Bytes = 0 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Bytes = backhaul.MaxParentSampleBytes + 1 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Destination = c.SourceIP },
+	} {
+		bad := base
+		change(&bad)
+		if w, err := newRuntimeParentTrialWorker(bad, m); err == nil || w != nil {
+			t.Fatalf("invalid measurement envelope accepted: %+v", bad.Measure)
+		}
+	}
+}
+
 func TestParentTrialSecurityFollowsConfiguredProfileAndRejectsDowngrade(t *testing.T) {
 	for _, cfg := range []backhaul.Config{{}, {SSID: "mesh"}, {SAEPassword: "key"}} {
 		if _, ok := configuredParentTrialSecurity(cfg); ok {
