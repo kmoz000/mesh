@@ -55,11 +55,19 @@ found both router management IPs and the apparent Ethernet forward reached
 through host tunnels. It therefore does not establish an independent
 host-reachable recovery path for another active MLO AP rearm. The retained
 root MLD links remain inert and the relay MLD has no associated link.
+
 The [MLO survivor readback test](t2-mlo-survivor-readback-2026-11-29.md)
 now rejects stale, wrong-channel or unrelated supplicant links before they
 count as active. A Linux socket sequence exercises both links up, either
 link lost, return and both down without mutating a radio. It proves status
 accounting only; the live two-link forwarding gate remains open.
+
+The [relay netifd reconciliation trial](t2-relay-netifd-reconcile-2026-11-29.md)
+found stale `.1` operating state after the `.2` LAN migration. The guarded
+`ifdown/ifup lan` trial reconciled UCI, kernel and netifd to `.2`, and both
+post-trial 100 ms radio traces returned 300/300 replies. QSDK restarted Wi-Fi
+VIFs and the rollback watcher aborted while `br-lan` was absent. This method
+failed its safety gate and does not establish wired client forwarding.
 
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
