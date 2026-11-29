@@ -4,6 +4,10 @@
 persisted a unique relay `192.168.200.2/24` and a local DHCP pool that
 excludes `.2`. The inventory below records the earlier state. The cable,
 four-address bridge and real-client forwarding gates remain open.
+The older candidate21 wired-client guard assumes relay `.1` as its baseline
+and must be revised and revalidated against the new `.2` state before use.
+Relay DHCP remains enabled for its isolated client LAN; disable it only as
+part of a verified root-DHCP handoff before bridging the two LANs.
 
 Read-only SSH inventory on 29 November 2026 UTC confirmed the following live
 state. No address, bridge, radio, daemon, or port was changed for this check.

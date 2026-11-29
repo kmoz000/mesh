@@ -83,3 +83,8 @@ Raw readbacks, probes and host logs are under `raw/lan-unique-nov29[a-f]/`
 with SHA-256 manifest `t2-relay-unique-lan-trial-2026-11-29.sha256`.
 The outstanding qualification is a real ath3 client DHCP/Internet test and
 a wired uplink failover test with a cable; neither result is claimed here.
+The previous candidate21 wired-client guard hard-codes relay `.1` as its
+baseline. It must not run on this new `.2` configuration without an updated
+preflight, rollback snapshot and new disposable-VM validation. Relay DHCP
+remains the authority for its isolated client LAN until a proven four-address
+bridge and root-DHCP handoff can replace it.
