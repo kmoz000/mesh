@@ -115,6 +115,21 @@ class BridgeGuardTest(unittest.TestCase):
         self.assertFalse(self.state.exists())
         self.assertFalse((self.parent / "master").exists())
 
+    def test_fallback_loss_after_receipt_detaches_early(self):
+        unavailable = self.root / "fallback-down"
+        self.probe.write_text(f"#!/bin/sh\ntest ! -e '{unavailable}'\n")
+        self.start(seconds="20")
+        self.assertTrue((self.parent / "master").exists())
+        unavailable.touch()
+        try:
+            deadline = time.monotonic() + 7
+            while self.state.exists() and time.monotonic() < deadline:
+                time.sleep(.1)
+            self.assertFalse(self.state.exists(), "fallback failure did not restore before lease expiry")
+            self.assertFalse((self.parent / "master").exists())
+        finally:
+            self.call("stop")
+
     def test_backup_watchdog_detaches_after_primary_sigkill(self):
         self.start()
         receipt = json.loads((self.state / "receipt.json").read_text())

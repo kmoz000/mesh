@@ -115,7 +115,8 @@ start)
     printf '%s\n' "$mac" > "$state/mac"
     printf '%s\n' "$bridge" > "$state/bridge"
     printf '%s\n' "$deadline" > "$state/deadline_uptime"
-    nohup "$0" watchdog 1 > "$state/watchdog1.log" 2>&1 </dev/null &
+    probe_hash=$(sha256sum < "$probe") || { restore || :; exit 3; }
+    nohup "$0" watchdog 1 "$probe" "$probe_hash" > "$state/watchdog1.log" 2>&1 </dev/null &
     watcher=$!
     nohup "$0" watchdog 2 > "$state/watchdog2.log" 2>&1 </dev/null &
     backup=$!
@@ -141,13 +142,24 @@ start)
     echo "$state/receipt.json"
     ;;
 watchdog)
-    [ "$#" -eq 2 ] && { [ "$2" = 1 ] || [ "$2" = 2 ]; } || exit 2
+    case "${2:-}" in
+        1) [ "$#" -eq 4 ] || exit 2;;
+        2) [ "$#" -eq 2 ] || exit 2;;
+        *) exit 2;;
+    esac
     load || exit 2
-    printf '%s:%s\n' "$$" "$(pid_start "$$")" > "$state/ready$2"
-    while [ "$(uptime)" -lt "$deadline" ] && [ -d "$state" ]; do sleep 1; done
-    [ -d "$state" ] || exit 0
+    owner="$$:$(pid_start "$$")"
+    printf '%s\n' "$owner" > "$state/ready$2"
+    while [ "$(uptime)" -lt "$deadline" ]; do
+        [ "$(value "$state/ready$2")" = "$owner" ] || exit 0
+        if [ "$2" = 1 ] && [ -s "$state/receipt.json" ]; then
+            [ -f "$3" ] && [ ! -L "$3" ] && [ "$(sha256sum < "$3")" = "$4" ] && bounded "$3" || break
+        fi
+        sleep 1
+    done
     while [ -d "$state" ]; do
         lock_state
+        [ "$(value "$state/ready$2")" = "$owner" ] || exit 0
         if restore; then exit 0; fi
         flock -u 9
         sleep 2

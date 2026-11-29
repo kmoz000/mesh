@@ -33,12 +33,15 @@ operation refuses to delete modified artifacts or an un-restored trial.
 `start` refuses to arm if any installed artifact hash, ownership, or hook
 target differs. `start` accepts the observed boot ID, parent ifindex/MAC,
 target bridge, a 5–180 second duration, and a root-owned executable fallback
-probe. It refuses an already-bridged parent or preflight drift, starts a
+probe. It refuses an already-bridged parent or preflight drift, starts
 two independent detached router-local watchers before attachment, serializes attach/restore
 with `flock`, bounds each probe and `ip` operation to two seconds through a
 separate process-group runner that kills descendants, and checks
 monotonic uptime before and after attach. It confirms fallback after
-attachment, and writes the lease receipt. `stop` and the watchdog detach
+attachment and writes the lease receipt. While that receipt is active, the primary
+watcher checks the original fallback probe digest and runs the probe again after
+each one-second sleep. A failed probe starts rollback immediately. The backup
+watcher independently enforces the original deadline. `stop` and the watchdog detach
 only that exact parent when its identity and target master still match.
 On a new boot, `boot-restore` clears the expired receipt without changing
 new-boot interfaces. A changed identity or foreign master leaves the state
@@ -59,8 +62,9 @@ passed on macOS and in a root Linux container. The bridge-attach follow-up
 has twelve mock-sysfs shell fault tests, including SIGKILL of the primary
 watcher with backup restore at deadline, two process-group runner tests, and a
 Linux arm64 test-binary build. The install/remove script has syntax checks
-but has not been exercised on QSDK, so live attachment remains **NO-GO**.
-The new root-only Go tests still require a Linux runtime after the local Docker
-daemon became unavailable. Fault tests reject changed netdev identity, MLD-phy
+and passed an [isolated install/remove rehearsal on the root T2](../validation/t2-mlo-probe-runner-target-2026-11-29.md).
+The root and relay management paths still depend on tunnels. A previous live MLO
+operation interrupted both until rollback. The live root bridge attachment and
+radio survival trials therefore remain outstanding. Fault tests reject changed netdev identity, MLD-phy
 membership, active BSS, missing EHT capability, broken fallback, and use of
 the retained lease as a creation receipt. No router was changed.
