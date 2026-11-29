@@ -218,6 +218,15 @@ probes and restored the baseline; its failing predicate was not retained.
 This establishes a short virtual-client packet path, while the 60-second
 stability gate and physical `ath3` client service remain unproved.
 
+The next [guarded full-minute virtual-client trial](t2-same-brlan-dhcp-minute-2026-11-29.md)
+passed exactly 600/600 timed 100 ms probes each direction on the actual
+relay `br-lan`, with p95 2.727/3.209 ms and no path drift. The watchdog and
+explicit cleanup overlapped near the deadline, but subsequent readbacks
+verified full rollback. A later 18:21–18:22 overlay management interruption
+recovered without intervention and has no identified cause. This qualifies
+one minute of virtual-client L3 forwarding, not uninterrupted management,
+physical `ath3` client service or a production DHCP migration.
+
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
