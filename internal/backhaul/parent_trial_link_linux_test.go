@@ -178,6 +178,15 @@ func TestOwnedLinkParentTrialRequiresDetachedGuardBeforeSelect(t *testing.T) {
 	}
 }
 
+func TestOwnedLinkParentTrialRejectsChangedCurrentBeforeJoin(t *testing.T) {
+	trial, commands, _ := testOwnedLinkTrial(t, false)
+	trial.RequireOldBSSID([6]byte{2, 9, 9, 9, 9, 9})
+	result := RunParentTrial(trial, ParentTrialTarget{Association: newParent, Deadline: time.Second})
+	if result.Applied || result.Cause == nil || commands.has("ADD_NETWORK") || commands.has("SELECT_NETWORK 1") {
+		t.Fatalf("changed current parent reached Join: %+v", result)
+	}
+}
+
 func TestNetworkRestorePlanPreservesForeignOwnership(t *testing.T) {
 	want := ParentNetworkState{Interface: "mesh0", BridgeMaster: "br-lan",
 		Addresses: []string{"10.98.98.2/30"}, DefaultRoutes: []string{"-4:default via 10.98.98.1 dev mesh0 metric 100"}}

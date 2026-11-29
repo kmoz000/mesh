@@ -14,6 +14,7 @@ import (
 type PathTrialWorker struct {
 	mu               sync.Mutex
 	run              func(wmproto.PathDirective) wmproto.PathOutcome
+	qualifiedRun     func(wmproto.PathDirective, [6]byte) wmproto.PathOutcome
 	state            PathTrialSnapshot
 	lastID           uint64
 	resetAfterTrial  bool
@@ -26,8 +27,15 @@ func NewPathTrialWorker(run func(wmproto.PathDirective) wmproto.PathOutcome) *Pa
 	return &PathTrialWorker{run: run}
 }
 
+// NewQualifiedPathTrialWorker passes the exact current BSSID observed by the
+// readiness worker to the device runner. The device must re-read and compare
+// it before any association mutation.
+func NewQualifiedPathTrialWorker(run func(wmproto.PathDirective, [6]byte) wmproto.PathOutcome) *PathTrialWorker {
+	return &PathTrialWorker{qualifiedRun: run, requireReadiness: true}
+}
+
 func (w *PathTrialWorker) Queue(d wmproto.PathDirective) bool {
-	if w == nil || w.run == nil || d.ID == 0 {
+	if w == nil || w.run == nil && w.qualifiedRun == nil || d.ID == 0 {
 		return false
 	}
 	w.mu.Lock()
@@ -41,14 +49,20 @@ func (w *PathTrialWorker) Queue(d wmproto.PathDirective) bool {
 		return false
 	}
 	w.lastID = d.ID
+	current := w.readiness.CurrentBSSID
 	w.state = PathTrialSnapshot{Outcome: wmproto.PathOutcome{ID: d.ID,
 		Status: wmproto.PathOutcomeAccepted}, Active: true}
-	go w.execute(d)
+	go w.execute(d, current)
 	return true
 }
 
-func (w *PathTrialWorker) execute(d wmproto.PathDirective) {
-	o := w.run(d)
+func (w *PathTrialWorker) execute(d wmproto.PathDirective, current [6]byte) {
+	var o wmproto.PathOutcome
+	if w.qualifiedRun != nil {
+		o = w.qualifiedRun(d, current)
+	} else {
+		o = w.run(d)
+	}
 	// The runner cannot manufacture an Applied result for a different ID or
 	// leave a transaction forever Accepted after it has returned.
 	if o.ID != d.ID || !isTerminalPathOutcome(o) {

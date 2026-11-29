@@ -41,11 +41,10 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 	if err != nil {
 		return nil, fmt.Errorf("parent trial: source/root probe: %w", err)
 	}
-	run := func(d wmproto.PathDirective) wmproto.PathOutcome {
-		return runRuntimeParentTrial(manager, cfg, forward, d)
+	run := func(d wmproto.PathDirective, current [6]byte) wmproto.PathOutcome {
+		return runRuntimeParentTrial(manager, cfg, forward, current, d)
 	}
-	w := agent.NewPathTrialWorker(run)
-	w.RequireReadiness()
+	w := agent.NewQualifiedPathTrialWorker(run)
 	return w, nil
 }
 
@@ -123,9 +122,10 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 }
 
 func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,
-	forward backhaul.LinuxParentForwardVerifier, d wmproto.PathDirective) wmproto.PathOutcome {
+	forward backhaul.LinuxParentForwardVerifier, expectedCurrent [6]byte, d wmproto.PathDirective) wmproto.PathOutcome {
 	rejected := wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
-	if d.ID == 0 || d.TargetNode != cfg.TargetNode || d.TargetBSSID != cfg.TargetBSSID ||
+	if d.ID == 0 || expectedCurrent == ([6]byte{}) || expectedCurrent == d.TargetBSSID ||
+		d.TargetNode != cfg.TargetNode || d.TargetBSSID != cfg.TargetBSSID ||
 		int(d.Radio) != manager.cfg.Phy || d.FrequencyMHz < 2400 || d.FrequencyMHz > 7125 ||
 		d.TrialSeconds == 0 || d.TrialSeconds > wmproto.MaxPathTrialSeconds {
 		return rejected
@@ -171,8 +171,9 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		return rejected
 	}
 	trial.RequireDetachedRollback(time.Duration(d.TrialSeconds) * time.Second)
+	trial.RequireOldBSSID(expectedCurrent)
 	snap, err := trial.Snapshot()
-	if err != nil || snap.Association.SSID != manager.cfg.SSID ||
+	if err != nil || snap.Association.BSSID != expectedCurrent || snap.Association.SSID != manager.cfg.SSID ||
 		snap.Association.BSSID == d.TargetBSSID || !parentSourcePresent(snap.Network, forward.Source) {
 		return rejected
 	}

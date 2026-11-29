@@ -5,7 +5,6 @@ package main
 import (
 	"net/netip"
 	"testing"
-	"time"
 
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/wmproto"
@@ -35,24 +34,8 @@ func TestRuntimeParentTrialOptInAndMissingProofFailClosed(t *testing.T) {
 	}
 	d := wmproto.PathDirective{ID: 4, TargetNode: base.TargetNode,
 		TargetBSSID: base.TargetBSSID, Radio: 2, FrequencyMHz: 5955, TrialSeconds: 5}
-	if !worker.Queue(d) {
-		t.Fatal("worker refused bounded directive")
-	}
-	deadline := time.After(time.Second)
-	for {
-		s := worker.Snapshot()
-		if !s.Active {
-			if s.Outcome.Status != wmproto.PathOutcomeRejected || m.parentTrialInProgress() {
-				t.Fatalf("missing profile did not fail closed: %+v", s)
-			}
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatal("worker blocked on missing profile")
-		default:
-			time.Sleep(time.Millisecond)
-		}
+	if worker.Queue(d) || worker.Snapshot().Readiness.Present || m.parentTrialInProgress() {
+		t.Fatal("worker accepted directive without owned profile and local readiness")
 	}
 }
 

@@ -243,3 +243,26 @@ func TestPathTrialWorkerRequiresExactLocalReadiness(t *testing.T) {
 		t.Fatal("exact ready directive rejected")
 	}
 }
+
+func TestQualifiedTrialWorkerPassesCurrentBSSIDSnapshot(t *testing.T) {
+	observed := make(chan [6]byte, 1)
+	w := agent.NewQualifiedPathTrialWorker(func(d wmproto.PathDirective, current [6]byte) wmproto.PathOutcome {
+		observed <- current
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+	})
+	current := [6]byte{2, 1, 2, 3, 4, 5}
+	target := [6]byte{2, 1, 2, 3, 4, 6}
+	w.SetReadiness(pathtelemetry.TrialReadiness{Present: true, Radio: 3,
+		CurrentBSSID: current, TargetBSSID: target, FrequencyMHz: 5955})
+	if !w.Queue(wmproto.PathDirective{ID: 15, Radio: 3, TargetBSSID: target, FrequencyMHz: 5955}) {
+		t.Fatal("qualified directive rejected")
+	}
+	select {
+	case got := <-observed:
+		if got != current {
+			t.Fatalf("runner saw current %x, want %x", got, current)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("runner did not start")
+	}
+}

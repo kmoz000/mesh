@@ -31,20 +31,21 @@ type ParentForwardVerifier interface {
 // Only a link created by Form has a known network ID and may use this backend.
 // The manager must exclude its self-heal worker for the whole transaction.
 type OwnedLinkParentTrial struct {
-	link           *Link
-	network        ParentNetworkGuard
-	forward        ParentForwardVerifier
-	promote        func(oldLink, newLink *Link) error
-	mu             sync.Mutex
-	oldID          string
-	targetID       string
-	oldConfig      Config
-	oldNetwork     ParentNetworkState
-	oldAssociation ParentAssociation
-	guardDeadline  time.Duration
-	detachedGuard  *DetachedParentGuard
-	newLink        *Link
-	promoted       bool
+	link             *Link
+	network          ParentNetworkGuard
+	forward          ParentForwardVerifier
+	promote          func(oldLink, newLink *Link) error
+	mu               sync.Mutex
+	oldID            string
+	targetID         string
+	oldConfig        Config
+	oldNetwork       ParentNetworkState
+	oldAssociation   ParentAssociation
+	expectedOldBSSID [6]byte
+	guardDeadline    time.Duration
+	detachedGuard    *DetachedParentGuard
+	newLink          *Link
+	promoted         bool
 }
 
 func NewOwnedLinkParentTrial(l *Link, network ParentNetworkGuard, forward ParentForwardVerifier,
@@ -63,7 +64,8 @@ func (o *OwnedLinkParentTrial) Snapshot() (ParentTrialSnapshot, error) {
 		return ParentTrialSnapshot{}, ErrParentTrialInvalid
 	}
 	association, id, err := o.observe()
-	if err != nil || id != o.link.netID || association.SSID != o.link.cfg.SSID {
+	if err != nil || id != o.link.netID || association.SSID != o.link.cfg.SSID ||
+		o.expectedOldBSSID != ([6]byte{}) && association.BSSID != o.expectedOldBSSID {
 		return ParentTrialSnapshot{}, ErrParentTrialInvalid
 	}
 	network, err := o.network.Capture(o.link.cfg.IfName)
@@ -72,6 +74,12 @@ func (o *OwnedLinkParentTrial) Snapshot() (ParentTrialSnapshot, error) {
 	}
 	o.oldID, o.oldConfig, o.oldNetwork, o.oldAssociation = id, o.link.cfg, network, association
 	return ParentTrialSnapshot{Association: association, Network: network}, nil
+}
+
+func (o *OwnedLinkParentTrial) RequireOldBSSID(bssid [6]byte) {
+	o.mu.Lock()
+	o.expectedOldBSSID = bssid
+	o.mu.Unlock()
 }
 
 // CurrentParentAssociation obtains one completed, owned-profile STATUS
