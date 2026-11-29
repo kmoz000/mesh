@@ -27,11 +27,18 @@ request that the dispatcher always rejected. Candidate code now leaves that
 weak-link signal advisory and reports `deferred_to_verified_parent_trial` in
 status. A node parent move still requires the separate exact-target trial;
 no client BTM or association outcome follows from this change.
+
 The real-client throughput runner now attests that its source address, server
 route and latency route use the associated Wi-Fi device before and after each
 run. Client roaming probes can bind their raw ICMP socket to that device and
 the analyzer rejects another interface. Neither tool creates a client or a
 field result.
+
+The read-only [client-station diagnostic](../design/client-roaming-runtime-gap.md)
+can now check an exact local AP socket, BSSID, security readback and authorized
+station. Status reports roaming dispatch disabled even if its opt-in flag is
+set. Target AP ownership, forwarding and comparable client scores are not
+yet in authenticated runtime telemetry, so no client BTM is sent.
 
 The [fresh-seed temporal AI game](ai-game-temporal-2026-11-29.md) froze a
 12-feature model before evaluating a second synthetic world. It warned on
