@@ -61,7 +61,7 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	}
 	route, err := exec.CommandContext(probeCtx, routeBinary, family, "route", "get",
 		v.Destination.String(), "from", v.Source.String()).CombinedOutput()
-	if err != nil || !routeUsesParent(string(route), ifname, v.Source.String()) {
+	if err != nil || !routeUsesParent(string(route), ifname, v.Source.String(), v.Destination.String()) {
 		return fmt.Errorf("backhaul: root route does not use parent %s: %w: %s",
 			ifname, ErrParentTrialInvalid, strings.TrimSpace(string(route)))
 	}
@@ -84,13 +84,16 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	return nil
 }
 
-func routeUsesParent(route, ifname, source string) bool {
+func routeUsesParent(route, ifname, source, destination string) bool {
 	lines := strings.Split(strings.TrimSpace(route), "\n")
 	if len(lines) == 0 || len(lines) > 2 {
 		return false
 	}
 	fields := strings.Fields(lines[0])
-	var device, src string
+	if len(fields) == 0 || fields[0] != destination {
+		return false
+	}
+	var device, src, from string
 	for i := 0; i+1 < len(fields); i++ {
 		switch fields[i] {
 		case "dev":
@@ -103,7 +106,13 @@ func routeUsesParent(route, ifname, source string) bool {
 				return false
 			}
 			src = fields[i+1]
+		case "from":
+			if from != "" {
+				return false
+			}
+			from = fields[i+1]
 		}
 	}
-	return src == source && device == ifname
+	return device == ifname && (src == source || from == source) &&
+		(src == "" || src == source) && (from == "" || from == source)
 }

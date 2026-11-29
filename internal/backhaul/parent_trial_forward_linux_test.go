@@ -58,3 +58,26 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 		t.Fatal("unspecified source accepted")
 	}
 }
+
+func TestRouteUsesParentAcceptsObservedQSDKFromButRejectsAmbiguity(t *testing.T) {
+	const direct = "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0\n    cache\n"
+	for _, tt := range []struct {
+		name, route string
+		want        bool
+	}{
+		{"observed QSDK direct", direct, true},
+		{"explicit src", "10.98.98.1 dev wmbhsta0 src 10.98.98.2\n", true},
+		{"matching from and src", "10.98.98.1 from 10.98.98.2 dev wmbhsta0 src 10.98.98.2\n", true},
+		{"conflicting from and src", "10.98.98.1 from 10.98.98.2 dev wmbhsta0 src 10.98.98.3\n", false},
+		{"duplicate from", "10.98.98.1 from 10.98.98.2 from 10.98.98.2 dev wmbhsta0\n", false},
+		{"wrong source", "10.98.98.1 from 10.98.98.3 dev wmbhsta0\n", false},
+		{"wrong destination", "10.98.98.9 from 10.98.98.2 dev wmbhsta0\n", false},
+		{"wrong device", "10.98.98.1 from 10.98.98.2 dev br-lan\n", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := routeUsesParent(tt.route, "wmbhsta0", "10.98.98.2", "10.98.98.1"); got != tt.want {
+				t.Fatalf("route accepted=%v, want %v: %q", got, tt.want, tt.route)
+			}
+		})
+	}
+}
