@@ -1,0 +1,10 @@
+Sun Nov 29 05:35:19 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+qdisc noqueue 0: root refcnt 2 
+00:03:7f:12:1b:1b
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0 
+    cache 
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.918/2.199/2.633 ms

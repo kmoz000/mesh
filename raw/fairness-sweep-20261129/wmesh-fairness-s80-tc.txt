@@ -1,0 +1,3 @@
+qdisc tbf 8004: root refcnt 5 rate 975Mbit burst 524184b lat 20.0ms 
+ Sent 1778317031 bytes 1515996 pkt (dropped 0, overlimits 226764 requeues 0) 
+ backlog 0b 0p requeues 0

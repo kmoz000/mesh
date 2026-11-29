@@ -1,0 +1,12 @@
+phase=confirm_guard_start utc=2026-11-29T05:32:30Z
+252856.51 992906.19
+phase=confirm_load_start utc=2026-11-29T05:32:41Z
+252868.25 992950.86
+phase=confirm_load_end utc=2026-11-29T05:32:56Z
+252883.36 992990.73
+phase=confirm_restored utc=2026-11-29T05:32:56Z
+252883.37 992990.74
+phase=confirm_unpaced_start utc=2026-11-29T05:33:04Z
+252891.37 993022.14
+phase=confirm_unpaced_end utc=2026-11-29T05:33:20Z
+252906.50 993065.08
