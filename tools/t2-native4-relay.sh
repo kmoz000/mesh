@@ -3,16 +3,20 @@
 set -eu
 set +x
 umask 077
-dir=/tmp/ca-native4
+dir=${WMESH_NATIVE4_STATE_DIR:-/tmp/ca-native4}
 owner=$dir/owner
 sta=csta88
 bridge=cab88
 ns=caclient88
 apctrl=/var/run/hostapd-wifi1
 bssid=0e:03:7f:12:41:41
-token=ca4nov29
+case "${1:-}" in
+arm) token=$(cat /proc/sys/kernel/random/uuid) ;;
+watch|lease-check) token=${2:-} ;;
+*) token=$(cat "$owner" 2>/dev/null || true) ;;
+esac
 
-owned() { [ -f "$owner" ] && [ "$(cat "$owner")" = "$token" ]; }
+owned() { [ -n "$token" ] && [ -f "$owner" ] && [ "$(cat "$owner")" = "$token" ]; }
 channel() { iw dev ath1 info | sed -n 's/^[[:space:]]*channel /channel /p' | head -1; }
 switch() {
  hostapd_cli -p "$apctrl" -i ath1 chan_switch 5 "$1" sec_channel_offset=1 "center_freq1=$2" bandwidth=80 vht | grep -qx OK
@@ -69,7 +73,7 @@ arm)
  echo "$token" > "$owner"
  cat /proc/sys/kernel/random/boot_id > "$dir/boot-id"
  sha256sum /etc/config/wireless | awk '{print $1}' > "$dir/wireless.sha256"
- nohup sh "$0" watch > "$dir/watch.log" 2>&1 </dev/null & echo $! > "$dir/watch.pid"
+ nohup sh "$0" watch "$token" > "$dir/watch.log" 2>&1 </dev/null & echo $! > "$dir/watch.pid"
  switch 5745 5775
  i=0
  while [ "$i" -lt 20 ]; do
@@ -146,6 +150,7 @@ status)
  ip -o link show "$bridge" 2>/dev/null || true
  ;;
 cleanup) restore ;;
+lease-check) owned ;;
 watch)
  sleep 300
  while owned; do restore && exit 0; sleep 3; done
