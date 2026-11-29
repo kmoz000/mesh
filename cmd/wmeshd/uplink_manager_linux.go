@@ -4,8 +4,10 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 
+	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/uplink"
 )
 
@@ -23,5 +25,25 @@ func newUplinkManagerFromEnv(backhaul *backhaulManager) (*uplink.Manager, error)
 		Wired:             os.Getenv("WMESH_UPLINK_WIRED_IF"),
 		Mesh:              backhaul.cfg.IfName,
 		WiredHealthTarget: os.Getenv("WMESH_UPLINK_HEALTH_TARGET"),
-	}, uplink.LinuxOps{})
+	}, nativeUplinkOps{phy: backhaul.cfg.Phy})
+}
+
+// Before detaching the wired port, verify the current station still has the
+// requested four-address mode. A driver restart can recreate an interface.
+type nativeUplinkOps struct {
+	uplink.LinuxOps
+	phy int
+}
+
+func (ops nativeUplinkOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
+	interfaces, err := nl80211.Interfaces()
+	if err != nil {
+		return false, fmt.Errorf("read native station mode: %w", err)
+	}
+	for _, iface := range interfaces {
+		if iface.Name == mesh && iface.Wiphy == ops.phy && iface.Type == nl80211.InterfaceTypeStation && iface.FourAddr {
+			return ops.LinuxOps.OwnAddressConflict(bridge, mesh)
+		}
+	}
+	return false, fmt.Errorf("station %s on phy%d lacks live four-address confirmation", mesh, ops.phy)
 }

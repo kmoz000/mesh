@@ -169,9 +169,6 @@ func authorizedStationFlags(reply string) bool {
 func rootOwnedAPSocket(bssid [6]byte) (string, error) {
 	var matched string
 	for _, sock := range discoverHostapdSockets() {
-		if sock.iface != "wmbh0" && sock.iface != "wmbh1" {
-			continue
-		}
 		if _, err := readOwnedAPConfig(sock.iface, sock.path, "/var/run", "/sys/class/net", 0); err != nil {
 			continue
 		}

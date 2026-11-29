@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -22,7 +23,8 @@ var errOwnedAPConfig = errors.New("wmeshd: owned AP config unavailable or does n
 // wmeshd AP and a socket created by the same hostapd start. The owner marker
 // and sysfs phy binding prevent attributing a vendor-created BSS to wmeshd.
 func readOwnedAPConfig(iface, socket, runRoot, netRoot string, uid uint32) (string, error) {
-	if (iface != "wmbh0" && iface != "wmbh1") || filepath.Base(socket) != iface {
+	numbered := isQSDKWDSAPName(iface)
+	if (!numbered && iface != "wmbh0" && iface != "wmbh1") || filepath.Base(socket) != iface {
 		return "", errOwnedAPConfig
 	}
 	instance := "wmeshd-root-ap"
@@ -67,6 +69,11 @@ func readOwnedAPConfig(iface, socket, runRoot, netRoot string, uid uint32) (stri
 	if err != nil || filepath.Base(linkedPhy) != phy {
 		return "", errOwnedAPConfig
 	}
+	// Numeric ath names may also be allocated by the vendor. A reused
+	// name on the same PHY must never inherit our old AP's authority.
+	if numbered && !matchesOwnedAPIndex(dir, filepath.Join(netRoot, iface), uid) {
+		return "", errOwnedAPConfig
+	}
 	conf, err := os.Open(configPath)
 	if err != nil {
 		return "", errOwnedAPConfig
@@ -76,7 +83,60 @@ func readOwnedAPConfig(iface, socket, runRoot, netRoot string, uid uint32) (stri
 	if err != nil || len(data) > 4096 {
 		return "", errOwnedAPConfig
 	}
+	if numbered {
+		// The same interface name can be present in a stale control
+		// directory. Bind the observed socket to this generated config.
+		var matchedIF, matchedCtrl bool
+		for _, line := range strings.Split(string(data), "\n") {
+			k, v, _ := strings.Cut(line, "=")
+			switch k {
+			case "interface":
+				if matchedIF || v != iface {
+					return "", errOwnedAPConfig
+				}
+				matchedIF = true
+			case "ctrl_interface":
+				if matchedCtrl || v != filepath.Dir(socket) {
+					return "", errOwnedAPConfig
+				}
+				matchedCtrl = true
+			}
+		}
+		if !matchedIF || !matchedCtrl {
+			return "", errOwnedAPConfig
+		}
+	}
 	return string(data), nil
+}
+
+func matchesOwnedAPIndex(dir, live string, uid uint32) bool {
+	actual, err := os.ReadFile(filepath.Join(live, "ifindex"))
+	if err != nil {
+		return false
+	}
+	index := strings.TrimSpace(string(actual))
+	n, err := strconv.Atoi(index)
+	if err != nil || n <= 0 || strconv.Itoa(n) != index {
+		return false
+	}
+	// Both kernel creation and successful QSDK role programming must
+	// refer to the still-live interface.
+	for _, name := range []string{"ifindex", "qsdk-ready"} {
+		receipt := filepath.Join(dir, name)
+		info, err := os.Lstat(receipt)
+		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || info.Size() > 16 {
+			return false
+		}
+		stat, ok := info.Sys().(*syscall.Stat_t)
+		if !ok || stat.Uid != uid {
+			return false
+		}
+		stamp, err := os.ReadFile(receipt)
+		if err != nil || strings.TrimSpace(string(stamp)) != index {
+			return false
+		}
+	}
+	return true
 }
 
 // pathAPSourceForSocket reads an AP already owned by this node. It opens a

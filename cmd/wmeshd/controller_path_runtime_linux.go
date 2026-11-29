@@ -166,9 +166,6 @@ func readTrustedRootPathAPs(prober *radio.LinuxProber) trustedRootPathAPs {
 	}
 	var apIndexes = make(map[uint8]bool)
 	for _, sock := range discoverHostapdSockets() {
-		if sock.iface != "wmbh0" && sock.iface != "wmbh1" {
-			continue
-		}
 		if _, err := readOwnedAPConfig(sock.iface, sock.path, "/var/run", "/sys/class/net", 0); err != nil {
 			continue
 		}
