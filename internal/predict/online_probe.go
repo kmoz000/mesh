@@ -28,6 +28,7 @@ type probeDocument struct {
 	Target              string        `json:"target"`
 	Interface           string        `json:"interface"`
 	BootID              string        `json:"boot_id"`
+	ReplyWaitMs         float64       `json:"reply_wait_ms"`
 	IntervalMs          int           `json:"interval_ms"`
 	Sent                int           `json:"sent"`
 	Transmitted         int           `json:"transmitted"`
@@ -40,6 +41,7 @@ type probeDocument struct {
 }
 type verifiedProbe struct {
 	StartMs, EndMs, OutageMs float64
+	AnchorErrorMs            float64
 	RunSequence              uint64
 	Outage                   bool
 	LossCount                int
@@ -95,7 +97,7 @@ func verifyProbe(raw []byte, p ShadowProposal) (verifiedProbe, error) {
 	}
 	if doc.EvidenceMode != "adaptation_v1" || !doc.EvidenceComplete || !doc.RouteVerifiedStart || !doc.RouteVerifiedEnd ||
 		doc.BootIDEnd != doc.BootID || doc.RunSequence == 0 || doc.UptimeAnchorErrorMs <= 0 || doc.UptimeAnchorErrorMs > 1000 ||
-		doc.BootID != p.BootID || doc.Source != p.Source || doc.Target != p.Target || doc.Interface != p.Interface || doc.IntervalMs != 100 || !doc.TimingValid || doc.SchedulerMisses != 0 || doc.LateReplies != 0 || len(doc.Samples) < 3 || doc.Sent != len(doc.Samples) {
+		doc.BootID != p.BootID || doc.Source != p.Source || doc.Target != p.Target || doc.Interface != p.Interface || doc.IntervalMs != 100 || doc.ReplyWaitMs <= 0 || doc.ReplyWaitMs > 1000 || !doc.TimingValid || doc.SchedulerMisses != 0 || doc.LateReplies != 0 || len(doc.Samples) < 150 || len(doc.Samples) > 600 || doc.Sent != len(doc.Samples) {
 		return verifiedProbe{}, errors.New("predict: probe identity, cadence or scheduling invalid")
 	}
 	transmitted, received := 0, 0
@@ -115,8 +117,8 @@ func verifyProbe(raw []byte, p ShadowProposal) (verifiedProbe, error) {
 		last = s.SentUptimeMs
 		transmitted++
 		if s.ReplyUptimeMs != nil {
-			if *s.ReplyUptimeMs < s.SentUptimeMs {
-				return verifiedProbe{}, errors.New("predict: reply before send")
+			if *s.ReplyUptimeMs < s.SentUptimeMs || *s.ReplyUptimeMs-s.SentUptimeMs > doc.ReplyWaitMs {
+				return verifiedProbe{}, errors.New("predict: reply outside measured response deadline")
 			}
 			received++
 			if run >= 3 && firstOutage < 0 {
@@ -137,5 +139,5 @@ func verifyProbe(raw []byte, p ShadowProposal) (verifiedProbe, error) {
 	if float64(doc.RunSequence) > doc.Samples[0].SentUptimeMs+100 || float64(doc.RunSequence) < doc.Samples[0].SentUptimeMs-100 {
 		return verifiedProbe{}, errors.New("predict: probe sequence not bound to kernel uptime")
 	}
-	return verifiedProbe{StartMs: doc.Samples[0].SentUptimeMs, EndMs: last, OutageMs: firstOutage, Outage: firstOutage >= 0, LossCount: transmitted - received, EndUTC: lastUTC, RunSequence: doc.RunSequence, SHA256: fmt.Sprintf("%x", digest)}, nil
+	return verifiedProbe{AnchorErrorMs: doc.UptimeAnchorErrorMs, StartMs: doc.Samples[0].SentUptimeMs, EndMs: last, OutageMs: firstOutage, Outage: firstOutage >= 0, LossCount: transmitted - received, EndUTC: lastUTC, RunSequence: doc.RunSequence, SHA256: fmt.Sprintf("%x", digest)}, nil
 }

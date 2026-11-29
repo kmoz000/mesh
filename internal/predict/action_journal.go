@@ -46,7 +46,7 @@ func verifyActionJournal(raw []byte, p ShadowProposal, probe verifiedProbe) (str
 		math.IsNaN(j.CoverageStartMs) || math.IsNaN(j.CoverageEndMs) ||
 		j.CoverageStartMs > p.AtUptimeMs-p.UptimeErrorMs || j.CoverageEndMs < probe.EndMs ||
 		j.CoverageStartMs < 0 || j.CoverageEndMs < j.CoverageStartMs ||
-		j.FirstSequence == 0 || j.LastSequence < j.FirstSequence || len(j.Events) != 0 {
+		j.FirstSequence == 0 || j.LastSequence < j.FirstSequence || j.Events == nil || len(j.Events) != 0 {
 		return "", errors.New("predict: action-free journal coverage, identity or sequence invalid")
 	}
 	sum := sha256.Sum256(raw)

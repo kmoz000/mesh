@@ -24,15 +24,21 @@ func adaptFixture(t *testing.T, healthy, failing int) (*ShadowAdapter, *AdaptSto
 	f[22] = 256
 	f[23] = 256
 	f[24] = 256
+	base := &MLPV2{WeightsSHA256: [32]byte{1}}
+	base.W1[0][0], base.W1[1][1] = 256, 256
+	base.W2[0][0], base.W2[1][1] = 256, 256
+	base.W3[0][0], base.W3[2][1] = 256, 256
+	quiet, outage := f, f
+	quiet[0], outage[1] = 64, 64
 	rows := make([]FrozenExample, 0, healthy+failing)
 	for i := 0; i < healthy; i++ {
-		rows = append(rows, FrozenExample{f, 0})
+		rows = append(rows, FrozenExample{quiet, 0})
 	}
 	for i := 0; i < failing; i++ {
-		rows = append(rows, FrozenExample{f, 2})
+		rows = append(rows, FrozenExample{outage, 2})
 	}
 	store := &AdaptStore{Path: filepath.Join(t.TempDir(), "state", "adapt.json")}
-	a, err := NewShadowAdapter(&MLPV2{WeightsSHA256: [32]byte{1}}, "kernel-boot-123", store, rows)
+	a, err := NewShadowAdapter(base, "kernel-boot-123", store, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +66,7 @@ func probeFixture(t *testing.T, startUTC time.Time, outage bool) ([]byte, time.T
 	if outage {
 		received = 197
 	}
-	doc := map[string]any{"source": "10.98.98.2", "target": "10.98.98.1", "interface": "wmbhsta0", "boot_id": "kernel-boot-123", "boot_id_end": "kernel-boot-123", "interval_ms": 100,
+	doc := map[string]any{"source": "10.98.98.2", "target": "10.98.98.1", "interface": "wmbhsta0", "boot_id": "kernel-boot-123", "boot_id_end": "kernel-boot-123", "interval_ms": 100, "reply_wait_ms": 1000,
 		"evidence_mode": "adaptation_v1", "evidence_complete": true, "route_verified_start": true, "route_verified_end": true, "run_sequence": 1000, "uptime_anchor_error_ms": 10,
 		"timing_valid": true, "scheduler_misses": 0, "late_replies": 0, "sent": 200, "transmitted": 200, "received": received, "lost": 200 - received, "samples": rows}
 	b, err := json.Marshal(doc)
@@ -140,7 +146,12 @@ func TestShadowAdaptGPSMissingPersistRestartReplayAndRollback(t *testing.T) {
 }
 
 func TestShadowAdaptRejectsPoisoningMissingFeaturesAndDrift(t *testing.T) {
-	a, _, f := adaptFixture(t, 3, 2) // positive update worsens frozen clean holdout
+	a, _, f := adaptFixture(t, 3, 2)
+	// This holdout cannot distinguish healthy and failing traffic at f.
+	// Improving the failing class must not compensate for lost healthy rows.
+	for i := range a.holdout {
+		a.holdout[i].Features = f
+	}
 	p, o, now := adaptPair(t, f, true, time.Unix(200000, 0))
 	if r, err := a.Apply(p, o, now); err != nil || r.Reason != "holdout_rollback" || a.Version() != 0 {
 		t.Fatalf("poisoning not rolled back: %+v %v", r, err)
@@ -160,6 +171,12 @@ func TestShadowAdaptRejectsPoisoningMissingFeaturesAndDrift(t *testing.T) {
 		}},
 		{"substituted_uptime_uncertainty", func(p *ShadowProposal, _ *IndependentOutcome) { p.UptimeErrorMs++ }},
 		{"missing_action_journal", func(_ *ShadowProposal, o *IndependentOutcome) { o.ActionJournalJSON = nil }},
+		{"absent_journal_events", func(p *ShadowProposal, o *IndependentOutcome) {
+			var j map[string]any
+			_ = json.Unmarshal(o.ActionJournalJSON, &j)
+			delete(j, "events")
+			o.ActionJournalJSON, _ = json.Marshal(j)
+		}},
 		{"radio_action", func(_ *ShadowProposal, o *IndependentOutcome) {
 			var j map[string]any
 			_ = json.Unmarshal(o.ActionJournalJSON, &j)
@@ -341,4 +358,50 @@ func TestSyntheticAdaptationCleanAndAdversarialHoldout(t *testing.T) {
 		t.Fatalf("synthetic holdout drift: updates=%d refusals=%d clean=%d→%d adversarial=%d→%d", updates, refusals, cleanBefore, cleanAfter, advBefore, advAfter)
 	}
 	t.Logf("synthetic_only updates=%d refused_suspected_attack=%d clean_holdout=%d/%d→%d/%d adversarial_indistinguishable=%d/%d→%d/%d", updates, refusals, cleanBefore, len(clean), cleanAfter, len(clean), advBefore, len(adversarial), advAfter, len(adversarial))
+}
+
+func TestShadowHoldoutChecksThirdClassAndPerClassPerformance(t *testing.T) {
+	a, _, f := adaptFixture(t, 2, 2)
+	base := MLPV2{}
+	moreDegrading := base
+	moreDegrading.B3[SeverityDegrading] = 5
+	// Previously neither class-0 nor class-2 logits changed, so the
+	// pooled binary loss treated this degradation-only regression as equal.
+	if !holdoutRegressed(&base, &moreDegrading, a.holdout) {
+		t.Fatal("lost healthy classifications to degrading")
+	}
+	// Equal numbers of identical, conflicting holdout rows. Fixing all
+	// failing examples loses all healthy ones at the same binary hinge loss.
+	for i := range a.holdout {
+		a.holdout[i].Features = f
+	}
+	swap := base
+	swap.B3[SeverityHealthy], swap.B3[SeverityFailing] = -2, 2
+	if !holdoutRegressed(&base, &swap, a.holdout) {
+		t.Fatal("outage improvement hid healthy-class regression")
+	}
+	if holdoutRegressed(&base, &base, a.holdout) {
+		t.Fatal("unchanged scores regressed")
+	}
+}
+
+func TestAdaptationRejectsUncertainLabelAndLateReply(t *testing.T) {
+	a, _, f := adaptFixture(t, 2, 2)
+	p, o, now := adaptPair(t, f, true, time.Unix(100000, 0))
+	p.AtUptimeMs = 4995 // apparent 2,005ms lead, but the probe anchor error is 10ms
+	o.DeterministicEventJSON = eventFixture(p)
+	if _, err := a.Apply(p, o, now); err == nil {
+		t.Fatal("probe anchor uncertainty ignored")
+	}
+	p, o, now = adaptPair(t, f, false, time.Unix(100000, 0))
+	var doc map[string]any
+	if err := json.Unmarshal(o.ProbeJSON, &doc); err != nil {
+		t.Fatal(err)
+	}
+	row := doc["samples"].([]any)[10].(map[string]any)
+	row["reply_uptime_ms"] = row["sent_uptime_ms"].(float64) + 1001
+	o.ProbeJSON, _ = json.Marshal(doc)
+	if _, err := a.Apply(p, o, now); err == nil {
+		t.Fatal("late reply was counted as a successful traffic observation")
+	}
 }

@@ -164,13 +164,17 @@ func (a *ShadowAdapter) verify(p ShadowProposal, o IndependentOutcome, now time.
 	if err := validateAdaptFeatures(p.Features); err != nil {
 		return 0, verifiedProbe{}, err
 	}
+	errorMs := p.UptimeErrorMs + probe.AnchorErrorMs
+	if probe.StartMs > p.AtUptimeMs-errorMs {
+		return 0, verifiedProbe{}, errors.New("predict: probe began after proposal coverage")
+	}
 	if probe.Outage {
-		if !o.NaturalObservationAttested || p.DeterministicSeverity != SeverityFailing || probe.OutageMs < p.AtUptimeMs+2000+p.UptimeErrorMs || probe.OutageMs > p.AtUptimeMs+10000-p.UptimeErrorMs || probe.EndMs < probe.OutageMs+300 {
+		if !o.NaturalObservationAttested || p.DeterministicSeverity != SeverityFailing || probe.OutageMs < p.AtUptimeMs+2000+errorMs || probe.OutageMs > p.AtUptimeMs+10000-errorMs || probe.EndMs < probe.OutageMs+300 {
 			return 0, verifiedProbe{}, errors.New("predict: positive lacks natural corroborated lead window")
 		}
 		return SeverityFailing, probe, nil
 	}
-	if p.DeterministicSeverity != SeverityHealthy || probe.LossCount != 0 || probe.StartMs > p.AtUptimeMs-p.UptimeErrorMs || probe.EndMs < p.AtUptimeMs+12000+p.UptimeErrorMs {
+	if p.DeterministicSeverity != SeverityHealthy || probe.LossCount != 0 || probe.EndMs < p.AtUptimeMs+12000+errorMs {
 		return 0, verifiedProbe{}, errors.New("predict: negative lacks quiet deterministic and future coverage")
 	}
 	return SeverityHealthy, probe, nil
@@ -229,7 +233,7 @@ func (a *ShadowAdapter) Apply(p ShadowProposal, o IndependentOutcome, now time.T
 	if err != nil {
 		return AdaptResult{}, err
 	}
-	if holdoutLoss(&proposed, a.holdout) > holdoutLoss(&a.model, a.holdout) {
+	if holdoutRegressed(&a.model, &proposed, a.holdout) {
 		return AdaptResult{Reason: "holdout_rollback", Version: a.Version()}, nil
 	}
 	candidate.UpdateCount++
@@ -289,20 +293,45 @@ func (a *ShadowAdapter) rebuild() error {
 	return nil
 }
 
-func holdoutLoss(m *MLPV2, rows []FrozenExample) int64 {
-	var loss int64
+type classPerformance struct {
+	hingeLoss   int64
+	errors      int
+	falseOutage int
+}
+
+func scoreHoldout(m *MLPV2, rows []FrozenExample) [OutputSize]classPerformance {
+	var scores [OutputSize]classPerformance
 	for _, r := range rows {
 		logits := m.Forward(r.Features)
-		other := uint8(2)
-		if r.Class == 2 {
-			other = 0
+		prediction := Argmax(logits)
+		score := &scores[r.Class]
+		if prediction != r.Class {
+			score.errors++
+			if prediction == SeverityFailing {
+				score.falseOutage++
+			}
 		}
-		margin := int64(16) + int64(logits[other]) - int64(logits[r.Class])
-		if margin > 0 {
-			loss += margin
+		// The holdout has healthy and outage labels, but inference also
+		// emits degradation. Either competing logit can defeat the label.
+		other := max(logits[SeverityDegrading], logits[SeverityHealthy])
+		if r.Class == SeverityHealthy {
+			other = max(logits[SeverityDegrading], logits[SeverityFailing])
+		}
+		score.hingeLoss += max(0, 16+int64(other)-int64(logits[r.Class]))
+	}
+	return scores
+}
+
+func holdoutRegressed(current, proposed *MLPV2, rows []FrozenExample) bool {
+	before, after := scoreHoldout(current, rows), scoreHoldout(proposed, rows)
+	for _, class := range []uint8{SeverityHealthy, SeverityFailing} {
+		if after[class].errors > before[class].errors ||
+			after[class].falseOutage > before[class].falseOutage ||
+			after[class].hingeLoss > before[class].hingeLoss {
+			return true
 		}
 	}
-	return loss
+	return false
 }
 
 // Rollback restores the previous output head, including across a restart.

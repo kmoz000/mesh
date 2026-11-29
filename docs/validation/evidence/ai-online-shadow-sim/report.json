@@ -1,7 +1,7 @@
 {
   "evidence": "synthetic adapter and probe replay only",
   "reproduce": "go test ./internal/predict -run 'TestSyntheticAdaptationCleanAndAdversarialHoldout|TestShadowAdapt' -v",
-  "test_source_sha256": "be908a469c01940a9b6af1c40448bd93fe7fcc79164011d5dc3fe0e608b0b8d3",
+  "test_source_sha256": "98bcad239443380bfa00ad445ccff25dae6e9ae2ae664f6f947621c3ce92bc9a",
   "candidate_updates": 3,
   "suspected_attack_updates_refused": 3,
   "frozen_clean_holdout": {
@@ -29,7 +29,12 @@
     "single-loss negative",
     "ambiguous uptime bound",
     "replayed outcome",
-    "tampered persistent state"
+    "tampered persistent state",
+    "absent journal event list",
+    "reply after measured deadline",
+    "overlapping clock uncertainty",
+    "degradation-logit holdout regression",
+    "outage improvement masking healthy regression"
   ],
   "field_accuracy_qualified": false,
   "limitation": "Hand-built strict-profile probe and action-journal fixtures and 4-row holdouts do not estimate field recall, attack attribution, calibration or router-day false alarms. No trusted live action-journal producer or training integration exists."
