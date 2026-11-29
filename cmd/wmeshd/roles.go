@@ -26,7 +26,6 @@ import (
 	"wantasticmesh/internal/nlwifi"
 	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/radio"
-	"wantasticmesh/internal/steering"
 	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/vendorie"
 	"wantasticmesh/internal/wmproto"
@@ -1517,19 +1516,11 @@ func runController(args []string) error {
 	kmet := &kstackMetrics{}
 	hubState := &eventHubState{}
 
-	// STA association tracking: maps a station MAC to the hostapd socket
-	// path it connected through, so steering can target the right control
-	// socket. The map lives in the single-threaded ppoll loop, no mutex.
-	staSocket := map[[6]byte]string{}
-
-	// Steering dispatch: when the coordination engine emits HealRelocate
-	// for a node, send a BSS_TM_REQ to the node's station. The request
-	// carries no targets (the Plan has none); it asks the station to leave.
-	// A per-node cooldown prevents flooding a persistently weak link.
-	steerCooldown := map[wmproto.NodeID]time.Time{}
-	const steerCooldownDur = 60 * time.Second
-	var steerFromPlan func(coord.Plan, time.Time)
-	var steerAt time.Time
+	// HealRelocate is an advisory weak-link signal. It has no destination BSS,
+	// station security, or comparable target score. The separate parent-trial
+	// actor is the only runtime path that can issue a backhaul parent change;
+	// its exact-BSSID and independent readback gates must not be bypassed by a
+	// targetless BTM request.
 
 	hub, hubErr := openEventHub()
 	if hubErr != nil {
@@ -1545,16 +1536,10 @@ func runController(args []string) error {
 
 		hub.onStaConnect = func(ev hostapd.StaEvent) {
 			kmet.StaConnects.Add(1)
-			// Look up the socket path from the cached iface map (populated
-			// once at open time), avoiding a directory walk on every event.
-			if path, ok := hub.ifacePath[ev.Iface]; ok {
-				staSocket[ev.MAC] = path
-			}
 			fmt.Fprintf(os.Stderr, "sta-connect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
 		hub.onStaDisconnect = func(ev hostapd.StaEvent) {
 			kmet.StaDisconnects.Add(1)
-			delete(staSocket, ev.MAC)
 			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
 		hub.onBTMResponse = func(ev hostapd.BTMResponseEvent) {
@@ -1585,45 +1570,6 @@ func runController(args []string) error {
 	}
 	if hub != nil && steeringEnabled() {
 		hubState.SteeringEnabled = true
-		steerFromPlan = func(plan coord.Plan, now time.Time) {
-			for _, h := range plan.Heals {
-				if h.Kind != coord.HealRelocate {
-					continue
-				}
-				if last, ok := steerCooldown[h.Node]; ok && now.Sub(last) < steerCooldownDur {
-					continue
-				}
-				// Prefer the MAC observed in this node's authenticated
-				// Report, but only if hostapd knows it as a station.
-				// NodeID[:6] is a compatibility fallback, not proof that
-				// the node used that MAC on its backhaul STA.
-				observed, haveObserved := book.lookup(h.Node)
-				mac, sock, found := findSteeringStation(h.Node, observed, haveObserved, staSocket, hub.ifacePath)
-				if !found {
-					fmt.Fprintf(os.Stderr, "steering: no hostapd socket for node %x (sta not associated via hostapd)\n", h.Node)
-					continue
-				}
-				req := steering.Request{StaMAC: mac}
-				err := dispatchSteering(sock, req)
-				if err != nil && hub != nil {
-					delete(staSocket, mac)
-					if replacement, ok := findStationSocket(hub.ifacePath, mac); ok && replacement != sock {
-						sock = replacement
-						err = dispatchSteering(sock, req)
-						if err == nil {
-							staSocket[mac] = sock
-						}
-					}
-				}
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "steering: %v\n", err)
-					continue
-				}
-				steerCooldown[h.Node] = now
-				kmet.SteeringSent.Add(1)
-				fmt.Fprintf(os.Stderr, "steering: sent BTM to %x via %s reason=%q\n", mac, sock, h.Reason)
-			}
-		}
 	} else if !steeringEnabled() {
 		fmt.Fprintln(os.Stderr, "steering: disabled (opt-in WMESH_STEERING=1 required)")
 	}
@@ -1732,12 +1678,6 @@ func runController(args []string) error {
 				n := ctrl.Nodes(nodeBuf)
 				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started, met, nodeRTTs, kmet, hubState))
 			}
-		}
-		// Run the coordination engine and dispatch steering on the tickInterval
-		// cadence, independent of whether -state/-status are set.
-		if steerFromPlan != nil && now.Sub(steerAt) >= tickInterval {
-			steerAt = now
-			steerFromPlan(planFor(nodeBuf[:ctrl.Nodes(nodeBuf)]), now)
 		}
 	}
 	return loop.Run(time.Now, parseDeadline(*seconds), tick)

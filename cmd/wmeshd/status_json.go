@@ -1033,6 +1033,9 @@ func writeKernelStackStatus(w *jsonWriter, m *kstackMetrics, hub *eventHubState)
 	// available only when the hostapd listener found at least one.
 	w.flag("available", len(hub.HostapdInterfaces) > 0)
 	w.flag("enabled", hub.SteeringEnabled)
+	// HealRelocate has no target. Backhaul moves require the independently
+	// verified parent-trial command, never a targetless BTM request.
+	w.str("backhaul_relocation", "deferred_to_verified_parent_trial")
 	w.unum("sent", nonNeg(m.SteeringSent.Load()))
 	w.unum("responses_observed", nonNeg(m.BTMResponses.Load()))
 	w.unum("accepted_observed", nonNeg(m.BTMAccepts.Load()))

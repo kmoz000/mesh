@@ -444,12 +444,13 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 		var doc struct {
 			KernelStack *struct {
 				Steering *struct {
-					Available *bool   `json:"available"`
-					Enabled   *bool   `json:"enabled"`
-					Sent      *uint64 `json:"sent"`
-					Responses *uint64 `json:"responses_observed"`
-					Accepted  *uint64 `json:"accepted_observed"`
-					Rejected  *uint64 `json:"rejected_observed"`
+					Available          *bool   `json:"available"`
+					Enabled            *bool   `json:"enabled"`
+					BackhaulRelocation string  `json:"backhaul_relocation"`
+					Sent               *uint64 `json:"sent"`
+					Responses          *uint64 `json:"responses_observed"`
+					Accepted           *uint64 `json:"accepted_observed"`
+					Rejected           *uint64 `json:"rejected_observed"`
 				} `json:"steering"`
 				VendorIE *struct {
 					Injected *uint64 `json:"injected"`
@@ -468,6 +469,9 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 		s := ks.Steering
 		if s.Available == nil || !*s.Available || s.Enabled == nil || *s.Enabled != enabled || s.Sent == nil || *s.Sent != 3 {
 			t.Fatalf("kernel_stack.steering: %s", raw)
+		}
+		if s.BackhaulRelocation != "deferred_to_verified_parent_trial" {
+			t.Fatalf("kernel_stack.steering backhaul relocation contract: %s", raw)
 		}
 		if s.Responses == nil || *s.Responses != 4 || s.Accepted == nil || *s.Accepted != 2 || s.Rejected == nil || *s.Rejected != 2 {
 			t.Fatalf("kernel_stack.steering observed responses: %s", raw)
