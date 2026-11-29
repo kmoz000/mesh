@@ -111,11 +111,11 @@ cleanup)
 	;;
 watchdog)
 	token=${2:?token required}
-	sleep 180
+	sleep 300
 	cleanup "$token"
 	;;
 gre-watchdog)
-	sleep 120
+	sleep 300
 	gre_rule -D 2>/dev/null || true
 	;;
 *) echo "usage: $0 preflight|arm TOKEN|gre-on TOKEN|gre-off TOKEN|client TOKEN|status|cleanup TOKEN|watchdog TOKEN" >&2; exit 2 ;;
