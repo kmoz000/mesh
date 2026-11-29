@@ -96,6 +96,24 @@ class FieldAuditTests(unittest.TestCase):
         self.assertFalse(any(x["capture_uptime_ms"] == 10000 for x in labels))
         self.assertEqual(changed["samples_with_uptime_error_bounds"], 1)
 
+    def test_both_clock_bounds_censor_lead_and_coverage_edges(self):
+        header, rows, probe = fixture()
+        rows[5]["captured_uptime_ms"] += 15  # 9985 ms before outage
+        rows[5]["captured_uptime_error_ms"] = 10
+        _, before = module.audit((header, rows), probe)
+        self.assertIn(10015, [r["uptime_ms"] for r in before])
+        probe["uptime_anchor_error_ms"] = 10
+        _, after = module.audit((header, rows), probe)
+        times = [r["uptime_ms"] for r in after]
+        self.assertNotIn(10015, times)
+        self.assertNotIn(0, times)
+        self.assertNotIn(18000, times)
+        self.assertIn(14000, times)
+        self.assertTrue(all(r["probe_uptime_error_ms"] == 10 for r in after))
+        probe["uptime_anchor_error_ms"] = float("nan")
+        with self.assertRaisesRegex(ValueError, "probe uptime error"):
+            module.audit((header, rows), probe)
+
     def test_capture_identity_and_sequence_are_checked(self):
         header, rows, _ = fixture()
         with tempfile.TemporaryDirectory() as d:

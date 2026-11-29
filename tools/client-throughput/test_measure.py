@@ -48,6 +48,19 @@ class ThroughputParsingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "receiver goodput"):
             measure.parse_iperf({"end": {"sum_sent": {"bits_per_second": 3e9}}})
 
+    def test_receiver_gate_uses_exact_goodput_and_requested_tcp_endpoint(self):
+        data = {"start": {"connected": [{"remote_host": "192.0.2.2", "remote_port": 5201}],
+                          "test_start": {"protocol": "TCP", "duration": 30}},
+                "end": {"sum_received": {"seconds": 30.01, "bits_per_second": 1999999999}}}
+        opts = dict(server="192.0.2.2", port=5201, minimum_seconds=30)
+        self.assertLess(measure.parse_iperf(data, **opts)["receiver_gbps"], 2)
+        for key, value in (("port", 5202), ("minimum_seconds", 31), ("server", "192.0.2.3")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                measure.parse_iperf(data, **{**opts, key: value})
+        data["start"]["test_start"]["protocol"] = "UDP"
+        with self.assertRaises(ValueError):
+            measure.parse_iperf(data, **opts)
+
     def test_probe_rejects_missing_timing_and_sequence(self):
         samples = [{"sequence": i, "sent_uptime_ms": 100 * i,
                     "reply_uptime_ms": 100 * i + 2, "rtt_ms": 2.0}
@@ -57,6 +70,14 @@ class ThroughputParsingTests(unittest.TestCase):
                  "interval_ms": 100, "boot_id": "abc", "samples": samples}
         got = measure.parse_probe(probe, "192.0.2.10", "192.0.2.20")
         self.assertEqual((got["probe_sent"], got["probe_lost"], got["rtt_p95_ms"]), (11, 0, 2.0))
+        probe.update(sent=11, transmitted=11, received=11, lost=0)
+        args = (probe, "192.0.2.10", "192.0.2.20")
+        measure.parse_probe(*args, expected_slots=11)
+        with self.assertRaisesRegex(ValueError, "full requested window"):
+            measure.parse_probe(*args, expected_slots=340)
+        probe["transmitted"] = 10
+        with self.assertRaisesRegex(ValueError, "full requested window"):
+            measure.parse_probe(*args, expected_slots=11)
         probe["scheduler_misses"] = 1
         with self.assertRaisesRegex(ValueError, "timing-invalid"):
             measure.parse_probe(probe, "192.0.2.10", "192.0.2.20")

@@ -19,37 +19,58 @@ def percentile(values, fraction):
     return round(ordered[max(0, math.ceil(fraction * len(ordered)) - 1)], 3)
 
 
-def parse_iperf(data):
+def parse_iperf(data, *, server=None, port=None, minimum_seconds=None):
     if data.get("error") or not isinstance(data.get("end"), dict):
         raise ValueError("iperf3 did not complete")
+    if server is not None:
+        start = data.get("start", {})
+        connections = start.get("connected", [])
+        if start.get("test_start", {}).get("protocol") != "TCP" or not connections or any(
+                entry.get("remote_host") != server or entry.get("remote_port") != port
+                for entry in connections):
+            raise ValueError("iperf3 did not measure TCP to the requested server and port")
     end = data["end"]
     received = end.get("sum_received", {})
     sent = end.get("sum_sent", {})
     bps = received.get("bits_per_second")
     seconds = received.get("seconds")
-    if not isinstance(bps, (int, float)) or not math.isfinite(bps) or bps <= 0 or \
-            not isinstance(seconds, (int, float)) or seconds < 1:
+    if type(bps) not in (int, float) or not math.isfinite(bps) or bps <= 0 or \
+            type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds < 1:
         raise ValueError("iperf3 lacks valid receiver goodput and duration")
+    # Clients can round the receiver interval slightly below the requested time.
+    if minimum_seconds is not None and (
+            data.get("start", {}).get("test_start", {}).get("duration", 0) < minimum_seconds or
+            seconds + .001 < minimum_seconds):
+        raise ValueError("iperf3 receiver did not cover the requested duration")
     retransmits = sent.get("retransmits")
-    if retransmits is not None and (not isinstance(retransmits, int) or retransmits < 0):
+    if retransmits is not None and (type(retransmits) is not int or retransmits < 0):
         raise ValueError("iperf3 has invalid TCP retransmits")
-    return {"receiver_gbps": round(bps / 1e9, 4), "receiver_seconds": round(seconds, 3),
+    return {"receiver_gbps": bps / 1e9, "receiver_seconds": round(seconds, 3),
             "sender_tcp_retransmits": retransmits}
 
 
-def parse_probe(data, source, target, expected_interval_ms=100, expected_interface=None):
+def parse_probe(data, source, target, expected_interval_ms=100, expected_interface=None, expected_slots=None):
     samples = data.get("samples", [])
     if data.get("source") != source or data.get("target") != target or \
             data.get("timing_valid") is not True or data.get("scheduler_misses") != 0 or \
             data.get("interval_ms") != expected_interval_ms or len(samples) < 10 or \
             (expected_interface is not None and data.get("interface") != expected_interface):
         raise ValueError("concurrent traffic probe is missing or timing-invalid")
+    if expected_slots is not None and (len(samples) != expected_slots or
+            data.get("sent") != expected_slots or data.get("transmitted") != expected_slots or
+            any(s.get("error") for s in samples)):
+        raise ValueError("traffic probe did not transmit the full requested window")
     seqs = [s.get("sequence") for s in samples]
     if seqs != list(range(1, len(samples) + 1)):
         raise ValueError("traffic probe has missing sequence slots")
     if any("reply_uptime_ms" in s and "rtt_ms" not in s for s in samples):
         raise ValueError("traffic probe has replies without RTT samples")
     rtts = [s["rtt_ms"] for s in samples if "reply_uptime_ms" in s]
+    if expected_slots is not None and (data.get("received") != len(rtts) or
+            data.get("lost") != expected_slots - len(rtts) or
+            any(type(rtt) not in (int, float) or not math.isfinite(rtt) or rtt < 0
+                for rtt in rtts)):
+        raise ValueError("traffic probe reply accounting is inconsistent")
     return {"probe_sent": len(samples), "probe_lost": len(samples) - len(rtts),
             "loss_pct": round(100 * (len(samples) - len(rtts)) / len(samples), 3),
             "rtt_p50_ms": percentile(rtts, .50), "rtt_p95_ms": percentile(rtts, .95),
@@ -122,12 +143,13 @@ def run_one(args, output_dir, direction, streams, attempt):
         iperf_path.write_text(result.stdout)
         if result.returncode != 0:
             raise ValueError(f"iperf3 failed: {result.stderr.strip()[:240]}")
-        iperf = parse_iperf(json.loads(result.stdout))
+        iperf = parse_iperf(json.loads(result.stdout), server=args.server, port=args.port,
+                            minimum_seconds=args.seconds)
         stderr = probe.communicate(timeout=args.seconds + 10)[1]
         if probe.returncode != 0:
             raise ValueError(f"traffic probe failed: {stderr.strip()[:240]}")
         latency = parse_probe(json.loads(probe_path.read_text()), args.source, args.probe_target,
-                              expected_interface=args.interface)
+                              expected_interface=args.interface, expected_slots=(args.seconds + 4) * 10)
         after = read_link(args.interface)
         if before.splitlines()[0] != after.splitlines()[0]:
             raise ValueError("client BSSID changed during a throughput run")
@@ -153,6 +175,16 @@ def run_one(args, output_dir, direction, streams, attempt):
                 probe.communicate()
 
 
+def throughput_by_direction(runs):
+    groups = {}
+    for run in runs:
+        groups.setdefault((run["direction"], run["streams"]), []).append(run["receiver_gbps"])
+    return [{"direction": direction, "streams": streams, "run_count": len(rates),
+             "receiver_min_gbps": min(rates), "receiver_median_gbps": percentile(rates, .50),
+             "receiver_max_gbps": max(rates)}
+            for (direction, streams), rates in sorted(groups.items())]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--interface", required=True)
@@ -174,8 +206,9 @@ def main():
             not math.isfinite(args.target_gbps) or args.target_gbps < 0:
         p.error("invalid duration, repeats, port or target")
     baseline_raw = Path(args.wired_baseline_json).read_bytes()
-    baseline = parse_iperf(json.loads(baseline_raw))
-    if baseline["receiver_gbps"] <= args.target_gbps or baseline["receiver_seconds"] < args.seconds:
+    baseline = parse_iperf(json.loads(baseline_raw), server=args.server, port=args.port,
+                           minimum_seconds=args.seconds)
+    if baseline["receiver_gbps"] <= args.target_gbps:
         p.error("wired baseline must exceed the target for at least the run duration")
     metadata = json.loads(Path(args.metadata).read_text())
     if not isinstance(metadata, dict) or not metadata.get("client") or not metadata.get("ap") or \
@@ -200,6 +233,7 @@ def main():
                "target_gbps": args.target_gbps or None, "run_count": len(runs),
                "runs": runs, "all_runs_meet_target": (all(r["receiver_gbps"] >= args.target_gbps
                                                      for r in runs) if args.target_gbps else None),
+               "throughput_by_direction": throughput_by_direction(runs),
                "receiver_min_gbps": min(r["receiver_gbps"] for r in runs),
                "receiver_median_gbps": percentile([r["receiver_gbps"] for r in runs], .50),
                "limits": "Router-to-router and PHY rates do not substitute for this client goodput result."}

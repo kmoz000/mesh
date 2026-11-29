@@ -118,13 +118,17 @@ def audit(capture, probe=None):
         result["labelled_rows"] = 0
         result["label_limit"] = "controller probe can qualify traffic path, not agent RF feature labels"
         return result, []
+    probe_uncertainty = probe.get("uptime_anchor_error_ms", 0)
+    if "uptime_anchor_error_ms" in probe and (
+            type(probe_uncertainty) not in (int, float) or not 0 < probe_uncertainty <= 1000):
+        raise ValueError("probe uptime error bound invalid")
     labels = []
     for row in valid:
         # Features were produced when wmeshd wrote the status snapshot, not
         # when this collector later read it. Preserve the measured age.
         at = row["captured_uptime_ms"] - row.get("status_age_ms", 0)
-        uncertainty = row.get("captured_uptime_error_ms", 0)
-        if at < start or at + 12000 > end:
+        uncertainty = row.get("captured_uptime_error_ms", 0) + probe_uncertainty
+        if at - uncertainty < start or at + 12000 + uncertainty > end:
             continue
         links = row["status"].get("link_telemetry", [])
         if len(links) != 1 or not links[0].get("peer_mac"):
@@ -132,7 +136,7 @@ def audit(capture, probe=None):
         future = [e for e in events if 2000 + uncertainty <= e["start_ms"] - at <= 10000 - uncertainty]
         near = [e for e in events if -2000 - uncertainty <= e["start_ms"] - at < 2000 + uncertainty or
                 10000 - uncertainty < e["start_ms"] - at <= 12000 + uncertainty or
-                e["start_ms"] <= at < e["recovered_ms"]]
+                e["start_ms"] - uncertainty <= at < e["recovered_ms"] + uncertainty]
         if near:
             continue
         labels.append({"node_id": row["node_id"], "agent_boot": row["agent_boot"],
@@ -141,6 +145,7 @@ def audit(capture, probe=None):
                        "status_age_ms": row.get("status_age_ms"),
                        "status_sha256": row["status_sha256"], "peer_mac": links[0]["peer_mac"],
                        "captured_uptime_error_ms": row.get("captured_uptime_error_ms"),
+                       "probe_uptime_error_ms": probe.get("uptime_anchor_error_ms"),
                        "traffic_outage_within_2_to_10_s": bool(future),
                        "model_sample_complete": bool(links[0].get("model_sample_complete")),
                        "link_telemetry": links[0]})

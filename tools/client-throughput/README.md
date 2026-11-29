@@ -29,7 +29,7 @@ and that both the server and probe routes select that interface. It retains raw
 `iperf3` JSON, probe JSON, link output and route snapshots, and stops if the
 BSSID or selected route changes during a run or a probe has missed schedule
 slots. It reports receiver
-goodput, retransmits, sampled loss and RTT p50/p95/p99. The `--target-gbps`
+goodput grouped by direction and TCP stream count, retransmits, sampled loss and RTT p50/p95/p99. The TCP baseline and wireless runs must identify the requested server address and port and cover the requested duration. The runner checks every scheduled probe slot and preserves full precision when comparing goodput to the requested floor. The `--target-gbps`
 option is scenario-specific and optional; it is **not** a protocol threshold.
 Use `direct-root`, `client-relay` and `two-hop` as separate captures. Compare
 multi-hop results to their own baselines, and pair roaming runs with
