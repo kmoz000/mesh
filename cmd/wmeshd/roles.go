@@ -1645,6 +1645,10 @@ func runController(args []string) error {
 			pathApplied = observedAppliedParents(self, local, nodeBuf[:n], pathApplied,
 				now, pathActor.policy.MaxAge)
 			before := pathActor.pending
+			var previous controller.PathTrial
+			if before != nil {
+				previous, _ = ctrl.PendingPathTrial(before.Node)
+			}
 			status := pathActor.Tick(local, nodeBuf[:n], pathApplied, now)
 			if before == nil && pathActor.pending != nil {
 				// A new challenge obtains a second authenticated report while
@@ -1657,8 +1661,8 @@ func runController(args []string) error {
 					pathActor.pending.Directive.ID, pathActor.pending.Node,
 					pathActor.pending.Directive.TargetNode)
 			} else if before != nil && pathActor.pending == nil && status == coord.ScheduleReady {
-				fmt.Fprintf(os.Stderr, "parent-trial: reconciled id=%d node=%x\n",
-					before.Directive.ID, before.Node)
+				fmt.Fprintf(os.Stderr, "parent-trial: reconciled id=%d node=%x outcome=%d bssid=%x\n",
+					before.Directive.ID, before.Node, previous.Outcome.Status, previous.Outcome.ObservedBSSID)
 			}
 		}
 		nIDs := ctrl.Agents(agentIDs[:])

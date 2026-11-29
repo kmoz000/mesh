@@ -41,7 +41,7 @@ parent_agent() { # namespace, ID, pairwise key, radio, initial AP, extra CLI fla
 }
 
 parent_reconciled() {
-	in_ C grep -q "parent-trial: reconciled id=.* node=$BID$" /tmp/wmeshd.log
+	in_ C grep -Eq "parent-trial: reconciled id=[0-9]+ node=$BID( |$)" /tmp/wmeshd.log
 }
 
 parent_switch() {
@@ -97,7 +97,11 @@ parent_switch() {
 	echo "initial_parent=$start target=$root_bss station=$sta"
 	wait_ 90 parent_reconciled || return 1
 	final=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
-	[ "$final" = "$expected_bss" ] || return 1
+	if [ "$final" != "$expected_bss" ]; then
+		echo "expected_parent=$expected_bss actual_parent=$final" >&2
+		in_ C grep 'parent-trial:' /tmp/wmeshd.log >&2
+		return 1
+	fi
 	if [ "$case_name" = parent-rollback ]; then
 		in_ C nft list chain inet parent_fault input | grep -E 'counter packets [1-9][0-9]* bytes' || return 1
 	fi
