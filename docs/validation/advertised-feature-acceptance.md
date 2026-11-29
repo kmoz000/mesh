@@ -102,6 +102,9 @@ now records exact boot, radio, peer, interface, rule bits, V2 features and
 source/route readback. It explicitly marks independent outcome and action
 journal absent and cannot feed the online adapter until those collectors and
 a versioned, multi-device field holdout are qualified.
+The probe tool now has a strict, source-bound 100 ms evidence mode, and the
+adapter requires a complete same-identity action journal. The daemon has no
+producer for that journal, so this still does not enable field learning.
 
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
