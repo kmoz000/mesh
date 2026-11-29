@@ -16,9 +16,11 @@ import (
 // rate alone never satisfies the forwarding gate. The caller must supply the
 // source address already present on the backhaul interface or its bridge.
 type LinuxParentForwardVerifier struct {
-	Source      netip.Addr
-	Destination netip.Addr
-	pingBinary  string
+	Source       netip.Addr
+	Destination  netip.Addr
+	BridgeMaster string // captured bridge owner; empty for an L3 STA
+	pingBinary   string
+	routeBinary  string
 }
 
 func NewLinuxParentForwardVerifier(source, destination string) (LinuxParentForwardVerifier, error) {
@@ -34,7 +36,7 @@ func NewLinuxParentForwardVerifier(source, destination string) (LinuxParentForwa
 		!dst.IsGlobalUnicast() || src.Is4() != dst.Is4() || src == dst {
 		return LinuxParentForwardVerifier{}, ErrParentTrialInvalid
 	}
-	return LinuxParentForwardVerifier{Source: src, Destination: dst, pingBinary: "ping"}, nil
+	return LinuxParentForwardVerifier{Source: src, Destination: dst, pingBinary: "ping", routeBinary: "ip"}, nil
 }
 
 func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, target ParentAssociation) error {
@@ -44,6 +46,20 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
+	routeBinary := v.routeBinary
+	if routeBinary == "" {
+		routeBinary = "ip"
+	}
+	family := "-4"
+	if v.Source.Is6() {
+		family = "-6"
+	}
+	route, err := exec.CommandContext(probeCtx, routeBinary, family, "route", "get",
+		v.Destination.String(), "from", v.Source.String()).CombinedOutput()
+	if err != nil || !routeUsesParent(string(route), ifname, v.BridgeMaster, v.Source.String()) {
+		return fmt.Errorf("backhaul: root route does not use parent %s: %w: %s",
+			ifname, ErrParentTrialInvalid, strings.TrimSpace(string(route)))
+	}
 	name := v.pingBinary
 	if name == "" {
 		name = "ping"
@@ -61,4 +77,28 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 			v.Destination, ifname, err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+func routeUsesParent(route, ifname, bridge, source string) bool {
+	lines := strings.Split(strings.TrimSpace(route), "\n")
+	if len(lines) == 0 || len(lines) > 2 {
+		return false
+	}
+	fields := strings.Fields(lines[0])
+	var device, src string
+	for i := 0; i+1 < len(fields); i++ {
+		switch fields[i] {
+		case "dev":
+			if device != "" {
+				return false
+			}
+			device = fields[i+1]
+		case "src":
+			if src != "" {
+				return false
+			}
+			src = fields[i+1]
+		}
+	}
+	return src == source && (device == ifname || bridge != "" && device == bridge)
 }

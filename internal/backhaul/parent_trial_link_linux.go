@@ -31,16 +31,17 @@ type ParentForwardVerifier interface {
 // Only a link created by Form has a known network ID and may use this backend.
 // The manager must exclude its self-heal worker for the whole transaction.
 type OwnedLinkParentTrial struct {
-	link      *Link
-	network   ParentNetworkGuard
-	forward   ParentForwardVerifier
-	promote   func(oldLink, newLink *Link) error
-	mu        sync.Mutex
-	oldID     string
-	targetID  string
-	oldConfig Config
-	newLink   *Link
-	promoted  bool
+	link       *Link
+	network    ParentNetworkGuard
+	forward    ParentForwardVerifier
+	promote    func(oldLink, newLink *Link) error
+	mu         sync.Mutex
+	oldID      string
+	targetID   string
+	oldConfig  Config
+	oldNetwork ParentNetworkState
+	newLink    *Link
+	promoted   bool
 }
 
 func NewOwnedLinkParentTrial(l *Link, network ParentNetworkGuard, forward ParentForwardVerifier,
@@ -66,7 +67,7 @@ func (o *OwnedLinkParentTrial) Snapshot() (ParentTrialSnapshot, error) {
 	if err != nil {
 		return ParentTrialSnapshot{}, err
 	}
-	o.oldID, o.oldConfig = id, o.link.cfg
+	o.oldID, o.oldConfig, o.oldNetwork = id, o.link.cfg, network
 	return ParentTrialSnapshot{Association: association, Network: network}, nil
 }
 
@@ -135,6 +136,11 @@ func (o *OwnedLinkParentTrial) Commit(ctx context.Context, target ParentAssociat
 		return ErrParentTrialInvalid
 	}
 	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Recheck forwarding ownership after the probe and immediately before
+	// publishing the new manager link; another actor may have changed routes.
+	if err := o.network.Verify(o.oldNetwork); err != nil {
 		return err
 	}
 	newConn, err := hostapd.Open(o.oldConfig.withDefaults().GlobalCtrl)

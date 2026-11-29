@@ -68,7 +68,23 @@ func TestAgentV3DirectiveQueueOutcomeAndWatermarkRoundTrip(t *testing.T) {
 	if err := c.ArmPathDirective(agentID, nodes[0].Boot, nodes[0].Sequence, from, d, now); err != nil {
 		t.Fatal(err)
 	}
-	exchange(t, c, ag, now.Add(time.Second)) // the Ack carries the directive
+	// Lose the first directive Ack. The controller may reissue only the same
+	// ID on a later authenticated exchange, and the agent queues it once.
+	var lostQuery, lostReportBuf, lostAckBuf [wmproto.MaxDatagram]byte
+	lostAt := now.Add(time.Second)
+	lostN, err := c.BuildPinned(agentID, lostQuery[:], lostAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lostReport, err := ag.HandleInbound(lostQuery[:lostN], lostReportBuf[:], lostAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, lostVerdict, lostAck, err := c.HandleInbound(lostReport, lostAckBuf[:], lostAt)
+	if err != nil || lostVerdict != wmproto.VerdictFresh || len(lostAck) == 0 || exec.queued.ID != 0 {
+		t.Fatalf("lost command setup failed: verdict=%v err=%v", lostVerdict, err)
+	}
+	exchange(t, c, ag, now.Add(1500*time.Millisecond)) // retried Ack carries directive
 	if exec.queued != d {
 		t.Fatalf("authenticated directive not queued: %+v", exec.queued)
 	}

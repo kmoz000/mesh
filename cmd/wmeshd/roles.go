@@ -1844,6 +1844,12 @@ func runAgent(args []string) error {
 	keyFile := fs.String("key-file", "", "file holding this agent's 32-byte key (hex or raw); or set WMESH_KEY")
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
+	parentTrial := fs.Bool("parent-trial-experimental", false, "allow authenticated v3 parent trials within an explicit hardware qualification envelope")
+	parentTargetNode := fs.String("parent-trial-target-node", "", "independently verified target node ID for parent trials")
+	parentTargetBSSID := fs.String("parent-trial-target-bssid", "", "independently verified exact target AP BSSID")
+	parentRootIP := fs.String("parent-trial-root-ip", "", "reachable root probe IP on the backhaul path")
+	parentSourceIP := fs.String("parent-trial-source-ip", "", "retained backhaul source IP for root probe")
+	parentOwnerMarker := fs.String("parent-trial-owner-marker", "", "optional short-lived root-owned proof for adopted STA profile")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
@@ -1927,6 +1933,21 @@ func runAgent(args []string) error {
 		pathCache = newRuntimePathTelemetryCache(bhMgr)
 		pathSource = pathCache
 	}
+	var targetNode wmproto.NodeID
+	if *parentTrial {
+		if err := parseHexInto(targetNode[:], *parentTargetNode, "-parent-trial-target-node"); err != nil {
+			return err
+		}
+	}
+	pathTrial, err := newRuntimeParentTrialWorker(parentTrialRuntimeConfig{
+		Enabled: *parentTrial, ProtocolV3: *protocolV3,
+		TargetNode: targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
+		RootIP: *parentRootIP, SourceIP: *parentSourceIP,
+		OwnerMarker: *parentOwnerMarker,
+	}, bhMgr)
+	if err != nil {
+		return err
+	}
 	ag, err := agent.New(agent.Config{
 		Network:       network,
 		Self:          self,
@@ -1938,6 +1959,7 @@ func runAgent(args []string) error {
 		Position:      positionSourceOrNil(gpsSrc),
 		ProtocolV3:    *protocolV3,
 		PathTelemetry: pathSource,
+		PathTrial:     pathTrial,
 	})
 	for i := range key { // wipe the key copy from this frame; the codec holds its own HMAC state
 		key[i] = 0

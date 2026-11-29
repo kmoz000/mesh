@@ -21,6 +21,11 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 		t.Fatal(err)
 	}
 	v.pingBinary = probe
+	route := filepath.Join(t.TempDir(), "ip")
+	if err := os.WriteFile(route, []byte("#!/bin/sh\necho '192.0.2.1 via 192.0.2.254 dev mesh0 src 192.0.2.10'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	v.routeBinary = route
 	if err := v.Verify(context.Background(), "mesh0", oldParent); err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +41,12 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 	}
 	if err := v.Verify(context.Background(), "mesh0", oldParent); err == nil || !strings.Contains(err.Error(), "source-bound forwarding probe") {
 		t.Fatalf("failed forwarding accepted: %v", err)
+	}
+	if err := os.WriteFile(route, []byte("#!/bin/sh\necho '192.0.2.1 via 192.0.2.254 dev eth0 src 192.0.2.10'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Verify(context.Background(), "mesh0", oldParent); err == nil || !strings.Contains(err.Error(), "root route does not use parent") {
+		t.Fatalf("wired route accepted: %v", err)
 	}
 	if _, err := NewLinuxParentForwardVerifier("0.0.0.0", "192.0.2.1"); err == nil {
 		t.Fatal("unspecified source accepted")

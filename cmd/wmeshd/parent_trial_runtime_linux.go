@@ -1,0 +1,162 @@
+//go:build linux
+
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"time"
+
+	"wantasticmesh/internal/agent"
+	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/wmproto"
+)
+
+// parentTrialRuntimeConfig is an explicit hardware-qualification envelope.
+// The target identity and root probe are independent of a controller command.
+// No worker is installed unless Enabled and every required witness is present.
+type parentTrialRuntimeConfig struct {
+	Enabled     bool
+	ProtocolV3  bool
+	TargetNode  wmproto.NodeID
+	TargetBSSID [6]byte
+	RootIP      string
+	SourceIP    string
+	OwnerMarker string
+}
+
+func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaulManager) (*agent.PathTrialWorker, error) {
+	if !cfg.Enabled {
+		return nil, nil
+	}
+	if !cfg.ProtocolV3 || manager == nil || !manager.wanted() || manager.mlo.wanted() ||
+		cfg.TargetNode == (wmproto.NodeID{}) || cfg.TargetBSSID == ([6]byte{}) ||
+		cfg.TargetBSSID[0]&1 != 0 || manager.cfg.Phy < 0 || manager.cfg.Phy > 255 {
+		return nil, errors.New("parent trial: missing qualified v3 single-link target")
+	}
+	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
+	if err != nil {
+		return nil, fmt.Errorf("parent trial: source/root probe: %w", err)
+	}
+	run := func(d wmproto.PathDirective) wmproto.PathOutcome {
+		return runRuntimeParentTrial(manager, cfg, forward, d)
+	}
+	return agent.NewPathTrialWorker(run), nil
+}
+
+func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,
+	forward backhaul.LinuxParentForwardVerifier, d wmproto.PathDirective) wmproto.PathOutcome {
+	rejected := wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+	if d.ID == 0 || d.TargetNode != cfg.TargetNode || d.TargetBSSID != cfg.TargetBSSID ||
+		int(d.Radio) != manager.cfg.Phy || d.FrequencyMHz < 2400 || d.FrequencyMHz > 7125 ||
+		d.TrialSeconds == 0 || d.TrialSeconds > wmproto.MaxPathTrialSeconds {
+		return rejected
+	}
+	link, err := manager.beginParentTrial()
+	if err != nil && cfg.OwnerMarker != "" {
+		// The marker must be staged separately, root-owned, exact and recent.
+		// A platform STA is never silently promoted to vdev teardown ownership.
+		if manager.claimAdoptedParentProfile(backhaul.BackhaulOwnerMarkerProof{Path: cfg.OwnerMarker}) == nil {
+			link, err = manager.beginParentTrial()
+		}
+	}
+	if err != nil {
+		return rejected
+	}
+	release := true
+	defer func() {
+		if release {
+			manager.endParentTrial()
+		}
+	}()
+	if !freshExactParentCandidate(link, manager.cfg.SSID, d, time.Now()) {
+		return rejected
+	}
+	guard := backhaul.LinuxParentNetworkGuard{}
+	state, err := guard.Capture(manager.cfg.IfName)
+	if err != nil || !parentSourcePresent(state, forward.Source) {
+		return rejected
+	}
+	forward.BridgeMaster = state.BridgeMaster
+	priorBSSID, priorFreq := manager.cfg.BSSID, manager.cfg.ScanFreqMHz
+	targetBSSID := fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x",
+		d.TargetBSSID[0], d.TargetBSSID[1], d.TargetBSSID[2],
+		d.TargetBSSID[3], d.TargetBSSID[4], d.TargetBSSID[5])
+	trial, err := backhaul.NewOwnedLinkParentTrial(link, guard, forward,
+		func(from, to *backhaul.Link) error {
+			if from == link {
+				return manager.promoteParentTrial(from, to, targetBSSID, int(d.FrequencyMHz))
+			}
+			return manager.promoteParentTrial(from, to, priorBSSID, priorFreq)
+		})
+	if err != nil {
+		return rejected
+	}
+	snap, err := trial.Snapshot()
+	if err != nil || snap.Association.SSID != manager.cfg.SSID ||
+		snap.Association.BSSID == d.TargetBSSID || !parentSourcePresent(snap.Network, forward.Source) {
+		return rejected
+	}
+	// Probe the existing routed path before altering association. The trial
+	// then probes the same root from the same source after target association.
+	preCtx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	err = forward.Verify(preCtx, manager.cfg.IfName, snap.Association)
+	cancel()
+	if err != nil {
+		return rejected
+	}
+	result := backhaul.RunParentTrial(trial, backhaul.ParentTrialTarget{
+		Association: backhaul.ParentAssociation{BSSID: d.TargetBSSID,
+			SSID: manager.cfg.SSID, FrequencyMHz: d.FrequencyMHz},
+		Deadline: time.Duration(d.TrialSeconds) * time.Second})
+	if result.Applied {
+		trial.FinishApplied()
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeApplied,
+			ObservedBSSID: result.ObservedBSSID}
+	}
+	if result.Restored {
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRolledBack,
+			ObservedBSSID: result.ObservedBSSID}
+	}
+	if result.RollbackError != nil {
+		// Preserve the exclusion gate so the self-heal worker cannot tear
+		// down an interface whose rollback ownership is unresolved.
+		release = false
+	}
+	return rejected
+}
+
+func freshExactParentCandidate(link *backhaul.Link, ssid string, d wmproto.PathDirective, now time.Time) bool {
+	if link == nil || ssid == "" || now.IsZero() {
+		return false
+	}
+	candidates, err := link.CachedCandidates(ssid, 3*time.Second)
+	if err != nil {
+		return false
+	}
+	for _, raw := range candidates {
+		c, ok := pathtelemetry.CandidateFromCache(raw, d.Radio, now)
+		if ok && c.BSSID == d.TargetBSSID && c.FrequencyMHz == d.FrequencyMHz &&
+			c.SSID == ssid && c.AgeMS <= 3000 && c.Security.AKMKnown &&
+			c.Security.AKM&pathtelemetry.AKMSAE != 0 && c.Security.PMFKnown && c.Security.PMF == 2 {
+			return true
+		}
+	}
+	return false
+}
+
+func parentSourcePresent(state backhaul.ParentNetworkState, source netip.Addr) bool {
+	if !source.IsValid() {
+		return false
+	}
+	for _, raw := range append(append([]string(nil), state.Addresses...), state.MasterAddresses...) {
+		prefix, err := netip.ParsePrefix(raw)
+		if err == nil && prefix.Addr() == source {
+			return true
+		}
+	}
+	return false
+}
