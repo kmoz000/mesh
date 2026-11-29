@@ -172,6 +172,11 @@ func (c *Coordinator) Monitor(now time.Time) error {
 	if err != nil || !rootPlanMatches(c.manager, now, e, r, c.active) {
 		return c.abort(now, ErrTransaction)
 	}
+	if c.phase == wmproto.RoutePrepare {
+		// Prepare has not yet received the relay's authenticated Prepared
+		// outcome. Monitoring readiness must never install the root route.
+		return nil
+	}
 	plan, _ := Build(now, c.manager.maxAge, e)
 	if err := c.manager.Reconcile(now, e); err != nil {
 		return c.abort(now, err)

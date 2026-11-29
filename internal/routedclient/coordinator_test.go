@@ -67,6 +67,9 @@ func TestCoordinatorTwoNodeSequenceAndRestartCleanup(t *testing.T) {
 	if err := c.Begin(d, now); err != nil || len(ctrl.issued) != 1 || len(ops.adds) != 0 {
 		t.Fatalf("prepare mutated root: %v", err)
 	}
+	if err := c.Monitor(now); err != nil || len(ops.adds) != 0 {
+		t.Fatalf("prepare monitor mutated root: %v", err)
+	}
 	ctrl.n.Sequence++
 	ctrl.n.PathTelemetry.RouteOutcome = outcome(d, pathtelemetry.RoutePrepared)
 	if active, err := c.Advance(now); err != nil || active || len(ops.adds) != 1 || !store.has || !guard.armed || ctrl.issued[1].Phase != wmproto.RouteCommit {
