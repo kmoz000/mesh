@@ -25,7 +25,7 @@ class GuardTrial(unittest.TestCase):
         for name in ("usr/sbin", "etc/init.d", "etc/config", "etc/rc.d", "root", "tmp"):
             (self.root / name).mkdir(parents=True, exist_ok=True)
         self.old = b"old-wmeshd-unchanged\n"
-        self.service = b"#!/bin/sh\ncase \"$1\" in restart) test ! -e \"$CAMESHD_GUARD_TEST_ROOT/tmp/fail.restart\";; status) exit 0;; stop|disable) exit 0;; *) exit 1;; esac\n"
+        self.service = b"#!/bin/sh\ncase \"$1\" in restart) if test -e \"$CAMESHD_GUARD_TEST_ROOT/tmp/slow.restart\" && tail -1 \"$0\" | grep -qx '# new version'; then sleep 6; fi; test ! -e \"$CAMESHD_GUARD_TEST_ROOT/tmp/fail.restart\";; status) exit 0;; stop|disable) exit 0;; *) exit 1;; esac\n"
         self.config = b"config wmesh 'global'\n"
         self.new = b"new-cameshd\n"
         self.newservice = self.service + b"# new version\n"
@@ -85,7 +85,7 @@ class GuardTrial(unittest.TestCase):
         self.assertEqual((self.root / "usr/sbin/cameshd").read_bytes(), b"someone-else")
 
     def test_killed_host_watchdog_restores(self):
-        self.arm("2")
+        self.arm("5")
         self.apply()
         # The initiating client is gone; only the detached watch remains.
         for _ in range(60):
@@ -114,6 +114,18 @@ class GuardTrial(unittest.TestCase):
         self.assertTrue((self.root / "etc/cameshd-rollout.active").exists())
         (self.root / "tmp/fail.restart").unlink()
         self.run_guard("rollback")
+        self.assert_old()
+
+    def test_hung_restart_cannot_hold_lock_past_deadline(self):
+        self.arm("3")
+        self.write("tmp/slow.restart", b"")
+        started = time.monotonic()
+        self.apply(ok=False)
+        self.assertLess(time.monotonic() - started, 5)
+        for _ in range(30):
+            if not (self.root / "etc/cameshd-rollout.active").exists():
+                break
+            time.sleep(.1)
         self.assert_old()
 
     def test_commit_preserves_new_install(self):
@@ -145,15 +157,19 @@ class GuardTrial(unittest.TestCase):
         self.assert_old()
         self.run_guard("boot")
 
-    def test_killed_arm_before_watch_blocks_apply_and_boot_restores(self):
+    def test_killed_arm_after_marker_still_has_watchdog(self):
         env = dict(self.env, CAMESHD_GUARD_TEST_CUT="after_active")
-        p = subprocess.run(["sh", str(GUARD), "arm", "relay", TOKEN, "240", sha(self.old)],
+        p = subprocess.run(["sh", str(GUARD), "arm", "relay", TOKEN, "2", sha(self.old)],
                            env=env, capture_output=True)
         self.assertNotEqual(p.returncode, 0)
         self.assertTrue((self.root / "etc/cameshd-rollout.active").exists())
-        self.apply(ok=False)
-        self.run_guard("boot")
+        self.assertTrue((self.root / f"root/cameshd-rollout-{TOKEN}/watch.ready").exists())
+        for _ in range(60):
+            if not (self.root / "etc/cameshd-rollout.active").exists():
+                break
+            time.sleep(.1)
         self.assert_old()
+        self.assertFalse((self.root / "etc/cameshd-rollout.active").exists())
 
     def test_foreign_replacement_is_preserved(self):
         self.arm()
@@ -189,6 +205,14 @@ class GuardTrial(unittest.TestCase):
         (state / "lock").mkdir()
         (state / "lock/owner").write_text("mock-boot 99999999\n")
         self.run_guard("rollback")
+        self.assert_old()
+
+    def test_truncated_lock_owner_is_reclaimed(self):
+        self.arm()
+        state = self.root / f"root/cameshd-rollout-{TOKEN}"
+        (state / "lock").mkdir()
+        (state / "lock/owner").write_bytes(b"")
+        self.run_guard("boot")
         self.assert_old()
 
     def test_foreign_config_is_preserved(self):

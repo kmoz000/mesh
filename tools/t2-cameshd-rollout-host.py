@@ -25,6 +25,8 @@ OLD_CONFIG = {
     "root": "59e9b2e64d237c167b34d3267c8c6f12ea889db7d8acab631739a7302b25d1c1",
     "relay": "c35691bb8442673e24993cf094a201d13df31c2f8dac2ae2106518431fe37711",
 }
+OLD_ROOT_AP_SERVICE = "c8c700962939c961bdaf4a7584865f794e9e6f19a8ee3c5ebf9b0e04357aaf1c"
+OLD_ROOT_AP_HELPER = "b787b8978f3cd4103803c1f980500efc9932d8e5a998f7011ff39e2ede74af90"
 NODES = {"root": "10.255.255.38", "relay": "10.255.255.39"}
 SSH_OPTS = ["-o", "NumberOfPasswordPrompts=1", "-o", "ConnectTimeout=5",
             "-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlgorithms=+ssh-rsa",
@@ -78,6 +80,18 @@ def radio_state(role):
     return output.splitlines()[-1]
 
 
+def baseline_daemon(role):
+    output = ssh(role, "set -e; pids=$(pidof wmeshd); test \"$(echo \"$pids\" | wc -w)\" -eq 1; test \"$(readlink /proc/$pids/exe)\" = /usr/sbin/wmeshd; ! pidof cameshd >/dev/null 2>&1; /etc/init.d/wmeshd status >/dev/null; if test -f /etc/init.d/wmeshd-root-ap; then sha256sum /etc/init.d/wmeshd-root-ap /usr/libexec/wmeshd-root-ap; fi; echo daemon_baseline_ok")
+    lines = output.splitlines()
+    if not lines or lines[-1] != "daemon_baseline_ok":
+        raise RuntimeError(f"{role}: old daemon status or executable drift")
+    if role == "root":
+        if len(lines) != 3 or [line.split()[0] for line in lines[:2]] != [OLD_ROOT_AP_SERVICE, OLD_ROOT_AP_HELPER]:
+            raise RuntimeError("root AP service/helper hash drift")
+    elif len(lines) != 1:
+        raise RuntimeError("relay unexpectedly has root AP service")
+
+
 def guard(role, action, token, *args):
     safe = [action, role, token, *args]
     if any(not re.fullmatch(r"[A-Za-z0-9_.-]+", s) for s in safe):
@@ -85,14 +99,37 @@ def guard(role, action, token, *args):
     return ssh(role, "sh /root/t2-cameshd-rollout-guard.sh " + " ".join(safe), timeout=25)
 
 
-def stage(role, token, work):
+def prestage_gate(role):
+    lines = ssh(role, "test ! -e /etc/cameshd-rollout.active && test ! -L /etc/cameshd-rollout.active && test ! -e /usr/sbin/cameshd && test ! -L /usr/sbin/cameshd && for f in /root/t2-cameshd-rollout-guard.sh /etc/init.d/cameshd-rollout-rollback; do if test -e \"$f\"; then test -f \"$f\" && test ! -L \"$f\" && sha256sum \"$f\"; else test ! -L \"$f\" && echo absent \"$f\"; fi; done")
+    expected = (gate.sha256((HERE / "t2-cameshd-rollout-guard.sh").read_bytes()),
+                gate.sha256((HERE / "t2-cameshd-rollout-boot.sh").read_bytes()))
+    result = []
+    for line, digest in zip(lines.splitlines(), expected):
+        if line.startswith("absent "):
+            result.append(False)
+        elif line.split()[0] == digest:
+            result.append(True)
+        else:
+            raise RuntimeError(f"{role}: existing rollback tool differs from exact candidate")
+    if len(result) != 2:
+        raise RuntimeError(f"{role}: incomplete rollback tool identity gate")
+    return result
+
+
+def stage(role, token, work, existing):
     remote = f"/tmp/cameshd-rollout-{token}"
     ssh(role, f"mkdir -p {remote}/bin {remote}/files/etc/init.d")
     scp(role, work / "bin/cameshd", remote + "/bin/cameshd")
     scp(role, work / "files/etc/init.d/wmeshd", remote + "/files/etc/init.d/wmeshd")
-    scp(role, HERE / "t2-cameshd-rollout-guard.sh", "/tmp/t2-cameshd-rollout-guard.sh")
-    scp(role, HERE / "t2-cameshd-rollout-boot.sh", "/tmp/t2-cameshd-rollout-boot.sh")
-    ssh(role, "cp /tmp/t2-cameshd-rollout-guard.sh /root/t2-cameshd-rollout-guard.sh && chmod 700 /root/t2-cameshd-rollout-guard.sh && cp /tmp/t2-cameshd-rollout-boot.sh /etc/init.d/cameshd-rollout-rollback && chmod 755 /etc/init.d/cameshd-rollout-rollback && /etc/init.d/cameshd-rollout-rollback enable && sync")
+    if not existing[0]:
+        scp(role, HERE / "t2-cameshd-rollout-guard.sh", "/tmp/t2-cameshd-rollout-guard.sh")
+        ssh(role, "test ! -e /etc/cameshd-rollout.active && test ! -e /root/t2-cameshd-rollout-guard.sh && cp /tmp/t2-cameshd-rollout-guard.sh /root/t2-cameshd-rollout-guard.sh && chmod 700 /root/t2-cameshd-rollout-guard.sh")
+    if not existing[1]:
+        scp(role, HERE / "t2-cameshd-rollout-boot.sh", "/tmp/t2-cameshd-rollout-boot.sh")
+        ssh(role, "test ! -e /etc/cameshd-rollout.active && test ! -e /etc/init.d/cameshd-rollout-rollback && cp /tmp/t2-cameshd-rollout-boot.sh /etc/init.d/cameshd-rollout-rollback && chmod 755 /etc/init.d/cameshd-rollout-rollback")
+    ssh(role, "test ! -e /etc/cameshd-rollout.active && /etc/init.d/cameshd-rollout-rollback enable && sync")
+    if prestage_gate(role) != [True, True]:
+        raise RuntimeError(f"{role}: staged rollback tools did not match exact digests")
 
 
 def wait_watch(role, token):
@@ -132,26 +169,34 @@ def trial(role, work, manifest, archive, commit):
     if not report["go"]:
         raise RuntimeError(f"{role}: only {free} KiB free; need {report['minimum_free_kib']}")
     print(f"{role}: boot={boot} overlay_free_kib={free} token={token}", flush=True)
+    baseline_daemon(role)
     print(f"{role}: radio_route={radio_state(role)}", flush=True)
-    stage(role, token, work)
+    existing = prestage_gate(role)
+    stage(role, token, work, existing)
     guard(role, "preflight", token)
     armed = False
+    stop = monitor = pool = None
     try:
         armed = True
         print(f"{role}: {guard(role, 'arm', token, '240', OLD_BINARY)}", flush=True)
         wait_watch(role, token)
+        stop, errors = Event(), []
+        monitor = Thread(target=management_probe, args=(stop, errors), daemon=True)
+        monitor.start()
+        pool = ThreadPoolExecutor(max_workers=2)
+        probes = [pool.submit(radio_probe, direction) for direction in ("root", "relay")]
+        time.sleep(.5)
+        if errors or any(f.done() and f.exception() for f in probes):
+            raise RuntimeError("management or radio baseline probe failed before apply")
         guard(role, "apply", token, manifest["binary_sha256"], manifest["service_sha256"])
         guard(role, "verify", token)
         radio_state("root")
         radio_state("relay")
-        stop, errors = Event(), []
-        monitor = Thread(target=management_probe, args=(stop, errors), daemon=True)
-        monitor.start()
-        try:
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                results = list(pool.map(radio_probe, ("root", "relay")))
-        finally:
-            stop.set(); monitor.join(timeout=3)
+        while not all(f.done() for f in probes):
+            if errors or any(f.done() and f.exception() for f in probes):
+                raise RuntimeError(f"management or radio probe failed during trial: {errors}")
+            time.sleep(.2)
+        results = [f.result() for f in probes]
         if errors:
             raise RuntimeError(f"overlay SSH monitor failed: {errors}")
         for direction, summary in zip(("root->relay", "relay->root"), results):
@@ -170,6 +215,12 @@ def trial(role, work, manifest, archive, commit):
             except Exception as exc:
                 print(f"{role}: SSH rollback unavailable; local timer/S14 remains armed: {exc}", file=sys.stderr)
         raise
+    finally:
+        if stop is not None:
+            stop.set()
+            monitor.join(timeout=3)
+        if pool is not None:
+            pool.shutdown(wait=False, cancel_futures=True)
 
 
 def main():

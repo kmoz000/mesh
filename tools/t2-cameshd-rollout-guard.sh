@@ -60,24 +60,52 @@ lock() {
     until mkdir "$state/lock" 2>/dev/null; do
         n=$((n + 1)); [ "$n" -le 10 ] || fail lock_busy
         if [ -f "$state/lock/owner" ]; then
-            read -r holder_boot holder_pid < "$state/lock/owner" || fail lock_owner_invalid
-            case "$holder_pid" in ''|*[!0-9]*) fail lock_owner_invalid;; esac
-            if [ "$holder_boot" != "$(bootid)" ] || ! kill -0 "$holder_pid" 2>/dev/null; then
+            holder_boot= holder_pid=
+            read -r holder_boot holder_pid < "$state/lock/owner" || :
+            case "$holder_pid" in ''|*[!0-9]*) holder_pid=;; esac
+            if { [ -z "$holder_pid" ] && { [ "$action" = boot ] || [ "$n" -ge 5 ]; }; } ||
+               { [ -n "$holder_pid" ] && { [ "$holder_boot" != "$(bootid)" ] || ! kill -0 "$holder_pid" 2>/dev/null; }; }; then
                 # Only a dead or previous-boot holder can be reclaimed.
                 rm -f "$state/lock/owner"
+                rm -f "$state/lock"/owner.new.*
                 rmdir "$state/lock" 2>/dev/null || :
             fi
         elif [ "$action" = boot ] || [ "$n" -ge 5 ]; then
             # An owner-free directory can only be reclaimed after a grace period,
             # except at early boot before any new guard process is started.
+            rm -f "$state/lock"/owner.new.*
             rmdir "$state/lock" 2>/dev/null || :
         fi
         sleep 1
     done
-    printf '%s %s\n' "$(bootid)" "$$" > "$state/lock/owner"
-    trap 'rm -f "$state/lock/owner"; rmdir "$state/lock" 2>/dev/null || :' EXIT
+    printf '%s %s\n' "$(bootid)" "$$" > "$state/lock/owner.new.$$"
+    mv -f "$state/lock/owner.new.$$" "$state/lock/owner"
+    trap 'rm -f "$state/lock/owner" "$state/lock/owner.new.$$"; rmdir "$state/lock" 2>/dev/null || :' EXIT
 }
 service_action() { "$service" "$1"; }
+bounded_restart() {
+    rm -f "$state/restart.result"
+    (
+        rc=0
+        "$service" restart > "$state/restart.log" 2>&1 || rc=$?
+        printf '%s\n' "$rc" > "$state/restart.result"
+    ) &
+    restart_pid=$!
+    n=0
+    while [ ! -f "$state/restart.result" ]; do
+        n=$((n + 1))
+        if [ "$n" -ge 100 ] || [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
+            kill "$restart_pid" 2>/dev/null || :
+            sleep .2
+            kill -9 "$restart_pid" 2>/dev/null || :
+            wait "$restart_pid" 2>/dev/null || :
+            return 1
+        fi
+        sleep .2
+    done
+    wait "$restart_pid" 2>/dev/null || :
+    [ "$(cat "$state/restart.result")" = 0 ]
+}
 restore() {
     # Config is never changed by this trial. Refuse foreign service/config edits.
     regular_owned "$config" && [ "$(hash "$config")" = "$(cat "$state/config.sha256")" ] || fail foreign_config
@@ -156,26 +184,34 @@ case "$action" in
     bootid > "$state/boot_id"
     now=$(uptime); printf '%s\n' "$((now + duration))" > "$state/deadline"
     : > "$state/ready"
-    printf '%s %s\n' "$role" "$token" > "$active.new.$token"
-    mv -f "$active.new.$token" "$active"
     sync
-    if [ "${CAMESHD_GUARD_TEST:-0}" = 1 ] && [ "${CAMESHD_GUARD_TEST_CUT:-}" = after_active ]; then
-        kill -9 "$$"
-    fi
     nohup sh "$0" watch "$role" "$token" </dev/null > "$(p "/tmp/cameshd-watch-$token.log")" 2>&1 &
     n=0
     until [ -f "$state/watch.ready" ] && watch_alive; do
         n=$((n + 1)); [ "$n" -lt 30 ] || fail watchdog_start_failed
         sleep .1
     done
+    printf '%s %s\n' "$role" "$token" > "$active.new.$token"
+    mv -f "$active.new.$token" "$active"
+    sync
+    if [ "${CAMESHD_GUARD_TEST:-0}" = 1 ] && [ "${CAMESHD_GUARD_TEST_CUT:-}" = after_active ]; then
+        kill -9 "$$"
+    fi
     echo "armed_deadline=$(cat "$state/deadline")"
     ;;
  watch)
-    check_snapshot
+    [ -f "$state/ready" ] && [ "$(cat "$state/role")" = "$role" ] || fail state_mismatch
+    [ "$(hash "$oldbin")" = "$(cat "$state/oldbin.sha256")" ] || fail old_binary_drift
     [ ! -e "$state/watch.ready" ] || fail watch_exists
     printf '%s\n' "$$" > "$state/watch.pid"
     : > "$state/watch.ready"
     sync
+    n=0
+    while [ ! -f "$active" ]; do
+        n=$((n + 1)); [ "$n" -lt 50 ] || exit 0
+        sleep .1
+    done
+    check_snapshot
     while [ -f "$active" ] && [ ! -f "$state/committed" ] && [ ! -f "$state/rolled_back" ]; do
         if [ "$(bootid)" != "$(cat "$state/boot_id")" ] || [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
             until sh "$0" rollback "$role" "$token"; do sleep 2; done
@@ -204,7 +240,7 @@ case "$action" in
           cp -p "$stage/files/etc/init.d/wmeshd" "$service.new.$token" &&
           mv -f "$service.new.$token" "$service" &&
           [ "$(hash "$service")" = "$expected_service" ] &&
-          service_action restart); then
+          bounded_restart); then
         rm -f "$state/lock/owner"; rmdir "$state/lock"; trap - EXIT
         sh "$0" rollback "$role" "$token" || :
         fail apply_failed
