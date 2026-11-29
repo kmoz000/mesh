@@ -178,6 +178,47 @@ must leave the detached timer and S14 hook armed. Until that tool and its
 remaining Linux fault tests and independent review pass, **no live
 `cameshd` install command is approved by this plan**.
 
+### Procd readback and delayed-action gate (19:13 UTC read-only audit)
+
+Both T2s still expose the prior service through `ubus call service list
+'{"name":"wmeshd"}'`: `wmeshd.instances.instance1.running=true`, with root
+PID `1632` and relay PID `3946`, `command[0]=/usr/sbin/wmeshd` and a 5-second
+respawn timeout. `/proc/<pid>/exe` matches the old executable on each node.
+Use `jsonfilter` on the live JSON to read only `running`, `pid` and
+`command[0]`, then verify that exact PID's executable and unique daemon count.
+The existing `/etc/init.d/wmeshd status` returned zero but printed only the
+`rc.common` syntax on relay; its return code alone is **not** a process proof.
+
+The packaged service has `USE_PROCD=1`. On these QSDK images,
+`_procd_close_instance` only closes JSON; `_procd_close_service` sends a
+foreground `ubus call service set`. The target `/etc/rc.common` restart path
+first sends `service delete` via `procd_kill` and then sends `service set`.
+The RPC call waits for its reply, while the actual daemon start and respawn
+remain procd's separate work. The new
+`cameshd-guard-exec` isolates its direct restart shell tree with a Linux
+session/process group, but this cannot cancel an out-of-group procd action.
+An independent local negative control (`tools/test_cameshd_guard_external_child.py`)
+launches a child that calls `setsid` before the service script returns: the
+current helper reports success and that child still runs later. Run that
+test with `--enforce` as a rollout gate; it currently fails. This does not
+prove an actual procd race on the routers, but it invalidates a claim that
+process-group cancellation alone covers every late daemon action.
+
+Before removing the live-execution block, qualify a procd fence on the **same
+firmware**. On rollback, cancel the owned restart group, restore the old
+service and remove or make the owned `cameshd` path non-executable before any
+old-service registration, then clear the candidate procd instance and
+register the old service under the exact prior command. Read back procd's
+instance command, running PID, `/proc/<pid>/exe`, unique process count, and
+absence of `cameshd` repeatedly across a declared quiet window covering at
+least two 5-second respawn intervals. Keep the local timer and boot marker
+armed until those readbacks pass. Inject a delayed candidate service
+registration after the initial old-service readback in a firmware-equivalent
+fault test; the guard must detect or prevent it and restore the old service
+again. A finite quiet window without that injected fault is not proof that
+an in-flight procd request cannot arrive later. Only a demonstrated ordering
+or executable fence plus this fault test can close the no-late-action gate.
+
 ## Sequential rollout
 
 1. **Relay first.** Stage archive in relay `/tmp`, verify hashes, install the
