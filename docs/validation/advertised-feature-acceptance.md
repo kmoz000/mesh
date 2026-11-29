@@ -41,3 +41,16 @@ achieved 400 Mbit/s UDP in each direction with under 1% receiver loss while
 four-stream TCP remained asymmetric at 1.244/0.241 Gbit/s. The 600/600 Mbit/s
 UDP request was not generated at that rate, so it does not establish maximum
 MAC capacity. The TCP bottleneck and scheduler contribution remain unproven.
+
+An [instrumented four-stream TCP run](t2-tcp-path-profile-2026-11-29.md)
+measured 1.347/0.196 Gbit/s relay-to-root/root-to-relay with no retransmits;
+paired 100 ms probes had zero loss and p99 round-trip latency below 7 ms.
+Socket backlog, process CPU, and interface counters did not establish the
+bottleneck. A [five-run pacing sweep](t2-tcp-pacing-sweep-2026-11-29.md)
+then achieved 0.800/0.800 Gbit/s with 200 Mbit/s per iperf3 stream and zero
+retransmits, versus 1.089/0.412 and 1.247/0.318 Gbit/s in unpaced brackets.
+The paced run had 100 ms probe p99 round-trip latency of 6.07/6.47 ms and
+zero probe loss. This is a test-generator setting on router-to-router traffic,
+not an adaptive router policy or a nearby-client throughput result. A
+production policy needs a capability-derived, load-aware control and hardware
+qualification across changing traffic mixes before any throughput claim.
