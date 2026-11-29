@@ -187,7 +187,10 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 	}
 	owners := collectPathOwners(root, local, byID)
 	from, ok := currentChildLink(child, intent.From, owners)
-	if !ok {
+	// A failed or rolled-back trial must be reconciled against the old
+	// parent's independent station readback. Root-only proof cannot resolve
+	// a child that currently belongs to an uninstrumented remote parent.
+	if !ok || !proof.CanObserve(intent.Node, intent.From, from) {
 		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
 	}
 	readiness := child.PathTelemetry.TrialReadiness

@@ -16,14 +16,16 @@ type fixedParentProof struct {
 	at           time.Time
 	target       [6]byte
 	ready        bool
+	sourceReady  bool
 }
 
 func (p fixedParentProof) CanObserve(node, parent wmproto.NodeID, bssid [6]byte) bool {
-	return p.ready && node == p.node && parent != p.parent && bssid == p.target
+	return p.ready && node == p.node &&
+		(parent == p.parent && bssid == p.bssid && p.sourceReady ||
+			parent != p.parent && bssid == p.target)
 }
 func (p fixedParentProof) Observe(node, parent wmproto.NodeID, bssid [6]byte, _ time.Time) (time.Time, bool) {
-	return p.at, p.ready && node == p.node &&
-		(parent == p.parent && bssid == p.bssid || parent != p.parent && bssid == p.target)
+	return p.at, p.CanObserve(node, parent, bssid)
 }
 
 type fakePathControl struct {
@@ -82,7 +84,7 @@ func pathDecisionFixture() (wmproto.NodeID, trustedRootPathAPs, []controller.Nod
 		leaf:  {Parent: relay, SeenAt: now.Add(-time.Second), Verified: true},
 	}
 	proof := fixedParentProof{node: leaf, parent: relay, bssid: relayAP.BSSID,
-		at: now.Add(-time.Second), target: local.APBSS[0].BSSID, ready: true}
+		at: now.Add(-time.Second), target: local.APBSS[0].BSSID, ready: true, sourceReady: true}
 	policy := coord.SwitchSchedulePolicy{MaxAge: 3 * time.Second,
 		TrialTimeout: 8 * time.Second, HoldDown: 0}
 	return root, local, nodes, applied, proof, now, policy
@@ -106,6 +108,11 @@ func TestChoosePathDirectiveRequiresIndependentTargetReadback(t *testing.T) {
 		t.Fatal("unavailable parent-side proof authorized directive")
 	}
 	proof.ready = true
+	proof.sourceReady = false
+	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
+		t.Fatal("unobservable old parent authorized an unresolvable trial")
+	}
+	proof.sourceReady = true
 	proof.target = pathTestMAC(99)
 	if _, status = choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status == coord.ScheduleReady {
 		t.Fatal("target parent cannot be observed")
