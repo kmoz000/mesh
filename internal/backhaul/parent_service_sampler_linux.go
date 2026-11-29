@@ -1,0 +1,202 @@
+//go:build linux
+
+package backhaul
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+const (
+	MinParentSampleBytes uint32 = 1 << 20
+	MaxParentSampleBytes uint32 = 64 << 20
+)
+
+// LinuxParentServiceSampler measures a fixed-size HTTP range response from a
+// dedicated LAN measurement endpoint. It implements ParentServiceSampler but
+// is not installed by the daemon. The response is read-only, source-bound,
+// bounded, and attributed to an exact association and route before/after.
+// RTT is TCP connect time, a proxy for path RTT rather than packet RTT.
+type LinuxParentServiceSampler struct {
+	source, destination netip.Addr
+	ifname, resource    string
+	port                uint16
+	bytes               uint32
+	observe             func(context.Context) (ParentAssociation, error)
+	networkState        func(context.Context, string) (ParentNetworkState, error)
+	route               func(context.Context) (string, error)
+	dial                func(context.Context, netip.Addr, netip.Addr, uint16) (net.Conn, error)
+}
+
+var _ ParentServiceSampler = (*LinuxParentServiceSampler)(nil)
+
+// NewLinuxParentServiceSampler prepares a read-only sampler. The caller must
+// supply a fresh association readback that respects the caller's context.
+// The remote endpoint must serve the chosen byte range; no traffic is
+// generated until Sample is called explicitly.
+func NewLinuxParentServiceSampler(source, destination, ifname string, port uint16, resource string, sampleBytes uint32,
+	observe func(context.Context) (ParentAssociation, error)) (*LinuxParentServiceSampler, error) {
+	src, err := netip.ParseAddr(source)
+	if err != nil {
+		return nil, ErrParentTrialInvalid
+	}
+	dst, err := netip.ParseAddr(destination)
+	if err != nil || !src.IsGlobalUnicast() || !dst.IsGlobalUnicast() ||
+		src.Is4() != dst.Is4() || src == dst || ifname == "" || strings.ContainsAny(ifname, "/ \t\r\n") || port == 0 ||
+		!strings.HasPrefix(resource, "/") || strings.ContainsAny(resource, "?#\r\n") ||
+		sampleBytes < MinParentSampleBytes || sampleBytes > MaxParentSampleBytes || observe == nil {
+		return nil, ErrParentTrialInvalid
+	}
+	return &LinuxParentServiceSampler{source: src, destination: dst, ifname: ifname,
+		port: port, resource: resource, bytes: sampleBytes, observe: observe,
+		networkState: sampleNetworkState}, nil
+}
+
+func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association ParentAssociation) (PathServiceSample, error) {
+	if s == nil || !validTrialAssociation(association) || !s.source.IsValid() || !s.destination.IsValid() ||
+		s.ifname == "" || s.port == 0 || s.bytes < MinParentSampleBytes || s.bytes > MaxParentSampleBytes || s.observe == nil || s.networkState == nil {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	// The caller's trial deadline is authoritative. This cap also prevents a
+	// standalone sample from extending beyond the parent-trial probe budget.
+	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if err := s.attest(probeCtx, association); err != nil {
+		return PathServiceSample{}, err
+	}
+	var connectRTT time.Duration
+	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxConnsPerHost: 1,
+		MaxResponseHeaderBytes: 8 << 10,
+		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			start := time.Now()
+			var conn net.Conn
+			var err error
+			if s.dial != nil {
+				conn, err = s.dial(ctx, s.source, s.destination, s.port)
+			} else {
+				family := "tcp4"
+				if s.source.Is6() {
+					family = "tcp6"
+				}
+				d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IP(s.source.AsSlice())}}
+				conn, err = d.DialContext(ctx, family, net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port))))
+			}
+			connectRTT = time.Since(start)
+			return conn, err
+		},
+	}
+	defer transport.CloseIdleConnections()
+	client := http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return ErrParentTrialInvalid }}
+	url := "http://" + net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port))) + s.resource
+	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, nil)
+	if err != nil {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", s.bytes-1))
+	req.Header.Set("Cache-Control", "no-store")
+	req.Header.Set("Accept-Encoding", "identity")
+	start := time.Now()
+	resp, err := client.Do(req)
+	if err != nil {
+		return PathServiceSample{}, fmt.Errorf("backhaul: sample request: %w", err)
+	}
+	defer resp.Body.Close()
+	rangePrefix := fmt.Sprintf("bytes 0-%d/", s.bytes-1)
+	rangeHeader := resp.Header.Get("Content-Range")
+	total, rangeErr := strconv.ParseUint(strings.TrimPrefix(rangeHeader, rangePrefix), 10, 64)
+	if resp.StatusCode != http.StatusPartialContent || resp.ContentLength != int64(s.bytes) ||
+		!strings.HasPrefix(rangeHeader, rangePrefix) || rangeErr != nil || total < uint64(s.bytes) ||
+		resp.Header.Get("Content-Encoding") != "" {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	if n, err := io.CopyN(io.Discard, resp.Body, int64(s.bytes)); err != nil || n != int64(s.bytes) {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	elapsed := time.Since(start)
+	if err := s.attest(probeCtx, association); err != nil {
+		return PathServiceSample{}, err
+	}
+	if connectRTT <= 0 || elapsed <= 0 {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	// Including connection and request overhead gives a conservative goodput
+	// estimate. Both baseline and target use the same endpoint and byte count.
+	bps := uint64(s.bytes) * 8 * uint64(time.Second) / uint64(elapsed)
+	if bps == 0 {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	return PathServiceSample{GoodputBps: bps, RTT: connectRTT}, nil
+}
+
+func (s *LinuxParentServiceSampler) attest(ctx context.Context, association ParentAssociation) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	observed, err := s.observe(ctx)
+	if err != nil || !sameTrialAssociation(observed, association) {
+		return ErrParentTrialInvalid
+	}
+	state, err := s.networkState(ctx, s.ifname)
+	if err != nil || state.BridgeMaster != "" || !sampleSourcePresent(state, s.source) {
+		return ErrParentTrialInvalid
+	}
+	var route string
+	if s.route != nil {
+		route, err = s.route(ctx)
+	} else {
+		family := "-4"
+		if s.source.Is6() {
+			family = "-6"
+		}
+		var raw []byte
+		raw, err = exec.CommandContext(ctx, "ip", family, "route", "get", s.destination.String(), "from", s.source.String()).CombinedOutput()
+		route = string(raw)
+	}
+	if err != nil || !routeUsesParent(route, s.ifname, s.source.String(), s.destination.String()) {
+		return ErrParentTrialInvalid
+	}
+	return nil
+}
+
+func sampleSourcePresent(state ParentNetworkState, source netip.Addr) bool {
+	for _, raw := range append(append([]string(nil), state.Addresses...), state.MasterAddresses...) {
+		prefix, err := netip.ParsePrefix(raw)
+		if err == nil && prefix.Addr() == source {
+			return true
+		}
+	}
+	return false
+}
+
+func sampleNetworkState(ctx context.Context, ifname string) (ParentNetworkState, error) {
+	if err := ctx.Err(); err != nil {
+		return ParentNetworkState{}, err
+	}
+	iface, err := net.InterfaceByName(ifname)
+	if err != nil {
+		return ParentNetworkState{}, err
+	}
+	addresses, err := interfaceAddresses(iface)
+	if err != nil {
+		return ParentNetworkState{}, err
+	}
+	state := ParentNetworkState{Interface: ifname, Addresses: addresses}
+	master, err := os.Readlink(filepath.Join("/sys/class/net", ifname, "master"))
+	if err == nil {
+		state.BridgeMaster = filepath.Base(master)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return ParentNetworkState{}, err
+	}
+	return state, ctx.Err()
+}
