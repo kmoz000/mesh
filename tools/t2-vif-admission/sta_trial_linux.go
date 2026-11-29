@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -147,12 +148,22 @@ func stationEndpoint(name string, verify func() error) error {
 func stationTrialMain(args []string, lowerBand bool) (err error) {
 	controlledReconnect := len(args) == 6 && args[5] == "reconnect"
 	ft := len(args) == 6 && args[5] == "ft"
+	mdid := ""
+	ftDS := len(args) == 7 && args[5] == "ft_ds"
+	if ftDS {
+		md, err := hex.DecodeString(args[6])
+		if err != nil || len(md) != 2 {
+			return errors.New("invalid over-DS mobility domain")
+		}
+		mdid = strings.ToLower(args[6])
+		ft = true
+	}
 	suite := "SAE"
 	if ft {
 		suite = "FT-SAE"
 	}
 	if len(args) != 3 && !(lowerBand && (len(args) == 5 || controlledReconnect || ft)) {
-		return errors.New("station-trial[24] BSSID PRIVATE_STATION_MAC TMPFS_KEY_FILE [SECOND_BSSID BRIDGE_MAC [reconnect|ft]]")
+		return errors.New("station-trial[24] BSSID PRIVATE_STATION_MAC TMPFS_KEY_FILE [SECOND_BSSID BRIDGE_MAC [reconnect|ft|ft_ds MDID]]")
 	}
 	bssid, err := net.ParseMAC(args[0])
 	if err != nil || len(bssid) != 6 || bssid[0]&1 != 0 || bssid.String() != args[0] {
@@ -281,6 +292,26 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 	}
 	daemon := exec.Command("wpa_supplicant", "-Dnl80211", "-i", name, "-c", config)
 	daemon.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	if ftDS {
+		daemon.Args = append(daemon.Args, "-d")
+		trace, e := daemon.StdoutPipe()
+		if e != nil {
+			return e
+		}
+		go func() {
+			scanner := bufio.NewScanner(trace)
+			seen := map[string]bool{}
+			for scanner.Scan() {
+				line := scanner.Text()
+				for _, marker := range []string{"FT: Request", "FT: Response", "FT: Action Response", "FT: Over-the-DS", "FT: Failed", "FT: No valid", "FT: Invalid", "FT: Reassociation", "FT: Starting", "FT: RRB"} {
+					if !seen[marker] && strings.Contains(line, marker) {
+						seen[marker] = true
+						fmt.Printf("SUPPLICANT_FT marker=%q\n", marker)
+					}
+				}
+			}
+		}()
+	}
 	if err = daemon.Start(); err != nil {
 		return err
 	}
@@ -325,7 +356,7 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 		}
 		fmt.Printf("STA_COMPLETED iface=%s ifindex=%d station_mac=%s bssid=%s frequency=%s pmf_required=true key_mgmt=%s\n", name, owner.Ifindex, target, args[0], frequency, suite)
 		if len(args) >= 5 {
-			return roamTrial(name, ctrl, args[0], args[3], args[4], target.String(), m["id"], suite, controlledReconnect, func() error {
+			return roamTrial(name, ctrl, args[0], args[3], args[4], target.String(), m["id"], suite, mdid, controlledReconnect, func() error {
 				live, e := current(name)
 				if e != nil || live != want {
 					return errors.New("station ownership changed")

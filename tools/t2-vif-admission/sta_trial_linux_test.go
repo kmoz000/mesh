@@ -51,3 +51,11 @@ func TestFTOnlyStation(t *testing.T) {
 		t.Fatal(e)
 	}
 }
+
+func TestDSMobilityElement(t *testing.T) {
+	for encoded, want := range map[string]bool{"0001003603ac4301": true, "3603ac4300": false, "3603aa4301": false, "3603ac43": false, "zz": false} {
+		if dsMobilityDomain(encoded, "ac43") != want {
+			t.Fatal(encoded)
+		}
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -78,7 +79,7 @@ func arpStream(ctx context.Context, name, station, bridge string, out chan<- arp
 	}
 }
 
-func roamLeg(name, source, destination, station, bridge, id, suite string, clean bool, cli func(...string) (string, error), check func() error) error {
+func roamLeg(name, source, destination, station, bridge, id, suite, mdid string, clean bool, cli func(...string) (string, error), check func() error) error {
 	if err := check(); err != nil {
 		return err
 	}
@@ -120,6 +121,7 @@ waitBaseline:
 	tcpctx, stopTCP := context.WithTimeout(ctx, 15*time.Second)
 	defer stopTCP()
 	cmd := exec.CommandContext(tcpctx, "iperf3", "-c", "198.18.88.1", "-B", "198.18.88.2", "-t", "11", "-b", "2M", "-i", "0.25", "-J")
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	var data bytes.Buffer
 	cmd.Stdout = &data
 	done := make(chan error, 1)
@@ -164,12 +166,16 @@ waitBaseline:
 	if clean {
 		answer, err = cli("reconnect")
 	} else {
-		answer, err = cli("roam", destination)
+		if mdid != "" {
+			answer, err = cli("ft_ds", destination)
+		} else {
+			answer, err = cli("roam", destination)
+		}
 	}
 	if err != nil || strings.TrimSpace(answer) != "OK" {
 		return fmt.Errorf("ROAM %s rejected", destination)
 	}
-	fmt.Printf("TRANSITION_REQUEST from=%s to=%s clean_reconnect=%t\n", source, destination, clean)
+	fmt.Printf("TRANSITION_REQUEST from=%s to=%s clean_reconnect=%t over_ds=%t\n", source, destination, clean, mdid != "")
 	var confirmed time.Time
 	for time.Since(start) < 9*time.Second {
 		if status(destination) {
@@ -194,12 +200,6 @@ waitBaseline:
 	cancel()
 	<-probeDone
 	close(samples)
-	if err != nil {
-		var failed struct{ Error string }
-		_ = json.Unmarshal(data.Bytes(), &failed)
-		fmt.Printf("TCP_INCOMPLETE from=%s to=%s iperf_error=%q\n", source, destination, failed.Error)
-		return errRoamService
-	}
 	maxGap := time.Duration(0)
 	sent, received := 0, 0
 	var after time.Time
@@ -224,6 +224,13 @@ waitBaseline:
 	}
 	if after.IsZero() || previous.Before(confirmed) || !status(destination) {
 		return errors.New("missing post-handoff evidence")
+	}
+	fmt.Printf("ARP_CONTINUITY from=%s to=%s probes_sent=%d replies_received=%d max_interreply_ms=%.1f\n", source, destination, sent, received, maxGap.Seconds()*1000)
+	if err != nil {
+		var failed struct{ Error string }
+		_ = json.Unmarshal(data.Bytes(), &failed)
+		fmt.Printf("TCP_INCOMPLETE from=%s to=%s iperf_error=%q\n", source, destination, failed.Error)
+		return errRoamService
 	}
 	var r struct {
 		Intervals []struct {
@@ -255,7 +262,7 @@ waitBaseline:
 	return nil
 }
 
-func roamTrial(name, ctrl, first, second, bridge, station, id, suite string, clean bool, stock func() error) error {
+func roamTrial(name, ctrl, first, second, bridge, station, id, suite, mdid string, clean bool, stock func() error) error {
 	if e := apEndpointFree(); e != nil {
 		return e
 	}
@@ -269,7 +276,7 @@ func roamTrial(name, ctrl, first, second, bridge, station, id, suite string, cle
 	cache := func(bssid string) bool {
 		raw, e := cli("bss", bssid)
 		m := apFields(raw)
-		return e == nil && m["bssid"] == bssid && m["ssid"] == testSSID && m["freq"] == "2417" && strings.Contains(m["flags"], "SAE")
+		return e == nil && m["bssid"] == bssid && m["ssid"] == testSSID && m["freq"] == "2417" && strings.Contains(m["flags"], "SAE") && (mdid == "" || dsMobilityDomain(m["ie"], mdid))
 	}
 	if !cache(second) {
 		answer, e := cli("scan", "freq=2417")
@@ -283,13 +290,34 @@ func roamTrial(name, ctrl, first, second, bridge, station, id, suite string, cle
 	if !cache(first) || !cache(second) {
 		return errors.New("both isolated BSSes must be in station cache")
 	}
+	if mdid != "" {
+		fmt.Printf("MDIE both_bssids=true mobility_domain=%s over_ds=true\n", mdid)
+	}
 	answer, e := cli("bssid", id, "00:00:00:00:00:00")
 	if e != nil || strings.TrimSpace(answer) != "OK" {
 		return errors.New("unable to unpin isolated test network")
 	}
-	outward := roamLeg(name, first, second, station, bridge, id, suite, clean, cli, stock)
+	outward := roamLeg(name, first, second, station, bridge, id, suite, mdid, clean, cli, stock)
 	if outward != nil && !errors.Is(outward, errRoamService) {
 		return outward
 	}
-	return errors.Join(outward, roamLeg(name, second, first, station, bridge, id, suite, clean, cli, stock))
+	return errors.Join(outward, roamLeg(name, second, first, station, bridge, id, suite, mdid, clean, cli, stock))
+}
+
+func dsMobilityDomain(encoded, domain string) bool {
+	ies, err := hex.DecodeString(encoded)
+	if err != nil {
+		return false
+	}
+	for len(ies) >= 2 {
+		n := int(ies[1])
+		if n > len(ies)-2 {
+			return false
+		}
+		if ies[0] == 54 {
+			return n == 3 && hex.EncodeToString(ies[2:4]) == domain && ies[4]&1 == 1
+		}
+		ies = ies[2+n:]
+	}
+	return false
 }
