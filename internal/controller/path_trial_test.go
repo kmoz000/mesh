@@ -142,6 +142,26 @@ func TestPathOutcomeNeedsIssuedCommandExactBSSIDAndIndependentResolution(t *test
 	if _, ok := c.PendingPathTrial(ctlAgent); ok {
 		t.Fatal("resolved trial still pending")
 	}
+	h.Sequence++
+	if err := c.checkPathOutcome(cfg, h, applied); err != nil {
+		t.Fatalf("identical terminal Report after resolution rejected: %v", err)
+	}
+	altered := applied
+	altered.ID++
+	if err := c.checkPathOutcome(cfg, h, altered); err != ErrPathOutcome {
+		t.Fatalf("altered outcome after resolution accepted: %v", err)
+	}
+	n.Sequence++
+	n.LastReport = now.Add(3 * time.Second)
+	next := d
+	next.ID++
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, next, now.Add(3*time.Second)); err != ErrPathNotReady {
+		t.Fatalf("new directive armed before terminal outcome Ack: %v", err)
+	}
+	n.PathOutcome = wmproto.PathOutcome{}
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, next, now.Add(3*time.Second)); err != nil {
+		t.Fatalf("fresh next command after outcome clearance: %v", err)
+	}
 	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, d, now); err != ErrPathNotReady {
 		t.Fatalf("replayed directive ID: %v", err)
 	}

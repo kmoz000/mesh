@@ -71,6 +71,7 @@ func (c *Controller) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootID,
 	n := c.find(id)
 	if cfg == nil || n == nil || !cfg.havePinned || cfg.pinnedBoot != boot ||
 		n.Boot != boot || n.Sequence != reportSeq || n.Stale || n.TelemetryStale ||
+		n.PathOutcome != (wmproto.PathOutcome{}) ||
 		n.LastReport.IsZero() || n.LastReport.After(now) ||
 		now.Sub(n.LastReport) > 3*time.Second ||
 		!currentBackhaulBSSID(n, fromBSSID) ||
@@ -137,7 +138,22 @@ func (c *Controller) checkPathOutcome(cfg *agentCfg, h wmproto.Header, o wmproto
 		return nil
 	}
 	p := &cfg.pathTrial
-	if !c.pathDirectives || !p.active || p.firstIssuedAt.IsZero() ||
+	if !c.pathDirectives {
+		return ErrPathOutcome
+	}
+	if !p.active {
+		// A terminal outcome is repeated until its Report is acknowledged.
+		// Keep accepting that exact authenticated statement after an
+		// independent readback resolved the slot; a changed ID/status is not
+		// a new transaction.
+		if p.agentBoot == h.Boot && p.outcome == o &&
+			p.outcome.Status != wmproto.PathOutcomeAccepted &&
+			h.Sequence > p.lastIssuedReportSeq {
+			return nil
+		}
+		return ErrPathOutcome
+	}
+	if p.firstIssuedAt.IsZero() ||
 		p.agentBoot != h.Boot || o.ID != p.directive.ID ||
 		h.Sequence <= p.lastIssuedReportSeq {
 		return ErrPathOutcome
