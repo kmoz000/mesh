@@ -210,7 +210,11 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		matches++
 		target = c
 	}
-	if matches != 1 || !proof.CanObserve(intent.Node, intent.To, target.BSSID) ||
+	readiness := child.PathTelemetry.TrialReadiness
+	if matches != 1 || !readiness.Present || readiness.CurrentBSSID != from ||
+		readiness.TargetBSSID != target.BSSID || readiness.Radio != target.Radio ||
+		readiness.FrequencyMHz != target.FrequencyMHz ||
+		!proof.CanObserve(intent.Node, intent.To, target.BSSID) ||
 		backhaulRadioInMLD(child, target.Radio) ||
 		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
 		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal

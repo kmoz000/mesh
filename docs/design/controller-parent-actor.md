@@ -14,7 +14,11 @@ owned local AP/radio readback and authorized station presence outside the
 packet loop; the controller tick reads those cached snapshots. The applied
 tree comes from fresh authenticated child backhaul records. A fresh agent Report must
 name one current backhaul BSSID, one target candidate with known matching
-AKM/PMF, and a radio with observed band/channel/width. Active MLO links are
+AKM/PMF, and a radio with observed band/channel/width. The Report must also
+carry the agent's optional trial-readiness TLV with the exact source BSSID,
+target BSSID, radio and frequency. An agent without an enabled, locally
+validated trial worker omits this TLV, so the controller cannot issue to it.
+Active MLO links are
 ineligible for this single-STA trial. A Wi-Fi 6 5 GHz one-radio node and a
 Wi-Fi 7 6 GHz two-radio node take the same evidence path; neither width nor
 MLO capability is assumed.

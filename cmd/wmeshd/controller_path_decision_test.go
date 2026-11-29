@@ -73,6 +73,10 @@ func pathDecisionFixture() (wmproto.NodeID, trustedRootPathAPs, []controller.Nod
 		BSSID: local.APBSS[0].BSSID, FrequencyMHz: local.APBSS[0].FrequencyMHz,
 		SSID: local.APBSS[0].SSID, Security: local.APBSS[0].Security,
 		SignalDBm: -48, AgeMS: 100}
+	nodes[1].PathTelemetry.TrialReadiness = pathtelemetry.TrialReadiness{Present: true,
+		Radio: 3, CurrentBSSID: relayAP.BSSID,
+		TargetBSSID:  local.APBSS[0].BSSID,
+		FrequencyMHz: local.APBSS[0].FrequencyMHz}
 	applied := map[wmproto.NodeID]coord.AppliedParent{
 		relay: {Parent: root, SeenAt: now.Add(-time.Second), Verified: true},
 		leaf:  {Parent: relay, SeenAt: now.Add(-time.Second), Verified: true},
@@ -132,6 +136,21 @@ func TestChoosePathDirectiveFailsClosedOnStaleAmbiguousOrUnsupportedEvidence(t *
 		"active prior trial": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
 			n[1].PathTelemetry.DirectiveState.TrialActive = true
 		},
+		"absent trial readiness": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].PathTelemetry.TrialReadiness.Present = false
+		},
+		"wrong readiness source": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].PathTelemetry.TrialReadiness.CurrentBSSID = pathTestMAC(99)
+		},
+		"wrong readiness target": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].PathTelemetry.TrialReadiness.TargetBSSID = pathTestMAC(99)
+		},
+		"wrong readiness radio": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].PathTelemetry.TrialReadiness.Radio++
+		},
+		"wrong readiness frequency": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
+			n[1].PathTelemetry.TrialReadiness.FrequencyMHz++
+		},
 		"MLO current link": func(_ *trustedRootPathAPs, n []controller.Node, _ *fixedParentProof, _ time.Time) {
 			n[1].Radios[0].Flags |= wmproto.RadioMLO
 		},
@@ -160,6 +179,7 @@ func TestChoosePathDirectiveUsesObservedFiveGHzOneRadioProfile(t *testing.T) {
 		nodes[i].PathTelemetry.Candidates[0].FrequencyMHz = 5180
 	}
 	nodes[0].PathTelemetry.APBSS[0].FrequencyMHz = 5180
+	nodes[1].PathTelemetry.TrialReadiness.FrequencyMHz = 5180
 	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy); status != coord.ScheduleReady || d.Directive.FrequencyMHz != 5180 {
 		t.Fatalf("observed 5 GHz profile rejected: status=%s decision=%+v", status, d)
 	}

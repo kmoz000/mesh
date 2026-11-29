@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -36,6 +37,10 @@ func testPathController(t *testing.T, now time.Time) (*Controller, *agentCfg, *N
 	n.PathTelemetry.Candidates[0].Security.AKM = 1
 	n.PathTelemetry.Candidates[0].Security.PMFKnown = true
 	n.PathTelemetry.Candidates[0].Security.PMF = 2
+	n.PathTelemetry.TrialReadiness = pathtelemetry.TrialReadiness{Present: true,
+		Radio: testPathDirective().Radio, CurrentBSSID: pathFromBSSID(),
+		TargetBSSID:  testPathDirective().TargetBSSID,
+		FrequencyMHz: testPathDirective().FrequencyMHz}
 	return c, cfg, n
 }
 
@@ -57,6 +62,31 @@ func TestPathDirectiveRequiresSeparateGateFreshExactBootAndOnePending(t *testing
 		t.Fatalf("ungated directive: %v", err)
 	}
 	c.pathDirectives = true
+	n.PathTelemetry.TrialReadiness.Present = false
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, d, now); err != ErrPathNotReady {
+		t.Fatalf("absent agent trial readiness: %v", err)
+	}
+	n.PathTelemetry.TrialReadiness.Present = true
+	n.PathTelemetry.TrialReadiness.CurrentBSSID = d.TargetBSSID
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, d, now); err != ErrPathNotReady {
+		t.Fatalf("wrong readiness source: %v", err)
+	}
+	n.PathTelemetry.TrialReadiness.CurrentBSSID = from
+	n.PathTelemetry.TrialReadiness.Radio++
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, d, now); err != ErrPathNotReady {
+		t.Fatalf("wrong readiness radio: %v", err)
+	}
+	n.PathTelemetry.TrialReadiness.Radio = d.Radio
+	n.PathTelemetry.TrialReadiness.TargetBSSID = from
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, d, now); err != ErrPathNotReady {
+		t.Fatalf("wrong readiness target: %v", err)
+	}
+	n.PathTelemetry.TrialReadiness.TargetBSSID = d.TargetBSSID
+	n.PathTelemetry.TrialReadiness.FrequencyMHz++
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence, from, d, now); err != ErrPathNotReady {
+		t.Fatalf("wrong readiness frequency: %v", err)
+	}
+	n.PathTelemetry.TrialReadiness.FrequencyMHz = d.FrequencyMHz
 	if err := c.ArmPathDirective(ctlAgent, wmproto.BootID{9}, n.Sequence, from, d, now); err != ErrPathNotReady {
 		t.Fatalf("wrong boot: %v", err)
 	}

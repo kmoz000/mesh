@@ -75,6 +75,7 @@ func (c *Controller) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootID,
 		n.LastReport.IsZero() || n.LastReport.After(now) ||
 		now.Sub(n.LastReport) > 3*time.Second ||
 		!currentBackhaulBSSID(n, fromBSSID) ||
+		!trialReadinessMatches(n.PathTelemetry.TrialReadiness, fromBSSID, directive) ||
 		!freshPathCandidate(n, directive, now) {
 		return ErrPathNotReady
 	}
@@ -88,6 +89,11 @@ func (c *Controller) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootID,
 		fromBSSID: fromBSSID, directive: directive, queuedAt: now}
 	cfg.lastPathDirectiveID = directive.ID
 	return nil
+}
+
+func trialReadinessMatches(r pathtelemetry.TrialReadiness, from [6]byte, d wmproto.PathDirective) bool {
+	return r.Present && r.CurrentBSSID == from && r.TargetBSSID == d.TargetBSSID &&
+		r.Radio == d.Radio && r.FrequencyMHz == d.FrequencyMHz
 }
 
 func currentBackhaulBSSID(n *Node, bssid [6]byte) bool {
