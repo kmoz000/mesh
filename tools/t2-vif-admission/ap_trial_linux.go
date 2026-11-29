@@ -1,8 +1,9 @@
-// The AP trial runs on an already operating, separate 6 GHz radio. It uses
+// The AP trial runs on an already operating radio separate from the backhaul. It uses
 // a fresh socket-owned VIF and an isolated foreground hostapd process.
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -155,6 +156,22 @@ func endpointRoute(name string) error {
 	}
 	return nil
 }
+
+// Keep arbitrary driver output and credential material out of the trial receipt.
+var apEventType = regexp.MustCompile(`AP-STA-(?:CONNECTED|DISCONNECTED)|IEEE 802\.11: (?:authenticated|associated|disassociated)|WPA: pairwise key handshake completed|(?:[Aa]uthentication frame|[Aa]ssociation [Rr]equest)|SAE: (?:Unsupported group|Confirm mismatch|Invalid)|NL80211_CMD_(?:EXTERNAL_AUTH|AUTHENTICATE|ASSOCIATE|DEAUTHENTICATE|DISASSOCIATE|NEW_STATION|DEL_STATION)\b`)
+var apEventCode = regexp.MustCompile(`\b(?:status_code|reason_code|auth_alg|auth_transaction|auth_type|status|reason|group)=[0-9]{1,5}\b`)
+
+func writeAPEvents(out io.Writer, raw io.Reader) {
+	scan := bufio.NewScanner(raw)
+	for scan.Scan() {
+		line := scan.Text()
+		if event := apEventType.FindString(line); event != "" {
+			fields := append([]string{"AP_EVENT", event}, apEventCode.FindAllString(line, -1)...)
+			fmt.Fprintln(out, strings.Join(fields, " "))
+		}
+	}
+}
+
 func heldAP(name string, n int) error {
 	s, err := nl80211.Open()
 	if err != nil {
@@ -192,7 +209,19 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 			err = errors.Join(err, fmt.Errorf("post-trial fallback: %w", e))
 		}
 	}()
-	dir, err := os.MkdirTemp("/tmp", "wmesh-bss-")
+	stage := filepath.Dir(os.Args[0])
+	stage, err = filepath.Abs(stage)
+	if err != nil {
+		return err
+	}
+	if fi, e := os.Lstat(stage); e != nil || !strings.HasPrefix(stage, "/tmp/") || !fi.IsDir() || fi.Mode().Perm() != 0700 || fi.Sys().(*syscall.Stat_t).Uid != 0 {
+		return errors.New("trial requires private root-owned tmpfs stage")
+	}
+	var stageFS syscall.Statfs_t
+	if err := syscall.Statfs(stage, &stageFS); err != nil || stageFS.Type != 0x01021994 {
+		return errors.New("trial staging filesystem must be tmpfs")
+	}
+	dir, err := os.MkdirTemp(stage, "wmesh-bss-")
 	if err != nil {
 		return err
 	}
@@ -215,20 +244,11 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 		if !strings.HasPrefix(filepath.Clean(saeFile), "/tmp/") {
 			return errors.New("need private tmpfs SAE path")
 		}
-		fi, e := os.Lstat(saeFile)
-		if e != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != 0600 || fi.Sys().(*syscall.Stat_t).Uid != 0 {
-			return errors.New("SAE file must be private and root-owned")
+		key, err = privateSAE(saeFile)
+		if err != nil {
+			return err
 		}
-		raw, e := os.ReadFile(saeFile)
-		if e != nil {
-			return e
-		}
-		key = strings.TrimSpace(string(raw))
-		clear(raw)
-		if len(key) != 48 || !regexp.MustCompile("^[a-f0-9]+$").MatchString(key) {
-			return errors.New("invalid trial key format")
-		}
-		ssid = "camesh-trial-local"
+		ssid = testSSID
 	} else {
 		if _, err = rand.Read(secret[:]); err != nil {
 			return err
@@ -314,7 +334,16 @@ func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
 		return e
 	}
 	defer logFile.Close()
-	daemon := exec.Command("hostapd", config)
+	// Filter the private hostapd debug log after the child has stopped.
+	defer func() {
+		file, e := os.Open(logName)
+		if e == nil {
+			defer file.Close()
+			writeAPEvents(os.Stdout, file)
+		}
+	}()
+
+	daemon := exec.Command("hostapd", "-d", config)
 	daemon.Stdout, daemon.Stderr = logFile, logFile
 	daemon.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	if e = daemon.Start(); e != nil {

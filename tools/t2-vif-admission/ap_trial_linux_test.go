@@ -25,3 +25,12 @@ func TestStandalone2GProfile(t *testing.T) {
 		t.Fatal("2.4 GHz profile mismatch")
 	}
 }
+
+func TestAPReceiptOmitsRawDriverText(t *testing.T) {
+	const log = "sae_password=hidden\nWPA: pairwise key handshake completed secret=hidden\nNL80211_CMD_DEL_STATION reason_code=8 extra=hidden\n"
+	var out strings.Builder
+	writeAPEvents(&out, strings.NewReader(log))
+	if got, want := out.String(), "AP_EVENT WPA: pairwise key handshake completed\nAP_EVENT NL80211_CMD_DEL_STATION reason_code=8\n"; got != want {
+		t.Fatalf("receipt %q, want %q", got, want)
+	}
+}
