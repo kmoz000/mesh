@@ -1908,22 +1908,33 @@ func runAgent(args []string) error {
 		health.model = model
 	}
 	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
+	var pathCache *pathTelemetryCache
+	var pathSource agent.PathTelemetrySource
+	if *protocolV3 {
+		pathCache = newRuntimePathTelemetryCache(bhMgr)
+		pathSource = pathCache
+	}
 	ag, err := agent.New(agent.Config{
-		Network:    network,
-		Self:       self,
-		Controller: ctrlID,
-		KeyID:      uint16(*keyID),
-		Key:        key,
-		Neighbors:  neighbors,
-		Radios:     radioSrc,
-		Position:   positionSourceOrNil(gpsSrc),
-		ProtocolV3: *protocolV3,
+		Network:       network,
+		Self:          self,
+		Controller:    ctrlID,
+		KeyID:         uint16(*keyID),
+		Key:           key,
+		Neighbors:     neighbors,
+		Radios:        radioSrc,
+		Position:      positionSourceOrNil(gpsSrc),
+		ProtocolV3:    *protocolV3,
+		PathTelemetry: pathSource,
 	})
 	for i := range key { // wipe the key copy from this frame; the codec holds its own HMAC state
 		key[i] = 0
 	}
 	if err != nil {
 		return err
+	}
+	if pathCache != nil {
+		stopPathTelemetry := startPathTelemetryWorker(pathCache)
+		defer stopPathTelemetry()
 	}
 
 	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}

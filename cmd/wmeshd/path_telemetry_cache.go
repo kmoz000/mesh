@@ -68,6 +68,19 @@ func newPathTelemetryCache(aps []pathAPSource, stations []pathCandidateSource) *
 	return c
 }
 
+// SetAPSources replaces the bounded AP socket set after hostapd discovery.
+// Refresh copies it under the lock before doing any socket I/O.
+func (c *pathTelemetryCache) SetAPSources(aps []pathAPSource) {
+	if c == nil {
+		return
+	}
+	c.mu.Lock()
+	c.aps = [pathtelemetry.MaxAPBSS]pathAPSource{}
+	c.numAP = min(len(aps), len(c.aps))
+	copy(c.aps[:], aps[:c.numAP])
+	c.mu.Unlock()
+}
+
 // Refresh performs a bounded read if the interval has elapsed. The read
 // functions are allowed to fail independently; no raw control reply is logged.
 func (c *pathTelemetryCache) Refresh(now time.Time) {
