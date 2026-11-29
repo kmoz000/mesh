@@ -47,6 +47,7 @@ func (f *fakePathControl) ArmPathDirective(id wmproto.NodeID, boot wmproto.BootI
 func (f *fakePathControl) PendingPathTrial(_ wmproto.NodeID) (controller.PathTrial, bool) {
 	return f.trial, f.active
 }
+func (f *fakePathControl) HasPendingPathTrial() bool { return f.active }
 func (f *fakePathControl) ResolvePathDirective(_ wmproto.NodeID, observed [6]byte, at, now time.Time) error {
 	if at.IsZero() || at.After(now) || observed != f.trial.Outcome.ObservedBSSID {
 		return controller.ErrPathNotReady

@@ -52,6 +52,25 @@ func testPathDirective() wmproto.PathDirective {
 		FrequencyMHz: 6595, TrialSeconds: 15}
 }
 
+func TestHasPendingPathTrialTracksControllerRegistry(t *testing.T) {
+	now := time.Unix(1000, 0)
+	c, cfg, n := testPathController(t, now)
+	if c.HasPendingPathTrial() {
+		t.Fatal("new controller reported a pending trial")
+	}
+	if err := c.ArmPathDirective(ctlAgent, n.Boot, n.Sequence,
+		pathFromBSSID(), testPathDirective(), now); err != nil {
+		t.Fatal(err)
+	}
+	if !c.HasPendingPathTrial() {
+		t.Fatal("actor restart could miss retained controller transaction")
+	}
+	cfg.pathTrial.active = false
+	if c.HasPendingPathTrial() {
+		t.Fatal("resolved controller transaction remained pending")
+	}
+}
+
 func TestPathDirectiveRequiresSeparateGateFreshExactBootAndOnePending(t *testing.T) {
 	now := time.Unix(1000, 0)
 	c, cfg, n := testPathController(t, now)

@@ -137,6 +137,22 @@ func (c *Controller) PendingPathTrial(id wmproto.NodeID) (PathTrial, bool) {
 		FirstIssuedAt: p.firstIssuedAt, Outcome: p.outcome, OutcomeAt: p.outcomeAt}, true
 }
 
+// HasPendingPathTrial lets a newly constructed actor fail closed if the
+// controller retained a command that the actor has not reconciled. The
+// controller's agent registry, not a possibly stale topology snapshot, is
+// authoritative for this check.
+func (c *Controller) HasPendingPathTrial() bool {
+	if c == nil {
+		return false
+	}
+	for i := range c.agents {
+		if c.agents[i].pathTrial.active {
+			return true
+		}
+	}
+	return false
+}
+
 // checkPathOutcome runs before the exchange challenge is consumed. A forged,
 // out-of-order or mismatched outcome cannot erase the pending transaction.
 func (c *Controller) checkPathOutcome(cfg *agentCfg, h wmproto.Header, o wmproto.PathOutcome) error {

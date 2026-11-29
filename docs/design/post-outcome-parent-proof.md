@@ -22,12 +22,21 @@ seconds. A Report sent immediately in answer to the challenge may contain no
 proof if the worker has not finished yet; the normal two-second Query cadence
 allows a later Report to carry it.
 
-**Live actor wiring remains disabled.** The actor must issue the exact Query
-only after a terminal child outcome, retain the challenge across the parent
-Report exchange, and resolve only after this verifier accepts an authenticated
-matching proof. It must handle lost Queries and Reports, controller restart,
-reordered reports, and two children sharing one AP without reusing an old
-proof. Those end-to-end actor tests and hardware qualification are still
-required. Per-port forwarding proof is also missing for bridged T2 traffic.
-Remote parent trial issuance and resolution remain fail-closed until those
-gates pass.
+The controller actor now has an **injected, simulation-only** remote proof
+adapter. It treats an authenticated owned-AP Report plus an independently
+bound station MAC as the ability to attempt a challenge, not as proof of a
+completed switch. After a terminal child outcome it sends one exact v3 Query,
+retains the encoded exchange, and retries that same packet at most twice at
+one-second spacing. It resolves only after a later authenticated parent
+Report carries the matching challenged proof. A lost or reordered Report,
+wrong exchange, changed parent boot, timeout, or actor recreation leaves the
+controller's pending command occupied. The actor globally serializes trials,
+so a second child cannot replace an outstanding challenge. Software tests
+cover those cases and the full Query → agent queue → later Report wire path.
+
+**Live runtime wiring remains disabled.** The production T2 runtime still
+supplies root-only AP readback, not the remote adapter or a remote Query
+sender. The actor's software tests do not prove RF association, link
+forwarding, or router-local rollback. Per-port forwarding proof is also
+missing for bridged traffic. Remote parent trial issuance and resolution
+remain fail-closed until those hardware gates pass.

@@ -33,6 +33,7 @@ type pathTrialControl interface {
 	ArmPathDirective(wmproto.NodeID, wmproto.BootID, uint64, [6]byte, wmproto.PathDirective, time.Time) error
 	PendingPathTrial(wmproto.NodeID) (controller.PathTrial, bool)
 	ResolvePathDirective(wmproto.NodeID, [6]byte, time.Time, time.Time) error
+	HasPendingPathTrial() bool
 }
 
 // controllerPathActor serializes all automatic parent transactions. A lost
@@ -40,12 +41,13 @@ type pathTrialControl interface {
 // never permits another switch. The runtime must explicitly construct it with
 // a parent-side readback source after enabling v3 and the experimental gate.
 type controllerPathActor struct {
-	root    wmproto.NodeID
-	control pathTrialControl
-	proof   parentSideReadback
-	policy  coord.SwitchSchedulePolicy
-	nextID  uint64
-	pending *pathIssueDecision
+	root            wmproto.NodeID
+	control         pathTrialControl
+	proof           parentSideReadback
+	policy          coord.SwitchSchedulePolicy
+	nextID          uint64
+	pending         *pathIssueDecision
+	remoteChallenge *remoteParentChallenge
 }
 
 func newControllerPathActor(root wmproto.NodeID, c pathTrialControl,
@@ -66,6 +68,9 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 	applied map[wmproto.NodeID]coord.AppliedParent, now time.Time) coord.ScheduleStatus {
 	if a == nil || now.IsZero() {
 		return coord.ScheduleInvalidInput
+	}
+	if remote, ok := a.proof.(postOutcomeParentProof); ok {
+		remote.RefreshParents(nodes, now)
 	}
 	if a.pending != nil {
 		p := a.pending
@@ -90,7 +95,42 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		if trial.Outcome.Status == wmproto.PathOutcomeApplied {
 			parent, bssid = p.Scheduled.To, p.Directive.TargetBSSID
 		}
-		observedAt, ok := a.proof.Observe(p.Node, parent, bssid, now)
+		var observedAt time.Time
+		var ok bool
+		if parent == a.root {
+			if a.remoteChallenge != nil {
+				return coord.ScheduleReconcileRequired
+			}
+			observedAt, ok = a.proof.Observe(p.Node, parent, bssid, now)
+		} else {
+			remote, capable := a.proof.(postOutcomeParentProof)
+			if !capable {
+				return coord.ScheduleReconcileRequired
+			}
+			if a.remoteChallenge == nil {
+				if !now.After(trial.OutcomeAt) {
+					return coord.SchedulePending
+				}
+				if now.After(trial.OutcomeAt.Add(6 * time.Second)) {
+					return coord.ScheduleReconcileRequired
+				}
+				challenge, started := remote.StartChallenge(p.Node, parent, bssid, trial.OutcomeAt, now)
+				if !started {
+					return coord.ScheduleReconcileRequired
+				}
+				a.remoteChallenge = &challenge
+				return coord.SchedulePending
+			}
+			challenge := *a.remoteChallenge
+			if challenge.child != p.Node || challenge.parent != parent ||
+				challenge.bssid != bssid || !challenge.outcomeAt.Equal(trial.OutcomeAt) {
+				return coord.ScheduleReconcileRequired
+			}
+			observedAt, ok = remote.ObserveChallenge(challenge, now)
+			if !ok && !now.After(trial.OutcomeAt.Add(6*time.Second)) {
+				return coord.SchedulePending
+			}
+		}
 		resolveNow := now
 		// The parent-side hostapd read occurs after the tick timestamp. Use
 		// that later instant for Controller.ResolvePathDirective, but refuse
@@ -107,8 +147,17 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 			a.control.ResolvePathDirective(p.Node, bssid, observedAt, resolveNow) != nil {
 			return coord.ScheduleReconcileRequired
 		}
+		if a.remoteChallenge != nil {
+			a.proof.(postOutcomeParentProof).ClearChallenge(*a.remoteChallenge)
+			a.remoteChallenge = nil
+		}
 		a.pending = nil
 		return coord.ScheduleReady
+	}
+	// A recreated actor must not issue a second command while its controller
+	// still owns a transaction from the previous actor instance.
+	if a.control.HasPendingPathTrial() {
+		return coord.ScheduleReconcileRequired
 	}
 	decision, status := choosePathDirective(a.root, local, nodes, applied,
 		a.proof, now, a.nextID, a.policy)

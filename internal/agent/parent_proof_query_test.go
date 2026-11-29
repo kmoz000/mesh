@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/agent"
+	"wantasticmesh/internal/controller"
 	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
@@ -18,12 +19,14 @@ type queuedParentProof struct {
 type parentProofSource struct {
 	requests []queuedParentProof
 	owner    [6]byte
+	proof    pathtelemetry.ParentProof
 }
 
 func (s *parentProofSource) Snapshot(time.Time) (pathtelemetry.Extras, bool) {
 	var e pathtelemetry.Extras
 	e.NumAPBSS = 1
 	e.APBSS[0] = pathtelemetry.APBSS{BSSID: s.owner, FrequencyMHz: 5955, SSID: "mesh"}
+	e.ParentProof = s.proof
 	return e, true
 }
 
@@ -61,5 +64,29 @@ func TestAuthenticatedV3QueryQueuesExactParentProofOffLoop(t *testing.T) {
 	got := source.requests[0]
 	if got.challenge != challenge || got.bssid != bssid || got.station != sta {
 		t.Fatalf("wrong challenge request: %+v", got)
+	}
+	// The immediate Report precedes the independent hostapd worker. Accept
+	// that Report, then simulate the worker's fresh exact read before the next
+	// normal authenticated exchange.
+	var ack [wmproto.MaxDatagram]byte
+	_, verdict, reply, err := c.HandleInbound(out, ack[:], now.Add(time.Second))
+	if err != nil || verdict != wmproto.VerdictFresh || len(reply) == 0 {
+		t.Fatalf("immediate report rejected: verdict=%v err=%v", verdict, err)
+	}
+	if _, err := ag.HandleInbound(reply, report[:], now.Add(time.Second)); err != nil {
+		t.Fatalf("immediate ack rejected: %v", err)
+	}
+	source.proof = pathtelemetry.ParentProof{Present: true, Challenge: challenge,
+		BSSID: bssid, StationMAC: sta, AgeMS: 10}
+	w := exchange(t, c, ag, now.Add(2*time.Second))
+	var nodes [1]controller.Node
+	if c.Nodes(nodes[:]) != 1 || !nodes[0].PathTelemetry.ParentProof.Present ||
+		nodes[0].PathTelemetry.ParentProof.Challenge != challenge ||
+		nodes[0].PathTelemetry.ParentProof.BSSID != bssid ||
+		nodes[0].PathTelemetry.ParentProof.StationMAC != sta {
+		t.Fatalf("fresh challenged proof did not traverse authenticated Report: %+v", nodes[0])
+	}
+	if _, verdict, _, _ := c.HandleInbound(w.report, ack[:], now.Add(3*time.Second)); verdict == wmproto.VerdictFresh {
+		t.Fatal("replayed challenged Report accepted as fresh")
 	}
 }
