@@ -39,6 +39,13 @@ run. Client roaming probes can bind their raw ICMP socket to that device and
 the analyzer rejects another interface. Neither tool creates a client or a
 field result.
 
+The [read-only router-as-client capacity audit](t2-router-as-client-capacity-plan-2026-11-29.md)
+found a possible temporary root managed station on an independent 6 GHz
+radio, but the relay client AP requires a dedicated EAP test identity and the
+two AP widths differ. A guarded, unbridged trial could measure one real
+over-air AP path if those preflights pass. It would still not prove consumer
+client throughput or roaming; no VIF or route was changed in the audit.
+
 The read-only [client-station diagnostic](../design/client-roaming-runtime-gap.md)
 can now check an exact local AP socket, BSSID, security readback and authorized
 station. Status reports roaming dispatch disabled even if its opt-in flag is
@@ -87,8 +94,14 @@ event and later independent, source-bound traffic outcome. It rejects
 suspected attacks, injected faults, model-influenced actions, ambiguous probe
 windows and missing required counters; updates have drift, flash-write and
 frozen-holdout guards. Its clean/adversarial replay is synthetic, and the
-adapter has no daemon feed or live actuator. No field accuracy or continuous
+ adapter has no qualified daemon outcome feed or live actuator. No field accuracy or continuous
 on-device learning result is claimed yet.
+
+An opt-in [runtime deterministic evidence stream](../design/online-shadow-runtime-evidence.md)
+now records exact boot, radio, peer, interface, rule bits, V2 features and
+source/route readback. It explicitly marks independent outcome and action
+journal absent and cannot feed the online adapter until those collectors and
+a versioned, multi-device field holdout are qualified.
 
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
