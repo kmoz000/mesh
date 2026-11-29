@@ -108,6 +108,12 @@ likewise proves that a local relay ping can pass while end-to-end client
 forwarding fails. This is a measured failure of the current routed profile,
 not a physical four-address or wired-client result.
 
+A [read-only four-address feasibility audit](t2-fouraddr-feasibility-2026-11-29.md)
+confirmed the active relay STA remains outside `br-lan` with four-address
+mode disabled. The earlier isolated four-address transport pilot did not
+prove downstream client forwarding. Relay's active 5 GHz client AP and root's
+5 GHz backhaul AP occupy incompatible channels for same-radio concurrency.
+
 The earlier DHCP audit found root's pool included relay gateway `.2` and
 overlapped relay's pool. The [guarded split](t2-dhcp-pool-split-2026-11-29.md)
 now makes the live IPv4 pools disjoint and excludes both router addresses.
@@ -120,6 +126,15 @@ bidirectional client traffic with a distinct relay subnet and scoped route.
 Its planner rejects the current shared T2 client `/24` and missing route or
 firewall proof despite the now disjoint DHCP ranges; no fallback
 configuration has been applied to either router.
+
+A [guarded disposable live T2 trial](routed-client-live-t2-2026-11-29.md)
+placed a virtual client in a distinct relay subnet with exact scoped firewall
+rules and a root return route. Concurrent source-bound 100 ms traffic passed
+100/100 in each direction; post-cleanup radio probes passed 30/30 each way.
+The route, rules, namespace and veth were removed, with boot/config/daemon
+identities unchanged. This proves a possible L3 path on the T2 pair, but no
+physical client, roaming continuity, production route lifecycle or wired
+failover.
 
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
