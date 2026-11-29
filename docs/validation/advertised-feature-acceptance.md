@@ -37,6 +37,12 @@ probe. It found two three-miss traffic outages and eight apparent precursor
 rows, all attributable to forced faults. There are zero qualified natural
 positive field events, so V2 field accuracy remains unmeasured.
 
+The [MLO management-route audit](t2-mlo-management-route-audit-2026-11-29.md)
+found both router management IPs and the apparent Ethernet forward reached
+through host tunnels. It therefore does not establish an independent
+host-reachable recovery path for another active MLO AP rearm. The retained
+root MLD links remain inert and the relay MLD has no associated link.
+
 The opt-in [parent service sampler](../design/parent-service-sampler.md) now
 requires source-bound, acknowledged upload and exact-length download evidence
 under one deadline, plus association and route attestations around both
