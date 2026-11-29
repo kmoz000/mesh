@@ -199,11 +199,20 @@ func safeState(path string) bool {
 	if os.Getenv("CAMESHD_GUARD_TEST") == "1" {
 		return true
 	}
+	if filepath.Base(path) == "state" {
+		trial := filepath.Base(filepath.Dir(path))
+		if filepath.Dir(filepath.Dir(path)) != "/tmp" || !strings.HasPrefix(trial, "cameshd-procd-dummy-") || len(trial) != len("cameshd-procd-dummy-")+16 {
+			return false
+		}
+		for _, c := range trial[len("cameshd-procd-dummy-"):] {
+			if !strings.ContainsRune("0123456789abcdef", c) {
+				return false
+			}
+		}
+		return true
+	}
 	base := filepath.Base(path)
 	prefix := "cameshd-rollout-"
-	if strings.HasPrefix(base, "cameshd-procd-dummy-") {
-		prefix = "cameshd-procd-dummy-"
-	}
 	if !strings.HasPrefix(base, prefix) || len(base) != len(prefix)+16 || filepath.Dir(path) != "/root" {
 		return false
 	}

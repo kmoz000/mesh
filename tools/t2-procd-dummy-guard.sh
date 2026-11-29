@@ -8,12 +8,11 @@ case "$token" in ''|*[!0-9a-f]*) echo bad_token >&2; exit 2;; esac
 prefix=${CAMESHD_DUMMY_TEST_ROOT:-}
 case "$prefix" in '') ;; /*) [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ] || exit 2;; *) exit 2;; esac
 p() { printf '%s%s\n' "$prefix" "$1"; }
-service="cameshd-procd-trial-$token"
-state=$(p "/root/cameshd-procd-dummy-$token")
-active=$(p /etc/cameshd-procd-dummy.active)
-hook=$(p /etc/init.d/cameshd-procd-dummy-cleanup)
-guard_script=$(p /root/t2-procd-dummy-guard.sh)
 trial_tmp=$(p "/tmp/cameshd-procd-dummy-$token")
+service="cameshd-procd-trial-$token"
+state="$trial_tmp/state"
+active="$trial_tmp/active"
+guard_script="$trial_tmp/guard.sh"
 ubus=${CAMESHD_DUMMY_TEST_UBUS:-ubus}
 bootid() {
     if [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ]; then echo mock-boot
@@ -61,21 +60,15 @@ cleanup() {
     absent || fail service_still_present
     [ -f "$guard_script" ] && [ ! -L "$guard_script" ] &&
         [ "$(sha256sum "$guard_script" | awk '{print $1}')" = "$(cat "$state/guard.sha256")" ] || fail guard_owner_drift
-    [ -f "$hook" ] && [ ! -L "$hook" ] &&
-        [ "$(sha256sum "$hook" | awk '{print $1}')" = "$(cat "$state/hook.sha256")" ] || fail boot_hook_owner_drift
     rm -f "$active" "$state/watch.ready"
-    "$hook" disable >/dev/null 2>&1 || :
     sync
     [ ! -L "$trial_tmp" ] || fail trial_tmp_symlink
     rm -rf "$trial_tmp"
-    rm -f "$guard_script" "$hook" "$(p /tmp/t2-procd-dummy-guard.sh)" "$(p /tmp/t2-procd-dummy-boot.sh)" "$(p "/tmp/cameshd-procd-dummy-$token.log")"
-    rm -rf "$state"
 }
 case "$action" in
  preflight)
     [ ! -e "$active" ] && [ ! -L "$active" ] && [ ! -e "$state" ] || fail another_trial_active
-    [ -x "$hook" ] || fail boot_hook_missing
-    [ -L "$(p /etc/rc.d/S13cameshd-procd-dummy-cleanup)" ] || [ "${CAMESHD_DUMMY_TEST:-0}" = 1 ] || fail boot_hook_not_enabled
+    [ -d "$trial_tmp" ] && [ ! -L "$trial_tmp" ] && [ -f "$guard_script" ] || fail stage_missing
     absent || fail service_preexists
     echo preflight_ok
     ;;
@@ -87,14 +80,13 @@ case "$action" in
     mkdir -m 0700 "$state"
     [ -f "$guard_script" ] && [ ! -L "$guard_script" ] || fail guard_missing
     sha256sum "$guard_script" | awk '{print $1}' > "$state/guard.sha256"
-    sha256sum "$hook" | awk '{print $1}' > "$state/hook.sha256"
     [ -x "$trial_tmp/guard-exec" ] && [ ! -L "$trial_tmp/guard-exec" ] || fail helper_missing
     sha256sum "$trial_tmp/guard-exec" | awk '{print $1}' > "$state/helper.sha256"
     bootid > "$state/boot_id"
     now=$(uptime); printf '%s\n' "$((now + duration))" > "$state/deadline"
     : > "$state/ready"
     sync
-    nohup sh "$0" watch "$token" </dev/null > "$(p "/tmp/cameshd-procd-dummy-$token.log")" 2>&1 &
+    nohup sh "$0" watch "$token" </dev/null > "$trial_tmp/watch.log" 2>&1 &
     n=0
     until [ -f "$state/watch.ready" ] && watch_alive; do
         n=$((n+1)); [ "$n" -lt 30 ] || fail watcher_start_failed
@@ -154,7 +146,7 @@ case "$action" in
         sleep 1
     done
     ;;
- cleanup|boot)
+ cleanup)
     check_active
     cleanup
     echo cleaned
@@ -164,5 +156,5 @@ case "$action" in
     watch_alive
     printf 'service=%s\ndeadline=%s\nboot_id=%s\n' "$service" "$(cat "$state/deadline")" "$(cat "$state/boot_id")"
     ;;
- *) echo 'usage: guard preflight|arm|late-start|late-clear|watch|cleanup|boot|status 16-hex-token [60|3|12]' >&2; exit 2;;
+ *) echo 'usage: guard preflight|arm|late-start|late-clear|watch|cleanup|status 16-hex-token [60|3|12]' >&2; exit 2;;
 esac

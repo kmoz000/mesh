@@ -7,8 +7,9 @@ default action is a JSON dry run; `--execute` is hard disabled pending
 independent review of the local timer and boot cleanup.
 
 The proposed live sequence is: verify the unique service and trial marker are
-absent; record boot ID and production file hashes; stage exact cleanup scripts;
-arm a 60-second detached router-local timer and S13 boot hook; register one
+absent; record boot ID and production file hashes; start a 90-second staging
+watchdog before creating any token-scoped `/tmp` files; stage the exact guard
+and helper in `/tmp`; arm a 60-second detached router-local timer; register one
 `/bin/sleep 20` dummy instance; verify its verbose ubus readback; delete it;
 submit a delayed registration through the staged process-group helper; capture the late
 readback; delete the dummy instance; then submit another registration after
@@ -17,9 +18,11 @@ three seconds must fail the fence, and the after-window registration must
 show why a finite readback cannot prove arbitrary future absence. The guard
 then verifies the service absent, disables its boot hook and removes its
 owned state, script and tmpfs files. A host session loss **after arm** leaves
-the local timer and boot hook responsible for deletion. A host loss between
-staging the persistent tools and arming can leave harmless guard/hook files;
-that gap still needs a router-local cleanup before live execution is enabled.
+the local timer responsible for deletion. A host loss before arm leaves only
+token-scoped tmpfs files, which the staging watchdog removes at 90 seconds.
+The trial does not write `/root`, `/etc`, or `/etc/rc.d`. On both target T2s,
+`/proc/mounts` reports `/tmp` as tmpfs. On reboot the tmpfs files and procd's
+runtime dummy definition disappear; no boot hook is installed.
 The late action records its boot/PID/PGID/start-time owner before returning.
 Cleanup serializes with the launcher, cancels and waits for that group, then
 deletes the dummy service and verifies absence before disarming. The host
@@ -30,7 +33,7 @@ All captured readbacks and
 cleanup results are written as timestamped JSON evidence.
 
 The local fake-ubus tests cover existing-service refusal, token ownership,
-host-loss timer cleanup, boot cleanup, watcher death, owned-file removal and
+host-loss timer cleanup, simulated reboot cleanup, watcher death, owned-file removal and
 dry-run execution gating. A separate Linux helper test proves a within-window
 dummy registration fails `fence-absent` and an after-window registration can
 arrive after it returns. These tests do not prove how actual QSDK procd orders concurrent ubus

@@ -20,7 +20,6 @@ import time
 
 HERE = Path(__file__).resolve().parent
 GUARD = HERE / "t2-procd-dummy-guard.sh"
-BOOT = HERE / "t2-procd-dummy-boot.sh"
 NODES = {"root": "10.255.255.38", "relay": "10.255.255.39"}
 SSH_OPTS = ["-o", "NumberOfPasswordPrompts=1", "-o", "ConnectTimeout=5",
             "-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlgorithms=+ssh-rsa",
@@ -69,13 +68,9 @@ def record(evidence, phase, value):
 
 
 def preflight(role, name, evidence):
-    output = ssh(role, "set -e; command -v ubus; command -v flock; cat /proc/sys/kernel/random/boot_id; "
-                       "test ! -e /etc/cameshd-procd-dummy.active; "
-                       "test ! -L /etc/cameshd-procd-dummy.active; "
-                       "test ! -e /root/t2-procd-dummy-guard.sh; "
-                       "test ! -L /root/t2-procd-dummy-guard.sh; "
-                       "test ! -e /etc/init.d/cameshd-procd-dummy-cleanup; "
-                       "test ! -L /etc/init.d/cameshd-procd-dummy-cleanup; "
+    output = ssh(role, "set -e; command -v ubus; command -v flock; "
+                       "awk '$2==\"/tmp\" && $3==\"tmpfs\" {found=1} END{exit !found}' /proc/mounts; "
+                       "cat /proc/sys/kernel/random/boot_id; "
                        "sha256sum /usr/sbin/wmeshd /etc/init.d/wmeshd")
     lines = output.splitlines()
     if len(lines) != 5 or not re.fullmatch(r"[0-9a-f-]{36}", lines[2]):
@@ -89,28 +84,29 @@ def preflight(role, name, evidence):
 
 
 def stage(role, token, helper):
-    scp(role, GUARD, "/tmp/t2-procd-dummy-guard.sh")
-    scp(role, BOOT, "/tmp/t2-procd-dummy-boot.sh")
-    ssh(role, "set -e; test ! -e /etc/cameshd-procd-dummy.active; "
-              "test ! -L /etc/cameshd-procd-dummy.active; "
-              "test ! -e /root/t2-procd-dummy-guard.sh; "
-              "test ! -L /root/t2-procd-dummy-guard.sh; "
-              "test ! -e /etc/init.d/cameshd-procd-dummy-cleanup; "
-              "test ! -L /etc/init.d/cameshd-procd-dummy-cleanup; "
-              "cp /tmp/t2-procd-dummy-guard.sh /root/t2-procd-dummy-guard.sh; "
-              "chmod 700 /root/t2-procd-dummy-guard.sh; "
-              "cp /tmp/t2-procd-dummy-boot.sh /etc/init.d/cameshd-procd-dummy-cleanup; "
-              "chmod 755 /etc/init.d/cameshd-procd-dummy-cleanup; "
-              "/etc/init.d/cameshd-procd-dummy-cleanup enable; sync")
     remote = f"/tmp/cameshd-procd-dummy-{token}"
-    ssh(role, f"mkdir -m 700 {remote}")
+    ssh(role, stage_init_command(remote, 90))
+    scp(role, GUARD, remote + "/guard.sh")
     scp(role, helper, remote + "/guard-exec")
-    ssh(role, f"chmod 700 {remote}/guard-exec")
+    ssh(role, f"chmod 700 {remote}/guard.sh {remote}/guard-exec")
     if ssh(role, f"sha256sum {remote}/guard-exec").split()[0] != sha(helper):
         raise RuntimeError("staged dummy guard helper digest drift")
-    hashes = ssh(role, "sha256sum /root/t2-procd-dummy-guard.sh /etc/init.d/cameshd-procd-dummy-cleanup").splitlines()
-    if len(hashes) != 2 or [line.split()[0] for line in hashes] != [sha(GUARD), sha(BOOT)]:
+    hashes = ssh(role, f"sha256sum {remote}/guard.sh").splitlines()
+    if len(hashes) != 1 or hashes[0].split()[0] != sha(GUARD):
         raise RuntimeError("staged dummy rollback tool digest drift")
+
+
+def stage_init_command(remote, seconds):
+    if not re.fullmatch(r"/tmp/cameshd-procd-dummy-[0-9a-f]{16}", remote):
+        raise ValueError("unsafe staging directory")
+    if seconds < 1 or seconds > 90:
+        raise ValueError("unsafe staging timeout")
+    # Timer starts before mkdir. Any SSH loss after mkdir leaves its cleanup
+    # process alive; no persistent path is written at any stage.
+    return (f"set -e; test ! -e {remote}; test ! -L {remote}; "
+            f"nohup sh -c 'sleep {seconds}; if test ! -f {remote}/active && test ! -L {remote}; "
+            f"then rm -rf {remote}; fi' </dev/null >/dev/null 2>&1 & "
+            f"mkdir -m 700 {remote}")
 
 
 def guard(role, action, token, *args):
@@ -118,7 +114,7 @@ def guard(role, action, token, *args):
         raise ValueError("unsafe dummy guard command")
     if any(not re.fullmatch(r"[0-9]+", value) for value in args):
         raise ValueError("unsafe dummy guard argument")
-    return ssh(role, "sh /root/t2-procd-dummy-guard.sh " + " ".join((action, token, *args)), 30)
+    return ssh(role, f"sh /tmp/cameshd-procd-dummy-{token}/guard.sh " + " ".join((action, token, *args)), 30)
 
 
 def production_snapshot(role):
@@ -194,11 +190,7 @@ def cleanup_tools(role, token, name, evidence):
         if list_service(role, name):
             raise RuntimeError("dummy service remains after cleanup")
     # The local guard removes every owned file after exact-hash checks.
-    ssh(role, "set -e; test ! -e /etc/cameshd-procd-dummy.active; "
-              "test ! -e /root/t2-procd-dummy-guard.sh; "
-              "test ! -e /etc/init.d/cameshd-procd-dummy-cleanup; "
-              f"test ! -e /root/cameshd-procd-dummy-{token}; "
-              f"test ! -e /tmp/cameshd-procd-dummy-{token}")
+    ssh(role, f"test ! -e /tmp/cameshd-procd-dummy-{token}")
     record(evidence, "postcleanup_absent", list_service(role, name))
     evidence["production_after"] = production_snapshot(role)
     before = evidence["production_before"]
@@ -212,7 +204,7 @@ def trial(role, output, helper):
     token = secrets.token_hex(8)
     name = f"cameshd-procd-trial-{token}"
     evidence = {"role": role, "host": NODES[role], "token": token, "service": name,
-                "guard_sha256": sha(GUARD), "boot_hook_sha256": sha(BOOT), "events": []}
+                "guard_sha256": sha(GUARD), "events": []}
     try:
         preflight(role, name, evidence)
         stage(role, token, helper)
@@ -264,7 +256,7 @@ def main():
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     plan = {"role": args.role, "host": NODES[args.role], "guard_sha256": sha(GUARD),
-            "boot_hook_sha256": sha(BOOT), "timer_seconds": 60,
+            "timer_seconds": 60, "staging_timer_seconds": 90,
             "service_prefix": "cameshd-procd-trial-", "production_services_mutated": []}
     if not args.execute:
         print(json.dumps({"mode": "dry_run", "plan": plan}, indent=2))

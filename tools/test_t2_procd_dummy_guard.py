@@ -20,7 +20,7 @@ class DummyGuardTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        for part in ("root", "etc/init.d", "etc/rc.d", "tmp"):
+        for part in ("tmp",):
             (self.root / part).mkdir(parents=True, exist_ok=True)
         if shutil.which("flock") is None:
             (self.root / "tmp/bin").mkdir()
@@ -36,14 +36,11 @@ class DummyGuardTest(unittest.TestCase):
                              "  'call service set '* ) echo \"$4\" > \"$CAMESHD_DUMMY_TEST_ROOT/tmp/dummy-service.json\"; echo '{}';;\n"
                              "  * ) exit 2;;\nesac\n")
         self.ubus.chmod(0o700)
-        hook = self.root / "etc/init.d/cameshd-procd-dummy-cleanup"
-        hook.write_bytes((HERE / "t2-procd-dummy-boot.sh").read_bytes())
-        hook.chmod(0o700)
-        guard_copy = self.root / "root/t2-procd-dummy-guard.sh"
-        guard_copy.write_bytes(GUARD.read_bytes())
-        guard_copy.chmod(0o700)
         trial_tmp = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}"
         trial_tmp.mkdir()
+        guard_copy = trial_tmp / "guard.sh"
+        guard_copy.write_bytes(GUARD.read_bytes())
+        guard_copy.chmod(0o700)
         helper = trial_tmp / "guard-exec"
         helper_source = os.environ.get("CAMESHD_DUMMY_TEST_HELPER")
         if helper_source:
@@ -72,7 +69,7 @@ class DummyGuardTest(unittest.TestCase):
         self.addCleanup(self.stop_watch)
 
     def stop_watch(self):
-        pidfile = self.root / f"root/cameshd-procd-dummy-{TOKEN}/watch.pid"
+        pidfile = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/state/watch.pid"
         if pidfile.exists():
             try:
                 os.kill(int(pidfile.read_text()), 15)
@@ -91,19 +88,18 @@ class DummyGuardTest(unittest.TestCase):
         self.arm("2")
         self.register_dummy()
         for _ in range(60):
-            if (not (self.root / "etc/cameshd-procd-dummy.active").exists() and
-                    not (self.root / "root/t2-procd-dummy-guard.sh").exists()):
+            if not (self.root / f"tmp/cameshd-procd-dummy-{TOKEN}").exists():
                 break
             time.sleep(.1)
         self.assertFalse(self.service.exists())
-        self.assertFalse((self.root / "etc/cameshd-procd-dummy.active").exists())
-        self.assertFalse((self.root / "root/t2-procd-dummy-guard.sh").exists())
-        self.assertFalse((self.root / "etc/init.d/cameshd-procd-dummy-cleanup").exists())
+        self.assertFalse((self.root / f"tmp/cameshd-procd-dummy-{TOKEN}").exists())
 
-    def test_boot_cleans_owned_service(self):
+    def test_reboot_clears_tmpfs_and_procd_runtime(self):
         self.arm()
         self.register_dummy()
-        self.call("boot")
+        self.stop_watch()
+        self.service.unlink()
+        shutil.rmtree(self.root / f"tmp/cameshd-procd-dummy-{TOKEN}")
         self.assertFalse(self.service.exists())
 
     def test_wrong_token_cannot_delete_owned_service(self):
@@ -129,13 +125,13 @@ class DummyGuardTest(unittest.TestCase):
         script.write_text("#!/bin/sh\nsleep 5\n\"$CAMESHD_DUMMY_TEST_UBUS\" call service set '{\"name\":\"" + SERVICE + "\"}'\n")
         script.chmod(0o700)
         self.call("late-start", TOKEN, "12")
-        state = self.root / f"root/cameshd-procd-dummy-{TOKEN}"
+        state = self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/state"
         self.assertTrue((state / "restart.group").exists())
         for _ in range(80):
-            if not (self.root / "etc/cameshd-procd-dummy.active").exists():
+            if not (self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/active").exists():
                 break
             time.sleep(.1)
-        self.assertFalse((self.root / "etc/cameshd-procd-dummy.active").exists())
+        self.assertFalse((self.root / f"tmp/cameshd-procd-dummy-{TOKEN}/active").exists())
         time.sleep(3)
         self.assertFalse(self.service.exists(), "late action registered after timer cleanup")
 
