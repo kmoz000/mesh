@@ -1,0 +1,24 @@
+Sun Nov 29 05:41:54 UTC 2026
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.252 
+10.255.255.38 dev wantastic0 src 10.255.255.39 uid 0 
+    cache 
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+bssid=02:03:7f:12:dd:df
+freq=6595
+ssid=wmesh-bh
+id=0
+mode=station
+pairwise_cipher=CCMP
+group_cipher=CCMP
+key_mgmt=SAE
+pmf=2
+mgmt_group_cipher=BIP
+wpa_state=COMPLETED
+ip_address=10.98.98.2
+address=00:03:7f:12:1b:1b
+uuid=1e166b14-6881-5db8-9b5a-65ac89b0fdc0
+192.168.200.2
+1
+disabled
+disabled

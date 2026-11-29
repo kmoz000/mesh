@@ -1,0 +1,22 @@
+Sun Nov 29 05:39:42 UTC 2026
+trial=nov29a active=yes restored=yes committed=no
+33: br-lan    inet 192.168.200.1/24 scope global br-lan\       valid_lft forever preferred_lft forever
+192.168.200.1
+0
+server
+server
+watch_abort=path_or_config_drift
+eaaecedc5e28a10a1ad23602c13c502288dead4e0f01895b936370bdde2d418a  /etc/config/network
+1c26af5e13d26ce9d9e6336d4638cb67e2bc17da242c0b2d3ebc059fab7df68e  /etc/config/dhcp
+eaaecedc5e28a10a1ad23602c13c502288dead4e0f01895b936370bdde2d418a  /root/wmesh-lan-nov29a/network
+1c26af5e13d26ce9d9e6336d4638cb67e2bc17da242c0b2d3ebc059fab7df68e  /root/wmesh-lan-nov29a/dhcp
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.252 
+10.255.255.38 dev wantastic0 src 10.255.255.39 uid 0 
+    cache 
+bssid=02:03:7f:12:dd:df
+freq=6595
+wpa_state=COMPLETED
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+no_active_marker
+no_boot_hook

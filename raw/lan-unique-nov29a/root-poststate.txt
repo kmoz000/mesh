@@ -1,0 +1,29 @@
+Sun Nov 29 05:40:00 UTC 2026
+49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+49: br-lan    inet 10.98.98.1/30 scope global br-lan\       valid_lft forever preferred_lft forever
+192.168.200.1
+0
+10.255.255.39 dev wantastic0 src 10.255.255.38 uid 0 
+    cache 
+00:03:7f:12:1b:1b
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+aid=1
+capability=0x511
+listen_interval=1
+supported_rates=8c 12 98 24 b0 48 60 6c
+timeout_next=NULLFUNC POLL
+dot11RSNAStatsSTAAddress=00:03:7f:12:1b:1b
+dot11RSNAStatsVersion=1
+dot11RSNAStatsSelectedPairwiseCipher=00-0f-ac-4
+dot11RSNAStatsTKIPLocalMICFailures=0
+dot11RSNAStatsTKIPRemoteMICFailures=0
+wpa=2
+AKMSuiteSelector=00-0f-ac-8
+hostapdWPAPTKState=11
+hostapdWPAPTKGroupState=0
+rx_packets=44648773
+tx_packets=38553603
+rx_bytes=867111223
+tx_bytes=2474859991
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
