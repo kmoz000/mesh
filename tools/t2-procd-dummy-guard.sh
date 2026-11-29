@@ -124,11 +124,15 @@ case "$action" in
     sync
     nohup "$trial_tmp/guard-exec" run "$state" "$trial_tmp/late-$delay.sh" "$((now + 20))" </dev/null > "$trial_tmp/late-$delay.log" 2>&1 &
     n=0
-    until [ -f "$state/restart.group" ]; do
+    until [ -f "$state/restart.group" ] || [ -f "$state/restart.done" ]; do
         n=$((n+1)); [ "$n" -lt 30 ] || fail late_owner_not_recorded
         sleep 1
     done
-    cp "$state/restart.group" "$state/late.pending"
+    if [ -f "$state/restart.group" ]; then
+        cp "$state/restart.group" "$state/late.pending"
+    else
+        cp "$state/restart.done" "$state/late.pending"
+    fi
     echo late_started
     ;;
  late-clear)
