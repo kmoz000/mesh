@@ -31,6 +31,7 @@ type fakeOps struct {
 	guard               *fakeGuard
 	active              map[string]bool
 	failAdd, failRemove string
+	failArm             bool
 	staged              bool
 }
 
@@ -52,6 +53,9 @@ func (f *fakeOps) ArmRollback(_ Profile, names []string, deadline time.Time) (Gu
 		return nil, errors.New("deadline missing")
 	}
 	f.guard = &fakeGuard{armed: true, events: &f.events}
+	if f.failArm {
+		return f.guard, errors.New("arm reported an error after spawn")
+	}
 	return f.guard, nil
 }
 func (f *fakeOps) AddBSS(l Link, path string) error {
@@ -140,5 +144,13 @@ func TestTrialFailedCleanupKeepsIndependentGuardArmed(t *testing.T) {
 	}
 	if f.guard.armed || f.staged || len(f.active) != 0 {
 		t.Fatal("retry did not clean up")
+	}
+}
+
+func TestTrialArmErrorWithGuardCleansItBeforeReturning(t *testing.T) {
+	f := &fakeOps{active: map[string]bool{}, failArm: true}
+	trial, err := Start(testProfile(), strings.Repeat("a", 64), time.Unix(1000, 0), 45*time.Second, f)
+	if err == nil || trial != nil || f.guard.armed || f.staged || len(f.active) != 0 {
+		t.Fatalf("partial arm left state: trial=%v err=%v guard=%v staged=%v", trial, err, f.guard.armed, f.staged)
 	}
 }

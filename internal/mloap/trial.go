@@ -3,6 +3,7 @@ package mloap
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"time"
 )
@@ -72,20 +73,35 @@ func Start(p Profile, sae string, now time.Time, limit time.Duration, ops Ops) (
 	}
 	staged, err := ops.StagePrivate(configs)
 	if err != nil {
+		if staged != nil {
+			_ = ops.CleanStage(staged)
+		}
 		return nil, fmt.Errorf("%w: stage: %v", ErrTrial, err)
 	}
 	links := append([]Link(nil), p.Links...)
 	sort.Slice(links, func(i, j int) bool { return links[i].ID < links[j].ID })
 	order := make([]string, len(links))
+	paths := make(map[string]bool, len(links))
 	for i, l := range links {
-		if staged[l.Interface] == "" {
+		path := staged[l.Interface]
+		if path == "" || !filepath.IsAbs(path) || paths[path] {
 			_ = ops.CleanStage(staged)
 			return nil, fmt.Errorf("%w: missing private config for %s", ErrTrial, l.Interface)
 		}
+		paths[path] = true
 		order[i] = l.Interface
 	}
 	guard, err := ops.ArmRollback(p, order, now.Add(limit))
 	if err != nil || guard == nil {
+		if guard != nil {
+			t := &Trial{profile: p, ops: ops, guard: guard, staged: staged,
+				links: links, attempted: make([]bool, len(links))}
+			stopErr := t.Stop()
+			if stopErr != nil {
+				return t, errors.Join(fmt.Errorf("%w: arm rollback: %v", ErrTrial, err), stopErr)
+			}
+			return nil, fmt.Errorf("%w: arm rollback: %v", ErrTrial, err)
+		}
 		_ = ops.CleanStage(staged)
 		return nil, fmt.Errorf("%w: arm rollback: %v", ErrTrial, err)
 	}
