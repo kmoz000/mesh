@@ -1,0 +1,12 @@
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 83066668 bytes (1259191 packets)
+	TX: 3793828691 bytes (2509031 packets)
+	signal: -42 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	1
+	beacon int:	100

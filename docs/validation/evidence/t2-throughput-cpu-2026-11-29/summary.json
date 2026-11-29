@@ -1,0 +1,183 @@
+{
+  "window_utc": [
+    "2026-11-29T06:24:52+00:00",
+    "2026-11-29T06:25:12+00:00"
+  ],
+  "iperf_receiver_bps": 1444665688,
+  "iperf_receiver_seconds": 20.061,
+  "iperf_sender_retransmits": 0,
+  "probe": {
+    "root-radio": {
+      "interface": "br-lan",
+      "source": "10.98.98.1",
+      "target": "10.98.98.2",
+      "whole_sent": 350,
+      "whole_received": 350,
+      "whole_timing_valid": true,
+      "loaded_sent": 200,
+      "loaded_received": 200,
+      "loaded_rtt_p50_ms": 2.86,
+      "loaded_rtt_p95_ms": 4.005,
+      "loaded_rtt_p99_ms": 4.774,
+      "pre_sent": 68,
+      "pre_received": 68,
+      "pre_rtt_p50_ms": 1.906,
+      "pre_rtt_p95_ms": 3.183,
+      "post_sent": 82,
+      "post_received": 82,
+      "post_rtt_p50_ms": 1.883,
+      "post_rtt_p95_ms": 3.715
+    },
+    "relay-radio": {
+      "interface": "wmbhsta0",
+      "source": "10.98.98.2",
+      "target": "10.98.98.1",
+      "whole_sent": 350,
+      "whole_received": 350,
+      "whole_timing_valid": true,
+      "loaded_sent": 200,
+      "loaded_received": 200,
+      "loaded_rtt_p50_ms": 2.828,
+      "loaded_rtt_p95_ms": 3.957,
+      "loaded_rtt_p99_ms": 4.763,
+      "pre_sent": 68,
+      "pre_received": 68,
+      "pre_rtt_p50_ms": 1.516,
+      "pre_rtt_p95_ms": 2.424,
+      "post_sent": 82,
+      "post_received": 82,
+      "post_rtt_p50_ms": 1.452,
+      "post_rtt_p95_ms": 2.7
+    },
+    "root-mgmt": {
+      "interface": "wantastic0",
+      "source": "10.255.255.38",
+      "target": "10.255.255.39",
+      "whole_sent": 350,
+      "whole_received": 350,
+      "whole_timing_valid": true,
+      "loaded_sent": 200,
+      "loaded_received": 200,
+      "loaded_rtt_p50_ms": 54.178,
+      "loaded_rtt_p95_ms": 58.514,
+      "loaded_rtt_p99_ms": 61.355,
+      "pre_sent": 68,
+      "pre_received": 68,
+      "pre_rtt_p50_ms": 3.231,
+      "pre_rtt_p95_ms": 4.21,
+      "post_sent": 82,
+      "post_received": 82,
+      "post_rtt_p50_ms": 3.108,
+      "post_rtt_p95_ms": 24.87
+    },
+    "relay-mgmt": {
+      "interface": "wantastic0",
+      "source": "10.255.255.39",
+      "target": "10.255.255.38",
+      "whole_sent": 350,
+      "whole_received": 350,
+      "whole_timing_valid": true,
+      "loaded_sent": 200,
+      "loaded_received": 200,
+      "loaded_rtt_p50_ms": 53.854,
+      "loaded_rtt_p95_ms": 58.739,
+      "loaded_rtt_p99_ms": 60.902,
+      "pre_sent": 68,
+      "pre_received": 68,
+      "pre_rtt_p50_ms": 2.209,
+      "pre_rtt_p95_ms": 2.866,
+      "post_sent": 82,
+      "post_received": 82,
+      "post_rtt_p50_ms": 1.841,
+      "post_rtt_p95_ms": 18.64
+    }
+  },
+  "root_cpu_before_to_during": {
+    "cpu0": {
+      "busy_pct": 4.48,
+      "system_pct": 0.85,
+      "softirq_pct": 2.78
+    },
+    "cpu1": {
+      "busy_pct": 5.14,
+      "system_pct": 1.38,
+      "softirq_pct": 2.46
+    },
+    "cpu2": {
+      "busy_pct": 46.62,
+      "system_pct": 0.38,
+      "softirq_pct": 45.62
+    },
+    "cpu3": {
+      "busy_pct": 34.14,
+      "system_pct": 29.43,
+      "softirq_pct": 2.35
+    }
+  },
+  "root_cpu_before_to_after": {
+    "cpu0": {
+      "busy_pct": 4.37,
+      "system_pct": 1.24,
+      "softirq_pct": 2.38
+    },
+    "cpu1": {
+      "busy_pct": 4.48,
+      "system_pct": 1.13,
+      "softirq_pct": 2.11
+    },
+    "cpu2": {
+      "busy_pct": 43.74,
+      "system_pct": 0.34,
+      "softirq_pct": 42.71
+    },
+    "cpu3": {
+      "busy_pct": 32.47,
+      "system_pct": 28.01,
+      "softirq_pct": 2.15
+    }
+  },
+  "relay_cpu_before_to_after": {
+    "cpu0": {
+      "busy_pct": 7.23,
+      "system_pct": 2.03,
+      "softirq_pct": 3.99
+    },
+    "cpu1": {
+      "busy_pct": 5.21,
+      "system_pct": 1.6,
+      "softirq_pct": 2.03
+    },
+    "cpu2": {
+      "busy_pct": 35.47,
+      "system_pct": 0.8,
+      "softirq_pct": 33.05
+    },
+    "cpu3": {
+      "busy_pct": 4.56,
+      "system_pct": 2.21,
+      "softirq_pct": 1.13
+    }
+  },
+  "radio_netdev_before_to_after": {
+    "root_wmbh0": {
+      "rx_bytes": 3798967108,
+      "rx_packets": 2511467,
+      "rx_errors": 0,
+      "rx_dropped": 0,
+      "tx_bytes": 87535878,
+      "tx_packets": 1258310,
+      "tx_errors": 0,
+      "tx_dropped": 0
+    },
+    "relay_wmbhsta0": {
+      "rx_bytes": 82995118,
+      "rx_packets": 1258287,
+      "rx_errors": 0,
+      "rx_dropped": 22,
+      "tx_bytes": 3807691710,
+      "tx_packets": 2511468,
+      "tx_errors": 0,
+      "tx_dropped": 0
+    }
+  }
+}
