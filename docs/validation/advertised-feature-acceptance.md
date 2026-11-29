@@ -62,3 +62,14 @@ zero probe loss. This is a test-generator setting on router-to-router traffic,
 not an adaptive router policy or a nearby-client throughput result. A
 production policy needs a capability-derived, load-aware control and hardware
 qualification across changing traffic mixes before any throughput claim.
+
+A [guarded relay-egress queue trial](t2-relay-egress-qdisc-trial-2026-11-29.md)
+verified that Linux `tc` intercepted backhaul egress on this T2 firmware. A
+temporary cap derived from fresh separate-direction results changed one
+bidirectional TCP run from 1.349/0.183 to 0.620/0.909 Gbit/s
+relay-to-root/root-to-relay, with aggregate goodput essentially unchanged.
+The original `noqueue` was restored byte for byte; both source-bound 100 ms
+probe streams returned 800/800 replies and independent overlay checks
+returned 258/258 per router. This is one diagnostic B/A sequence. It does
+not establish a safe adaptive shaping policy, client performance, or maximum
+throughput.
