@@ -93,10 +93,17 @@ on the installed T2 pair completed one 32 MiB transfer each way at 654/595
 Mbit/s with a 1.872 ms connect time and 200/200 valid concurrent 100 ms probes
 on each of four paths. The temporary endpoint, firewall rule and probe
 binaries were removed. An alternate-parent hardware trial has not passed.
+
 An experimental discovered-target mode can advertise one fresh, compatible
 scan BSSID without a fixed target flag; the controller still needs independent
 AP ownership proof and the agent rechecks that exact BSSID before a trial.
 This software path has not selected or switched to an alternate parent on T2.
+The [5 GHz alternate-BSS audit](t2-alternate-5ghz-bss-audit-2026-11-29.md)
+found root `wmbh1` has matching SSID and SAE/PMF, but relay's current 6 GHz
+STA PHY cannot tune to 5745 MHz. Its 5 GHz PHY already hosts `ath1` on
+another channel and permits only one channel; root `wmbh1` also belongs to
+the same node. It is not an eligible target for this station or evidence of
+an alternate-parent node switch.
 
 The protocol's decisions must use fresh capability and operating-state reports:
 radio count, bands, current and supported widths when exposed, AP ownership,
