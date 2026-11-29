@@ -36,3 +36,10 @@ holdout. `field_model_accuracy_qualified=false` is intentional in the audit:
 these captures and derived labels alone are no evidence that the current
 weights work on T2. Missing duration flags remain missing; they are never
 filled with synthetic airtime.
+
+For the root T2, which runs the **controller** role, pass `-role controller`.
+This captures topology/status and can be paired with a root-source traffic
+probe, but it has no local station RF features to train or qualify the AI.
+The auditor reports zero local AI feature rows for this role. Root and relay
+probe traces are directional, independent evidence; do not join their uptime
+values across different kernel boots.

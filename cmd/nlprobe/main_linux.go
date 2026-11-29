@@ -81,9 +81,16 @@ func main() {
 		}
 		fmt.Printf("  stations: %d\n", len(stas))
 		for _, s := range stas {
-			fmt.Printf("    %02x:%02x:%02x:%02x:%02x:%02x signal=%ddBm rx=%.1f tx=%.1f Mbps inactive=%dms\n",
+			fmt.Printf("    %02x:%02x:%02x:%02x:%02x:%02x signal=%ddBm rx=%.1f tx=%.1f Mbps inactive=%dms tx_duration_available=%t rx_duration_available=%t",
 				s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5],
-				s.SignalDBm, s.RxMbps(), s.TxMbps(), s.InactiveMs)
+				s.SignalDBm, s.RxMbps(), s.TxMbps(), s.InactiveMs, s.HaveTxDuration, s.HaveRxDuration)
+			if s.HaveTxDuration {
+				fmt.Printf(" tx_duration_us=%d", s.TxDurationUS)
+			}
+			if s.HaveRxDuration {
+				fmt.Printf(" rx_duration_us=%d", s.RxDurationUS)
+			}
+			fmt.Println()
 		}
 	}
 	fmt.Println("NLPROBE-OK")

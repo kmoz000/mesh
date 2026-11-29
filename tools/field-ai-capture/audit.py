@@ -14,9 +14,13 @@ from pathlib import Path
 def load_capture(path):
     rows = [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
     if not rows or rows[0].get("kind") != "header" or rows[0].get("schema") != 1 or \
-            rows[0].get("source") != "wmeshd-agent-status" or rows[0].get("clock") != "proc_uptime":
+            rows[0].get("source") not in ("wmeshd-agent-status", "wmeshd-controller-status") or \
+            rows[0].get("clock") != "proc_uptime":
         raise ValueError("invalid field capture header")
     header, samples = rows[0], rows[1:]
+    role = header.get("role", "agent")  # legacy agent captures omitted this header field
+    if role not in ("agent", "controller") or header["source"] != f"wmeshd-{role}-status":
+        raise ValueError("capture role/source mismatch")
     if not header.get("kernel_boot_id") or not samples:
         raise ValueError("capture lacks boot ID or samples")
     last = -1
@@ -26,8 +30,9 @@ def load_capture(path):
         last = row["captured_uptime_ms"]
         if row.get("error") is None:
             status = row.get("status")
-            if not isinstance(status, dict) or status.get("role") != "agent" or \
-                    status.get("node_id") != row.get("node_id") or status.get("boot") != row.get("agent_boot"):
+            if not isinstance(status, dict) or status.get("role") != role or \
+                    status.get("node_id") != row.get("node_id") or \
+                    (role == "agent" and status.get("boot") != row.get("agent_boot")):
                 raise ValueError("captured status identity mismatch")
     return header, samples
 
@@ -60,21 +65,30 @@ def outage_events(probe, boot):
 
 def audit(capture, probe=None):
     header, rows = capture
+    role = header.get("role", "agent")
     valid = [r for r in rows if not r.get("error")]
     missing_duration = sum(any(not link.get("tx_duration_available") or not link.get("rx_duration_available")
                                for link in r["status"].get("link_telemetry", [])) for r in valid)
     complete = sum(any(link.get("model_sample_complete") for link in r["status"].get("link_telemetry", []))
                    for r in valid)
-    result = {"kernel_boot_id": header["kernel_boot_id"], "samples": len(rows),
+    result = {"kernel_boot_id": header["kernel_boot_id"], "status_role": role, "samples": len(rows),
               "valid_status_samples": len(valid), "invalid_status_samples": len(rows) - len(valid),
               "samples_with_missing_duration": missing_duration,
               "samples_with_complete_v1_model_input": complete,
               "node_ids": sorted({r["node_id"] for r in valid}),
-              "agent_boots": sorted({r["agent_boot"] for r in valid}),
+              "agent_boots": sorted({r["agent_boot"] for r in valid if r.get("agent_boot")}),
               "field_model_accuracy_qualified": False}
+    if role == "controller":
+        result["local_ai_feature_rows"] = 0
+        result["feature_limit"] = "controller status has topology and remote reports, not local station RF model inputs"
     if probe is None:
         return result, []
     events, start, end = outage_events(probe, header["kernel_boot_id"])
+    if role == "controller":
+        result["independent_probe_outage_events"] = len(events)
+        result["labelled_rows"] = 0
+        result["label_limit"] = "controller probe can qualify traffic path, not agent RF feature labels"
+        return result, []
     labels = []
     for row in valid:
         at = row["captured_uptime_ms"]

@@ -32,6 +32,18 @@ def fixture():
 
 
 class FieldAuditTests(unittest.TestCase):
+    def test_controller_capture_keeps_traffic_evidence_out_of_ai_labels(self):
+        header, rows, probe = fixture()
+        header["source"], header["role"] = "wmeshd-controller-status", "controller"
+        for row in rows:
+            row["status"] = {"role": "controller", "node_id": row["node_id"], "nodes": []}
+            row.pop("agent_boot")
+        report, labels = module.audit((header, rows), probe)
+        self.assertEqual(report["status_role"], "controller")
+        self.assertEqual(report["independent_probe_outage_events"], 1)
+        self.assertEqual(report["local_ai_feature_rows"], 0)
+        self.assertEqual(labels, [])
+
     def test_independent_probe_labels_missing_duration_capture(self):
         header, rows, probe = fixture()
         result, labels = module.audit((header, rows), probe)

@@ -17,7 +17,7 @@ func TestBoundedCaptureWritesPrivateStatusHistory(t *testing.T) {
 	if err := os.WriteFile(statusPath, statusAt(time.Now(), false), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run(statusPath, outputPath, 500*time.Millisecond, time.Second, 5*time.Second, 1<<20); err != nil {
+	if err := run(statusPath, outputPath, "agent", 500*time.Millisecond, time.Second, 5*time.Second, 1<<20); err != nil {
 		t.Fatal(err)
 	}
 	info, err := os.Stat(outputPath)

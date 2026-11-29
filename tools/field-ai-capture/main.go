@@ -36,6 +36,7 @@ type captureRow struct {
 	StatusAgeMS       float64         `json:"status_age_ms,omitempty"`
 	StatusSHA256      string          `json:"status_sha256,omitempty"`
 	NodeID            string          `json:"node_id,omitempty"`
+	StatusRole        string          `json:"status_role,omitempty"`
 	AgentBoot         string          `json:"agent_boot,omitempty"`
 	LinkCount         int             `json:"link_count,omitempty"`
 	CompleteLinkCount int             `json:"complete_link_count,omitempty"`
@@ -66,7 +67,7 @@ func validHexID(s string, bytes int) bool {
 
 // captureStatus accepts only the documented local agent status contract. A
 // missing or stale snapshot yields a data gap, never a fabricated RF sample.
-func captureStatus(raw []byte, now time.Time, uptime, late float64, seq int, maxAge time.Duration) captureRow {
+func captureStatus(raw []byte, now time.Time, uptime, late float64, seq int, maxAge time.Duration, expectedRole string) captureRow {
 	row := captureRow{Kind: "status", Sequence: seq, CapturedAt: now.UTC().Format(time.RFC3339Nano),
 		CapturedUptimeMS: uptime, SchedulerLateMS: late}
 	if len(raw) == 0 || len(raw) > maxStatusBytes {
@@ -74,9 +75,9 @@ func captureStatus(raw []byte, now time.Time, uptime, late float64, seq int, max
 		return row
 	}
 	var status statusHeader
-	if err := json.Unmarshal(raw, &status); err != nil || status.Schema != 1 || status.Role != "agent" ||
-		!validHexID(status.NodeID, 16) || !validHexID(status.Boot, 8) {
-		row.Error = "invalid_agent_status"
+	if err := json.Unmarshal(raw, &status); err != nil || status.Schema != 1 || status.Role != expectedRole ||
+		!validHexID(status.NodeID, 16) || (expectedRole == "agent" && !validHexID(status.Boot, 8)) {
+		row.Error = "invalid_status_role_or_identity"
 		return row
 	}
 	at, err := time.Parse(time.RFC3339, status.At)
@@ -85,7 +86,10 @@ func captureStatus(raw []byte, now time.Time, uptime, late float64, seq int, max
 		return row
 	}
 	row.StatusAgeMS = float64(now.Sub(at)) / float64(time.Millisecond)
-	row.NodeID, row.AgentBoot, row.LinkCount = status.NodeID, status.Boot, len(status.LinkTelemetry)
+	row.NodeID, row.StatusRole = status.NodeID, status.Role
+	if expectedRole == "agent" {
+		row.AgentBoot, row.LinkCount = status.Boot, len(status.LinkTelemetry)
+	}
 	for _, rawLink := range status.LinkTelemetry {
 		var link struct {
 			ModelSampleComplete bool `json:"model_sample_complete"`
@@ -104,8 +108,9 @@ func captureStatus(raw []byte, now time.Time, uptime, late float64, seq int, max
 	return row
 }
 
-func run(statusPath, outputPath string, interval, duration, maxAge time.Duration, maxBytes int64) error {
-	if interval < 500*time.Millisecond || duration <= 0 || duration > 24*time.Hour ||
+func run(statusPath, outputPath, role string, interval, duration, maxAge time.Duration, maxBytes int64) error {
+	if interval < 500*time.Millisecond || duration < interval || duration > 24*time.Hour ||
+		(role != "agent" && role != "controller") ||
 		maxAge <= 0 || maxBytes < 1<<20 || maxBytes > 1<<30 || duration/interval > 100000 {
 		return errors.New("invalid capture bounds")
 	}
@@ -120,9 +125,13 @@ func run(statusPath, outputPath string, interval, duration, maxAge time.Duration
 	defer file.Close()
 	writer := bufio.NewWriterSize(file, 64<<10)
 	enc := json.NewEncoder(writer)
-	if err := enc.Encode(map[string]any{"kind": "header", "schema": 1, "source": "wmeshd-agent-status",
+	source := "wmeshd-agent-status"
+	if role == "controller" {
+		source = "wmeshd-controller-status"
+	}
+	if err := enc.Encode(map[string]any{"kind": "header", "schema": 1, "source": source,
 		"kernel_boot_id": strings.TrimSpace(string(boot)), "interval_ms": interval.Milliseconds(),
-		"status_path": statusPath, "clock": "proc_uptime", "max_status_age_ms": maxAge.Milliseconds()}); err != nil {
+		"status_path": statusPath, "role": role, "clock": "proc_uptime", "max_status_age_ms": maxAge.Milliseconds()}); err != nil {
 		return err
 	}
 	start := time.Now()
@@ -138,7 +147,7 @@ func run(statusPath, outputPath string, interval, duration, maxAge time.Duration
 			return err
 		}
 		raw, readErr := os.ReadFile(statusPath)
-		row := captureStatus(raw, now, up, float64(now.Sub(due))/float64(time.Millisecond), i+1, maxAge)
+		row := captureStatus(raw, now, up, float64(now.Sub(due))/float64(time.Millisecond), i+1, maxAge, role)
 		if readErr != nil {
 			row.Error, row.Status = "status_unavailable", nil
 		}
@@ -156,7 +165,8 @@ func run(statusPath, outputPath string, interval, duration, maxAge time.Duration
 }
 
 func main() {
-	status := flag.String("status", "/tmp/wmesh-status.json", "atomic local agent status file")
+	status := flag.String("status", "/tmp/wmesh-status.json", "atomic local wmeshd status file")
+	role := flag.String("role", "agent", "expected status role: agent or controller")
 	output := flag.String("output", "", "new 0600 JSONL output file")
 	interval := flag.Duration("interval", 2*time.Second, "sample interval")
 	duration := flag.Duration("duration", time.Hour, "bounded capture duration")
@@ -167,7 +177,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "-output is required")
 		os.Exit(2)
 	}
-	if err := run(*status, *output, *interval, *duration, *maxAge, *maxBytes); err != nil {
+	if err := run(*status, *output, *role, *interval, *duration, *maxAge, *maxBytes); err != nil {
 		fmt.Fprintln(os.Stderr, "field-ai-capture:", err)
 		os.Exit(1)
 	}
