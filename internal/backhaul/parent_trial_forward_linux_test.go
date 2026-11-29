@@ -29,6 +29,12 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 	if err := v.Verify(context.Background(), "mesh0", oldParent); err != nil {
 		t.Fatal(err)
 	}
+	v.BridgeMaster = "br-lan"
+	if err := v.Verify(context.Background(), "mesh0", oldParent); err == nil ||
+		!strings.Contains(err.Error(), "lacks per-port proof") {
+		t.Fatalf("bridged path accepted without wireless-port proof: %v", err)
+	}
+	v.BridgeMaster = ""
 	args, err := os.ReadFile(log)
 	if err != nil {
 		t.Fatal(err)

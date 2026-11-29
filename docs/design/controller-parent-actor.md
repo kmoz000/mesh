@@ -57,8 +57,12 @@ from NodeID to the child's actual STA MAC, scoped to the current kernel boot:
 The binding is never inferred from the NodeID or the control-plane source MAC.
 For a target BSSID, the implementation confirms the private wmeshd AP owner
 file, exact hostapd STATUS identity, and an `[AUTH][ASSOC][AUTHORIZED]` station
-record on that BSS. A remote target parent needs an equivalent authenticated
-parent-side station proof; this root implementation refuses it. If a rejected
-trial restores to a remote parent without such proof, its pending slot remains
-occupied for reconciliation. These conditions are intentional release gates,
-not evidence of successful hardware parent switching.
+record on that BSS. A remote source or target parent needs an equivalent
+authenticated parent-side station proof. The actor refuses to issue a trial
+unless both ends can be independently observed after its outcome; this
+root-only implementation cannot qualify a remote-to-root switch. The local
+forwarding verifier also refuses a STA attached to a bridge: a source-bound
+ping through the bridge could use another port, so it cannot prove the
+selected wireless parent forwarded traffic. An L3 STA with a route directly
+on that interface remains eligible for a software trial. These are release
+gates, not evidence of successful hardware parent switching.

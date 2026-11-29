@@ -18,7 +18,7 @@ import (
 type LinuxParentForwardVerifier struct {
 	Source       netip.Addr
 	Destination  netip.Addr
-	BridgeMaster string // captured bridge owner; empty for an L3 STA
+	BridgeMaster string // nonempty bridges need per-port forwarding proof
 	pingBinary   string
 	routeBinary  string
 }
@@ -44,6 +44,11 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 		v.Source.Is4() != v.Destination.Is4() || v.Source == v.Destination {
 		return ErrParentTrialInvalid
 	}
+	// A route through a bridge and a source-bound reply cannot prove the
+	// packet crossed this STA: another bridge port may have forwarded it.
+	if v.BridgeMaster != "" {
+		return fmt.Errorf("backhaul: bridged parent forwarding lacks per-port proof: %w", ErrParentTrialInvalid)
+	}
 	probeCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 	routeBinary := v.routeBinary
@@ -56,7 +61,7 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	}
 	route, err := exec.CommandContext(probeCtx, routeBinary, family, "route", "get",
 		v.Destination.String(), "from", v.Source.String()).CombinedOutput()
-	if err != nil || !routeUsesParent(string(route), ifname, v.BridgeMaster, v.Source.String()) {
+	if err != nil || !routeUsesParent(string(route), ifname, v.Source.String()) {
 		return fmt.Errorf("backhaul: root route does not use parent %s: %w: %s",
 			ifname, ErrParentTrialInvalid, strings.TrimSpace(string(route)))
 	}
@@ -79,7 +84,7 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	return nil
 }
 
-func routeUsesParent(route, ifname, bridge, source string) bool {
+func routeUsesParent(route, ifname, source string) bool {
 	lines := strings.Split(strings.TrimSpace(route), "\n")
 	if len(lines) == 0 || len(lines) > 2 {
 		return false
@@ -100,5 +105,5 @@ func routeUsesParent(route, ifname, bridge, source string) bool {
 			src = fields[i+1]
 		}
 	}
-	return src == source && (device == ifname || bridge != "" && device == bridge)
+	return src == source && device == ifname
 }
