@@ -84,6 +84,14 @@ func testOwnedLinkTrial(t *testing.T, noJoin bool) (*OwnedLinkParentTrial, *tria
 			case cmd == "STATUS":
 				reply = "bssid=" + formatCandidateMAC(current.BSSID) + "\nssid=mesh\nfreq=" +
 					map[string]string{"0": "5180", "1": "5955"}[currentID] + "\nid=" + currentID + "\nwpa_state=COMPLETED\n"
+			case cmd == "GET_NETWORK "+currentID+" ssid":
+				reply = "\"mesh\"\n"
+			case cmd == "GET_NETWORK "+currentID+" key_mgmt":
+				reply = "SAE\n"
+			case cmd == "GET_NETWORK "+currentID+" ieee80211w":
+				reply = "2\n"
+			case cmd == "GET_NETWORK "+currentID+" bssid":
+				reply = formatCandidateMAC(current.BSSID)
 			case cmd == "ADD_NETWORK":
 				reply = "1\n"
 			case cmd == "SELECT_NETWORK 1":
@@ -265,5 +273,40 @@ func TestNetworkRestorePlanPreservesForeignOwnership(t *testing.T) {
 	got.BridgeMaster = "foreign"
 	if _, err := planParentNetworkRestore(want, got); err == nil {
 		t.Fatal("foreign bridge accepted")
+	}
+}
+
+func TestMeasureSelectedTrialProfileBeforePromotion(t *testing.T) {
+	trial, commands, _ := testOwnedLinkTrial(t, false)
+	snapshot, err := trial.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if a, err := trial.ObserveForSample(ctx); err != nil || a != oldParent {
+		t.Fatalf("baseline %v %v", a, err)
+	}
+	if err := trial.Join(ctx, newParent); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := trial.ObserveForSample(ctx); err != nil || a != newParent {
+		t.Fatalf("candidate %v %v", a, err)
+	}
+	if !commands.has("GET_NETWORK 1 ieee80211w") {
+		t.Fatal("candidate security was not checked")
+	}
+	if _, err := trial.link.CurrentParentAssociation(); err == nil {
+		t.Fatal("old manager link matched target profile")
+	}
+	trial.targetID = "9"
+	if _, err := trial.ObserveForSample(ctx); err == nil {
+		t.Fatal("attributed sample to a foreign profile")
+	}
+	trial.targetID = "1"
+	if err := trial.Restore(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := trial.ObserveForSample(ctx); err != nil || a != oldParent {
+		t.Fatalf("restored %v %v", a, err)
 	}
 }

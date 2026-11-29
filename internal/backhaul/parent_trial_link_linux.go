@@ -86,11 +86,38 @@ func (o *OwnedLinkParentTrial) RequireOldBSSID(bssid [6]byte) {
 // CurrentParentAssociation obtains one completed, owned-profile STATUS
 // readback for readiness. It changes no supplicant state.
 func (l *Link) CurrentParentAssociation() (ParentAssociation, error) {
-	if l == nil || l.netID == "" || l.cfg.SSID == "" || l.cfg.SAEPassword == "" {
+	if l == nil {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	return l.associationForProfile(l.netID)
+}
+
+// ObserveForSample binds a measurement to the profile owned by the trial
+// in its current phase. The selected manager Link still names the original
+// profile until Commit, after both candidate transfers are verified.
+func (o *OwnedLinkParentTrial) ObserveForSample(ctx context.Context) (ParentAssociation, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return ParentAssociation{}, err
+	}
+	id := o.oldID
+	if o.targetID != "" {
+		id = o.targetID
+	}
+	a, err := o.link.associationForProfile(id)
+	if err != nil {
+		return ParentAssociation{}, err
+	}
+	return a, ctx.Err()
+}
+
+func (l *Link) associationForProfile(profileID string) (ParentAssociation, error) {
+	if profileID == "" || l.cfg.SSID == "" || l.cfg.SAEPassword == "" {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
 	status, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
-	if err != nil || !statusComplete(status) || statusField(status, "id") != l.netID {
+	if err != nil || !statusComplete(status) || statusField(status, "id") != profileID {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
 	bssid, ok := parseMAC(statusField(status, "bssid"))
@@ -105,12 +132,12 @@ func (l *Link) CurrentParentAssociation() (ParentAssociation, error) {
 	for _, field := range []struct{ name, want string }{
 		{"ssid", qc(l.cfg.SSID)}, {"key_mgmt", "SAE"}, {"ieee80211w", "2"},
 	} {
-		value, err := l.request(l.ifpfx+"GET_NETWORK "+l.netID+" "+field.name, 2*time.Second)
+		value, err := l.request(l.ifpfx+"GET_NETWORK "+profileID+" "+field.name, 2*time.Second)
 		if err != nil || strings.TrimSpace(value) != field.want {
 			return ParentAssociation{}, ErrParentTrialInvalid
 		}
 	}
-	lock, err := l.request(l.ifpfx+"GET_NETWORK "+l.netID+" bssid", 2*time.Second)
+	lock, err := l.request(l.ifpfx+"GET_NETWORK "+profileID+" bssid", 2*time.Second)
 	if err != nil || strings.TrimSpace(lock) != "any" &&
 		!strings.EqualFold(strings.TrimSpace(lock), formatCandidateMAC(a.BSSID)) {
 		return ParentAssociation{}, ErrParentTrialInvalid

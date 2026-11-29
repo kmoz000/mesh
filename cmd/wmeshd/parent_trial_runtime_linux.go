@@ -74,28 +74,6 @@ func (m *measuredRuntimeImprovement) Improved(ctx context.Context,
 	return m.inner.Improved(ctx, a)
 }
 
-func (cfg parentTrialRuntimeConfig) measureSampler(link *backhaul.Link,
-	ifname string) (*backhaul.LinuxParentServiceSampler, error) {
-	if !cfg.Measure.Enabled {
-		return nil, nil
-	}
-	if link == nil {
-		return nil, backhaul.ErrParentTrialInvalid
-	}
-	return backhaul.NewLinuxParentServiceSampler(cfg.SourceIP,
-		cfg.Measure.Destination, ifname, cfg.Measure.Port, cfg.Measure.Resource,
-		cfg.Measure.Bytes, func(ctx context.Context) (backhaul.ParentAssociation, error) {
-			if err := ctx.Err(); err != nil {
-				return backhaul.ParentAssociation{}, err
-			}
-			a, err := link.CurrentParentAssociation()
-			if err != nil {
-				return a, err
-			}
-			return a, ctx.Err()
-		})
-}
-
 func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaulManager) (*agent.PathTrialWorker, error) {
 	if !cfg.Enabled {
 		return nil, nil
@@ -267,16 +245,6 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			manager.endParentTrial()
 		}
 	}()
-	var improvement backhaul.ParentTrialImprovement
-	if cfg.Measure.Enabled {
-		sampler, err := cfg.measureSampler(link, manager.cfg.IfName)
-		if err != nil {
-			return rejected
-		}
-		improvement = &measuredRuntimeImprovement{
-			inner: &backhaul.MeasuredParentImprovement{Sampler: sampler},
-			link:  link, cfg: manager.cfg, target: d}
-	}
 	if !freshExactParentCandidate(link, manager.cfg, d) {
 		return rejected
 	}
@@ -299,6 +267,16 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		})
 	if err != nil {
 		return rejected
+	}
+	var improvement backhaul.ParentTrialImprovement
+	if cfg.Measure.Enabled {
+		sampler, err := backhaul.NewLinuxParentServiceSampler(cfg.SourceIP, cfg.Measure.Destination,
+			manager.cfg.IfName, cfg.Measure.Port, cfg.Measure.Resource, cfg.Measure.Bytes, trial.ObserveForSample)
+		if err != nil {
+			return rejected
+		}
+		improvement = &measuredRuntimeImprovement{inner: &backhaul.MeasuredParentImprovement{Sampler: sampler},
+			link: link, cfg: manager.cfg, target: d}
 	}
 	trial.RequireDetachedRollback(time.Duration(d.TrialSeconds) * time.Second)
 	trial.RequireOldBSSID(expectedCurrent)
