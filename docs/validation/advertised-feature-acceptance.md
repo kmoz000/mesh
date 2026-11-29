@@ -60,6 +60,14 @@ would trigger a counterfactual silence rule on 216/216 eligible loaded pairs;
 that counter is unsuitable as a relay client-silence label. No natural
 positive incident or V2 field accuracy result follows from this replay.
 
+A separate [brief live load capture](t2-ai-brief-live-2026-11-29.md) retained
+30 valid relay status rows, including seven during 1.345 Gbit/s router TCP,
+and a 600/600 device-bound 100 ms radio trace with no timing misses. The
+installed daemon reported zero anomaly/degrading flags; offline V2 feature
+extraction produced 30/30 rows, but duration and survey remained absent in
+all 30 and no V2 inference ran. This adds a measured negative condition,
+not positive recall or a field-qualified predictor.
+
 The [bidirectional fairness game](bidirectional-fairness-game-2026-11-29.md)
 uses fresh, source-bound capacity, demand, goodput, latency, loss and path
 identity to propose a temporary cap only after sustained simultaneous
@@ -167,6 +175,14 @@ Its planner distinguishes client and management prefixes and requires exact
 client DHCP/gateway proof. The daemon does not construct this manager yet;
 authenticated two-node coordination and a qualified client DHCP scope remain
 missing, so the live routers still use their original client path.
+
+The [authenticated routed-client contract](../design/routed-client-authenticated-contract.md)
+adds an opt-in v3 Report claim for exact client prefix, gateway, BSSID and
+DHCP/lease generations, plus prepare/commit/withdraw acknowledgments and
+controller root-readback admission. It rejects duplicate prefix claims and
+replays in software tests. No route executor is supplied by the daemon;
+authoritative lease ownership after controller reboot, two-node transaction
+coordination and physical-client qualification are still required.
 
 An [isolated live DHCP/L3 trial](t2-relay-client-dhcp-lab-2026-11-29.md)
 used a temporary relay bridge and standalone DHCP server to lease `.201.10`
