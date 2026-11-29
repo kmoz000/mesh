@@ -48,6 +48,31 @@ func TestPathTelemetryCacheThrottleFreshnessAndUnknownSecurity(t *testing.T) {
 	}
 }
 
+func TestPathTelemetryCachePublishesOnlyFreshOwnedParentStations(t *testing.T) {
+	now := time.Now()
+	bssid, sta := [6]byte{2, 1, 2, 3, 4, 5}, [6]byte{2, 6, 7, 8, 9, 10}
+	ap := hostapd.APIdentity{BSSID: bssid, SSID: "wmesh-bh", AKM: "SAE", FrequencyMHz: 6595, ObservedAt: now}
+	source := pathAPSource{radio: 2,
+		read: func(time.Duration) (hostapd.APIdentity, error) { return ap, nil },
+		stations: func(got [6]byte, _ time.Duration) ([][6]byte, error) {
+			if got != bssid {
+				t.Fatal("wrong AP identity handed to station reader")
+			}
+			return [][6]byte{sta}, nil
+		}}
+	cache := newPathTelemetryCache([]pathAPSource{source}, nil)
+	cache.Refresh(now)
+	e, ok := cache.Snapshot(time.Now().Add(time.Second))
+	if !ok || e.NumParentStations != 1 || e.ParentStations[0].BSSID != bssid ||
+		e.ParentStations[0].StationMAC != sta || e.ParentStations[0].AgeMS > 2000 {
+		t.Fatalf("owned station missing: %+v", e)
+	}
+	e, _ = cache.Snapshot(time.Now().Add(4 * time.Second))
+	if e.NumParentStations != 0 {
+		t.Fatal("stale station survived")
+	}
+}
+
 func TestPathTelemetryCacheCapsSourcesAndDropsFailedRefresh(t *testing.T) {
 	now := time.Now()
 	reads := 0

@@ -471,6 +471,8 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 			// advisory scan-cache tail when the fixed v3 budget fills.
 			if extras.NumCandidates > 0 {
 				extras.NumCandidates--
+			} else if extras.NumParentStations > 0 {
+				extras.NumParentStations--
 			} else if extras.NumAPBSS > 0 {
 				extras.NumAPBSS--
 			} else {

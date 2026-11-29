@@ -11,16 +11,18 @@ import (
 )
 
 const (
-	MaxBytes      = 384 // v3 Report extras budget, after the fixed outcome trailer
-	MaxAPBSS      = 4
-	MaxCandidates = 4
-	MaxSSID       = 32
-	MaxAgeMS      = 30_000
+	MaxBytes          = 384 // v3 Report extras budget, after the fixed outcome trailer
+	MaxAPBSS          = 4
+	MaxCandidates     = 4
+	MaxParentStations = 8
+	MaxSSID           = 32
+	MaxAgeMS          = 30_000
 
 	typeAPBSS          = 1
 	typeCandidate      = 2
 	typeDirectiveState = 4 // type 3 is exercised as an unknown optional extension
 	typeTrialReadiness = 5 // noncritical; older v3 decoders skip it
+	typeParentStation  = 7 // type 6 is exercised as an unknown optional extension
 	flagKnown          = 0x80
 	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
 )
@@ -67,12 +69,23 @@ type Candidate struct {
 }
 
 type Extras struct {
-	APBSS          [MaxAPBSS]APBSS
-	NumAPBSS       int
-	Candidates     [MaxCandidates]Candidate
-	NumCandidates  int
-	DirectiveState DirectiveState
-	TrialReadiness TrialReadiness
+	APBSS             [MaxAPBSS]APBSS
+	NumAPBSS          int
+	Candidates        [MaxCandidates]Candidate
+	NumCandidates     int
+	DirectiveState    DirectiveState
+	TrialReadiness    TrialReadiness
+	ParentStations    [MaxParentStations]ParentStation
+	NumParentStations int
+}
+
+// ParentStation is a parent-side hostapd observation. The authenticated
+// report binds it to its sender; only a controller-owned NodeID-to-STA-MAC
+// binding can identify the child. It does not prove packet forwarding.
+type ParentStation struct {
+	BSSID      [6]byte
+	StationMAC [6]byte
+	AgeMS      uint16
 }
 
 // TrialReadiness is a short-lived agent-local eligibility statement. It is
@@ -136,15 +149,38 @@ func lessCandidate(a, b Candidate) bool {
 // caller appends the result after the v3 Report's fixed outcome trailer and
 // two-byte extras-length prefix.
 func Append(dst []byte, e Extras) ([]byte, error) {
-	if e.NumAPBSS < 0 || e.NumAPBSS > MaxAPBSS || e.NumCandidates < 0 || e.NumCandidates > MaxCandidates {
+	if e.NumAPBSS < 0 || e.NumAPBSS > MaxAPBSS || e.NumCandidates < 0 || e.NumCandidates > MaxCandidates ||
+		e.NumParentStations < 0 || e.NumParentStations > MaxParentStations {
 		return dst, ErrCapacity
 	}
 	var aps [MaxAPBSS]APBSS
 	var candidates [MaxCandidates]Candidate
 	copy(aps[:], e.APBSS[:e.NumAPBSS])
 	copy(candidates[:], e.Candidates[:e.NumCandidates])
+	var parentStations [MaxParentStations]ParentStation
+	copy(parentStations[:], e.ParentStations[:e.NumParentStations])
 	sort.Slice(aps[:e.NumAPBSS], func(i, j int) bool { return lessAP(aps[i], aps[j]) })
 	sort.Slice(candidates[:e.NumCandidates], func(i, j int) bool { return lessCandidate(candidates[i], candidates[j]) })
+	sort.Slice(parentStations[:e.NumParentStations], func(i, j int) bool {
+		if cmp := bytes.Compare(parentStations[i].BSSID[:], parentStations[j].BSSID[:]); cmp != 0 {
+			return cmp < 0
+		}
+		return bytes.Compare(parentStations[i].StationMAC[:], parentStations[j].StationMAC[:]) < 0
+	})
+	for i := 0; i < e.NumParentStations; i++ {
+		p := parentStations[i]
+		if !validMAC(p.BSSID) || !validMAC(p.StationMAC) || p.BSSID == p.StationMAC || p.AgeMS > MaxAgeMS ||
+			(i > 0 && p.BSSID == parentStations[i-1].BSSID && p.StationMAC == parentStations[i-1].StationMAC) {
+			return dst, ErrInvalid
+		}
+		owned := false
+		for j := 0; j < e.NumAPBSS; j++ {
+			owned = owned || p.BSSID == e.APBSS[j].BSSID
+		}
+		if !owned {
+			return dst, ErrInvalid
+		}
+	}
 	for i := 0; i < e.NumAPBSS; i++ {
 		a := aps[i]
 		if !validMAC(a.BSSID) || !validFreq(a.FrequencyMHz) || !validSSID(a.SSID) || !validSecurity(a.Security) {
@@ -193,6 +229,13 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 		dst = binary.BigEndian.AppendUint16(dst, c.AgeMS)
 		dst = append(dst, securityByte(c.Security.AKM, c.Security.AKMKnown), securityByte(c.Security.PMF, c.Security.PMFKnown), byte(len(c.SSID)))
 		dst = append(dst, c.SSID...)
+	}
+	for i := 0; i < e.NumParentStations; i++ {
+		p := parentStations[i]
+		dst = append(dst, typeParentStation, 0, 14)
+		dst = append(dst, p.BSSID[:]...)
+		dst = append(dst, p.StationMAC[:]...)
+		dst = binary.BigEndian.AppendUint16(dst, p.AgeMS)
 	}
 	if e.DirectiveState.Present {
 		dst = append(dst, typeDirectiveState, 0, 9)
@@ -247,6 +290,24 @@ func Parse(raw []byte, out *Extras) error {
 		value := raw[:n]
 		raw = raw[n:]
 		switch typ {
+		case typeParentStation:
+			if result.NumParentStations >= MaxParentStations || len(value) != 14 {
+				return ErrInvalid
+			}
+			var p ParentStation
+			copy(p.BSSID[:], value[:6])
+			copy(p.StationMAC[:], value[6:12])
+			p.AgeMS = binary.BigEndian.Uint16(value[12:14])
+			if !validMAC(p.BSSID) || !validMAC(p.StationMAC) || p.BSSID == p.StationMAC || p.AgeMS > MaxAgeMS {
+				return ErrInvalid
+			}
+			for i := 0; i < result.NumParentStations; i++ {
+				if result.ParentStations[i].BSSID == p.BSSID && result.ParentStations[i].StationMAC == p.StationMAC {
+					return ErrInvalid
+				}
+			}
+			result.ParentStations[result.NumParentStations] = p
+			result.NumParentStations++
 		case typeTrialReadiness:
 			if result.TrialReadiness.Present || len(value) != 15 {
 				return ErrInvalid
@@ -314,6 +375,15 @@ func Parse(raw []byte, out *Extras) error {
 			if typ&0x80 != 0 {
 				return ErrInvalid
 			}
+		}
+	}
+	for i := 0; i < result.NumParentStations; i++ {
+		owned := false
+		for j := 0; j < result.NumAPBSS; j++ {
+			owned = owned || result.ParentStations[i].BSSID == result.APBSS[j].BSSID
+		}
+		if !owned {
+			return ErrInvalid
 		}
 	}
 	*out = result

@@ -19,8 +19,9 @@ const (
 // pathAPSource must refer only to a locally owned hostapd AP socket. The
 // read function is ReadIdentity; it never receives a credential or a command.
 type pathAPSource struct {
-	radio uint8
-	read  func(time.Duration) (hostapd.APIdentity, error)
+	radio    uint8
+	read     func(time.Duration) (hostapd.APIdentity, error)
+	stations func([6]byte, time.Duration) ([][6]byte, error)
 }
 
 type pathCandidateReader interface {
@@ -43,22 +44,29 @@ type cachedCandidate struct {
 	candidate backhaul.Candidate
 }
 
+type cachedParentStation struct {
+	proof      pathtelemetry.ParentStation
+	observedAt time.Time
+}
+
 // pathTelemetryCache is a read-only, bounded snapshot source for v3 Reports.
 // Refresh is called by the daemon's existing periodic loop; it starts no scan
 // and changes no association. An unsuccessful refresh drops the old snapshot.
 type pathTelemetryCache struct {
-	mu                 sync.Mutex
-	aps                [pathTelemetryMaxAPSources]pathAPSource
-	numAP              int
-	expectedSSID       string // runtime mesh SSID; omit unrelated local APs
-	stations           [pathtelemetry.MaxCandidates]pathCandidateSource
-	numStation         int
-	lastTry            time.Time
-	refreshing         bool
-	cachedAP           [pathtelemetry.MaxAPBSS]cachedAP
-	numCachedAP        int
-	cachedCandidate    [pathtelemetry.MaxCandidates]cachedCandidate
-	numCachedCandidate int
+	mu                      sync.Mutex
+	aps                     [pathTelemetryMaxAPSources]pathAPSource
+	numAP                   int
+	expectedSSID            string // runtime mesh SSID; omit unrelated local APs
+	stations                [pathtelemetry.MaxCandidates]pathCandidateSource
+	numStation              int
+	lastTry                 time.Time
+	refreshing              bool
+	cachedAP                [pathtelemetry.MaxAPBSS]cachedAP
+	numCachedAP             int
+	cachedCandidate         [pathtelemetry.MaxCandidates]cachedCandidate
+	numCachedCandidate      int
+	cachedParentStations    [pathtelemetry.MaxParentStations]cachedParentStation
+	numCachedParentStations int
 }
 
 func newPathTelemetryCache(aps []pathAPSource, stations []pathCandidateSource) *pathTelemetryCache {
@@ -101,7 +109,9 @@ func (c *pathTelemetryCache) Refresh(now time.Time) {
 
 	var observedAP [pathtelemetry.MaxAPBSS]cachedAP
 	var observedCandidate [pathtelemetry.MaxCandidates]cachedCandidate
+	var observedParentStations [pathtelemetry.MaxParentStations]cachedParentStation
 	var nObservedAP, nObservedCandidate int
+	var nObservedParentStations int
 	for i := 0; i < nAP; i++ {
 		if nObservedAP == len(observedAP) {
 			break
@@ -131,6 +141,19 @@ func (c *pathTelemetryCache) Refresh(now time.Time) {
 			}
 			observedAP[nObservedAP] = cachedAP{s.radio, a}
 			nObservedAP++
+			if s.stations != nil && nObservedParentStations < len(observedParentStations) {
+				macs, err := s.stations(a.BSSID, pathTelemetryReadTimeout)
+				if err == nil {
+					for _, mac := range macs {
+						if nObservedParentStations == len(observedParentStations) {
+							break
+						}
+						observedParentStations[nObservedParentStations] = cachedParentStation{
+							proof: pathtelemetry.ParentStation{BSSID: a.BSSID, StationMAC: mac}, observedAt: time.Now()}
+						nObservedParentStations++
+					}
+				}
+			}
 		}
 	}
 	for i := 0; i < nStation; i++ {
@@ -170,6 +193,7 @@ func (c *pathTelemetryCache) Refresh(now time.Time) {
 	c.mu.Lock()
 	c.cachedAP, c.numCachedAP = observedAP, nObservedAP
 	c.cachedCandidate, c.numCachedCandidate = observedCandidate, nObservedCandidate
+	c.cachedParentStations, c.numCachedParentStations = observedParentStations, nObservedParentStations
 	c.refreshing = false
 	c.mu.Unlock()
 }
@@ -184,6 +208,7 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 	c.mu.Lock()
 	aps, candidates := c.cachedAP, c.cachedCandidate
 	nAP, nCandidate := c.numCachedAP, c.numCachedCandidate
+	parentStations, nParentStations := c.cachedParentStations, c.numCachedParentStations
 	c.mu.Unlock()
 	for i := 0; i < nAP; i++ {
 		if a, ok := pathtelemetry.APFromReadback(aps[i].identity, aps[i].radio, now, pathTelemetryMaxAge); ok {
@@ -197,5 +222,22 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 			out.NumCandidates++
 		}
 	}
-	return out, out.NumAPBSS+out.NumCandidates > 0
+	for i := 0; i < nParentStations; i++ {
+		p := parentStations[i]
+		age := now.Sub(p.observedAt)
+		if age < 0 || age > 3*time.Second {
+			continue
+		}
+		owned := false
+		for j := 0; j < out.NumAPBSS; j++ {
+			owned = owned || out.APBSS[j].BSSID == p.proof.BSSID
+		}
+		if !owned {
+			continue
+		}
+		p.proof.AgeMS = uint16(age / time.Millisecond)
+		out.ParentStations[out.NumParentStations] = p.proof
+		out.NumParentStations++
+	}
+	return out, out.NumAPBSS+out.NumCandidates+out.NumParentStations > 0
 }

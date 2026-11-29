@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/hostapd"
+	"wantasticmesh/internal/pathtelemetry"
 )
 
 var errOwnedAPConfig = errors.New("wmeshd: owned AP config unavailable or does not match live BSS")
@@ -107,5 +109,44 @@ func pathAPSourceForSocket(radio uint8, socket string) pathAPSource {
 			}
 		}
 		return identity, nil
+	}, stations: func(bssid [6]byte, timeout time.Duration) ([][6]byte, error) {
+		// Station proof is emitted only for a locally owned mesh BSS. A
+		// vendor-created or stale socket may still be visible as AP telemetry.
+		if _, err := readOwnedAPConfig(filepath.Base(socket), socket, "/var/run", "/sys/class/net", 0); err != nil {
+			return nil, err
+		}
+		conn, err := hostapd.Open(socket)
+		if err != nil {
+			return nil, err
+		}
+		defer conn.Close()
+		identity, err := conn.ReadIdentity(timeout)
+		if err != nil || identity.BSSID != bssid {
+			return nil, errOwnedAPConfig
+		}
+		stations, err := conn.Stations(timeout)
+		if err != nil {
+			return nil, err
+		}
+		var result [][6]byte
+		for i, station := range stations {
+			if i >= 16 || len(result) == pathtelemetry.MaxParentStations {
+				break
+			}
+			parsed, err := net.ParseMAC(station)
+			if err != nil || len(parsed) != 6 {
+				continue
+			}
+			var mac [6]byte
+			copy(mac[:], parsed)
+			if !validPathMAC(mac) || mac == bssid {
+				continue
+			}
+			detail, err := conn.Request("STA "+station, timeout)
+			if err == nil && authorizedStationFlags(detail) {
+				result = append(result, mac)
+			}
+		}
+		return result, nil
 	}}
 }
