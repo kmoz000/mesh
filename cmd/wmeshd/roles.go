@@ -1593,14 +1593,6 @@ func runController(args []string) error {
 		if hub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
 			lastHostapdRefresh = now
 			changed := hub.refreshHostapd(loop)
-			for mac, path := range staSocket {
-				for _, old := range changed.retired {
-					if path == old {
-						delete(staSocket, mac)
-						break
-					}
-				}
-			}
 			for _, path := range changed.retired {
 				delete(vendorIEPaths, path)
 			}
