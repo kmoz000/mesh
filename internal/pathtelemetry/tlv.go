@@ -23,6 +23,7 @@ const (
 	typeDirectiveState = 4 // type 3 is exercised as an unknown optional extension
 	typeTrialReadiness = 5 // noncritical; older v3 decoders skip it
 	typeParentStation  = 7 // type 6 is exercised as an unknown optional extension
+	typeParentProof    = 8 // challenged fresh AP station readback; never cached visibility
 	flagKnown          = 0x80
 	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
 )
@@ -77,6 +78,18 @@ type Extras struct {
 	TrialReadiness    TrialReadiness
 	ParentStations    [MaxParentStations]ParentStation
 	NumParentStations int
+	ParentProof       ParentProof
+}
+
+// ParentProof binds a fresh parent-side read to a controller Query exchange.
+// A producer must perform the AP/STA read after accepting that Query; this
+// structure alone does not establish that causal ordering.
+type ParentProof struct {
+	Present    bool
+	Challenge  [16]byte
+	BSSID      [6]byte
+	StationMAC [6]byte
+	AgeMS      uint16
 }
 
 // ParentStation is a parent-side hostapd observation. The authenticated
@@ -237,6 +250,26 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 		dst = append(dst, p.StationMAC[:]...)
 		dst = binary.BigEndian.AppendUint16(dst, p.AgeMS)
 	}
+	if p := e.ParentProof; p.Present {
+		if p.Challenge == ([16]byte{}) || !validMAC(p.BSSID) ||
+			!validMAC(p.StationMAC) || p.BSSID == p.StationMAC || p.AgeMS > 3000 {
+			return dst[:start], ErrInvalid
+		}
+		owned := false
+		for i := 0; i < e.NumAPBSS; i++ {
+			owned = owned || p.BSSID == e.APBSS[i].BSSID
+		}
+		if !owned {
+			return dst[:start], ErrInvalid
+		}
+		dst = append(dst, typeParentProof, 0, 30)
+		dst = append(dst, p.Challenge[:]...)
+		dst = append(dst, p.BSSID[:]...)
+		dst = append(dst, p.StationMAC[:]...)
+		dst = binary.BigEndian.AppendUint16(dst, p.AgeMS)
+	} else if p != (ParentProof{}) {
+		return dst[:start], ErrInvalid
+	}
 	if e.DirectiveState.Present {
 		dst = append(dst, typeDirectiveState, 0, 9)
 		dst = binary.BigEndian.AppendUint64(dst, e.DirectiveState.HighestAcceptedID)
@@ -290,6 +323,19 @@ func Parse(raw []byte, out *Extras) error {
 		value := raw[:n]
 		raw = raw[n:]
 		switch typ {
+		case typeParentProof:
+			if result.ParentProof.Present || len(value) != 30 {
+				return ErrInvalid
+			}
+			p := ParentProof{Present: true, AgeMS: binary.BigEndian.Uint16(value[28:30])}
+			copy(p.Challenge[:], value[:16])
+			copy(p.BSSID[:], value[16:22])
+			copy(p.StationMAC[:], value[22:28])
+			if p.Challenge == ([16]byte{}) || !validMAC(p.BSSID) ||
+				!validMAC(p.StationMAC) || p.BSSID == p.StationMAC || p.AgeMS > 3000 {
+				return ErrInvalid
+			}
+			result.ParentProof = p
 		case typeParentStation:
 			if result.NumParentStations >= MaxParentStations || len(value) != 14 {
 				return ErrInvalid
@@ -381,6 +427,15 @@ func Parse(raw []byte, out *Extras) error {
 		owned := false
 		for j := 0; j < result.NumAPBSS; j++ {
 			owned = owned || result.ParentStations[i].BSSID == result.APBSS[j].BSSID
+		}
+		if !owned {
+			return ErrInvalid
+		}
+	}
+	if result.ParentProof.Present {
+		owned := false
+		for i := 0; i < result.NumAPBSS; i++ {
+			owned = owned || result.ParentProof.BSSID == result.APBSS[i].BSSID
 		}
 		if !owned {
 			return ErrInvalid
