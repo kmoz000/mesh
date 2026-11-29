@@ -175,3 +175,46 @@ func TestPathTrialWorkerIsBoundedAndAsynchronous(t *testing.T) {
 		t.Fatal("replayed directive accepted")
 	}
 }
+
+func TestPathTrialWorkerControllerRestartWaitsForOldTrial(t *testing.T) {
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	w := agent.NewPathTrialWorker(func(d wmproto.PathDirective) wmproto.PathOutcome {
+		entered <- struct{}{}
+		<-release
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRolledBack,
+			ObservedBSSID: [6]byte{2, 1, 2, 3, 4, 5}}
+	})
+	if !w.Queue(wmproto.PathDirective{ID: 9}) {
+		t.Fatal("old controller trial rejected")
+	}
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("old trial did not start")
+	}
+	w.ControllerEpochChanged()
+	if w.Queue(wmproto.PathDirective{ID: 1}) {
+		t.Fatal("new controller command admitted during old trial")
+	}
+	close(release)
+	deadline := time.After(time.Second)
+	for {
+		s := w.Snapshot()
+		if !s.Active {
+			if s.Outcome != (wmproto.PathOutcome{}) {
+				t.Fatalf("old outcome leaked into new controller epoch: %+v", s)
+			}
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatal("old trial did not terminate")
+		default:
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if !w.Queue(wmproto.PathDirective{ID: 1}) {
+		t.Fatal("new controller ID namespace stayed locked after old trial")
+	}
+}

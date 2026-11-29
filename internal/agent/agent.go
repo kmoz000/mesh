@@ -332,6 +332,9 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			a.sessBoot, a.sessPub, a.haveSess = h.Boot, q.CtrlPub, true
 		}
 		if a.haveCtrl && a.ctrlBoot != h.Boot {
+			if resetter, ok := a.pathTrial.(interface{ ControllerEpochChanged() }); ok {
+				resetter.ControllerEpochChanged()
+			}
 			a.directiveGate = wmproto.DirectiveGate{}
 			a.pathOutcome = wmproto.PathOutcome{}
 			a.ackedOutcomeID = 0
@@ -523,9 +526,10 @@ func (a *Agent) refreshPathTrial() {
 				a.pathOutcome, a.pathActive = s.Outcome, false
 			}
 		}
-	} else if s.Active {
-		// A controller reboot does not cancel an already running local trial.
-		a.pathActive = true
+	} else {
+		// A controller reboot does not cancel an already running local
+		// trial. Clear the active bit once that old local trial terminates.
+		a.pathActive = s.Active
 	}
 }
 
