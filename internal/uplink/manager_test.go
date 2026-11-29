@@ -23,6 +23,20 @@ type addressProbeOps struct {
 	checks   int
 }
 
+type healthOps struct {
+	*fakeOps
+	healthy bool
+	err     error
+	checks  int
+	target  string
+}
+
+func (h *healthOps) WiredReachable(bridge, wired, target string) (bool, error) {
+	h.checks++
+	h.target = target
+	return h.healthy, h.err
+}
+
 func (p *addressProbeOps) OwnAddressConflict(_, _ string) (bool, error) {
 	p.checks++
 	return p.conflict, p.err
@@ -88,6 +102,84 @@ func TestWiredMeshFailoverNeverBridgesBoth(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f.log, []string{"del eth1", "add wmbhsta0", "del wmbhsta0", "add eth1"}) {
 		t.Fatalf("restore order: %v", f.log)
+	}
+}
+
+func TestCarrierUpDegradedWiredFailsOverAndRecovers(t *testing.T) {
+	f := &fakeOps{carrier: true, master: map[string]string{"eth1": "br-lan"}}
+	h := &healthOps{fakeOps: f, healthy: true}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0", WiredHealthTarget: "auto"}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Reconcile(true); err != nil {
+		t.Fatal(err)
+	}
+	h.healthy = false
+	if selected, changed, err := m.Reconcile(true); err != nil || changed || selected != "eth1" {
+		t.Fatalf("one failed wired probe must not switch: %s %t %v", selected, changed, err)
+	}
+	if selected, changed, err := m.Reconcile(true); err != nil || !changed || selected != "wmbhsta0" {
+		t.Fatalf("carrier-up degraded wired did not fail over: %s %t %v", selected, changed, err)
+	}
+	if f.master["eth1"] != "" || f.master["wmbhsta0"] != "br-lan" || h.target != "auto" {
+		t.Fatalf("unsafe masters or target: %+v %s", f.master, h.target)
+	}
+	h.healthy = true
+	for i := 0; i < restoreSamples-1; i++ {
+		if selected, changed, err := m.Reconcile(false); err != nil || changed || selected != "wmbhsta0" {
+			t.Fatalf("premature restore %d: %s %t %v", i, selected, changed, err)
+		}
+		if err := m.Restore(); err != nil || f.master["wmbhsta0"] != "br-lan" {
+			t.Fatalf("stop restored wired before stable health: %v %v", err, f.master)
+		}
+	}
+	if selected, changed, err := m.Reconcile(true); err != nil || !changed || selected != "eth1" {
+		t.Fatalf("healthy wired not restored: %s %t %v", selected, changed, err)
+	}
+	if !reflect.DeepEqual(f.log, []string{"del eth1", "add wmbhsta0", "del wmbhsta0", "add eth1"}) {
+		t.Fatalf("bridge change order: %v", f.log)
+	}
+}
+
+func TestProbeErrorHoldsTopologyAndStopPreservesMesh(t *testing.T) {
+	f := &fakeOps{carrier: true, master: map[string]string{"eth1": "br-lan"}}
+	h := &healthOps{fakeOps: f, healthy: true}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0", WiredHealthTarget: "192.0.2.1"}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Reconcile(true); err != nil {
+		t.Fatal(err)
+	}
+	h.err = errors.New("probe unavailable")
+	if _, changed, err := m.Reconcile(true); err == nil || changed || len(f.log) != 0 {
+		t.Fatalf("probe error changed management bridge: %t %v %v", changed, err, f.log)
+	}
+	h.err = nil
+	h.healthy = false
+	for i := 0; i < failSamples; i++ {
+		if _, _, err := m.Reconcile(true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.master["wmbhsta0"] != "br-lan" {
+		t.Fatal("mesh not active")
+	}
+	before := len(f.log)
+	if err := m.Restore(); err != nil || len(f.log) != before || f.master["wmbhsta0"] != "br-lan" {
+		t.Fatalf("stop cut only healthy path: %v %v", err, f.log)
+	}
+	h.err = errors.New("probe unavailable")
+	if err := m.Restore(); err != nil || len(f.log) != before {
+		t.Fatalf("probe error cut mesh on stop: %v %v", err, f.log)
+	}
+}
+
+func TestHealthProbeRequiredWhenConfigured(t *testing.T) {
+	f := &fakeOps{master: map[string]string{}}
+	if _, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "mesh0", WiredHealthTarget: "auto"}, f); err == nil {
+		t.Fatal("accepted health config without a port-pinned health probe")
 	}
 }
 

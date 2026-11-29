@@ -21,7 +21,7 @@ start_service() {
 	local mlo_ssid mlo_radios mlo_freqs gps_file steering busy_poll_us predict_model
 	local bh_route_addr bh_route_gw bh_route_metric
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
-	local uplink_failover uplink_bridge uplink_wired_if
+	local uplink_failover uplink_bridge uplink_wired_if uplink_health_target
 	local tdma tdma_ifaces tdma_interval
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
@@ -43,6 +43,7 @@ start_service() {
 	config_get_bool uplink_failover global uplink_failover 0
 	config_get uplink_bridge global uplink_bridge ''
 	config_get uplink_wired_if global uplink_wired_if ''
+	config_get uplink_health_target global uplink_health_target 'auto'
 	config_get mlo_ssid      global backhaul_mlo_ssid ''
 	config_get mlo_radios    global backhaul_mlo_radios ''
 	config_get mlo_freqs     global backhaul_mlo_freqs ''
@@ -118,7 +119,7 @@ start_service() {
 	[ "$bh_4addr" = "1" ] && procd_append_param env WMESH_BACKHAUL_4ADDR=1
 	[ "$bh_multi_ap" = "1" ] && procd_append_param env WMESH_BACKHAUL_MULTI_AP=1
 	[ "$bh_orphan_takeover" = "1" ] && procd_append_param env WMESH_BACKHAUL_ORPHAN_TAKEOVER=1
-	[ "$uplink_failover" = "1" ] && procd_append_param env WMESH_UPLINK_FAILOVER=1 "WMESH_UPLINK_BRIDGE=$uplink_bridge" "WMESH_UPLINK_WIRED_IF=$uplink_wired_if"
+	[ "$uplink_failover" = "1" ] && procd_append_param env WMESH_UPLINK_FAILOVER=1 "WMESH_UPLINK_BRIDGE=$uplink_bridge" "WMESH_UPLINK_WIRED_IF=$uplink_wired_if" "WMESH_UPLINK_HEALTH_TARGET=$uplink_health_target"
 	[ -n "$mlo_ssid" ] && procd_append_param env "WMESH_BACKHAUL_MLO_SSID=$mlo_ssid" "WMESH_BACKHAUL_MLO_RADIOS=$mlo_radios"
 	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
 	[ -n "$bh_route_addr" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_ADDR=$bh_route_addr" "WMESH_BACKHAUL_ROUTE_GW=$bh_route_gw" "WMESH_BACKHAUL_ROUTE_METRIC=$bh_route_metric"

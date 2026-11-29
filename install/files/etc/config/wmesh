@@ -50,6 +50,9 @@ config wmesh 'global'
 	option uplink_failover '0'
 	option uplink_bridge ''
 	option uplink_wired_if ''
+	# Wired ARP health target: auto uses the bridge's IPv4 default gateway.
+	# Explicit target must be on the bridge LAN. Empty disables health probing.
+	option uplink_health_target 'auto'
 	# --- optional multi-link backhaul (802.11be MLO): one association over several
 	#     radios, preferred over the single link above, which stays the fallback ---
 	option backhaul_mlo_ssid ''

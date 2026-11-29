@@ -1,0 +1,53 @@
+//go:build linux
+
+package uplink
+
+import (
+	"encoding/binary"
+	"net"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestBridgeDefaultGatewayUsesNamedBridge(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "route")
+	data := "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\n" +
+		"eth0 00000000 0101010A 0003 0 0 0 00000000 0 0 0\n" +
+		"br-lan 00000000 0102A8C0 0003 0 0 10 00000000 0 0 0\n"
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := bridgeDefaultGateway("br-lan", path)
+	if err != nil || got != "192.168.2.1" {
+		t.Fatalf("bridge gateway = %q, %v", got, err)
+	}
+	if _, err := bridgeDefaultGateway("wmbhsta0", path); err == nil {
+		t.Fatal("accepted missing default gateway")
+	}
+}
+
+func TestARPHealthReplyRequiresExactPortAndTarget(t *testing.T) {
+	mac := net.HardwareAddr{2, 3, 4, 5, 6, 7}
+	peer := net.HardwareAddr{8, 9, 10, 11, 12, 13}
+	target := [4]byte{192, 168, 2, 1}
+	frame := buildARPProbe(mac, target)
+	copy(frame[0:6], mac)
+	copy(frame[6:12], peer)
+	binary.BigEndian.PutUint16(frame[20:22], 2)
+	copy(frame[22:28], peer)
+	copy(frame[28:32], target[:])
+	copy(frame[32:38], mac)
+	if !arpHealthReply(frame[:], mac, target) {
+		t.Fatal("valid targeted reply rejected")
+	}
+	frame[0]++
+	if arpHealthReply(frame[:], mac, target) {
+		t.Fatal("accepted reply to another port")
+	}
+	frame[0]--
+	frame[28]++
+	if arpHealthReply(frame[:], mac, target) {
+		t.Fatal("accepted reply from another target")
+	}
+}
