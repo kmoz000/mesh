@@ -123,7 +123,7 @@ start)
         watcher_start=$(pid_start "$watcher" || :)
         [ -n "$watcher_start" ] && [ "$(value "$state/ready")" = "$watcher:$watcher_start" ] && ready=1 && break
         kill -0 "$watcher" 2>/dev/null || break
-        sleep 0.1; n=$((n + 1))
+        sleep 1; n=$((n + 1))
     done
     [ "$ready" = 1 ] || { restore || :; exit 5; }
     lock_state

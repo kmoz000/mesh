@@ -91,7 +91,7 @@ case "$action" in
     n=0
     until [ -f "$state/watch.ready" ] && watch_alive; do
         n=$((n+1)); [ "$n" -lt 30 ] || fail watcher_start_failed
-        sleep .1
+        sleep 1
     done
     printf '%s\n' "$token" > "$active.new.$token"
     mv -f "$active.new.$token" "$active"
@@ -117,7 +117,7 @@ case "$action" in
     n=0
     until [ -f "$state/restart.group" ]; do
         n=$((n+1)); [ "$n" -lt 30 ] || fail late_owner_not_recorded
-        sleep .1
+        sleep 1
     done
     echo late_started
     ;;
@@ -157,7 +157,7 @@ case "$action" in
     n=0
     while [ ! -f "$active" ]; do
         n=$((n+1)); [ "$n" -lt 50 ] || exit 0
-        sleep .1
+        sleep 1
     done
     while [ -f "$active" ]; do
         if [ "$(bootid)" != "$(cat "$state/boot_id")" ] || [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
