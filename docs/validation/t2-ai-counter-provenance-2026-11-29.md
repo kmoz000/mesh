@@ -9,7 +9,9 @@ The new `nlprobe --station-json wmbhsta0 02:03:7f:12:dd:df` uses the same
 nl80211 exact-peer GET_STATION path as the daemon. It returned ifindex 121,
 signal −42 dBm, TX rate 1,987.2 Mbit/s and RX rate 730 Mbit/s, but
 `tx_duration_available=false`, `rx_duration_available=false`, and
-`survey_available=false`. A zero duration value was **not** reported.
+`survey_available=false`. A zero duration value was **not** reported. The
+[exact JSON line](evidence/ai-counter-nov29/exact-peer.json) is retained with
+SHA-256 `389cc6e4d8300a9c81b313949a8cc365e0daee146ed8b2d2993e96472784cae0`.
 Stock `iw dev wmbhsta0 station dump` and `iw dev wmbhsta0 survey dump`
 returned no rows, while `iw dev wmbhsta0 link` independently confirmed the
 same BSSID, SSID `wmesh-bh`, 6595 MHz and signal −42 dBm. The rate readings
