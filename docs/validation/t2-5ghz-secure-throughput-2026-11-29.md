@@ -25,3 +25,17 @@ While stock 5 GHz APs had no stations, each router armed a local watchdog and ch
 The second run used the same SSID, station address, BSSID, 5745 MHz primary, 80 MHz width, endpoint addresses, SAE/PMF and four TCP streams per direction. Receiver byte counts were 1,696,159,688 toward the AP and 1,771,153,056 toward the station. Median sampled AP TX and RX PHY rates remained 2402 Mbit/s in each direction, with median RSSI −31 dBm. Aggregate root CPU busy rose to 34.7% receiving and 24.1% transmitting. The source-specific route and peer counters identified the disposable AP as the actual data path. This establishes the effect of the configured speed limit on this T2 pair. It measures a four-stream router acting as a station with router-local endpoints. [Raised-limit samples](evidence/t2-5ghz-root-2026-11-29/raised-ap-load.tsv).
 
 The restored root's live tuple and saved configuration both read `1 0 30 64 0 1000`. Its original wireless configuration SHA-256, boot ID and daemon PID remained intact. The temporary AP, test IPv4 address and route were removed, and a source-bound backhaul probe succeeded. [Root restoration](evidence/t2-5ghz-root-2026-11-29/restored-tdma.txt).
+
+## Restored-limit repeat
+
+At the restored 30 Mbit/s setting, the team repeated the same ten-second, four-stream TCP workloads with the same annotated iperf3 build used in the raised-limit run. Its JSON confirms TCP, four streams, the intended direction and no target bitrate. The native station-level driver stats independently showed the active station's 30 Mbit/s limit. Receiver goodput returned to the initial range in both directions.
+
+| Stage | Station to AP Mbit/s | AP to station Mbit/s | Sender retransmits, up / down |
+| --- | ---: | ---: | --- |
+| Original | 29.777 | 29.839 | Unrecorded |
+| Raised | 1354.853 | 1416.884 | 10 / 0 |
+| Restored | 29.896 | 29.835 | 144 / 0 |
+
+The restored run delivered 38,160,592 bytes to the AP and 37,294,688 bytes to the station. [Restored-limit AP samples](evidence/t2-5ghz-root-2026-11-29/restored-ap-load.tsv).
+
+The relay's generic iw bitrate report during these tests was 4270.4 Mbit/s. The root's vendor station table reported a median of 2402 Mbit/s, with its own four-stream EHT80 indication. The reported source and measurement layer matter when comparing radio rates with user traffic. The TCP results above are receiver payload measurements.
