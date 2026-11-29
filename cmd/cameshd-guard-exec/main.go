@@ -41,6 +41,15 @@ func main() {
 			os.Exit(2)
 		}
 		err = cancel(os.Args[2])
+	case "fence":
+		if len(os.Args) != 5 {
+			os.Exit(2)
+		}
+		seconds, parseErr := strconv.Atoi(os.Args[4])
+		if parseErr != nil || seconds < 1 || seconds > 30 {
+			os.Exit(2)
+		}
+		err = fence(os.Args[2], os.Args[3], time.Duration(seconds)*time.Second)
 	default:
 		os.Exit(2)
 	}
