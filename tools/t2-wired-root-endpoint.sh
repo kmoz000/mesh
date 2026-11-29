@@ -57,10 +57,12 @@ watch)
     done
     [ -e "$state/restored" ] || clean;;
 start)
-    [ "$0" = "$root/guard" ] && [ "$(stat -c '%u:%a' "$root")" = 0:700 ] && [ ! -L "$root" ]
-    [ "$(stat -c '%u:%a' "$0")" = 0:700 ] && [ ! -L "$0" ]
+    seconds=${2:-180}
+    case "$seconds" in 180|300) ;; *) exit 2;; esac
+    [ "$0" = "$root/guard" ] && [ "$(stat -c '%u:%a' "$root")" = 0:700 ] && [ ! -L "$root" ] || exit 2
+    [ "$(stat -c '%u:%a' "$0")" = 0:700 ] && [ ! -L "$0" ] || exit 2
     for name in $names; do [ ! -e "/sys/class/net/$name" ]; done
-    [ ! -e "$state" ] && [ -n "${SSH_CONNECTION:-}" ]
+    [ ! -e "$state" ] && [ -n "${SSH_CONNECTION:-}" ] || exit 2
     ! grep -qE '\|[ ]*4091[ ]*\|' /proc/net/vlan/config || exit 2
     # Reject covering prefixes and host routes in any table before allocation.
     routes=$(ip -4 route show table all)
@@ -79,7 +81,7 @@ start)
         if ip -o link | grep -Fq "$mac"; then exit 2; fi
         echo "$mac" > "$state/$name.mac"
     done
-    echo "$(( $(up) + 180 ))" > "$state/deadline"
+    echo "$(( $(up) + seconds ))" > "$state/deadline"
     nohup sh "$0" watch </dev/null >"$state/watch.log" 2>&1 &
     pid=$!; i=0
     until [ -e "$state/ready" ] && [ "$(cat "$state/ready")" = "$pid" ] && kill -0 "$pid"; do i=$((i+1)); [ "$i" -lt 4 ]; sleep 1; done
@@ -106,7 +108,7 @@ start)
     bridge link show master cab90;;
 fault|return)
     exec 9>"$state/lock"; flock -x 9
-    [ -e "$state/active" ] && [ ! -e "$state/restored" ] && guarded && owned cab90 && owned eth0.4091
+    [ -e "$state/active" ] && [ ! -e "$state/restored" ] && guarded && owned cab90 && owned eth0.4091 || exit 2
     if [ "$1" = fault ]; then
         [ "$(basename "$(readlink /sys/class/net/eth0.4091/master)")" = cab90 ]
         ip link set dev eth0.4091 nomaster

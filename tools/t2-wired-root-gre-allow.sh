@@ -18,7 +18,7 @@ watch)
     while [ ! -e state/restored ] && [ ! -e state/gre-restored ] && [ "$(cut -d. -f1 /proc/uptime)" -lt "$(cat state/deadline)" ]; do sleep 1; done
     restore;;
 start)
-    [ -e state/active ] && [ ! -e state/restored ] && [ ! -e state/gre-ready ]
+    [ -e state/active ] && [ ! -e state/restored ] && [ ! -e state/gre-ready ] || exit 2
     [ "$(cat /sys/class/net/cag90/ifindex)" = "$(cat state/cag90.index)" ]
     if rule -C >/dev/null 2>&1; then exit 2; fi
     nohup sh "$0" watch </dev/null >state/gre-watch.log 2>&1 &
