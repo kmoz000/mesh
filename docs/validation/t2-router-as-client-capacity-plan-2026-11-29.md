@@ -119,3 +119,11 @@ would require retuning/stopping the relay client AP or driver multi-channel
 behavior contrary to the readback. It is therefore not a safe immediate
 alternate-parent trial. With two nodes there is also no alternate **node**
 parent to qualify automatic parent switching.
+
+## Isolated test SSID on the same primary channel
+
+A second option uses a fresh local SAE credential and PMF on a temporary root AP VIF. The relay would use a temporary, unbridged managed VIF. This keeps production EAP identities and the current 6595 MHz backhaul separate from the test. The [read-only inventory](t2-spare-radio-preflight-2026-11-29.json) found both stock client APs enabled on primary 5955 MHz with zero associated stations and beacon interval 100 TU. The root AP operates at 160 MHz and the relay AP at 320 MHz. The root should retain its 160 MHz setting for the new BSS. Both phy4 drivers advertise one concurrent channel and require the station and AP beacon intervals to match. The interface counts leave room under the advertised combined limit of 17.
+
+Repeat the inventory with `python3 tools/client-throughput/t2-spare-radio-preflight.py root@ROOT root@RELAY`. Existing SSH multiplex sockets can be passed with `--root-socket` and `--relay-socket`. Success means the observed parameters allow a guarded VIF admission experiment. Runtime admission, secondary-channel compatibility and association still require QSDK evidence.
+
+The existing root crossband resume script owns retained MLO BSSes and the earlier 5 GHz station trial owns different VIFs and channels. A new root-local and relay-local cleanup guard must own the temporary VIF identities, private SAE file, separate hostapd/supplicant sockets, addresses and any transient process. The first live step after guard verification is create/delete admission on one device at a time, verifying that stock interfaces retain their BSSIDs, widths, channels and bridge membership. Only then start the isolated BSS at root's existing width and associate the relay station. A router acting as a client can qualify that radio path for throughput. Validating an inter-node client roam still requires a client and two distinct serving APs.
