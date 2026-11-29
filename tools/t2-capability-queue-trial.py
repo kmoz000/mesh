@@ -29,6 +29,9 @@ OUT = BASE / "raw" / f"t2-capability-queue-{STAMP}"
 REMOTE = f"/tmp/wmesh-capqueue-{STAMP}"
 PROBE_SHA256 = "fa250be3d249529ca312ce7e37ed449504d04da50de55469854114d3c82189d0"
 PROBE_SECONDS = 330
+# Optional pre-staged read-only collector. No daemon restart or model enable.
+FIELD_CAPTURE_SHA256 = os.environ.get("WMESH_FIELD_CAPTURE_SHA256", "")
+FIELD_CAPTURE_SECONDS = PROBE_SECONDS - 40  # finish before probe collection
 
 def shell(host: str, command: str, *, input_text: str | None = None, timeout: int = 15) -> subprocess.CompletedProcess[str]:
     env = os.environ.copy()
@@ -95,6 +98,18 @@ def start_samplers(host: str) -> None:
         checked(host, f"start-stop-daemon -S -b -m -p {REMOTE}/qsdk.pid -x /bin/sh -- {REMOTE}/qsdk.sh")
         checked(host, f"test -s {REMOTE}/qsdk.pid && kill -0 $(cat {REMOTE}/qsdk.pid)")
 
+def start_field_capture() -> None:
+    if not FIELD_CAPTURE_SHA256:
+        return
+    if not re.fullmatch(r"[0-9a-f]{64}", FIELD_CAPTURE_SHA256):
+        raise RuntimeError("invalid WMESH_FIELD_CAPTURE_SHA256")
+    actual = checked(RELAY, "sha256sum /tmp/field-ai-capture").split()[0]
+    if actual != FIELD_CAPTURE_SHA256:
+        raise RuntimeError("field capture binary SHA-256 mismatch")
+    path = f"{REMOTE}/relay-field-ai"
+    checked(RELAY, f"start-stop-daemon -S -b -m -p {path}.pid -x /tmp/field-ai-capture -- -role agent -status /tmp/wmesh-status.json -interval 2s -duration {FIELD_CAPTURE_SECONDS}s -max-bytes 67108864 -output {path}.jsonl")
+    checked(RELAY, f"test -s {path}.pid && kill -0 $(cat {path}.pid)")
+
 def marker(label: str) -> None:
     now = dt.datetime.now(dt.timezone.utc).isoformat()
     with (OUT / "phases.jsonl").open("a") as file:
@@ -133,10 +148,13 @@ def receiver(label: str) -> float:
 def collect(host: str) -> None:
     role = "root" if host == ROOT else "relay"
     files = ["host-sample.txt", "host-sample.pid", "radio.json", "radio.pid", "overlay.json", "overlay.pid"]
+    if host == RELAY and FIELD_CAPTURE_SHA256:
+        files += ["field-ai.jsonl", "field-ai.pid"]
     if host == ROOT:
         files += ["qsdk.jsonl", "qsdk.err", "qsdk.pid"]
     for name in files:
-        result = shell(host, f"cat {REMOTE}/{name}", timeout=30)
+        remote_name = f"relay-{name}" if name.startswith("field-ai") else name
+        result = shell(host, f"cat {REMOTE}/{remote_name}", timeout=30)
         if result.returncode == 0:
             save(f"{role}-{name}", result.stdout)
 
@@ -144,7 +162,7 @@ def main() -> int:
     if not os.environ.get("WMESH_SSH_PASSWORD"):
         raise RuntimeError("set WMESH_SSH_PASSWORD in the process environment")
     OUT.mkdir(parents=True)
-    save("method.json", json.dumps({"stamp": STAMP, "remote_tmpfs": REMOTE, "plan": "docs/validation/t2-capability-queue-next-trial-2026-11-29.md", "probe_duration_s": PROBE_SECONDS, "probe_sha256": PROBE_SHA256, "source": "traffic only"}, indent=2) + "\n")
+    save("method.json", json.dumps({"stamp": STAMP, "remote_tmpfs": REMOTE, "plan": "docs/validation/t2-capability-queue-next-trial-2026-11-29.md", "probe_duration_s": PROBE_SECONDS, "probe_sha256": PROBE_SHA256, "field_capture_sha256": FIELD_CAPTURE_SHA256 or None, "field_capture_duration_s": FIELD_CAPTURE_SECONDS if FIELD_CAPTURE_SHA256 else None, "source": "traffic only"}, indent=2) + "\n")
     try:
         for host in (ROOT, RELAY):
             state(host, "pre")
@@ -161,6 +179,7 @@ def main() -> int:
         start_probe(RELAY, "overlay", RELAY, ROOT, "wantastic0")
         for host in (ROOT, RELAY):
             start_samplers(host)
+        start_field_capture()
         time.sleep(2)
         traffic("separate-relay-root", 10, "forward")
         traffic("separate-root-relay", 10, "reverse")
@@ -181,6 +200,10 @@ def main() -> int:
         # A probe writes its JSON only when its bounded run ends.
         while time.monotonic() < probe_started + PROBE_SECONDS + 3:
             time.sleep(min(20, probe_started + PROBE_SECONDS + 3 - time.monotonic()))
+        if FIELD_CAPTURE_SHA256:
+            lines = int(checked(RELAY, f"wc -l < {REMOTE}/relay-field-ai.jsonl").strip())
+            if lines != 1 + FIELD_CAPTURE_SECONDS // 2:
+                raise RuntimeError(f"field capture incomplete: {lines} JSONL lines")
         return 0
     except Exception as exc:
         save("abort.txt", f"{type(exc).__name__}: {exc}\n")
