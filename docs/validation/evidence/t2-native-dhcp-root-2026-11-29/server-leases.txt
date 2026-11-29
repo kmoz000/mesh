@@ -1,0 +1,15 @@
+Nov 30 07:10:35 dnsmasq-dhcp[17012]: 3443925848 DHCPDISCOVER(cdpd2c9c1cc) 02:ca:fe:88:00:03
+Nov 30 07:10:35 dnsmasq-dhcp[17012]: 3443925848 DHCPOFFER(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:10:35 dnsmasq-dhcp[17012]: 3443925848 DHCPREQUEST(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:10:35 dnsmasq-dhcp[17012]: 3443925848 DHCPACK(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:11:35 dnsmasq-dhcp[17012]: 3443925848 DHCPREQUEST(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:11:35 dnsmasq-dhcp[17012]: 3443925848 DHCPACK(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:11:36 dnsmasq-dhcp[17012]: 3443925848 DHCPREQUEST(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:11:36 dnsmasq-dhcp[17012]: 3443925848 DHCPACK(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:12:16 dnsmasq-dhcp[17012]: 3443925848 DHCPREQUEST(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:12:16 dnsmasq-dhcp[17012]: 3443925848 DHCPACK(cdpd2c9c1cc) 198.18.88.3 02:ca:fe:88:00:03
+1795994056 02:ca:fe:88:00:03 198.18.88.3 * 01:02:ca:fe:88:00:03
+      139 dhcp/ath4.sta1.packets
+      246 dhcp/eth0.4091.packets
+      385 total
+Sun Nov 29 23:12:39 UTC 2026
