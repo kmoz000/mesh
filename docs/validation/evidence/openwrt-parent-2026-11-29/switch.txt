@@ -1,0 +1,107 @@
+trial=1
+1.06
+0.01
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.55
+0.00
+sent=203 received=199 max_reply_gap_ms=309.6
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=2
+1.06
+0.01
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+10.57
+FAIL
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=3
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.56
+0.00
+sent=207 received=202 max_reply_gap_ms=400.5
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=4
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+14.58
+0.00
+sent=241 received=236 max_reply_gap_ms=390.8
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=5
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.61
+0.00
+sent=211 received=207 max_reply_gap_ms=312.1
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=6
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.57
+0.00
+sent=209 received=204 max_reply_gap_ms=379.8
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=7
+1.07
+0.01
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.59
+0.00
+sent=211 received=207 max_reply_gap_ms=330.6
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=8
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+10.58
+0.00
+sent=176 received=171 max_reply_gap_ms=388.4
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=9
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.56
+0.00
+sent=208 received=203 max_reply_gap_ms=420.2
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
+trial=10
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+12.58
+0.00
+sent=209 received=204 max_reply_gap_ms=370.1
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003
