@@ -17,10 +17,11 @@ const (
 	MaxSSID       = 32
 	MaxAgeMS      = 30_000
 
-	typeAPBSS     = 1
-	typeCandidate = 2
-	flagKnown     = 0x80
-	knownAKMs     = AKMSAE | AKMPSK | AKMOWE | AKMEAP
+	typeAPBSS          = 1
+	typeCandidate      = 2
+	typeDirectiveState = 4 // type 3 is exercised as an unknown optional extension
+	flagKnown          = 0x80
+	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
 )
 
 const (
@@ -65,10 +66,19 @@ type Candidate struct {
 }
 
 type Extras struct {
-	APBSS         [MaxAPBSS]APBSS
-	NumAPBSS      int
-	Candidates    [MaxCandidates]Candidate
-	NumCandidates int
+	APBSS          [MaxAPBSS]APBSS
+	NumAPBSS       int
+	Candidates     [MaxCandidates]Candidate
+	NumCandidates  int
+	DirectiveState DirectiveState
+}
+
+// DirectiveState is an agent-boot scoped gate snapshot. Present distinguishes
+// an explicit zero watermark from an older agent that supplied no proof.
+type DirectiveState struct {
+	Present           bool
+	HighestAcceptedID uint64
+	TrialActive       bool
 }
 
 func validMAC(m [6]byte) bool { return m != ([6]byte{}) && m[0]&1 == 0 }
@@ -172,6 +182,17 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 		dst = append(dst, securityByte(c.Security.AKM, c.Security.AKMKnown), securityByte(c.Security.PMF, c.Security.PMFKnown), byte(len(c.SSID)))
 		dst = append(dst, c.SSID...)
 	}
+	if e.DirectiveState.Present {
+		dst = append(dst, typeDirectiveState, 0, 9)
+		dst = binary.BigEndian.AppendUint64(dst, e.DirectiveState.HighestAcceptedID)
+		if e.DirectiveState.TrialActive {
+			dst = append(dst, 1)
+		} else {
+			dst = append(dst, 0)
+		}
+	} else if e.DirectiveState != (DirectiveState{}) {
+		return dst[:start], ErrInvalid
+	}
 	if len(dst)-start > MaxBytes {
 		return dst[:start], ErrCapacity
 	}
@@ -202,6 +223,11 @@ func Parse(raw []byte, out *Extras) error {
 		value := raw[:n]
 		raw = raw[n:]
 		switch typ {
+		case typeDirectiveState:
+			if result.DirectiveState.Present || len(value) != 9 || value[8] > 1 {
+				return ErrInvalid
+			}
+			result.DirectiveState = DirectiveState{Present: true, HighestAcceptedID: binary.BigEndian.Uint64(value[:8]), TrialActive: value[8] == 1}
 		case typeAPBSS:
 			if result.NumAPBSS >= MaxAPBSS || len(value) < 12 || len(value) != 12+int(value[11]) {
 				return ErrInvalid
