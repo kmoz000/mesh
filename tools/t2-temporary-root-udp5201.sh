@@ -1,6 +1,6 @@
 #!/bin/sh
-# Open relay SSH only from the root's source-bound backhaul address, with
-# router-local timed cleanup. Run on the relay only.
+# Open root UDP iperf3 port 5201 only from the relay's backhaul address, with
+# router-local 180-second cleanup. Run on the root only.
 set -eu
 set +x
 umask 077
