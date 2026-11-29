@@ -59,6 +59,16 @@ simulated router-day. The [ARM64 replay](t2-v2-trained-arm64-parity-2026-11-29.m
 produced the same output bytes on the host and root T2 for 29 relay status
 samples. The model missed its simulation target and remains offline.
 
+The T2 relay's supplicant BSS record for its current root advertised SAE
+and reported RSN element `30140100000fac040100000fac040100000fac08cc00`.
+The explicit `ieee80211w` field was absent. The parent trial now checks
+the advertised AKM and protected management frame bits from the RSN
+element. Conflicting values withhold security proof. The observed entry
+was 92 seconds old, beyond the three-second trial window. Linux tests also
+cover a newly observed scan result and recovery when a failed candidate
+association loses its supplicant network ID. A hardware transfer between
+two distinct parent nodes is still outstanding.
+
 The [deterministic client-path game](roam-game-synthetic-2026-11-29.md)
 exercises explicit Wi-Fi 6/7, one/two-radio and optional MLO assumptions,
 finite per-hop queues, cutover drops and traffic-gap arithmetic. Its six
