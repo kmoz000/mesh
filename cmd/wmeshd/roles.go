@@ -1568,9 +1568,10 @@ func runController(args []string) error {
 		}
 		hub.addToLoop(loop)
 	}
-	if hub != nil && steeringEnabled() {
-		hubState.SteeringEnabled = true
-	} else if !steeringEnabled() {
+	if steeringEnabled() {
+		hubState.SteeringRequested = true
+		fmt.Fprintln(os.Stderr, "steering: opt-in requested; client dispatch unavailable without verified target and score")
+	} else {
 		fmt.Fprintln(os.Stderr, "steering: disabled (opt-in WMESH_STEERING=1 required)")
 	}
 

@@ -33,13 +33,13 @@ type eventHubState struct {
 	HostapdInterfaces  []string
 	VendorIECount      int
 	VendorIERole       string
-	SteeringEnabled    bool // steering opt-in is set; dispatch also requires a verified target
+	SteeringRequested  bool // opt-in requested; no client dispatch path is qualified
 	ChardevAvailable   bool
 	WmeshGenlAvailable bool
 }
 
-// steeringEnabled reports whether the controller may send BSS-transition
-// requests. It is opt-in through WMESH_STEERING (UCI wmesh.global.steering).
+// steeringEnabled reports the explicit steering opt-in request. A verified
+// target and comparable client score are still absent from runtime telemetry.
 func steeringEnabled() bool {
 	switch v := strings.TrimSpace(os.Getenv("WMESH_STEERING")); {
 	case v == "1", strings.EqualFold(v, "true"), strings.EqualFold(v, "on"):

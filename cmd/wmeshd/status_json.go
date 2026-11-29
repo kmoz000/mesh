@@ -1032,7 +1032,11 @@ func writeKernelStackStatus(w *jsonWriter, m *kstackMetrics, hub *eventHubState)
 	// Steering reaches stations through hostapd control sockets, so it is
 	// available only when the hostapd listener found at least one.
 	w.flag("available", len(hub.HostapdInterfaces) > 0)
-	w.flag("enabled", hub.SteeringEnabled)
+	w.flag("enabled", false)
+	w.flag("opt_in_requested", hub.SteeringRequested)
+	// The local client readback command is diagnostic only. No runtime path has
+	// authenticated target AP forwarding and comparable client scores yet.
+	w.str("client_roaming", "unavailable_missing_verified_target_and_score")
 	// HealRelocate has no target. Backhaul moves require the independently
 	// verified parent-trial command, never a targetless BTM request.
 	w.str("backhaul_relocation", "deferred_to_verified_parent_trial")
