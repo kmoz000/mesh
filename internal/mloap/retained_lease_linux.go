@@ -9,18 +9,43 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"strings"
 	"syscall"
-	"time"
 )
 
 type bridgeAttachReceipt struct {
-	BootID       string `json:"boot_id"`
-	MLDInterface string `json:"mld_interface"`
-	MLDIfIndex   int    `json:"mld_ifindex"`
-	MLDAddress   string `json:"mld_address"`
-	Bridge       string `json:"bridge"`
-	WatchdogPID  int    `json:"watchdog_pid"`
-	DeadlineUnix int64  `json:"deadline_unix"`
+	BootID             string `json:"boot_id"`
+	MLDInterface       string `json:"mld_interface"`
+	MLDIfIndex         int    `json:"mld_ifindex"`
+	MLDAddress         string `json:"mld_address"`
+	Bridge             string `json:"bridge"`
+	WatchdogPID        int    `json:"watchdog_pid"`
+	WatchdogStartTicks uint64 `json:"watchdog_start_ticks"`
+	DeadlineUptime     int64  `json:"deadline_uptime"`
+}
+
+func processStartTicks(pid int) (uint64, error) {
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return 0, err
+	}
+	end := strings.LastIndex(string(b), ") ")
+	if end < 0 {
+		return 0, ErrLinuxOwnership
+	}
+	fields := strings.Fields(string(b[end+2:]))
+	if len(fields) < 20 || fields[0] == "Z" {
+		return 0, ErrLinuxOwnership
+	}
+	return strconv.ParseUint(fields[19], 10, 64)
+}
+
+func currentUptimeSeconds() (int64, error) {
+	fields := strings.Fields(readValue("/proc/uptime"))
+	if len(fields) == 0 {
+		return 0, ErrLinuxOwnership
+	}
+	return strconv.ParseInt(strings.SplitN(fields[0], ".", 2)[0], 10, 64)
 }
 
 // verifyBridgeAttachReceipt makes a retained BSS lease depend on an active,
@@ -34,11 +59,18 @@ func verifyBridgeAttachReceipt(o *LinuxOps, p Profile, mld string, index int, bo
 		return err
 	}
 	var r bridgeAttachReceipt
-	if json.Unmarshal(b, &r) != nil || r.BootID != boot || r.MLDInterface != mld ||
+	if json.Unmarshal(b, &r) != nil {
+		return ErrLinuxOwnership
+	}
+	uptime, uptimeErr := currentUptimeSeconds()
+	startTicks, startErr := processStartTicks(r.WatchdogPID)
+	if r.BootID != boot || r.MLDInterface != mld ||
 		r.MLDIfIndex != index || r.MLDAddress != macString(p.MLDAddress) ||
 		r.Bridge != p.Bridge || r.WatchdogPID <= 1 ||
-		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready")) != strconv.Itoa(r.WatchdogPID) ||
-		r.DeadlineUnix <= time.Now().Unix() || r.DeadlineUnix > time.Now().Add(181*time.Second).Unix() ||
+		uptimeErr != nil || r.DeadlineUptime <= uptime || r.DeadlineUptime > uptime+181 ||
+		startErr != nil || r.WatchdogStartTicks != startTicks ||
+		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready")) !=
+			strconv.Itoa(r.WatchdogPID)+":"+strconv.FormatUint(r.WatchdogStartTicks, 10) ||
 		syscall.Kill(r.WatchdogPID, 0) != nil {
 		return ErrLinuxOwnership
 	}

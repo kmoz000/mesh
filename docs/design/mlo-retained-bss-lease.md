@@ -13,7 +13,8 @@ expected bridge, no active trial BSS socket, and exact current-boot readback
 of each interface's ifindex, MAC, radio PHY, MLD membership, AP type, down
 flag, channel, width, center frequency, and EHT AP capability. It requires
 an active, private 0600 bridge-attach receipt with exact boot, MLD ifindex,
-MAC, bridge, live watchdog PID, and a deadline within 180 seconds. A bridge
+MAC, bridge, live watchdog PID plus `/proc` start ticks, and a monotonic uptime
+deadline within 180 seconds. A bridge
 membership alone no longer authorizes the lease. It snapshots those values
 in a root-owned 0600 manifest with `scope=retained_bss_only`; existing manifests
 are never replaced. `ProvisionOwnerManifest` refuses that scope as a creation
@@ -24,10 +25,16 @@ The lease does not attach the parent bridge, create a link, start hostapd,
 or prove QSDK AP/STA coexistence. `tools/t2-mlo-parent-bridge-guard.sh`
 owns only the retained parent's temporary bridge membership. Install its
 `tools/t2-mlo-parent-bridge-boot-hook.sh` as an early OpenWrt init service
-before a trial. `start` accepts the observed boot ID, parent ifindex/MAC,
+before a trial: install the guard at `/usr/sbin/t2-mlo-parent-bridge-guard`,
+install the hook at `/etc/init.d/mlo-parent-bridge-restore`, enable it so
+`/etc/rc.d/S05mlo-parent-bridge-restore` exists, and create `/etc/aiwifimesh`
+as a root-owned private directory. `start` refuses to arm if the boot hook
+is absent. `start` accepts the observed boot ID, parent ifindex/MAC,
 target bridge, a 5–180 second duration, and a root-owned executable fallback
 probe. It refuses an already-bridged parent or preflight drift, starts a
-detached router-local watcher before attachment, confirms fallback after
+detached router-local watcher before attachment, serializes attach/restore
+with `flock`, bounds each probe and `ip` operation to two seconds, and checks
+monotonic uptime before and after attach. It confirms fallback after
 attachment, and writes the lease receipt. `stop` and the watchdog detach
 only that exact parent when its identity and target master still match.
 On a new boot, `boot-restore` clears the expired receipt without changing
@@ -46,7 +53,7 @@ reject a new provisioning transaction without those platform operations.
 
 Verification for the original lease: `go test ./internal/mloap -count=1`
 passed on macOS and in a root Linux container. The bridge-attach follow-up
-has mock-sysfs shell fault tests and a Linux arm64 test-binary build. Its
+has nine mock-sysfs shell fault tests and a Linux arm64 test-binary build. Its
 new root-only Go tests still require a Linux runtime after the local Docker
 daemon became unavailable. Fault tests reject changed netdev identity, MLD-phy
 membership, active BSS, missing EHT capability, broken fallback, and use of

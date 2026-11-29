@@ -10,11 +10,13 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
 func retainedLeaseFixture(t *testing.T) (*LinuxOps, Profile) {
 	t.Helper()
+	if os.Geteuid() != 0 {
+		t.Skip("private root-owned bridge receipt requires root")
+	}
 	p := testProfile()
 	root := t.TempDir()
 	sys := filepath.Join(root, "net")
@@ -51,16 +53,24 @@ func retainedLeaseFixture(t *testing.T) (*LinuxOps, Profile) {
 			}
 			return nil, errors.New("unknown radio or VIF")
 		}}
+	startTicks, err := processStartTicks(os.Getpid())
+	if err != nil {
+		t.Fatal(err)
+	}
+	uptime, err := currentUptimeSeconds()
+	if err != nil {
+		t.Fatal(err)
+	}
 	bridge, err := json.Marshal(bridgeAttachReceipt{BootID: readValue("/proc/sys/kernel/random/boot_id"),
 		MLDInterface: "wmmld0", MLDIfIndex: 39, MLDAddress: macString(p.MLDAddress),
-		Bridge: p.Bridge, WatchdogPID: os.Getpid(), DeadlineUnix: time.Now().Add(90 * time.Second).Unix()})
+		Bridge: p.Bridge, WatchdogPID: os.Getpid(), WatchdogStartTicks: startTicks, DeadlineUptime: uptime + 90})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(o.BridgeAttachReceiptPath, bridge, 0600); err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, filepath.Join(root, "ready"), strconv.Itoa(os.Getpid())+"\n")
+	writeFixture(t, filepath.Join(root, "ready"), strconv.Itoa(os.Getpid())+":"+strconv.FormatUint(startTicks, 10)+"\n")
 	return o, p
 }
 
@@ -119,11 +129,19 @@ func TestRetainedBSSLeaseRejectsIdentityCapabilityAndFallbackDrift(t *testing.T)
 			b, _ = json.Marshal(r)
 			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
 		}},
+		{"reused_watchdog_pid", func(t *testing.T, o *LinuxOps, _ Profile) {
+			var r bridgeAttachReceipt
+			b, _ := os.ReadFile(o.BridgeAttachReceiptPath)
+			_ = json.Unmarshal(b, &r)
+			r.WatchdogStartTicks++
+			b, _ = json.Marshal(r)
+			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
+		}},
 		{"expired_attach_receipt", func(t *testing.T, o *LinuxOps, _ Profile) {
 			var r bridgeAttachReceipt
 			b, _ := os.ReadFile(o.BridgeAttachReceiptPath)
 			_ = json.Unmarshal(b, &r)
-			r.DeadlineUnix = time.Now().Add(-time.Second).Unix()
+			r.DeadlineUptime = 1
 			b, _ = json.Marshal(r)
 			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
 		}},

@@ -35,8 +35,14 @@ class BridgeGuardTest(unittest.TestCase):
                            "nomaster) rm \"$MOCK_PARENT/master\";;\n"
                            "*) exit 2;;\nesac\n")
         self.ip.chmod(0o700)
+        self.bin = self.root / "bin"
+        self.bin.mkdir()
+        flock = self.bin / "flock"
+        flock.write_text("#!/bin/sh\nexec python3 -c 'import fcntl,sys; fcntl.flock(9, fcntl.LOCK_UN if sys.argv[1] == \"-u\" else fcntl.LOCK_EX)' \"$1\"\n")
+        flock.chmod(0o700)
         self.state = self.root / "state"
-        self.env = dict(os.environ, WMESH_MLO_BRIDGE_TEST="1", WMESH_MLO_BRIDGE_STATE=str(self.state),
+        self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
+                        WMESH_MLO_BRIDGE_TEST="1", WMESH_MLO_BRIDGE_STATE=str(self.state),
                         WMESH_MLO_BRIDGE_SYSROOT=str(self.sys),
                         WMESH_MLO_BRIDGE_BOOTFILE=str(self.boot),
                         WMESH_MLO_BRIDGE_IP=str(self.ip), MOCK_PARENT=str(self.parent),
@@ -98,6 +104,61 @@ class BridgeGuardTest(unittest.TestCase):
             time.sleep(0.1)
         self.assertFalse(self.state.exists())
         self.assertFalse((self.parent / "master").exists())
+
+    def test_slow_second_probe_cannot_orphan_attachment(self):
+        counter = self.root / "probe-count"
+        self.probe.write_text("#!/bin/sh\n"
+                              f"echo x >> '{counter}'\n"
+                              f"[ $(wc -l < '{counter}') -eq 1 ] || sleep 6\n")
+        self.assertNotEqual(self.start(good=False).returncode, 0)
+        self.assertFalse((self.parent / "master").exists())
+        self.assertFalse(self.state.exists())
+
+    def test_deadline_race_before_attach_cannot_orphan(self):
+        clock = self.root / "uptime"
+        clock.write_text(str(int(time.monotonic())))
+        self.env["WMESH_MLO_BRIDGE_TEST_UPTIMEFILE"] = str(clock)
+        counter = self.root / "probe-count"
+        self.probe.write_text("#!/bin/sh\n"
+                              f"echo x >> '{counter}'\n"
+                              f"if [ $(wc -l < '{counter}') -eq 2 ]; then echo 999999999 > '{clock}'; sleep 1; fi\n")
+        self.assertNotEqual(self.start(good=False).returncode, 0)
+        self.assertFalse((self.parent / "master").exists())
+        self.assertFalse(self.state.exists())
+
+    def test_post_attach_probe_failure_rolls_back(self):
+        counter = self.root / "probe-count"
+        self.probe.write_text("#!/bin/sh\n"
+                              f"echo x >> '{counter}'\n"
+                              f"[ $(wc -l < '{counter}') -lt 3 ]\n")
+        self.assertNotEqual(self.start(good=False).returncode, 0)
+        self.assertFalse((self.parent / "master").exists())
+        self.assertFalse(self.state.exists())
+
+    def test_stop_waits_for_inflight_attach(self):
+        counter = self.root / "probe-count"
+        self.probe.write_text("#!/bin/sh\n"
+                              f"echo x >> '{counter}'\n"
+                              f"[ $(wc -l < '{counter}') -ne 2 ] || sleep 1\n")
+        args = ["sh", str(SCRIPT), "start", "wmmld0", "39", MAC, "br-lan",
+                self.boot.read_text().strip(), "5", str(self.probe)]
+        start = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True)
+        try:
+            for _ in range(50):
+                if counter.exists() and len(counter.read_text().splitlines()) >= 2:
+                    break
+                time.sleep(0.02)
+            self.assertTrue(counter.exists())
+            self.call("stop")
+            stdout, stderr = start.communicate(timeout=8)
+            self.assertEqual(start.returncode, 0, (stdout, stderr))
+            self.assertFalse((self.parent / "master").exists())
+            self.assertFalse(self.state.exists())
+        finally:
+            if start.poll() is None:
+                start.kill()
+                start.wait()
 
     def test_new_boot_clears_receipt_without_interface_mutation(self):
         self.start()
