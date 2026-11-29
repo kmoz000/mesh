@@ -43,7 +43,7 @@ start_service() {
 	config_get_bool uplink_failover global uplink_failover 0
 	config_get uplink_bridge global uplink_bridge ''
 	config_get uplink_wired_if global uplink_wired_if ''
-	config_get uplink_health_target global uplink_health_target 'auto'
+	config_get uplink_health_target global uplink_health_target ''
 	config_get mlo_ssid      global backhaul_mlo_ssid ''
 	config_get mlo_radios    global backhaul_mlo_radios ''
 	config_get mlo_freqs     global backhaul_mlo_freqs ''

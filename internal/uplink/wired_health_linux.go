@@ -17,6 +17,7 @@ import (
 )
 
 const wiredARPTimeout = 80 * time.Millisecond
+const ethernetAll = 0x0003
 
 // WiredReachable uses an ARP request on the wired port's ifindex, so an
 // alternate mesh route cannot make a broken wired path appear healthy. Its
@@ -36,6 +37,15 @@ func (LinuxOps) WiredReachable(bridge, wired, target string) (bool, error) {
 	}
 	if port.Flags&net.FlagUp == 0 || len(port.HardwareAddr) != 6 {
 		return false, errors.New("uplink: wired port is not up with an Ethernet address")
+	}
+	// ETH_P_ALL packet taps run before the bridge's ARP protocol handler.
+	// ETH_P_ARP sockets bound to an enslaved port miss replies on Linux.
+	master, err := (LinuxOps{}).Master(wired)
+	if err != nil {
+		return false, err
+	}
+	if master != "" && master != bridge {
+		return false, fmt.Errorf("uplink: wired port belongs to bridge %s", master)
 	}
 	if target == "auto" {
 		target, err = bridgeDefaultGateway(bridge, "/proc/net/route")
@@ -65,13 +75,22 @@ func (LinuxOps) WiredReachable(bridge, wired, target string) (bool, error) {
 	if !onLink {
 		return false, fmt.Errorf("uplink: wired health target %s is not on bridge %s LAN", ip, bridge)
 	}
-	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW, int(htons(arpEtherType)))
+	protocol := uint16(arpEtherType)
+	if master == bridge {
+		protocol = ethernetAll
+	}
+	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW, int(htons(protocol)))
 	if err != nil {
 		return false, fmt.Errorf("uplink: wired health ARP socket: %w", err)
 	}
 	defer syscall.Close(fd)
-	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: htons(arpEtherType), Ifindex: port.Index}); err != nil {
+	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: htons(protocol), Ifindex: port.Index}); err != nil {
 		return false, fmt.Errorf("uplink: bind wired health ARP: %w", err)
+	}
+	if master == bridge {
+		if err := attachARPReplyFilter(fd); err != nil {
+			return false, err
+		}
 	}
 	tv := syscall.NsecToTimeval(wiredARPTimeout.Nanoseconds())
 	if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &tv); err != nil {
@@ -96,7 +115,8 @@ func (LinuxOps) WiredReachable(bridge, wired, target string) (bool, error) {
 		if recvErr != nil {
 			return false, fmt.Errorf("uplink: receive wired health ARP: %w", recvErr)
 		}
-		if ll, ok := from.(*syscall.SockaddrLinklayer); !ok || ll.Ifindex != port.Index {
+		ll, ok := from.(*syscall.SockaddrLinklayer)
+		if !ok || !wiredIngressReply(ll, port.Index) {
 			continue
 		}
 		if arpHealthReply(recv[:n], port.HardwareAddr, target4) {
@@ -104,6 +124,29 @@ func (LinuxOps) WiredReachable(bridge, wired, target string) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func wiredIngressReply(from *syscall.SockaddrLinklayer, wiredIfindex int) bool {
+	return from != nil && from.Ifindex == wiredIfindex &&
+		(from.Pkttype == syscall.PACKET_HOST || from.Pkttype == syscall.PACKET_OTHERHOST)
+}
+
+// ETH_P_ALL is needed to tap replies before the Linux bridge RX handler.
+// Restrict that socket in-kernel to ARP replies so high client throughput
+// cannot make the 80 ms health check scan ordinary data frames.
+func attachARPReplyFilter(fd int) error {
+	filter := []syscall.SockFilter{
+		{Code: 0x28, K: 12},                  // ldh [EtherType]
+		{Code: 0x15, Jf: 3, K: arpEtherType}, // ARP only
+		{Code: 0x28, K: 20},                  // ldh [ARP opcode]
+		{Code: 0x15, Jf: 1, K: 2},            // reply only
+		{Code: 0x06, K: 0xffffffff},          // accept
+		{Code: 0x06, K: 0},                   // reject
+	}
+	if err := syscall.AttachLsf(fd, filter); err != nil {
+		return fmt.Errorf("uplink: filter wired health ARP replies: %w", err)
+	}
+	return nil
 }
 
 func arpHealthReply(frame []byte, portMAC net.HardwareAddr, target [4]byte) bool {
@@ -116,6 +159,7 @@ func arpHealthReply(frame []byte, portMAC net.HardwareAddr, target [4]byte) bool
 		bytes.Equal(frame[0:6], portMAC) &&
 		bytes.Equal(frame[28:32], target[:]) &&
 		bytes.Equal(frame[32:38], portMAC) &&
+		binary.BigEndian.Uint32(frame[38:42]) == 0 &&
 		bytes.Equal(frame[6:12], frame[22:28]) &&
 		!bytes.Equal(frame[6:12], portMAC)
 }

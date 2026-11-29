@@ -15,13 +15,36 @@ import (
 	"wantasticmesh/internal/uplink"
 )
 
+type loggingHealthOps struct{ uplink.LinuxOps }
+
+func (o loggingHealthOps) WiredReachable(bridge, wired, target string) (bool, error) {
+	ok, err := o.LinuxOps.WiredReachable(bridge, wired, target)
+	fmt.Fprintf(os.Stderr, "%s wired_health=%t err=%v\n", time.Now().Format(time.RFC3339Nano), ok, err)
+	return ok, err
+}
+
 func main() {
 	bridge := flag.String("bridge", "", "LAN bridge")
 	wired := flag.String("wired", "", "dedicated wired uplink")
 	mesh := flag.String("mesh", "", "simulated associated 4-address station")
+	healthTarget := flag.String("health-target", "", "on-link wired ARP target, or auto for bridge default gateway")
+	logHealth := flag.Bool("log-health", false, "log each wired health sample")
+	healthOnce := flag.Bool("health-once", false, "run one wired target probe without bridge mutation")
 	duration := flag.Duration("duration", 20*time.Second, "run time")
 	flag.Parse()
-	m, err := uplink.New(uplink.Config{Bridge: *bridge, Wired: *wired, Mesh: *mesh}, uplink.LinuxOps{})
+	if *healthOnce {
+		ok, err := (uplink.LinuxOps{}).WiredReachable(*bridge, *wired, *healthTarget)
+		fmt.Printf("wired_health=%t err=%v\n", ok, err)
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
+	var ops uplink.Ops = uplink.LinuxOps{}
+	if *logHealth {
+		ops = loggingHealthOps{}
+	}
+	m, err := uplink.New(uplink.Config{Bridge: *bridge, Wired: *wired, Mesh: *mesh, WiredHealthTarget: *healthTarget}, ops)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

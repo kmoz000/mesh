@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 )
 
@@ -49,5 +50,25 @@ func TestARPHealthReplyRequiresExactPortAndTarget(t *testing.T) {
 	frame[28]++
 	if arpHealthReply(frame[:], mac, target) {
 		t.Fatal("accepted reply from another target")
+	}
+	frame[28]--
+	frame[38] = 10
+	if arpHealthReply(frame[:], mac, target) {
+		t.Fatal("accepted reply to nonzero protocol address")
+	}
+}
+
+func TestWiredIngressRejectsOutgoingAndOtherPorts(t *testing.T) {
+	if !wiredIngressReply(&syscall.SockaddrLinklayer{Ifindex: 3, Pkttype: syscall.PACKET_HOST}, 3) {
+		t.Fatal("directed wired reply rejected")
+	}
+	for _, from := range []*syscall.SockaddrLinklayer{
+		{Ifindex: 3, Pkttype: syscall.PACKET_OUTGOING},
+		{Ifindex: 3, Pkttype: syscall.PACKET_BROADCAST},
+		{Ifindex: 4, Pkttype: syscall.PACKET_HOST},
+	} {
+		if wiredIngressReply(from, 3) {
+			t.Fatalf("accepted non-wired ingress %+v", from)
+		}
 	}
 }
