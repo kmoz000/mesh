@@ -1,0 +1,108 @@
+# Sourced by lab.sh inside the disposable OpenWrt VM.
+parent_ap() { # namespace, phy, interface
+	n=$1 p=$2 vif=$3
+	dir=/var/run/wmeshd-root-ap
+	[ "$vif" = wmbh0 ] || dir=$dir-$vif
+	in_ "$n" iw phy "$p" interface add "$vif" type __ap || return 1
+	in_ "$n" sh -ec "
+		umask 077
+		mkdir -m 700 '$dir'
+		echo '$p:$vif' > '$dir/owner'
+		cat > '$dir/hostapd.conf' <<AP
+interface=$vif
+driver=nl80211
+bridge=br-mesh
+ctrl_interface=/var/run/hostapd-$p
+ssid=$SSID
+hw_mode=g
+channel=1
+wpa=2
+wpa_key_mgmt=SAE
+rsn_pairwise=CCMP
+ieee80211w=2
+sae_pwe=2
+sae_password=\$(cat /root/bhpsk)
+wds_sta=1
+wds_bridge=br-mesh
+AP
+		hostapd -B '$dir/hostapd.conf' > /tmp/parent-ap.log 2>&1"
+}
+
+parent_agent() { # namespace, ID, pairwise key, radio, initial AP, extra CLI flags
+	n=$1 id=$2 key=$3 dev=$4 first=$5; shift 5
+	# Caller passes only fixture-owned arguments.
+	in_ "$n" sh -c "umask 077; echo '$key' > /etc/wmeshd/control.key
+		WMESH_AP_MODE=relay WMESH_BACKHAUL_SSID='$SSID' WMESH_BACKHAUL_RADIO='$dev' \
+		WMESH_BACKHAUL_STA_IF=wmbhsta0 WMESH_BACKHAUL_4ADDR=1 WMESH_BACKHAUL_FREQ=2412 \
+		WMESH_BACKHAUL_BSSID='$first' WMESH_BACKHAUL_KEY_FILE=/etc/wmeshd/net.key \
+		/root/cameshd agent -net '$NET' -id '$id' -controller-id '$CID' -key-id 1 -key-file /etc/wmeshd/control.key \
+		-protocol-v3-experimental -status /tmp/status.json \"\$@\" </dev/null > /tmp/wmeshd.log 2>&1 &
+		echo \$! > /tmp/run/wmeshd.pid" sh "$@"
+}
+
+parent_reconciled() {
+	in_ C grep -q "parent-trial: reconciled id=.* node=$BID$" /tmp/wmeshd.log
+}
+
+parent_switch() {
+	case_name=${1:-parent-switch}
+	down; mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB" || return 1
+	radios
+	set -- $(cat "$LAB/phys")
+	node C "$1" "$2"; node A "$3" "$4"; node B "$5" "$6"
+	in_ C ip addr add 10.77.0.1/24 dev br-mesh
+	in_ A ip addr add 10.77.0.2/24 dev br-mesh
+	in_ B ip addr add 10.77.0.3/24 dev br-mesh
+	parent_ap C "$1" wmbh0 && parent_ap A "$4" wmbh1 || return 1
+	root_bss=$(in_ C cat /sys/class/net/wmbh0/address)
+	relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
+	supplicant A; supplicant B; bridge_sta A; bridge_sta B
+	parent_agent A "$AID" "$KEY_A" wl-low "$root_bss"
+	parent_agent B "$BID" "$KEY_B" wl-high "$relay_bss" -parent-trial-experimental \
+		-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1
+	wait_ 25 reach B 10.77.0.1 || return 1
+	start=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+	[ "$start" = "$relay_bss" ] || return 1
+	in_ B sh -ec '/usr/bin/ping -n -D -i 0.05 -I 10.77.0.3 -w 120 10.77.0.1 > /tmp/parent-pings 2>&1 &
+		echo $! >/tmp/parent-ping.pid'
+	wait_ 3 in_ B grep -q 'bytes from' /tmp/parent-pings || return 1
+	root_ctrl=/var/run/hostapd-$1
+	relay_ctrl=/var/run/hostapd-$4
+	sta=$(in_ B cat /sys/class/net/wmbhsta0/address)
+	expected_bss=$root_bss proof_node=C proof_sock=$root_ctrl proof_iface=wmbh0
+	if [ "$case_name" = parent-rollback ]; then
+		# Learn the leaf's existing ingress port before the trial. Drop only
+		# that leaf's ICMP arriving over another port; SAE and control survive.
+		port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
+		case "$port" in wmbh0.sta[0-9]*) ;; *) return 1 ;; esac
+		in_ C nft add table bridge parent_test &&
+			in_ C nft 'add chain bridge parent_test input { type filter hook input priority 0; }' &&
+			in_ C nft "add rule bridge parent_test input iifname != \"$port\" ip saddr 10.77.0.3 ip protocol icmp counter drop" || return 1
+		expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
+	fi
+	boot=$(cat /proc/sys/kernel/random/boot_id)
+	in_ C sh -ec "umask 077
+		printf '%s\n' '$AID 1 $KEY_A' '$BID 1 $KEY_B' > /etc/wmeshd/agents.txt
+		printf '%s\n' '{\"boot_id\":\"$boot\",\"stations\":[{\"node_id\":\"$BID\",\"station_mac\":\"$sta\"}]}' >/tmp/stations
+		WMESH_AP_MODE=root /root/cameshd controller -net '$NET' -id '$CID' -agents /etc/wmeshd/agents.txt \
+		-state /tmp/state -status /tmp/status.json -protocol-v3-experimental -auto-parent-experimental \
+		-remote-parent-proof-experimental -parent-stations-file /tmp/stations </dev/null >/tmp/wmeshd.log 2>&1 &
+		echo \$! >/tmp/run/wmeshd.pid"
+	echo "initial_parent=$start target=$root_bss station=$sta"
+	wait_ 90 parent_reconciled || return 1
+	final=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+	[ "$final" = "$expected_bss" ] || return 1
+	if [ "$case_name" = parent-rollback ]; then
+		in_ C nft list chain bridge parent_test input | grep -E 'counter packets [1-9][0-9]* bytes' || return 1
+	fi
+	in_ "$proof_node" hostapd_cli -p "$proof_sock" -i "$proof_iface" sta "$sta" | grep -q '^flags=.*\[AUTHORIZED\]' || return 1
+	in_ B /usr/bin/ping -I 10.77.0.3 -c 5 -i 0.1 -W 1 10.77.0.1 | grep -q ' 0% packet loss' || return 1
+	in_ B sh -c 'kill -INT "$(cat /tmp/parent-ping.pid)"'
+	wait_ 3 in_ B grep -q 'packets transmitted' /tmp/parent-pings || return 1
+	in_ B awk '/bytes from/ {
+		t=$1; gsub(/[][]/, "", t); if (last && t-last>gap) gap=t-last; last=t; count++
+	} /packets transmitted/ { sent=$1; received=$4 }
+	END { if (sent<2 || received!=count) exit 1;
+		printf "sent=%d received=%d max_reply_gap_ms=%.1f\n", sent, received, gap*1000 }' /tmp/parent-pings || return 1
+	echo "reconciled_parent=$final authorized_on=$proof_node station=$sta"
+}

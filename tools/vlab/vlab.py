@@ -16,6 +16,8 @@ hostapd and wpa_supplicant, not radio range or throughput.
 Usage:
   tools/vlab/vlab.py setup          download OpenWrt, boot the VM, install packages
   tools/vlab/vlab.py test [--json OUT] [--only W4,W7] [--bin wmeshd]
+  tools/vlab/vlab.py parent-switch       test automatic two-hop to one-hop reelection
+  tools/vlab/vlab.py parent-rollback     reject an associated parent that drops traffic
   tools/vlab/vlab.py sh CMD...      run a command in the VM
   tools/vlab/vlab.py stop           shut the VM down
 Needs qemu-system-aarch64 with HVF or KVM on an arm64 host, and Go.
@@ -141,8 +143,11 @@ def push(binary=None):
         subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/wmeshd"], cwd=ROOT, env=env, check=True)
     psk = hmac.new(bytes.fromhex(NETKEY), b"WMSH-v0-backhaul", hashlib.sha256).hexdigest()
     vm("rm -f /root/wmeshd; cat > /root/wmeshd; chmod +x /root/wmeshd", stdin=open(binary, "rb").read())
+    vm("ln -sf /root/wmeshd /root/cameshd")
     vm("cat > /root/bhpsk", stdin=(psk + "\n").encode())
-    vm("cat > /root/lab.sh", stdin=open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lab.sh"), "rb").read())
+    for script in ("lab.sh", "parent-switch.sh"):
+        with open(os.path.join(os.path.dirname(__file__), script), "rb") as source:
+            vm(f"cat > /root/{script}", stdin=source.read())
 
 
 def wait(seconds, cond):
@@ -298,7 +303,7 @@ def run_cases(only):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "parent-switch", "parent-rollback", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -317,6 +322,9 @@ def main():
         return
     push(a.bin)
     try:
+        if a.cmd in ("parent-switch", "parent-rollback"):
+            print(lab(a.cmd))
+            return
         run_cases(set(filter(None, a.only.split(","))))
     finally:
         if not a.keep:
