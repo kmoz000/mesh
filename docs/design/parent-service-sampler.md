@@ -1,41 +1,38 @@
-# Read-only parent service sampling
+# Bidirectional parent service sampling
 
-`backhaul.LinuxParentServiceSampler` implements the existing
-`ParentServiceSampler` interface for an optional adaptive parent trial. The
-agent constructs it only with `-parent-trial-experimental` and
-`-parent-trial-measure-experimental`, plus explicit
-`-parent-trial-measure-ip`, `-parent-trial-measure-port`,
-`-parent-trial-measure-path`, and `-parent-trial-measure-bytes`. The CLI
-rejects an incomplete endpoint before installing a trial worker. The
-sampler reads the current owned association immediately before and after each
-sample, and rechecks the target's fresh candidate/security evidence after
-the baseline transfer. A missing or inconclusive sample rejects or rolls
-back the trial. Without these flags, the daemon does not construct or invoke
-the sampler. The controller does not enable degraded-link exploration from
-this agent flag alone.
+`backhaul.LinuxParentServiceSampler` implements the optional measured parent
+trial gate. It is constructed only with `-parent-trial-experimental` and
+`-parent-trial-measure-experimental`, plus explicit endpoint IP, port, path,
+and byte count flags. An incomplete endpoint prevents installation. Without
+these flags, legacy recovery trials are unchanged. The controller does not
+enable adaptive exploration from the agent flag alone.
 
-The endpoint must serve an HTTP `GET` for one immutable resource and honor
-`Range: bytes=0-(N-1)` with status 206, exact `Content-Range`, exact
-`N`-byte `Content-Length`, and the full body. The caller chooses `N` once at
-sampler construction, within 1–64 MiB. A 4 MiB transfer can be very short at
-multi-Gbit/s Wi-Fi 6/7 rates, making connection and scheduling variance a
-large part of the observation; choose a longer transfer when the trial
-deadline and endpoint capacity allow it. Redirects, compression, partial
-bodies, wrong ranges and wrong lengths fail closed. The sampler reads at
-most `N` bytes and caps a sample at three seconds or the caller's earlier
-deadline. Both baseline and target requests use the same destination,
-resource and byte count. It generates traffic but changes no interface,
-association, address or route.
+The dedicated LAN endpoint must accept an HTTP `POST` to the configured path
+with an exact `N`-byte body and `X-Wmesh-Nonce`. It must consume the whole body
+before returning status 204 with an empty body, the identical nonce in
+`X-Wmesh-Nonce`, and `X-Wmesh-Received-Bytes: N`. This receipt proves that the
+upload reached the endpoint before the timer stopped. A generic static-file
+server does not satisfy this contract. The request uses `Content-Length: N`
+and no chunked encoding.
 
-Before and after the transfer it checks the exact BSSID, SSID and frequency;
-the retained source address on the selected interface; absence of a bridge
-master; and `ip route get <destination> from <source>` selecting the intended
-interface and source. The HTTP connection binds its local TCP address to that
-source. A bridged STA needs independent per-port path proof and is rejected.
+The same path must serve an immutable HTTP `GET` resource and honor
+`Range: bytes=0-(N-1)` with status 206, exact `Content-Range`, exact `N`-byte
+`Content-Length`, and the full body. `N` is fixed per sampler within 1–64 MiB.
+Redirects, compression, short bodies, wrong ranges, wrong lengths, and missing
+receipts fail closed. A sample's POST and GET share one three-second timeout
+or the caller's earlier deadline. Baseline and target use the same endpoint,
+path, and byte count. The sampler changes no association, address, or route.
 
-`GoodputBps` counts response bytes over the complete request interval,
-including setup overhead. `RTT` is TCP connect time, a path RTT proxy that
-also includes local scheduling and handshake effects. One sample is not a
-field-calibrated parent score; repeated hardware trials and a stable
-dedicated endpoint are required before connecting this interface to live
-adaptive selection.
+Before, between, and after the transfers it checks the exact BSSID, SSID,
+frequency, source address on the selected interface, absence of a bridge
+master, and the source-specific route to the endpoint. Each TCP connection
+binds its local address to that source. A bridged STA needs independent
+per-port proof and is rejected.
+
+`UploadBps` counts acknowledged request bytes and `DownloadBps` counts
+response bytes over their respective complete request intervals. `RTT` is
+TCP connect time, a proxy that includes local scheduling and handshake
+effects. The policy requires both directions and RTT, more than 10% gain in
+the weaker direction, and at most 10% regression in each direction and RTT.
+One sample is not a field-calibrated score; repeated hardware trials and a
+stable endpoint are needed before adaptive selection can be claimed.

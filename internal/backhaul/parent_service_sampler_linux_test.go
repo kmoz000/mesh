@@ -5,6 +5,7 @@ package backhaul
 import (
 	"context"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,7 +19,13 @@ import (
 
 func testParentSampler(t *testing.T, handler http.HandlerFunc) (*LinuxParentServiceSampler, *ParentAssociation, *int, *int) {
 	t.Helper()
-	server := httptest.NewServer(handler)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			uploadResponse(w, r)
+			return
+		}
+		handler(w, r)
+	}))
 	t.Cleanup(server.Close)
 	a := oldParent
 	s, err := NewLinuxParentServiceSampler("192.0.2.10", "192.0.2.1", "mesh0", 8080, "/probe.bin", MinParentSampleBytes, func(context.Context) (ParentAssociation, error) { return a, nil })
@@ -55,34 +62,53 @@ func rangeResponse(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(make([]byte, MinParentSampleBytes))
 }
 
+func uploadResponse(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/probe.bin" || r.ContentLength != int64(MinParentSampleBytes) ||
+		r.Header.Get("Cache-Control") != "no-store" || len(r.Header.Get("X-Wmesh-Nonce")) != 32 {
+		http.Error(w, "invalid upload", http.StatusBadRequest)
+		return
+	}
+	if n, err := io.Copy(io.Discard, r.Body); err != nil || n != int64(MinParentSampleBytes) {
+		http.Error(w, "short upload", http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("X-Wmesh-Nonce", r.Header.Get("X-Wmesh-Nonce"))
+	w.Header().Set("X-Wmesh-Received-Bytes", fmt.Sprint(MinParentSampleBytes))
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func TestParentServiceSamplerSourceBoundAndAttested(t *testing.T) {
 	var requests atomic.Int32
 	s, a, routes, dials := testParentSampler(t, func(w http.ResponseWriter, r *http.Request) { requests.Add(1); rangeResponse(w, r) })
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	got, err := s.Sample(ctx, *a)
-	if err != nil || got.GoodputBps == 0 || got.RTT <= 0 {
+	if err != nil || got.UploadBps == 0 || got.DownloadBps == 0 || got.RTT <= 0 {
 		t.Fatalf("sample=%+v err=%v", got, err)
 	}
-	if *routes != 2 || *dials != 1 {
+	if *routes != 3 || *dials != 2 {
 		t.Fatalf("route checks=%d dials=%d", *routes, *dials)
 	}
 	if _, err := s.Sample(ctx, *a); err != nil {
 		t.Fatal(err)
 	}
-	if requests.Load() != 2 || *routes != 4 || *dials != 2 {
+	if requests.Load() != 2 || *routes != 6 || *dials != 4 {
 		t.Fatalf("repeated sample changed endpoint or proof count: requests=%d routes=%d dials=%d", requests.Load(), *routes, *dials)
 	}
 }
 
 func TestParentServiceSamplerDefaultDialBindsLocalAddress(t *testing.T) {
-	remote := make(chan string, 1)
+	remote := make(chan string, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host, _, err := net.SplitHostPort(r.RemoteAddr)
 		if err == nil {
 			remote <- host
 		}
-		rangeResponse(w, r)
+		if r.Method == http.MethodPost {
+			uploadResponse(w, r)
+		} else {
+			rangeResponse(w, r)
+		}
 	}))
 	defer server.Close()
 	_, portText, err := net.SplitHostPort(strings.TrimPrefix(server.URL, "http://"))
@@ -190,6 +216,36 @@ func TestParentServiceSamplerRejectsUnattributableOrPartialMeasurement(t *testin
 	}
 	if _, err := s.Sample(context.Background(), *a); err == nil || *dials != 1 {
 		t.Fatalf("post-transfer BSSID change accepted: %v", err)
+	}
+}
+
+func TestParentServiceSamplerRequiresFullUploadReceipt(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		serve http.HandlerFunc
+	}{
+		{"missing receipt", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.WriteHeader(http.StatusNoContent)
+		}},
+		{"wrong count", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = io.Copy(io.Discard, r.Body)
+			w.Header().Set("X-Wmesh-Nonce", r.Header.Get("X-Wmesh-Nonce"))
+			w.Header().Set("X-Wmesh-Received-Bytes", "100")
+			w.WriteHeader(http.StatusNoContent)
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(tc.serve)
+			defer server.Close()
+			s, a, _, _ := testParentSampler(t, rangeResponse)
+			s.dial = func(ctx context.Context, _, _ netip.Addr, _ uint16) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "tcp", strings.TrimPrefix(server.URL, "http://"))
+			}
+			if _, err := s.Sample(context.Background(), *a); err == nil {
+				t.Fatal("invalid upload receipt accepted")
+			}
+		})
 	}
 }
 

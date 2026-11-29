@@ -26,11 +26,14 @@ func TestMeasuredParentImprovementSimulation(t *testing.T) {
 		old, target PathServiceSample
 		apply       bool
 	}{
-		{"goodput improves", PathServiceSample{100_000_000, 2 * time.Millisecond}, PathServiceSample{125_000_000, 2 * time.Millisecond}, true},
-		{"goodput flat", PathServiceSample{100_000_000, 2 * time.Millisecond}, PathServiceSample{105_000_000, time.Millisecond}, false},
-		{"latency worsens", PathServiceSample{100_000_000, 2 * time.Millisecond}, PathServiceSample{130_000_000, 3 * time.Millisecond}, false},
-		{"unknown target", PathServiceSample{100_000_000, 2 * time.Millisecond}, PathServiceSample{}, false},
-		{"unknown baseline", PathServiceSample{}, PathServiceSample{130_000_000, time.Millisecond}, false},
+		{"both directions improve", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{125_000_000, 220_000_000, 2 * time.Millisecond}, true},
+		{"weak direction flat", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{105_000_000, 260_000_000, time.Millisecond}, false},
+		{"other direction regresses", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{130_000_000, 170_000_000, time.Millisecond}, false},
+		{"latency worsens", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{130_000_000, 230_000_000, 3 * time.Millisecond}, false},
+		{"missing upload", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{0, 230_000_000, time.Millisecond}, false},
+		{"missing download", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{130_000_000, 0, time.Millisecond}, false},
+		{"unknown target", PathServiceSample{100_000_000, 200_000_000, 2 * time.Millisecond}, PathServiceSample{}, false},
+		{"unknown baseline", PathServiceSample{}, PathServiceSample{130_000_000, 230_000_000, time.Millisecond}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFakeParentTrial()
@@ -38,8 +41,8 @@ func TestMeasuredParentImprovementSimulation(t *testing.T) {
 			result := RunParentTrial(f, ParentTrialTarget{Association: newParent,
 				Deadline: time.Second, Improvement: gain})
 			if result.Applied != tc.apply ||
-				(!tc.apply && tc.old.GoodputBps != 0 && !result.Restored) ||
-				(!tc.apply && tc.old.GoodputBps == 0 && f.joins != 0) {
+				(!tc.apply && tc.old.UploadBps != 0 && !result.Restored) ||
+				(!tc.apply && tc.old.UploadBps == 0 && f.joins != 0) {
 				t.Fatalf("result=%+v joins=%d", result, f.joins)
 			}
 		})

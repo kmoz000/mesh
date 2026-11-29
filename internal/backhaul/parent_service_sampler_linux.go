@@ -4,6 +4,8 @@ package backhaul
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -23,10 +25,10 @@ const (
 	MaxParentSampleBytes uint32 = 64 << 20
 )
 
-// LinuxParentServiceSampler measures a fixed-size HTTP range response from a
-// dedicated LAN measurement endpoint. It implements ParentServiceSampler but
-// is not installed by the daemon. The response is read-only, source-bound,
-// bounded, and attributed to an exact association and route before/after.
+// LinuxParentServiceSampler measures acknowledged upload and range download
+// transfers against a dedicated LAN endpoint. It is not installed by default.
+// Both transfers are source-bound and attributed to an exact association and
+// route at each phase boundary.
 // RTT is TCP connect time, a proxy for path RTT rather than packet RTT.
 type LinuxParentServiceSampler struct {
 	source, destination netip.Addr
@@ -41,9 +43,9 @@ type LinuxParentServiceSampler struct {
 
 var _ ParentServiceSampler = (*LinuxParentServiceSampler)(nil)
 
-// NewLinuxParentServiceSampler prepares a read-only sampler. The caller must
+// NewLinuxParentServiceSampler prepares a bounded sampler. The caller must
 // supply a fresh association readback that respects the caller's context.
-// The remote endpoint must serve the chosen byte range; no traffic is
+// The remote endpoint must acknowledge the upload and serve the byte range; no traffic is
 // generated until Sample is called explicitly.
 func NewLinuxParentServiceSampler(source, destination, ifname string, port uint16, resource string, sampleBytes uint32,
 	observe func(context.Context) (ParentAssociation, error)) (*LinuxParentServiceSampler, error) {
@@ -99,6 +101,37 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	defer transport.CloseIdleConnections()
 	client := http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return ErrParentTrialInvalid }}
 	url := "http://" + net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port))) + s.resource
+	var nonceBytes [16]byte
+	if _, err := rand.Read(nonceBytes[:]); err != nil {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	nonce := hex.EncodeToString(nonceBytes[:])
+	upload, err := http.NewRequestWithContext(probeCtx, http.MethodPost, url,
+		io.NopCloser(io.LimitReader(zeroSampleReader{}, int64(s.bytes))))
+	if err != nil {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	upload.ContentLength = int64(s.bytes)
+	upload.Header.Set("Cache-Control", "no-store")
+	upload.Header.Set("X-Wmesh-Nonce", nonce)
+	uploadStart := time.Now()
+	ack, err := client.Do(upload)
+	if err != nil {
+		return PathServiceSample{}, fmt.Errorf("backhaul: upload sample: %w", err)
+	}
+	ackElapsed := time.Since(uploadStart)
+	ackBody := make([]byte, 1)
+	n, bodyErr := ack.Body.Read(ackBody)
+	_ = ack.Body.Close()
+	if ack.StatusCode != http.StatusNoContent || len(ack.TransferEncoding) != 0 || ack.ContentLength != 0 ||
+		ack.Header.Get("X-Wmesh-Nonce") != nonce ||
+		ack.Header.Get("X-Wmesh-Received-Bytes") != strconv.FormatUint(uint64(s.bytes), 10) ||
+		n != 0 || bodyErr != io.EOF || ackElapsed <= 0 {
+		return PathServiceSample{}, ErrParentTrialInvalid
+	}
+	if err := s.attest(probeCtx, association); err != nil {
+		return PathServiceSample{}, err
+	}
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, nil)
 	if err != nil {
 		return PathServiceSample{}, ErrParentTrialInvalid
@@ -115,7 +148,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	rangePrefix := fmt.Sprintf("bytes 0-%d/", s.bytes-1)
 	rangeHeader := resp.Header.Get("Content-Range")
 	total, rangeErr := strconv.ParseUint(strings.TrimPrefix(rangeHeader, rangePrefix), 10, 64)
-	if resp.StatusCode != http.StatusPartialContent || resp.ContentLength != int64(s.bytes) ||
+	if resp.StatusCode != http.StatusPartialContent || len(resp.TransferEncoding) != 0 || resp.ContentLength != int64(s.bytes) ||
 		!strings.HasPrefix(rangeHeader, rangePrefix) || rangeErr != nil || total < uint64(s.bytes) ||
 		resp.Header.Get("Content-Encoding") != "" {
 		return PathServiceSample{}, ErrParentTrialInvalid
@@ -132,11 +165,19 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	}
 	// Including connection and request overhead gives a conservative goodput
 	// estimate. Both baseline and target use the same endpoint and byte count.
-	bps := uint64(s.bytes) * 8 * uint64(time.Second) / uint64(elapsed)
-	if bps == 0 {
+	uploadBps := uint64(s.bytes) * 8 * uint64(time.Second) / uint64(ackElapsed)
+	downloadBps := uint64(s.bytes) * 8 * uint64(time.Second) / uint64(elapsed)
+	if uploadBps == 0 || downloadBps == 0 {
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
-	return PathServiceSample{GoodputBps: bps, RTT: connectRTT}, nil
+	return PathServiceSample{UploadBps: uploadBps, DownloadBps: downloadBps, RTT: connectRTT}, nil
+}
+
+type zeroSampleReader struct{}
+
+func (zeroSampleReader) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
 }
 
 func (s *LinuxParentServiceSampler) attest(ctx context.Context, association ParentAssociation) error {
