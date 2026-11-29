@@ -10,6 +10,8 @@ import (
 	"net"
 	"syscall"
 	"time"
+
+	"wantasticmesh/internal/nl80211"
 )
 
 const (
@@ -27,7 +29,7 @@ func htons(v uint16) uint16 { return v<<8 | v>>8 }
 // bridge's own IPv4 addresses means joining that bridge would duplicate an
 // upstream address. Silence is not proof of end-to-end forwarding; the
 // operator still must qualify client traffic after the handoff.
-func (LinuxOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
+func (ops LinuxOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
 	if !validName(bridge) || !validName(mesh) || bridge == mesh {
 		return false, errors.New("uplink: invalid address probe interfaces")
 	}
@@ -41,6 +43,13 @@ func (LinuxOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
 	}
 	if sta.Flags&net.FlagUp == 0 || len(sta.HardwareAddr) != 6 {
 		return false, errors.New("uplink: mesh station is not up with an Ethernet address")
+	}
+	// A driver restart can replace the station while keeping its name. Check
+	// the kernel ifindex used for the ARP bind as well as PHY and mode.
+	if ops.NativeStationPHY != nil {
+		if err := VerifyNativeStation(sta, *ops.NativeStationPHY); err != nil {
+			return false, err
+		}
 	}
 	addrs, err := br.Addrs()
 	if err != nil {
@@ -133,4 +142,19 @@ func arpReplyConflicts(frame []byte, ownMAC net.HardwareAddr, target [4]byte) bo
 		return false
 	}
 	return true
+}
+
+// VerifyNativeStation reads the live four-address setting before a handoff.
+func VerifyNativeStation(sta *net.Interface, phy int) error {
+	interfaces, err := nl80211.Interfaces()
+	if err != nil {
+		return fmt.Errorf("read native station mode: %w", err)
+	}
+	for _, iface := range interfaces {
+		if iface.Name == sta.Name && iface.Ifindex == sta.Index && iface.Wiphy == phy &&
+			iface.Type == nl80211.InterfaceTypeStation && iface.FourAddr {
+			return nil
+		}
+	}
+	return fmt.Errorf("station %s on phy%d lacks live four-address confirmation", sta.Name, phy)
 }

@@ -24,7 +24,8 @@ const (
 // LinuxOps reads the kernel's carrier and bridge membership and changes only
 // the two explicitly configured bridge ports.
 type LinuxOps struct {
-	SysRoot string // empty uses /sys; tests may supply a fixture root
+	NativeStationPHY *int   // require live native four-address mode before a mesh handoff when set
+	SysRoot          string // empty uses /sys; tests may supply a fixture root
 }
 
 func (o LinuxOps) root() string {

@@ -7,6 +7,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"os/signal"
 	"syscall"
@@ -27,6 +28,8 @@ func main() {
 	bridge := flag.String("bridge", "", "LAN bridge")
 	wired := flag.String("wired", "", "dedicated wired uplink")
 	mesh := flag.String("mesh", "", "simulated associated 4-address station")
+	nativePHY := flag.Int("mesh-phy", -1, "verify the live four-address station on this wiphy before each mesh handoff")
+	verifyNative := flag.Bool("verify-native", false, "only verify the live station and exit")
 	healthTarget := flag.String("health-target", "", "on-link wired ARP target, or auto for bridge default gateway")
 	logHealth := flag.Bool("log-health", false, "log each wired health sample")
 	healthOnce := flag.Bool("health-once", false, "run one wired target probe without bridge mutation")
@@ -40,9 +43,25 @@ func main() {
 		}
 		return
 	}
-	var ops uplink.Ops = uplink.LinuxOps{}
+	linuxOps := uplink.LinuxOps{}
+	if *nativePHY >= 0 {
+		linuxOps.NativeStationPHY = nativePHY
+	}
+	if *verifyNative {
+		sta, err := net.InterfaceByName(*mesh)
+		if err == nil {
+			err = uplink.VerifyNativeStation(sta, *nativePHY)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Printf("mesh=%s ifindex=%d phy=%d fouraddr=true\n", sta.Name, sta.Index, *nativePHY)
+		return
+	}
+	var ops uplink.Ops = linuxOps
 	if *logHealth {
-		ops = loggingHealthOps{}
+		ops = loggingHealthOps{linuxOps}
 	}
 	m, err := uplink.New(uplink.Config{Bridge: *bridge, Wired: *wired, Mesh: *mesh, WiredHealthTarget: *healthTarget}, ops)
 	if err != nil {
