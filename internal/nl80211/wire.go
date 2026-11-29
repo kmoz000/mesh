@@ -185,6 +185,7 @@ type Interface struct {
 	HaveFreq bool
 }
 
+const InterfaceTypeStation = nl80211IftypeStation
 const InterfaceTypeAP = nl80211IftypeAP
 
 // Event is a parsed nl80211 multicast notification. Attrs aliases the
@@ -586,11 +587,11 @@ func parseEvent(cmd uint8, attrs []byte) Event {
 	return e
 }
 
-// CreatedStation decodes the station identity in a NEW_INTERFACE event/reply.
-func (e Event) CreatedStation() (Interface, bool) {
+// CreatedInterface decodes the identity in a NEW_INTERFACE event/reply.
+func (e Event) CreatedInterface(mode uint32) (Interface, bool) {
 	if e.Cmd != nl80211CmdNewIf || e.MAC == ([6]byte{}) || e.MAC[0]&1 != 0 {
 		return Interface{}, false
 	}
 	it, ok, err := parseInterface(e.Attrs)
-	return it, ok && err == nil && it.Type == nl80211IftypeStation && it.Ifindex == e.Ifindex
+	return it, ok && err == nil && it.Type == mode && it.Ifindex == e.Ifindex
 }

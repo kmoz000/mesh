@@ -1,0 +1,20 @@
+3 packets transmitted, 3 packets received, 0% packet loss
+admin_down=true
+event={Name:capepnojdch1 Ifindex:67 PHY:4 MAC:02:03:7f:12:43:45} readback={Name:capepnojdch1 Ifindex:67 PHY:4 MAC:02:03:7f:12:43:45} read_error=<nil>
+reply={Name:capepnojdch1 Ifindex:67 PHY:4 MAC:02:03:7f:12:43:45} child_error=<nil> event_error=<nil>
+confirmed=kernel_creation_reply,event,sysfs,socket_cleanup
+0
+Sun Nov 29 21:04:42 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+a3b0d46e5d97446c9313e5fa76c972a2824610b456710dab4e74e6a34a038775  -
+1632
+	channel 1 (5955 MHz), width: 160 MHz, center1: 6025 MHz
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	authorized:	yes
+state=ENABLED
+freq=5955
+num_sta[0]=0
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+5 packets transmitted, 5 packets received, 0% packet loss
+round-trip min/avg/max = 1.785/2.192/2.804 ms

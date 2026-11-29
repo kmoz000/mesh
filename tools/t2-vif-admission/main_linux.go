@@ -1,4 +1,4 @@
-// A target-local one-shot on the T2 relay. The parent listens for the kernel
+// A target-local one-shot for a spare T2 radio. The parent listens for the kernel
 // creation notification before launching a separate socket-owning process.
 package main
 
@@ -57,7 +57,7 @@ func child(name string, n int) error {
 		return err
 	}
 	defer s.Close()
-	it, mac, err := s.NewOwnedStation(n, name)
+	it, mac, err := s.NewOwnedInterface(n, name, mode(name))
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func monitor(listener *nl80211.EventListener, name string, phy int) (identity, e
 		if err != nil {
 			return identity{}, err
 		}
-		if it, ok := ev.CreatedStation(); ok && it.Name == name && it.Wiphy == phy {
+		if it, ok := ev.CreatedInterface(mode(name)); ok && it.Name == name && it.Wiphy == phy {
 			return fromReply(it, ev.MAC), nil
 		}
 	}
@@ -103,12 +103,22 @@ func restore(observed identity, read func(string) (identity, error), del func(in
 	}
 	return nil
 }
-func run() error {
+func mode(name string) uint32 {
+	if strings.HasPrefix(name, "cap") {
+		return nl80211.InterfaceTypeAP
+	}
+	return nl80211.InterfaceTypeStation
+}
+func run(ap bool) error {
 	n, err := phy("ath3")
 	if err != nil {
 		return err
 	}
-	b, err := phy("wmbhsta0")
+	prefix, bh := "csta", "wmbhsta0"
+	if ap {
+		prefix, bh = "cap", "wmbh0"
+	}
+	b, err := phy(bh)
 	if err != nil || n == b {
 		return errors.New("expected separate backhaul PHY")
 	}
@@ -121,7 +131,7 @@ func run() error {
 		nonce.WriteByte('a' + b>>4)
 		nonce.WriteByte('a' + b&15)
 	}
-	name := "csta" + nonce.String() + "1"
+	name := prefix + nonce.String() + "1"
 	listener, err := nl80211.OpenEventListener("config")
 	if err != nil {
 		return err
@@ -141,8 +151,13 @@ func run() error {
 	}
 	event, eventErr := monitor(listener, name, n)
 	var readback identity
+	var observedDown bool
 	if eventErr == nil {
 		readback, err = current(name)
+		if nic, lookupErr := net.InterfaceByName(name); lookupErr == nil {
+			observedDown = nic.Flags&net.FlagUp == 0
+			fmt.Printf("admin_down=%t\n", observedDown)
+		}
 		fmt.Printf("event=%+v readback=%+v read_error=%v\n", event, readback, err)
 	}
 	childErr := cmd.Wait()
@@ -168,7 +183,7 @@ func run() error {
 	if !errors.Is(probeErr, os.ErrNotExist) {
 		return errors.New("socket left VIF; independent watchdog removed owned VIF")
 	}
-	if eventErr != nil || !decoded || childErr != nil || readback != owner {
+	if eventErr != nil || !decoded || childErr != nil || readback != owner || !observedDown {
 		return errors.New("incomplete creation evidence")
 	}
 	fmt.Println("confirmed=kernel_creation_reply,event,sysfs,socket_cleanup")
@@ -179,9 +194,9 @@ func main() {
 	defer timer.Stop()
 	var err error
 	switch {
-	case len(os.Args) == 2 && os.Args[1] == "admit":
-		err = run()
-	case len(os.Args) == 4 && os.Args[1] == "child" && regexp.MustCompile("^csta[a-p]{8}1$").MatchString(os.Args[2]):
+	case len(os.Args) == 2 && (os.Args[1] == "admit" || os.Args[1] == "admit-ap"):
+		err = run(os.Args[1] == "admit-ap")
+	case len(os.Args) == 4 && os.Args[1] == "child" && regexp.MustCompile("^(cap|csta)[a-p]{8}1$").MatchString(os.Args[2]):
 		n, e := strconv.Atoi(os.Args[3])
 		if e != nil {
 			err = e
@@ -189,7 +204,7 @@ func main() {
 			err = child(os.Args[2], n)
 		}
 	default:
-		err = errors.New("usage: t2-vif-admission admit")
+		err = errors.New("usage: t2-vif-admission admit|admit-ap")
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

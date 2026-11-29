@@ -335,21 +335,21 @@ func (c *Client) WiphyFeatures(phy int) (uint32, error) {
 	return flags, err
 }
 
-// NewOwnedStation asks the driver to assign the MAC and binds the VIF
+// NewOwnedInterface asks the driver to assign the MAC and binds the VIF
 // lifetime to this socket. The kernel's creation reply identifies the VIF.
-func (c *Client) NewOwnedStation(phy int, name string) (Interface, [6]byte, error) {
+func (c *Client) NewOwnedInterface(phy int, name string, mode uint32) (Interface, [6]byte, error) {
 	var it Interface
 	var mac [6]byte
-	if phy < 0 || len(name) == 0 || len(name) > 15 || strings.IndexByte(name, 0) >= 0 {
+	if (mode != nl80211IftypeStation && mode != nl80211IftypeAP) || phy < 0 || len(name) == 0 || len(name) > 15 || strings.IndexByte(name, 0) >= 0 {
 		return it, mac, ErrInvalid
 	}
 	const socketOwner = 204
 	err := c.execute(c.family, nl80211CmdNewIf, 0, nlmFRequest|nlmFAck, false, true, []attribute{
-		u32attr(nl80211AttrWiphy, uint32(phy)), stringAttr(nl80211AttrIfname, name), u32attr(nl80211AttrIftype, nl80211IftypeStation), {typ: socketOwner},
+		u32attr(nl80211AttrWiphy, uint32(phy)), stringAttr(nl80211AttrIfname, name), u32attr(nl80211AttrIftype, mode), {typ: socketOwner},
 	}, func(cmd uint8, attrs []byte) error {
 		ev := parseEvent(cmd, attrs)
 		var ok bool
-		it, ok = ev.CreatedStation()
+		it, ok = ev.CreatedInterface(mode)
 		if !ok || it.Name != name || it.Wiphy != phy {
 			return fmt.Errorf("%w: requested %s phy%d, got cmd %d interface %+v MAC %x", ErrMalformed, name, phy, cmd, it, ev.MAC)
 		}
