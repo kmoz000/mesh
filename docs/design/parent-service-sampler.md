@@ -15,6 +15,12 @@ upload reached the endpoint before the timer stopped. A generic static-file
 server does not satisfy this contract. The request uses `Content-Length: N`
 and no chunked encoding.
 
+The repository includes `cmd/wmesh-measure-endpoint` to serve this contract
+on a chosen LAN host. Start it with explicit `-listen`, `-path`, and `-bytes`
+values matching the agent flags; for example,
+`wmesh-measure-endpoint -listen 192.0.2.1:8080 -path /probe.bin -bytes 4194304`.
+It does not start with the router daemon or bind a public interface by default.
+
 The same path must serve an immutable HTTP `GET` resource and honor
 `Range: bytes=0-(N-1)` with status 206, exact `Content-Range`, exact `N`-byte
 `Content-Length`, and the full body. `N` is fixed per sampler within 1–64 MiB.
