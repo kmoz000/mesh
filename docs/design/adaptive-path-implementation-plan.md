@@ -7,7 +7,10 @@ remains the rollback baseline.
 
 ## Gate 1 — Observe identities and candidates without changing a link
 
-Add bounded read-only hostapd BSS identity and supplicant BSS/scan parsers.
+The opt-in v3 agent now has bounded read-only hostapd BSS identity and
+supplicant BSS/scan-cache parsers. A background worker refreshes the snapshot;
+the Report path only reads cached values. Owned AP records are selected by
+the configured mesh SSID, not by a fixed interface name or radio count.
 Publish actual BSSID, SSID, AKM, PMF when available, frequency, observed age,
 source, and validity. The current association and an unassociated scan result
 are distinct evidence. Unknown PMF, old cache age, ambiguous BSSID ownership,
@@ -32,10 +35,14 @@ this gate calls a radio or route API.
 
 ## Gate 3 — Current-tree decision and one-node transaction
 
-Feed the planner only fresh, authenticated node reports and verified candidate
-BSS identities. Begin with uniform positive hop cost; do not derive latency or
-throughput from PHY rate. Keep an explicit applied-parent tree, not just the
-latest proposed tree. Before each move reject a target that is the node itself,
+The pure candidate-edge adapter now matches fresh authenticated node reports,
+locally owned AP identity, candidate BSS, security and reported radio band and
+role. It does not assume Wi-Fi 7, 320 MHz, two radios or MLO. Candidate cache
+entries do not assert AP ownership or forwarding. Feed the runtime planner only
+after this adapter is bound to the authenticated controller snapshots and
+qualified on devices. Begin with uniform positive hop cost; do not derive
+latency or throughput from PHY rate. Keep an explicit applied-parent tree, not
+just the latest proposed tree. Before each move reject a target that is the node itself,
 one of its descendants in the applied tree, unreachable, stale, or in a
 different security domain. Serialize one pending switch, use hysteresis and a
 minimum dwell for healthy paths, and bypass dwell only when the current path

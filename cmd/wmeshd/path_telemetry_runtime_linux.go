@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"wantasticmesh/internal/backhaul"
-	"wantasticmesh/internal/pathtelemetry"
 )
 
 // pathBackhaulReader obtains the current link for each read; recovery may
