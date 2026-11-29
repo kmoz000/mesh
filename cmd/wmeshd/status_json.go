@@ -190,8 +190,22 @@ func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
 		w.num("rx_bytes", int64(t.RxBytes))
 		w.num("tx_bytes_bits", int64(t.TxBytesBits))
 		w.num("rx_bytes_bits", int64(t.RxBytesBits))
+		w.flag("signal_available", t.HaveSignal)
+		w.flag("tx_rate_available", t.HaveTxRate)
+		w.flag("rx_rate_available", t.HaveRxRate)
+		w.flag("tx_packets_available", t.HaveTxPackets)
+		w.flag("tx_retries_available", t.HaveTxRetries)
+		w.flag("tx_failed_available", t.HaveTxFailed)
+		w.flag("tx_bytes_available", t.HaveTxBytes)
+		w.flag("rx_bytes_available", t.HaveRxBytes)
 		w.flag("tx_duration_available", t.HaveTxDuration)
 		w.flag("rx_duration_available", t.HaveRxDuration)
+		if t.HaveTxDuration {
+			w.unum("tx_duration_us", t.TxDurationUs)
+		}
+		if t.HaveRxDuration {
+			w.unum("rx_duration_us", t.RxDurationUs)
+		}
 		w.flag("model_sample_complete", t.ModelSampleComplete)
 		w.num("tx_packets", int64(t.TxPackets))
 		w.num("rx_packets", int64(t.RxPackets))
@@ -678,8 +692,18 @@ type linkTelemetry struct {
 	RxBytes             uint64
 	TxBytesBits         uint8
 	RxBytesBits         uint8
+	HaveSignal          bool
+	HaveTxRate          bool
+	HaveRxRate          bool
+	HaveTxPackets       bool
+	HaveTxRetries       bool
+	HaveTxFailed        bool
+	HaveTxBytes         bool
+	HaveRxBytes         bool
 	HaveTxDuration      bool
 	HaveRxDuration      bool
+	TxDurationUs        uint64
+	RxDurationUs        uint64
 	ModelSampleComplete bool
 	TxPackets           uint32
 	RxPackets           uint32

@@ -23,19 +23,40 @@ func TestLinkTelemetryShowsModelCounterValidity(t *testing.T) {
 	w.close('}')
 	var doc struct {
 		Links []struct {
-			TxBytesBits         int  `json:"tx_bytes_bits"`
-			RxBytesBits         int  `json:"rx_bytes_bits"`
-			TxDurationAvailable bool `json:"tx_duration_available"`
-			RxDurationAvailable bool `json:"rx_duration_available"`
-			ModelSampleComplete bool `json:"model_sample_complete"`
+			TxBytesBits         int     `json:"tx_bytes_bits"`
+			RxBytesBits         int     `json:"rx_bytes_bits"`
+			SignalAvailable     bool    `json:"signal_available"`
+			TxDurationAvailable bool    `json:"tx_duration_available"`
+			RxDurationAvailable bool    `json:"rx_duration_available"`
+			TxDurationUS        *uint64 `json:"tx_duration_us"`
+			RxDurationUS        *uint64 `json:"rx_duration_us"`
+			ModelSampleComplete bool    `json:"model_sample_complete"`
 		} `json:"link_telemetry"`
 	}
 	if err := json.Unmarshal(w.b, &doc); err != nil {
 		t.Fatal(err)
 	}
 	if len(doc.Links) != 1 || doc.Links[0].TxBytesBits != 32 || doc.Links[0].RxBytesBits != 32 ||
-		doc.Links[0].TxDurationAvailable || doc.Links[0].RxDurationAvailable || doc.Links[0].ModelSampleComplete {
+		doc.Links[0].SignalAvailable || doc.Links[0].TxDurationAvailable || doc.Links[0].RxDurationAvailable ||
+		doc.Links[0].TxDurationUS != nil || doc.Links[0].RxDurationUS != nil || doc.Links[0].ModelSampleComplete {
 		t.Fatalf("counter validity not reported: %+v", doc.Links)
+	}
+	var complete jsonWriter
+	complete.open("", '{')
+	writeLinkTelemetry(&complete, []linkTelemetry{{HaveSignal: true, HaveTxDuration: true,
+		HaveRxDuration: true, TxDurationUs: 123, RxDurationUs: 456}})
+	complete.close('}')
+	var withDurations struct {
+		Links []struct {
+			SignalAvailable bool   `json:"signal_available"`
+			TxDurationUS    uint64 `json:"tx_duration_us"`
+			RxDurationUS    uint64 `json:"rx_duration_us"`
+		} `json:"link_telemetry"`
+	}
+	if err := json.Unmarshal(complete.b, &withDurations); err != nil ||
+		len(withDurations.Links) != 1 || !withDurations.Links[0].SignalAvailable ||
+		withDurations.Links[0].TxDurationUS != 123 || withDurations.Links[0].RxDurationUS != 456 {
+		t.Fatalf("duration readback lost: %+v, %v", withDurations, err)
 	}
 }
 
