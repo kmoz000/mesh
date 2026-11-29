@@ -103,6 +103,7 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		}
 		if !ok || !freshPathEvidenceAt(resolveNow, a.policy.MaxAge, observedAt) ||
 			!observedAt.After(trial.FirstIssuedAt) ||
+			!observedAt.After(trial.OutcomeAt) ||
 			a.control.ResolvePathDirective(p.Node, bssid, observedAt, resolveNow) != nil {
 			return coord.ScheduleReconcileRequired
 		}

@@ -167,7 +167,11 @@ func TestPathOutcomeNeedsIssuedCommandExactBSSIDAndIndependentResolution(t *test
 	}
 	n.PathOutcome = wmproto.PathOutcome{} // agent received Ack before independent readback
 	if err := c.ResolvePathDirective(ctlAgent, d.TargetBSSID,
-		now.Add(2*time.Second), now.Add(2*time.Second)); err != nil {
+		now.Add(1500*time.Millisecond), now.Add(2100*time.Millisecond)); err != ErrPathNotReady {
+		t.Fatalf("pre-outcome station sighting resolved trial: %v", err)
+	}
+	if err := c.ResolvePathDirective(ctlAgent, d.TargetBSSID,
+		now.Add(2100*time.Millisecond), now.Add(2100*time.Millisecond)); err != nil {
 		t.Fatalf("independently verified resolution: %v", err)
 	}
 	if _, ok := c.PendingPathTrial(ctlAgent); ok {

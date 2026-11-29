@@ -118,7 +118,7 @@ func TestAgentV3DirectiveQueueOutcomeAndWatermarkRoundTrip(t *testing.T) {
 	if nodes[0].PathOutcome != exec.state.Outcome || nodes[0].PathTelemetry.DirectiveState.TrialActive {
 		t.Fatalf("terminal state missing: %+v", nodes[0])
 	}
-	if err := c.ResolvePathDirective(agentID, target, now.Add(3*time.Second), now.Add(3*time.Second)); err != nil {
+	if err := c.ResolvePathDirective(agentID, target, now.Add(3100*time.Millisecond), now.Add(3100*time.Millisecond)); err != nil {
 		t.Fatalf("independent target observation did not resolve: %v", err)
 	}
 	exchange(t, c, ag, now.Add(4*time.Second)) // repeat until the new Ack arrives

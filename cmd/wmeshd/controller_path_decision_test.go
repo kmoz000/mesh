@@ -239,10 +239,16 @@ func TestControllerPathActorNeverRetriesLostCommandOrSelfReportedOutcome(t *test
 	}
 	c.trial.Outcome = wmproto.PathOutcome{ID: 1, Status: wmproto.PathOutcomeApplied,
 		ObservedBSSID: local.APBSS[0].BSSID}
+	c.trial.OutcomeAt = now.Add(10 * time.Second)
 	// A child outcome alone cannot free the slot. The independent parent-side
 	// readback is stale relative to this reconciliation tick.
 	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReconcileRequired || c.resolved {
 		t.Fatalf("child outcome alone resolved: status=%s", status)
+	}
+	proof.at = now.Add(9500 * time.Millisecond)
+	a.proof = proof
+	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReconcileRequired || c.resolved {
+		t.Fatalf("pre-outcome parent sighting resolved: status=%s", status)
 	}
 	proof.at = now.Add(10*time.Second + 100*time.Millisecond) // readback follows tick timestamp
 	a.proof = proof
