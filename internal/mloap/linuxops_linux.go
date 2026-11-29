@@ -48,13 +48,16 @@ type OwnerLink struct {
 // fallback traffic verifier. The manifest's provisioner remains separate.
 type LinuxOps struct {
 	ManifestPath string
-	RunRoot      string
-	SysRoot      string
-	GlobalSocket string
-	Fallback     func() error
-	Command      func(string, ...string) ([]byte, error) // nil uses exec.Command
-	stagedDir    string
-	manifest     OwnerManifest
+	// BridgeAttachReceiptPath is a private, same-boot receipt from the
+	// independently guarded retained-parent bridge transaction.
+	BridgeAttachReceiptPath string
+	RunRoot                 string
+	SysRoot                 string
+	GlobalSocket            string
+	Fallback                func() error
+	Command                 func(string, ...string) ([]byte, error) // nil uses exec.Command
+	stagedDir               string
+	manifest                OwnerManifest
 }
 
 func (o *LinuxOps) defaults() {

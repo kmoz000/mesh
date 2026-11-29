@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func retainedLeaseFixture(t *testing.T) (*LinuxOps, Profile) {
@@ -33,7 +34,8 @@ func retainedLeaseFixture(t *testing.T) (*LinuxOps, Profile) {
 		fixtureLink(t, filepath.Join(sys, l.Radio, "phy80211"), filepath.Join(sys, phy))
 	}
 	o := &LinuxOps{ManifestPath: filepath.Join(root, "lease.json"), SysRoot: sys,
-		GlobalSocket: filepath.Join(root, "hostapd", "global"), Fallback: func() error { return nil },
+		BridgeAttachReceiptPath: filepath.Join(root, "bridge.json"),
+		GlobalSocket:            filepath.Join(root, "hostapd", "global"), Fallback: func() error { return nil },
 		Command: func(name string, args ...string) ([]byte, error) {
 			if name != "iw" || len(args) != 3 || args[2] != "info" {
 				return nil, errors.New("unexpected command")
@@ -49,6 +51,16 @@ func retainedLeaseFixture(t *testing.T) (*LinuxOps, Profile) {
 			}
 			return nil, errors.New("unknown radio or VIF")
 		}}
+	bridge, err := json.Marshal(bridgeAttachReceipt{BootID: readValue("/proc/sys/kernel/random/boot_id"),
+		MLDInterface: "wmmld0", MLDIfIndex: 39, MLDAddress: macString(p.MLDAddress),
+		Bridge: p.Bridge, WatchdogPID: os.Getpid(), DeadlineUnix: time.Now().Add(90 * time.Second).Unix()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(o.BridgeAttachReceiptPath, bridge, 0600); err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, filepath.Join(root, "ready"), strconv.Itoa(os.Getpid())+"\n")
 	return o, p
 }
 
@@ -93,6 +105,35 @@ func TestRetainedBSSLeaseRejectsIdentityCapabilityAndFallbackDrift(t *testing.T)
 				t.Fatal(err)
 			}
 			fixtureLink(t, master, filepath.Join(o.SysRoot, "br-other"))
+		}},
+		{"missing_attach_receipt", func(t *testing.T, o *LinuxOps, _ Profile) {
+			if err := os.Remove(o.BridgeAttachReceiptPath); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		{"stale_attach_watchdog", func(t *testing.T, o *LinuxOps, _ Profile) {
+			var r bridgeAttachReceipt
+			b, _ := os.ReadFile(o.BridgeAttachReceiptPath)
+			_ = json.Unmarshal(b, &r)
+			r.WatchdogPID = 99999999
+			b, _ = json.Marshal(r)
+			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
+		}},
+		{"expired_attach_receipt", func(t *testing.T, o *LinuxOps, _ Profile) {
+			var r bridgeAttachReceipt
+			b, _ := os.ReadFile(o.BridgeAttachReceiptPath)
+			_ = json.Unmarshal(b, &r)
+			r.DeadlineUnix = time.Now().Add(-time.Second).Unix()
+			b, _ = json.Marshal(r)
+			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
+		}},
+		{"wrong_attach_boot", func(t *testing.T, o *LinuxOps, _ Profile) {
+			var r bridgeAttachReceipt
+			b, _ := os.ReadFile(o.BridgeAttachReceiptPath)
+			_ = json.Unmarshal(b, &r)
+			r.BootID = "other-boot"
+			b, _ = json.Marshal(r)
+			writeFixture(t, o.BridgeAttachReceiptPath, string(b))
 		}},
 		{"active_bss", func(t *testing.T, o *LinuxOps, p Profile) { writeFixture(t, o.bssSocket(p.Links[0]), "foreign") }},
 		{"fallback", func(_ *testing.T, o *LinuxOps, _ Profile) { o.Fallback = func() error { return errors.New("down") } }},

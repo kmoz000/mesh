@@ -3,12 +3,47 @@
 package mloap
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"syscall"
+	"time"
 )
+
+type bridgeAttachReceipt struct {
+	BootID       string `json:"boot_id"`
+	MLDInterface string `json:"mld_interface"`
+	MLDIfIndex   int    `json:"mld_ifindex"`
+	MLDAddress   string `json:"mld_address"`
+	Bridge       string `json:"bridge"`
+	WatchdogPID  int    `json:"watchdog_pid"`
+	DeadlineUnix int64  `json:"deadline_unix"`
+}
+
+// verifyBridgeAttachReceipt makes a retained BSS lease depend on an active,
+// same-boot local rollback guard, not just an observed bridge membership.
+func verifyBridgeAttachReceipt(o *LinuxOps, p Profile, mld string, index int, boot string) error {
+	if o.BridgeAttachReceiptPath == "" || !filepath.IsAbs(o.BridgeAttachReceiptPath) {
+		return ErrLinuxOwnership
+	}
+	b, err := privateRootFile(o.BridgeAttachReceiptPath, 1024)
+	if err != nil {
+		return err
+	}
+	var r bridgeAttachReceipt
+	if json.Unmarshal(b, &r) != nil || r.BootID != boot || r.MLDInterface != mld ||
+		r.MLDIfIndex != index || r.MLDAddress != macString(p.MLDAddress) ||
+		r.Bridge != p.Bridge || r.WatchdogPID <= 1 ||
+		readValue(filepath.Join(filepath.Dir(o.BridgeAttachReceiptPath), "ready")) != strconv.Itoa(r.WatchdogPID) ||
+		r.DeadlineUnix <= time.Now().Unix() || r.DeadlineUnix > time.Now().Add(181*time.Second).Unix() ||
+		syscall.Kill(r.WatchdogPID, 0) != nil {
+		return ErrLinuxOwnership
+	}
+	return nil
+}
 
 // AcquireRetainedBSSLease records an exact, current-boot snapshot of already
 // present MLD netdevs for a BSS-only trial. It never creates, joins, downs or
@@ -46,6 +81,9 @@ func collectRetainedBSSLease(o *LinuxOps, p Profile, mldInterface string) (Owner
 	parentIndex, err := positiveIndex(filepath.Join(parent, "ifindex"))
 	if err != nil {
 		return OwnerManifest{}, ErrLinuxOwnership
+	}
+	if err := verifyBridgeAttachReceipt(o, p, mldInterface, parentIndex, boot); err != nil {
+		return OwnerManifest{}, fmt.Errorf("mloap: retained parent bridge guard: %w", err)
 	}
 	receipt := OwnerManifest{Scope: "retained_bss_only", BootID: boot,
 		MLDInterface: mldInterface, MLDIfIndex: parentIndex,
