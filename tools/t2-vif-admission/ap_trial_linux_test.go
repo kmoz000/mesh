@@ -18,3 +18,10 @@ func TestStandaloneBSSProfile(t *testing.T) {
 		}
 	}
 }
+
+func TestStandalone2GProfile(t *testing.T) {
+	p := apFields(trialConfig(apRadio{Freq: 2417, Channel: 2, Center: 2, Beacon: 100, Class: 81}, "capabcdefgh1", "trial", "/tmp/private/ctrl", strings.Repeat("a", 48)))
+	if p["hw_mode"] != "g" || p["channel"] != "2" || p["op_class"] != "81" || p["ieee80211ac"] != "" || p["ieee80211w"] != "2" || p["wpa_key_mgmt"] != "SAE" || p["bridge"] != "" {
+		t.Fatal("2.4 GHz profile mismatch")
+	}
+}

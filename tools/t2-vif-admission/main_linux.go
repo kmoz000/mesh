@@ -278,27 +278,33 @@ func run(ap bool, mac string) error {
 }
 func main() {
 	deadline := 18 * time.Second
-	if len(os.Args) > 1 && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "ap-holder") {
+	if len(os.Args) > 1 && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g" || os.Args[1] == "ap-holder") {
 		deadline = 105 * time.Second
 	}
-	if len(os.Args) > 1 && os.Args[1] == "station-trial" {
+	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24") {
 		deadline = 60 * time.Second
 	}
 	timer := time.AfterFunc(deadline, func() { os.Exit(2) })
 	defer timer.Stop()
 	var err error
 	switch {
-	case len(os.Args) > 1 && os.Args[1] == "station-trial":
-		err = stationTrialMain(os.Args[2:])
+	case len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24"):
+		err = stationTrialMain(os.Args[2:], os.Args[1] == "station-trial24")
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight":
-		err = runAPTrial(false, "")
-	case (len(os.Args) == 2 || len(os.Args) == 3) && os.Args[1] == "bss-trial-indoor":
+		err = runAPTrial("ath3", false, "")
+	case len(os.Args) == 2 && os.Args[1] == "bss-preflight-2g":
+		err = runAPTrial("ath0", false, "")
+	case (len(os.Args) == 2 || len(os.Args) == 3) && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g"):
 		file := ""
 		if len(os.Args) == 3 {
 			file = os.Args[2]
 		}
-		err = runAPTrial(true, file)
-	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && regexp.MustCompile("^(cap[0-9a-f]{8}|csta[a-p]{8})1$").MatchString(os.Args[2]):
+		stock := "ath3"
+		if os.Args[1] == "bss-trial-2g" {
+			stock = "ath0"
+		}
+		err = runAPTrial(stock, true, file)
+	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && regexp.MustCompile("^(cap[a-p]{8}|csta[a-p]{8})1$").MatchString(os.Args[2]):
 		var n int
 		n, err = strconv.Atoi(os.Args[3])
 		if err == nil {

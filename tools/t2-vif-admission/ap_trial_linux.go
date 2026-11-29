@@ -44,9 +44,12 @@ type apRadio struct {
 	BSSID                                string
 }
 
-func stockAP() (apRadio, error) {
+func stockAP(stock string) (apRadio, error) {
 	var r apRadio
-	ap, err := phy("ath3")
+	if stock != "ath3" && stock != "ath0" {
+		return r, errors.New("unknown trial stock interface")
+	}
+	ap, err := phy(stock)
 	if err != nil {
 		return r, err
 	}
@@ -54,12 +57,12 @@ func stockAP() (apRadio, error) {
 	if err != nil || bh == ap {
 		return r, errors.New("spare radio mismatch")
 	}
-	status, err := apRead("hostapd_cli", "-p", "/var/run/hostapd-wifi3", "-i", "ath3", "status")
+	status, err := apRead("hostapd_cli", "-p", "/var/run/hostapd-wifi"+stock[3:], "-i", stock, "status")
 	if err != nil {
 		return r, err
 	}
 	m := apFields(status)
-	info, err := apRead("iw", "dev", "ath3", "info")
+	info, err := apRead("iw", "dev", stock, "info")
 	if err != nil {
 		return r, err
 	}
@@ -77,6 +80,14 @@ func stockAP() (apRadio, error) {
 			width = w
 		}
 	}
+	if stock == "ath0" {
+		if width != 20 || r.Channel < 1 || r.Channel > 13 || r.Freq != 2407+5*r.Channel || !strings.Contains(info, fmt.Sprintf("center1: %d MHz", r.Freq)) || r.Beacon < 15 || r.Beacon > 65535 || r.BSSID == "" {
+			return r, errors.New("2.4 GHz 20 MHz profile mismatch")
+		}
+		r.Class = 81
+		r.Center = r.Channel
+		return r, nil
+	}
 	r.Class = map[int]int{20: 131, 40: 132, 80: 133, 160: 134, 320: 137}[width]
 	if r.Class == 0 || r.Channel < 1 || r.Channel > 233 || r.Channel%4 != 1 || r.Freq != 5950+5*r.Channel || r.Center < 1 || r.Center > 233 || r.Beacon < 15 || r.Beacon > 65535 || !strings.Contains(info, fmt.Sprintf("center1: %d MHz", 5950+5*r.Center)) || r.BSSID == "" {
 		return r, errors.New("stock radio readbacks disagree")
@@ -84,7 +95,11 @@ func stockAP() (apRadio, error) {
 	return r, nil
 }
 func trialConfig(r apRadio, name, ssid, ctrl, key string) string {
-	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=%s\nssid=%s\nhw_mode=a\nchannel=%d\nop_class=%d\neht_oper_centr_freq_seg0_idx=%d\nbeacon_int=%d\nieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\nwmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\nsae_pwe=1\nieee80211w=2\nrsn_pairwise=CCMP\n", name, ctrl, ssid, r.Channel, r.Class, r.Center, r.Beacon, key)
+	radio := fmt.Sprintf("hw_mode=a\nieee80211ac=1\neht_oper_centr_freq_seg0_idx=%d\n", r.Center)
+	if r.Class == 81 {
+		radio = "hw_mode=g\n"
+	}
+	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=%s\nssid=%s\n%schannel=%d\nop_class=%d\nbeacon_int=%d\nieee80211n=1\nieee80211ax=1\nieee80211be=1\nwmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\nsae_pwe=1\nieee80211w=2\nrsn_pairwise=CCMP\n", name, ctrl, ssid, radio, r.Channel, r.Class, r.Beacon, key)
 }
 func apFallback() error {
 	route, err := apRead("ip", "-4", "route", "get", "10.98.98.2", "from", "10.98.98.1")
@@ -93,6 +108,52 @@ func apFallback() error {
 	}
 	_, err = apRead("ping", "-I", "10.98.98.1", "-c", "1", "-W", "1", "10.98.98.2")
 	return err
+}
+func apEndpointFree() error {
+	all, err := net.InterfaceAddrs()
+	if err != nil {
+		return err
+	}
+	host := net.ParseIP("198.18.88.1")
+	for _, a := range all {
+		_, block, e := net.ParseCIDR(a.String())
+		if e == nil && block.Contains(host) {
+			return errors.New("test prefix overlaps local interface")
+		}
+	}
+	out, err := apRead("ip", "-4", "route", "show", "table", "all")
+	if err != nil {
+		return err
+	}
+	_, testnet, _ := net.ParseCIDR("198.18.88.0/30")
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		dst := f[0]
+		if len(f) > 1 && (dst == "local" || dst == "broadcast" || dst == "blackhole" || dst == "unreachable" || dst == "throw" || dst == "prohibit") {
+			dst = f[1]
+		}
+		if dst == "default" || dst == "0.0.0.0/0" {
+			continue
+		}
+		if ip, block, e := net.ParseCIDR(dst); e == nil {
+			if block.Contains(host) || testnet.Contains(ip) {
+				return errors.New("test prefix overlaps route")
+			}
+		} else if testnet.Contains(net.ParseIP(dst)) {
+			return errors.New("test host route already present")
+		}
+	}
+	return nil
+}
+func endpointRoute(name string) error {
+	raw, err := apRead("ip", "-4", "route", "get", "198.18.88.2", "from", "198.18.88.1")
+	if err != nil || !strings.Contains(raw, "198.18.88.2 from 198.18.88.1 dev "+name+" ") {
+		return errors.New("test endpoint route mismatch")
+	}
+	return nil
 }
 func heldAP(name string, n int) error {
 	s, err := nl80211.Open()
@@ -110,8 +171,8 @@ func heldAP(name string, n int) error {
 	_, err = io.Copy(io.Discard, os.Stdin)
 	return err
 }
-func runAPTrial(transmit bool, saeFile string) (err error) {
-	r, err := stockAP()
+func runAPTrial(stock string, transmit bool, saeFile string) (err error) {
+	r, err := stockAP(stock)
 	if err != nil {
 		return err
 	}
@@ -123,7 +184,7 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 		return nil
 	}
 	defer func() {
-		after, e := stockAP()
+		after, e := stockAP(stock)
 		if e != nil || after != r {
 			err = errors.Join(err, errors.New("stock AP failed post-trial readback"))
 		}
@@ -140,7 +201,12 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 	if _, err = rand.Read(seed[:]); err != nil {
 		return err
 	}
-	name := "cap" + hex.EncodeToString(seed[:4]) + "1"
+	var nonce strings.Builder
+	for _, b := range seed[:4] {
+		nonce.WriteByte('a' + b>>4)
+		nonce.WriteByte('a' + b&15)
+	}
+	name := "cap" + nonce.String() + "1"
 	ssid := "camesh-trial-" + hex.EncodeToString(seed[4:8])
 	ctrl := filepath.Join(dir, "ctrl")
 	var secret [32]byte
@@ -173,7 +239,7 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 	if err = os.WriteFile(config, []byte(trialConfig(r, name, ssid, ctrl, key)), 0600); err != nil {
 		return err
 	}
-	n, err := phy("ath3")
+	n, err := phy(stock)
 	if err != nil {
 		return err
 	}
@@ -186,6 +252,7 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 	}
 	defer l.Close()
 	hold := exec.Command(os.Args[0], "ap-holder", name, strconv.Itoa(n))
+	hold.Stderr = os.Stderr
 	hold.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
 	ack, err := hold.StdoutPipe()
 	if err != nil {
@@ -225,6 +292,10 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 	if e != nil || live != evt {
 		return errors.New("sysfs AP receipt mismatch")
 	}
+	nic, e := net.InterfaceByIndex(live.Ifindex)
+	if e != nil || nic.Flags&net.FlagUp != 0 {
+		return errors.New("admitted AP not administratively down")
+	}
 	links, e := net.Interfaces()
 	if e != nil {
 		return e
@@ -262,7 +333,7 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 	}()
 	for i := 0; i < 7; i++ {
 		time.Sleep(250 * time.Millisecond)
-		if s, e := stockAP(); e != nil || s != r {
+		if s, e := stockAP(stock); e != nil || s != r {
 			return errors.New("stock radio state changed")
 		}
 		if e := apFallback(); e != nil {
@@ -301,10 +372,24 @@ func runAPTrial(transmit bool, saeFile string) (err error) {
 		}
 		fmt.Printf("BSS_ENABLED iface=%s bssid=%s frequency=%d beacon=%d key_mgmt=SAE required_pmf_config=2 bridge=none\n", name, got.MAC, r.Freq, r.Beacon)
 		if saeFile != "" {
+			if e := apEndpointFree(); e != nil {
+				return e
+			}
+			if _, e := apRead("ip", "-4", "addr", "add", "198.18.88.1/30", "dev", name); e != nil {
+				return fmt.Errorf("trial IPv4: %w", e)
+			}
+			// The socket-owned VIF lifetime also bounds its connected route.
+			if e := endpointRoute(name); e != nil {
+				return e
+			}
+			fmt.Printf("ENDPOINT iface=%s src=198.18.88.1 dst=198.18.88.2 bssid=%s\n", name, got.MAC)
 			until := time.Now().Add(75 * time.Second)
 			for time.Now().Before(until) {
 				time.Sleep(time.Second)
-				if stock, e := stockAP(); e != nil || stock != r {
+				if e := endpointRoute(name); e != nil {
+					return e
+				}
+				if stock, e := stockAP(stock); e != nil || stock != r {
 					return errors.New("stock AP changed while trial active")
 				}
 				if e := apFallback(); e != nil {
