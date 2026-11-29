@@ -91,9 +91,19 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 			parent, bssid = p.Scheduled.To, p.Directive.TargetBSSID
 		}
 		observedAt, ok := a.proof.Observe(p.Node, parent, bssid, now)
-		if !ok || !freshPathEvidenceAt(now, a.policy.MaxAge, observedAt) ||
+		resolveNow := now
+		// The parent-side hostapd read occurs after the tick timestamp. Use
+		// that later instant for Controller.ResolvePathDirective, but refuse
+		// a clock jump or an observation from a different scheduling period.
+		if observedAt.After(resolveNow) {
+			if observedAt.Sub(resolveNow) > time.Second {
+				return coord.ScheduleReconcileRequired
+			}
+			resolveNow = observedAt
+		}
+		if !ok || !freshPathEvidenceAt(resolveNow, a.policy.MaxAge, observedAt) ||
 			!observedAt.After(trial.FirstIssuedAt) ||
-			a.control.ResolvePathDirective(p.Node, bssid, observedAt, now) != nil {
+			a.control.ResolvePathDirective(p.Node, bssid, observedAt, resolveNow) != nil {
 			return coord.ScheduleReconcileRequired
 		}
 		a.pending = nil

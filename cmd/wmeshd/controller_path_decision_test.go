@@ -195,7 +195,7 @@ func TestControllerPathActorNeverRetriesLostCommandOrSelfReportedOutcome(t *test
 	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReconcileRequired || c.resolved {
 		t.Fatalf("child outcome alone resolved: status=%s", status)
 	}
-	proof.at = now.Add(10 * time.Second)
+	proof.at = now.Add(10*time.Second + 100*time.Millisecond) // readback follows tick timestamp
 	a.proof = proof
 	if status := a.Tick(local, nodes, applied, now.Add(10*time.Second)); status != coord.ScheduleReady || !c.resolved || a.pending != nil {
 		t.Fatalf("independent proof did not resolve: status=%s actor=%+v", status, a)
