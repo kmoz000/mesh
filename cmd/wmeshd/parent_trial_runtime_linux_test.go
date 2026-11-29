@@ -187,3 +187,23 @@ func TestParentSourceMustBelongToCapturedSTAOrBridge(t *testing.T) {
 		t.Fatal("foreign source accepted")
 	}
 }
+
+type timedScan struct{ age time.Duration }
+
+func (r timedScan) CachedCandidates(ssid string, _ time.Duration) ([]backhaul.Candidate, error) {
+	return []backhaul.Candidate{{BSSID: [6]byte{2, 2}, SSID: ssid, FrequencyMHz: 5180, SignalDBm: -50,
+		ObservedAt: time.Now().Add(-r.age), AKMAdvertised: "SAE", PMFKnown: true, PMF: 2}}, nil
+}
+func (timedScan) CurrentParentAssociation() (backhaul.ParentAssociation, error) {
+	return backhaul.ParentAssociation{SSID: "mesh", BSSID: [6]byte{2, 1}, FrequencyMHz: 5180}, nil
+}
+func TestParentTrialFreshnessAfterScanReadback(t *testing.T) {
+	cfg := backhaul.Config{SSID: "mesh", SAEPassword: "key"}
+	d := wmproto.PathDirective{TargetBSSID: [6]byte{2, 2}, Radio: 1, FrequencyMHz: 5180}
+	if !freshExactParentCandidate(timedScan{}, cfg, d) {
+		t.Fatal("fresh zero-age scan stamped during cache read was rejected")
+	}
+	if freshExactParentCandidate(timedScan{4 * time.Second}, cfg, d) {
+		t.Fatal("expired scan accepted")
+	}
+}

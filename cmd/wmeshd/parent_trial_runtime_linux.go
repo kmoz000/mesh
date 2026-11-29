@@ -60,7 +60,7 @@ func (m *measuredRuntimeImprovement) Baseline(ctx context.Context,
 	if err := m.inner.Baseline(ctx, a); err != nil {
 		return err
 	}
-	if !freshExactParentCandidate(m.link, m.cfg, m.target, time.Now()) {
+	if !freshExactParentCandidate(m.link, m.cfg, m.target) {
 		return backhaul.ErrParentTrialInvalid
 	}
 	return nil
@@ -277,7 +277,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			inner: &backhaul.MeasuredParentImprovement{Sampler: sampler},
 			link:  link, cfg: manager.cfg, target: d}
 	}
-	if !freshExactParentCandidate(link, manager.cfg, d, time.Now()) {
+	if !freshExactParentCandidate(link, manager.cfg, d) {
 		return rejected
 	}
 	guard := backhaul.LinuxParentNetworkGuard{}
@@ -340,9 +340,14 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	return rejected
 }
 
-func freshExactParentCandidate(link *backhaul.Link, cfg backhaul.Config, d wmproto.PathDirective, now time.Time) bool {
+type parentCandidateReader interface {
+	CachedCandidates(string, time.Duration) ([]backhaul.Candidate, error)
+	CurrentParentAssociation() (backhaul.ParentAssociation, error)
+}
+
+func freshExactParentCandidate(link parentCandidateReader, cfg backhaul.Config, d wmproto.PathDirective) bool {
 	required, ok := configuredParentTrialSecurity(cfg)
-	if link == nil || !ok || now.IsZero() {
+	if link == nil || !ok {
 		return false
 	}
 	candidates, err := link.CachedCandidates(cfg.SSID, 3*time.Second)
@@ -354,7 +359,7 @@ func freshExactParentCandidate(link *backhaul.Link, cfg backhaul.Config, d wmpro
 		return false
 	}
 	c, ok := selectRuntimeParentCandidate(candidates, d.Radio, current, required,
-		d.TargetBSSID, false, now)
+		d.TargetBSSID, false, time.Now())
 	return ok && c.FrequencyMHz == d.FrequencyMHz && c.SSID == cfg.SSID
 }
 
