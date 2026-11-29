@@ -28,6 +28,9 @@ labelled positive only when such an outage starts 2–10 seconds later. Samples
 near an outage or without 12 seconds of future probe coverage are excluded.
 Only one observed peer can receive a link label; multi-link or ambiguous
 observations are excluded. The label is path loss, not proof of an RF cause.
+For agent captures, the audit also counts status snapshots carrying the
+deterministic `anomaly` or `degrading` link flags. A quiet trace can bound
+observed false alerts, but cannot measure fault recall.
 
 Keep raw traces, device/firmware IDs and site metadata. Freeze a device/time
 holdout and a feature-schema hash **before fitting** any new model. Report

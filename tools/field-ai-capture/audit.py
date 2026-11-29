@@ -78,6 +78,11 @@ def audit(capture, probe=None):
               "node_ids": sorted({r["node_id"] for r in valid}),
               "agent_boots": sorted({r["agent_boot"] for r in valid if r.get("agent_boot")}),
               "field_model_accuracy_qualified": False}
+    if role == "agent":
+        result["samples_with_anomaly_flag"] = sum(
+            any(link.get("anomaly") is True for link in r["status"].get("links", [])) for r in valid)
+        result["samples_with_degrading_flag"] = sum(
+            any(link.get("degrading") is True for link in r["status"].get("links", [])) for r in valid)
     if role == "controller":
         result["local_ai_feature_rows"] = 0
         result["feature_limit"] = "controller status has topology and remote reports, not local station RF model inputs"

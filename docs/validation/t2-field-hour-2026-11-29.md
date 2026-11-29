@@ -17,7 +17,10 @@ and maximum send lateness 10.004 ms. The status and probe boot IDs matched.
 The audit found zero three-probe traffic outages and 1,794 eligible negative
 label rows, with **no positive fault labels**. All 1,800 relay status rows
 lacked TX/RX duration counters; none formed a complete input for the current
-v1 on-device model. The AI model remained disabled. Signal ranged from
+v1 on-device model. The AI model remained disabled. None of the 1,800 relay
+link snapshots carried an anomaly or degrading flag during this stable run;
+this is an observed deterministic-rule false-alarm count for one idle-path
+hour, not fault recall. Signal ranged from
 −43 to −41 dBm, with median −42 dBm. The last-used PHY rate fields ranged
 from 1,105.6 to 1,987.2 Mbit/s TX and 600 to 6,376 Mbit/s RX. These are
 not loaded TCP throughput measurements.

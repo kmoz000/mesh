@@ -46,9 +46,12 @@ class FieldAuditTests(unittest.TestCase):
 
     def test_independent_probe_labels_missing_duration_capture(self):
         header, rows, probe = fixture()
+        rows[3]["status"]["links"] = [{"anomaly": True, "degrading": True}]
         result, labels = module.audit((header, rows), probe)
         self.assertEqual(result["samples_with_missing_duration"], len(rows))
         self.assertEqual(result["samples_with_complete_v1_model_input"], 0)
+        self.assertEqual(result["samples_with_anomaly_flag"], 1)
+        self.assertEqual(result["samples_with_degrading_flag"], 1)
         self.assertEqual(result["independent_probe_outage_events"], 1)
         self.assertGreater(result["positive_rows"], 0)
         self.assertGreater(result["negative_rows"], 0)
