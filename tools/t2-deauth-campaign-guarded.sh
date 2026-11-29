@@ -208,9 +208,9 @@ root-trial)
     [ "$(daemon_hash)" = "$(cat "$d/daemon.sha256")" ] || die root_daemon_changed
     out="$d/root-probe-$n.json"
     "$probe" -source "$root_ip" -target "$relay_ip" -interval 100ms -duration 20s -wait 1s -output "$out" > "$d/root-probe-$n.log" 2>&1 & probe_pid=$!
-    trap 'kill "$probe_pid" 2>/dev/null || :' EXIT
+    trap ': > "$d/abort"; kill "$probe_pid" 2>/dev/null || :' EXIT
     mark "root_trial_${n}_probe_start" >> "$d/events"
-    sleep 2.5
+    sleep 2
     kill -0 "$probe_pid" 2>/dev/null || { : > "$d/abort"; die root_probe_not_running; }
     now_utc=$(date -u +%s)
     [ "$now_utc" -ge "$4" ] && [ "$((now_utc-$4))" -le 5 ] || { : > "$d/abort"; die relay_receipt_stale_at_fault; }
@@ -222,14 +222,14 @@ root-trial)
         observed=no
         while ! elapsed_ge "$fault_at" 3; do
             if ! root_station | grep -Fq '[AUTHORIZED]'; then observed=yes; mark "root_trial_${n}_association_down" >> "$d/events"; break; fi
-            sleep 0.1
+            usleep 100000
         done
         [ "$observed" = yes ] || { : > "$d/abort"; die association_drop_not_observed; }
     fi
     started=$(uptime)
     while ! elapsed_ge "$started" 10; do
         root_healthy && break
-        sleep 0.1
+        usleep 100000
     done
     if ! root_healthy; then
         mark "root_trial_${n}_persistent_outage" >> "$d/events"
@@ -241,6 +241,7 @@ root-trial)
     mark "root_trial_${n}_post_trial_baseline_ok" >> "$d/events"
     n=$((n+1)); printf '%s\n' "$n" > "$d/next"
     [ "$n" -le "$(cat "$d/max")" ] || : > "$d/done"
+    trap - EXIT
     printf 'root_trial_done=yes next=%s mode=%s\n' "$n" "$mode";;
 root-status)
     valid_id "$trial_id" && owned_state || die state_not_owned
