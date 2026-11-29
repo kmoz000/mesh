@@ -73,6 +73,50 @@ func TestPathTelemetryCachePublishesOnlyFreshOwnedParentStations(t *testing.T) {
 	}
 }
 
+func TestParentProofRequiresFreshReadAfterExactQueuedChallenge(t *testing.T) {
+	now := time.Now()
+	bssid, sta := [6]byte{2, 1, 2, 3, 4, 5}, [6]byte{2, 6, 7, 8, 9, 10}
+	ap := hostapd.APIdentity{BSSID: bssid, SSID: "wmesh-bh", AKM: "SAE", FrequencyMHz: 6595, ObservedAt: now}
+	stationReads, fail := 0, false
+	cache := newPathTelemetryCache([]pathAPSource{{radio: 2,
+		read: func(time.Duration) (hostapd.APIdentity, error) { return ap, nil },
+		stations: func(_ [6]byte, _ time.Duration) ([][6]byte, error) {
+			stationReads++
+			if fail {
+				return nil, errors.New("hostapd unavailable")
+			}
+			return [][6]byte{sta}, nil
+		}}}, nil)
+	cache.expectedSSID = "wmesh-bh"
+	cache.Refresh(now) // a periodic sighting before the challenge
+	before := stationReads
+	challenge := [16]byte{1}
+	if !cache.QueueParentProof(challenge, bssid, sta) {
+		t.Fatal("exact proof request rejected")
+	}
+	if e, _ := cache.Snapshot(time.Now()); e.ParentProof.Present {
+		t.Fatal("pre-challenge cached sighting reused as proof")
+	}
+	if cache.QueueParentProof([16]byte{2}, bssid, sta) {
+		t.Fatal("full queue admitted another proof request")
+	}
+	req := <-cache.proofRequest
+	cache.refreshParentProof(req)
+	e, _ := cache.Snapshot(time.Now())
+	if stationReads <= before || !e.ParentProof.Present || e.ParentProof.Challenge != challenge ||
+		e.ParentProof.BSSID != bssid || e.ParentProof.StationMAC != sta {
+		t.Fatalf("fresh read was not bound to challenge: %+v reads=%d", e.ParentProof, stationReads)
+	}
+	fail = true
+	if !cache.QueueParentProof([16]byte{3}, bssid, sta) {
+		t.Fatal("next proof request rejected")
+	}
+	cache.refreshParentProof(<-cache.proofRequest)
+	if e, _ := cache.Snapshot(time.Now()); e.ParentProof.Present {
+		t.Fatal("failed fresh read retained old proof")
+	}
+}
+
 func TestPathTelemetryCacheCapsSourcesAndDropsFailedRefresh(t *testing.T) {
 	now := time.Now()
 	reads := 0

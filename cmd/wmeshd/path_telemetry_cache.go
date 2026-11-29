@@ -49,6 +49,17 @@ type cachedParentStation struct {
 	observedAt time.Time
 }
 
+type parentProofRequest struct {
+	challenge [16]byte
+	bssid     [6]byte
+	station   [6]byte
+}
+
+type cachedParentProof struct {
+	proof      pathtelemetry.ParentProof
+	observedAt time.Time
+}
+
 // pathTelemetryCache is a read-only, bounded snapshot source for v3 Reports.
 // Refresh is called by the daemon's existing periodic loop; it starts no scan
 // and changes no association. An unsuccessful refresh drops the old snapshot.
@@ -67,15 +78,75 @@ type pathTelemetryCache struct {
 	numCachedCandidate      int
 	cachedParentStations    [pathtelemetry.MaxParentStations]cachedParentStation
 	numCachedParentStations int
+	proofRequest            chan parentProofRequest
+	parentProof             cachedParentProof
 }
 
 func newPathTelemetryCache(aps []pathAPSource, stations []pathCandidateSource) *pathTelemetryCache {
-	c := &pathTelemetryCache{}
+	c := &pathTelemetryCache{proofRequest: make(chan parentProofRequest, 1)}
 	c.numAP = min(len(aps), len(c.aps))
 	copy(c.aps[:], aps[:c.numAP])
 	c.numStation = min(len(stations), len(c.stations))
 	copy(c.stations[:], stations[:c.numStation])
 	return c
+}
+
+// QueueParentProof never performs socket I/O. A full queue refuses a second
+// request; the controller must retry with a new exchange rather than reuse a
+// prior read. The old proof is cleared as soon as a new request is admitted.
+func (c *pathTelemetryCache) QueueParentProof(challenge [16]byte, bssid, station [6]byte) bool {
+	if c == nil || c.proofRequest == nil || challenge == ([16]byte{}) ||
+		bssid == ([6]byte{}) || bssid[0]&1 != 0 || station == ([6]byte{}) ||
+		station[0]&1 != 0 || bssid == station {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	select {
+	case c.proofRequest <- parentProofRequest{challenge, bssid, station}:
+		c.parentProof = cachedParentProof{}
+		return true
+	default:
+		return false
+	}
+}
+
+// refreshParentProof must run in the dedicated socket worker. It starts an
+// exact owned-AP identity and station read only after the Query request was
+// received. A failed read never reuses the periodic station cache.
+func (c *pathTelemetryCache) refreshParentProof(req parentProofRequest) {
+	c.mu.Lock()
+	aps, nAP, expectedSSID := c.aps, c.numAP, c.expectedSSID
+	c.parentProof = cachedParentProof{}
+	c.mu.Unlock()
+	for i := 0; i < nAP; i++ {
+		s := aps[i]
+		if s.read == nil || s.stations == nil {
+			continue
+		}
+		a, err := s.read(pathTelemetryReadTimeout)
+		if err != nil || a.BSSID != req.bssid || expectedSSID == "" || a.SSID != expectedSSID {
+			continue
+		}
+		if _, ok := pathtelemetry.APFromReadback(a, s.radio, time.Now(), pathTelemetryMaxAge); !ok {
+			continue
+		}
+		macs, err := s.stations(a.BSSID, pathTelemetryReadTimeout)
+		if err != nil || len(macs) > 16 {
+			continue
+		}
+		for _, mac := range macs {
+			if mac == req.station {
+				at := time.Now()
+				c.mu.Lock()
+				c.parentProof = cachedParentProof{proof: pathtelemetry.ParentProof{
+					Present: true, Challenge: req.challenge, BSSID: req.bssid,
+					StationMAC: req.station}, observedAt: at}
+				c.mu.Unlock()
+				return
+			}
+		}
+	}
 }
 
 // SetAPSources replaces the bounded AP socket set after hostapd discovery.
@@ -209,6 +280,7 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 	aps, candidates := c.cachedAP, c.cachedCandidate
 	nAP, nCandidate := c.numCachedAP, c.numCachedCandidate
 	parentStations, nParentStations := c.cachedParentStations, c.numCachedParentStations
+	proof := c.parentProof
 	c.mu.Unlock()
 	for i := 0; i < nAP; i++ {
 		if a, ok := pathtelemetry.APFromReadback(aps[i].identity, aps[i].radio, now, pathTelemetryMaxAge); ok {
@@ -239,5 +311,17 @@ func (c *pathTelemetryCache) Snapshot(now time.Time) (pathtelemetry.Extras, bool
 		out.ParentStations[out.NumParentStations] = p.proof
 		out.NumParentStations++
 	}
-	return out, out.NumAPBSS+out.NumCandidates+out.NumParentStations > 0
+	if proof.proof.Present {
+		age := now.Sub(proof.observedAt)
+		if age >= 0 && age <= 3*time.Second {
+			for i := 0; i < out.NumAPBSS; i++ {
+				if out.APBSS[i].BSSID == proof.proof.BSSID {
+					proof.proof.AgeMS = uint16(age / time.Millisecond)
+					out.ParentProof = proof.proof
+					break
+				}
+			}
+		}
+	}
+	return out, out.NumAPBSS+out.NumCandidates+out.NumParentStations > 0 || out.ParentProof.Present
 }

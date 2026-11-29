@@ -520,7 +520,11 @@ func validateHeader(h Header, bodyLen int, wireVersion uint8) error {
 		if h.Flags & ^Probe != 0 {
 			return ErrFlags
 		}
-		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != QueryBodySize {
+		querySize := QueryBodySize
+		if wireVersion >= 3 {
+			querySize = QueryBodySizeV3
+		}
+		if h.Exchange == (ExchangeID{}) || h.LeaseSeconds != 0 || bodyLen != querySize {
 			return ErrHeader
 		}
 	case Ack:

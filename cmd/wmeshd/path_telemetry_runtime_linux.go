@@ -72,6 +72,8 @@ func startPathTelemetryWorker(cache *pathTelemetryCache) func() {
 			select {
 			case <-stop:
 				return
+			case req := <-cache.proofRequest:
+				cache.refreshParentProof(req)
 			case <-ticker.C:
 			}
 		}

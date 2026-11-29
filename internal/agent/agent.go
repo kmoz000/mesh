@@ -63,6 +63,13 @@ type PathTelemetrySource interface {
 	Snapshot(now time.Time) (pathtelemetry.Extras, bool)
 }
 
+// ParentProofRequestSource accepts one authenticated v3 Query request without
+// socket I/O in the packet loop. Its worker must start a fresh owned-AP read
+// after QueueParentProof returns and tag only that result with the exchange.
+type ParentProofRequestSource interface {
+	QueueParentProof(challenge [16]byte, bssid, station [6]byte) bool
+}
+
 // PathTrialExecutor accepts one authenticated directive without doing socket
 // I/O in the packet loop. Queue must be bounded and nonblocking; its worker
 // owns the local rollback deadline and retains terminal outcome until replaced.
@@ -307,8 +314,16 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 	switch h.Type {
 	case wmproto.Query:
 		var q wmproto.QueryBody
-		if err := wmproto.ParseQuery(body, &q); err != nil {
-			return nil, err
+		var qv3 wmproto.QueryBodyV3
+		if h.WireVersion >= 3 {
+			if err := wmproto.ParseQueryV3(body, &qv3); err != nil {
+				return nil, err
+			}
+			q = qv3.QueryBody
+		} else {
+			if err := wmproto.ParseQuery(body, &q); err != nil {
+				return nil, err
+			}
 		}
 		// The echo must name this boot and a recent sequence of ours, so the
 		// controller has demonstrably heard us since we started.
@@ -366,6 +381,13 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			return nil, nil
 		}
 		a.verified = true
+		if h.WireVersion >= 3 && qv3.HasParentProof {
+			if source, ok := a.pathTelemetry.(ParentProofRequestSource); ok {
+				// A missing or busy worker yields no proof; the ordinary Report
+				// still answers this Query. No cached sighting is retagged.
+				source.QueueParentProof(h.Exchange, qv3.ParentBSSID, qv3.StationMAC)
+			}
+		}
 		n, buildErr := a.buildReport(h.Exchange, dst, now)
 		if buildErr != nil {
 			return nil, buildErr
@@ -473,6 +495,8 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 				extras.NumCandidates--
 			} else if extras.NumParentStations > 0 {
 				extras.NumParentStations--
+			} else if extras.ParentProof.Present {
+				extras.ParentProof = pathtelemetry.ParentProof{}
 			} else if extras.NumAPBSS > 0 {
 				extras.NumAPBSS--
 			} else {
