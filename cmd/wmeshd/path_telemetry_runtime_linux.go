@@ -29,7 +29,7 @@ func (r pathBackhaulReader) CachedCandidates(ssid string, maxAge time.Duration) 
 func pathAPSourcesFor(socks []hostapdSock, phyIndex func(string) (int, error)) []pathAPSource {
 	var out []pathAPSource
 	for _, sock := range socks {
-		if len(out) == pathtelemetry.MaxAPBSS {
+		if len(out) == pathTelemetryMaxAPSources {
 			break
 		}
 		idx, err := phyIndex(sock.iface)
@@ -49,7 +49,11 @@ func newRuntimePathTelemetryCache(manager *backhaulManager) *pathTelemetryCache 
 			reader: pathBackhaulReader{manager: manager},
 		})
 	}
-	return newPathTelemetryCache(nil, stations)
+	cache := newPathTelemetryCache(nil, stations)
+	if manager != nil {
+		cache.expectedSSID = manager.cfg.SSID
+	}
+	return cache
 }
 
 // startPathTelemetryWorker keeps socket reads off the packet loop. The worker
@@ -62,7 +66,9 @@ func startPathTelemetryWorker(cache *pathTelemetryCache) func() {
 		ticker := time.NewTicker(pathTelemetryRefreshInterval)
 		defer ticker.Stop()
 		for {
-			cache.SetAPSources(pathAPSourcesFor(discoverHostapdSockets(), backhaul.PhyIndexOf))
+			if cache.expectedSSID != "" {
+				cache.SetAPSources(pathAPSourcesFor(discoverHostapdSockets(), backhaul.PhyIndexOf))
+			}
 			cache.Refresh(time.Now())
 			select {
 			case <-stop:

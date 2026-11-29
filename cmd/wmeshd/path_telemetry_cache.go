@@ -13,6 +13,7 @@ const (
 	pathTelemetryRefreshInterval = 10 * time.Second
 	pathTelemetryMaxAge          = 30 * time.Second
 	pathTelemetryReadTimeout     = 500 * time.Millisecond
+	pathTelemetryMaxAPSources    = 16 // inspect hostapd sockets, publish at most MaxAPBSS mesh APs
 )
 
 // pathAPSource must refer only to a locally owned hostapd AP socket. The
@@ -47,8 +48,9 @@ type cachedCandidate struct {
 // and changes no association. An unsuccessful refresh drops the old snapshot.
 type pathTelemetryCache struct {
 	mu                 sync.Mutex
-	aps                [pathtelemetry.MaxAPBSS]pathAPSource
+	aps                [pathTelemetryMaxAPSources]pathAPSource
 	numAP              int
+	expectedSSID       string // runtime mesh SSID; omit unrelated local APs
 	stations           [pathtelemetry.MaxCandidates]pathCandidateSource
 	numStation         int
 	lastTry            time.Time
@@ -75,7 +77,7 @@ func (c *pathTelemetryCache) SetAPSources(aps []pathAPSource) {
 		return
 	}
 	c.mu.Lock()
-	c.aps = [pathtelemetry.MaxAPBSS]pathAPSource{}
+	c.aps = [pathTelemetryMaxAPSources]pathAPSource{}
 	c.numAP = min(len(aps), len(c.aps))
 	copy(c.aps[:], aps[:c.numAP])
 	c.mu.Unlock()
@@ -101,12 +103,18 @@ func (c *pathTelemetryCache) Refresh(now time.Time) {
 	var observedCandidate [pathtelemetry.MaxCandidates]cachedCandidate
 	var nObservedAP, nObservedCandidate int
 	for i := 0; i < nAP; i++ {
+		if nObservedAP == len(observedAP) {
+			break
+		}
 		s := aps[i]
 		if s.read == nil {
 			continue
 		}
 		a, err := s.read(pathTelemetryReadTimeout)
 		if err != nil {
+			continue
+		}
+		if c.expectedSSID != "" && a.SSID != c.expectedSSID {
 			continue
 		}
 		readAt := now

@@ -75,3 +75,26 @@ func TestPathTelemetryCacheCapsSourcesAndDropsFailedRefresh(t *testing.T) {
 		t.Fatalf("old AP identity survived failed freshness check: %+v", e)
 	}
 }
+
+func TestPathTelemetryCacheFindsMeshAPAfterUnrelatedHostapdSockets(t *testing.T) {
+	now := time.Now()
+	var sources []pathAPSource
+	for i := 0; i < 5; i++ {
+		j := i
+		sources = append(sources, pathAPSource{radio: uint8(i), read: func(_ time.Duration) (hostapd.APIdentity, error) {
+			ssid := "vendor-ap"
+			if j == 4 {
+				ssid = "configured-mesh"
+			}
+			return hostapd.APIdentity{BSSID: [6]byte{2, 1, 2, 3, 4, byte(j + 1)}, SSID: ssid,
+				AKM: "SAE", FrequencyMHz: 5180, ObservedAt: now}, nil
+		}})
+	}
+	cache := newPathTelemetryCache(sources, nil)
+	cache.expectedSSID = "configured-mesh"
+	cache.Refresh(now)
+	extras, ok := cache.Snapshot(now)
+	if !ok || extras.NumAPBSS != 1 || extras.APBSS[0].SSID != "configured-mesh" {
+		t.Fatalf("mesh AP hidden by unrelated sockets: %+v, %v", extras, ok)
+	}
+}

@@ -30,7 +30,7 @@ func TestPathAPSourcesRequireKnownLocalRadio(t *testing.T) {
 			return 0, errors.New("no local phy")
 		}
 	})
-	if len(sources) != pathtelemetry.MaxAPBSS || sources[0].radio != 2 || sources[0].read == nil {
+	if len(sources) != pathtelemetry.MaxAPBSS+3 || sources[0].radio != 2 || sources[0].read == nil {
 		t.Fatalf("sources=%d first=%+v", len(sources), sources[0])
 	}
 	for _, source := range sources[1:] {
