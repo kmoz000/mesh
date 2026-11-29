@@ -46,6 +46,7 @@ type controllerPathActor struct {
 	proof           parentSideReadback
 	policy          coord.SwitchSchedulePolicy
 	nextID          uint64
+	lastAttempt     map[wmproto.NodeID]time.Time
 	pending         *pathIssueDecision
 	remoteChallenge *remoteParentChallenge
 }
@@ -58,7 +59,7 @@ func newControllerPathActor(root wmproto.NodeID, c pathTrialControl,
 		return nil
 	}
 	return &controllerPathActor{root: root, control: c, proof: proof,
-		policy: policy, nextID: 1}
+		policy: policy, nextID: 1, lastAttempt: make(map[wmproto.NodeID]time.Time)}
 }
 
 // Tick may be called at the normal controller cadence. The caller supplies
@@ -164,11 +165,18 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 	if status != coord.ScheduleReady {
 		return status
 	}
+	if a.policy.ExploreDegraded && a.policy.HoldDown > 0 {
+		if last := a.lastAttempt[decision.Node]; !last.IsZero() &&
+			(now.Before(last) || now.Sub(last) < a.policy.HoldDown) {
+			return coord.ScheduleNoEligibleProposal
+		}
+	}
 	if err := a.control.ArmPathDirective(decision.Node, decision.Boot,
 		decision.ReportSeq, decision.FromBSSID, decision.Directive, now); err != nil {
 		return coord.ScheduleNoEligibleProposal
 	}
 	a.pending = &decision
+	a.lastAttempt[decision.Node] = now
 	a.nextID++
 	return coord.ScheduleReady
 }
@@ -279,6 +287,20 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		backhaulRadioInMLD(child, target.Radio) ||
 		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
 		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+	}
+	if policy.ExploreDegraded {
+		var current wmproto.LinkRecord
+		matches := 0
+		for i := 0; i < child.NumLinks; i++ {
+			if child.Links[i].Peer == from && child.Links[i].Flags&wmproto.LinkBackhaul != 0 {
+				current = child.Links[i]
+				matches++
+			}
+		}
+		if matches != 1 || !coord.AdmitDegradedTrial(now, child.LastReport,
+			policy.MaxAge, current, target) {
+			return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+		}
 	}
 	seconds := uint16((policy.TrialTimeout + time.Second - 1) / time.Second)
 	return pathIssueDecision{Node: intent.Node, Boot: child.Boot, ReportSeq: child.Sequence,

@@ -90,6 +90,52 @@ func (f *fakeParentTrial) Restore(_ context.Context, snap ParentTrialSnapshot) e
 	return nil
 }
 
+type simulatedImprovement struct {
+	baselineErr        error
+	improvedErr        error
+	baseline, improved int
+}
+
+func (m *simulatedImprovement) Baseline(_ context.Context, a ParentAssociation) error {
+	m.baseline++
+	if a != oldParent {
+		return ErrParentTrialInvalid
+	}
+	return m.baselineErr
+}
+
+func (m *simulatedImprovement) Improved(_ context.Context, a ParentAssociation) error {
+	m.improved++
+	if a != newParent {
+		return ErrParentTrialInvalid
+	}
+	return m.improvedErr
+}
+
+func TestAdaptiveTrialRequiresMeasuredImprovementAfterForwarding(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		baselineErr, improvedErr error
+		apply, restore           bool
+	}{
+		{"improved", nil, nil, true, false},
+		{"inconclusive baseline", errors.New("no baseline"), nil, false, false},
+		{"no measured gain", nil, errors.New("no gain"), false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakeParentTrial()
+			m := &simulatedImprovement{baselineErr: tc.baselineErr, improvedErr: tc.improvedErr}
+			got := RunParentTrial(f, ParentTrialTarget{Association: newParent,
+				Deadline: time.Second, Improvement: m})
+			if got.Applied != tc.apply || got.Restored != tc.restore ||
+				m.baseline != 1 || (tc.baselineErr == nil && m.improved != 1) ||
+				(tc.baselineErr != nil && (m.improved != 0 || f.joins != 0)) {
+				t.Fatalf("result=%+v measurements=%+v joins=%d", got, m, f.joins)
+			}
+		})
+	}
+}
+
 func TestParentTrialCommitsOnlyAfterExactAssociationAndForwarding(t *testing.T) {
 	f := newFakeParentTrial()
 	got := RunParentTrial(f, ParentTrialTarget{Association: newParent, Deadline: time.Second})

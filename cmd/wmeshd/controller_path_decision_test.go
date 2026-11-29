@@ -91,6 +91,35 @@ func pathDecisionFixture() (wmproto.NodeID, trustedRootPathAPs, []controller.Nod
 	return root, local, nodes, applied, proof, now, policy
 }
 
+func TestAdaptiveParentTrialOnlyExploresDegradedFreshPath(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	policy.ExploreDegraded = true
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status == coord.ScheduleReady {
+		t.Fatal("healthy current path admitted")
+	}
+	nodes[1].Links[0].RetryPermil = 180
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status != coord.ScheduleReady {
+		t.Fatalf("fresh degraded path denied: %s", status)
+	}
+	nodes[1].PathTelemetry.Candidates[0].AgeMS = 3001
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status == coord.ScheduleReady {
+		t.Fatal("stale candidate admitted")
+	}
+}
+
+func TestAdaptiveParentRetryCooldown(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	policy.ExploreDegraded = true
+	policy.HoldDown = 30 * time.Second
+	nodes[1].Links[0].RetryPermil = 180
+	c := &fakePathControl{}
+	a := newControllerPathActor(root, c, proof, policy)
+	a.lastAttempt[nodes[1].ID] = now.Add(-time.Second)
+	if status := a.Tick(local, nodes, applied, now); status == coord.ScheduleReady || c.active {
+		t.Fatalf("cooldown admitted repeat trial: %s", status)
+	}
+}
+
 func TestChoosePathDirectiveRequiresIndependentTargetReadback(t *testing.T) {
 	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
 	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 17, policy)

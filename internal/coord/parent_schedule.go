@@ -40,9 +40,10 @@ type ParentSwitchOutcome struct {
 }
 
 type SwitchSchedulePolicy struct {
-	MaxAge       time.Duration
-	HoldDown     time.Duration
-	TrialTimeout time.Duration
+	MaxAge          time.Duration
+	HoldDown        time.Duration
+	TrialTimeout    time.Duration
+	ExploreDegraded bool // opt-in: admit only a freshly observed degraded current link
 }
 
 type ScheduleStatus string

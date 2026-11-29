@@ -39,6 +39,17 @@ type ParentTrialSnapshot struct {
 type ParentTrialTarget struct {
 	Association ParentAssociation
 	Deadline    time.Duration
+	// Improvement is optional for legacy recovery trials. Adaptive optimization
+	// must supply it; a missing or inconclusive measurement fails closed.
+	Improvement ParentTrialImprovement
+}
+
+// ParentTrialImprovement measures the same end-to-end service before and after
+// association. The implementation owns sampling and its minimum useful gain;
+// association, scan RSSI and PHY rates alone cannot satisfy this gate.
+type ParentTrialImprovement interface {
+	Baseline(context.Context, ParentAssociation) error
+	Improved(context.Context, ParentAssociation) error
 }
 
 // ParentTrialOps isolates the device operations. Join must stop promptly when
@@ -92,6 +103,14 @@ func RunParentTrial(ops ParentTrialOps, target ParentTrialTarget) ParentTrialRes
 		snap.Network.Interface == "" {
 		return ParentTrialResult{Cause: ErrParentTrialInvalid}
 	}
+	if target.Improvement != nil {
+		baselineCtx, stop := context.WithTimeout(context.Background(), 4*time.Second)
+		err = target.Improvement.Baseline(baselineCtx, snap.Association)
+		stop()
+		if err != nil {
+			return ParentTrialResult{Cause: err}
+		}
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -132,6 +151,9 @@ func RunParentTrial(ops ParentTrialOps, target ParentTrialTarget) ParentTrialRes
 		}
 		if err == nil {
 			err = ops.VerifyForwarding(ctx, target.Association)
+		}
+		if err == nil && target.Improvement != nil {
+			err = target.Improvement.Improved(ctx, target.Association)
 		}
 		if err == nil {
 			err = ops.Commit(ctx, target.Association)
