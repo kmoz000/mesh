@@ -11,6 +11,12 @@ import (
 // neighbor to the unique learned port on the bridge. The route to a bridge
 // by itself cannot distinguish the radio from a parallel Ethernet uplink.
 func BridgeEgress(route, source, destination, bridge, port string, run func(string, ...string) ([]byte, error)) bool {
+	return ResolveBridgeEgress(route, source, destination, bridge, port, run, nil)
+}
+
+// ResolveBridgeEgress can solicit a cold next-hop neighbor once. A known
+// neighbor on a different port cannot trigger solicitation or qualify.
+func ResolveBridgeEgress(route, source, destination, bridge, port string, run func(string, ...string) ([]byte, error), solicit func()) bool {
 	if port == "" || bridge == port || run == nil || !MatchesLookup(route, bridge, source, destination) {
 		return false
 	}
@@ -38,16 +44,36 @@ func BridgeEgress(route, source, destination, bridge, port string, run func(stri
 	if dst.Is6() {
 		family = "-6"
 	}
-	neigh, err := run("ip", family, "neigh", "show", "to", nextHop, "dev", bridge)
-	if err != nil {
-		return false
+	for {
+		neigh, err := run("ip", family, "neigh", "show", "to", nextHop, "dev", bridge)
+		if err != nil {
+			return false
+		}
+		if mac := neighborMAC(string(neigh), nextHop); mac != "" {
+			fdb, err := run("bridge", "fdb", "show", "br", bridge)
+			if err != nil {
+				return false
+			}
+			if known, valid := lookupBridgePort(string(fdb), mac, bridge, port); known {
+				return valid
+			}
+		} else {
+			row := strings.TrimSpace(string(neigh))
+			fields := strings.Fields(row)
+			if row != "" && (strings.Contains(row, "\n") || fields[0] != nextHop ||
+				(fields[len(fields)-1] != "INCOMPLETE" && fields[len(fields)-1] != "FAILED")) {
+				return false
+			}
+		}
+		// An association change may flush the FDB while ARP/ND remains
+		// warm. Only missing evidence permits one empty connection to the
+		// service. Read both tables again before attributing any payload.
+		if solicit == nil {
+			return false
+		}
+		solicit()
+		solicit = nil
 	}
-	mac := neighborMAC(string(neigh), nextHop)
-	if mac == "" {
-		return false
-	}
-	fdb, err := run("bridge", "fdb", "show", "br", bridge)
-	return err == nil && uniqueBridgePort(string(fdb), mac, bridge, port)
 }
 
 func neighborMAC(reply, nextHop string) string {
@@ -70,7 +96,7 @@ func neighborMAC(reply, nextHop string) string {
 	return ""
 }
 
-func uniqueBridgePort(reply, mac, bridge, ifname string) bool {
+func lookupBridgePort(reply, mac, bridge, ifname string) (known, valid bool) {
 	found := false
 	for _, line := range strings.Split(reply, "\n") {
 		f := strings.Fields(line)
@@ -80,11 +106,11 @@ func uniqueBridgePort(reply, mac, bridge, ifname string) bool {
 		for i := 3; i+1 < len(f); i++ {
 			if f[i] == "master" && f[i+1] == bridge {
 				if f[2] != ifname || slices.Contains(f[3:], "permanent") || slices.Contains(f[3:], "local") {
-					return false
+					return true, false
 				}
 				found = true
 			}
 		}
 	}
-	return found
+	return found, found
 }

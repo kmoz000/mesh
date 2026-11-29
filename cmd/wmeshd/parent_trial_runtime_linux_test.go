@@ -212,7 +212,7 @@ func TestParentTrialFreshnessAfterScanReadback(t *testing.T) {
 func TestParentDiscoveryCyclesOnlyEnabledRadioChannels(t *testing.T) {
 	var d parentDiscovery
 	channels := []radio.Channel{{Freq: 5955, NoIR: true}, {Freq: 5180}, {Freq: 5200}, {Freq: 5200}, {Freq: 5220, Disabled: true}}
-	for _, want := range []int{5180, 5200, 5955, 5180} {
+	for _, want := range []int{5180, 5200, 5180, 5955, 5180, 5200} {
 		if got := d.nextFrequency(5180, channels); got != want {
 			t.Fatalf("got %d, want %d", got, want)
 		}

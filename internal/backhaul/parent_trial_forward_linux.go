@@ -81,8 +81,8 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	// BusyBox and iputils both accept -I <source address>, -c, and -W.
 	// Binding to the retained source keeps the probe on the existing routed
 	// backhaul path even when the STA itself is a bridge port.
-	ping := func(count string) ([]byte, error) {
-		args := []string{"-I", v.Source.String(), "-c", count, "-W", "1", v.Destination.String()}
+	ping := func() ([]byte, error) {
+		args := []string{"-I", v.Source.String(), "-c", "1", "-W", "1", v.Destination.String()}
 		if v.Source.Is6() {
 			args = append([]string{"-6"}, args...)
 		}
@@ -94,16 +94,28 @@ func (v LinuxParentForwardVerifier) Verify(ctx context.Context, ifname string, t
 	if v.BridgeMaster != "" && !provePort(route) {
 		// A cold ARP/ND cache is common just after association. A single
 		// warm-up packet can populate it but does not count as forwarding proof.
-		_, _ = ping("1")
+		_, _ = ping()
 		route, err = readRoute()
 		if err != nil || !provePort(route) {
 			return fmt.Errorf("backhaul: bridged parent lacks per-port proof: %w", ErrParentTrialInvalid)
 		}
 	}
-	out, err := ping("2")
-	if err != nil {
-		return fmt.Errorf("backhaul: source-bound forwarding probe to %s on %s: %w: %s",
-			v.Destination, ifname, err, strings.TrimSpace(string(out)))
+	// Both replies are required. A two-packet ping can exit successfully
+	// after a single reply, and some QSDK BusyBox builds only accept integer
+	// intervals. Pace two one-shot probes here, within the same context.
+	for i := 0; i < 2; i++ {
+		if i != 0 {
+			select {
+			case <-probeCtx.Done():
+				return probeCtx.Err()
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+		out, err := ping()
+		if err != nil {
+			return fmt.Errorf("backhaul: source-bound forwarding probe to %s on %s: %w: %s",
+				v.Destination, ifname, err, strings.TrimSpace(string(out)))
+		}
 	}
 	if v.BridgeMaster != "" {
 		route, err = readRoute()

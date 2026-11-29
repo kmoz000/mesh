@@ -19,7 +19,7 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 	}
 	log := filepath.Join(t.TempDir(), "args")
 	probe := filepath.Join(t.TempDir(), "probe")
-	if err := os.WriteFile(probe, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > '"+log+"'\nexit 0\n"), 0700); err != nil {
+	if err := os.WriteFile(probe, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" >> '"+log+"'\nexit 0\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	v.pingBinary = probe
@@ -41,8 +41,15 @@ func TestLinuxParentForwardVerifierUsesRetainedSourceAndFailsClosed(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(args); got != "-I\n192.0.2.10\n-c\n2\n-W\n1\n192.0.2.1\n" {
+	if got := string(args); got != strings.Repeat("-I\n192.0.2.10\n-c\n1\n-W\n1\n192.0.2.1\n", 2) {
 		t.Fatalf("probe args: %q", got)
+	}
+	once := filepath.Join(t.TempDir(), "first")
+	if err := os.WriteFile(probe, []byte("#!/bin/sh\n[ ! -e '"+once+"' ] || exit 1\ntouch '"+once+"'\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Verify(context.Background(), "mesh0", oldParent); err == nil {
+		t.Fatal("one reply incorrectly qualified forwarding")
 	}
 	if err := os.WriteFile(probe, []byte("#!/bin/sh\nexit 1\n"), 0700); err != nil {
 		t.Fatal(err)

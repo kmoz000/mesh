@@ -44,6 +44,29 @@ type parentTrialMeasureConfig struct {
 	Bytes       uint32
 }
 
+// Log the actual bidirectional measurements behind an opt-in trial. A zero
+// or unavailable sample remains an error for the improvement policy.
+type parentTrialServiceSampler struct {
+	sampler backhaul.ParentServiceSampler
+	id      uint64
+	target  [6]byte
+}
+
+func (s parentTrialServiceSampler) Sample(ctx context.Context, a backhaul.ParentAssociation) (backhaul.PathServiceSample, error) {
+	m, err := s.sampler.Sample(ctx, a)
+	stage := "baseline"
+	if a.BSSID == s.target {
+		stage = "candidate"
+	}
+	if err == nil {
+		fmt.Printf("parent-service: id=%d stage=%s bssid=%x upload_bps=%d download_bps=%d connect_us=%d\n",
+			s.id, stage, a.BSSID, m.UploadBps, m.DownloadBps, m.RTT.Microseconds())
+	} else {
+		fmt.Printf("parent-service: id=%d stage=%s bssid=%x unavailable\n", s.id, stage, a.BSSID)
+	}
+	return m, err
+}
+
 // A service baseline can last several seconds. Recheck the exact scan cache
 // after it completes so a candidate that aged out during measurement cannot
 // be joined on stale capability or security evidence.
@@ -62,7 +85,7 @@ func (m *measuredRuntimeImprovement) Baseline(ctx context.Context,
 	if err := m.inner.Baseline(ctx, a); err != nil {
 		return err
 	}
-	if !freshExactParentCandidate(m.link, m.cfg, m.target) {
+	if !confirmTrialCandidate(ctx, m.link, m.cfg, m.target) {
 		return backhaul.ErrParentTrialInvalid
 	}
 	return nil
@@ -213,8 +236,9 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 // cache misses, scan one channel at a time and leave forwarding intervals
 // between scans. The driver supplies channels for dedicated station radios.
 type parentDiscovery struct {
-	next   time.Time
-	cursor int
+	next        time.Time
+	cursor      int
+	currentTurn bool
 }
 
 func (d *parentDiscovery) refresh(manager *backhaulManager, expected *backhaul.Link, current, phy int, now time.Time) {
@@ -266,12 +290,16 @@ func (d *parentDiscovery) nextFrequency(current int, channels []radio.Channel) i
 	}
 	slices.Sort(available)
 	available = slices.Compact(available)
-	i := d.cursor % (len(available) + 1)
-	d.cursor = (i + 1) % (len(available) + 1)
-	if i == 0 {
+	if len(available) == 0 {
 		return current
 	}
-	return available[i-1]
+	d.currentTurn = !d.currentTurn
+	if d.currentTurn {
+		return current
+	}
+	frequency := available[d.cursor%len(available)]
+	d.cursor = (d.cursor + 1) % len(available)
+	return frequency
 }
 
 // A dynamic trial advertises only one exact BSS at a time. The controller must
@@ -363,7 +391,8 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		if err != nil {
 			return rejected
 		}
-		improvement = &measuredRuntimeImprovement{inner: &backhaul.MeasuredParentImprovement{Sampler: sampler},
+		improvement = &measuredRuntimeImprovement{inner: &backhaul.MeasuredParentImprovement{
+			Sampler: parentTrialServiceSampler{sampler: sampler, id: d.ID, target: d.TargetBSSID}},
 			link: link, cfg: manager.cfg, target: d}
 	}
 	trial.RequireDetachedRollback(time.Duration(d.TrialSeconds) * time.Second)
@@ -404,6 +433,31 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		release = false
 	}
 	return rejected
+}
+
+// A measured baseline can legitimately outlast a scan observation. Refresh
+// this single instructed frequency and await fresh matching security evidence.
+func confirmTrialCandidate(ctx context.Context, link *backhaul.Link, cfg backhaul.Config, target wmproto.PathDirective) bool {
+	if freshExactParentCandidate(link, cfg, target) {
+		return true
+	}
+	if ctx.Err() != nil || link.ScanParentChannel(int(target.FrequencyMHz)) != nil {
+		return false
+	}
+	wait, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-wait.Done():
+			return false
+		case <-ticker.C:
+			if freshExactParentCandidate(link, cfg, target) {
+				return true
+			}
+		}
+	}
 }
 
 type parentCandidateReader interface {

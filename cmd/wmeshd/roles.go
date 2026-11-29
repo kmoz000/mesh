@@ -24,6 +24,7 @@ import (
 	"wantasticmesh/internal/ieee1905"
 	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/nlwifi"
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/transport"
@@ -1331,6 +1332,7 @@ func runController(args []string) error {
 	nodeBuf := make([]controller.Node, controller.MaxAgents)
 	pathApplied := make(map[wmproto.NodeID]coord.AppliedParent)
 	var pathTickAt time.Time
+	var pathReportArrived bool
 
 	// reach is where a boot was when it proved itself; it is the place to
 	// query until that boot's first Report puts an address on file.
@@ -1438,6 +1440,7 @@ func runController(args []string) error {
 			switch verdict {
 			case wmproto.VerdictFresh, wmproto.VerdictNudge:
 				if ack != nil {
+					pathReportArrived = true
 					book.note(sender, from)
 					// RTT: a Report (verdict Fresh with an ack) answers the
 					// Query whose Exchange it echoes. Match by Exchange bytes
@@ -1638,8 +1641,8 @@ func runController(args []string) error {
 				wasStale[nd.ID] = nd.Stale
 			}
 		}
-		if pathActor != nil && now.Sub(pathTickAt) >= tickInterval {
-			pathTickAt = now
+		if pathActor != nil && (now.Sub(pathTickAt) >= tickInterval || (pathReportArrived && now.Sub(pathTickAt) >= ctrlTick)) {
+			pathTickAt, pathReportArrived = now, false
 			n := ctrl.Nodes(nodeBuf)
 			local := rootEvidence.snapshot()
 			pathApplied = observedAppliedParents(self, local, nodeBuf[:n], pathApplied,
@@ -2078,6 +2081,7 @@ func runAgent(args []string) error {
 	agentMet := &ctrlMetrics{StartedAt: time.Now()}
 
 	var lastAnnounce time.Time
+	var lastReadiness pathtelemetry.TrialReadiness
 	var announce func(now time.Time)
 	loop := transport.NewLoop(ctrlTick)
 	loop.Add(pktFd, func() {
@@ -2316,6 +2320,13 @@ func runAgent(args []string) error {
 		}
 		// Announce on the regular cadence, and once early when a Report has
 		// gone unacknowledged: its echo is the proof the lost Report carried.
+		if pathTrial != nil {
+			ready := pathTrial.Snapshot().Readiness
+			if ready.Present && ready != lastReadiness {
+				ag.MarkUrgent(wmproto.Urgent)
+			}
+			lastReadiness = ready
+		}
 		if now.Sub(lastAnnounce) >= tickInterval-ctrlTick/2 || ag.AnnounceDue(now) {
 			lastAnnounce = now
 			announce(now)

@@ -76,7 +76,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	// standalone sample from extending beyond the parent-trial probe budget.
 	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if err := s.attest(probeCtx, association); err != nil {
+	if err := s.attest(probeCtx, association, true); err != nil {
 		return PathServiceSample{}, err
 	}
 	var connectRTT time.Duration
@@ -131,7 +131,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 		n != 0 || bodyErr != io.EOF || ackElapsed <= 0 {
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
-	if err := s.attest(probeCtx, association); err != nil {
+	if err := s.attest(probeCtx, association, false); err != nil {
 		return PathServiceSample{}, err
 	}
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, nil)
@@ -159,7 +159,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
 	elapsed := time.Since(start)
-	if err := s.attest(probeCtx, association); err != nil {
+	if err := s.attest(probeCtx, association, false); err != nil {
 		return PathServiceSample{}, err
 	}
 	if connectRTT <= 0 || elapsed <= 0 {
@@ -182,7 +182,7 @@ func (zeroSampleReader) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (s *LinuxParentServiceSampler) attest(ctx context.Context, association ParentAssociation) error {
+func (s *LinuxParentServiceSampler) attest(ctx context.Context, association ParentAssociation, allowSolicitation bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -213,7 +213,19 @@ func (s *LinuxParentServiceSampler) attest(ctx context.Context, association Pare
 		run := func(name string, args ...string) ([]byte, error) {
 			return exec.CommandContext(ctx, name, args...).CombinedOutput()
 		}
-		if !iproute.BridgeEgress(route, s.source.String(), s.destination.String(), state.BridgeMaster, s.ifname, run) {
+		var solicit func()
+		if allowSolicitation {
+			solicit = func() {
+				// Resolve the next-hop neighbor without sending sample bytes.
+				warm, stop := context.WithTimeout(ctx, 400*time.Millisecond)
+				defer stop()
+				d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IP(s.source.AsSlice())}}
+				if conn, err := d.DialContext(warm, "tcp", net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port)))); err == nil {
+					conn.Close()
+				}
+			}
+		}
+		if !iproute.ResolveBridgeEgress(route, s.source.String(), s.destination.String(), state.BridgeMaster, s.ifname, run, solicit) {
 			return ErrParentTrialInvalid
 		}
 	} else if !iproute.MatchesLookup(route, s.ifname, s.source.String(), s.destination.String()) {

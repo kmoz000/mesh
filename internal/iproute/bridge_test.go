@@ -6,7 +6,7 @@ func TestFallbackCannotUseCompetingBridgePort(t *testing.T) {
 	const mac = "02:00:00:00:00:01"
 	correct := mac + " dev wmbh0 master br-lan\n"
 	for _, output := range []string{"", mac + " dev wmmld0 master br-lan", correct + mac + " dev wmmld0 master br-lan", mac + " dev wmbh0 master br-lan permanent"} {
-		if uniqueBridgePort(output, mac, "br-lan", "wmbh0") {
+		if _, valid := lookupBridgePort(output, mac, "br-lan", "wmbh0"); valid {
 			t.Fatalf("ambiguous fallback passed: %q", output)
 		}
 	}
@@ -45,6 +45,43 @@ func TestBridgeEgressFollowsExactlyOneNextHop(t *testing.T) {
 			}
 			if got := BridgeEgress(lookup, tc.source, tc.destination, "br0", "mesh0", run); got != tc.want {
 				t.Errorf("bridge egress=%v want=%v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveBridgeEgressSolicitsOnlyAbsentEvidence(t *testing.T) {
+	const mac = "02:00:00:00:00:03"
+	const goodNeighbor = "192.0.2.1 lladdr " + mac + " REACHABLE"
+	const goodPort = mac + " dev sta0 master br0"
+	for _, tc := range []struct {
+		name, neigh, fdb string
+		wantWarm, wantOK bool
+	}{
+		{"cold neighbor", "", "", true, true},
+		{"expired neighbor", "192.0.2.1 FAILED", "", true, true},
+		{"flushed FDB", goodNeighbor, "", true, true},
+		{"wrong port", goodNeighbor, mac + " dev eth0 master br0", false, false},
+		{"local entry", goodNeighbor, goodPort + " permanent", false, false},
+		{"ambiguous neighbor", goodNeighbor + "\n192.0.2.1 FAILED", goodPort, false, false},
+		{"warm", goodNeighbor, goodPort, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			neigh, fdb, warm := tc.neigh, tc.fdb, false
+			run := func(cmd string, _ ...string) ([]byte, error) {
+				if cmd == "ip" {
+					return []byte(neigh), nil
+				}
+				return []byte(fdb), nil
+			}
+			ok := ResolveBridgeEgress("192.0.2.1 dev br0 src 192.0.2.3", "192.0.2.3", "192.0.2.1", "br0", "sta0", run, func() {
+				if warm {
+					t.Fatal("repeated solicitation")
+				}
+				warm, neigh, fdb = true, goodNeighbor, goodPort
+			})
+			if ok != tc.wantOK || warm != tc.wantWarm {
+				t.Fatalf("ok=%v warm=%v", ok, warm)
 			}
 		})
 	}
