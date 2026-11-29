@@ -42,7 +42,8 @@ func TestBoundedCaptureWritesPrivateStatusHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rows) != 3 || rows[0]["kind"] != "header" || rows[1]["kind"] != "status" || rows[2]["kind"] != "status" ||
-		rows[1]["status"] == nil || rows[2]["status"] == nil {
+		rows[1]["status"] == nil || rows[2]["status"] == nil ||
+		rows[1]["captured_uptime_error_ms"].(float64) < 10 || rows[2]["captured_uptime_error_ms"].(float64) < 10 {
 		t.Fatalf("capture rows=%+v", rows)
 	}
 }

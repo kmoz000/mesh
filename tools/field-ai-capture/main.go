@@ -32,6 +32,7 @@ type captureRow struct {
 	Sequence          int             `json:"sequence"`
 	CapturedAt        string          `json:"captured_at"`
 	CapturedUptimeMS  float64         `json:"captured_uptime_ms"`
+	UptimeErrorMS     float64         `json:"captured_uptime_error_ms,omitempty"`
 	SchedulerLateMS   float64         `json:"scheduler_late_ms"`
 	StatusAgeMS       float64         `json:"status_age_ms,omitempty"`
 	StatusSHA256      string          `json:"status_sha256,omitempty"`
@@ -141,13 +142,23 @@ func run(statusPath, outputPath, role string, interval, duration, maxAge time.Du
 		if delay := time.Until(due); delay > 0 {
 			time.Sleep(delay)
 		}
-		now := time.Now()
-		up, err := uptimeMS()
+		before := time.Now()
+		upBefore, err := uptimeMS()
 		if err != nil {
 			return err
 		}
 		raw, readErr := os.ReadFile(statusPath)
-		row := captureStatus(raw, now, up, float64(now.Sub(due))/float64(time.Millisecond), i+1, maxAge, role)
+		upAfter, err := uptimeMS()
+		if err != nil || upAfter < upBefore {
+			return errors.New("capture uptime bracket invalid")
+		}
+		after := time.Now()
+		now := before.Add(after.Sub(before) / 2)
+		row := captureStatus(raw, now, (upBefore+upAfter)/2,
+			float64(now.Sub(due))/float64(time.Millisecond), i+1, maxAge, role)
+		// /proc/uptime is centisecond rounded. The bracket includes status-file
+		// read time, so later probe joins can reject ambiguous event boundaries.
+		row.UptimeErrorMS = (upAfter-upBefore)/2 + 10
 		if readErr != nil {
 			row.Error, row.Status = "status_unavailable", nil
 		}

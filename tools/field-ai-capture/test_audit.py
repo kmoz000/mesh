@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 import importlib.util
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,7 +24,7 @@ def fixture():
                      "node_id": status["node_id"], "agent_boot": status["boot"],
                      "status_sha256": "ef" * 32, "status": status})
     probe = {"boot_id": "boot-A", "timing_valid": True, "scheduler_misses": 0,
-             "sent": 301, "transmitted": 301, "samples": []}
+             "sent": 301, "transmitted": 301, "received": 298, "samples": []}
     for seq, at in enumerate(range(0, 30001, 100), 1):
         s = {"sequence": seq, "sent_uptime_ms": at}
         if at not in (20000, 20100, 20200):
@@ -56,6 +58,7 @@ class FieldAuditTests(unittest.TestCase):
         self.assertGreater(result["positive_rows"], 0)
         self.assertGreater(result["negative_rows"], 0)
         self.assertFalse(result["field_model_accuracy_qualified"])
+        self.assertEqual(result["samples_with_uptime_error_bounds"], 0)
         self.assertTrue(all(r["status_sha256"] == "ef" * 32 for r in labels))
 
     def test_rejects_wrong_boot_and_uncensored_fault(self):
@@ -66,8 +69,32 @@ class FieldAuditTests(unittest.TestCase):
         probe["boot_id"] = "boot-A"
         for s in probe["samples"][-3:]:
             s.pop("reply_uptime_ms", None)
+        probe["received"] -= 3
         with self.assertRaisesRegex(ValueError, "uncensored"):
             module.audit((header, rows), probe)
+
+    def test_local_send_errors_are_counted_but_not_invented_transmissions(self):
+        header, rows, probe = fixture()
+        probe["samples"][201]["error"] = "sendto: network is unreachable"
+        probe["transmitted"] -= 1
+        report, labels = module.audit((header, rows), probe)
+        self.assertEqual(report["independent_probe_local_send_errors"], 1)
+        self.assertGreater(report["positive_rows"], 0)
+        self.assertFalse(report["field_model_accuracy_qualified"])
+        probe["transmitted"] += 1
+        with self.assertRaisesRegex(ValueError, "summary disagrees"):
+            module.audit((header, rows), probe)
+
+    def test_labels_use_status_time_and_uncertainty(self):
+        header, rows, probe = fixture()
+        baseline, labels = module.audit((header, rows), probe)
+        self.assertTrue(any(x["capture_uptime_ms"] == 10000 for x in labels))
+        rows[5]["status_age_ms"] = 2000
+        rows[5]["captured_uptime_error_ms"] = 10
+        changed, labels = module.audit((header, rows), probe)
+        self.assertLess(changed["positive_rows"], baseline["positive_rows"])
+        self.assertFalse(any(x["capture_uptime_ms"] == 10000 for x in labels))
+        self.assertEqual(changed["samples_with_uptime_error_bounds"], 1)
 
     def test_capture_identity_and_sequence_are_checked(self):
         header, rows, _ = fixture()
@@ -82,6 +109,33 @@ class FieldAuditTests(unittest.TestCase):
             path.write_text("\n".join(json.dumps(x) for x in [header, *rows]) + "\n")
             with self.assertRaisesRegex(ValueError, "identity"):
                 module.load_capture(path)
+
+    def test_capture_rejects_invalid_uptime_uncertainty(self):
+        header, rows, _ = fixture()
+        rows[0]["captured_uptime_error_ms"] = -1
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "capture.jsonl"
+            path.write_text("\n".join(json.dumps(x) for x in [header, *rows]) + "\n")
+            with self.assertRaisesRegex(ValueError, "error bound"):
+                module.load_capture(path)
+
+    def test_positive_label_export_requires_no_injection_attestation(self):
+        header, rows, probe = fixture()
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            capture, traffic, labels = base / "capture.jsonl", base / "probe.json", base / "labels.jsonl"
+            capture.write_text("\n".join(json.dumps(x) for x in [header, *rows]) + "\n")
+            traffic.write_text(json.dumps(probe))
+            command = [sys.executable, str(Path(__file__).parent / "audit.py"),
+                       str(capture), "--probe", str(traffic), "--labels-output", str(labels)]
+            denied = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(denied.returncode, 0)
+            self.assertIn("natural-observation-attested", denied.stderr)
+            self.assertFalse(labels.exists())
+            allowed = subprocess.run(command + ["--natural-observation-attested"],
+                                     capture_output=True, text=True)
+            self.assertEqual(allowed.returncode, 0, allowed.stderr)
+            self.assertTrue(labels.exists())
 
 
 if __name__ == "__main__":

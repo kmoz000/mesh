@@ -7,7 +7,10 @@ seconds without enabling a model, changing a radio or storing credentials.
 The status now exposes availability flags for each essential counter and raw
 TX/RX duration values only when the driver provides them. The output is a
 bounded 0600 JSONL file with kernel boot uptime, agent boot, node ID, exact
-status snapshot and SHA-256. Missing/stale status produces an explicit gap.
+status snapshot and SHA-256. New captures bracket each status read with
+`/proc/uptime` and record `captured_uptime_error_ms`, so event joins can
+account for clock quantization and read delay. Missing/stale status produces
+an explicit gap.
 
 Build for the device and run alongside the same-device traffic probe:
 
@@ -26,8 +29,15 @@ The auditor requires the same kernel boot and valid probe scheduling. Three
 consecutive unanswered probes define a **traffic outage**; a status sample is
 labelled positive only when such an outage starts 2–10 seconds later. Samples
 near an outage or without 12 seconds of future probe coverage are excluded.
+The lead-time clock uses the status snapshot's measured age, not just the
+collector's read time; new uptime error bounds further censor ambiguous
+window boundaries.
 Only one observed peer can receive a link label; multi-link or ambiguous
 observations are excluded. The label is path loss, not proof of an RF cause.
+When positive rows exist, exporting labels requires
+`--natural-observation-attested` to affirm that no deliberate fault was
+injected during the capture; a plain audit report remains available without
+that assertion. The assertion does not establish model accuracy.
 For agent captures, the audit also counts status snapshots carrying the
 deterministic `anomaly` or `degrading` link flags. A quiet trace can bound
 observed false alerts, but cannot measure fault recall.
@@ -39,6 +49,22 @@ holdout. `field_model_accuracy_qualified=false` is intentional in the audit:
 these captures and derived labels alone are no evidence that the current
 weights work on T2. Missing duration flags remain missing; they are never
 filled with synthetic airtime.
+
+An injected deauthentication campaign must not be fed to natural-fault
+training as if its losses had RF precursors. With the relay capture, its
+same-boot relay probe, and root guard event log, run:
+
+```sh
+python3 tools/field-ai-capture/audit_injected_campaign.py \
+  relay-status.jsonl relay-probe.json root-events
+```
+
+This checks ten fault/down marker pairs and matches any three-miss probe
+outage to a fault command. It distinguishes local send errors from packets
+transmitted without replies and reports injected precursor rows without
+exporting them as natural positive labels. The root event timestamps are
+second-resolution UTC, so a match must be within two seconds; unmatched
+outages fail closed. Keep raw logs and their SHA-256 manifest with the report.
 
 For the root T2, which runs the **controller** role, pass `-role controller`.
 This captures topology/status and can be paired with a root-source traffic
