@@ -45,7 +45,7 @@ type RuleResult struct {
 //   - retry_spike:  degrading (retry ratio > 40%)
 //   - fail_spike:   failing  (fail ratio > 10%)
 //   - mcs_collapse: degrading (TX rate < 25% of max)
-//   - silence:      failing  (InactiveMs > 4000)
+//   - silence:      failing  (InactiveMs > 4000 without contradictory peer RX progress)
 //   - weak_rssi:    degrading (RSSI ≤ −75 dBm)
 //
 // Note: rssi_drop checks previous.RSSI - current.RSSI > 12 (a drop
@@ -90,7 +90,14 @@ func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
 	}
 
 	// Rule 4: silence — InactiveMs > 4000.
-	if current.InactiveMs > silenceThresholdMs {
+	// Some AP drivers leave inactive time high while receiving from this
+	// peer. Progress between two fresh reads contradicts a longer silence.
+	// Require matching, present counter widths and a strictly increasing
+	// value so a reset or newly available counter cannot clear the rule.
+	freshPeerRX := current.DeltaMs > 0 && current.DeltaMs <= silenceThresholdMs &&
+		(current.RXBytesBits == 32 || current.RXBytesBits == 64) &&
+		current.RXBytesBits == previous.RXBytesBits && current.RXBytes > previous.RXBytes
+	if current.InactiveMs > silenceThresholdMs && !freshPeerRX {
 		r.Triggered |= RuleSilence
 		r.Severity = escalate(r.Severity, SeverityFailing)
 	}

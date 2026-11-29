@@ -56,3 +56,27 @@ interface lookups on both routers. The [paired report](evidence/v2-trained/live-
 includes boot, binary, bundle, schema and raw trace digests and forwarding
 readbacks. Each direction can be independently checked with
 `tools/predict-v2-training/live_quiet.py` on the original capture files.
+
+## Correcting the deterministic silence rule
+
+A second paired live run recorded the same local rules that supply the
+model's deterministic teacher. On the root AP the silence bit classified all
+18 complete windows as failing. The root received all 600 bound traffic
+probes. On the relay the rule classified all 18 windows as healthy.
+
+A corrected sampler compared each peer's receive byte counter across fresh
+observations. When a present counter of the same width increases within
+four seconds, a larger reported inactivity time contradicts measured receive
+traffic. In that case only the silence bit is suppressed. A missing counter,
+changed width, decrease, long interval or flat counter preserves the original
+rule. Other RF rules still apply.
+
+On the repeat run the root reported exactly 300,000 ms of inactivity while
+its peer RX bytes increased in all 24 sample intervals. The corrected rule
+classified all 18 eligible windows as healthy. Both routers again received
+600/600 requests. On relay, deterministic rules reported healthy on all 18
+windows, while the frozen network proposed degradation on 14. The results
+support correcting the rule and collecting more labelled model data.
+Neither run contains a traffic outage. The two production services kept their
+original binaries throughout. The [teacher comparison](evidence/v2-trained/teacher-pair.json)
+records all class combinations, binary and trace digests, and source paths.

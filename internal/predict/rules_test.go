@@ -166,3 +166,28 @@ func TestRuleSeverityEscalation(t *testing.T) {
 		t.Errorf("both rules should fire, got triggered=%08b", r.Triggered)
 	}
 }
+
+func TestSilenceRejectsStaleTimerOnlyForFreshMeasuredPeerRX(t *testing.T) {
+	prev := Observation{RXBytes: 100, RXBytesBits: 64}
+	for _, tt := range []struct {
+		name   string
+		delta  uint32
+		width  uint8
+		rx     uint64
+		silent bool
+	}{
+		{"peer_received", 2000, 64, 101, false},
+		{"no_traffic", 2000, 64, 100, true},
+		{"counter_reset", 2000, 64, 99, true},
+		{"counter_missing", 2000, 0, 101, true},
+		{"counter_width_changed", 2000, 32, 101, true},
+		{"unmeasured_time", 0, 64, 101, true},
+		{"old_progress", 4500, 64, 101, true},
+	} {
+		current := Observation{InactiveMs: 12000, DeltaMs: tt.delta, RXBytesBits: tt.width, RXBytes: tt.rx}
+		got := CheckRules(current, prev, 0)
+		if (got.Triggered&RuleSilence != 0) != tt.silent {
+			t.Errorf("%s: %+v", tt.name, got)
+		}
+	}
+}

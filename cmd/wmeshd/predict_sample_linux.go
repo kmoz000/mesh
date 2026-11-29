@@ -105,14 +105,28 @@ func runPredictSample(args []string, out io.Writer) error {
 		if !json.Valid(trace.Bytes()) {
 			return fmt.Errorf("missing RF trace at sample %d", i+1)
 		}
+		var teacher *predict.RuleResult
+		state := tracker.links[linkHealthKey{radio: uint8(current.Wiphy), peer: station.MAC}]
+		if state != nil && len(state.samples) == linkHealthWindow {
+			// The daemon has already assessed this complete rule window and
+			// selected its measured rate baseline. Use the same deterministic
+			// result; it remains distinct from a future traffic-outage label.
+			window := state.samples
+			rules := predict.CheckRules(window[len(window)-1], window[len(window)-2], state.model.MaxTXRate)
+			teacher = &rules
+		}
 		err = encoder.Encode(struct {
-			Boot      string          `json:"kernel_boot_id"`
-			Interface string          `json:"interface"`
-			Ifindex   int             `json:"ifindex"`
-			Uptime    float64         `json:"uptime_ms"`
-			ErrorMS   float64         `json:"uptime_error_ms"`
-			RF        json.RawMessage `json:"rf"`
-		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, uptime, uncertainty, trace.Bytes()})
+			Boot       string              `json:"kernel_boot_id"`
+			Interface  string              `json:"interface"`
+			Ifindex    int                 `json:"ifindex"`
+			Uptime     float64             `json:"uptime_ms"`
+			ErrorMS    float64             `json:"uptime_error_ms"`
+			RF         json.RawMessage     `json:"rf"`
+			Rules      *predict.RuleResult `json:"local_rules,omitempty"`
+			InactiveMs uint32              `json:"inactive_ms"`
+			RXBytes    uint64              `json:"rx_bytes"`
+			RXWidth    uint8               `json:"rx_bytes_bits"`
+		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, uptime, uncertainty, trace.Bytes(), teacher, station.InactiveMs, station.RxBytes, station.RxBytesBits})
 		if err != nil {
 			return err
 		}
