@@ -93,6 +93,7 @@ type Agent struct {
 	pathTrial      PathTrialExecutor
 	directiveGate  wmproto.DirectiveGate
 	pathOutcome    wmproto.PathOutcome
+	ackedOutcomeID uint64
 	pathActive     bool
 	protocolV3     bool // explicit opt-in; default runtime remains v2
 	peerMaxVersion uint8
@@ -123,9 +124,10 @@ type Agent struct {
 	lastChal wmproto.ExchangeID
 
 	// The Report awaiting an Ack; an Ack must name exactly this one.
-	reportSeq   uint64
-	reportAt    time.Time
-	reannounced bool // an Announce has gone out since the unacknowledged Report
+	reportSeq     uint64
+	reportOutcome wmproto.PathOutcome
+	reportAt      time.Time
+	reannounced   bool // an Announce has gone out since the unacknowledged Report
 
 	urgent    bool   // announce now: a controller that has not verified this boot is waiting for its cookie
 	urgentAnn uint16 // flags OR'd into the next Announce header (e.g. wmproto.Urgent on link-state change)
@@ -332,6 +334,7 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		if a.haveCtrl && a.ctrlBoot != h.Boot {
 			a.directiveGate = wmproto.DirectiveGate{}
 			a.pathOutcome = wmproto.PathOutcome{}
+			a.ackedOutcomeID = 0
 			a.pathActive = false
 		}
 		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
@@ -383,6 +386,12 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			d, err := a.directiveGate.Accept(h, v3, a.boot, a.reportSeq, a.reportChal)
 			if err != nil {
 				return nil, err
+			}
+			// An authenticated Ack for the exact Report proves the controller
+			// received its terminal statement. A lost Ack leaves it in place.
+			if isTerminalPathOutcome(a.reportOutcome) && a.pathOutcome == a.reportOutcome {
+				a.ackedOutcomeID = a.pathOutcome.ID
+				a.pathOutcome = wmproto.PathOutcome{}
 			}
 			if d.ID != 0 {
 				a.pathOutcome = wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
@@ -492,6 +501,7 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		return 0, err
 	}
 	a.reportSeq, a.reportChal, a.haveReport = a.seq, challenge, true
+	a.reportOutcome = rb.Outcome
 	a.reportAt, a.reannounced = now, false
 	return n, nil
 }
@@ -501,7 +511,8 @@ func (a *Agent) refreshPathTrial() {
 		return
 	}
 	s := a.pathTrial.Snapshot()
-	if s.Outcome.ID == a.directiveGate.LastID && s.Outcome.ID != 0 {
+	if s.Outcome.ID == a.directiveGate.LastID && s.Outcome.ID != 0 &&
+		s.Outcome.ID != a.ackedOutcomeID {
 		switch s.Outcome.Status {
 		case wmproto.PathOutcomeAccepted:
 			if s.Active {
@@ -516,4 +527,12 @@ func (a *Agent) refreshPathTrial() {
 		// A controller reboot does not cancel an already running local trial.
 		a.pathActive = true
 	}
+}
+
+func isTerminalPathOutcome(o wmproto.PathOutcome) bool {
+	switch o.Status {
+	case wmproto.PathOutcomeApplied, wmproto.PathOutcomeRolledBack, wmproto.PathOutcomeRejected:
+		return o.ID != 0
+	}
+	return false
 }

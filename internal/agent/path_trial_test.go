@@ -1,0 +1,161 @@
+package agent_test
+
+import (
+	"testing"
+	"time"
+
+	"wantasticmesh/internal/agent"
+	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/pathtelemetry"
+	"wantasticmesh/internal/wmproto"
+)
+
+type trialNeighbor struct{ peer [6]byte }
+
+func (n trialNeighbor) Links(dst []wmproto.LinkRecord, _ time.Time) int {
+	dst[0] = wmproto.LinkRecord{LocalRadio: 3, Peer: n.peer, Confidence: 220,
+		Flags: wmproto.LinkBackhaul | wmproto.LinkBidirectional}
+	return 1
+}
+
+type trialSource struct{ candidate pathtelemetry.Candidate }
+
+func (s trialSource) Snapshot(time.Time) (pathtelemetry.Extras, bool) {
+	var x pathtelemetry.Extras
+	x.Candidates[0] = s.candidate
+	x.NumCandidates = 1
+	return x, true
+}
+
+type trialExecutor struct {
+	queued wmproto.PathDirective
+	state  agent.PathTrialSnapshot
+}
+
+func (e *trialExecutor) Queue(d wmproto.PathDirective) bool {
+	e.queued = d
+	e.state = agent.PathTrialSnapshot{Outcome: wmproto.PathOutcome{ID: d.ID,
+		Status: wmproto.PathOutcomeAccepted}, Active: true}
+	return true
+}
+
+func (e *trialExecutor) Snapshot() agent.PathTrialSnapshot { return e.state }
+
+func TestAgentV3DirectiveQueueOutcomeAndWatermarkRoundTrip(t *testing.T) {
+	now := time.Unix(8000, 0)
+	from := [6]byte{2, 1, 2, 3, 4, 5}
+	target := [6]byte{2, 1, 2, 3, 4, 6}
+	c := newController(t)
+	c.EnableProtocolV3()
+	c.EnablePathDirectivesExperimental()
+	exec := &trialExecutor{}
+	ag, err := agent.New(agent.Config{Network: netID, Self: agentID, Controller: ctrlID,
+		KeyID: 3, Key: key, Neighbors: trialNeighbor{peer: from},
+		PathTelemetry: trialSource{candidate: pathtelemetry.Candidate{BSSID: target,
+			Radio: 3, FrequencyMHz: 6595, SignalDBm: -45, SSID: "wmesh-bh",
+			Security: pathtelemetry.Security{AKM: pathtelemetry.AKMSAE, AKMKnown: true,
+				PMF: 2, PMFKnown: true}}},
+		PathTrial: exec, ProtocolV3: true, RNG: &seqReader{n: 100}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	prove(t, c, ag, now)
+	exchange(t, c, ag, now)
+	var nodes [1]controller.Node
+	c.Nodes(nodes[:])
+	d := wmproto.PathDirective{ID: 7, TargetNode: ctrlID, TargetBSSID: target,
+		Radio: 3, FrequencyMHz: 6595, TrialSeconds: 10}
+	if err := c.ArmPathDirective(agentID, nodes[0].Boot, nodes[0].Sequence, from, d, now); err != nil {
+		t.Fatal(err)
+	}
+	exchange(t, c, ag, now.Add(time.Second)) // the Ack carries the directive
+	if exec.queued != d {
+		t.Fatalf("authenticated directive not queued: %+v", exec.queued)
+	}
+	exchange(t, c, ag, now.Add(2*time.Second)) // accepted, trial active
+	c.Nodes(nodes[:])
+	if nodes[0].PathOutcome.ID != d.ID || nodes[0].PathOutcome.Status != wmproto.PathOutcomeAccepted ||
+		!nodes[0].PathTelemetry.DirectiveState.TrialActive ||
+		nodes[0].PathTelemetry.DirectiveState.HighestAcceptedID != d.ID {
+		t.Fatalf("accepted state missing: %+v", nodes[0])
+	}
+	exec.state = agent.PathTrialSnapshot{Outcome: wmproto.PathOutcome{ID: d.ID,
+		Status: wmproto.PathOutcomeApplied, ObservedBSSID: target}}
+	// Deliver the terminal Report but lose its Ack. The next Report must
+	// repeat the same outcome; only an authenticated Ack may clear it.
+	var q, reportBuf, ackBuf [wmproto.MaxDatagram]byte
+	qn, err := c.BuildPinned(agentID, q[:], now.Add(3*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := ag.HandleInbound(q[:qn], reportBuf[:], now.Add(3*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, verdict, ack, err := c.HandleInbound(report, ackBuf[:], now.Add(3*time.Second))
+	if err != nil || verdict != wmproto.VerdictFresh || len(ack) == 0 {
+		t.Fatalf("terminal Report refused: %v %v", verdict, err)
+	}
+	c.Nodes(nodes[:])
+	if nodes[0].PathOutcome != exec.state.Outcome || nodes[0].PathTelemetry.DirectiveState.TrialActive {
+		t.Fatalf("terminal state missing: %+v", nodes[0])
+	}
+	if err := c.ResolvePathDirective(agentID, target, now.Add(3*time.Second), now.Add(3*time.Second)); err != nil {
+		t.Fatalf("independent target observation did not resolve: %v", err)
+	}
+	exchange(t, c, ag, now.Add(4*time.Second)) // repeat until the new Ack arrives
+	c.Nodes(nodes[:])
+	if nodes[0].PathOutcome != exec.state.Outcome {
+		t.Fatal("lost Ack erased terminal outcome")
+	}
+	exchange(t, c, ag, now.Add(5*time.Second))
+	c.Nodes(nodes[:])
+	if nodes[0].PathOutcome != (wmproto.PathOutcome{}) {
+		t.Fatal("Acked terminal outcome was not cleared")
+	}
+}
+
+func TestPathTrialWorkerIsBoundedAndAsynchronous(t *testing.T) {
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	w := agent.NewPathTrialWorker(func(d wmproto.PathDirective) wmproto.PathOutcome {
+		close(entered)
+		<-release
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeApplied,
+			ObservedBSSID: d.TargetBSSID}
+	})
+	d := wmproto.PathDirective{ID: 8, TargetBSSID: [6]byte{2, 1, 2, 3, 4, 9}}
+	if !w.Queue(d) {
+		t.Fatal("first trial rejected")
+	}
+	select {
+	case <-entered:
+	case <-time.After(time.Second):
+		t.Fatal("worker did not start")
+	}
+	if w.Queue(wmproto.PathDirective{ID: 9}) {
+		t.Fatal("accepted concurrent trial")
+	}
+	if s := w.Snapshot(); !s.Active || s.Outcome.Status != wmproto.PathOutcomeAccepted {
+		t.Fatalf("missing active state: %+v", s)
+	}
+	close(release)
+	deadline := time.After(time.Second)
+	for {
+		if s := w.Snapshot(); !s.Active {
+			if s.Outcome.Status != wmproto.PathOutcomeApplied || s.Outcome.ObservedBSSID != d.TargetBSSID {
+				t.Fatalf("wrong terminal outcome: %+v", s)
+			}
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatal("worker did not finish")
+		default:
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if w.Queue(d) {
+		t.Fatal("replayed directive accepted")
+	}
+}

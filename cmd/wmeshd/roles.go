@@ -690,10 +690,12 @@ type backhaulManager struct {
 	mu                   sync.Mutex
 	link                 *backhaul.Link
 	owned                bool      // true only for a vdev this process created with Form
+	profileOwned         bool      // true after proof-backed claim of an adopted profile; never permits vdev teardown
 	orphanTakeover       bool      // explicit opt-in to reclaim a stale wmbhsta0
 	orphanSince          time.Time // first verified unassociated observation
 	orphanScanning       bool      // whether the current grace tracks a stuck scan
 	forming              bool
+	parentTrialActive    bool // excludes the self-heal worker during a local parent transaction
 	lastTry              time.Time
 	wait                 time.Duration // before the next attempt; grows while formation keeps failing
 	downAt               time.Time     // when the link was first seen down; zero while it is up
@@ -809,7 +811,7 @@ func (m *backhaulManager) reconcile(now time.Time) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.forming || now.Sub(m.lastTry) < m.wait {
+	if m.forming || m.parentTrialActive || now.Sub(m.lastTry) < m.wait {
 		return
 	}
 	m.forming = true
@@ -877,6 +879,7 @@ func (m *backhaulManager) work() {
 		m.mu.Lock()
 		m.link = nil
 		m.owned = false
+		m.profileOwned = false
 		m.downAt = time.Time{}
 		m.gen++
 		m.wait = backhaulCheck / 2 // the first re-formation follows at once; failures back off from here
@@ -892,6 +895,7 @@ func (m *backhaulManager) work() {
 				m.mu.Lock()
 				m.link = l
 				m.owned = false
+				m.profileOwned = false
 				m.orphanSince = time.Time{}
 				m.orphanScanning = false
 				m.gen++
@@ -955,6 +959,7 @@ formSingle:
 	m.mu.Lock()
 	m.link = formed
 	m.owned = true
+	m.profileOwned = true
 	m.gen++
 	m.mu.Unlock()
 	up = true
@@ -2182,7 +2187,7 @@ func runAgent(args []string) error {
 			agentHubState.HostapdInterfaces = append([]string(nil), agentHub.ifaceNames...)
 		}
 		bhMgr.reconcile(now)
-		if routeMgr != nil {
+		if routeMgr != nil && !bhMgr.parentTrialInProgress() {
 			target := bhMgr.activeIface()
 			if target != "" {
 				changed, err := routeMgr.Reconcile(target)
@@ -2196,7 +2201,7 @@ func runAgent(args []string) error {
 				}
 			}
 		}
-		if uplinkMgr != nil {
+		if uplinkMgr != nil && !bhMgr.parentTrialInProgress() {
 			selected, changed, err := uplinkMgr.Reconcile(bhMgr.up())
 			if err != nil {
 				if lastUplinkError.IsZero() || now.Sub(lastUplinkError) >= 10*time.Second {

@@ -168,8 +168,9 @@ func (o *OwnedLinkParentTrial) Restore(ctx context.Context, snap ParentTrialSnap
 	if o.promoted {
 		if err := o.promote(o.newLink, o.link); err != nil {
 			first = err
+		} else {
+			o.promoted = false
 		}
-		o.promoted = false
 	}
 	if err := o.link.requestOK(o.link.ifpfx+"SELECT_NETWORK "+o.oldID, 2*time.Second); err != nil {
 		if first == nil {
@@ -186,7 +187,7 @@ func (o *OwnedLinkParentTrial) Restore(ctx context.Context, snap ParentTrialSnap
 		}
 		o.targetID = ""
 	}
-	if o.newLink != nil {
+	if o.newLink != nil && !o.promoted {
 		o.newLink.Detach()
 		o.newLink = nil
 	}

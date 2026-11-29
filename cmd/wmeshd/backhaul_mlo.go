@@ -360,7 +360,7 @@ func (m *backhaulManager) maybeMaintainStandby(now time.Time) {
 		return
 	}
 	m.mu.Lock()
-	if m.standbyRepairing || now.Before(m.standbyRetryAt) || m.mlo.link == nil || m.mlo.state.Primary == "" {
+	if m.parentTrialActive || m.standbyRepairing || now.Before(m.standbyRetryAt) || m.mlo.link == nil || m.mlo.state.Primary == "" {
 		m.mu.Unlock()
 		return
 	}
@@ -436,7 +436,7 @@ func (m *backhaulManager) maintainStandby() {
 		}
 		m.mu.Lock()
 		if m.link == link {
-			m.link, m.owned = nil, false
+			m.link, m.owned, m.profileOwned = nil, false, false
 			m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
 		}
 		m.mu.Unlock()
@@ -455,7 +455,7 @@ func (m *backhaulManager) maintainStandby() {
 		}
 		m.mu.Lock()
 		if m.link == nil {
-			m.link, m.owned = attached, false
+			m.link, m.owned, m.profileOwned = attached, false, false
 			m.standbyDownAt = time.Time{}
 			m.standbyConfirmedLink, m.standbyConfirmedAt = attached, time.Now()
 			if m.mlo.link == nil {
@@ -505,7 +505,7 @@ func (m *backhaulManager) finishFormedStandby(formed *backhaul.Link, matched boo
 	defer m.mu.Unlock()
 	replaced = m.link
 	if matched {
-		m.link, m.owned = formed, true
+		m.link, m.owned, m.profileOwned = formed, true, true
 		m.standbyDownAt = time.Time{}
 		m.standbyConfirmedLink, m.standbyConfirmedAt = formed, now
 		if m.mlo.link == nil {
@@ -515,7 +515,7 @@ func (m *backhaulManager) finishFormedStandby(formed *backhaul.Link, matched boo
 		return replaced, false
 	}
 	if replaced != nil {
-		m.link, m.owned = nil, false
+		m.link, m.owned, m.profileOwned = nil, false, false
 		m.gen++
 	}
 	m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
