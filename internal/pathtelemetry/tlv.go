@@ -211,6 +211,9 @@ type TrialReadiness struct {
 	CurrentBSSID [6]byte
 	TargetBSSID  [6]byte
 	FrequencyMHz uint16
+	// ServiceMeasureReady means the agent installed an exact source-bound
+	// baseline/target measurement gate before advertising this trial.
+	ServiceMeasureReady bool
 }
 
 // DirectiveState is an agent-boot scoped gate snapshot. Present distinguishes
@@ -388,10 +391,17 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 			r.CurrentBSSID == r.TargetBSSID || !validFreq(r.FrequencyMHz) {
 			return dst[:start], ErrInvalid
 		}
-		dst = append(dst, typeTrialReadiness, 0, 15, r.Radio)
+		length := byte(15)
+		if r.ServiceMeasureReady {
+			length = 16
+		}
+		dst = append(dst, typeTrialReadiness, 0, length, r.Radio)
 		dst = append(dst, r.CurrentBSSID[:]...)
 		dst = append(dst, r.TargetBSSID[:]...)
 		dst = binary.BigEndian.AppendUint16(dst, r.FrequencyMHz)
+		if r.ServiceMeasureReady {
+			dst = append(dst, 1)
+		}
 	} else if r != (TrialReadiness{}) {
 		return dst[:start], ErrInvalid
 	}
@@ -540,10 +550,14 @@ func Parse(raw []byte, out *Extras) error {
 			result.ParentStations[result.NumParentStations] = p
 			result.NumParentStations++
 		case typeTrialReadiness:
-			if result.TrialReadiness.Present || len(value) != 15 {
+			if result.TrialReadiness.Present || len(value) != 15 && len(value) != 16 ||
+				len(value) == 16 && value[15] != 1 {
 				return ErrInvalid
 			}
 			r := TrialReadiness{Present: true, Radio: value[0], FrequencyMHz: binary.BigEndian.Uint16(value[13:15])}
+			if len(value) == 16 {
+				r.ServiceMeasureReady = true
+			}
 			copy(r.CurrentBSSID[:], value[1:7])
 			copy(r.TargetBSSID[:], value[7:13])
 			if !validMAC(r.CurrentBSSID) || !validMAC(r.TargetBSSID) ||

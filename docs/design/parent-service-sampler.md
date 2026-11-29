@@ -42,3 +42,15 @@ effects. The policy requires both directions and RTT, more than 10% gain in
 the weaker direction, and at most 10% regression in each direction and RTT.
 One sample is not a field-calibrated score; repeated hardware trials and a
 stable endpoint are needed before adaptive selection can be claimed.
+
+The separate controller flag `-auto-parent-degraded-explore-experimental`
+allows a freshly degraded direct link to trial a rootward alternate even when
+that alternate adds a hop. This flag also requires
+`-auto-parent-experimental`. The agent must advertise the authenticated
+`ServiceMeasureReady` readiness bit, which it sets only when the source-bound
+measurement gate was configured successfully. The controller still verifies
+the exact BSSID, AP owner, radio, security, current link, target rootward path,
+and rollback eligibility. The trial's measured bidirectional comparison
+determines commit or rollback; a scan signal or hop count does not stand in
+for target throughput. This path is disabled by default and has no alternate-
+parent hardware qualification yet.

@@ -217,6 +217,11 @@ binaries were removed. An alternate-parent hardware trial has not passed.
 An experimental discovered-target mode can advertise one fresh, compatible
 scan BSSID without a fixed target flag; the controller still needs independent
 AP ownership proof and the agent rechecks that exact BSSID before a trial.
+An additional opt-in degraded-link exploration gate can propose that exact
+target even when its rootward path has more hops, but only when the agent
+advertises a configured source-bound service comparison. Software tests cover
+the degraded direct-link case, a healthy-link rejection and an unrooted
+alternate rejection. No such trial has passed on hardware.
 This software path has not selected or switched to an alternate parent on T2.
 The [5 GHz alternate-BSS audit](t2-alternate-5ghz-bss-audit-2026-11-29.md)
 found root `wmbh1` has matching SSID and SAE/PMF, but relay's current 6 GHz

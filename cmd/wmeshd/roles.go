@@ -1229,6 +1229,7 @@ func runController(args []string) error {
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (path directives need separate opt-in)")
 	autoParent := fs.Bool("auto-parent-experimental", false, "opt in to guarded v3 parent trials with root AP station proof")
+	degradedExplore := fs.Bool("auto-parent-degraded-explore-experimental", false, "opt in to guarded trials of exact alternates when the current parent link is freshly degraded")
 	remoteParentProof := fs.Bool("remote-parent-proof-experimental", false, "opt in to challenged remote parent AP proof for guarded v3 trials")
 	parentStationsFile := fs.String("parent-stations-file", "", "root-owned boot-scoped NodeID-to-STA-MAC binding for experimental parent trials")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
@@ -1259,6 +1260,9 @@ func runController(args []string) error {
 	if *remoteParentProof && !*autoParent {
 		return errors.New("remote parent proof requires -auto-parent-experimental")
 	}
+	if *degradedExplore && !*autoParent {
+		return errors.New("degraded parent exploration requires -auto-parent-experimental")
+	}
 	if *autoParent {
 		if !*protocolV3 || *parentStationsFile == "" {
 			return errors.New("experimental automatic parent trials require -protocol-v3-experimental and -parent-stations-file")
@@ -1274,7 +1278,7 @@ func runController(args []string) error {
 		defer stopRootEvidence()
 		pathActor = newControllerPathActor(self, ctrl, rootEvidence.proof,
 			coord.SwitchSchedulePolicy{MaxAge: 10 * time.Second, HoldDown: 30 * time.Second,
-				TrialTimeout: 15 * time.Second})
+				TrialTimeout: 15 * time.Second, ExploreDegraded: *degradedExplore})
 		if pathActor == nil {
 			return errors.New("experimental automatic parent actor unavailable")
 		}

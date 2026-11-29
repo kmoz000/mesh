@@ -94,6 +94,7 @@ func pathDecisionFixture() (wmproto.NodeID, trustedRootPathAPs, []controller.Nod
 func TestAdaptiveParentTrialOnlyExploresDegradedFreshPath(t *testing.T) {
 	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
 	policy.ExploreDegraded = true
+	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
 	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 1, policy); status == coord.ScheduleReady {
 		t.Fatal("healthy current path admitted")
 	}
@@ -107,9 +108,52 @@ func TestAdaptiveParentTrialOnlyExploresDegradedFreshPath(t *testing.T) {
 	}
 }
 
+func TestDegradedDirectLinkCanTrialLongerRootwardAlternate(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	leaf, relay := nodes[1].ID, nodes[0].ID
+	rootBSSID := local.APBSS[0].BSSID
+	relayAP := nodes[0].PathTelemetry.APBSS[0]
+	// The leaf currently has one direct hop to root. A scan of the relay AP
+	// has no measured service capacity, so the ordinary hop planner retains
+	// root even though this link has freshly observed retry trouble.
+	applied[leaf] = coord.AppliedParent{Parent: root, SeenAt: now.Add(-time.Second), Verified: true}
+	nodes[1].Links[0].Peer = rootBSSID
+	nodes[1].Links[0].RetryPermil = 180
+	nodes[1].PathTelemetry.Candidates[0] = pathtelemetry.Candidate{Radio: 3,
+		BSSID: relayAP.BSSID, FrequencyMHz: relayAP.FrequencyMHz,
+		SSID: relayAP.SSID, Security: relayAP.Security, SignalDBm: -48, AgeMS: 100}
+	nodes[1].PathTelemetry.TrialReadiness.CurrentBSSID = rootBSSID
+	nodes[1].PathTelemetry.TrialReadiness.TargetBSSID = relayAP.BSSID
+	proof.parent, proof.bssid, proof.target = root, rootBSSID, relayAP.BSSID
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+		t.Fatalf("hop planner unexpectedly selected unmeasured longer path: %+v", d)
+	}
+	policy.ExploreDegraded = true
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+		t.Fatalf("unmeasured exploratory target admitted: %+v", d)
+	}
+	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy)
+	if status != coord.ScheduleReady || d.Node != leaf || d.Directive.TargetNode != relay ||
+		d.Directive.TargetBSSID != relayAP.BSSID {
+		t.Fatalf("degraded link failed to trial exact rootward alternate: %s %+v", status, d)
+	}
+	// The exploratory target must have a separately observed path to root.
+	delete(applied, relay)
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+		t.Fatalf("unrooted alternate admitted: %+v", d)
+	}
+	applied[relay] = coord.AppliedParent{Parent: root, SeenAt: now.Add(-time.Second), Verified: true}
+	nodes[1].Links[0].RetryPermil = 0
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy); status == coord.ScheduleReady {
+		t.Fatalf("healthy direct link explored: %+v", d)
+	}
+}
+
 func TestAdaptiveParentRetryCooldown(t *testing.T) {
 	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
 	policy.ExploreDegraded = true
+	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
 	policy.HoldDown = 30 * time.Second
 	nodes[1].Links[0].RetryPermil = 180
 	c := &fakePathControl{}

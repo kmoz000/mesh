@@ -202,7 +202,8 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 		current, required, cfg.TargetBSSID, cfg.DynamicTargets, time.Now())
 	if ok {
 		return pathtelemetry.TrialReadiness{Present: true, Radio: target.Radio,
-			CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID, FrequencyMHz: target.FrequencyMHz}
+			CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID,
+			FrequencyMHz: target.FrequencyMHz, ServiceMeasureReady: cfg.Measure.Enabled}
 	}
 	return absent
 }

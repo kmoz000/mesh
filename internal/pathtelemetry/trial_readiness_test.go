@@ -37,3 +37,25 @@ func TestTrialReadinessTLVRoundTripAndNoncriticalExtension(t *testing.T) {
 		t.Fatalf("noncritical extension failed: %+v %v", got, err)
 	}
 }
+
+func TestTrialReadinessServiceMeasurementProofRoundTrip(t *testing.T) {
+	r := TrialReadiness{Present: true, Radio: 2,
+		CurrentBSSID: [6]byte{2, 1, 2, 3, 4, 5},
+		TargetBSSID:  [6]byte{2, 1, 2, 3, 4, 6}, FrequencyMHz: 6595,
+		ServiceMeasureReady: true}
+	wire, err := Append(nil, Extras{TrialReadiness: r})
+	if err != nil || len(wire) != 19 || wire[2] != 16 || wire[18] != 1 {
+		t.Fatalf("measurement readiness encoding: %x %v", wire, err)
+	}
+	var got Extras
+	if err := Parse(wire, &got); err != nil || got.TrialReadiness != r {
+		t.Fatalf("measurement readiness round trip: %+v %v", got.TrialReadiness, err)
+	}
+	for _, flag := range []byte{0, 2, 255} {
+		bad := append([]byte(nil), wire...)
+		bad[18] = flag
+		if err := Parse(bad, &got); err == nil {
+			t.Fatalf("invalid measurement readiness flag %d accepted", flag)
+		}
+	}
+}

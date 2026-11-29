@@ -230,6 +230,15 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 	}
 	choices := coord.PlanParents(root, now, all, current,
 		coord.ParentPolicy{MaxAge: policy.MaxAge, MinGain: 1, HoldDown: policy.HoldDown})
+	owners := collectPathOwners(root, local, byID)
+	if policy.ExploreDegraded {
+		// Scan observations have no measured capacity. A degraded current
+		// link may justify one guarded experiment even when the alternate
+		// adds a hop. The exact target is still checked below, and the
+		// scheduler verifies its current rootward path and loop safety.
+		choices = degradedExplorationChoices(choices, byID, applied, owners,
+			candidates, now, policy.MaxAge)
+	}
 	intent, status := coord.NextParentSwitch(root, now, now, choices, candidates,
 		applied, nil, nextID, policy)
 	if status != coord.ScheduleReady {
@@ -243,7 +252,6 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		child.NumLinks < 0 || child.NumLinks > len(child.Links) {
 		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
 	}
-	owners := collectPathOwners(root, local, byID)
 	from, ok := currentChildLink(child, intent.From, owners)
 	// A failed or rolled-back trial must be reconciled against the old
 	// parent's independent station readback. Root-only proof cannot resolve
@@ -289,6 +297,9 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
 	}
 	if policy.ExploreDegraded {
+		if !readiness.ServiceMeasureReady {
+			return pathIssueDecision{}, coord.ScheduleNoEligibleProposal
+		}
 		var current wmproto.LinkRecord
 		matches := 0
 		for i := 0; i < child.NumLinks; i++ {
