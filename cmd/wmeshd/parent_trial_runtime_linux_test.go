@@ -5,6 +5,7 @@ package main
 import (
 	"net/netip"
 	"testing"
+	"time"
 
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/pathtelemetry"
@@ -42,6 +43,79 @@ func TestRuntimeParentTrialOptInAndMissingProofFailClosed(t *testing.T) {
 		TargetBSSID: base.TargetBSSID, Radio: 2, FrequencyMHz: 5955, TrialSeconds: 5}
 	if worker.Queue(d) || worker.Snapshot().Readiness.Present || m.parentTrialInProgress() {
 		t.Fatal("worker accepted directive without owned profile and local readiness")
+	}
+}
+
+func TestDiscoveredParentTrialRequiresSeparateOptInAndNoFixedTarget(t *testing.T) {
+	m := &backhaulManager{cfg: backhaul.Config{SSID: "mesh", SAEPassword: "key", Phy: 2, IfName: "mesh0"}}
+	dynamic := parentTrialRuntimeConfig{Enabled: true, ProtocolV3: true,
+		DynamicTargets: true, RootIP: "192.0.2.1", SourceIP: "192.0.2.10"}
+	if w, err := newRuntimeParentTrialWorker(dynamic, m); err != nil || w == nil {
+		t.Fatalf("dynamic envelope rejected: worker=%v err=%v", w, err)
+	}
+	bad := dynamic
+	bad.TargetNode = wmproto.NodeID{1}
+	if w, err := newRuntimeParentTrialWorker(bad, m); err == nil || w != nil {
+		t.Fatal("mixed fixed and discovered target accepted")
+	}
+	bad = dynamic
+	bad.ProtocolV3 = false
+	if w, err := newRuntimeParentTrialWorker(bad, m); err == nil || w != nil {
+		t.Fatal("discovered target without authenticated v3 accepted")
+	}
+}
+
+func TestDiscoveredParentCandidateIsFreshCompatibleUniqueAndDeterministic(t *testing.T) {
+	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
+	current := backhaul.ParentAssociation{BSSID: [6]byte{2, 1, 2, 3, 4, 5}, SSID: "mesh", FrequencyMHz: 5955}
+	required, ok := configuredParentTrialSecurity(backhaul.Config{SSID: "mesh", SAEPassword: "key"})
+	if !ok {
+		t.Fatal("missing configured security")
+	}
+	makeCandidate := func(last byte, signal int) backhaul.Candidate {
+		return backhaul.Candidate{BSSID: [6]byte{2, 1, 2, 3, 4, last}, SSID: "mesh",
+			FrequencyMHz: 5955, SignalDBm: signal, AKMAdvertised: "SAE", PMF: 2,
+			PMFKnown: true, ObservedAt: now.Add(-time.Second)}
+	}
+	weak, strong := makeCandidate(6, -60), makeCandidate(7, -45)
+	chosen, ok := selectRuntimeParentCandidate([]backhaul.Candidate{weak, strong}, 2,
+		current, required, [6]byte{}, true, now)
+	if !ok || chosen.BSSID != strong.BSSID {
+		t.Fatalf("did not select fresh stronger BSS: %+v %v", chosen, ok)
+	}
+	// An ambiguous strongest BSSID cannot be published; use the other
+	// independently unique candidate instead.
+	chosen, ok = selectRuntimeParentCandidate([]backhaul.Candidate{weak, strong, strong}, 2,
+		current, required, [6]byte{}, true, now)
+	if !ok || chosen.BSSID != weak.BSSID {
+		t.Fatalf("ambiguous BSS admitted: %+v %v", chosen, ok)
+	}
+	weak.SignalDBm = strong.SignalDBm
+	chosen, ok = selectRuntimeParentCandidate([]backhaul.Candidate{strong, weak}, 2,
+		current, required, [6]byte{}, true, now)
+	if !ok || chosen.BSSID != weak.BSSID {
+		t.Fatalf("tie was not deterministic: %+v %v", chosen, ok)
+	}
+	for name, edit := range map[string]func(*backhaul.Candidate){
+		"stale":           func(c *backhaul.Candidate) { c.ObservedAt = now.Add(-4 * time.Second) },
+		"wrong SSID":      func(c *backhaul.Candidate) { c.SSID = "foreign" },
+		"PSK only":        func(c *backhaul.Candidate) { c.AKMAdvertised = "PSK" },
+		"unknown PMF":     func(c *backhaul.Candidate) { c.PMFKnown = false },
+		"multicast BSSID": func(c *backhaul.Candidate) { c.BSSID[0] = 3 },
+	} {
+		t.Run(name, func(t *testing.T) {
+			candidate := strong
+			edit(&candidate)
+			if c, ok := selectRuntimeParentCandidate([]backhaul.Candidate{candidate}, 2,
+				current, required, [6]byte{}, true, now); ok {
+				t.Fatalf("unsafe discovered BSS admitted: %+v", c)
+			}
+		})
+	}
+	chosen, ok = selectRuntimeParentCandidate([]backhaul.Candidate{weak, strong}, 2,
+		current, required, weak.BSSID, false, now)
+	if !ok || chosen.BSSID != weak.BSSID {
+		t.Fatalf("fixed target envelope ignored: %+v %v", chosen, ok)
 	}
 }
 

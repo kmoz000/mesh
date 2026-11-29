@@ -34,6 +34,19 @@ works across Wi-Fi 6/7 bands supported by the radio, but does not qualify a
 WPA2-PSK parent transaction; that would require a separately owned credential
 profile and rollback proof.
 
+The agent's optional `-parent-trial-discovered-target-experimental` mode
+removes the fixed target NodeID/BSSID command-line pair. Its readiness worker
+chooses one fresh, unique, same-SSID scan-cache BSSID with compatible configured
+security using signal, age and BSSID as deterministic tie breakers. The scan
+cache never proves AP ownership. The controller must still identify that exact
+BSSID's parent from fresh authenticated evidence and independent parent-side
+readback before issuing a directive; the agent then rechecks the exact cache
+entry and selected current association before mutation. Duplicate, stale or
+unknown-security BSS entries cannot become readiness. This is a single
+candidate advertisement, so it does not compare all alternate parents or
+establish an optimal path. It remains separately opt-in and unqualified on an
+alternate-parent hardware topology.
+
 Candidate and applied edges currently cost **one hop each**. This can propose
 a shorter rootward path when the reports and parent-side proof allow it, but
 it does not optimize measured goodput, loaded latency or airtime. Those need

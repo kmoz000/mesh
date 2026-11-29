@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -19,14 +20,15 @@ import (
 // The target identity and root probe are independent of a controller command.
 // No worker is installed unless Enabled and every required witness is present.
 type parentTrialRuntimeConfig struct {
-	Enabled     bool
-	ProtocolV3  bool
-	TargetNode  wmproto.NodeID
-	TargetBSSID [6]byte
-	RootIP      string
-	SourceIP    string
-	OwnerMarker string
-	Measure     parentTrialMeasureConfig
+	Enabled        bool
+	ProtocolV3     bool
+	TargetNode     wmproto.NodeID
+	TargetBSSID    [6]byte
+	DynamicTargets bool
+	RootIP         string
+	SourceIP       string
+	OwnerMarker    string
+	Measure        parentTrialMeasureConfig
 }
 
 // An optional, explicit endpoint for a source-bound service comparison. A
@@ -99,8 +101,10 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 		return nil, nil
 	}
 	if !cfg.ProtocolV3 || manager == nil || !manager.wanted() || manager.mlo.wanted() ||
-		cfg.TargetNode == (wmproto.NodeID{}) || cfg.TargetBSSID == ([6]byte{}) ||
-		cfg.TargetBSSID[0]&1 != 0 || manager.cfg.Phy < 0 || manager.cfg.Phy > 255 {
+		manager.cfg.Phy < 0 || manager.cfg.Phy > 255 ||
+		(cfg.DynamicTargets && (cfg.TargetNode != (wmproto.NodeID{}) || cfg.TargetBSSID != ([6]byte{}))) ||
+		(!cfg.DynamicTargets && (cfg.TargetNode == (wmproto.NodeID{}) ||
+			cfg.TargetBSSID == ([6]byte{}) || cfg.TargetBSSID[0]&1 != 0)) {
 		return nil, errors.New("parent trial: missing qualified v3 single-link target")
 	}
 	if _, ok := configuredParentTrialSecurity(manager.cfg); !ok {
@@ -171,7 +175,7 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 		return absent
 	}
 	current, err := link.CurrentParentAssociation()
-	if err != nil || current.BSSID == cfg.TargetBSSID || current.SSID != manager.cfg.SSID {
+	if err != nil || (!cfg.DynamicTargets && current.BSSID == cfg.TargetBSSID) || current.SSID != manager.cfg.SSID {
 		return absent
 	}
 	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
@@ -194,23 +198,53 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 	if err != nil {
 		return absent
 	}
-	now := time.Now()
-	for _, raw := range candidates {
-		c, ok := pathtelemetry.CandidateFromCache(raw, uint8(manager.cfg.Phy), now)
-		if ok && c.BSSID == cfg.TargetBSSID && c.SSID == current.SSID && c.AgeMS <= 3000 &&
-			candidateSupportsTrialSecurity(c.Security, required) {
-			return pathtelemetry.TrialReadiness{Present: true, Radio: c.Radio,
-				CurrentBSSID: current.BSSID, TargetBSSID: c.BSSID, FrequencyMHz: c.FrequencyMHz}
-		}
+	target, ok := selectRuntimeParentCandidate(candidates, uint8(manager.cfg.Phy),
+		current, required, cfg.TargetBSSID, cfg.DynamicTargets, time.Now())
+	if ok {
+		return pathtelemetry.TrialReadiness{Present: true, Radio: target.Radio,
+			CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID, FrequencyMHz: target.FrequencyMHz}
 	}
 	return absent
+}
+
+// A dynamic trial advertises only one exact BSS at a time. The controller must
+// still prove its parent NodeID and AP ownership independently. Duplicate
+// scan entries for the selected BSSID are ambiguous and cannot be advertised.
+func selectRuntimeParentCandidate(candidates []backhaul.Candidate, radio uint8,
+	current backhaul.ParentAssociation, required pathtelemetry.Security,
+	fixed [6]byte, dynamic bool, now time.Time) (pathtelemetry.Candidate, bool) {
+	counts := make(map[[6]byte]int, len(candidates))
+	valid := make([]pathtelemetry.Candidate, 0, len(candidates))
+	for _, raw := range candidates {
+		c, ok := pathtelemetry.CandidateFromCache(raw, radio, now)
+		if !ok || c.BSSID == current.BSSID || c.SSID != current.SSID || c.AgeMS > 3000 ||
+			!candidateSupportsTrialSecurity(c.Security, required) ||
+			(!dynamic && c.BSSID != fixed) {
+			continue
+		}
+		counts[c.BSSID]++
+		valid = append(valid, c)
+	}
+	var best pathtelemetry.Candidate
+	for _, c := range valid {
+		if counts[c.BSSID] != 1 {
+			continue
+		}
+		if best == (pathtelemetry.Candidate{}) || c.SignalDBm > best.SignalDBm ||
+			(c.SignalDBm == best.SignalDBm && (c.AgeMS < best.AgeMS ||
+				(c.AgeMS == best.AgeMS && bytes.Compare(c.BSSID[:], best.BSSID[:]) < 0))) {
+			best = c
+		}
+	}
+	return best, best != (pathtelemetry.Candidate{})
 }
 
 func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,
 	forward backhaul.LinuxParentForwardVerifier, expectedCurrent [6]byte, d wmproto.PathDirective) wmproto.PathOutcome {
 	rejected := wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
 	if d.ID == 0 || expectedCurrent == ([6]byte{}) || expectedCurrent == d.TargetBSSID ||
-		d.TargetNode != cfg.TargetNode || d.TargetBSSID != cfg.TargetBSSID ||
+		d.TargetNode == (wmproto.NodeID{}) || d.TargetBSSID == ([6]byte{}) || d.TargetBSSID[0]&1 != 0 ||
+		(!cfg.DynamicTargets && (d.TargetNode != cfg.TargetNode || d.TargetBSSID != cfg.TargetBSSID)) ||
 		int(d.Radio) != manager.cfg.Phy || d.FrequencyMHz < 2400 || d.FrequencyMHz > 7125 ||
 		d.TrialSeconds == 0 || d.TrialSeconds > wmproto.MaxPathTrialSeconds {
 		return rejected
@@ -314,14 +348,13 @@ func freshExactParentCandidate(link *backhaul.Link, cfg backhaul.Config, d wmpro
 	if err != nil {
 		return false
 	}
-	for _, raw := range candidates {
-		c, ok := pathtelemetry.CandidateFromCache(raw, d.Radio, now)
-		if ok && c.BSSID == d.TargetBSSID && c.FrequencyMHz == d.FrequencyMHz &&
-			c.SSID == cfg.SSID && c.AgeMS <= 3000 && candidateSupportsTrialSecurity(c.Security, required) {
-			return true
-		}
+	current, err := link.CurrentParentAssociation()
+	if err != nil {
+		return false
 	}
-	return false
+	c, ok := selectRuntimeParentCandidate(candidates, d.Radio, current, required,
+		d.TargetBSSID, false, now)
+	return ok && c.FrequencyMHz == d.FrequencyMHz && c.SSID == cfg.SSID
 }
 
 // The current backhaul configuration can build only a WPA3-SAE profile with

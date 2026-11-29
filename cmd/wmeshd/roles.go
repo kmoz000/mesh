@@ -1845,6 +1845,7 @@ func runAgent(args []string) error {
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
 	parentTrial := fs.Bool("parent-trial-experimental", false, "allow authenticated v3 parent trials within an explicit hardware qualification envelope")
+	parentDiscovered := fs.Bool("parent-trial-discovered-target-experimental", false, "advertise one fresh compatible scan candidate for controller-verified parent trials")
 	parentTargetNode := fs.String("parent-trial-target-node", "", "independently verified target node ID for parent trials")
 	parentTargetBSSID := fs.String("parent-trial-target-bssid", "", "independently verified exact target AP BSSID")
 	parentRootIP := fs.String("parent-trial-root-ip", "", "reachable root probe IP on the backhaul path")
@@ -1863,6 +1864,9 @@ func runAgent(args []string) error {
 	if !*parentMeasure && (*parentMeasureIP != "" || *parentMeasurePort != 0 ||
 		*parentMeasurePath != "" || *parentMeasureBytes != 0) {
 		return errors.New("parent trial measurement endpoint requires -parent-trial-measure-experimental")
+	}
+	if *parentDiscovered && (!*parentTrial || *parentTargetNode != "" || *parentTargetBSSID != "") {
+		return errors.New("discovered parent targets require a guarded trial and no fixed target flags")
 	}
 	if *parentMeasure && (!*parentTrial || *parentMeasurePort < 1 || *parentMeasurePort > 65535 ||
 		*parentMeasureBytes > uint(backhaul.MaxParentSampleBytes)) {
@@ -1955,14 +1959,15 @@ func runAgent(args []string) error {
 		pathSource = pathCache
 	}
 	var targetNode wmproto.NodeID
-	if *parentTrial {
+	if *parentTrial && !*parentDiscovered {
 		if err := parseHexInto(targetNode[:], *parentTargetNode, "-parent-trial-target-node"); err != nil {
 			return err
 		}
 	}
 	pathTrial, err := newRuntimeParentTrialWorker(parentTrialRuntimeConfig{
 		Enabled: *parentTrial, ProtocolV3: *protocolV3,
-		TargetNode: targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
+		DynamicTargets: *parentDiscovered,
+		TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
 		RootIP: *parentRootIP, SourceIP: *parentSourceIP,
 		OwnerMarker: *parentOwnerMarker,
 		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure,
@@ -1998,7 +2003,8 @@ func runAgent(args []string) error {
 	if pathTrial != nil {
 		stopParentReadiness := startParentReadinessWorker(pathTrial, parentTrialRuntimeConfig{
 			Enabled: *parentTrial, ProtocolV3: *protocolV3,
-			TargetNode: targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
+			DynamicTargets: *parentDiscovered,
+			TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
 			RootIP: *parentRootIP, SourceIP: *parentSourceIP,
 			OwnerMarker: *parentOwnerMarker,
 		}, bhMgr)
