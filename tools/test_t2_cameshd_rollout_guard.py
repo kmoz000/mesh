@@ -55,6 +55,17 @@ class GuardTrial(unittest.TestCase):
 
     def arm(self, seconds="240"):
         self.run_guard("arm", seconds, sha(self.old))
+        state = self.root / f"root/cameshd-rollout-{TOKEN}"
+        self.assertTrue((state / "watch.ready").exists())
+        self.addCleanup(self.stop_watch)
+
+    def stop_watch(self):
+        pidfile = self.root / f"root/cameshd-rollout-{TOKEN}/watch.pid"
+        if pidfile.exists():
+            try:
+                os.kill(int(pidfile.read_text()), 15)
+            except (OSError, ValueError):
+                pass
 
     def ready(self):
         self.write(f"root/cameshd-rollout-{TOKEN}/watch.ready", b"")
@@ -75,24 +86,20 @@ class GuardTrial(unittest.TestCase):
 
     def test_killed_host_watchdog_restores(self):
         self.arm("2")
-        watch = subprocess.Popen(["sh", str(GUARD), "watch", "relay", TOKEN],
-                                 env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.addCleanup(lambda: watch.poll() is None and watch.kill())
-        for _ in range(30):
-            if (self.root / f"root/cameshd-rollout-{TOKEN}/watch.ready").exists():
-                break
-            time.sleep(.05)
-        self.assertTrue((self.root / f"root/cameshd-rollout-{TOKEN}/watch.ready").exists())
         self.apply()
         # The initiating client is gone; only the detached watch remains.
-        watch.wait(timeout=5)
+        for _ in range(60):
+            if not (self.root / "etc/cameshd-rollout.active").exists():
+                break
+            time.sleep(.1)
         self.assert_old()
         self.assertFalse((self.root / "etc/cameshd-rollout.active").exists())
 
     def test_early_boot_restores_partial_install(self):
         self.arm()
         self.ready()
-        self.write(f"root/cameshd-rollout-{TOKEN}/newbin.owned", b"")
+        self.write(f"root/cameshd-rollout-{TOKEN}/planned", f"{sha(self.new)} {sha(self.newservice)}\n".encode())
+        self.write(f"root/cameshd-rollout-{TOKEN}/newbin.owned", f"{sha(self.new)}\n".encode())
         self.write("usr/sbin/cameshd.new." + TOKEN, self.new)
         self.write("etc/init.d/wmeshd", self.newservice, 0o755)
         self.run_guard("boot")
@@ -129,6 +136,100 @@ class GuardTrial(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0)
         self.assertTrue((self.root / "etc/cameshd-rollout.active").exists())
         self.run_guard("rollback")
+
+    def test_watcher_death_blocks_apply(self):
+        self.arm()
+        self.stop_watch()
+        time.sleep(.1)
+        self.apply(ok=False)
+        self.assert_old()
+        self.run_guard("boot")
+
+    def test_killed_arm_before_watch_blocks_apply_and_boot_restores(self):
+        env = dict(self.env, CAMESHD_GUARD_TEST_CUT="after_active")
+        p = subprocess.run(["sh", str(GUARD), "arm", "relay", TOKEN, "240", sha(self.old)],
+                           env=env, capture_output=True)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertTrue((self.root / "etc/cameshd-rollout.active").exists())
+        self.apply(ok=False)
+        self.run_guard("boot")
+        self.assert_old()
+
+    def test_foreign_replacement_is_preserved(self):
+        self.arm()
+        self.apply()
+        self.write("usr/sbin/cameshd", b"foreign", 0o755)
+        self.run_guard("rollback", ok=False)
+        self.assertEqual((self.root / "usr/sbin/cameshd").read_bytes(), b"foreign")
+        self.assertTrue((self.root / "etc/cameshd-rollout.active").exists())
+        self.write("usr/sbin/cameshd", self.new, 0o755)
+        self.run_guard("rollback")
+        self.assert_old()
+
+    def test_committed_marker_boot_cut_is_idempotent(self):
+        self.arm()
+        self.apply()
+        self.write(f"root/cameshd-rollout-{TOKEN}/committed", b"")
+        self.run_guard("boot")
+        self.assertFalse((self.root / "etc/cameshd-rollout.active").exists())
+        self.assertEqual((self.root / "usr/sbin/cameshd").read_bytes(), self.new)
+
+    def test_rolled_back_marker_boot_cut_is_idempotent(self):
+        self.arm()
+        self.apply()
+        self.run_guard("rollback")
+        self.write("etc/cameshd-rollout.active", f"relay {TOKEN}\n".encode())
+        self.run_guard("boot")
+        self.assert_old()
+        self.assertFalse((self.root / "etc/cameshd-rollout.active").exists())
+
+    def test_dead_lock_owner_is_reclaimed(self):
+        self.arm()
+        state = self.root / f"root/cameshd-rollout-{TOKEN}"
+        (state / "lock").mkdir()
+        (state / "lock/owner").write_text("mock-boot 99999999\n")
+        self.run_guard("rollback")
+        self.assert_old()
+
+    def test_foreign_config_is_preserved(self):
+        self.arm()
+        self.apply()
+        self.write("etc/config/wmesh", b"foreign-config")
+        self.run_guard("rollback", ok=False)
+        self.assertEqual((self.root / "etc/config/wmesh").read_bytes(), b"foreign-config")
+        self.write("etc/config/wmesh", self.config)
+        self.run_guard("rollback")
+
+    def test_foreign_service_is_preserved(self):
+        self.arm()
+        self.apply()
+        self.write("etc/init.d/wmeshd", b"foreign-service", 0o755)
+        self.run_guard("rollback", ok=False)
+        self.assertEqual((self.root / "etc/init.d/wmeshd").read_bytes(), b"foreign-service")
+        self.write("etc/init.d/wmeshd", self.newservice, 0o755)
+        self.run_guard("rollback")
+
+    def test_dangling_new_binary_symlink_blocks_arm(self):
+        (self.root / "usr/sbin/cameshd").symlink_to("missing")
+        self.run_guard("preflight", ok=False)
+
+    def test_root_ap_hash_is_observed_without_mutation(self):
+        self.write("etc/init.d/wmeshd-root-ap", b"root-ap-service")
+        self.write("usr/libexec/wmeshd-root-ap", b"root-ap-helper")
+        for action, args in (("arm", ["240", sha(self.old)]),
+                             ("apply", [sha(self.new), sha(self.newservice)])):
+            p = subprocess.run(["sh", str(GUARD), action, "root", TOKEN, *args],
+                               env=self.env, capture_output=True)
+            self.assertEqual(p.returncode, 0, p.stderr)
+        self.addCleanup(self.stop_watch)
+        self.write("usr/libexec/wmeshd-root-ap", b"foreign-helper")
+        p = subprocess.run(["sh", str(GUARD), "verify", "root", TOKEN],
+                           env=self.env, capture_output=True)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual((self.root / "usr/libexec/wmeshd-root-ap").read_bytes(), b"foreign-helper")
+        p = subprocess.run(["sh", str(GUARD), "rollback", "root", TOKEN],
+                           env=self.env, capture_output=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
 
 
 if __name__ == "__main__":

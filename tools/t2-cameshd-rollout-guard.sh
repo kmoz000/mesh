@@ -41,32 +41,81 @@ check_snapshot() {
     [ -f "$oldbin" ] && [ "$(hash "$oldbin")" = "$(cat "$state/oldbin.sha256")" ] || fail old_binary_drift
 }
 owned() { [ -f "$state/newbin.owned" ]; }
+regular_owned() {
+    [ -f "$1" ] && [ ! -L "$1" ] || return 1
+    [ "${CAMESHD_GUARD_TEST:-0}" = 1 ] || [ "$(stat -c %u "$1")" = 0 ]
+}
+watch_alive() {
+    [ -f "$state/watch.ready" ] && [ -f "$state/watch.pid" ] || fail watchdog_not_ready
+    wpid=$(cat "$state/watch.pid")
+    case "$wpid" in ''|*[!0-9]*) fail watchdog_pid_invalid;; esac
+    kill -0 "$wpid" 2>/dev/null || fail watchdog_dead
+    if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ]; then
+        cmdline=$(tr '\000' ' ' < "/proc/$wpid/cmdline") || fail watchdog_cmdline_unreadable
+        case "$cmdline" in *"t2-cameshd-rollout-guard.sh watch $role $token"*) ;; *) fail watchdog_pid_reused;; esac
+    fi
+}
 lock() {
     n=0
     until mkdir "$state/lock" 2>/dev/null; do
-        n=$((n + 1)); [ "$n" -le 5 ] || fail lock_busy
+        n=$((n + 1)); [ "$n" -le 10 ] || fail lock_busy
+        if [ -f "$state/lock/owner" ]; then
+            read -r holder_boot holder_pid < "$state/lock/owner" || fail lock_owner_invalid
+            case "$holder_pid" in ''|*[!0-9]*) fail lock_owner_invalid;; esac
+            if [ "$holder_boot" != "$(bootid)" ] || ! kill -0 "$holder_pid" 2>/dev/null; then
+                # Only a dead or previous-boot holder can be reclaimed.
+                rm -f "$state/lock/owner"
+                rmdir "$state/lock" 2>/dev/null || :
+            fi
+        elif [ "$action" = boot ] || [ "$n" -ge 5 ]; then
+            # An owner-free directory can only be reclaimed after a grace period,
+            # except at early boot before any new guard process is started.
+            rmdir "$state/lock" 2>/dev/null || :
+        fi
         sleep 1
     done
-    trap 'rmdir "$state/lock" 2>/dev/null || :' EXIT
+    printf '%s %s\n' "$(bootid)" "$$" > "$state/lock/owner"
+    trap 'rm -f "$state/lock/owner"; rmdir "$state/lock" 2>/dev/null || :' EXIT
 }
 service_action() { "$service" "$1"; }
 restore() {
-    # Copy/move is idempotent, so a boot or timer retry can finish an interrupted restore.
-    for f in service config; do
-        case "$f" in service) dest=$service;; config) dest=$config;; esac
-        cp -p "$state/$f" "$dest.rollback.$token"
-        mv -f "$dest.rollback.$token" "$dest"
-        [ "$(hash "$dest")" = "$(cat "$state/$f.sha256")" ] || fail restore_hash
-    done
+    # Config is never changed by this trial. Refuse foreign service/config edits.
+    regular_owned "$config" && [ "$(hash "$config")" = "$(cat "$state/config.sha256")" ] || fail foreign_config
+    regular_owned "$service" || fail foreign_service
+    old_service=$(cat "$state/service.sha256")
+    current_service=$(hash "$service")
+    if [ "$current_service" != "$old_service" ]; then
+        [ -f "$state/planned" ] && read -r expected_new expected_service < "$state/planned" || fail service_owner_unknown
+        [ "$current_service" = "$expected_service" ] || fail foreign_service
+    fi
+    if owned && { [ -e "$newbin" ] || [ -L "$newbin" ]; }; then
+        [ ! -L "$newbin" ] && [ "$(hash "$newbin")" = "$(cat "$state/newbin.owned")" ] || fail foreign_new_binary
+    fi
+    cp -p "$state/service" "$service.rollback.$token"
+    mv -f "$service.rollback.$token" "$service"
+    [ "$(hash "$service")" = "$old_service" ] || fail restore_hash
     rm -f "$service.new.$token"
     if owned; then
-        rm -f "$newbin" "$newbin.new.$token"
-        [ ! -e "$newbin" ] || fail new_binary_remains
+        rm -f "$newbin.new.$token"
+        if [ -e "$newbin" ] || [ -L "$newbin" ]; then
+            rm -f "$newbin"
+        fi
+        [ ! -e "$newbin" ] && [ ! -L "$newbin" ] || fail new_binary_remains
     fi
     [ "$(hash "$oldbin")" = "$(cat "$state/oldbin.sha256")" ] || fail old_binary_drift
     if [ "${CAMESHD_GUARD_BOOT:-0}" != 1 ]; then
         if [ -f "$state/old.running" ]; then service_action restart || fail old_restart_failed
         else service_action stop || fail old_stop_failed; fi
+        if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ]; then
+            [ ! -f "$state/old.running" ] || {
+                n=0
+                until pidof wmeshd >/dev/null 2>&1; do
+                    n=$((n + 1)); [ "$n" -lt 10 ] || fail old_process_missing
+                    sleep 1
+                done
+            }
+            if pidof cameshd >/dev/null 2>&1; then fail new_process_remains; fi
+        fi
     fi
 }
 disarm() {
@@ -78,8 +127,8 @@ case "$action" in
  preflight)
     [ ! -e "$active" ] || fail another_trial_active
     [ ! -e "$state" ] || fail token_reused
-    [ -f "$oldbin" ] && [ -f "$service" ] && [ -f "$config" ] || fail old_install_missing
-    [ ! -e "$newbin" ] || fail new_binary_preexists
+    regular_owned "$oldbin" && regular_owned "$service" && regular_owned "$config" || fail old_install_missing
+    [ ! -e "$newbin" ] && [ ! -L "$newbin" ] || fail new_binary_preexists
     [ -x "$hook" ] || fail boot_hook_missing
     [ -L "$(p /etc/rc.d/S14cameshd-rollout-rollback)" ] || [ "${CAMESHD_GUARD_TEST:-0}" = 1 ] || fail boot_hook_not_enabled
     echo preflight_ok
@@ -95,6 +144,13 @@ case "$action" in
     printf '%s\n' "$role" > "$state/role"
     cp -p "$service" "$state/service"; hash "$state/service" > "$state/service.sha256"
     cp -p "$config" "$state/config"; hash "$state/config" > "$state/config.sha256"
+    if [ "$role" = root ]; then
+        apservice=$(p /etc/init.d/wmeshd-root-ap)
+        aphelper=$(p /usr/libexec/wmeshd-root-ap)
+        regular_owned "$apservice" && regular_owned "$aphelper" || fail root_ap_missing
+        hash "$apservice" > "$state/apservice.sha256"
+        hash "$aphelper" > "$state/aphelper.sha256"
+    fi
     printf '%s\n' "$expected_old" > "$state/oldbin.sha256"
     if pidof wmeshd >/dev/null 2>&1 || [ "${CAMESHD_GUARD_TEST:-0}" = 1 ]; then : > "$state/old.running"; fi
     bootid > "$state/boot_id"
@@ -103,6 +159,15 @@ case "$action" in
     printf '%s %s\n' "$role" "$token" > "$active.new.$token"
     mv -f "$active.new.$token" "$active"
     sync
+    if [ "${CAMESHD_GUARD_TEST:-0}" = 1 ] && [ "${CAMESHD_GUARD_TEST_CUT:-}" = after_active ]; then
+        kill -9 "$$"
+    fi
+    nohup sh "$0" watch "$role" "$token" </dev/null > "$(p "/tmp/cameshd-watch-$token.log")" 2>&1 &
+    n=0
+    until [ -f "$state/watch.ready" ] && watch_alive; do
+        n=$((n + 1)); [ "$n" -lt 30 ] || fail watchdog_start_failed
+        sleep .1
+    done
     echo "armed_deadline=$(cat "$state/deadline")"
     ;;
  watch)
@@ -122,13 +187,16 @@ case "$action" in
  apply)
     expected_new=${4:-}; expected_service=${5:-}
     check_snapshot
-    [ -f "$state/watch.ready" ] || fail watchdog_not_ready
+    lock
+    check_snapshot
+    watch_alive
     [ "$(bootid)" = "$(cat "$state/boot_id")" ] || fail boot_changed
     [ "$(( $(cat "$state/deadline") - $(uptime) ))" -gt 90 ] || { [ "${CAMESHD_GUARD_TEST:-0}" = 1 ] || fail deadline_too_close; }
-    [ ! -e "$newbin" ] && [ ! -e "$state/applied" ] || fail already_applied
+    [ ! -e "$newbin" ] && [ ! -L "$newbin" ] && [ ! -e "$state/applied" ] || fail already_applied
     [ "$(hash "$stage/bin/cameshd")" = "$expected_new" ] || fail staged_binary_hash
     [ "$(hash "$stage/files/etc/init.d/wmeshd")" = "$expected_service" ] || fail staged_service_hash
-    : > "$state/newbin.owned" # Before the first possible new binary write.
+    printf '%s %s\n' "$expected_new" "$expected_service" > "$state/planned"
+    printf '%s\n' "$expected_new" > "$state/newbin.owned" # Before first binary write.
     sync
     if ! (cp -p "$stage/bin/cameshd" "$newbin.new.$token" &&
           [ "$(hash "$newbin.new.$token")" = "$expected_new" ] &&
@@ -137,11 +205,17 @@ case "$action" in
           mv -f "$service.new.$token" "$service" &&
           [ "$(hash "$service")" = "$expected_service" ] &&
           service_action restart); then
+        rm -f "$state/lock/owner"; rmdir "$state/lock"; trap - EXIT
         sh "$0" rollback "$role" "$token" || :
         fail apply_failed
     fi
     printf '%s %s\n' "$expected_new" "$expected_service" > "$state/applied"
     sync
+    if [ "$(uptime)" -ge "$(cat "$state/deadline")" ]; then
+        rm -f "$state/lock/owner"; rmdir "$state/lock"; trap - EXIT
+        sh "$0" rollback "$role" "$token" || :
+        fail deadline_passed_during_apply
+    fi
     echo applied
     ;;
  verify)
@@ -150,6 +224,11 @@ case "$action" in
     read -r expected_new expected_service < "$state/applied"
     [ "$(hash "$newbin")" = "$expected_new" ] || fail new_binary_drift
     [ "$(hash "$service")" = "$expected_service" ] || fail service_drift
+    [ "$(hash "$config")" = "$(cat "$state/config.sha256")" ] || fail config_drift
+    if [ "$role" = root ]; then
+        [ "$(hash "$(p /etc/init.d/wmeshd-root-ap)")" = "$(cat "$state/apservice.sha256")" ] || fail root_ap_service_drift
+        [ "$(hash "$(p /usr/libexec/wmeshd-root-ap)")" = "$(cat "$state/aphelper.sha256")" ] || fail root_ap_helper_drift
+    fi
     service_action status >/dev/null || fail service_not_running
     if [ "${CAMESHD_GUARD_TEST:-0}" != 1 ]; then
         pids=$(pidof cameshd) || fail cameshd_process_missing
@@ -162,7 +241,12 @@ case "$action" in
  rollback|boot)
     check_snapshot
     lock
-    [ ! -f "$state/committed" ] || fail already_committed
+    if [ -f "$state/committed" ]; then
+        [ "$action" = boot ] || fail already_committed
+        disarm
+        echo committed_boot_disarmed
+        exit 0
+    fi
     if [ ! -f "$state/rolled_back" ]; then
         if [ "$action" = boot ]; then CAMESHD_GUARD_BOOT=1; export CAMESHD_GUARD_BOOT; fi
         restore
@@ -176,6 +260,7 @@ case "$action" in
     sh "$0" verify "$role" "$token" >/dev/null
     lock
     check_snapshot
+    sh "$0" verify "$role" "$token" >/dev/null
     [ ! -f "$state/rolled_back" ] || fail already_rolled_back
     [ "$(uptime)" -lt "$(cat "$state/deadline")" ] || fail deadline_passed
     : > "$state/committed"

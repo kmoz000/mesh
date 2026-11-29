@@ -111,8 +111,10 @@ or its routes. Require a fresh stable 60-second management and radio baseline.
    size, and the packaged hashes of the service and root AP helper. A later
    merge commit requires a fresh archive and all-new exact hashes.
 2. Implement and VM-test a `cameshd`-specific router-local guard. Snapshot the
-   *current* service, root AP service/helper when present, and UCI config with
-   hashes. Hash and preserve the existing `/usr/sbin/wmeshd` **in place**;
+   *current* main service and UCI config with hashes. Hash the root AP
+   service/helper on root and require those hashes unchanged; this daemon-only
+   trial does not install or restart them. Hash and preserve the existing
+   `/usr/sbin/wmeshd` **in place**;
    never copy or overwrite that 7.4 MiB executable. Do not use the relocated
    `/tmp` candidate12 snapshot for future rollback: it is older than the live
    daemon and disappears on reboot. A persistent active marker,
@@ -190,7 +192,7 @@ approved by this plan**.
    attempt. Explicitly commit this relay guard only after matching readbacks.
 2. **Root second.** Recheck the relay after its guard has committed. Arm an
    independent root timer and S14 boot hook, stage/install the same binary and
-   packaged service/helper files, and restart only the root
+   packaged main service file, and restart only the root
    `/etc/init.d/wmeshd` daemon. Keep the already running root AP supervisors
    and hostapd processes untouched during this no-RF-change rollout. Repeat
    exact process/hash, association, overlay, route, and 600-packet bidirectional
@@ -198,7 +200,7 @@ approved by this plan**.
    new relay must still interoperate with the old root; test that mixed-version
    path before reattempting. The new root AP helper is packaged but its
    post-reboot runtime path remains a separate qualification gate because this
-   rollout deliberately does not restart the AP.
+   rollout deliberately does not install or restart the AP helper.
 3. After both commits, verify both overlay SSH sessions, exact deployed hashes,
    no active guard markers, no second `cameshd`/`wmeshd` process, root AP
    authorization, relay STA association, and 100 ms traffic. Record actual
