@@ -54,9 +54,13 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 			case "STATUS":
 				if current == "0" {
 					reply = "id=0\nssid=mesh\nbssid=" + formatCandidateMAC(oldParent.BSSID) + "\nfreq=5180\nwpa_state=COMPLETED\n"
+				} else if current == "" {
+					reply = "wpa_state=SCANNING\n"
 				} else {
 					reply = "id=1\nssid=mesh\nbssid=" + formatCandidateMAC(newParent.BSSID) + "\nfreq=5955\nwpa_state=COMPLETED\n"
 				}
+			case "LIST_NETWORKS":
+				reply = "network id / ssid / bssid / flags\n0\tmesh\t" + formatCandidateMAC(oldParent.BSSID) + "\t[DISABLED]\n1\tmesh\t" + targetProfileBSSID + "\t\n"
 			case "GET_NETWORK 0 ssid", "GET_NETWORK 1 ssid":
 				reply = "\"mesh\"\n"
 			case "GET_NETWORK 0 key_mgmt", "GET_NETWORK 1 key_mgmt":
@@ -124,7 +128,26 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 		}
 	}
-	// Reuse the fake supplicant for a second expiry. A foreign actor replacing
+	// Exercise loss during the new association, when STATUS has no network ID.
+	spec.DeadlineUptime = deadline()
+	lost, err := startDetachedParentGuardWith(exe, []string{"-test.run=^TestDetachedGuardHelperProcess$"}, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	current = ""
+	mu.Unlock()
+	if err := lost.cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	recovered := current == "0" && selectOld == 2
+	mu.Unlock()
+	if !recovered {
+		t.Fatal("unassociated target did not restore original profile")
+	}
+
+	// Reuse the fake supplicant for another expiry. A foreign actor replacing
 	// the target profile ID must prevent the detached guard from selecting or
 	// deleting any profile.
 	spec.DeadlineUptime = deadline()
@@ -141,7 +164,19 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 	mu.Lock()
 	gotID, calls, removes := current, selectOld, removeCalls
 	mu.Unlock()
-	if gotID != "1" || calls != 1 || removes != 0 {
+	if gotID != "1" || calls != 2 || removes != 0 {
 		t.Fatalf("foreign profile was modified: id=%s selects=%d removes=%d", gotID, calls, removes)
+	}
+}
+
+func TestGuardRejectsAmbiguousSelection(t *testing.T) {
+	s := ParentRollbackSpec{Old: oldParent, OldID: "0", TargetID: "1",
+		OldProfile: parentProfileFingerprint{BSSID: "any"}, NewProfile: parentProfileFingerprint{BSSID: formatCandidateMAC(newParent.BSSID)}}
+	list := "network id / ssid / bssid / flags\n0\tmesh\tany\t[DISABLED]\n1\tmesh\t" + s.NewProfile.BSSID + "\t\n"
+	for _, foreign := range []string{list + "2\tother\tany\t\n", strings.Replace(list, "[DISABLED]", "", 1),
+		strings.Replace(list, s.NewProfile.BSSID, "any", 1), strings.TrimSuffix(list, "\n") + "[DISABLED]\n"} {
+		if onlyGuardTargetSelected(foreign, s) {
+			t.Fatalf("accepted %q", foreign)
+		}
 	}
 }

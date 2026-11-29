@@ -140,10 +140,41 @@ func guardReadback(s ParentRollbackSpec, requireOld bool) (string, error) {
 			!strings.EqualFold(bssid, formatCandidateMAC(s.Target.BSSID)) {
 			return "", ErrParentTrialInvalid
 		}
+	} else if id == "" && (statusField(status, "wpa_state") == "DISCONNECTED" ||
+		statusField(status, "wpa_state") == "SCANNING") {
+		// A failed association can clear STATUS.id. SELECT_NETWORK disables the
+		// previous profile. Validate that selection before recovering from loss.
+		list, err := conn.Request(pfx+"LIST_NETWORKS", 2*time.Second)
+		if err != nil || !onlyGuardTargetSelected(list, s) {
+			return "", ErrParentTrialInvalid
+		}
 	} else if id != s.OldID {
 		return "", ErrParentTrialInvalid
 	}
 	return id, nil
+}
+
+// This recovery path is deliberately limited to two exact profiles. A third
+// network or a change in the selected profile makes the selection ambiguous.
+func onlyGuardTargetSelected(list string, s ParentRollbackSpec) bool {
+	lines := strings.Split(strings.TrimRight(list, "\r\n"), "\n")
+	if len(lines) != 3 || strings.TrimSpace(lines[0]) != "network id / ssid / bssid / flags" {
+		return false
+	}
+	var old, target bool
+	for _, row := range lines[1:] {
+		f := strings.Split(strings.TrimSuffix(row, "\r"), "\t")
+		if len(f) != 4 || f[1] != s.Old.SSID {
+			return false
+		}
+		switch f[0] {
+		case s.OldID:
+			old = strings.EqualFold(f[2], s.OldProfile.BSSID) && f[3] == "[DISABLED]"
+		case s.TargetID:
+			target = strings.EqualFold(f[2], s.NewProfile.BSSID) && (f[3] == "" || f[3] == "[TEMP-DISABLED]")
+		}
+	}
+	return old && target
 }
 
 func guardStatusMatches(status string, a ParentAssociation) bool {
