@@ -14,13 +14,19 @@ While inducing an AP-side fault, run:
 ```
 
 Start it detached **before** a disruptive trial so loss of SSH does not stop
-the measurement:
+the measurement. The current T2 firmware has `/usr/bin/nohup` and no
+`setsid`; verify the PID and output from a second SSH session before fault
+injection. This protects against SSH hangup, not reboot or a broken network
+path. A reboot trial still needs an independent external capture and a
+router-local boot rollback guard:
 
 ```sh
-setsid /tmp/t2-probe -source 10.98.98.1 -target 10.98.98.2 \
+nohup /tmp/t2-probe -source 10.98.98.1 -target 10.98.98.2 \
   -interval 100ms -duration 180s -wait 1s \
   -output /tmp/t2-radio-probe.json \
   >/tmp/t2-radio-probe.stderr 2>&1 </dev/null &
+probe_pid=$!
+echo "$probe_pid" >/tmp/t2-radio-probe.pid
 ```
 
 The probe binds the source IPv4 address and uses one raw ICMP socket. For
