@@ -61,3 +61,15 @@ func TestFTProfileRequiresExpectedPeersAndSuite(t *testing.T) {
 		t.Fatal("accepted missing RRB key")
 	}
 }
+
+func TestTrial5GHz80MHz(t *testing.T) {
+	for _, tc := range []struct {
+		channel int
+		side    string
+	}{{149, "+"}, {153, "-"}, {157, "+"}, {161, "-"}} {
+		p := apFields(trialConfig(apRadio{Channel: tc.channel, Center: 155, Class: 128, Beacon: 100}, "test", "ssid", "/tmp/run", strings.Repeat("a", 48)))
+		if p["op_class"] != "128" || p["ht_capab"] != "[HT40"+tc.side+"]" || p["vht_oper_chwidth"] != "1" || p["he_oper_chwidth"] != "1" || p["eht_oper_chwidth"] != "1" || p["eht_oper_centr_freq_seg0_idx"] != "155" || p["ieee80211w"] != "2" || p["wpa_key_mgmt"] != "SAE" {
+			t.Fatal("5 GHz profile mismatch")
+		}
+	}
+}

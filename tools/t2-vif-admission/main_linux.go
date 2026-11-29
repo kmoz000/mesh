@@ -278,7 +278,7 @@ func run(ap bool, mac string) error {
 }
 func main() {
 	deadline := 18 * time.Second
-	if len(os.Args) > 1 && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g" || os.Args[1] == "ap-holder" || os.Args[1] == "bss-roam-2g" || os.Args[1] == "bss-ft-2g") {
+	if len(os.Args) > 1 && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g" || os.Args[1] == "ap-holder" || os.Args[1] == "bss-roam-2g" || os.Args[1] == "bss-ft-2g" || os.Args[1] == "bss-trial-5g") {
 		deadline = 105 * time.Second
 	}
 	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24") {
@@ -298,9 +298,11 @@ func main() {
 		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], os.Args[4])
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight":
 		err = runAPTrial("ath3", false, "", "", "")
+	case len(os.Args) == 2 && os.Args[1] == "bss-preflight-5g":
+		err = runAPTrial("ath1", false, "", "", "")
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight-2g":
 		err = runAPTrial("ath0", false, "", "", "")
-	case (len(os.Args) == 2 || len(os.Args) == 3) && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g"):
+	case (len(os.Args) == 2 || len(os.Args) == 3) && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g" || os.Args[1] == "bss-trial-5g"):
 		file := ""
 		if len(os.Args) == 3 {
 			file = os.Args[2]
@@ -308,6 +310,8 @@ func main() {
 		stock := "ath3"
 		if os.Args[1] == "bss-trial-2g" {
 			stock = "ath0"
+		} else if os.Args[1] == "bss-trial-5g" {
+			stock = "ath1"
 		}
 		err = runAPTrial(stock, true, file, "", "")
 	case len(os.Args) == 4 && os.Args[1] == "ap-holder" && regexp.MustCompile("^(cap[a-p]{8}|csta[a-p]{8})1$").MatchString(os.Args[2]):

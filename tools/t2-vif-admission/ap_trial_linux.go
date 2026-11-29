@@ -47,7 +47,7 @@ type apRadio struct {
 
 func stockAP(stock string) (apRadio, error) {
 	var r apRadio
-	if stock != "ath3" && stock != "ath0" {
+	if stock != "ath3" && stock != "ath0" && stock != "ath1" {
 		return r, errors.New("unknown trial stock interface")
 	}
 	ap, err := phy(stock)
@@ -89,6 +89,29 @@ func stockAP(stock string) (apRadio, error) {
 		r.Center = r.Channel
 		return r, nil
 	}
+	if stock == "ath1" {
+		matching := width == 80 && r.Channel >= 149 && r.Channel <= 161 && r.Channel%4 == 1 &&
+			r.Center == 155 && r.Freq == 5000+5*r.Channel &&
+			strings.Contains(info, fmt.Sprintf("center1: %d MHz", 5000+5*r.Center)) &&
+			r.Beacon >= 15 && r.Beacon <= 65535 && r.BSSID != ""
+		if !matching || m["vht_oper_chwidth"] != "1" || m["he_oper_chwidth"] != "1" || m["eht_oper_chwidth"] != "1" {
+			return r, errors.New("5 GHz 80 MHz stock radio profile mismatch")
+		}
+		for _, iface := range []string{"ath1", "wmbh1", "wmml1"} {
+			table, e := apRead("iw", "dev", iface, "station", "dump")
+			if e != nil || strings.TrimSpace(table) != "" {
+				return r, errors.New("5 GHz stock station table unavailable or occupied")
+			}
+			// This QSDK can return an empty nl80211 dump for an active peer.
+			vendor, e := apRead("wlanconfig", iface, "list", "sta")
+			header := strings.TrimSpace(vendor)
+			if e != nil || !strings.HasPrefix(header, "ADDR ") || !strings.Contains(header, " RXNSS TXNSS ") || strings.Contains(header, "\n") {
+				return r, errors.New("QSDK station table unavailable or occupied")
+			}
+		}
+		r.Class = 128
+		return r, nil
+	}
 	r.Class = map[int]int{20: 131, 40: 132, 80: 133, 160: 134, 320: 137}[width]
 	if r.Class == 0 || r.Channel < 1 || r.Channel > 233 || r.Channel%4 != 1 || r.Freq != 5950+5*r.Channel || r.Center < 1 || r.Center > 233 || r.Beacon < 15 || r.Beacon > 65535 || !strings.Contains(info, fmt.Sprintf("center1: %d MHz", 5950+5*r.Center)) || r.BSSID == "" {
 		return r, errors.New("stock radio readbacks disagree")
@@ -99,6 +122,13 @@ func trialConfig(r apRadio, name, ssid, ctrl, key string) string {
 	radio := fmt.Sprintf("hw_mode=a\nieee80211ac=1\neht_oper_centr_freq_seg0_idx=%d\n", r.Center)
 	if r.Class == 81 {
 		radio = "hw_mode=g\n"
+	}
+	if r.Class == 128 {
+		secondary := "-"
+		if r.Channel == r.Center-6 || r.Channel == r.Center+2 {
+			secondary = "+"
+		}
+		radio = fmt.Sprintf("hw_mode=a\nieee80211ac=1\nht_capab=[HT40%s]\nvht_oper_chwidth=1\nvht_oper_centr_freq_seg0_idx=%d\nhe_oper_chwidth=1\nhe_oper_centr_freq_seg0_idx=%d\neht_oper_chwidth=1\neht_oper_centr_freq_seg0_idx=%d\n", secondary, r.Center, r.Center, r.Center)
 	}
 	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=%s\nssid=%s\n%schannel=%d\nop_class=%d\nbeacon_int=%d\nieee80211n=1\nieee80211ax=1\nieee80211be=1\nwmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\nsae_pwe=1\nieee80211w=2\nrsn_pairwise=CCMP\n", name, ctrl, ssid, radio, r.Channel, r.Class, r.Beacon, key)
 }
@@ -452,6 +482,14 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string) (er
 		}
 		if ftRole != "" && enabledBridge != bridge || ftRole == "" && !errors.Is(me, os.ErrNotExist) {
 			return errors.New("unexpected AP bridge at enablement")
+		}
+		if r.Class == 128 {
+			info, e := apRead("iw", "dev", name, "info")
+			segment := fmt.Sprintf("(%d MHz), width: 80 MHz, center1: %d MHz", r.Freq, 5000+5*r.Center)
+			if e != nil || !strings.Contains(info, segment) {
+				return errors.New("created BSS width or center readback mismatch")
+			}
+			fmt.Printf("BSS_RADIO iface=%s width_mhz=80 center_mhz=%d\n", name, 5000+5*r.Center)
 		}
 		fmt.Printf("BSS_ENABLED iface=%s bssid=%s frequency=%d beacon=%d key_mgmt=%s required_pmf_config=2 bridge=%s\n", name, got.MAC, r.Freq, r.Beacon, akm, enabledBridge)
 		if saeFile != "" {
