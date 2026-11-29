@@ -13,6 +13,14 @@ MAC = "02:03:7f:12:dd:d0"
 
 
 class BridgeGuardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        runner_dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(runner_dir.cleanup)
+        cls.runner = Path(runner_dir.name) / "runner"
+        subprocess.run(["go", "build", "-o", str(cls.runner), "./cmd/mlo-bridge-runner"],
+                       cwd=SCRIPT.parent.parent, check=True)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
@@ -45,7 +53,8 @@ class BridgeGuardTest(unittest.TestCase):
                         WMESH_MLO_BRIDGE_TEST="1", WMESH_MLO_BRIDGE_STATE=str(self.state),
                         WMESH_MLO_BRIDGE_SYSROOT=str(self.sys),
                         WMESH_MLO_BRIDGE_BOOTFILE=str(self.boot),
-                        WMESH_MLO_BRIDGE_IP=str(self.ip), MOCK_PARENT=str(self.parent),
+                        WMESH_MLO_BRIDGE_IP=str(self.ip), WMESH_MLO_BRIDGE_RUNNER=str(self.runner),
+                        MOCK_PARENT=str(self.parent),
                         MOCK_SYS=str(self.sys))
 
     def call(self, *args, good=True):
@@ -113,6 +122,17 @@ class BridgeGuardTest(unittest.TestCase):
         self.assertNotEqual(self.start(good=False).returncode, 0)
         self.assertFalse((self.parent / "master").exists())
         self.assertFalse(self.state.exists())
+
+    def test_slow_probe_grandchild_cannot_act_after_guard(self):
+        counter = self.root / "probe-count"
+        marker = self.root / "late-action"
+        self.probe.write_text("#!/bin/sh\n"
+                              f"echo x >> '{counter}'\n"
+                              f"if [ $(wc -l < '{counter}') -eq 2 ]; then (sleep 3; touch '{marker}') & sleep 6; fi\n")
+        self.assertNotEqual(self.start(good=False).returncode, 0)
+        self.assertFalse((self.parent / "master").exists())
+        time.sleep(3.5)
+        self.assertFalse(marker.exists(), "probe grandchild survived process-group timeout")
 
     def test_deadline_race_before_attach_cannot_orphan(self):
         clock = self.root / "uptime"

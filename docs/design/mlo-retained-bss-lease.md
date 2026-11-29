@@ -25,15 +25,18 @@ The lease does not attach the parent bridge, create a link, start hostapd,
 or prove QSDK AP/STA coexistence. `tools/t2-mlo-parent-bridge-guard.sh`
 owns only the retained parent's temporary bridge membership. Install its
 `tools/t2-mlo-parent-bridge-boot-hook.sh` as an early OpenWrt init service
-before a trial: install the guard at `/usr/sbin/t2-mlo-parent-bridge-guard`,
-install the hook at `/etc/init.d/mlo-parent-bridge-restore`, enable it so
-`/etc/rc.d/S05mlo-parent-bridge-restore` exists, and create `/etc/aiwifimesh`
-as a root-owned private directory. `start` refuses to arm if the boot hook
-is absent. `start` accepts the observed boot ID, parent ifindex/MAC,
+before a trial using `tools/t2-mlo-parent-bridge-install.sh install` with the
+staged guard script, cross-compiled `cmd/mlo-bridge-runner` binary, and boot
+hook script. The installer writes root-owned binaries and a private SHA-256
+manifest, then enables `/etc/rc.d/S05mlo-parent-bridge-restore`; its `remove`
+operation refuses to delete modified artifacts or an un-restored trial.
+`start` refuses to arm if any installed artifact hash, ownership, or hook
+target differs. `start` accepts the observed boot ID, parent ifindex/MAC,
 target bridge, a 5–180 second duration, and a root-owned executable fallback
 probe. It refuses an already-bridged parent or preflight drift, starts a
 detached router-local watcher before attachment, serializes attach/restore
-with `flock`, bounds each probe and `ip` operation to two seconds, and checks
+with `flock`, bounds each probe and `ip` operation to two seconds through a
+separate process-group runner that kills descendants, and checks
 monotonic uptime before and after attach. It confirms fallback after
 attachment, and writes the lease receipt. `stop` and the watchdog detach
 only that exact parent when its identity and target master still match.
@@ -53,8 +56,10 @@ reject a new provisioning transaction without those platform operations.
 
 Verification for the original lease: `go test ./internal/mloap -count=1`
 passed on macOS and in a root Linux container. The bridge-attach follow-up
-has nine mock-sysfs shell fault tests and a Linux arm64 test-binary build. Its
-new root-only Go tests still require a Linux runtime after the local Docker
+has eleven mock-sysfs shell fault tests, two process-group runner tests, and a
+Linux arm64 test-binary build. The install/remove script has syntax checks
+but has not been exercised on QSDK, so live attachment remains **NO-GO**.
+The new root-only Go tests still require a Linux runtime after the local Docker
 daemon became unavailable. Fault tests reject changed netdev identity, MLD-phy
 membership, active BSS, missing EHT capability, broken fallback, and use of
 the retained lease as a creation receipt. No router was changed.

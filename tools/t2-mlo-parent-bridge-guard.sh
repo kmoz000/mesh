@@ -7,13 +7,15 @@ umask 077
 if [ "${WMESH_MLO_BRIDGE_TEST:-}" = 1 ]; then
     state=$WMESH_MLO_BRIDGE_STATE; sys=$WMESH_MLO_BRIDGE_SYSROOT
     bootfile=$WMESH_MLO_BRIDGE_BOOTFILE; ip=$WMESH_MLO_BRIDGE_IP
+    runner=$WMESH_MLO_BRIDGE_RUNNER
 else
     state=/etc/aiwifimesh/mlo-parent-bridge-trial
     sys=/sys/class/net
     bootfile=/proc/sys/kernel/random/boot_id
     ip=$(command -v ip || :)
+    runner=/usr/sbin/t2-mlo-bridge-runner
 fi
-case "$state:$sys:$bootfile:$ip" in *'..'* ) exit 2;; esac
+case "$state:$sys:$bootfile:$ip:$runner" in *'..'* ) exit 2;; esac
 
 value() { cat "$1" 2>/dev/null || :; }
 uptime() {
@@ -33,21 +35,22 @@ pid_start() {
     awk -F ') ' '{split($2,a," "); if (a[1] != "Z") print a[20]}' "/proc/$1/stat"
 }
 bounded() {
-    "$@" & child=$!
-    n=0
-    while [ "$n" -lt 20 ]; do
-        if ! kill -0 "$child" 2>/dev/null; then wait "$child"; return $?; fi
-        sleep 0.1; n=$((n + 1))
-    done
-    kill -TERM "$child" 2>/dev/null || :
-    sleep 0.1
-    kill -KILL "$child" 2>/dev/null || :
-    wait "$child" 2>/dev/null || :
-    return 124
+    "$runner" 2000 "$@"
 }
 lock_state() {
     exec 9> "$state/lock"
     flock -x 9
+}
+verify_install() {
+    [ "$0" = /usr/sbin/t2-mlo-parent-bridge-guard ] || return 1
+    manifest=/etc/aiwifimesh/mlo-parent-bridge-install.sha256
+    [ -f "$manifest" ] && [ ! -L "$manifest" ] && [ "$(stat -c %u "$manifest")" = 0 ] &&
+    [ "$(stat -c %a "$manifest")" = 600 ] && [ "$(wc -l < "$manifest")" -eq 3 ] || return 1
+    for file in /usr/sbin/t2-mlo-parent-bridge-guard /usr/sbin/t2-mlo-bridge-runner /etc/init.d/mlo-parent-bridge-restore; do
+        [ -f "$file" ] && [ ! -L "$file" ] && [ -x "$file" ] && [ "$(stat -c %u "$file")" = 0 ] || return 1
+        grep -F "  $file" "$manifest" >/dev/null || return 1
+    done
+    sha256sum -c "$manifest" >/dev/null 2>&1
 }
 master() { [ -L "$sys/$1/master" ] || { printf '%s\n' none; return; }; basename "$(readlink "$sys/$1/master")"; }
 valid_name() { case "$1" in ''|*[!a-zA-Z0-9_.-]* ) return 1;; esac; [ "${#1}" -le 15 ]; }
@@ -95,12 +98,13 @@ start)
     case "$seconds" in ''|*[!0-9]*) exit 2;; esac
     [ "$seconds" -ge 5 ] && [ "$seconds" -le 180 ] || exit 2
     [ "${WMESH_MLO_BRIDGE_TEST:-}" = 1 ] || [ "$(id -u)" = 0 ] || exit 2
-    [ -x "$ip" ] && command -v flock >/dev/null 2>&1 && [ -f "$probe" ] && [ -x "$probe" ] && [ ! -L "$probe" ] || exit 2
+    [ -x "$ip" ] && [ -x "$runner" ] && command -v flock >/dev/null 2>&1 && [ -f "$probe" ] && [ -x "$probe" ] && [ ! -L "$probe" ] || exit 2
     if [ "${WMESH_MLO_BRIDGE_TEST:-}" != 1 ]; then [ "$(stat -c %u "$probe")" = 0 ] || exit 2; fi
     if [ "${WMESH_MLO_BRIDGE_TEST:-}" != 1 ]; then
         [ -x /etc/init.d/mlo-parent-bridge-restore ] && [ -L /etc/rc.d/S05mlo-parent-bridge-restore ] || exit 2
         hook=$(readlink /etc/rc.d/S05mlo-parent-bridge-restore)
         [ "$hook" = ../init.d/mlo-parent-bridge-restore ] || [ "$hook" = /etc/init.d/mlo-parent-bridge-restore ] || exit 2
+        verify_install || exit 2
     fi
     [ "$(master "$mld")" = none ] && identity && bounded "$probe" || exit 3
     [ ! -e "$state" ] && mkdir -m 700 "$state" || exit 4
