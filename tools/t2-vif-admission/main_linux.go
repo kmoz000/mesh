@@ -281,15 +281,15 @@ func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "bss-trial-indoor" || os.Args[1] == "bss-trial-2g" || os.Args[1] == "ap-holder" || os.Args[1] == "bss-roam-2g" || os.Args[1] == "bss-ft-2g" || os.Args[1] == "bss-trial-5g") {
 		deadline = 105 * time.Second
 	}
-	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24") {
+	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24" || os.Args[1] == "station-trial5") {
 		deadline = 60 * time.Second
 	}
 	timer := time.AfterFunc(deadline, func() { os.Exit(2) })
 	defer timer.Stop()
 	var err error
 	switch {
-	case len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24"):
-		err = stationTrialMain(os.Args[2:], os.Args[1] == "station-trial24")
+	case len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24" || os.Args[1] == "station-trial5"):
+		err = stationTrialMain(os.Args[2:], os.Args[1])
 	case len(os.Args) == 2 && os.Args[1] == "bss-endpoint-free":
 		err = apEndpointFree()
 	case len(os.Args) == 4 && os.Args[1] == "bss-roam-2g":

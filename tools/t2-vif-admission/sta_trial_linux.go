@@ -100,7 +100,7 @@ func verifyCompletedStation(m map[string]string, bssid, addr, frequency, suite s
 	return nil
 }
 
-func stationEndpoint(name string, verify func() error) error {
+func stationEndpoint(name, peer string, fast bool, verify func() error) error {
 	if err := apEndpointFree(); err != nil {
 		return err
 	}
@@ -116,20 +116,76 @@ func stationEndpoint(name string, verify func() error) error {
 		if err := verify(); err != nil {
 			return err
 		}
-		args := []string{"-c", "198.18.88.1", "-B", "198.18.88.2", "-t", "4", "-P", "1", "-J"}
+		seconds, streams := "4", "1"
+		timeout := 9 * time.Second
+		if fast {
+			seconds, streams = "10", "4"
+			timeout = 16 * time.Second
+		}
+		args := []string{"-c", "198.18.88.1", "-B", "198.18.88.2", "-t", seconds, "-P", streams, "-J"}
 		direction := "station_to_ap"
 		if reverse {
 			args = append(args, "-R")
 			direction = "ap_to_station"
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
-		data, err := exec.CommandContext(ctx, "iperf3", args...).Output()
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
+		cmd := exec.CommandContext(ctx, "iperf3", args...)
+		cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+		stopSample := make(chan struct{})
+		sampleDone := make(chan struct{})
+		if fast {
+			go func() {
+				defer close(sampleDone)
+				tick := time.NewTicker(2 * time.Second)
+				defer tick.Stop()
+				for {
+					select {
+					case <-stopSample:
+						return
+					case <-tick.C:
+						dump, e := apRead("iw", "dev", name, "station", "get", peer)
+						if e != nil {
+							continue
+						}
+						for _, line := range strings.Split(dump, "\n") {
+							line = strings.TrimSpace(line)
+							for _, key := range []string{"rx bitrate:", "tx bitrate:", "rx bytes:", "tx bytes:", "tx retries:", "tx failed:", "signal:"} {
+								if strings.HasPrefix(line, key) {
+									fmt.Printf("RADIO direction=%s %s\n", direction, line)
+									break
+								}
+							}
+						}
+					}
+				}
+			}()
+		}
+		fmt.Printf("TCP_START direction=%s argv=%s\n", direction, strings.Join(append([]string{"iperf3"}, args...), " "))
+		data, err := cmd.Output()
+		close(stopSample)
+		if fast {
+			<-sampleDone
+		}
 		cancel()
 		if err != nil {
 			return fmt.Errorf("iperf3 %s: %w", direction, err)
 		}
 		var result struct {
+			Start struct {
+				TestStart struct {
+					Protocol      string
+					NumStreams    int      `json:"num_streams"`
+					TargetBitrate *float64 `json:"target_bitrate"`
+					Duration      int
+					Reverse       int
+				} `json:"test_start"`
+			}
 			End struct {
+				Sent struct {
+					Bytes       uint64
+					Rate        float64 `json:"bits_per_second"`
+					Retransmits int
+				} `json:"sum_sent"`
 				Received struct {
 					Bytes uint64
 					Rate  float64 `json:"bits_per_second"`
@@ -139,13 +195,22 @@ func stationEndpoint(name string, verify func() error) error {
 		if err := json.Unmarshal(data, &result); err != nil || result.End.Received.Bytes == 0 || result.End.Received.Rate <= 0 {
 			return errors.New("missing iperf3 receiver result")
 		}
+		if fast {
+			pacing := "absent"
+			if rate := result.Start.TestStart.TargetBitrate; rate != nil {
+				pacing = strconv.FormatFloat(*rate, 'f', 0, 64)
+			}
+			fmt.Printf("TCP_JSON direction=%s protocol=%s num_streams=%d duration=%d reverse=%d target_bitrate=%s sent_bytes=%d sender_mbps=%.3f retransmits=%d\n", direction, result.Start.TestStart.Protocol, result.Start.TestStart.NumStreams, result.Start.TestStart.Duration, result.Start.TestStart.Reverse, pacing, result.End.Sent.Bytes, result.End.Sent.Rate/1e6, result.End.Sent.Retransmits)
+		}
 		fmt.Printf("TCP_RECEIVER direction=%s bytes=%d mbit_per_second=%.3f\n", direction, result.End.Received.Bytes, result.End.Received.Rate/1e6)
 	}
 	return verify()
 }
 
 // Supply a second owned BSSID and private bridge address for a controlled handoff.
-func stationTrialMain(args []string, lowerBand bool) (err error) {
+func stationTrialMain(args []string, profile string) (err error) {
+	lowerBand := profile == "station-trial24"
+	fiveGHz := profile == "station-trial5"
 	controlledReconnect := len(args) == 6 && args[5] == "reconnect"
 	ft := len(args) == 6 && args[5] == "ft"
 	mdid := ""
@@ -181,9 +246,15 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 	if lowerBand {
 		stock, socket, frequency = "ath0", "/var/run/hostapd-wifi0", "2417"
 	}
+	if fiveGHz {
+		stock, socket, frequency = "ath1", "/var/run/hostapd-wifi1", "5745"
+	}
 	initial, err := relayBaseline(stock, socket, frequency)
 	if err != nil {
 		return err
+	}
+	if fiveGHz && initial.Channel != "channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz" {
+		return errors.New("relay 5 GHz width/center mismatch")
 	}
 	if len(args) >= 5 {
 		second, e := net.ParseMAC(args[3])
@@ -368,7 +439,7 @@ func stationTrialMain(args []string, lowerBand bool) (err error) {
 				return nil
 			})
 		}
-		return stationEndpoint(name, func() error {
+		return stationEndpoint(name, args[0], fiveGHz, func() error {
 			currentOwner, e := current(name)
 			if e != nil || currentOwner != want {
 				return errors.New("station identity changed")
