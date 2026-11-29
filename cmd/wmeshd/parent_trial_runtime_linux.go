@@ -22,6 +22,7 @@ import (
 // The target identity and root probe are independent of a controller command.
 // No worker is installed unless Enabled and every required witness is present.
 type parentTrialRuntimeConfig struct {
+	Journal        *backhaul.ParentActionJournal
 	Enabled        bool
 	ProtocolV3     bool
 	TargetNode     wmproto.NodeID
@@ -410,7 +411,8 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	if err != nil {
 		return rejected
 	}
-	result := backhaul.RunParentTrial(trial, backhaul.ParentTrialTarget{
+	ops := cfg.Journal.ObserveOps(trial, d.ID, d.Radio, manager.cfg.IfName)
+	result := backhaul.RunParentTrial(ops, backhaul.ParentTrialTarget{
 		Association: backhaul.ParentAssociation{BSSID: d.TargetBSSID,
 			SSID: manager.cfg.SSID, FrequencyMHz: d.FrequencyMHz},
 		Deadline:    time.Duration(d.TrialSeconds) * time.Second,

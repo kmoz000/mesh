@@ -8,6 +8,7 @@ import (
 	"io"
 	"time"
 
+	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/nlwifi"
 	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/wmproto"
@@ -16,6 +17,7 @@ import (
 // linkHealthTracker keeps a short, bounded history for measured backhaul
 // stations. A classifier verdict is telemetry only: it never restarts a link.
 type linkHealthTracker struct {
+	parentActions   *backhaul.ParentActionJournal
 	model           *predict.MLP
 	shadow          *predict.ModelBundle
 	shadowModel     *predict.MLPV2

@@ -303,6 +303,51 @@ def run_cases(only):
                f"longest gap {gap} ms, {lost}/{sent} lost", "longest gap <= 3000 ms", seconds=gap / 1000)
 
 
+def parent_journal_result(case, traffic, control, journal):
+    """Verify the agent's actual mutation calls against the controller and station."""
+    opening = re.search(r"initial_parent=([0-9a-f:]+) target=([0-9a-f:]+)", traffic)
+    final = re.search(r"reconciled_parent=([0-9a-f:]+) authorized_on=(\w+)", traffic)
+    packets = re.search(r"sent=(\d+) received=(\d+) max_reply_gap_ms=([0-9.]+)", traffic)
+    terminal = re.search(rf"reconciled id=(\d+) node={BID} outcome=(\d+) bssid=([0-9a-f]+)", control)
+    if not all((opening, final, packets, terminal)):
+        raise ValueError("missing reconciled parent, station proof or continuous probe result")
+    before, target = opening.groups()
+    applied = case in ("parent-switch", "parent-service-gain")
+    expected = target if applied else before
+    outcome = 2 if applied else 3
+    if final.group(1) != expected or terminal.group(2) != str(outcome) or terminal.group(3) != expected.replace(":", ""):
+        raise ValueError("controller terminal outcome does not match final station association")
+    receipts = [json.loads(line) for line in journal.splitlines() if line.startswith("{")]
+    receipts = [r for r in receipts if r.get("origin") == "cameshd_agent_action_journal"]
+    if not receipts:
+        raise ValueError("missing daemon parent action journal")
+    last = receipts[-1]
+    if not last["boot_id"] or not last["process_epoch"] or last["scope"] != "in_process_parent_trial_calls" or (
+        last["complete"] or last["external_owners"] != "unobserved" or not last["coverage_clock_valid"]
+        or last["clock_gaps"] or last["discarded_through_sequence"] or last["calls_in_progress"]
+        or any((r["boot_id"], r["process_epoch"]) != (last["boot_id"], last["process_epoch"]) for r in receipts)
+    ):
+        raise ValueError("partial, restarted or inconsistent parent journal")
+    events = last["events"]
+    operations = ["join", "join", "commit", "commit"] if applied else ["join", "join", "restore", "restore"]
+    if [e["action"] for e in events] != operations or last["first_sequence"] != 1 or last["last_sequence"] != len(events):
+        raise ValueError("missing parent mutation or terminal receipt")
+    previous = last["coverage_start_uptime_ms"]
+    for index, event in enumerate(events):
+        if event["trial_id"] != int(terminal.group(1)) or event["interface"] != "wmbhsta0" or (
+            event["phase"] != ("begin" if index % 2 == 0 else "returned")
+            or event["bssid"] != (target if index < 2 else expected)
+            or event["sequence"] != index + 1 or event["call_sequence"] != 1 + (index // 2) * 2
+            or not previous <= event["at_uptime_ms"] <= last["coverage_end_uptime_ms"]
+        ):
+            raise ValueError("trial, BSSID, operation interval or recorded sequence differs")
+        previous = event["at_uptime_ms"]
+    return {"case": case, "controller_trial_id": int(terminal.group(1)), "controller_outcome": outcome,
+            "final_authorized_parent": expected, "authorized_on": final.group(2),
+            "sent": int(packets.group(1)), "received": int(packets.group(2)),
+            "maximum_reply_gap_ms": float(packets.group(3)), "journal": last}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=["setup", "test", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "sh", "stop"])
@@ -331,7 +376,15 @@ def main():
             with open(endpoint, "rb") as source:
                 vm("cat > /root/wmesh-measure-endpoint && chmod 755 /root/wmesh-measure-endpoint", stdin=source.read())
         if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss"):
-            print(lab(a.cmd))
+            traffic = lab(a.cmd)
+            print(traffic)
+            if a.json:
+                receipt = parent_journal_result(a.cmd, traffic,
+                                                lab("in C cat /tmp/wmeshd.log"),
+                                                lab("in B cat /tmp/wmeshd.log"))
+                with open(a.json, "w") as stream:
+                    json.dump(receipt, stream, indent=2)
+                    stream.write("\n")
             return
         run_cases(set(filter(None, a.only.split(","))))
     finally:

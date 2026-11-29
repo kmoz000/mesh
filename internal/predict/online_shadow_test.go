@@ -89,7 +89,7 @@ func adaptPair(t *testing.T, f FeaturesV2, outage bool, start time.Time) (Shadow
 }
 
 func journalFixture(p ShadowProposal, start, end float64) []byte {
-	b, _ := json.Marshal(map[string]any{"origin": "local_action_journal", "version": 1, "boot_id": p.BootID,
+	b, _ := json.Marshal(map[string]any{"origin": "local_action_journal", "version": 2, "scope": "all_link_actions", "external_owners": "covered", "boot_id": p.BootID,
 		"link_id": p.LinkID, "radio": p.Radio, "peer_mac": p.PeerMAC, "interface": p.Interface,
 		"source": p.Source, "target": p.Target, "coverage_start_uptime_ms": start,
 		"coverage_end_uptime_ms": end, "first_sequence": 1, "last_sequence": 1,
@@ -171,6 +171,20 @@ func TestShadowAdaptRejectsPoisoningMissingFeaturesAndDrift(t *testing.T) {
 		}},
 		{"substituted_uptime_uncertainty", func(p *ShadowProposal, _ *IndependentOutcome) { p.UptimeErrorMs++ }},
 		{"missing_action_journal", func(_ *ShadowProposal, o *IndependentOutcome) { o.ActionJournalJSON = nil }},
+		{"unknown_external_ownership", func(_ *ShadowProposal, o *IndependentOutcome) {
+			var j map[string]any
+			_ = json.Unmarshal(o.ActionJournalJSON, &j)
+			j["external_owners"] = "unobserved"
+			o.ActionJournalJSON, _ = json.Marshal(j)
+		}},
+		{"legacy_unspecified_coverage", func(_ *ShadowProposal, o *IndependentOutcome) {
+			var j map[string]any
+			_ = json.Unmarshal(o.ActionJournalJSON, &j)
+			j["version"] = 1
+			delete(j, "scope")
+			delete(j, "external_owners")
+			o.ActionJournalJSON, _ = json.Marshal(j)
+		}},
 		{"absent_journal_events", func(p *ShadowProposal, o *IndependentOutcome) {
 			var j map[string]any
 			_ = json.Unmarshal(o.ActionJournalJSON, &j)

@@ -36,7 +36,7 @@ parent_agent() { # namespace, ID, pairwise key, radio, initial AP, extra CLI fla
 	fi
 	# Caller passes only fixture-owned arguments.
 	in_ "$n" sh -c "umask 077; echo '$key' > /etc/wmeshd/control.key
-		WMESH_AP_MODE=relay WMESH_BACKHAUL_SSID='$SSID' WMESH_BACKHAUL_RADIO='$dev' \
+		WMESH_PARENT_ACTION_JOURNAL=1 WMESH_AP_MODE=relay WMESH_BACKHAUL_SSID='$SSID' WMESH_BACKHAUL_RADIO='$dev' \
 		WMESH_BACKHAUL_STA_IF=wmbhsta0 WMESH_BACKHAUL_4ADDR=1 WMESH_BACKHAUL_FREQ=2412 \
 		WMESH_BACKHAUL_BSSID='$first' WMESH_BACKHAUL_KEY_FILE=/etc/wmeshd/net.key \
 		/root/cameshd agent -net '$NET' -id '$id' -controller-id '$CID' -key-id 1 -key-file /etc/wmeshd/control.key \

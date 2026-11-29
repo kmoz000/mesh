@@ -105,6 +105,7 @@ type shadowEvidenceRecord struct {
 	GPSAvailable       *bool              `json:"gps_available,omitempty"`
 	AttackStatus       string             `json:"attack_status"`
 	OutcomeStatus      string             `json:"outcome_status"`
+	ActionJournalEpoch string             `json:"action_journal_epoch,omitempty"`
 	ActionJournalState string             `json:"action_journal_state"`
 }
 
@@ -121,6 +122,10 @@ func (h *linkHealthTracker) emitShadowEvidence(radio uint8, peer [6]byte, ifname
 		Interface: ifname, Sequence: h.evidenceRows, Severity: rules.Severity, RuleBits: rules.Triggered,
 		Features: state.v2Features, AttackStatus: "unknown", OutcomeStatus: "not_observed",
 		ActionJournalState: "not_verified", ReadinessReason: "independent_outcome_and_attack_provenance_unavailable"}
+	if h.parentActions != nil {
+		record.ActionJournalEpoch = h.parentActions.Epoch()
+		record.ActionJournalState = "in_process_parent_trial_only"
+	}
 	if uptime, uncertainty, err := kernelUptimeAt(now); err == nil {
 		record.ObservedUptimeMs, record.UptimeErrorMs = uptime, uncertainty
 	} else {
@@ -132,7 +137,7 @@ func (h *linkHealthTracker) emitShadowEvidence(radio uint8, peer [6]byte, ifname
 		record.ReadinessReason = "source_route_unverified"
 	}
 	// The daemon lacks an independent 100 ms traffic outcome, an RF attack
-	// attestation and an action-free interval journal. This event is a local
+	// attestation and an action journal covering all independent owners. This event is a local
 	// deterministic observation, never a pseudo-label for Apply.
 	record.HighConfidence = false
 	_ = json.NewEncoder(h.evidenceTrace).Encode(record)

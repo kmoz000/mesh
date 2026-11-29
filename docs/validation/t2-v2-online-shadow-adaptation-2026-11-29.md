@@ -26,8 +26,9 @@ jamming, association attacks, injected faults, model-influenced actions,
 unverified radio actions, local probe errors and deterministic/probe
 disagreement all refuse training. The caller's old action-free boolean has
 been removed. A versioned same-boot local action journal must cover the full
-proposal and probe window with no actions or gaps. No such complete producer
-is currently wired to the daemon, so field updates remain disabled. The
+proposal and probe window with no actions or gaps. The [daemon parent-trial journal](parent-action-journal-2026-11-29.md) now
+records its own Join, Commit and Restore calls. Its partial coverage of local
+interventions still leaves field updates disabled. The
 adapter never trains from its own
 predictions or from `suspected` incident wording. Without independent
 attribution, congestion and RF anomalies retain **unknown cause**.

@@ -8,9 +8,12 @@ import (
 	"math"
 )
 
-// actionJournal is a coverage contract for a future trusted local journal
-// producer. The present daemon does not emit it; absence always blocks Apply.
+// actionJournal is the full-ownership coverage contract used for learning.
+// The daemon emits a narrower record of its own parent calls; unknown platform
+// or external actions always prevent it from satisfying this contract.
 type actionJournal struct {
+	Scope           string  `json:"scope"`
+	ExternalOwners  string  `json:"external_owners"`
 	Origin          string  `json:"origin"`
 	Version         uint16  `json:"version"`
 	BootID          string  `json:"boot_id"`
@@ -40,7 +43,8 @@ func verifyActionJournal(raw []byte, p ShadowProposal, probe verifiedProbe) (str
 	if err := json.Unmarshal(raw, &j); err != nil {
 		return "", err
 	}
-	if j.Origin != "local_action_journal" || j.Version != 1 || !j.Complete ||
+	if j.Origin != "local_action_journal" || j.Version != 2 || !j.Complete ||
+		j.Scope != "all_link_actions" || j.ExternalOwners != "covered" ||
 		j.BootID != p.BootID || j.LinkID != p.LinkID || j.Radio != p.Radio ||
 		j.PeerMAC != p.PeerMAC || j.Interface != p.Interface || j.Source != p.Source || j.Target != p.Target ||
 		math.IsNaN(j.CoverageStartMs) || math.IsNaN(j.CoverageEndMs) ||

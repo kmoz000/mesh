@@ -1954,12 +1954,20 @@ func runAgent(args []string) error {
 	if os.Getenv("WMESH_PREDICT_V2_SHADOW") == "1" {
 		health.shadowTrace = os.Stderr
 	}
-	if os.Getenv("WMESH_PREDICT_V2_EVIDENCE") == "1" {
+	var actions *backhaul.ParentActionJournal
+	evidenceEnabled := os.Getenv("WMESH_PREDICT_V2_EVIDENCE") == "1"
+	if evidenceEnabled || os.Getenv("WMESH_PARENT_ACTION_JOURNAL") == "1" {
 		boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
 		if err != nil || strings.TrimSpace(string(boot)) == "" {
 			return errors.New("agent shadow evidence: kernel boot ID unavailable")
 		}
 		health.kernelBoot = strings.TrimSpace(string(boot))
+		actions = backhaul.NewParentActionJournal(health.kernelBoot, journalUptime)
+		stopJournal := publishParentActions(actions, os.Stderr)
+		defer stopJournal()
+	}
+	if evidenceEnabled {
+		health.parentActions = actions
 		health.evidenceTrace = os.Stderr
 		health.evidenceBinding = shadowEvidenceBinding{source: os.Getenv("WMESH_PREDICT_V2_SOURCE"), target: os.Getenv("WMESH_PREDICT_V2_TARGET")}
 	}
@@ -1999,6 +2007,7 @@ func runAgent(args []string) error {
 		}
 	}
 	parentRuntimeCfg := parentTrialRuntimeConfig{
+		Journal: actions,
 		Enabled: *parentTrial, ProtocolV3: *protocolV3,
 		DynamicTargets: *parentDiscovered,
 		TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
