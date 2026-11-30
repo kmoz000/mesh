@@ -1,0 +1,3 @@
+# Reverse application-latency search
+
+The two 2.10 Gbit/s paced windows exceeded the 10 ms application p95. On the same installed 160 MHz association, start at 80% of that offer and multiply the offer by 0.8 after any failed window. Cap the search at five distinct levels and seven total 18-second slots inside the original queue watchdog. Stop after two passing slots at the same offer. At each level require receiver payload of at least 98% of the offer, all 160 transactions complete within 80 ms, p95 at most 10 ms across every attempt, valid scheduling, and zero bulk TCP retransmissions. The lower receiver floor identifies a service-preserving fallback. The original 2 Gbit/s acceptance gate is reported separately. A higher untested intermediate rate could also pass.
