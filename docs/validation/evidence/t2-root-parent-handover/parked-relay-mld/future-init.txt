@@ -1,0 +1,7 @@
+future_command_verified=true
+future_environment_verified=true
+relay_source_verified=true
+station_ownership=runtime_check_required
+future_config_sha256=8419aaad155a0788aafd27b550513e1a4011a272ff08e461febc7f38f081f2ea
+observed_root_ip=10.98.98.1
+observed_relay_source=10.98.98.2

@@ -1,0 +1,27 @@
+proof_absent=1
+legacy_agent_pid=23267
+wmbhmld0: present ifindex=34 flags=0x1403 operstate=down
+master=absent
+phy=mld-phy0
+carrier=0
+	type managed
+	wiphy 1
+	4addr: on
+Not connected.
+wmbhml0: absent
+wmbhml1: absent
+wmbhsta0: present ifindex=396 flags=0x1043 operstate=up
+master=absent
+phy=phy3
+carrier=1
+	type managed
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+connected=true
+wifi2.mldphy_name=mld-phy0
+wifi3.mldphy_name=mld-phy0
+mld_ipv4_count=0
+mld_ipv4_route_count=0
+mld_named_ctrl_socket_count=0
+active_single_current_unpinned=1 profiles=1
+installed_owner_marker_configured=no

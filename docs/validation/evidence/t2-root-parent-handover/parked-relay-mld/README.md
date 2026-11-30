@@ -1,0 +1,5 @@
+# Relay MLD ownership remains unresolved
+
+The relay's installed MLO preference names two radios in the same SoC MLD group. The dormant managed MLD master has ifindex 34 and wdev 0x100000002, four-address mode, no bridge master, no IPv4 addresses or routes, no named WPA control socket, no carrier and no connected AP. Its flags are 0x1403: it is administratively up. The two expected subordinate interface names are absent. The active single station has ifindex 396 and wdev 0x300000068 on phy3, carrier 1 and one current, unpinned SAE network with required PMF. No explicit sysfs upper/lower link joined the single station to the MLD master.
+
+Project commit c254f726 checks the configured MLD master and member names in `mloIdleForParentTrialLocked`. With the MLO profile configured, an extant master causes this guard to decline ownership promotion. Neither absence of carrier nor matching radio-group names establishes which process owns that master. The new binary's read-only relay render matched the expected command and environment; the operator marker was not issued, the stock agent was not stopped, and no parent trial or switch was attempted.
