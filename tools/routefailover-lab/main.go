@@ -21,7 +21,18 @@ func main() {
 	})
 	if err == nil {
 		defer m.Close()
-		_, err = m.Reconcile(*target)
+		var changed bool
+		changed, err = m.Reconcile(*target)
+		if err == nil && changed && *host != "" {
+			var owner string
+			owner, err = m.InspectOwner()
+			if err == nil && owner != *target {
+				err = fmt.Errorf("unexpected service owner %q", owner)
+			}
+			if err == nil {
+				err = (routefailover.LinuxOps{}).AnnounceAddress(owner, m.Config().Address)
+			}
+		}
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
