@@ -79,7 +79,8 @@ create_bridge(){
 	ip link add name "$br" address "$(cat "$s/mac")" type bridge || return 1
 	bridge_owned || return 1
 	cat "/sys/class/net/$br/ifindex" >"$s/ifindex"
-	ip link set "$br" up &&
+	ip link set "$br" up || return 1
+	[ "$split" != 1 ] || return 0
 	ip addr add 198.18.54.1/30 dev "$br" &&
 	ip addr add 198.18.55.1/30 dev "$br"
 }
@@ -126,10 +127,20 @@ ap_receipt()(
 	done
 	return 1
 )
+peer_net()(
+	read -r pid netns portidx endpointmac <"$s/endpoint" || return 1
+	case "$pid:$portidx" in *[!0-9:]*) return 1;; esac
+	[ "$pid" -gt 1 ] && [ "$portidx" = "$(cat /sys/class/net/ca-c-port/ifindex)" ] &&
+	[ "$(basename "$(readlink /sys/class/net/ca-c-port/master)")" = "$br" ] || return 1
+	exec 6<"/proc/$pid/ns/net" || return 1
+	[ "$(readlink /proc/self/fd/6)" = "$netns" ] || return 1
+	nsenter --net=/proc/self/fd/6 "$@"
+)
 publish_ready(){
 	bridge_owned || return 1
 	ap_receipt phy0 wifi0 2417 '' >"$s/new-ready" || return 1
 	if [ "$split" = 1 ]; then
+		peer_net ip -4 -o addr show dev ca-c-end | awk '$4=="198.18.54.1/30"{a++} $4=="198.18.55.1/30"{b++} END{exit !(a==1 && b==1 && NR==2)}' || return 1
 		ap_receipt phy2 wifi1 5745 'five_' >>"$s/new-ready" || return 1
 		awk -F= '$1=="ifname"{a=$2} $1=="five_ifname"{b=$2} $1=="bssid"{x=$2} $1=="five_bssid"{y=$2}
 			END{exit !(a && b && x && y && a!=b && x!=y)}' "$s/new-ready" || return 1
@@ -146,10 +157,10 @@ verify_peer()(
 	all=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$vif" all_sta) || return 1
 	[ "$(printf '%s\n' "$all" | grep -E '^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$')" = "$sta" ] || return 1
 	iw dev "$vif" station get "$sta" | grep -Fq "Station $sta (on $vif)" || return 1
-	ip -4 route get "$ipaddr" from "$src" | grep -Fq " dev $br " || return 1
-	result=$(ping -I "$src" -c 2 -W 1 "$ipaddr") || return 1
+	peer_net ip -4 route get "$ipaddr" from "$src" | grep -Fq " dev ca-c-end " || return 1
+	result=$(peer_net ping -I "$src" -c 2 -W 1 "$ipaddr") || return 1
 	printf '%s\n' "$result" | grep -Eq '2 packets transmitted, 2 (packets )?received, 0% packet loss' || return 1
-	ip -4 neigh show to "$ipaddr" dev "$br" | awk -v ip="$ipaddr" -v mac="$bridge_mac" '
+	peer_net ip -4 neigh show to "$ipaddr" dev ca-c-end | awk -v ip="$ipaddr" -v mac="$bridge_mac" '
 		$1==ip && ($NF=="REACHABLE" || $NF=="DELAY" || $NF=="STALE") {
 			for (i=1;i<NF;i++) if ($i=="lladdr" && $(i+1)==mac) n++
 		} END{exit n!=1}' || return 1
@@ -172,8 +183,8 @@ verify_pair()(
 	[ "$#" = 4 ] && pair_live || exit 1
 	ap=$(sed -n 's/^ifname=//p' "$stage/ready")
 	ap5=$(sed -n 's/^five_ifname=//p' "$stage/ready")
-	macs=$(printf '%s\n' "$@" "$(cat "/sys/class/net/$ap/address")" "$(cat "/sys/class/net/$ap5/address")" "$(cat "/sys/class/net/$br/address")")
-	[ "$(printf '%s\n' "$macs" | sort -u | wc -l)" -eq 7 ] || exit 1
+	macs=$(printf '%s\n' "$@" "$(cat "/sys/class/net/$ap/address")" "$(cat "/sys/class/net/$ap5/address")" "$(cat "/sys/class/net/$br/address")" "$(awk '{print $4}' "$s/endpoint")")
+	[ "$(printf '%s\n' "$macs" | sort -u | wc -l)" -eq 8 ] || exit 1
 	if printf '%s\n' "$macs" | grep -Evq '^([0-9a-f][02468ace]:)([0-9a-f]{2}:){4}[0-9a-f]{2}$'; then exit 1; fi
 	if printf '%s\n' "$macs" | grep -Fxq '00:00:00:00:00:00'; then exit 1; fi
 	a=$(verify_peer "$ap" wifi0 "$1" "$2" 54) && b=$(verify_peer "$ap5" wifi1 "$3" "$4" 55) || exit 1
@@ -198,6 +209,7 @@ restore(){
 			[ ! -e "/sys/class/net/$n" ] || exit 1
 		done
 	fi
+	if [ "$split" = 1 ]; then [ ! -e /sys/class/net/ca-c-port ] || exit 1; fi
 	drop_bridge || exit 1
 	private_inventory >"$s/final-inventory" && cmp -s "$s/initial-inventory" "$s/final-inventory" || exit 1
 	: >"$stage/restored"
@@ -221,6 +233,10 @@ start(){
 	[ "$(id -u)" = 0 ] && private "$stage" 700 && private "$0" 700 || return 1
 	for file in cameshd wmeshd-root-ap hold; do private "$stage/$file" 700 && [ -f "$stage/$file" ] || return 1; done
 	private "$stage/sae" 600 && [ -f "$stage/sae" ] && grep -Exq '[0-9a-fA-F]{64}' "$stage/sae" || return 1
+	if [ "$split" = 1 ]; then
+		[ ! -e /sys/class/net/ca-c-port ] && command -v nsenter >/dev/null || return 1
+		nsenter --net=/proc/self/ns/net true || return 1
+	fi
 	[ ! -e "$stage/ready" ] && [ ! -e "$stage/stop" ] && [ ! -e "$stage/restored" ] && [ ! -e "/sys/class/net/$br" ] || return 1
 	mkdir -m 700 "$s" || return 1
 	cat "$csa/deadline" >"$s/csa-deadline" || return 1

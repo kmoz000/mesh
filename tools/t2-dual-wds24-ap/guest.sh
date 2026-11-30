@@ -51,7 +51,14 @@ for reason in stock-client crashed-watch-deadline; do
 		for i in $(seq 1 6); do [ ! -f "$D/helper-running-$band" ] || break; sleep 1; done
 		[ -f "$D/helper-running-$band" ] && ns test -e "/sys/class/net/br-c24w/brif/wmtest${band}"
 	done
-	ns ip -4 -o addr show dev br-c24w | awk '$4=="198.18.54.1/30"{a=1} $4=="198.18.55.1/30"{b=1} END{exit !(a&&b)}'
+	if [ "$bands" = "2g 5g" ]; then
+		[ -z "$(ns ip -4 -o addr show dev br-c24w)" ]
+		read -r pid netns idx mac <"$D/state/endpoint"
+		[ "$(readlink /proc/"$pid"/ns/net)" = "$netns" ]
+		ns nsenter -t "$pid" -n ip -4 -o addr show dev ca-c-end
+	else
+		ns ip -4 -o addr show dev br-c24w
+	fi | awk '$4=="198.18.54.1/30"{a=1} $4=="198.18.55.1/30"{b=1} END{exit !(a&&b)}'
 	case "$reason" in stock-client) touch "$D/fake-stock-client";; *) kill -9 "$(cat "$D/state/watch.pid")";; esac
 	for i in $(seq 1 18); do [ ! -f "$D/restored" ] || break; sleep 1; done
 	[ -f "$D/restored" ] && ! ns ip link show br-c24w 2>/dev/null || exit 1

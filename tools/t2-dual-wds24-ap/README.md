@@ -3,7 +3,10 @@
 The exact stage path selects the fixture. The existing
 `/tmp/camesh-dual-wds24-ap` stage runs one 2.4 GHz AP. The
 `/tmp/camesh-split-wds-ap` stage runs one 2.4 GHz and one 5 GHz AP with
-private SSID `ca-split-wds` and shared bridge `br-c24w`. The split fixture
+private SSID `ca-split-wds` and shared bridge `br-c24w`. A private veth
+behind that bridge carries both test IP addresses inside a dedicated network
+namespace. The test therefore exercises forwarding without depending on
+INPUT permissions for new bridges in the stock host firewall. The split fixture
 requires prior successful station admission on the other chassis.
 
 Stage the guard as `guard`, the ARM64 holder as `hold`, the daemon as
@@ -21,12 +24,12 @@ The ready file publishes `ifname` and `bssid` for 2417 MHz/20 MHz plus
 `five_ifname` and `five_bssid` for 5745 MHz/80 MHz. Guard startup alone
 does not establish peer authorization or transit.
 
-After the .38 station owner supplies both actual station and bridge MACs
+After the .38 station owner supplies both actual station MACs and the source MACs of the endpoints behind their bridges
 and verifies its local service, run the following command on .39. Its two
 reverse ICMP tests use the independent 198.18.54.1→.2 and 198.18.55.1→.2
 addresses. The fixture checks hostapd MFP/WDS authorization, the kernel
 station table, each neighbor MAC and the dynamic FDB entry on the expected
-distinct WDS child. All station, bridge and AP addresses must be distinct.
+distinct WDS child. All endpoint, station, bridge and AP MAC addresses must be distinct.
 
 ```sh
 /tmp/camesh-split-wds-ap/guard verify "$sta24" "$bridge_a" "$sta5" "$bridge_b"

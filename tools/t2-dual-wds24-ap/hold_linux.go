@@ -72,6 +72,13 @@ func run() error {
 	if !allowed(stage) {
 		return fmt.Errorf("trial window closed")
 	}
+	if stage == splitStage && band == "2g" {
+		endpoint, err := startPeerEndpoint(stage)
+		if err != nil {
+			return err
+		}
+		defer func() { endpoint.Process.Kill(); endpoint.Wait() }()
+	}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT)
 	defer signal.Stop(signals)
