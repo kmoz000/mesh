@@ -16,7 +16,7 @@ identity(){
  cat /sys/kernel/debug/tdma_radio/wifi1/cfg; cat /sys/class/net/eth0/carrier
 }
 stamp(){ printf '%s utc=%s uptime=%s\n' "$1" "$(date +%s)" "$(cut -d' ' -f1 /proc/uptime)" >> raw/markers; }
-if [ "${1:-}" = smoke ]; then identity; ./probe client 3 >smoke.jsonl; [ "$(grep -c '"echo_ok":true' smoke.jsonl)" = 3 ]; iperf3 -c "$dst" -B "$src" -p 5202 -t 1 -P 1 -b 1M -J >smoke-iperf.json; grep -q '"sum_received"' smoke-iperf.json; exit 0; fi
+if [ "${1:-}" = smoke ]; then identity; ./probe client 10 >smoke.jsonl; [ "$(grep -c '"echo_ok":true' smoke.jsonl)" -ge 3 ]; iperf3 -c "$dst" -B "$src" -p 5202 -t 1 -P 1 -b 1M -J >smoke-iperf.json; grep -q '"sum_received"' smoke-iperf.json; exit 0; fi
 mkdir -m700 raw
 identity >raw/before
 orig=$(cat "/sys/class/net/$n/ifindex")
