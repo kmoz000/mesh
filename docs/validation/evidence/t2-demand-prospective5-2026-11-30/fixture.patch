@@ -1,0 +1,22 @@
+--- a/tools/t2-vif-admission/main_linux.go
++++ b/tools/t2-vif-admission/main_linux.go
+@@ -285 +285 @@
+-		deadline = 105 * time.Second
++		deadline = 235 * time.Second
+--- a/tools/t2-vif-admission/ap_trial_linux.go
++++ b/tools/t2-vif-admission/ap_trial_linux.go
+@@ -575,0 +576 @@
++			if stock == "ath1" && !native4 { until = time.Now().Add(200 * time.Second) }
+@@ -590 +591 @@
+-				if native4 || btm {
++				if native4 || btm || stock == "ath1" {
+--- a/docs/validation/evidence/t2-ai5-controlled-root-2026-11-30/fieldprobe.go
++++ b/docs/validation/evidence/t2-ai5-controlled-root-2026-11-30/fieldprobe.go
+@@ -16,2 +16,2 @@
+-const clientIP = "198.18.88.5"
+-const target = "198.18.88.4:5202"
++const clientIP = "198.18.88.1"
++const target = "198.18.88.2:5206"
+@@ -98 +98 @@
+-		record := map[string]any{"seq": seq, "kernel_boot_id": strings.TrimSpace(string(boot)), "unix_ns": began.UnixNano(), "end_unix_ns": done.UnixNano(), "uptime_ms": uptime, "uptime_error_ms": 10, "scheduled_unix_ns": due.UnixNano(), "scheduler_late_ms": began.Sub(due).Seconds() * 1000, "source": clientIP, "source_port": port, "destination": target, "interface": "cawlan5", "netns": "cawcli5", "deadline_ms": timeout.Milliseconds(), "connect_ms": dialed.Sub(began).Seconds() * 1000, "elapsed_ms": done.Sub(began).Seconds() * 1000, "connected": connected, "echo_ok": echo, "reply_bytes": responseBytes, "error": msg}
++		record := map[string]any{"seq": seq, "kernel_boot_id": strings.TrimSpace(string(boot)), "unix_ns": began.UnixNano(), "end_unix_ns": done.UnixNano(), "uptime_ms": uptime, "uptime_error_ms": 10, "scheduled_unix_ns": due.UnixNano(), "scheduler_late_ms": began.Sub(due).Seconds() * 1000, "source": clientIP, "source_port": port, "destination": target, "interface": os.Getenv("TRIAL_AP"), "netns": "initial", "deadline_ms": timeout.Milliseconds(), "connect_ms": dialed.Sub(began).Seconds() * 1000, "elapsed_ms": done.Sub(began).Seconds() * 1000, "connected": connected, "echo_ok": echo, "reply_bytes": responseBytes, "error": msg}
