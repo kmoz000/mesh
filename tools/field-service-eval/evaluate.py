@@ -170,6 +170,8 @@ def main():
                     help='Exact client interface carrying the independent probe')
     ap.add_argument('--role', choices=('development', 'holdout'), required=True)
     ap.add_argument('--provenance', choices=('natural', 'controlled', 'unknown'), default='unknown')
+    ap.add_argument('--service-stop-uptime-ms', type=float,
+                    help='Verified fixture teardown time on the same kernel boot; exclude it and later probes')
     ap.add_argument('--output', required=True)
     args = ap.parse_args()
     raw_rf = read_bytes(args.trace)
@@ -182,10 +184,16 @@ def main():
     if replay['raw_trace_sha256'] != digest(raw_rf):
         raise ValueError('RF content hash mismatch')
     probes = validate_service(raw_service, replay['boot'], args.service_interface, args.source, args.destination)
+    excluded = 0
+    if args.service_stop_uptime_ms is not None:
+        excluded = sum(p['uptime_ms'] >= args.service_stop_uptime_ms for p in probes)
+        probes = [p for p in probes if p['uptime_ms'] < args.service_stop_uptime_ms]
     report = evaluate(replay, probes, args.role, {'trace_path': args.trace, 'service_path': args.service,
                         'model_path': args.model, 'service_interface': args.service_interface,
                         'service_source': args.source, 'service_destination': args.destination,
-                        'service_sha256': digest(raw_service), 'kind': args.provenance})
+                        'service_sha256': digest(raw_service), 'kind': args.provenance,
+                        'service_stop_uptime_ms': args.service_stop_uptime_ms,
+                        'excluded_fixture_teardown_attempts': excluded})
     Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True)+'\n')
 
 

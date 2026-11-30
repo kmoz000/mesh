@@ -34,6 +34,9 @@ class FieldEvaluationTest(unittest.TestCase):
         with_gap = probes(60)
         with_gap[30]['scheduler_late_ms'] = 30
         self.assertFalse(e.covered_before_onset(with_gap, 2000, 6000))
+        clipped = [p for p in probes(60) if p['uptime_ms'] < 5900]
+        self.assertEqual(e.onsets(clipped), [])
+        self.assertFalse(e.complete_zero_loss(clipped, 2000, 14000))
 
     def test_identity_and_sequence_refusal(self):
         import json
