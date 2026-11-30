@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import patch
-from native_demand import features, score
+from native_demand import features, score, verify_emitted
 
 
 def frame(i,tx=4,rx=8,peer="02:00:00:00:00:01"):
@@ -46,6 +46,28 @@ class NativeFeaturesTest(unittest.TestCase):
         self.assertEqual(set(features(rows)), {2, 3, 5, 10, 12})
         del rows[1]["native_context"]
         self.assertNotIn(3, features(rows))
+
+    def test_verify_device_decision_and_rule_abstention(self):
+        model = {"threshold": 1, "native_load_threshold_mbps": 9}
+        live = {"model_sha256": "abcd", "decision_score": 2, "warning_threshold": 1,
+                "warning": True, "profile": "unvalidated_shadow"}
+        row = {"native_service_congestion_advisory": live}
+        verify_emitted(row, model, "abcd", 2, 11)
+        with self.assertRaisesRegex(ValueError, "without comparable inputs"):
+            verify_emitted(row, model, "abcd", None, None)
+        with self.assertRaisesRegex(ValueError, "different native model"):
+            verify_emitted(row, model, "ffff", 2, 11)
+        live["warning"] = False
+        with self.assertRaisesRegex(ValueError, "warning differs"):
+            verify_emitted(row, model, "abcd", 2, 11)
+        live["warning"] = True
+        row["native_total_rate_rule"] = {
+            "source_model_sha256": "abcd", "warning": True, "observed_native_total_mbps": 11,
+            "warning_threshold_mbps": 9, "profile": "matched_local_scheduler_profile_shadow"}
+        with self.assertRaisesRegex(ValueError, "rule differs"):
+            verify_emitted(row, model, "abcd", 2, 11)
+        live["profile"] = row["native_total_rate_rule"]["profile"]
+        verify_emitted(row, model, "abcd", 2, 11)
 
     def test_comparator_missingness_does_not_change_native_denominator(self):
         rows = [frame(i) for i in range(1, 5)]

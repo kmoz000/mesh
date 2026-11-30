@@ -153,7 +153,34 @@ def train(rfpath, oraclepath):
                 development_service_sha256=oracle["service_sha256"])
 
 
-def score(model,rfpath,oraclepath):
+def verify_emitted(row, model, digest, logit, demand):
+    live = row.get("native_service_congestion_advisory")
+    rule = row.get("native_total_rate_rule")
+    if logit is None:
+        if live is not None or rule is not None:
+            raise ValueError("device emitted a native advisory without comparable inputs")
+        return
+    if not isinstance(live, dict) or live.get("model_sha256") != digest:
+        raise ValueError("missing device decision or different native model digest")
+    device_score = live.get("decision_score")
+    if (type(device_score) not in (float, int) or
+            not math.isclose(device_score, logit, abs_tol=1e-12, rel_tol=0) or
+            live.get("warning_threshold") != model["threshold"] or
+            live.get("warning") is not (logit >= model["threshold"])):
+        raise ValueError("device congestion score or warning differs from frozen replay")
+    if live.get("profile") == "unvalidated_shadow" and rule is None:
+        return
+    threshold = model["native_load_threshold_mbps"]
+    if (live.get("profile") != "matched_local_scheduler_profile_shadow" or
+            not isinstance(rule, dict) or rule.get("profile") != live["profile"] or
+            rule.get("source_model_sha256") != digest or rule.get("warning_threshold_mbps") != threshold or
+            type(rule.get("observed_native_total_mbps")) not in (float, int) or
+            not math.isclose(rule["observed_native_total_mbps"], demand, abs_tol=1e-12, rel_tol=1e-12) or
+            rule.get("warning") is not (demand >= threshold)):
+        raise ValueError("device total-rate rule differs from its profile or frozen replay")
+
+
+def score(model,rfpath,oraclepath, *, live_digest=None):
     rows,oracle,vectors=inputs(rfpath,oraclepath)
     if oracle["role"]=="holdout" and (model["development_rf_sha256"]==oracle["rf_sha256"] or
                                       model["development_service_sha256"]==oracle["service_sha256"]):
@@ -178,11 +205,16 @@ def score(model,rfpath,oraclepath):
         alarms = {"no_alarm": False}
         if seq in previous:
             alarms["earlier_head"] = previous[seq]
+        logit = demand = None
         if seq in vectors:
             x, demand = vectors[seq]
             logit = model["intercept"] + sum(v*w for v,w in zip(x,model["coefficients"],strict=True))
             alarms["native"] = logit >= model["threshold"]
             alarms["native_load"] = demand >= model["native_load_threshold_mbps"]
+        if live_digest:
+            verify_emitted(r, model, live_digest, logit, demand)
+            if r.get("native_total_rate_rule") is not None:
+                alarms["device_native_load"] = r["native_total_rate_rule"]["warning"]
         advice = r.get("service_congestion_advisory")
         if advice is not None and type(advice.get("warning")) is bool:
             alarms["seven_feature"] = advice["warning"]
@@ -198,7 +230,10 @@ def score(model,rfpath,oraclepath):
         outcome = label["outcome"]
         oracle_counts[outcome if outcome in ("positive", "negative") else "censored"] += 1
     result={}
-    for key in ("native","native_load","seven_feature","earlier_head","no_alarm"):
+    comparators = ["native", "native_load", "seven_feature", "earlier_head", "no_alarm"]
+    if live_digest:
+        comparators.append("device_native_load")
+    for key in comparators:
         tp=fp=positives=negatives=0
         eligible=set()
         warned={}
@@ -235,8 +270,17 @@ if __name__=="__main__":
     for name in ("rf","oracle"):
         parser.add_argument("--"+name,type=Path,required=True)
     parser.add_argument("--model",type=Path)
+    parser.add_argument("--verify-emitted", action="store_true",
+                        help="require on-device model parity and score the actual scheduler-gated rule separately")
     args=parser.parse_args()
     if args.action=="score" and not args.model:
         parser.error("use --model with score")
-    output=train(args.rf,args.oracle) if args.action=="fit" else score(json.loads(raw(args.model)),args.rf,args.oracle)
+    if args.verify_emitted and args.action != "score":
+        parser.error("--verify-emitted requires score")
+    if args.action == "fit":
+        output = train(args.rf, args.oracle)
+    else:
+        payload = raw(args.model)
+        digest = hashlib.sha256(payload).hexdigest() if args.verify_emitted else None
+        output = score(json.loads(payload), args.rf, args.oracle, live_digest=digest)
     print(json.dumps(output,indent=2))
