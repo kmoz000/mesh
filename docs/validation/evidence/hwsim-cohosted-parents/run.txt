@@ -1,0 +1,18 @@
+dde48effa1773f4fbee87b0d27454368f0a3c0d20de5ccc9409a41b74f0a2b81  /tmp/ca-four-final-elf
+agent=A uplink=causta parent=02:00:00:00:02:00
+agent=B uplink=cubsta parent=02:00:00:00:02:00
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+agent=L uplink=cleafsta parent=02:00:00:00:01:00
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+10.77.0.1 from 10.77.0.3 dev br-l uid 0 
+root authorized A=42:00:00:00:00:00 dev=wmbh0.sta1 B=02:00:00:00:00:00 dev=wmbh0.sta2 leaf_before=wmbh0.sta1
+parent-trial: queued id=1 node=d0000000000000000000000000000004 target=b0000000000000000000000000000003
+parent-trial: admission id=1 reason=slow_service current_rssi_dbm=-14 current_noise_dbm=0 retry_permil=0 service_samples=3 min_connect_ms=12 budget_ms=5 oldest_ms=4910
+parent-trial: reconciled id=1 node=d0000000000000000000000000000004 outcome=2 bssid=420000000100
+parent-service: id=1 stage=baseline bssid=020000000100 upload_bps=14485965 download_bps=14879651 connect_us=13597 upload_connect_us=12652
+parent-service: id=1 stage=candidate bssid=420000000100 upload_bps=15257903 download_bps=15221315 connect_us=375 upload_connect_us=373
+Connected to 42:00:00:00:01:00 (on cleafsta)
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+5 packets transmitted, 5 received, 0% packet loss, time 437ms
+root leaf_after=wmbh0.sta2

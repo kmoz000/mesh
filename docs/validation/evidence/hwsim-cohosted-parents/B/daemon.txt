@@ -1,0 +1,12 @@
+wmeshd agent started ether=0x88b5 observer-joins=1 boot=191a60c95e9f6a48 rx_timestamp=true wmm_vo=true busy_poll=0µs
+events: nl80211=true hostapd_listeners=1
+vendor-ie: injected on 1 interfaces
+agent: backhaul formation enabled (radio phy38 if=cubsta ssid="ca-parent-front")
+nl80211: cmd=19 ifindex=8 mac=020000000200
+nl80211: cmd=19 ifindex=5 mac=420000000300
+agent backhaul up: cubsta <-> 02:00:00:00:02:00 signal=-14dBm rx=24Mbit/s
+nl80211: cmd=19 ifindex=6 mac=420000000300
+nl80211: cmd=20 ifindex=5 mac=420000000300
+sta-connect: 420000000300 iface=wmbh1
+sta-disconnect: 420000000300 iface=wmbh1
+Terminated
