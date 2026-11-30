@@ -181,8 +181,7 @@ func runPredictSample(args []string, out io.Writer) error {
 			// The daemon has already assessed this complete rule window and
 			// selected its measured rate baseline. Use the same deterministic
 			// result; it remains distinct from a future traffic-outage label.
-			window := state.samples
-			rules := predict.CheckRules(window[len(window)-1], window[len(window)-2], state.model.MaxTXRate)
+			rules := state.lastRules
 			teacher = &rules
 		}
 		var advisory *missingCounterAdvisory

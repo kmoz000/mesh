@@ -70,6 +70,38 @@ func TestLinkHealthResetsOnReassociation(t *testing.T) {
 	}
 }
 
+func TestLinkHealthFullWidthRateCollapseAndMissingRate(t *testing.T) {
+	h := &linkHealthTracker{}
+	now := time.Unix(230, 0)
+	s := nlwifi.Station{MAC: [6]byte{2}, SignalDBm: -50,
+		TxBitrate100kbps: 120000, HaveSignal: true, HaveTx: true,
+		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	h.observe(1, s, now)
+	s.TxPackets = 20
+	s.TxBitrate100kbps = 20000
+	h.observe(1, s, now.Add(time.Second))
+	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
+	if state.lastRules.Triggered&predict.RuleMCSCollapse == 0 || state.samples[0].TXRateKbps != 65535 ||
+		len(state.ruleRates) != 2 || state.ruleRates[0] != 120000 {
+		t.Fatalf("live full-width collapse or V1 compatibility failed: rules=%+v samples=%+v rates=%v",
+			state.lastRules, state.samples, state.ruleRates)
+	}
+	s.HaveTx = false
+	s.TxBitrate100kbps = 0
+	h.observe(1, s, now.Add(2*time.Second))
+	if len(state.samples) != 0 || len(state.ruleRates) != 0 || state.lastRules.Triggered != 0 {
+		t.Fatalf("missing rate retained a deterministic window: samples=%d rates=%d rules=%+v",
+			len(state.samples), len(state.ruleRates), state.lastRules)
+	}
+	s.HaveTx = true
+	s.TxPackets = 40
+	s.TxBitrate100kbps = 20000
+	h.observe(1, s, now.Add(3*time.Second))
+	if state.lastRules.Triggered&predict.RuleMCSCollapse != 0 || len(state.ruleRates) != 1 {
+		t.Fatalf("returning rate used stale maximum: rules=%+v rates=%v", state.lastRules, state.ruleRates)
+	}
+}
+
 func TestLinkHealthUsesValidSurveyWithoutInventingMissingData(t *testing.T) {
 	h := &linkHealthTracker{}
 	s := nlwifi.Station{MAC: [6]byte{2}, SignalDBm: -45,

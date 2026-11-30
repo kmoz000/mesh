@@ -2,6 +2,39 @@ package predict
 
 import "testing"
 
+func TestCheckRulesWithTXRateFullWidthAndPresence(t *testing.T) {
+	cur, prev := Observation{RSSI: -50, TXRateKbps: 20000}, Observation{RSSI: -50}
+	if got := CheckRules(cur, prev, 65535); got.Triggered&RuleMCSCollapse != 0 {
+		t.Fatal("legacy clamped rate unexpectedly detected the high-rate collapse")
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 20000, true, 120000); got.Triggered&RuleMCSCollapse == 0 {
+		t.Fatalf("120000 -> 20000 collapse missed: %+v", got)
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 0, false, 120000); got.Triggered&RuleMCSCollapse != 0 {
+		t.Fatalf("missing rate treated as zero: %+v", got)
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 0, true, 120000); got.Triggered&RuleMCSCollapse == 0 {
+		t.Fatalf("measured zero rate did not collapse: %+v", got)
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 0, true, ^uint32(0)); got.Triggered&RuleMCSCollapse == 0 {
+		t.Fatalf("full-width maximum overflowed: %+v", got)
+	}
+}
+
+func TestCheckRulesWithTXRateNormalRangeParity(t *testing.T) {
+	prev := Observation{RSSI: -50, TXPackets: 10}
+	for _, maximum := range []uint16{0, 1, 100, 12000, 65535} {
+		for _, current := range []uint16{0, 1, 25, 2000, 12000, 65535} {
+			cur := Observation{RSSI: -50, TXRateKbps: current, TXPackets: 20}
+			want := CheckRules(cur, prev, maximum)
+			got := CheckRulesWithTXRate(cur, prev, uint32(current), true, uint32(maximum))
+			if got != want {
+				t.Fatalf("rate=%d max=%d: measured=%+v legacy=%+v", current, maximum, got, want)
+			}
+		}
+	}
+}
+
 func TestRuleRSSIDrop(t *testing.T) {
 	prev := Observation{RSSI: -40}
 	cur := Observation{RSSI: -55} // dropped 15 dB

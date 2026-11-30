@@ -35,11 +35,14 @@ func pushObservation(window []predict.ObservationV2, obs predict.ObservationV2) 
 }
 
 func currentSeverity(window []predict.ObservationV2) uint8 {
-	var fastest uint16
+	var fastest uint32
 	for _, obs := range window {
-		fastest = max(fastest, obs.TXRateKbps)
+		if obs.HasTXRate {
+			fastest = max(fastest, obs.TXRate100Kbps)
+		}
 	}
-	return predict.CheckRules(window[7].Observation, window[6].Observation, fastest).Severity
+	cur := window[7]
+	return predict.CheckRulesWithTXRate(cur.Observation, window[6].Observation, cur.TXRate100Kbps, cur.HasTXRate, fastest).Severity
 }
 
 type gapScore struct {

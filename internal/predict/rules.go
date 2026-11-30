@@ -51,6 +51,14 @@ type RuleResult struct {
 // Note: rssi_drop checks previous.RSSI - current.RSSI > 12 (a drop
 // means the current reading is lower than the previous one).
 func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
+	return CheckRulesWithTXRate(current, previous, uint32(current.TXRateKbps), true, uint32(maxTXRate))
+}
+
+// CheckRulesWithTXRate uses the full nl80211 TX bitrate (100 kbps units) for
+// the relative collapse rule. Presence is explicit: an unavailable rate must
+// not be interpreted as a measured zero. Other V1 rules and features are
+// identical to CheckRules.
+func CheckRulesWithTXRate(current, previous Observation, txRate100Kbps uint32, hasTXRate bool, maxTXRate100Kbps uint32) RuleResult {
 	var r RuleResult
 
 	// Rule 0: rssi_drop — RSSI fell more than 12 dB.
@@ -81,9 +89,12 @@ func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
 	}
 
 	// Rule 3: mcs_collapse — TX rate < 25% of max observed.
-	if maxTXRate > 0 {
-		threshold := uint32(maxTXRate) * mcsCollapsePercent / 100
-		if uint32(current.TXRateKbps) < threshold {
+	if hasTXRate && maxTXRate100Kbps > 0 {
+		// Widen before multiplying so even a maximum near MaxUint32 cannot
+		// overflow. Integer truncation preserves the old threshold for
+		// every rate representable in the V1 observation.
+		threshold := uint64(maxTXRate100Kbps) * mcsCollapsePercent / 100
+		if uint64(txRate100Kbps) < threshold {
 			r.Triggered |= RuleMCSCollapse
 			r.Severity = escalate(r.Severity, SeverityDegrading)
 		}

@@ -167,13 +167,16 @@ func run() error {
 			// The real daemon requires signal, TX rate, retries, failures and
 			// packets for its teacher. Only failures vary in this generator.
 			teacher := -1
-			if obs.HasTXFailed {
+			if obs.HasTXFailed && obs.HasTXRate && obs.HasTXPackets && obs.HasTXRetries {
 				// Match the daemon's rolling eight-read rate baseline.
-				var maxTeacherRate uint16
+				var maxTeacherRate uint32
 				for _, sample := range ring {
-					maxTeacherRate = max(maxTeacherRate, sample.TXRateKbps)
+					if sample.HasTXRate {
+						maxTeacherRate = max(maxTeacherRate, sample.TXRate100Kbps)
+					}
 				}
-				teacher = int(predict.CheckRules(obs.Observation, ring[len(ring)-2].Observation, maxTeacherRate).Severity)
+				teacher = int(predict.CheckRulesWithTXRate(obs.Observation, ring[len(ring)-2].Observation,
+					obs.TXRate100Kbps, obs.HasTXRate, maxTeacherRate).Severity)
 			}
 			fmt.Fprintf(out, ",%d,%d,%d", warningMargin(model, features), warningMargin(other, features), teacher)
 		} else if model != nil {

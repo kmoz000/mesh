@@ -41,6 +41,8 @@ type linkHealthKey struct {
 type linkHealthState struct {
 	advisory       advisoryState
 	samples        []predict.Observation
+	ruleRates      []uint32 // full-width TX rates, aligned with samples
+	lastRules      predict.RuleResult
 	v2Samples      []predict.ObservationV2
 	v2Features     predict.FeaturesV2
 	student        *predict.RuleStudent
@@ -79,6 +81,15 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
 	shadowActive := h.learnCurrentRules || h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
+		if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
+			// A missing read breaks the measured-rate baseline as well as the
+			// packet-delta window; it cannot become a zero-rate sample.
+			st.samples = st.samples[:0]
+			st.ruleRates = st.ruleRates[:0]
+			st.lastRules = predict.RuleResult{}
+			st.model.MaxTXRate = 0
+			st.bad, st.good, st.candidate, st.class, st.full = 0, 0, 0, 0, 0
+		}
 		if h.learnCurrentRules {
 			if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
 				st.forgetRuleStudent()
@@ -137,6 +148,8 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	if rulesReady && len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
 		state.samples[len(state.samples)-1].TXPackets-s.TxPackets <= 1<<31 {
 		state.samples = state.samples[:0]
+		state.ruleRates = state.ruleRates[:0]
+		state.lastRules = predict.RuleResult{}
 		state.forgetRuleStudent()
 		state.v2Samples = state.v2Samples[:0]
 		state.model.MaxTXRate = 0
@@ -157,14 +170,19 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	}
 	if rulesReady {
 		state.samples = append(state.samples, obs)
+		state.ruleRates = append(state.ruleRates, s.TxBitrate100kbps)
 		if len(state.samples) > linkHealthWindow {
 			copy(state.samples, state.samples[1:])
 			state.samples = state.samples[:linkHealthWindow]
+			copy(state.ruleRates, state.ruleRates[1:])
+			state.ruleRates = state.ruleRates[:linkHealthWindow]
 		}
 	} else {
 		// A missing rule counter invalidates the live V1 window. V2 still
 		// records its explicit missingness for field collection.
 		state.samples = state.samples[:0]
+		state.ruleRates = state.ruleRates[:0]
+		state.lastRules = predict.RuleResult{}
 		state.model.Model = nil
 		state.model.MaxTXRate = 0
 		state.bad, state.good, state.candidate, state.class, state.full = 0, 0, 0, 0, 0
@@ -272,7 +290,14 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 			state.model.MaxTXRate = sample.TXRateKbps
 		}
 	}
-	assessment := state.model.Assess(state.samples)
+	var maxRuleRate uint32
+	for _, rate := range state.ruleRates {
+		if rate > maxRuleRate {
+			maxRuleRate = rate
+		}
+	}
+	assessment := state.model.AssessMeasured(state.samples, s.TxBitrate100kbps, s.HaveTx, maxRuleRate)
+	state.lastRules = assessment.Rules
 	if h.learnCurrentRules && state.studentSamples == linkHealthWindow && h.ruleBase != nil && len(state.samples) == linkHealthWindow && predict.V2WindowReady(state.v2Samples) {
 		if state.student == nil {
 			state.student = new(predict.RuleStudent)

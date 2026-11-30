@@ -7,6 +7,22 @@ import (
 	"testing"
 )
 
+func TestPredictorAssessMeasuredKeepsV1FeaturesAndFullRateRule(t *testing.T) {
+	model := &MLP{} // tied logits predict healthy
+	p := Predictor{Model: model}
+	ring := []Observation{
+		{RSSI: -50, TXRateKbps: 65535},
+		{RSSI: -50, TXRateKbps: 20000},
+	}
+	got := p.AssessMeasured(ring, 20000, true, 120000)
+	if !got.NNUsed || got.Rules.Triggered&RuleMCSCollapse == 0 || got.Class != SeverityDegrading {
+		t.Fatalf("measured rule/model arbitration failed: %+v", got)
+	}
+	if got := p.AssessMeasured(ring, 0, false, 120000); got.Rules.Triggered&RuleMCSCollapse != 0 {
+		t.Fatalf("missing measured rate collapsed: %+v", got)
+	}
+}
+
 // TestAssessRulesOnly verifies that without an NN model, rules alone
 // determine the verdict.
 func TestAssessRulesOnly(t *testing.T) {
