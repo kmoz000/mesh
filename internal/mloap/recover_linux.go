@@ -26,6 +26,7 @@ import (
 // RecoverySpec is a creation-time receipt for a disposable, dedicated MLD.
 // A matching name discovered at runtime never constitutes ownership.
 type RecoverySpec struct {
+	ControlBackend    string           `json:"control_backend,omitempty"`
 	Scope             string           `json:"scope"`
 	BootID            string           `json:"boot_id"`
 	MLD               string           `json:"mld"`
@@ -78,6 +79,9 @@ func ReadRecoverySpec(path string) (RecoverySpec, error) {
 	}
 	if dec.Decode(new(any)) != io.EOF {
 		return s, ErrLinuxOwnership
+	}
+	if s.ControlBackend != "" && s.ControlBackend != "grouped" && s.ControlBackend != "per_member" {
+		return s, fmt.Errorf("unknown AP recovery control backend %q", s.ControlBackend)
 	}
 	if s.Scope != "cameshd_private_mesh_mld" || s.MLD == "" || !validRecoveryMAC(s.MAC) || !validRecoveryMAC(s.LeafMAC) || s.IfIndex <= 0 || s.Phy < 0 || s.HostapdPID <= 1 || s.HostapdStartTicks == 0 || !filepath.IsAbs(s.HostapdGlobal) {
 		return s, ErrLinuxOwnership
@@ -395,8 +399,22 @@ func (r *LinuxRecovery) VerifyFallback() error {
 }
 
 func (r *LinuxRecovery) EnableMember(i int) error { return r.ok(i, "ENABLE") }
-func (r *LinuxRecovery) DisableMLD() error        { return r.ok(0, "DISABLE_MLD") }
-func (r *LinuxRecovery) EnableMLD() error         { return r.ok(0, "ENABLE_MLD") }
+func (r *LinuxRecovery) DisableMLD() error        { return r.setMLD(false) }
+func (r *LinuxRecovery) EnableMLD() error         { return r.setMLD(true) }
+func (r *LinuxRecovery) setMLD(enable bool) error {
+	switch r.Spec.ControlBackend {
+	case "", "grouped":
+		if enable {
+			return r.ok(0, "ENABLE_MLD")
+		}
+		return r.ok(0, "DISABLE_MLD")
+	case "per_member":
+		return setRecoveryMembers(r, [2]int{r.Spec.Links[0].ID, r.Spec.Links[1].ID}, enable)
+	default:
+		return ErrLinuxOwnership
+	}
+}
+
 func (r *LinuxRecovery) ok(i int, command string) error {
 	out, err := r.ctrl(i, command)
 	if err != nil {
@@ -404,6 +422,9 @@ func (r *LinuxRecovery) ok(i int, command string) error {
 	}
 	if out != "OK" {
 		return fmt.Errorf("%s not acknowledged", command)
+	}
+	if command == "DISABLE" && r.Spec.ControlBackend == "per_member" {
+		recoveryAfterDisableHook()
 	}
 	return nil
 }
@@ -640,7 +661,7 @@ func RunEnableWatch(ctx context.Context, specPath, guardDir string) error {
 			if state.MemberEnabled[0] && state.MemberEnabled[1] {
 				return nil
 			}
-			if state.MemberEnabled[0] != state.MemberEnabled[1] {
+			if s.ControlBackend != "per_member" && state.MemberEnabled[0] != state.MemberEnabled[1] {
 				for i, enabled := range state.MemberEnabled {
 					if !enabled {
 						if err := r.EnableMember(i); err != nil {

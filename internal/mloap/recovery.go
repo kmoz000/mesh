@@ -126,3 +126,60 @@ func RecoverMember(ctx context.Context, c RecoveryControl, interval time.Duratio
 		}
 	}
 }
+
+type memberControls interface {
+	VerifyOwner() error
+	ReadState() (RecoveryState, error)
+	ok(int, string) error
+}
+
+// The primary member (lowest advertised ID) goes down last and comes up first.
+// A watchdog may enter with either member already enabled. Every readback
+// includes per-socket identity and the kernel/hostapd station enumerations.
+func setRecoveryMembers(c memberControls, ids [2]int, enable bool) error {
+	first, second := 0, 1
+	if (ids[0] < ids[1]) != enable {
+		first, second = second, first
+	}
+	read := func() ([2]bool, error) {
+		if err := c.VerifyOwner(); err != nil {
+			return [2]bool{}, err
+		}
+		state, err := c.ReadState()
+		if err != nil {
+			return [2]bool{}, err
+		}
+		if state.ForeignClients != 0 {
+			return [2]bool{}, errors.New("foreign station appeared during AP recovery")
+		}
+		return state.MemberEnabled, nil
+	}
+	seen, err := read()
+	if err != nil {
+		return err
+	}
+	cmd := "ENABLE"
+	if !enable {
+		if seen != [2]bool{true, true} {
+			return errors.New("both members must be enabled before reset")
+		}
+		cmd = "DISABLE"
+	}
+	for _, i := range [2]int{first, second} {
+		if seen[i] == enable {
+			continue
+		}
+		if err := c.ok(i, cmd); err != nil {
+			return fmt.Errorf("member %d %s: %w", ids[i], cmd, err)
+		}
+		seen[i] = enable
+		after, err := read()
+		if err != nil {
+			return err
+		}
+		if after != seen {
+			return fmt.Errorf("member %d %s readback changed", ids[i], cmd)
+		}
+	}
+	return nil
+}

@@ -3,6 +3,7 @@ package mloap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -128,6 +129,82 @@ func TestRecoverMemberTimeoutDoesNotMutate(t *testing.T) {
 	for _, c := range f.calls {
 		if c == "arm" || c == "disable" {
 			t.Fatal("unexpected action")
+		}
+	}
+}
+
+type perMemberFake struct {
+	state       RecoveryState
+	commands    []string
+	failures    map[string]bool
+	ownerChecks int
+	loseOwnerAt int
+	stale       bool
+}
+
+func (f *perMemberFake) VerifyOwner() error {
+	f.ownerChecks++
+	if f.ownerChecks == f.loseOwnerAt {
+		return ErrTrial
+	}
+	return nil
+}
+func (f *perMemberFake) ReadState() (RecoveryState, error) { return f.state, nil }
+func (f *perMemberFake) ok(i int, cmd string) error {
+	key := fmt.Sprintf("%d %s", i, cmd)
+	f.commands = append(f.commands, key)
+	if f.failures[key] {
+		return ErrTrial
+	}
+	if !f.stale {
+		f.state.MemberEnabled[i] = cmd == "ENABLE"
+	}
+	return nil
+}
+
+func TestPerMemberPartialDisableAndWatchRestore(t *testing.T) {
+	// The receipt declares the high ID first. It goes down first, rises last.
+	ids := [2]int{11, 3}
+	f := &perMemberFake{state: RecoveryState{MemberEnabled: [2]bool{true, true}}, failures: map[string]bool{"1 DISABLE": true}}
+	if err := setRecoveryMembers(f, ids, false); err == nil {
+		t.Fatal("accepted partial disable")
+	}
+	if got := f.state.MemberEnabled; got != [2]bool{false, true} {
+		t.Fatal(got)
+	}
+	if err := setRecoveryMembers(f, ids, true); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"0 DISABLE", "1 DISABLE", "0 ENABLE"}
+	if !reflect.DeepEqual(f.commands, want) {
+		t.Fatalf("commands %v", f.commands)
+	}
+	f.commands = nil
+	f.state.MemberEnabled = [2]bool{}
+	f.failures = map[string]bool{"0 ENABLE": true}
+	if err := setRecoveryMembers(f, ids, true); err == nil {
+		t.Fatal("accepted partial enable")
+	}
+	f.failures = nil
+	if err := setRecoveryMembers(f, ids, true); err != nil {
+		t.Fatal(err)
+	}
+	want = []string{"1 ENABLE", "0 ENABLE", "0 ENABLE"}
+	if !reflect.DeepEqual(f.commands, want) {
+		t.Fatalf("commands %v", f.commands)
+	}
+}
+
+func TestPerMemberStopsOnChangedIdentityOrStaleReadback(t *testing.T) {
+	for _, f := range []*perMemberFake{
+		{loseOwnerAt: 2}, {stale: true},
+	} {
+		f.state.MemberEnabled = [2]bool{true, true}
+		if err := setRecoveryMembers(f, [2]int{3, 11}, false); err == nil {
+			t.Fatal("accepted changed readback")
+		}
+		if !reflect.DeepEqual(f.commands, []string{"1 DISABLE"}) {
+			t.Fatal(f.commands)
 		}
 	}
 }
