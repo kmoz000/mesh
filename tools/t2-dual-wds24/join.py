@@ -41,6 +41,7 @@ def main():
     p.add_argument("-F", required=True, dest="config")
     p.add_argument("--staged-nsenter", action="store_true",
                    help="use the verified private nsenter executable in each role's stage")
+    p.add_argument("--front-pair", action="store_true", help="bounded DOWN-only AP pair admission on the joined 5 GHz station PHY")
     p.add_argument("station")
     p.add_argument("ap")
     args = p.parse_args()
@@ -114,9 +115,18 @@ def main():
         macs = result.split()
         if len(macs) != 4 or len(set(macs)) != 4 or not all(MAC.fullmatch(v) for v in macs):
             raise ValueError("invalid or repeated station/forwarded source")
+        if args.front_pair:
+            sta(f"cd {STA} && test -x cameshd && test -x front && "
+                f"nohup sh {STA}/guard front-start </dev/null >{STA}/run/front.log 2>&1 &")
+            wait_for(lambda: published(sta, STA, "run/front-active"), 5)
         proof = ap(f"sh {AP}/guard verify " + " ".join(macs))
         if "split_upstream_forwarding=verified" not in proof.splitlines():
             raise RuntimeError("missing independent AP forwarding proof")
+        if args.front_pair:
+            print(sta(f"sh {STA}/guard front-check"), flush=True)
+            sta(f"touch {STA}/run/front-stop")
+            if wait_for(lambda: sta(f"test ! -f {STA}/run/front-done || cat {STA}/run/front-done"), 4) != "0":
+                raise RuntimeError("front pair did not exit cleanly")
         print(proof, flush=True)
     finally:
         failures = []

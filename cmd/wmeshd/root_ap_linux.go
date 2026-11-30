@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -395,6 +396,8 @@ func rootAPHoldNumeric(args []string) error {
 	radio := fs.String("radio", "", "QSDK radio netdev")
 	ready := fs.String("ready-dir", "", "private supervisor rendezvous under /tmp/run")
 	parent := fs.Int("parent", 0, "supervisor PID")
+	pairSpec := fs.String("pair-station", "", "hold two APs beside this live WDS station: name,ifindex,station MAC,BSSID")
+	pairTTL := fs.Duration("pair-duration", 0, "explicit pair lease lifetime (max 60s)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -416,6 +419,10 @@ func rootAPHoldNumeric(args []string) error {
 	if err != nil || phy < 0 || label != "phy"+strconv.Itoa(phy) {
 		return errors.New("invalid AP phy")
 	}
+	pair, err := parseAPHoldPair(*pairSpec, *pairTTL, phy)
+	if err != nil {
+		return err
+	}
 	leaseDir := "/var/run/wmeshd-auto-ath-" + label
 	lock, err := privateAPDir(leaseDir, true)
 	if err != nil {
@@ -433,6 +440,30 @@ func rootAPHoldNumeric(args []string) error {
 	defer socket.Close()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	defer stop()
+	if pair != nil {
+		// The fixture's parent is the directly spawning single-threaded ash.
+		// Keep this kernel task alive so even a stopped worker loses its
+		// socket-owned APs when its supervisor disappears.
+		runtime.LockOSThread()
+		defer runtime.UnlockOSThread()
+		if _, _, e := syscall.Syscall6(syscall.SYS_PRCTL, 1, uintptr(syscall.SIGKILL), 0, 0, 0, 0); e != 0 {
+			return e
+		}
+		if os.Getppid() != *parent {
+			return errors.New("pair supervisor changed")
+		}
+		if _, e := os.Lstat(filepath.Join(*ready, "interfaces")); !errors.Is(e, os.ErrNotExist) {
+			return errors.New("pair rendezvous already exists or cannot be inspected")
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *pairTTL)
+		defer cancel()
+		if err := pair.check(ctx); err != nil {
+			return err
+		}
+	}
+	var names []string
+	var identities []func() bool
 	for _, name := range numericAPCandidates(strings.TrimSpace(string(prior))) {
 		if _, e := os.Lstat(filepath.Join("/sys/class/net", name)); !errors.Is(e, os.ErrNotExist) {
 			continue
@@ -450,6 +481,12 @@ func rootAPHoldNumeric(args []string) error {
 		if e = syscall.Flock(int(held.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
 			held.Close()
 			continue
+		}
+		if pair != nil {
+			if err := pair.check(ctx); err != nil || os.Getppid() != *parent {
+				held.Close()
+				return errors.Join(errors.New("pair admission lost its station or supervisor"), err)
+			}
 		}
 		iface, mac, e := socket.NewOwnedInterface(phy, name, nl80211.InterfaceTypeAP)
 		if e != nil {
@@ -495,14 +532,35 @@ func rootAPHoldNumeric(args []string) error {
 				cleanupNumericAPFiles(dir, held, iface, mac)
 			}
 		}()
-		if e := writePrivateAtomic(filepath.Join(leaseDir, "selected"), []byte(name+"\n")); e != nil {
+		names = append(names, name)
+		identities = append(identities, matches)
+		if pair != nil && len(names) == 1 {
+			continue
+		}
+		for _, match := range identities {
+			if !match() {
+				return errors.New("numeric VIF changed before activation")
+			}
+		}
+		if e := ctx.Err(); e != nil {
 			return e
 		}
-		if !matches() {
-			return errors.New("numeric VIF changed before activation")
-		}
-		if e := writePrivateAtomic(filepath.Join(*ready, "interface"), []byte(name+"\n")); e != nil {
-			return e
+		if pair == nil {
+			if e := writePrivateAtomic(filepath.Join(leaseDir, "selected"), []byte(name+"\n")); e != nil {
+				return e
+			}
+			if e := writePrivateAtomic(filepath.Join(*ready, "interface"), []byte(name+"\n")); e != nil {
+				return e
+			}
+		} else {
+			if e := pair.check(ctx); e != nil {
+				return e
+			}
+			withdraw, e := publishAPPair(*ready, names)
+			if e != nil {
+				return e
+			}
+			defer withdraw()
 		}
 		tick := time.NewTicker(250 * time.Millisecond)
 		defer tick.Stop()
@@ -514,8 +572,15 @@ func rootAPHoldNumeric(args []string) error {
 				if os.Getppid() != *parent {
 					return nil
 				}
-				if !matches() {
-					return errors.New("numeric AP replaced or removed")
+				for _, match := range identities {
+					if !match() {
+						return errors.New("numeric AP replaced or removed")
+					}
+				}
+				if pair != nil {
+					if e := pair.check(ctx); e != nil {
+						return e
+					}
 				}
 			}
 		}

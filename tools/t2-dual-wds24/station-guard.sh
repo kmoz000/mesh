@@ -18,6 +18,10 @@ done
 if [ "$join" = 1 ]; then
 	[ ! -L "$s/bridges" ] && [ -f "$s/bridges" ] && [ "$(stat -c '%u:%a' "$s/bridges")" = 0:700 ] || exit 1
 	. "$s/bridges"
+	if [ -e "$s/front" ]; then
+		[ ! -L "$s/front" ] && [ -f "$s/front" ] && [ "$(stat -c '%u:%a' "$s/front")" = 0:700 ] || exit 1
+		. "$s/front"
+	fi
 fi
 tables_empty(){
 	rows=$(iw dev "$1" station dump) && [ -z "$rows" ] || return 1
@@ -39,6 +43,7 @@ inventory(){
 		case "$phy:$split" in phy0:*|phy2:1) ;; *) continue;; esac
 		name=${f%/phy80211}; name=${name##*/}
 		case "$name" in cawds24|cawds25) continue;; esac
+		if [ "${1:-}" = live ] && [ "$phy" = phy2 ] && [ "$join" = 1 ] && [ -e "$s/front" ] && [ -e "$s/run/front.pid" ] && front_owns "$name"; then continue; fi
 		printf '%s %s\n' "$phy" "$name"
 	done | sort
 }
@@ -68,7 +73,7 @@ stock(){
 identity(){
 	cat /proc/sys/kernel/random/boot_id
 	sha256sum /etc/config/wireless
-	inventory
+	inventory live
 	for n in eth0 ath0 wifi0 wmbh0 $extra; do
 		cat "/sys/class/net/$n/ifindex" "/sys/class/net/$n/address"
 		readlink "/sys/class/net/$n/master" || :
@@ -88,6 +93,8 @@ baseline(){
 	[ "$(inventory)" = "$expected" ]
 }
 case "${1:-}" in
+front-start) [ "$join" = 1 ] && [ -e "$s/front" ] && front_start;;
+front-check) [ "$join" = 1 ] && [ -e "$s/front" ] && front_check;;
 check) baseline && { [ "$join" = 0 ] || join_empty; } && echo protected_baseline_ok;;
 start)
 	baseline && [ ! -e "$s/stop" ] || exit 1
