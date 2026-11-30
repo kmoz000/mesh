@@ -859,8 +859,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
-      <p class="heal-note">Two nodes, one clean link, a handful of trials each. More nodes, more hops and
-        traffic from outside the routers are the next measurements.</p>
+      <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
+        from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
+        All 487 probes returned across six runs. <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>.</p>
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
         <a class="btn ghost" href="validation/t2-hardware-2026-11-16.json"><span class="fill" aria-hidden="true"></span>Raw results</a>

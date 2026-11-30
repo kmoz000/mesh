@@ -11,6 +11,8 @@ backhaul measured 1.41–1.61 Gbit/s with eight TCP streams; the guarded 320 MHz
 backhaul trial did not improve reliably and later disconnected. Neither result
 is a 2×2 client measurement.
 
+On 30 November, the existing four-chain T2 station negotiated exactly two spatial streams in each direction on the 160 MHz AP. The AP peer table confirmed the negotiation, and counters observed two-stream traffic in both directions. With receive steering on both routers, TCP reached 1.916 Gbit/s up and 1.874 Gbit/s down in separate runs, at loaded p95 RTT of 15.3 and 15.1 ms. Neither direction met the joint 2 Gbit/s and 10 ms target. This station-to-router measurement adds a two-stream hardware result. The 320 MHz consumer-client and wired-server scenario is still open. [Matched measurements and firmware counters](evidence/t2-two-stream-qualification/README.md)
+
 The protocol must derive usable bands, channel widths, radio count, MLO
 participation, AP ownership and candidate security from current capability
 and association reports. A Wi-Fi 6 single-radio node, a Wi-Fi 7 dual-radio
