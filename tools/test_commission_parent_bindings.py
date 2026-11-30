@@ -1,8 +1,10 @@
+import datetime
 import importlib.util
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -21,6 +23,68 @@ MAPPING = json.dumps({"schema": "wmesh.admin-stations.v1", "network_id": ROOT["n
 
 
 class CommissionTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux") and os.getuid() == 0, "Linux root fixture")
+    def test_one_shot_profile_proof_with_replaced_station_or_stale_observation(self):
+        agent = dict(RELAY, role="agent", boot="3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+                     iface="station5", ifindex="248", profile="7", freq="5745",
+                     pid="224", start_ticks="1621", agent_boot="ba" * 8, ssid_sha256="c" * 64)
+        root_ip, source_ip = "198.18.23.41", "198.18.23.42"
+        uptime = int(float(Path("/proc/uptime").read_text().split()[0]))
+        def local(host, argv, data, config):
+            p = subprocess.run(argv, input=data, text=True, capture_output=True)
+            if p.returncode:
+                raise tool.Refused(p.stderr)
+            return p.stdout
+        # Substitute only the RF/status acquisition. The real Unix publisher,
+        # clock, account, directory checks and no-clobber link run in the fixture.
+        read = """cat ./observed
+id=7; ssid=qa; bssid=02:00:00:00:00:02
+ctrl() { test "$1" = list_networks && cat ./networks; }
+"""
+        with tempfile.TemporaryDirectory(dir="/tmp") as name, \
+                patch.object(tool, "remote", side_effect=local), patch.object(tool, "READ_STATE", read):
+            d = Path(name)
+            stagebin = d / "cameshd"
+            stagebin.write_text('#!/bin/sh\n[ "$1/$2" = parent-capable/source ] || exit 1\necho 198.18.23.42\n')
+            stagebin.chmod(0o700)
+            marker = d / "parent-owner"
+            def issue(seconds=0, **changed):
+                fields = dict(agent, **changed)
+                current = datetime.datetime.now(datetime.timezone.utc)
+                fields["at"] = (current + datetime.timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                fields["now"] = str(int(current.timestamp()))
+                (d / "observed").write_text("".join(f"{k}={v}\n" for k, v in fields.items()))
+                return tool.issue_profile_proof("relay", None, name, agent, root_ip, source_ip,
+                                                [agent["boot"], str(uptime)])
+            (d / "networks").write_text("7\tqa\tany\t[CURRENT]\n")
+            for changed in [dict(ifindex="249"), dict(profile="8"), dict(role="controller"),
+                            dict(ssid_sha256="d" * 64), dict(seconds=-40)]:
+                with self.subTest(changed=changed), self.assertRaises(tool.Refused):
+                    issue(**changed)
+                self.assertFalse(marker.exists())
+            (d / "networks").write_text("8\tqa\tany\t[CURRENT]\n")
+            with self.assertRaises(tool.Refused):
+                issue()
+            self.assertFalse(marker.exists())
+            (d / "networks").write_text("7\tqa\tany\t[CURRENT]\n")
+            uptime -= 32
+            with self.assertRaisesRegex(tool.Refused, "commissioning_expired"):
+                issue()
+            uptime += 32
+            marker.symlink_to(d / "absent")
+            with self.assertRaisesRegex(tool.Refused, "proof_already_exists"):
+                issue()
+            self.assertFalse((d / "absent").exists())
+            marker.unlink()
+            self.assertIn("proof_max_age_s=30", issue())
+            self.assertEqual(marker.read_text(), "ifname=station5\nifindex=248\nnetwork_id=7\nbssid=02:00:00:00:00:02\n")
+            self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+            os.utime(marker, (7, 7))
+            with self.assertRaisesRegex(tool.Refused, "proof_already_exists"):
+                issue()
+            self.assertEqual(marker.stat().st_mtime, 7)
+            self.assertFalse(list(d.glob(".parent-owner.*")))
+
     def test_relay_address_pair_uses_common_backhaul_assignment(self):
         v4 = tool.IPv4Interface
         root = {v4("192.168.11.1/24"), v4("198.18.23.41/29")}
@@ -88,7 +152,7 @@ class CommissionTests(unittest.TestCase):
     def test_snapshot_uses_fresh_timestamp_and_eight_byte_boot_id(self):
         fields = dict(RELAY, role="agent", boot="3f2504e0-4f89-11d3-9a0c-0305e82c3301",
                       pid="11", start_ticks="21", at="1970-01-01T00:00:10Z", now="14",
-                      agent_boot="04" * 8, iface="wmbhsta0", ifindex="13", freq="6595", profile="0")
+                      agent_boot="04" * 8, iface="wmbhsta0", ifindex="13", freq="6595", profile="0", ssid_sha256="c" * 64)
         for delta, valid in [({}, True), ({"now": "40"}, False), ({"agent_boot": "04" * 16}, False),
                              ({"sta": RELAY["bssid"]}, False)]:
             raw = "\n".join(f"{k}={v}" for k, v in dict(fields, **delta).items())

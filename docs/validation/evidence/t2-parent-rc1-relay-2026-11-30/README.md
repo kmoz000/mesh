@@ -32,3 +32,17 @@ The helper verifies enrollment and the SAE/PMF association on both ends. It enum
 The current packaged capable mode supports the configured MLO preference while the single-link fallback is active. The legacy relay needs the capable init and daemon plus a verified `parent_root_ip`; `parent_source_ip` may remain unset. A rendered worker still requires local ownership of the selected station profile, forwarding proof and an eligible alternate parent before it can move. The earlier physical RC1 session needed a short-lived owner marker to adopt the existing station. This renderer neither issues that marker nor grants a claim. The two-node deployment alone cannot demonstrate a third-node shortcut.
 
 An OpenWrt 24.10.4 ARM64 guest ran the production renderer with the packaged init, genuine UCI, libubox and the real candidate's relay preflight. The fixture supplied the station-source lookup and registered agent snapshot. The rendered command and environment matched with MLO configured. A mismatched source and a changed MLO environment value each failed. This was a guest render; no new physical run or parent change was performed. [Reproducible fixture](../../../../tools/test-t2-parent-relay-render.sh)
+
+## One-time adopted-profile authorization
+
+An operator preparing a bounded relay handover can explicitly request one profile ownership marker while the installed agent is still running. The private stage must already contain the verified packaged init and candidate executable.
+
+```sh
+python3 tools/commission-parent-bindings.py -F ssh.conf --root-bin /usr/sbin/cameshd --issue-relay-proof /tmp/verified-relay-stage root-alias relay-alias
+```
+
+Issuance repeats the bilateral render and commissioning checks. Within the same relay boot and a 30-second observation window, the relay rechecks its source, recent status, daemon identity, current station interface and generation, SSID digest, BSSID, and active supplicant network. A successful request atomically publishes a mode-0600 file named `parent-owner` in the root-owned mode-0700 stage. A prior file, including an expired proof, prevents publication. Running the read-only renderer alone issues no proof.
+
+A guarded handover can supply the returned path as `-parent-trial-owner-marker`. The daemon independently checks the marker's contents, ownership and age before acquiring control of the adopted supplicant profile. Interface teardown remains with its original owner. The 30 seconds limit acquisition. A separate watchdog controls the duration and rollback of any running handover.
+
+The Linux root fixture exercised actual filesystem publication in private tmpfs. It verified the four-field marker and rejected changed interface generation, profile, daemon role, SSID, stale status, mismatched active profile, expired session, symlink and repeat issuance. These are software fixture results. [Regression](../../../../tools/test_commission_parent_bindings.py)
