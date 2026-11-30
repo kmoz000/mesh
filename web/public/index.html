@@ -127,7 +127,6 @@ header.bar.hide{transform:translateY(-100%)}
 /* ---- hero ---- */
 .hero{border-bottom:1px solid var(--line);background:var(--ground)}
 .hero-in{max-width:var(--maxw);margin:0 auto;padding:clamp(98px,11vw,148px) var(--pad) clamp(44px,5.5vw,76px)}
-.hero-brand{margin:0 0 1rem;font:700 .84rem/1.4 var(--f-mono);color:var(--signal)}
 .hero h1{margin:0;max-width:26ch;font-size:clamp(2.15rem,1.25rem + 3.1vw,3.8rem);line-height:1.06;letter-spacing:-.045em;text-wrap:balance}
 .hero-sub{max-width:59ch;margin:1.05rem 0 1.5rem;font-size:clamp(1rem,.94rem + .28vw,1.18rem);line-height:1.55;color:var(--muted)}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
@@ -481,21 +480,99 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .nn-fig .fig-footer .nn-time{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .nn-desc{margin-top:18px;font-size:var(--t-s);color:var(--muted);max-width:72ch;line-height:1.6}
 .nn-desc b{color:var(--ink);font-weight:600}
-.sim-fig svg{min-height:270px}
-.sim-fig .sim-backhaul{stroke:var(--line);stroke-width:3;stroke-dasharray:8 7}
-.sim-fig .sim-assoc{stroke:var(--signal);stroke-width:2.5}
-.sim-fig .sim-node{fill:var(--panel);stroke:var(--ink);stroke-width:2}
-.sim-fig .sim-client{fill:var(--signal);stroke:var(--panel);stroke-width:3}
-.sim-fig .sim-packet{fill:var(--lock)}
-.sim-fig .sim-label{fill:var(--ink);font-family:var(--f-mono);font-size:13px}
-.sim-fig .sim-muted{fill:var(--muted);font-family:var(--f-mono);font-size:11px}
-.sim-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:16px;border-top:1px solid var(--line);font-family:var(--f-mono);font-size:var(--t-xs)}
-.sim-controls label{display:flex;align-items:center;gap:9px;color:var(--muted)}
-.sim-controls input{width:115px;accent-color:var(--signal)}
-.sim-controls output{min-width:46px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-.sim-controls button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:3px;padding:6px 12px;font:inherit;cursor:pointer}
-.sim-controls button:focus-visible,.sim-controls input:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
-.sim-summary{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+/* The original four-column paper diagram uses the full figure width. */
+#nn-viz .wrap{max-width:1560px}
+#nn-viz .nn-fig{margin:0}
+#nn-viz .cap,#nn-viz .fig-footer{flex-wrap:wrap;align-items:center;padding:14px clamp(12px,2vw,30px)}
+#nn-svg{display:block;width:100%;height:clamp(460px,46vw,700px);font-family:var(--f-mono)}
+#nn-svg .network-edges{stroke:var(--muted);stroke-width:.8;fill:none;opacity:.23}
+#nn-svg[data-playing] .network-edges{opacity:.15}
+#nn-svg .network-edges.active{stroke:var(--signal);opacity:.48}
+#nn-svg .node{stroke:var(--ink);stroke-width:1.4;fill:var(--signal);fill-opacity:var(--charge)}
+#nn-svg .waiting .node{fill:var(--panel);fill-opacity:1;stroke:var(--muted)}
+#nn-svg .unit-label{font-size:clamp(10px,1.1vw,16px);fill:var(--muted)}
+#nn-svg .heading{font-size:clamp(13px,1.3vw,19px);font-weight:700;fill:var(--ink)}
+#nn-svg .operation{font-size:clamp(10px,1vw,14px);fill:var(--muted)}
+#nn-svg .winner{fill:var(--signal);font-weight:700}
+#nn-svg .nn-short{display:none}
+#nn-svg .waiting-output{fill:var(--muted);font-weight:400}
+#nn-svg .pulse{fill:var(--signal);stroke:var(--panel);stroke-width:1}
+#nn-viz .timeline{display:flex;gap:16px;align-items:center}
+#nn-viz button{background:var(--panel);color:var(--ink);border:1px solid var(--muted);border-radius:4px;
+  font:inherit;font-weight:700;min-height:40px;padding:6px 12px;cursor:pointer}
+#nn-viz .nn-desc a{text-decoration:underline;text-underline-offset:2px}
+@media(max-width:600px){
+  #nn-viz .wrap{padding-inline:12px}
+  #nn-viz .strip-head,#nn-viz .nn-desc{margin-inline:8px}
+  #nn-svg .nn-long{display:none}
+  #nn-svg .nn-short{display:inline}
+  #nn-viz .cap,#nn-viz .fig-footer{gap:6px 12px}
+  #nn-viz .timeline{width:100%;justify-content:space-between}
+}
+@media(max-width:360px){
+  #nn-viz .wrap{padding-inline:4px}
+  #nn-svg .unit-label{letter-spacing:-.025em}
+}
+#roaming-sim .roam-panel{border:1px solid var(--line-2);border-radius:6px;overflow:hidden;background:var(--panel);margin:0}
+#roaming-sim [hidden]{display:none!important}
+#roaming-sim .roam-cap,#roaming-sim .roam-foot,#roaming-sim .roam-buttons,#roaming-sim .roam-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+#roaming-sim .roam-cap{padding:14px 20px;border-bottom:1px solid var(--line);justify-content:space-between}
+#roaming-sim .roam-cap strong,#roaming-sim .roam-rail strong{font-family:var(--f-sans);color:var(--ink);font-size:1.12rem}
+#roaming-sim .roam-kicker,#roaming-sim .roam-clock,#roaming-sim .roam-legend,#roaming-sim .roam-foot,#roaming-sim .roam-rail small,#roaming-sim .roam-axes{font:500 .76rem/1.5 var(--f-mono);color:var(--muted)}
+#roaming-sim .roam-clock{color:var(--ink);font-variant-numeric:tabular-nums}
+#roaming-sim .roam-layout{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(210px,1fr)}
+#roaming-sim .roam-network{position:relative;min-width:0;width:100%;isolation:isolate;min-height:320px;aspect-ratio:1.76;background-color:var(--ground);background-image:radial-gradient(var(--line) .85px,transparent .95px);background-size:16px 16px}
+#roaming-sim .roam-network svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#roaming-sim .roam-edge{fill:none;stroke:var(--muted);opacity:.48;stroke-width:1.8;vector-effect:non-scaling-stroke}
+#roaming-sim .roam-route{fill:none;stroke:var(--signal);stroke-width:3;vector-effect:non-scaling-stroke}
+#roaming-sim .roam-site,#roaming-sim .roam-device,#roaming-sim .roam-pkt{position:absolute;transform:translate(-50%,-50%)}
+#roaming-sim .roam-site{color:var(--muted);font:600 .76rem var(--f-mono);text-align:center;z-index:1}
+#roaming-sim .roam-site span{display:block;padding:4px 6px;border:1px solid var(--line-2);border-radius:4px;background:var(--panel);white-space:nowrap}
+#roaming-sim .roam-site[data-active]{color:var(--signal)}
+#roaming-sim .roam-site[data-active] span{border-color:var(--signal)}
+#roaming-sim .roam-site[data-serving] span{color:var(--panel);background:var(--signal)}
+#roaming-sim .roam-device{z-index:3;width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 4px var(--panel);background:var(--ink)}
+#roaming-sim .roam-device::after{content:"Client";position:absolute;top:19px;left:50%;transform:translateX(-50%);color:var(--ink);font:600 .76rem var(--f-mono)}
+#roaming-sim .roam-pkt{z-index:4;width:9px;height:9px;background:var(--lock);border:1px solid var(--ink);pointer-events:none}
+#roaming-sim .roam-rail{border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;justify-content:center;gap:16px}
+#roaming-sim .roam-rail small,#roaming-sim .roam-rail strong{display:block}
+#roaming-sim .roam-rail strong{line-height:1.35;margin-top:2px;font-variant-numeric:tabular-nums}
+#roaming-sim .roam-legend{border-top:1px solid var(--line);padding:10px 20px}
+#roaming-sim .roam-legend span::before{display:inline-block;content:"";vertical-align:middle;width:18px;height:2px;background:var(--signal);margin-right:6px}
+#roaming-sim .roam-legend span:nth-child(2)::before{width:8px;height:8px;background:var(--lock);border:1px solid var(--ink)}
+#roaming-sim .roam-legend span:nth-child(3)::before{width:9px;height:9px;border-radius:50%;background:var(--ink)}
+#roaming-sim .roam-buttons{padding:12px 20px;border-top:1px solid var(--line);gap:8px}
+#roaming-sim .roam-buttons button,#roaming-sim .roam-buttons select{font:600 .82rem var(--f-mono);min-height:40px;padding:6px 12px;border:1px solid var(--line-2);border-radius:3px;background:var(--panel);color:var(--ink);cursor:pointer}
+#roaming-sim .roam-buttons button:first-child{border-color:var(--signal);color:var(--signal)}
+#roaming-sim .roam-buttons label{font:500 .8rem var(--f-mono);color:var(--ink)}
+#roaming-sim .roam-buttons .roam-scrub{display:flex;align-items:center;gap:12px;flex:1 0 100%}
+#roaming-sim input[type=range]{flex:1;min-width:0;accent-color:var(--signal);height:32px}
+#roaming-sim :is(button,input,select,a):focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+#roaming-sim .roam-foot{border-top:1px solid var(--line);padding:12px 20px;display:block}
+#roaming-sim .roam-timeline{padding:12px 20px;border-top:1px solid var(--line)}
+#roaming-sim .roam-timeline svg{display:block;width:100%;height:65px;background:var(--ground);border-bottom:1px solid var(--line)}
+#roaming-sim .roam-timeline .roam-xticks{margin:0}
+#roaming-sim .roam-field{margin:24px 0 0;border-top:2px solid var(--ink);padding:18px 0;display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2fr);gap:20px 30px}
+#roaming-sim .roam-field h3{margin:6px 0;color:var(--ink);font:600 clamp(1.2rem,2vw,1.7rem)/1.15 var(--f-sans)}
+#roaming-sim .roam-field p,#roaming-sim .roam-notes{margin:.45rem 0;font-size:.91rem;line-height:1.55;color:var(--muted)}
+#roaming-sim .roam-field a,#roaming-sim .roam-notes a{color:var(--signal);text-decoration:underline;text-underline-offset:2px}
+#roaming-sim .roam-chart{position:relative;margin:3px 5px 0 28px;height:120px;border-left:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+#roaming-sim .roam-chart svg{height:100%;width:100%;overflow:visible}
+#roaming-sim .roam-y{position:absolute;right:calc(100% + 5px);transform:translateY(-50%)}
+#roaming-sim .roam-xticks{margin:2px 0 0 26px;display:flex;justify-content:space-between}
+#roaming-sim .roam-field figcaption{margin:6px 0 0 26px}
+#roaming-sim .roam-notes{max-width:100ch}
+@media(max-width:700px){
+  #roaming-sim .roam-layout,#roaming-sim .roam-field{grid-template-columns:minmax(0,1fr)}
+  #roaming-sim .roam-network{min-height:260px;aspect-ratio:1.55}
+  #roaming-sim .roam-rail{border-left:0;border-top:1px solid var(--line);padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #roaming-sim .roam-rail strong{font-size:.96rem}
+  #roaming-sim .roam-rail div:first-child{grid-column:1/-1}
+  #roaming-sim .roam-site{font-size:.68rem}
+  #roaming-sim .roam-site span{padding:3px}
+  #roaming-sim .roam-cap,#roaming-sim .roam-buttons,#roaming-sim .roam-foot,#roaming-sim .roam-legend{padding:10px 12px}
+  #roaming-sim .roam-buttons button,#roaming-sim .roam-buttons select{padding:5px 8px;font-size:.75rem}
+}
 @media (max-width:900px){
   .nn-section .strip-head{flex-direction:column;gap:8px}
   .nn-section .strip-head .note{margin-left:0;text-align:left}
@@ -541,7 +618,32 @@ html.anim .hero .reveal{opacity:1;transform:none}
   .readband .grid4{grid-template-columns:1fr}
   .stat,.stat:nth-child(even){border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:26px;padding-bottom:26px}
   .stat:first-child{border-top:none}
-  .cta{width:100%}.btn{flex:1;text-align:center}
+  .hero .cta{width:100%}.hero .btn{text-align:center}
+}
+/* Keep the header and measurement bands on the same content grid. */
+header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad)))}
+.hero .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1.35}
+.perf-row>*{min-width:0}
+@media(min-width:901px) and (max-width:1120px){
+  .bar{gap:8px}.nav{gap:0}.nav a{padding-inline:7px}
+}
+@media(max-width:560px){
+  header.bar{gap:8px;padding-block:10px}
+  .bar .wordmark{gap:6px;font-size:.88rem}.bar .spacer{min-width:0}
+  .bar .nav a{padding:7px 9px}
+  .bar .theme-btn,.bar .menu-btn{width:36px;height:36px}
+  .hero-in{padding-top:92px;padding-bottom:36px}
+  .hero .cta{column-gap:8px;row-gap:8px}
+  .hero .btn{min-height:44px;padding:10px 14px;font-size:.81rem}
+  .readband .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .readband .stat:nth-child(n){padding:18px 10px 18px 0;border:0;min-width:0}
+  .readband .stat:nth-child(even){padding-left:12px;border-left:1px solid var(--line)}
+  .readband .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .readband .stat .k{margin-bottom:8px}.readband .stat .v{font-size:1.95rem}
+  .readband .stat .note{margin-top:6px}
+}
+@media(max-width:370px){
+  .bar .nav{display:none}.hero .cta{display:grid;grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -561,12 +663,15 @@ html.anim .hero .reveal{opacity:1;transform:none}
   });
 })();
 </script>
+<link rel="stylesheet" href="layout-details.css">
+<link rel="stylesheet" href="feature-atlas/atlas.css">
+<script src="feature-atlas/atlas.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to documentation</a>
 
 <header class="bar">
-  <a class="wordmark" href="#top" aria-label="cameshd, back to top">
+  <a class="wordmark" href="#top" aria-label="CyberAntennas, back to top">
     <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
       <circle cx="16" cy="6" r="2.6" fill="var(--signal)"/>
       <circle cx="6" cy="25" r="2.6" fill="var(--ink)"/>
@@ -593,12 +698,11 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
 <section class="hero" id="top">
   <div class="hero-in">
-    <p class="hero-brand">CyberAntennas</p>
     <h1>AI-powered Wi-Fi mesh</h1>
     <p class="hero-sub">An open-source mesh protocol for OpenWrt routers with compatible wireless drivers. Deterministic rules recover links, and optional on-device AI learns from those decisions.</p>
     <div class="cta">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.7</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Release candidate</a>
     </div>
   </div>
 </section>
@@ -606,8 +710,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <!-- 01 Readout band -->
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
-    <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2077">2077<small>Mbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Root → relay · 2098 reverse · repeated 30 s TCP tests ↗</a></div></div>
+    <div class="stat reveal"><div class="k">Tested backhaul</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz on the test pair</div></div>
+    <div class="stat reveal"><div class="k">Backhaul TCP</div><div class="v num">2.08<small>Gbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">2.10 Gbit/s in reverse on T2 ↗</a></div></div>
     <div class="stat reveal"><div class="k">Wired failover cycles</div><div class="v num" data-count="10">10<small>/ 10</small></div><div class="note"><a href="validation/t2-production-air-client-root-2026-11-30.md">TCP connection survived each loss and restore ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
@@ -649,16 +753,157 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <h2 id="nn-viz-t">902 bytes in motion</h2>
       <span class="note">17 → 16 → 8 → 3 MLP · int16 Q8.8 · 451 params</span>
     </div>
-    <figure class="nn-fig reveal">
-      <div class="cap"><span>FIG. · <b>Forward pass</b></span><span>902 B · 451 params · 1.07 µs on Cortex-A73</span></div>
-      <svg id="nn-svg" viewBox="0 0 760 420" role="img" aria-label="Animated forward pass through the 17 to 16 to 8 to 3 MLP link-quality predictor"></svg>
-      <div class="fig-footer"><span>Cortex-A73 · IPQ9574 @ 2.2 GHz · 0 alloc</span><span class="nn-time" id="nn-time">1.07 µs</span></div>
+    <figure class="nn-fig" aria-labelledby="nn-title" aria-describedby="nn-explain">
+      <figcaption class="cap"><b id="nn-title">Link-quality classifier · forward pass</b><span>Illustrative replay · synthetic inputs and weights</span></figcaption>
+      <svg id="nn-svg" role="img" aria-labelledby="nn-svg-title nn-svg-desc">
+        <title id="nn-svg-title">Network diagram of the 902-byte link-quality classifier</title>
+        <desc id="nn-svg-desc">Seventeen radio features feed sixteen and then eight hidden units. Each hidden layer applies ReLU. The highest of three output scores selects the example class.</desc>
+        <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M220 135.0L420 137.7M220 135.0L420 185.3M220 135.0L420 232.9M220 135.0L420 280.6M220 135.0L420 328.2M220 135.0L420 375.9M220 135.0L420 423.5M220 135.0L420 471.2M220 135.0L420 518.8M220 135.0L420 566.5M220 135.0L420 614.1M220 135.0L420 661.8M220 135.0L420 709.4M220 135.0L420 757.1M220 135.0L420 804.7M220 135.0L420 852.4M220 180.0L420 137.7M220 180.0L420 185.3M220 180.0L420 232.9M220 180.0L420 280.6M220 180.0L420 328.2M220 180.0L420 375.9M220 180.0L420 423.5M220 180.0L420 471.2M220 180.0L420 518.8M220 180.0L420 566.5M220 180.0L420 614.1M220 180.0L420 661.8M220 180.0L420 709.4M220 180.0L420 757.1M220 180.0L420 804.7M220 180.0L420 852.4M220 225.0L420 137.7M220 225.0L420 185.3M220 225.0L420 232.9M220 225.0L420 280.6M220 225.0L420 328.2M220 225.0L420 375.9M220 225.0L420 423.5M220 225.0L420 471.2M220 225.0L420 518.8M220 225.0L420 566.5M220 225.0L420 614.1M220 225.0L420 661.8M220 225.0L420 709.4M220 225.0L420 757.1M220 225.0L420 804.7M220 225.0L420 852.4M220 270.0L420 137.7M220 270.0L420 185.3M220 270.0L420 232.9M220 270.0L420 280.6M220 270.0L420 328.2M220 270.0L420 375.9M220 270.0L420 423.5M220 270.0L420 471.2M220 270.0L420 518.8M220 270.0L420 566.5M220 270.0L420 614.1M220 270.0L420 661.8M220 270.0L420 709.4M220 270.0L420 757.1M220 270.0L420 804.7M220 270.0L420 852.4M220 315.0L420 137.7M220 315.0L420 185.3M220 315.0L420 232.9M220 315.0L420 280.6M220 315.0L420 328.2M220 315.0L420 375.9M220 315.0L420 423.5M220 315.0L420 471.2M220 315.0L420 518.8M220 315.0L420 566.5M220 315.0L420 614.1M220 315.0L420 661.8M220 315.0L420 709.4M220 315.0L420 757.1M220 315.0L420 804.7M220 315.0L420 852.4M220 360.0L420 137.7M220 360.0L420 185.3M220 360.0L420 232.9M220 360.0L420 280.6M220 360.0L420 328.2M220 360.0L420 375.9M220 360.0L420 423.5M220 360.0L420 471.2M220 360.0L420 518.8M220 360.0L420 566.5M220 360.0L420 614.1M220 360.0L420 661.8M220 360.0L420 709.4M220 360.0L420 757.1M220 360.0L420 804.7M220 360.0L420 852.4M220 405.0L420 137.7M220 405.0L420 185.3M220 405.0L420 232.9M220 405.0L420 280.6M220 405.0L420 328.2M220 405.0L420 375.9M220 405.0L420 423.5M220 405.0L420 471.2M220 405.0L420 518.8M220 405.0L420 566.5M220 405.0L420 614.1M220 405.0L420 661.8M220 405.0L420 709.4M220 405.0L420 757.1M220 405.0L420 804.7M220 405.0L420 852.4M220 450.0L420 137.7M220 450.0L420 185.3M220 450.0L420 232.9M220 450.0L420 280.6M220 450.0L420 328.2M220 450.0L420 375.9M220 450.0L420 423.5M220 450.0L420 471.2M220 450.0L420 518.8M220 450.0L420 566.5M220 450.0L420 614.1M220 450.0L420 661.8M220 450.0L420 709.4M220 450.0L420 757.1M220 450.0L420 804.7M220 450.0L420 852.4M220 495.0L420 137.7M220 495.0L420 185.3M220 495.0L420 232.9M220 495.0L420 280.6M220 495.0L420 328.2M220 495.0L420 375.9M220 495.0L420 423.5M220 495.0L420 471.2M220 495.0L420 518.8M220 495.0L420 566.5M220 495.0L420 614.1M220 495.0L420 661.8M220 495.0L420 709.4M220 495.0L420 757.1M220 495.0L420 804.7M220 495.0L420 852.4M220 540.0L420 137.7M220 540.0L420 185.3M220 540.0L420 232.9M220 540.0L420 280.6M220 540.0L420 328.2M220 540.0L420 375.9M220 540.0L420 423.5M220 540.0L420 471.2M220 540.0L420 518.8M220 540.0L420 566.5M220 540.0L420 614.1M220 540.0L420 661.8M220 540.0L420 709.4M220 540.0L420 757.1M220 540.0L420 804.7M220 540.0L420 852.4M220 585.0L420 137.7M220 585.0L420 185.3M220 585.0L420 232.9M220 585.0L420 280.6M220 585.0L420 328.2M220 585.0L420 375.9M220 585.0L420 423.5M220 585.0L420 471.2M220 585.0L420 518.8M220 585.0L420 566.5M220 585.0L420 614.1M220 585.0L420 661.8M220 585.0L420 709.4M220 585.0L420 757.1M220 585.0L420 804.7M220 585.0L420 852.4M220 630.0L420 137.7M220 630.0L420 185.3M220 630.0L420 232.9M220 630.0L420 280.6M220 630.0L420 328.2M220 630.0L420 375.9M220 630.0L420 423.5M220 630.0L420 471.2M220 630.0L420 518.8M220 630.0L420 566.5M220 630.0L420 614.1M220 630.0L420 661.8M220 630.0L420 709.4M220 630.0L420 757.1M220 630.0L420 804.7M220 630.0L420 852.4M220 675.0L420 137.7M220 675.0L420 185.3M220 675.0L420 232.9M220 675.0L420 280.6M220 675.0L420 328.2M220 675.0L420 375.9M220 675.0L420 423.5M220 675.0L420 471.2M220 675.0L420 518.8M220 675.0L420 566.5M220 675.0L420 614.1M220 675.0L420 661.8M220 675.0L420 709.4M220 675.0L420 757.1M220 675.0L420 804.7M220 675.0L420 852.4M220 720.0L420 137.7M220 720.0L420 185.3M220 720.0L420 232.9M220 720.0L420 280.6M220 720.0L420 328.2M220 720.0L420 375.9M220 720.0L420 423.5M220 720.0L420 471.2M220 720.0L420 518.8M220 720.0L420 566.5M220 720.0L420 614.1M220 720.0L420 661.8M220 720.0L420 709.4M220 720.0L420 757.1M220 720.0L420 804.7M220 720.0L420 852.4M220 765.0L420 137.7M220 765.0L420 185.3M220 765.0L420 232.9M220 765.0L420 280.6M220 765.0L420 328.2M220 765.0L420 375.9M220 765.0L420 423.5M220 765.0L420 471.2M220 765.0L420 518.8M220 765.0L420 566.5M220 765.0L420 614.1M220 765.0L420 661.8M220 765.0L420 709.4M220 765.0L420 757.1M220 765.0L420 804.7M220 765.0L420 852.4M220 810.0L420 137.7M220 810.0L420 185.3M220 810.0L420 232.9M220 810.0L420 280.6M220 810.0L420 328.2M220 810.0L420 375.9M220 810.0L420 423.5M220 810.0L420 471.2M220 810.0L420 518.8M220 810.0L420 566.5M220 810.0L420 614.1M220 810.0L420 661.8M220 810.0L420 709.4M220 810.0L420 757.1M220 810.0L420 804.7M220 810.0L420 852.4M220 855.0L420 137.7M220 855.0L420 185.3M220 855.0L420 232.9M220 855.0L420 280.6M220 855.0L420 328.2M220 855.0L420 375.9M220 855.0L420 423.5M220 855.0L420 471.2M220 855.0L420 518.8M220 855.0L420 566.5M220 855.0L420 614.1M220 855.0L420 661.8M220 855.0L420 709.4M220 855.0L420 757.1M220 855.0L420 804.7M220 855.0L420 852.4"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M420 137.7L610 180.0M420 137.7L610 270.0M420 137.7L610 360.0M420 137.7L610 450.0M420 137.7L610 540.0M420 137.7L610 630.0M420 137.7L610 720.0M420 137.7L610 810.0M420 185.3L610 180.0M420 185.3L610 270.0M420 185.3L610 360.0M420 185.3L610 450.0M420 185.3L610 540.0M420 185.3L610 630.0M420 185.3L610 720.0M420 185.3L610 810.0M420 232.9L610 180.0M420 232.9L610 270.0M420 232.9L610 360.0M420 232.9L610 450.0M420 232.9L610 540.0M420 232.9L610 630.0M420 232.9L610 720.0M420 232.9L610 810.0M420 280.6L610 180.0M420 280.6L610 270.0M420 280.6L610 360.0M420 280.6L610 450.0M420 280.6L610 540.0M420 280.6L610 630.0M420 280.6L610 720.0M420 280.6L610 810.0M420 328.2L610 180.0M420 328.2L610 270.0M420 328.2L610 360.0M420 328.2L610 450.0M420 328.2L610 540.0M420 328.2L610 630.0M420 328.2L610 720.0M420 328.2L610 810.0M420 375.9L610 180.0M420 375.9L610 270.0M420 375.9L610 360.0M420 375.9L610 450.0M420 375.9L610 540.0M420 375.9L610 630.0M420 375.9L610 720.0M420 375.9L610 810.0M420 423.5L610 180.0M420 423.5L610 270.0M420 423.5L610 360.0M420 423.5L610 450.0M420 423.5L610 540.0M420 423.5L610 630.0M420 423.5L610 720.0M420 423.5L610 810.0M420 471.2L610 180.0M420 471.2L610 270.0M420 471.2L610 360.0M420 471.2L610 450.0M420 471.2L610 540.0M420 471.2L610 630.0M420 471.2L610 720.0M420 471.2L610 810.0M420 518.8L610 180.0M420 518.8L610 270.0M420 518.8L610 360.0M420 518.8L610 450.0M420 518.8L610 540.0M420 518.8L610 630.0M420 518.8L610 720.0M420 518.8L610 810.0M420 566.5L610 180.0M420 566.5L610 270.0M420 566.5L610 360.0M420 566.5L610 450.0M420 566.5L610 540.0M420 566.5L610 630.0M420 566.5L610 720.0M420 566.5L610 810.0M420 614.1L610 180.0M420 614.1L610 270.0M420 614.1L610 360.0M420 614.1L610 450.0M420 614.1L610 540.0M420 614.1L610 630.0M420 614.1L610 720.0M420 614.1L610 810.0M420 661.8L610 180.0M420 661.8L610 270.0M420 661.8L610 360.0M420 661.8L610 450.0M420 661.8L610 540.0M420 661.8L610 630.0M420 661.8L610 720.0M420 661.8L610 810.0M420 709.4L610 180.0M420 709.4L610 270.0M420 709.4L610 360.0M420 709.4L610 450.0M420 709.4L610 540.0M420 709.4L610 630.0M420 709.4L610 720.0M420 709.4L610 810.0M420 757.1L610 180.0M420 757.1L610 270.0M420 757.1L610 360.0M420 757.1L610 450.0M420 757.1L610 540.0M420 757.1L610 630.0M420 757.1L610 720.0M420 757.1L610 810.0M420 804.7L610 180.0M420 804.7L610 270.0M420 804.7L610 360.0M420 804.7L610 450.0M420 804.7L610 540.0M420 804.7L610 630.0M420 804.7L610 720.0M420 804.7L610 810.0M420 852.4L610 180.0M420 852.4L610 270.0M420 852.4L610 360.0M420 852.4L610 450.0M420 852.4L610 540.0M420 852.4L610 630.0M420 852.4L610 720.0M420 852.4L610 810.0"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M610 180.0L780 292.5M610 180.0L780 495.0M610 180.0L780 697.5M610 270.0L780 292.5M610 270.0L780 495.0M610 270.0L780 697.5M610 360.0L780 292.5M610 360.0L780 495.0M610 360.0L780 697.5M610 450.0L780 292.5M610 450.0L780 495.0M610 450.0L780 697.5M610 540.0L780 292.5M610 540.0L780 495.0M610 540.0L780 697.5M610 630.0L780 292.5M610 630.0L780 495.0M610 630.0L780 697.5M610 720.0L780 292.5M610 720.0L780 495.0M610 720.0L780 697.5M610 810.0L780 292.5M610 810.0L780 495.0M610 810.0L780 697.5"/>
+        </svg>
+        <g class="units"><text class="heading" x="22%" y="6%" text-anchor="middle">Input</text>
+          <circle class="node" cx="22%" cy="13.5%" r="4" style="--charge:0.55"/>
+          <text class="unit-label" x="22%" y="13.5%" dx="-9" dy=".34em" text-anchor="end">RSSI</text>
+          <circle class="node" cx="22%" cy="18.0%" r="4" style="--charge:0.15"/>
+          <text class="unit-label" x="22%" y="18.0%" dx="-9" dy=".34em" text-anchor="end">Δ RSSI</text>
+          <circle class="node" cx="22%" cy="22.5%" r="4" style="--charge:0.58"/>
+          <text class="unit-label" x="22%" y="22.5%" dx="-9" dy=".34em" text-anchor="end">RSSI EWM</text>
+          <circle class="node" cx="22%" cy="27.0%" r="4" style="--charge:0.18"/>
+          <text class="unit-label" x="22%" y="27.0%" dx="-9" dy=".34em" text-anchor="end">RSSI var.</text>
+          <circle class="node" cx="22%" cy="31.5%" r="4" style="--charge:0.21"/>
+          <text class="unit-label" x="22%" y="31.5%" dx="-9" dy=".34em" text-anchor="end">TX retry</text>
+          <circle class="node" cx="22%" cy="36.0%" r="4" style="--charge:0.11"/>
+          <text class="unit-label" x="22%" y="36.0%" dx="-9" dy=".34em" text-anchor="end">TX fail</text>
+          <circle class="node" cx="22%" cy="40.5%" r="4" style="--charge:0.10"/>
+          <text class="unit-label" x="22%" y="40.5%" dx="-9" dy=".34em" text-anchor="end">RX retry</text>
+          <circle class="node" cx="22%" cy="45.0%" r="4" style="--charge:1.00"/>
+          <text class="unit-label" x="22%" y="45.0%" dx="-9" dy=".34em" text-anchor="end">TX rate</text>
+          <circle class="node" cx="22%" cy="49.5%" r="4" style="--charge:0.16"/>
+          <text class="unit-label" x="22%" y="49.5%" dx="-9" dy=".34em" text-anchor="end">Δ TX rate</text>
+          <circle class="node" cx="22%" cy="54.0%" r="4" style="--charge:0.91"/>
+          <text class="unit-label" x="22%" y="54.0%" dx="-9" dy=".34em" text-anchor="end">RX rate</text>
+          <circle class="node" cx="22%" cy="58.5%" r="4" style="--charge:0.11"/>
+          <text class="unit-label" x="22%" y="58.5%" dx="-9" dy=".34em" text-anchor="end">Idle time</text>
+          <circle class="node" cx="22%" cy="63.0%" r="4" style="--charge:0.79"/>
+          <text class="unit-label" x="22%" y="63.0%" dx="-9" dy=".34em" text-anchor="end">TX B/s</text>
+          <circle class="node" cx="22%" cy="67.5%" r="4" style="--charge:0.69"/>
+          <text class="unit-label" x="22%" y="67.5%" dx="-9" dy=".34em" text-anchor="end">RX B/s</text>
+          <circle class="node" cx="22%" cy="72.0%" r="4" style="--charge:0.39"/>
+          <text class="unit-label" x="22%" y="72.0%" dx="-9" dy=".34em" text-anchor="end">TX air</text>
+          <circle class="node" cx="22%" cy="76.5%" r="4" style="--charge:0.29"/>
+          <text class="unit-label" x="22%" y="76.5%" dx="-9" dy=".34em" text-anchor="end">RX air</text>
+          <circle class="node" cx="22%" cy="81.0%" r="4" style="--charge:0.90"/>
+          <text class="unit-label" x="22%" y="81.0%" dx="-9" dy=".34em" text-anchor="end">Noise</text>
+          <circle class="node" cx="22%" cy="85.5%" r="4" style="--charge:0.50"/>
+          <text class="unit-label" x="22%" y="85.5%" dx="-9" dy=".34em" text-anchor="end">Busy time</text>
+          <text class="operation" x="22%" y="95%" text-anchor="middle"><tspan class="nn-long">17 features</tspan><tspan class="nn-short">17 RF</tspan></text></g>
+        <g class="units"><text class="heading" x="42%" y="6%" text-anchor="middle"><tspan class="nn-long">Hidden 1</tspan><tspan class="nn-short">H1</tspan></text>
+          <circle class="node" cx="42%" cy="13.765%" r="5" style="--charge:0.48"/>
+          <circle class="node" cx="42%" cy="18.529%" r="5" style="--charge:0.23"/>
+          <circle class="node" cx="42%" cy="23.294%" r="5" style="--charge:0.54"/>
+          <circle class="node" cx="42%" cy="28.059%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="32.824%" r="5" style="--charge:0.57"/>
+          <circle class="node" cx="42%" cy="37.588%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="42.353%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="47.118%" r="5" style="--charge:1.00"/>
+          <circle class="node" cx="42%" cy="51.882%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="56.647%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="61.412%" r="5" style="--charge:0.74"/>
+          <circle class="node" cx="42%" cy="66.176%" r="5" style="--charge:0.54"/>
+          <circle class="node" cx="42%" cy="70.941%" r="5" style="--charge:0.36"/>
+          <circle class="node" cx="42%" cy="75.706%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="80.471%" r="5" style="--charge:0.63"/>
+          <circle class="node" cx="42%" cy="85.235%" r="5" style="--charge:0.10"/>
+          <text class="operation" x="42%" y="95%" text-anchor="middle"><tspan class="nn-long">16 · ReLU</tspan><tspan class="nn-short">16 units</tspan></text></g>
+        <g class="units"><text class="heading" x="61%" y="6%" text-anchor="middle"><tspan class="nn-long">Hidden 2</tspan><tspan class="nn-short">H2</tspan></text>
+          <circle class="node" cx="61%" cy="18.0%" r="6" style="--charge:0.57"/>
+          <circle class="node" cx="61%" cy="27.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="36.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="45.0%" r="6" style="--charge:1.00"/>
+          <circle class="node" cx="61%" cy="54.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="63.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="72.0%" r="6" style="--charge:0.45"/>
+          <circle class="node" cx="61%" cy="81.0%" r="6" style="--charge:0.10"/>
+          <text class="operation" x="61%" y="95%" text-anchor="middle"><tspan class="nn-long">8 · ReLU</tspan><tspan class="nn-short">8 units</tspan></text></g>
+        <g class="units"><text class="heading" x="78%" y="6%" text-anchor="middle">Output</text>
+          <circle class="node" cx="78%" cy="29.25%" r="8" style="--charge:0.67"/>
+          <text class="unit-label" x="78%" y="29.25%" dx="12" dy=".34em" text-anchor="start">Healthy</text>
+          <circle class="node" cx="78%" cy="49.5%" r="8" style="--charge:1.00"/>
+          <text class="unit-label" x="78%" y="49.5%" dx="12" dy=".34em" text-anchor="start">Degrading</text>
+          <circle class="node" cx="78%" cy="69.75%" r="8" style="--charge:0.69"/>
+          <text class="unit-label winner" x="78%" y="69.75%" dx="12" dy=".34em" text-anchor="start">Failing</text>
+          <text class="operation" x="78%" y="95%" text-anchor="middle">3 scores</text></g>
+        <g id="nn-pulses" aria-hidden="true"></g>
+      </svg>
+      <div class="fig-footer"><span>Full pass on T2 · <b class="nn-time">1.07 µs</b></span><div class="timeline"><span id="nn-phase">Example result · Failing</span><button id="nn-toggle" type="button" aria-controls="nn-svg" hidden>Pause replay</button></div></div>
     </figure>
-    <p class="nn-desc reveal">A single forward pass through the link-quality predictor. Each circle is a neuron; fill intensity
-      encodes the Q8.8 activation. Data flows from <b>17 RF features</b> through two hidden layers to
-      <b>3 output classes</b>. The animation loops continuously — each pass is <b>1.07 µs</b> on the
-      production hardware, with zero heap allocations and no floating point. The v0.1.0 T2 release uses
-      deterministic rules. The link-quality model needs driver duration counters that this profile does not expose.</p>
+    <p class="nn-desc" id="nn-explain">Follow 17 radio features through two hidden layers. The moving dots trace selected weighted connections. Circle shading shows the relative magnitude within each layer. The highest output score selects <b>healthy</b>, <b>degrading</b> or <b>failing</b>. This example plays at reading speed. The T2 benchmark measures one integer forward pass with zero heap allocations. The stable T2 profile uses deterministic forwarding rules because its driver omits inputs the classifier needs.</p>
+    <script>
+    (() => {
+      const svg = document.getElementById('nn-svg');
+      const toggle = document.getElementById('nn-toggle');
+      const phaseLabel = document.getElementById('nn-phase');
+      const layers = [...svg.querySelectorAll('.units')].map(group => [...group.querySelectorAll('.node')]);
+      const edges = [...svg.querySelectorAll('.network-edges')];
+      const phases = ['Read 17 features', 'First hidden layer · ReLU', 'Second hidden layer · ReLU', 'Compare three scores', 'Example result · Failing'];
+      // Selected strong contributions in the fixed-point example above.
+      const flow = [[[7,14],[15,12],[9,4],[12,2],[11,1],[2,10]],[[7,0],[10,3],[2,6]],[[0,2],[3,1],[6,0],[7,2],[5,2],[4,2]]];
+      const pulses = Array.from({length: 6}, () => {
+        const dot = document.createElementNS(svg.namespaceURI, 'circle');
+        dot.setAttribute('class', 'pulse'); dot.setAttribute('r', '3.6');
+        svg.querySelector('#nn-pulses').appendChild(dot);
+        return dot;
+      });
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      let paused = motion.matches, visible = false, elapsed = paused ? 5800 : 0;
+      let frame = 0, previous = null, lastPhase = -1;
+      const times = [0, 900, 2350, 3800, 5200, 7000];
+      function paint() {
+        const phase = times.findIndex((end, i) => i > 0 && elapsed < end) - 1;
+        if (lastPhase !== phase) {
+          phaseLabel.textContent = phases[phase];
+          layers.forEach((units, i) => units[0].parentNode.classList.toggle('waiting', i > phase));
+          edges.forEach((edge, i) => edge.classList.toggle('active', i + 1 === phase));
+          svg.querySelector('.units .winner').classList.toggle('waiting-output', phase < 4);
+          lastPhase = phase;
+        }
+        const links = flow[phase - 1] || [];
+        const fraction = (elapsed - times[phase]) / (times[phase + 1] - times[phase]);
+        pulses.forEach((dot, i) => {
+          const t = (fraction - i * .045) / .72;
+          if (!links[i] || t <= 0 || t >= 1) { dot.setAttribute('visibility', 'hidden'); return; }
+          dot.setAttribute('visibility', 'visible');
+          const [source, dest] = links[i], a = layers[phase - 1][source], b = layers[phase][dest];
+          for (const coord of ['cx', 'cy']) {
+            const from = parseFloat(a.getAttribute(coord)), to = parseFloat(b.getAttribute(coord));
+            dot.setAttribute(coord, (from + (to - from) * t) + '%');
+          }
+        });
+      }
+      function tick(now) {
+        if (previous !== null) elapsed = (elapsed + now - previous) % 7000;
+        previous = now; paint(); frame = requestAnimationFrame(tick);
+      }
+      function sync() {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0; previous = null;
+        svg.toggleAttribute('data-playing', !paused);
+        toggle.textContent = paused ? 'Play replay' : 'Pause replay';
+        paint();
+        if (!paused && visible && !document.hidden) frame = requestAnimationFrame(tick);
+      }
+      toggle.hidden = false;
+      toggle.addEventListener('click', () => { paused = !paused; sync(); });
+      motion.addEventListener('change', () => { paused = motion.matches; if (paused) elapsed = 5800; sync(); });
+      document.addEventListener('visibilitychange', sync);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(svg);
+      } else { visible = true; }
+      sync();
+    })();
+    </script>
     <p class="nn-desc reveal">In a fresh 5 GHz trial on two T2 routers, the congestion advisory warned 5.91 and 3.85 seconds
       before two of three eligible slowdowns. It raised warnings in 2 of 27 quiet windows. The deterministic rate rule caught
       one slowdown and warned in one quiet window. Including two earlier held-out sessions on the same pair, the model warned before 6 of 9 controlled slowdowns and the rule warned before 4. The relay uses deterministic rules for forwarding.
@@ -666,44 +911,203 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- Synthetic, deterministic roaming and hop-latency model; not field data. -->
-<section class="nn-section sim-section" id="roaming-sim" aria-labelledby="roaming-sim-t">
+<!-- Deterministic teaching model and independently measured TCP trace. -->
+<section class="nn-section" id="roaming-sim" aria-labelledby="roaming-sim-t">
   <div class="wrap">
-    <div class="strip-head">
-      <span class="tag">/ SIMULATION</span>
-      <h2 id="roaming-sim-t">Roaming and hop latency</h2>
-      <span class="note">Illustrative model · adjustable inputs · no field roaming claim</span>
-    </div>
-    <figure class="nn-fig sim-fig reveal">
-      <div class="cap"><span>FIG. · <b>Client moves from root to relay</b></span><span>Deterministic model · motion slowed for visibility</span></div>
-      <svg id="roam-svg" viewBox="0 0 760 400" role="img" aria-label="Animated simulation of a client roaming from a root access point to a relay, changing from one wireless hop to two. Latency values are adjustable model assumptions, not measured results.">
-        <line class="sim-backhaul" x1="170" y1="135" x2="590" y2="135"/>
-        <text class="sim-muted" x="380" y="116" text-anchor="middle">6 GHz backhaul · model link</text>
-        <line id="sim-assoc" class="sim-assoc" x1="170" y1="135" x2="120" y2="270"/>
-        <circle class="sim-node" cx="170" cy="135" r="31"/><circle class="sim-node" cx="590" cy="135" r="31"/>
-        <text class="sim-label" x="170" y="140" text-anchor="middle">ROOT</text>
-        <text class="sim-label" x="590" y="140" text-anchor="middle">RELAY</text>
-        <text class="sim-muted" x="170" y="185" text-anchor="middle">access point A</text>
-        <text class="sim-muted" x="590" y="185" text-anchor="middle">access point B</text>
-        <line x1="80" y1="270" x2="680" y2="270" stroke="var(--line)" stroke-width="1"/>
-        <circle id="sim-client" class="sim-client" cx="120" cy="270" r="13"/>
-        <circle id="sim-packet" class="sim-packet" cx="120" cy="270" r="5"/>
-        <text class="sim-muted" x="380" y="314" text-anchor="middle">CLIENT PATH →</text>
-        <text id="sim-state" class="sim-label" x="380" y="356" text-anchor="middle">Root path · 1 wireless hop</text>
-      </svg>
-      <div class="fig-footer"><span>Model: 0.4 ms processing + N × per-hop delay</span><span id="sim-latency" class="sim-summary">2.4 ms modeled path</span></div>
-      <div class="sim-controls">
-        <label for="sim-hop">Per-hop delay <input id="sim-hop" type="range" min="0.5" max="8" step="0.5" value="2"><output id="sim-hop-value" for="sim-hop">2.0 ms</output></label>
-        <label for="sim-pause">Handoff pause <input id="sim-pause" type="range" min="0" max="2500" step="10" value="1230"><output id="sim-pause-value" for="sim-pause">1230 ms</output></label>
-        <button id="sim-toggle" type="button" aria-pressed="false">Pause animation</button>
+    <div class="strip-head"><span class="tag">/ SIMULATION</span><h2 id="roaming-sim-t">Follow a packet through a roaming mesh</h2></div>
+    <figure class="roam-panel">
+      <figcaption class="roam-cap"><strong>Five access points, five relays, one moving client</strong><span class="roam-clock" id="roam-clock">Model time 0.000 s / 8.000 s</span></figcaption>
+      <div class="roam-layout">
+        <div class="roam-network" role="img" aria-label="Simulated network with five access points, five relays and one root. The client crosses the coverage of APs A through E. The highlighted route and packet positions follow the model clock.">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="roam-edge" d="M29 26L50 9 M64 28L50 9 M80 47L64 28 M40 46L29 26 M14 45L29 26 M10 66L14 45 M30 67L40 46 M50 66L64 28 M70 67L64 28 M90 66L80 47"/><path class="roam-route" id="roam-route" d="M10 84L10 66L14 45L29 26L50 9"/></svg>
+          <span aria-hidden="true" class="roam-site" data-active data-node="Root" data-parent="" style="left:50%;top:9%"><span>Root</span></span>
+          <span aria-hidden="true" class="roam-site" data-active data-node="R1" data-parent="Root" style="left:29%;top:26%"><span>R1</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="R2" data-parent="Root" style="left:64%;top:28%"><span>R2</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="R3" data-parent="R2" style="left:80%;top:47%"><span>R3</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="R4" data-parent="R1" style="left:40%;top:46%"><span>R4</span></span>
+          <span aria-hidden="true" class="roam-site" data-active data-node="R5" data-parent="R1" style="left:14%;top:45%"><span>R5</span></span>
+          <span aria-hidden="true" class="roam-site" data-active data-serving data-node="AP A" data-parent="R5" style="left:10%;top:66%"><span>AP A</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP B" data-parent="R4" style="left:30%;top:67%"><span>AP B</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP C" data-parent="R2" style="left:50%;top:66%"><span>AP C</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP D" data-parent="R2" style="left:70%;top:67%"><span>AP D</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP E" data-parent="R3" style="left:90%;top:66%"><span>AP E</span></span>
+          <i class="roam-device" id="roam-device" style="left:10%;top:84%"></i><i class="roam-pkt" hidden></i>
+        </div>
+        <div class="roam-rail"><div><small>Selected route</small><strong id="roam-path">Client → AP A → R5 → R1 → Root</strong></div><div><small>Packet in focus</small><strong id="roam-focus">#1 · transmitting</strong></div><div><small>One-way latency at arrival</small><strong id="roam-delay">Awaiting delivery</strong></div></div>
       </div>
+      <div class="roam-legend"><span>Selected route</span><span>Packet in flight</span><span>Moving client</span></div>
+      <div class="roam-timeline" id="roam-timeline" hidden>
+        <div class="roam-kicker">One-way packet latency · 0 to 90 ms</div>
+        <svg viewBox="0 0 800 90" preserveAspectRatio="none" role="img" aria-label="Simulated latency stays near three or four milliseconds outside four handoffs. Packets buffered at each handoff take just over 80 milliseconds. The vertical cursor shows playback time.">
+          <path d="M100 0V90 M300 0V90 M500 0V90 M700 0V90" stroke="var(--muted)" opacity=".45" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+          <path id="roam-series" fill="none" stroke="var(--signal)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <path id="roam-cursor" d="M0 0V90" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        </svg><div class="roam-xticks roam-axes"><span>0 s</span><span>2 s</span><span>4 s</span><span>6 s</span><span>8 s</span></div>
+      </div>
+      <div class="roam-buttons" id="roam-controls" hidden>
+        <button type="button" id="roam-play">Play</button>
+        <button type="button" id="roam-step">Step 1 ms</button>
+        <button type="button" id="roam-next">Next handoff</button>
+        <button type="button" id="roam-follow">Follow one packet</button>
+        <label>Speed <select id="roam-speed"><option value="1">1× real time</option><option value=".25">¼× slow</option><option value=".05">1/20× slow</option><option value=".005">1/200× slow</option></select></label>
+        <label class="roam-scrub">Model time <input id="roam-scrub" type="range" min="0" max="8000" value="0" step="1" aria-valuetext="0 milliseconds"></label>
+      </div>
+      <div class="roam-foot">R1–R5 forward traffic toward the root. The client sends a 1,500-byte packet every 20 ms. Four scheduled handoffs each buffer traffic for 80 ms. Every wireless hop adds 1 ms with ±0.1 ms seeded jitter, plus serialization at 1 Gbit/s. “Follow one packet” slows the clock 200× until that packet arrives.</div>
     </figure>
-    <p class="nn-desc reveal"><b>How to read this:</b> the client uses a one-hop path to the root, then a two-hop path through the relay.
-      The 1,230 ms starting pause approximates the shorter TCP reply gap in a T2 handoff between two BSSIDs on one AP radio.
-      Move the sliders to explore other pauses and per-hop delays. Roaming between two physical APs is still a simulation here.
-      <a href="validation/evidence/t2-managed-roam-71d5a136-2026-11-30/README.md">Measured T2 handoffs</a>.
-      A separate <a href="validation/client-path-synthetic-simulation.md">reproducible packet-path model</a> explores finite queues and a buffered handoff.</p>
+    <div class="roam-field">
+      <div><span class="roam-kicker">T2 HARDWARE · CLIENT HANDOFF</span><h3>1.250 s median service gap</h3><p>All ten requested WPA3 client moves between two BSSIDs on one 2.4 GHz AP radio were authorized. Successful TCP connections bracketed gaps of 1.200–1.801 s.</p><p><a href="validation/t2-protected-roam-ten-relay-2026-11-30.md">Ten-handoff field report</a> · <a href="validation/evidence/t2-roam10-alpha8-relay/traffic.csv">Raw TCP attempts</a></p></div>
+      <figure style="margin:0"><div class="roam-kicker">First handoff · successful TCP connect time (ms)</div>
+        <div class="roam-chart"><span class="roam-y roam-axes" style="top:9%">6</span><span class="roam-y roam-axes" style="top:45%">3</span><span class="roam-y roam-axes" style="top:81%">0</span>
+          <svg viewBox="0 0 500 100" preserveAspectRatio="none" role="img" aria-label="First measured TCP handoff. Twelve consecutive attempts timed out between successful connections at 14.201 and 15.501 seconds."><rect x="150.08" width="162.48" height="94" fill="var(--signal)" opacity=".08"/><path d="M0 9H500" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="M0 45H500" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="M0 81H500" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="M0.07 57.14h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M12.60 52.68h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M25.05 56.04h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M37.59 55.22h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M50.00 55.90h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M62.56 55.40h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M75.11 56.41h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M87.51 53.83h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M100.07 56.77h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M112.60 56.45h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M125.01 55.74h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M137.55 56.72h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M150.08 55.54h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M162.54 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M175.01 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M187.61 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M200.08 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M212.55 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M225.02 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M237.62 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M250.08 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M262.54 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M275.13 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M287.59 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M300.06 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M312.56 34.87h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M325.07 29.23h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M337.51 9.77h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M350.04 55.38h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M362.59 44.76h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M375.12 57.94h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M387.51 56.86h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M400.04 57.05h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M412.57 55.02h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M425.12 54.74h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M437.56 53.66h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M450.12 41.57h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M462.57 55.50h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M475.11 55.82h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M487.53 56.77h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M500.07 56.06h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/></svg>
+        </div><div class="roam-xticks roam-axes"><span>13 s</span><span>14 s</span><span>15 s</span><span>16 s</span><span>17 s</span></div>
+        <figcaption class="roam-axes">Elapsed time from probe start. Dots show successful connects. The shaded interval spans their 1.300 s gap. Bars below zero mark missed attempts at 100 ms cadence.</figcaption>
+      </figure>
+    </div>
+    <p class="roam-notes"><b>Physical mesh-parent trial.</b> Through parent A, the leaf received 2/2 replies from the root. The reverse probe received 1/2. The trial withheld the move to B, so this trial produced no physical A→B handoff time. <a href="validation/evidence/t2-independent-front-a/repeat/README.md">Parent trial evidence</a></p>
+    <p class="roam-notes"><b>Reproducible packet experiment.</b> A separate seeded one-to-two-hop model delivered 200/200 packets. Median one-way latency was 1.014 ms on one hop and 2.032 ms on two. <a href="validation/client-path-synthetic-simulation.md">Model method</a> · <a href="validation/client-path-synthetic-default.json">Packet timestamps</a></p>
   </div>
+  <script>
+(() => {
+  const section = document.getElementById('roaming-sim');
+  const el = id => section.querySelector('#roam-' + id);
+  const sites = new Map(Array.from(section.querySelectorAll('[data-node]'), site => [
+    site.dataset.node, {site, x: parseFloat(site.style.left), y: parseFloat(site.style.top), parent: site.dataset.parent}
+  ]));
+  const aps = ['AP A', 'AP B', 'AP C', 'AP D', 'AP E'];
+  const switches = [1000, 3000, 5000, 7000];
+  const end = 8000;
+  const pause = 80;
+  const packetPeriod = 20;
+  const serialization = .012;
+  const clock = el('clock'), play = el('play'), speed = el('speed'), scrub = el('scrub');
+  const field = section.querySelector('.roam-network');
+  const dot = field.querySelector('.roam-pkt');
+  const dots = [dot];
+  const route = el('route');
+  function clientAt(ms) { return {x: 10 + 80 * ms / end, y: 84}; }
+  function attachment(ms) {
+    const count = switches.filter(at => at <= ms).length;
+    const resumed = count ? switches[count - 1] + pause : 0;
+    return {ap: aps[count], resumed, waiting: ms < resumed};
+  }
+  function pathToRoot(ap) {
+    const path = [];
+    for (let name = ap; name; name = sites.get(name).parent) path.push(name);
+    return path;
+  }
+  // The time unit is ms. Each directed link serializes its own FIFO before propagation.
+  let seed = 20261128;
+  function jitter() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed / 4294967296 * 2 - 1) * .1;
+  }
+  const packets = [], available = new Map();
+  for (let sent = 0; sent < end; sent += packetPeriod) {
+    const a = attachment(sent), names = pathToRoot(a.ap);
+    let current = Math.max(sent, a.resumed);
+    const points = [clientAt(current), ...names.map(name => sites.get(name))];
+    const edges = [];
+    names.forEach((name, i) => {
+      const key = (i ? names[i - 1] : 'Client') + '>' + name;
+      const start = Math.max(current, available.get(key) || 0);
+      available.set(key, start + serialization);
+      current = start + serialization + 1 + jitter();
+      edges.push({start, stop: current, from: points[i], to: points[i + 1], name});
+    });
+    packets.push({n: packets.length + 1, sent, arrival: current, edges});
+  }
+  function place(node, x, y) { node.style.left = x + '%'; node.style.top = y + '%'; }
+  el('series').setAttribute('d', packets.map((p, i) =>
+    (i ? 'L' : 'M') + p.sent / 10 + ' ' + (90 - (p.arrival - p.sent)).toFixed(3)).join(' '));
+  let time = 0, playing = false, frame = 0, last = 0, tracking = null;
+  function paint() {
+    const a = attachment(time), client = clientAt(time), path = pathToRoot(a.ap);
+    const focused = tracking || packets[Math.min(packets.length - 1, Math.floor(time / packetPeriod))];
+    const points = [client, ...path.map(name => sites.get(name))];
+    const edge = focused.edges.find(hop => time >= hop.start && time < hop.stop);
+    const arrived = time >= focused.arrival;
+    el('path').textContent = a.waiting ? 'Handoff to ' + a.ap + ' · buffering' : ['Client', ...path].join(' → ');
+    route.setAttribute('d', a.waiting ? '' : points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' '));
+    sites.forEach(({site}, name) => {
+      site.toggleAttribute('data-active', !a.waiting && path.includes(name));
+      site.toggleAttribute('data-serving', !a.waiting && name === a.ap);
+    });
+    place(el('device'), client.x, client.y);
+    let shown = 0;
+    // At most one 80 ms buffer can be outstanding. Check its packet train individually.
+    const first = Math.max(0, Math.floor((time - pause - 20) / packetPeriod));
+    for (let i = first; i < packets.length && packets[i].sent <= time; i++) {
+      const hop = packets[i].edges.find(h => time >= h.start && time < h.stop);
+      if (!hop) continue;
+      if (shown === dots.length) { const copy = dot.cloneNode(); field.appendChild(copy); dots.push(copy); }
+      const p = (time - hop.start) / (hop.stop - hop.start);
+      dots[shown].hidden = false;
+      place(dots[shown++], hop.from.x + p * (hop.to.x - hop.from.x), hop.from.y + p * (hop.to.y - hop.from.y));
+    }
+    dots.slice(shown).forEach(item => item.hidden = true);
+    el('focus').textContent = '#' + focused.n + ' · ' + (arrived ? 'delivered' :
+      edge ? 'to ' + edge.name + ' · ' + (edge.stop - edge.start).toFixed(3) + ' ms' : 'queued');
+    el('cursor').setAttribute('transform', 'translate(' + time / 10 + ' 0)');
+    el('delay').textContent = arrived ? (focused.arrival - focused.sent).toFixed(3) + ' ms' : 'Awaiting delivery';
+    clock.textContent = 'Model time ' + (time / 1000).toFixed(3) + ' s / 8.000 s';
+    scrub.value = Math.round(time);
+    scrub.setAttribute('aria-valuetext', (time / 1000).toFixed(3) + ' seconds');
+  }
+  function stop() {
+    playing = false;
+    cancelAnimationFrame(frame);
+    play.textContent = time >= end ? 'Replay' : 'Play';
+  }
+  function tick(timestamp) {
+    if (!playing) return;
+    time = Math.min(tracking ? tracking.arrival : end, time + (timestamp - last) * Number(speed.value));
+    last = timestamp;
+    paint();
+    if (time >= (tracking ? tracking.arrival : end)) stop();
+    else frame = requestAnimationFrame(tick);
+  }
+  function run() {
+    stop();
+    playing = true;
+    play.textContent = 'Pause';
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  function seek(value) { tracking = null; time = Math.min(end, Math.max(0, value)); stop(); paint(); }
+  play.addEventListener('click', () => {
+    if (playing) { stop(); return; }
+    tracking = null;
+    if (time >= end) seek(0);
+    run();
+  });
+  el('step').addEventListener('click', () => seek(Math.floor(time) + 1));
+  el('next').addEventListener('click', () => seek(switches.find(at => at > time) ?? switches[0]));
+  el('follow').addEventListener('click', () => {
+    stop();
+    tracking = packets.find(p => p.sent >= time && p !== tracking) || packets[0];
+    time = tracking.sent;
+    speed.value = '.005';
+    paint();
+    run();
+  });
+  scrub.addEventListener('input', () => seek(Number(scrub.value)));
+  speed.addEventListener('change', () => { last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduced.addEventListener) reduced.addEventListener('change', () => { if (reduced.matches) stop(); });
+  if ('IntersectionObserver' in window) {
+    let started = false;
+    section.addEventListener('focusin', () => { started = true; }, {once:true});
+    new IntersectionObserver(entries => {
+      if (!entries[0].isIntersecting) stop();
+      else if (!started && !reduced.matches && !document.hidden) { started = true; run(); }
+    }, {threshold: .15}).observe(field);
+  }
+  paint();
+  el('timeline').hidden = false;
+  el('controls').hidden = false;
+})();
+</script>
 </section>
 
 <!-- 02 Protocol features -->
@@ -809,10 +1213,12 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <figure class="plate reveal">
       <div class="cap"><span>FIG. A · <b>Earlier pilot throughput</b></span><span>0 failed · 0 dropped · 0 TCP retransmits</span></div>
       <div class="img"><svg class="fig" viewBox="0 0 640 328" role="img" aria-label="Throughput of seven iperf3 runs across the 6 GHz backhaul, between 1,273 and 1,568 megabits per second, with no failed or dropped frames"><line class="gl" x1="150" y1="40" x2="150" y2="278"/><text class="m" x="150" y="298" text-anchor="middle" font-size="12">0</text><line class="gl" x1="255" y1="40" x2="255" y2="278"/><text class="m" x="255" y="298" text-anchor="middle" font-size="12">500</text><line class="gl" x1="360" y1="40" x2="360" y2="278"/><text class="m" x="360" y="298" text-anchor="middle" font-size="12">1000</text><line class="gl" x1="465" y1="40" x2="465" y2="278"/><text class="m" x="465" y="298" text-anchor="middle" font-size="12">1500</text><line class="gl" x1="570" y1="40" x2="570" y2="278"/><text class="m" x="570" y="298" text-anchor="middle" font-size="12">2000</text><text class="m" x="140" y="61" text-anchor="end" font-size="12">leaf → root · TCP×1</text><rect class="bar" x="150" y="48" width="280" height="18" rx="2"><title>leaf -> root, TCP 1 stream(s): 1,334 Mbit/s, 2.06% of frames retried, 0 failed or dropped</title></rect><text class="b" x="438" y="61" font-size="13">1,334</text><text class="m" x="140" y="95" text-anchor="end" font-size="12">root → leaf · TCP×1</text><rect class="bar2" x="150" y="82" width="267" height="18" rx="2"><title>root -> leaf, TCP 1 stream(s): 1,273 Mbit/s, 4.0% of frames retried, 0 failed or dropped</title></rect><text class="b" x="425" y="95" font-size="13">1,273</text><text class="m" x="140" y="129" text-anchor="end" font-size="12">leaf → root · TCP×4</text><rect class="bar" x="150" y="116" width="279" height="18" rx="2"><title>leaf -> root, TCP 4 stream(s): 1,329 Mbit/s, 2.68% of frames retried, 0 failed or dropped</title></rect><text class="b" x="437" y="129" font-size="13">1,329</text><text class="m" x="140" y="163" text-anchor="end" font-size="12">root → leaf · TCP×4</text><rect class="bar2" x="150" y="150" width="311" height="18" rx="2"><title>root -> leaf, TCP 4 stream(s): 1,483 Mbit/s, 4.51% of frames retried, 0 failed or dropped</title></rect><text class="b" x="469" y="163" font-size="13">1,483</text><text class="m" x="140" y="197" text-anchor="end" font-size="12">leaf → root · TCP×8</text><rect class="bar" x="150" y="184" width="297" height="18" rx="2"><title>leaf -> root, TCP 8 stream(s): 1,416 Mbit/s, 2.12% of frames retried, 0 failed or dropped</title></rect><text class="b" x="455" y="197" font-size="13">1,416</text><text class="m" x="140" y="231" text-anchor="end" font-size="12">root → leaf · TCP×8</text><rect class="bar2" x="150" y="218" width="329" height="18" rx="2"><title>root -> leaf, TCP 8 stream(s): 1,568 Mbit/s, 4.71% of frames retried, 0 failed or dropped</title></rect><text class="b" x="487" y="231" font-size="13">1,568</text><text class="m" x="140" y="265" text-anchor="end" font-size="12">leaf → root · UDP×4</text><rect class="bar" x="150" y="252" width="270" height="18" rx="2"><title>leaf -> root, UDP 4 stream(s): 1,286 Mbit/s, 2.07% of frames retried, 0 failed or dropped</title></rect><text class="b" x="428" y="265" font-size="13">1,286</text><rect class="bar" x="150" y="10" width="14" height="12" rx="2"/><text class="m" x="170" y="20" font-size="12">leaf → root</text><rect class="bar2" x="280" y="10" width="14" height="12" rx="2"/><text class="m" x="300" y="20" font-size="12">root → leaf</text><text class="m" x="360" y="318" text-anchor="middle" font-size="12">Mbit/s · 20 s per run · iperf3 on the routers themselves</text></svg></div>
+    <div class="figure-readings"><table><caption>Throughput on the routers, Mbit/s</caption><thead><tr><th scope="col">Workload</th><th scope="col">Leaf → root</th><th scope="col">Root → leaf</th></tr></thead><tbody><tr><th scope="row">TCP × 1</th><td>1,334</td><td>1,273</td></tr><tr><th scope="row">TCP × 4</th><td>1,329</td><td>1,483</td></tr><tr><th scope="row">TCP × 8</th><td>1,416</td><td>1,568</td></tr><tr><th scope="row">UDP × 4</th><td>1,286</td><td>—</td></tr></tbody></table><p>20 seconds per run. The dash marks an unreported direction.</p></div>
     </figure>
     <figure class="plate reveal">
       <div class="cap"><span>FIG. B · <b>Recovery comparison</b></span><span>wmeshd measured vs. specification targets</span></div>
       <div class="img"><svg class="fig" viewBox="0 0 640 290" role="img" aria-label="Recovery time comparison: wmeshd measured recovery is 0.4 to 2.4 seconds versus EasyMesh specification targets of 10 to 15 seconds and Cisco enterprise mesh convergence of 4 to 21 seconds"><line class="gl" x1="160" y1="30" x2="160" y2="240"/><text class="m" x="160" y="258" text-anchor="middle" font-size="12">0</text><line class="gl" x1="250" y1="30" x2="250" y2="240"/><text class="m" x="250" y="258" text-anchor="middle" font-size="12">5</text><line class="gl" x1="340" y1="30" x2="340" y2="240"/><text class="m" x="340" y="258" text-anchor="middle" font-size="12">10</text><line class="gl" x1="430" y1="30" x2="430" y2="240"/><text class="m" x="430" y="258" text-anchor="middle" font-size="12">15</text><line class="gl" x1="520" y1="30" x2="520" y2="240"/><text class="m" x="520" y="258" text-anchor="middle" font-size="12">20</text><line class="gl" x1="610" y1="30" x2="610" y2="240"/><text class="m" x="610" y="258" text-anchor="middle" font-size="12">25</text><text class="m" x="150" y="52" text-anchor="end" font-size="11">EasyMesh spec (Wi-Fi)</text><rect class="bar2" x="160" y="40" width="180" height="17" rx="2"><title>EasyMesh specification target: &lt;10 s Wi-Fi backhaul switchover</title></rect><text class="b" x="348" y="53" font-size="13">&lt; 10 s</text><text class="m" x="150" y="84" text-anchor="end" font-size="11">EasyMesh spec (multi-hop)</text><rect class="bar2" x="160" y="72" width="270" height="17" rx="2"><title>EasyMesh specification target: &lt;15 s multi-hop switchover</title></rect><text class="b" x="438" y="85" font-size="13">&lt; 15 s</text><text class="m" x="150" y="116" text-anchor="end" font-size="11">Cisco enterprise (Std)</text><rect class="bar2" x="160" y="104" width="378" height="17" rx="2"><title>Cisco Catalyst 9800 Standard convergence: 21 s</title></rect><text class="b" x="546" y="117" font-size="13">21 s</text><text class="m" x="150" y="148" text-anchor="end" font-size="11">Cisco enterprise (Fast)</text><rect class="bar2" x="160" y="136" width="72" height="17" rx="2"><title>Cisco Catalyst 9800 Very Fast convergence: 4 s</title></rect><text class="b" x="240" y="149" font-size="13">4 s</text><text class="m" x="150" y="184" text-anchor="end" font-size="11">wmeshd link recovery</text><rect class="bar" x="160" y="172" width="7" height="17" rx="2"><title>WantasticMesh measured: link back in 0.4 s after deauthentication</title></rect><text class="b" x="175" y="185" font-size="13">0.4 s</text><text class="m" x="150" y="216" text-anchor="end" font-size="11">wmeshd traffic recovery</text><rect class="bar" x="160" y="204" width="29" height="17" rx="2"><title>WantasticMesh measured: traffic flowing in 1.6 s after deauthentication</title></rect><text class="b" x="197" y="217" font-size="13">1.6 s</text><rect class="bar" x="160" y="6" width="14" height="12" rx="2"/><text class="m" x="180" y="16" font-size="11">wmeshd (measured on hardware)</text><rect class="bar2" x="340" y="6" width="14" height="12" rx="2"/><text class="m" x="360" y="16" font-size="11">specification target or vendor documentation</text><text class="m" x="385" y="280" text-anchor="middle" font-size="11">seconds · lower is better · sources: Wi-Fi EasyMesh Specification v6.1, Cisco IOS XE 17.12</text></svg></div>
+    <div class="figure-readings"><table><caption>Recovery time, seconds</caption><thead><tr><th scope="col">Profile</th><th scope="col">Seconds</th></tr></thead><tbody><tr><th scope="row">EasyMesh Wi-Fi target</th><td>&lt; 10</td></tr><tr><th scope="row">EasyMesh multi-hop target</th><td>&lt; 15</td></tr><tr><th scope="row">Cisco enterprise standard</th><td>21</td></tr><tr><th scope="row">Cisco enterprise fast</th><td>4</td></tr><tr><th scope="row">T2 measured link recovery</th><td>0.4</td></tr><tr><th scope="row">T2 measured traffic recovery</th><td>1.6</td></tr></tbody></table><p>Reference figures from Wi-Fi EasyMesh Specification v6.1 and Cisco IOS XE 17.12.</p></div>
     </figure>
   </div>
   <div class="proof-grid">
@@ -834,32 +1240,38 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
-      <p class="heal-note">With four iperf3 processes and eight TCP streams on the 160&nbsp;MHz link, the stock settings delivered 1.45–1.60&nbsp;Gbit/s from root to relay and 1.42–1.43&nbsp;Gbit/s in reverse.
-        Spreading receive work across CPUs and pacing each sender delivered 2.077–2.078&nbsp;Gbit/s from root to relay and 2.098&nbsp;Gbit/s in reverse. Each direction ran twice for 30 seconds. All 560 latency probes returned, loaded p95 ranged from 6.62 to 8.84&nbsp;ms, and TCP recorded zero retransmissions. When cameshd explored a 2.12&nbsp;Gbit/s offer, both directions exceeded the 10&nbsp;ms p95 budget on repeat. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
-        <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Eight-second pacing repeats</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Thirty-second calibration and receiver results</a>.</p>
-      <p class="heal-note">During relay-to-root transfers, receive steering and pacing raised measured throughput from 1.35–1.38 to 2.096&nbsp;Gbit/s. The root AP reported −43 to −44&nbsp;dBm across all four runs. A separate application opened a TCP connection and exchanged 1&nbsp;KiB every 100&nbsp;ms. The tuned runs returned all 320 echoes within 80&nbsp;ms, versus 55 of 320 at stock settings. Application p95 was 17.8 and 20.2&nbsp;ms at that rate. A descending rate search delivered <strong>1.073&nbsp;Gbit/s</strong> twice with application p95 of 9.58 and 9.28&nbsp;ms, all 320 echoes on time and zero bulk TCP retransmissions. <a href="validation/evidence/t2-reverse-application-service/search/README.md">Measured 10&nbsp;ms operating point</a>. <a href="validation/evidence/t2-reverse-application-service/README.md">Application latency under load</a>.</p>
-      <p class="heal-note">With both T2 routers sending at once, the 160&nbsp;MHz backhaul sustained <strong>1.197&nbsp;Gbit/s each way simultaneously</strong>, or 2.394&nbsp;Gbit/s combined, in two 18-second runs. Loaded p95 RTT was 9.07 and 8.76&nbsp;ms. All 320 probes returned with zero TCP retransmissions. At the same offered rate, smaller application writes raised p95 to 14.14 and 10.38&nbsp;ms. In a fresh session, the same 1.20&nbsp;Gbit/s offer reached 10.91&nbsp;ms p95. The on-router calibrator backed off and qualified 1.135&nbsp;Gbit/s each way on repeat. <a href="validation/evidence/t2-balanced-boundary/README.md">Adaptive rate search</a> · <a href="validation/evidence/t2-balanced-write-size/README.md">Four matched throughput runs</a> · <a href="validation/evidence/t2-balanced-goodput/refinement/README.md">Earlier simultaneous measurements</a>.</p>
-      <p class="heal-note">The candidate airtime planner accounts for how many bytes each direction carries. With the T2 root mostly receiving, the traffic-weighted PHY estimate was 2.004&nbsp;Gbit/s. The simple average of the two reported rates was 4.182&nbsp;Gbit/s. In 4,800 simulated peer groups, directional weighting raised aggregate throughput by 2.5–3.8% and reduced the slowest client's mean throughput by 0.8–1.3%. <a href="validation/evidence/t2-asymmetric-airtime-game/README.md">On-router estimates and multi-peer simulation</a>.</p>
-      <p class="heal-note">An unpaced client in a network namespace on the relay sent TCP over an isolated VLAN across the physical Wi-Fi backhaul. The relay shaped the forwarded traffic.
-        Two eight-second uploads delivered 2.12&nbsp;Gbit/s each at 8.92 and 9.75&nbsp;ms loaded p95. All 120 ping probes returned. TCP recorded 1,019 and 1,106 retransmissions.
-        In reverse, the same queue delivered 1.993&nbsp;Gbit/s at 7.17&nbsp;ms. Doubling its burst delivered 2.058 and 1.970&nbsp;Gbit/s at 7.08 and 8.01&nbsp;ms. Reverse throughput has yet to clear 2&nbsp;Gbit/s twice.
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300/README.md">Forwarded uploads and controls</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-root/README.md">Reverse measurements</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2370-root/README.md">Higher reverse ceiling</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-burst512-root/README.md">Doubled-burst repeat</a>.</p>
-      <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
-        from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
-        <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>. With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
-        at 8.20 and 7.86&nbsp;ms loaded p95. At 1.81&nbsp;Gbit/s up, p95 rose from 9.82 to 13.30&nbsp;ms on repeat.
-        <a href="validation/evidence/t2-two-stream-qualification/sweep/README.md">All eight pacing runs</a>.</p>
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
         <a class="btn ghost" href="validation/t2-hardware-2026-11-16.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
       </div>
     </div>
+  </div>
+  <div class="field-evidence">
+    <h3>Throughput trials</h3>
+    <details><summary><span>Eight-stream capacity and pacing</span><small>30 s paced repeats</small></summary>
+      <p>With four iperf3 processes and eight TCP streams on the 160&nbsp;MHz link, the stock settings delivered 1.45–1.60&nbsp;Gbit/s from root to relay and 1.42–1.43&nbsp;Gbit/s in reverse. Spreading receive work across CPUs and pacing each sender delivered 2.077–2.078&nbsp;Gbit/s from root to relay and 2.098&nbsp;Gbit/s in reverse.</p><p>Each direction ran twice for 30 seconds. All 560 latency probes returned, loaded p95 ranged from 6.62 to 8.84&nbsp;ms, and TCP recorded zero retransmissions.</p><p>When cameshd explored a 2.12&nbsp;Gbit/s offer, both directions exceeded the 10&nbsp;ms p95 budget on repeat. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
+        <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Eight-second pacing repeats</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Thirty-second calibration and receiver results</a>.</p></details>
+    <details><summary><span>Relay-to-root pacing and CPU load</span><small>1.073 Gbit/s at ≤10 ms application p95</small></summary>
+      <p>During relay-to-root transfers, receive steering and pacing raised measured throughput from 1.35–1.38 to 2.096&nbsp;Gbit/s. The root AP reported −43 to −44&nbsp;dBm across all four runs. A separate application opened a TCP connection and exchanged 1&nbsp;KiB every 100&nbsp;ms.</p><p>The tuned runs returned all 320 echoes within 80&nbsp;ms, versus 55 of 320 at stock settings. Application p95 was 17.8 and 20.2&nbsp;ms at that rate. A descending rate search delivered <strong>1.073&nbsp;Gbit/s</strong> twice with application p95 of 9.58 and 9.28&nbsp;ms, all 320 echoes on time and zero bulk TCP retransmissions. <a href="validation/evidence/t2-reverse-application-service/search/README.md">Measured 10&nbsp;ms operating point</a>. <a href="validation/evidence/t2-reverse-application-service/README.md">Application latency under load</a>.</p></details>
+    <details><summary><span>Simultaneous two-way traffic</span><small>1.197 Gbit/s each way</small></summary>
+      <p>With both T2 routers sending at once, the 160&nbsp;MHz backhaul sustained <strong>1.197&nbsp;Gbit/s each way simultaneously</strong>, or 2.394&nbsp;Gbit/s combined, in two 18-second runs. Loaded p95 RTT was 9.07 and 8.76&nbsp;ms.</p><p>All 320 probes returned with zero TCP retransmissions. At the same offered rate, smaller application writes raised p95 to 14.14 and 10.38&nbsp;ms.</p><p>In a fresh session, the same 1.20&nbsp;Gbit/s offer reached 10.91&nbsp;ms p95. The on-router calibrator backed off and qualified 1.135&nbsp;Gbit/s each way on repeat. <a href="validation/evidence/t2-balanced-boundary/README.md">Adaptive rate search</a> · <a href="validation/evidence/t2-balanced-write-size/README.md">Four matched throughput runs</a> · <a href="validation/evidence/t2-balanced-goodput/refinement/README.md">Earlier simultaneous measurements</a>.</p></details>
+    <details><summary><span>Directional airtime estimates</span><small>4,800 simulated peer groups</small></summary>
+      <p>The candidate airtime planner accounts for how many bytes each direction carries. With the T2 root mostly receiving, the traffic-weighted PHY estimate was 2.004&nbsp;Gbit/s.</p><p>The simple average of the two reported rates was 4.182&nbsp;Gbit/s. In 4,800 simulated peer groups, directional weighting raised aggregate throughput by 2.5–3.8% and reduced the slowest client's mean throughput by 0.8–1.3%. <a href="validation/evidence/t2-asymmetric-airtime-game/README.md">On-router estimates and multi-peer simulation</a>.</p></details>
+    <details><summary><span>Forwarded traffic over a private VLAN</span><small>2.12 Gbit/s upload</small></summary>
+      <p>An unpaced client in a network namespace on the relay sent TCP over an isolated VLAN across the physical Wi-Fi backhaul. The relay shaped the forwarded traffic.</p><p>Two eight-second uploads delivered 2.12&nbsp;Gbit/s each at 8.92 and 9.75&nbsp;ms loaded p95. All 120 ping probes returned.</p><p>TCP recorded 1,019 and 1,106 retransmissions. In reverse, the same queue delivered 1.993&nbsp;Gbit/s at 7.17&nbsp;ms.</p><p>Doubling its burst delivered 2.058 and 1.970&nbsp;Gbit/s at 7.08 and 8.01&nbsp;ms. Reverse throughput has yet to clear 2&nbsp;Gbit/s twice.
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300/README.md">Forwarded uploads and controls</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-root/README.md">Reverse measurements</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2370-root/README.md">Higher reverse ceiling</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-burst512-root/README.md">Doubled-burst repeat</a>.</p></details>
+    <details><summary><span>Two-spatial-stream station</span><small>1.492 Gbit/s paced download</small></summary>
+      <p>With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
+        from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
+        <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>.</p><p>With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
+        at 8.20 and 7.86&nbsp;ms loaded p95. At 1.81&nbsp;Gbit/s up, p95 rose from 9.82 to 13.30&nbsp;ms on repeat.
+        <a href="validation/evidence/t2-two-stream-qualification/sweep/README.md">All eight pacing runs</a>.</p></details>
   </div>
   <div class="proof-grid">
     <div class="measure reveal" role="img" aria-label="Both 6 GHz radios joined into one multi-link association: up to 2,872 megabits per second against 1,568 on one link, traffic split 49 to 51 across the links, no failed or dropped frames, traffic back 1.4 seconds after being knocked off">
@@ -879,39 +1291,106 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>Each link scans only its own channel: rejoin fell from 1.75&nbsp;s to <span class="em">0.53&nbsp;s</span>.</span></li>
         <li><span class="tick">✓</span><span>The controller sees <span class="em">both</span> backhaul radios and measures both links.</span></li>
       </ul>
-      <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
-        fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
-        <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
-      <p class="heal-note">On two T2 routers, an established TCP connection stayed open when a filter interrupted wired TCP and traffic moved to Wi-Fi.
-        In two runs per build, the RC7 source cut the relay-to-root delivery gap from 3.43 seconds to 1.61–1.70 seconds.
-        In the reverse direction, the gap fell from 6.85 seconds to 1.68–3.45 seconds. All 420 records arrived each way in every run.
-        The published RC7 binary repeated the trial with gaps of 1.69 and 3.42 seconds. The server routed replies along the incoming path.
-        In seven physical Ethernet faults, the candidate returned TCP payload to wired in both directions within 4.47&nbsp;s every time. Six original sockets delivered all 420 records each way. The seventh reset after record 96. One trial passed every criterion, including two-way payload on Wi-Fi while Ethernet carrier was down. The campaign stopped at the reset with three scheduled trials unrun. Three fresh diagnostic trials then delivered all 420 records in both directions and returned payload to Ethernet within five seconds. Five packet capture points recorded zero resets on those connections. The cause of the earlier reset remains open. <a href="validation/evidence/t2-wired-return-reset-diagnostics/README.md">Three diagnostic trials</a> · <a href="validation/evidence/t2-carrier-ten-physical/README.md">Seven original faults and the reset captures</a> · <a href="validation/evidence/t2-marked-return-hold-physical-2026-11-30/README.md">Initial timed return</a>. In a subsequent four-fault comparison, all four original sockets delivered all 420 records each way. Polling verified Wi-Fi service in 157–455&nbsp;ms across two runs. The candidate that also listens for kernel events verified it in 263–608&nbsp;ms. <a href="validation/evidence/t2-carrier-wake-abba/README.md">Four carrier-fault measurements</a>.
-        <a href="validation/evidence/t2-wired-cadence-abba/README.md">Four matched hardware runs</a> · <a href="validation/evidence/rc7-wired-stream-2026-11-30/physical/README.md">Release binary and packet captures</a> · <a href="validation/evidence/t2-rc7-normal-agent-physical-carrier/README.md">Original carrier fault</a> · <a href="validation/evidence/t2-wired-carrier-integrated-confirmation/README.md">Fixed-agent hardware result</a>.</p>
-      <p class="heal-note">In OpenWrt simulation, the recovery code shipped in RC5 handled the loss of either Wi-Fi 7 AP member.
-        Service moved to a separate wireless standby in 1.74–1.80 seconds. Both original links and primary HTTP service returned in 16.01–16.11 seconds.
-        In a matched OpenWrt test, the earlier supervisor reset a pair that had already rejoined and delivered 5 of 80 probes. The candidate verified the protected stations against the kernel and hostapd, kept both links active and delivered all 80 probes in two recovery timings. Physical single-member survival remains open. <a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Rejoin measurements</a> · <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Standby recovery</a>.</p>
-      <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
-        associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">
         <a class="btn ghost" href="validation/t2-mlo-2026-11-17.json"><span class="fill" aria-hidden="true"></span>Raw multi-link results</a>
       </div>
     </div>
   </div>
+  <div class="field-evidence">
+    <h3>Recovery trials</h3>
+    <details><summary><span>Multi-link fallback and return</span><small>10 four-address wired cycles</small></summary>
+      <p>The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
+        fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
+        <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p></details>
+    <details><summary><span>One TCP connection across wired loss</span><small>6 of 7 physical-fault sockets survived</small></summary>
+      <p>On two T2 routers, an established TCP connection stayed open when a filter interrupted wired TCP and traffic moved to Wi-Fi. In two runs per build, the RC7 source cut the relay-to-root delivery gap from 3.43 seconds to 1.61–1.70 seconds.</p><p>In the reverse direction, the gap fell from 6.85 seconds to 1.68–3.45 seconds. All 420 records arrived each way in every run.</p><p>The published RC7 binary repeated the trial with gaps of 1.69 and 3.42 seconds. The server routed replies along the incoming path.</p><p>In seven physical Ethernet faults, the candidate returned TCP payload to wired in both directions within 4.47&nbsp;s every time. Six original sockets delivered all 420 records each way.</p><p>The seventh reset after record 96. One trial passed every criterion, including two-way payload on Wi-Fi while Ethernet carrier was down.</p><p>The campaign stopped at the reset with three scheduled trials unrun. Three fresh diagnostic trials then delivered all 420 records in both directions and returned payload to Ethernet within five seconds.</p><p>Five packet capture points recorded zero resets on those connections. The cause of the earlier reset remains open. <a href="validation/evidence/t2-wired-return-reset-diagnostics/README.md">Three diagnostic trials</a> · <a href="validation/evidence/t2-carrier-ten-physical/README.md">Seven original faults and the reset captures</a> · <a href="validation/evidence/t2-marked-return-hold-physical-2026-11-30/README.md">Initial timed return</a>.</p><p>In a subsequent four-fault comparison, all four original sockets delivered all 420 records each way. Polling verified Wi-Fi service in 157–455&nbsp;ms across two runs.</p><p>The candidate that also listens for kernel events verified it in 263–608&nbsp;ms. <a href="validation/evidence/t2-carrier-wake-abba/README.md">Four carrier-fault measurements</a>.
+        <a href="validation/evidence/t2-wired-cadence-abba/README.md">Four matched hardware runs</a> · <a href="validation/evidence/rc7-wired-stream-2026-11-30/physical/README.md">Release binary and packet captures</a> · <a href="validation/evidence/t2-rc7-normal-agent-physical-carrier/README.md">Original carrier fault</a> · <a href="validation/evidence/t2-wired-carrier-integrated-confirmation/README.md">Fixed-agent hardware result</a>.</p></details>
+    <details><summary><span>OpenWrt member-loss simulation</span><small>1.74–1.80 s to standby</small></summary>
+      <p>In OpenWrt simulation, the recovery code shipped in RC5 handled the loss of either Wi-Fi 7 AP member. Service moved to a separate wireless standby in 1.74–1.80 seconds.</p><p>Both original links and primary HTTP service returned in 16.01–16.11 seconds. In a matched OpenWrt test, the earlier supervisor reset a pair that had already rejoined and delivered 5 of 80 probes.</p><p>The candidate verified the protected stations against the kernel and hostapd, kept both links active and delivered all 80 probes in two recovery timings. Physical single-member survival remains open. <a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Rejoin measurements</a> · <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Standby recovery</a>.</p></details>
+    <details><summary><span>320 MHz station trial</span><small>Station lost after association</small></summary>
+      <p>A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
+        associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p></details>
+  </div>
+
   </div>
 </section>
 
 <!-- 06 Architecture -->
+<section class="wrap" id="feature-atlas" aria-labelledby="feature-atlas-title">
+  <div class="atlas-heading"><span class="atlas-kicker">Protocol field guide</span><h2 id="feature-atlas-title">Inside the mesh</h2><p>Follow a packet, inspect a trust decision, or compare a service budget against measured traffic.</p></div>
+  <div class="atlas-tabs" role="group" aria-label="Choose a mesh feature" hidden></div>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-0" open>
+      <summary>Discovery</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Two physical T2 routers</span><h3>How a relay joins the control plane</h3></header>
+        <div class="atlas-plot"><div class="atlas-exchange"><div class="atlas-ends"><strong>Agent</strong><strong>Controller</strong></div><div class="atlas-packet right" data-atlas-mark="0"><b>Announce</b></div><div class="atlas-packet left" data-atlas-mark="1"><b>Query</b></div><div class="atlas-packet right" data-atlas-mark="2"><b>Report</b></div><div class="atlas-packet left" data-atlas-mark="3"><b>ACK</b></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Discovery stages"><button type="button" data-atlas-step="0" aria-pressed="true">Announce</button><button type="button" data-atlas-step="1" aria-pressed="false">Query</button><button type="button" data-atlas-step="2" aria-pressed="false">Report</button><button type="button" data-atlas-step="3" aria-pressed="false">ACK</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The relay announces its identity over Ethernet EtherType 0x88B5. It does not need the controller’s IP address.</li><li data-atlas-note="1">The controller issues a challenge to the enrolled agent.</li><li data-atlas-note="2">The relay returns radio and link observations bound to the challenge.</li><li data-atlas-note="3">The controller acknowledges the same exchange. Its topology state records the enrolled relay and fresh telemetry.</li></ol>
+        <footer><p>In a 90-second two-router trial, all 49 distinct v3 reports received matching ACKs. The controller queued zero parent changes.</p><a href="validation/evidence/t2-parent-admission-rc1-2026-11-30/README.md">See the paired report trace <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-1">
+      <summary>Enrollment</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Physical T2 commissioning</span><h3>How a station earns a binding</h3></header>
+        <div class="atlas-plot"><div class="atlas-binding"><div class="atlas-input" data-atlas-mark="0"><small>Relay observation</small><strong>Station MAC</strong><span>SAE · PMF required</span></div><div class="atlas-input" data-atlas-mark="1"><small>Root observation</small><strong>AP membership</strong><span>Authorized station</span></div><div class="atlas-junction" aria-hidden="true"><i></i><i></i></div><div class="atlas-output" data-atlas-mark="2"><small>Commissioned identity</small><strong>Node ID ↔ station MAC</strong></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Enrollment stages"><button type="button" data-atlas-step="0" aria-pressed="true">Read the station</button><button type="button" data-atlas-step="1" aria-pressed="false">Check the AP</button><button type="button" data-atlas-step="2" aria-pressed="false">Bind the identity</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The relay reports its station MAC and the BSSID of its completed SAE association. Its current profile requires protected management frames.</li><li data-atlas-note="1">The root checks the same BSSID, an authorized station row, and the enrolled relay’s fresh control report.</li><li data-atlas-note="2">The validator checks the enrolled node against the station and AP observations before accepting the administrative binding.</li></ol>
+        <footer><p>The physical validator accepted one matching enrolled station. Repeating the installation preserved the existing binding.</p><a href="validation/evidence/t2-parent-commission-2026-11-30/README.md">Inspect commissioning evidence <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-2">
+      <summary>Airtime</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Worked example · paired simulation results</span><h3>How direction changes the airtime bill</h3></header>
+        <div class="atlas-plot"><div class="atlas-air"><div class="atlas-readings"><div class="atlas-stat"><strong>2.4 <em>Gb/s</em></strong><span>Example AP transmit PHY</span></div><div class="atlas-stat"><strong>0.6 <em>Gb/s</em></strong><span>Example AP receive PHY</span></div></div><p>Share of bytes <span data-atlas-bytes>25% TX · 75% RX</span></p><div class="atlas-meter" aria-hidden="true"><i style="width:25%" data-atlas-bytebar></i></div><p>Share of airtime <span data-atlas-time>8% TX · 92% RX</span></p><div class="atlas-meter" aria-hidden="true"><i style="width:7.6923%" data-atlas-timebar></i></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Airtime stages"><button type="button" data-atlas-step="0" aria-pressed="true">25% TX</button><button type="button" data-atlas-step="1" aria-pressed="false">50% TX</button><button type="button" data-atlas-step="2" aria-pressed="false">75% TX</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">At 25% TX and 75% RX, the slower RX direction consumes about 92% of airtime.</li><li data-atlas-note="1">Evenly split bytes consume 20% of airtime in TX and 80% in RX at these example rates.</li><li data-atlas-note="2">At 75% TX and 25% RX, the slower RX direction still consumes about 57% of airtime.</li></ol>
+        <footer><p>The planner uses directional bytes and PHY rates when airtime counters are unavailable. Across 4,800 simulated radio episodes, the revised mixed-flow fallback gained 2.51–2.57% in aggregate delivery. Slowest-client delivery fell 0.87–1.06%.</p><a href="validation/evidence/t2-asymmetric-airtime-game/README.md">Compare both simulation seeds <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-3">
+      <summary>Service limits</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Physical T2 · relay to root · 160 MHz</span><h3>How much traffic still meets the deadline?</h3></header>
+        <div class="atlas-plot"><div class="atlas-bars"><div class="atlas-axis"><span>Offered Gb/s</span><span>TCP echo p95 · worst window</span></div><div class="atlas-barrow" data-atlas-mark="0"><b>2.1000</b><div class="atlas-track"><i style="width:72.00%"></i><strong>20.22 ms</strong></div></div><div class="atlas-barrow" data-atlas-mark="1"><b>1.6800</b><div class="atlas-track"><i style="width:43.20%"></i><strong>12.14 ms</strong></div></div><div class="atlas-barrow" data-atlas-mark="2"><b>1.3440</b><div class="atlas-track"><i style="width:38.45%"></i><strong>10.80 ms</strong></div></div><div class="atlas-barrow" data-atlas-mark="3"><b>1.0752</b><div class="atlas-track"><i style="width:34.13%"></i><strong>9.58 ms</strong></div></div><div class="atlas-chartkey"><i></i> 10 ms budget</div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Service limits stages"><button type="button" data-atlas-step="0" aria-pressed="true">2.1000 Gb/s</button><button type="button" data-atlas-step="1" aria-pressed="false">1.6800 Gb/s</button><button type="button" data-atlas-step="2" aria-pressed="false">1.3440 Gb/s</button><button type="button" data-atlas-step="3" aria-pressed="false">1.0752 Gb/s</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">Goodput exceeded 2 Gb/s in both repeats. TCP echo p95 reached 17.81 and 20.22 ms, and the bulk senders retransmitted.</li><li data-atlas-note="1">The measured window delivered 1.676 Gb/s with a 12.14 ms application p95 and zero bulk retransmissions.</li><li data-atlas-note="2">The receiver delivered 1.342 Gb/s. Application p95 was 10.80 ms, above the 10 ms budget.</li><li data-atlas-note="3">Two repeats delivered 1.073 Gb/s. All 320 echoes met the 80 ms deadline, with p95 of 9.58 and 9.28 ms and zero bulk retransmissions.</li></ol>
+        <footer><p>Each window scheduled 160 one-kilobyte TCP echoes during the bulk transfer. The fallback budget required at least 98% of the offered payload and a p95 of 10 ms or less in both repeats.</p><a href="validation/evidence/t2-application-calibration-replay/README.md">Replay the application deadlines <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-4">
+      <summary>Wired failover</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Physical T2 · dedicated service route</span><h3>One socket across a carrier fault</h3></header>
+        <div class="atlas-plot"><div class="atlas-route"><b>Relay</b><div class="atlas-paths"><div class="atlas-path atlas-wire"><span>Ethernet VLAN</span><i></i></div><div class="atlas-path atlas-wifi"><span>Wi-Fi standby</span><i></i></div></div><b>Service</b></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Wired failover stages"><button type="button" data-atlas-step="0" aria-pressed="true">Ethernet</button><button type="button" data-atlas-step="1" aria-pressed="false">Wi-Fi fallback</button><button type="button" data-atlas-step="2" aria-pressed="false">Ethernet return</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The private service uses Ethernet. Both ends retain the same application socket and addresses throughout the trial.</li><li data-atlas-note="1">After carrier loss the agent checks the independent Wi-Fi path, moves its dedicated source and verifies TCP service.</li><li data-atlas-note="2">After carrier returns, the agent verifies the wired path before moving the service back. The original connection continues.</li></ol>
+        <footer><p>Four original connections each delivered 420 ordered records in both directions. In one trial reverse payload resumed after carrier returned. All four carried data on Ethernet again within 4.476 seconds of return.</p><a href="validation/evidence/t2-carrier-wake-abba/README.md">Inspect per-direction socket traces <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-5">
+      <summary>Multi-link recovery</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">OpenWrt guest · two simulated radio links</span><h3>When the protected pair has already rejoined</h3></header>
+        <div class="atlas-plot"><div class="atlas-probes"><div class="atlas-proberow" data-atlas-mark="0"><div><strong>Earlier build</strong><span>5/80 probes</span></div><div class="atlas-ticks" aria-hidden="true" style="--portion:6.25%"></div></div><div class="atlas-proberow" data-atlas-mark="1"><div><strong>Rejoin during check</strong><span>80/80 probes</span></div><div class="atlas-ticks" aria-hidden="true" style="--portion:100.0%"></div></div><div class="atlas-proberow" data-atlas-mark="2"><div><strong>Rejoin after enable</strong><span>80/80 probes</span></div><div class="atlas-ticks" aria-hidden="true" style="--portion:100.0%"></div></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Multi-link recovery stages"><button type="button" data-atlas-step="0" aria-pressed="true">Earlier supervisor</button><button type="button" data-atlas-step="1" aria-pressed="false">Recheck the pair</button><button type="button" data-atlas-step="2" aria-pressed="false">Keep forwarding</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The earlier supervisor disabled both recovered APs after an old fault. Five of 80 primary probes returned.</li><li data-atlas-note="1">The corrected supervisor rechecks the two protected member stations and active-link masks after the controlled rejoin.</li><li data-atlas-note="2">Across both corrected rejoin timings, both members stayed authorized and all 80 primary probes returned in each window.</li></ol>
+        <footer><p>These windows began after rejoin in mac80211_hwsim. Survival of an unplanned physical member outage remains unverified.</p><a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Read the controlled recovery test <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+</section>
+
 <section class="wrap" id="architecture" aria-labelledby="arch-t">
   <div class="sec-head">
     <span class="sec-no">/ 06</span>
     <h2 id="arch-t">System plates</h2>
-    <p class="lede">A T2 root now runs cameshd with automatic parent selection enabled. After a supervised restart,
-      it acknowledged 49 reports from its enrolled relay. Across the deployment, all 125 Wi-Fi pings returned in each direction.
-      In a three-node OpenWrt simulation, the relay saw a strong −14&nbsp;dBm signal while service connections exceeded its 5&nbsp;ms budget. It switched parents after three slow connections. TCP setup fell from 14–15&nbsp;ms to 0.10–0.12&nbsp;ms. The longest gap between ping replies was 422&nbsp;ms.
-      <a href="validation/evidence/t2-root-parent-handover/durable/README.md">Two-router hardware deployment</a> ·
-      <a href="validation/evidence/hwsim-parent-service-budget/README.md">Three-node simulation and disabled control</a> ·
-      <a href="validation/evidence/hwsim-split-uplink-parents/README.md">Four-role handoff across two bands</a> · <a href="validation/evidence/t2-split-wds-upstreams/README.md">Simultaneous protected forwarding on the two T2s at 2.4 and 5 GHz</a>. In a physical follow-up both new protected 5&nbsp;GHz APs transmitted. When a leaf tried to join at −26&nbsp;dBm, its QSDK radio disconnected the existing 5&nbsp;GHz upstream. With the QSDK independent-repeater setting enabled for a follow-up trial, the upstream stayed up and the leaf received both replies through parent A over two Wi-Fi hops. On repeat, two leaf-initiated probes succeeded and only one of two root-initiated probes returned. The coordinator held the current parent. Physical handoff latency remains unmeasured. <a href="validation/evidence/t2-independent-front-a/repeat/README.md">Directional forwarding check</a>. <a href="validation/evidence/t2-independent-front-a/README.md">Protected forwarding through A</a> · <a href="validation/evidence/t2-protected-front-leaf/README.md">Earlier radio readbacks</a>.</p>
+    <p class="lede">A T2 root now runs cameshd with automatic parent selection enabled.</p>
+  </div>
+  <div class="architecture-evidence">
+    <details><summary><span>Two-router deployment</span><small>49 acknowledged relay reports</small></summary><p>After a supervised restart, it acknowledged 49 reports from its enrolled relay. Across the deployment, all 125 Wi-Fi pings returned in each direction.</p><p class="evidence-sources"><a href="validation/evidence/t2-root-parent-handover/durable/README.md">Two-router hardware deployment</a></p></details>
+    <details><summary><span>Three-node OpenWrt simulation</span><small>422 ms longest ping gap</small></summary><p>In a three-node OpenWrt simulation, the relay saw a strong −14&nbsp;dBm signal while service connections exceeded its 5&nbsp;ms budget. It switched parents after three slow connections. TCP setup fell from 14–15&nbsp;ms to 0.10–0.12&nbsp;ms. The longest gap between ping replies was 422&nbsp;ms.</p><p class="evidence-sources"><a href="validation/evidence/hwsim-parent-service-budget/README.md">Three-node simulation and disabled control</a> · <a href="validation/evidence/hwsim-split-uplink-parents/README.md">Four-role handoff across two bands</a></p></details>
+    <details><summary><span>Protected forwarding on T2</span><small>Physical handoff time unmeasured</small></summary><p>In a physical follow-up both new protected 5&nbsp;GHz APs transmitted. When a leaf tried to join at −26&nbsp;dBm, its QSDK radio disconnected the existing 5&nbsp;GHz upstream. With the QSDK independent-repeater setting enabled for a follow-up trial, the upstream stayed up and the leaf received both replies through parent A over two Wi-Fi hops. On repeat, two leaf-initiated probes succeeded and only one of two root-initiated probes returned. The coordinator held the current parent. Physical handoff latency remains unmeasured.</p><p class="evidence-sources"><a href="validation/evidence/t2-split-wds-upstreams/README.md">Simultaneous protected forwarding on the two T2s at 2.4 and 5 GHz</a> · <a href="validation/evidence/t2-independent-front-a/repeat/README.md">Directional forwarding check</a> · <a href="validation/evidence/t2-independent-front-a/README.md">Protected forwarding through A</a> · <a href="validation/evidence/t2-protected-front-leaf/README.md">Earlier radio readbacks</a></p></details>
   </div>
   <figure class="plate reveal" style="margin-bottom:20px">
     <div class="cap"><span>PLATE A · <b>Mesh topology</b></span><span>controller · agents · 6 GHz backhaul</span></div>
@@ -1136,7 +1615,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <a class="site" href="#contact">Contact</a>
         <a class="site" href="#docs">Docs</a>
       </div>
-      <p class="lbl">Frequency list</p></nav>
+      <p class="lbl">Documentation</p></nav>
     <main class="doc" id="content"><p class="loading">Loading documentation…</p></main>
   </div>
 </div>
@@ -1342,32 +1821,36 @@ html.anim .hero .reveal{opacity:1;transform:none}
         const btn=document.createElement('button'); btn.className='copy'; btn.textContent='copy';
         btn.onclick=()=>{ navigator.clipboard.writeText(c.textContent); btn.textContent='copied'; setTimeout(()=>btn.textContent='copy',1200); }; wrap.appendChild(btn); });
       if (content.querySelector('pre.mermaid')){
-        const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs')).default;
-        // Diagrams render as a dark technical plate in both themes (matching code blocks),
-        // so they are always legible regardless of the site theme toggle.
-        mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'base',
-          themeVariables:{
-            fontFamily:'Space Mono, monospace', fontSize:'14px',
-            background:'#13181f', mainBkg:'#1b212b',
-            primaryColor:'#1b212b', primaryTextColor:'#e9eef2', primaryBorderColor:'#2b3542',
-            secondaryColor:'#1b212b', tertiaryColor:'#13181f',
-            lineColor:'#6a7686', textColor:'#c7cdd4',
-            actorBkg:'#1b212b', actorBorder:'#2b3542', actorTextColor:'#e9eef2', actorLineColor:'#3a4452',
-            signalColor:'#c7cdd4', signalTextColor:'#c7cdd4',
-            labelBoxBkgColor:'#1b212b', labelBoxBorderColor:'#2b3542', labelTextColor:'#e9eef2',
-            loopTextColor:'#c7cdd4', noteBkgColor:'#223022', noteTextColor:'#e9eef2', noteBorderColor:'#37d79a',
-            activationBkgColor:'#2b3542', activationBorderColor:'#3a4452',
-            nodeBorder:'#2b3542', clusterBkg:'#13181f', clusterBorder:'#2b3542',
-            edgeLabelBackground:'#13181f'
-          }, flowchart:{ htmlLabels:true, curve:'basis' } });
-        await mermaid.run({ querySelector:'pre.mermaid' });
+        try {
+          const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs')).default;
+          // Diagrams render as a dark technical plate in both themes (matching code blocks),
+          // so they are always legible regardless of the site theme toggle.
+          mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'base',
+            themeVariables:{
+              fontFamily:'Space Mono, monospace', fontSize:'14px',
+              background:'#13181f', mainBkg:'#1b212b',
+              primaryColor:'#1b212b', primaryTextColor:'#e9eef2', primaryBorderColor:'#2b3542',
+              secondaryColor:'#1b212b', tertiaryColor:'#13181f',
+              lineColor:'#6a7686', textColor:'#c7cdd4',
+              actorBkg:'#1b212b', actorBorder:'#2b3542', actorTextColor:'#e9eef2', actorLineColor:'#3a4452',
+              signalColor:'#c7cdd4', signalTextColor:'#c7cdd4',
+              labelBoxBkgColor:'#1b212b', labelBoxBorderColor:'#2b3542', labelTextColor:'#e9eef2',
+              loopTextColor:'#c7cdd4', noteBkgColor:'#223022', noteTextColor:'#e9eef2', noteBorderColor:'#37d79a',
+              activationBkgColor:'#2b3542', activationBorderColor:'#3a4452',
+              nodeBorder:'#2b3542', clusterBkg:'#13181f', clusterBorder:'#2b3542',
+              edgeLabelBackground:'#13181f'
+            }, flowchart:{ htmlLabels:true, curve:'basis' } });
+          await mermaid.run({ querySelector:'pre.mermaid' });
+        } catch {
+          // The readable diagram source remains in the document when the renderer is unavailable.
+        }
       }
       if (window.ScrollTrigger) ScrollTrigger.refresh();
       const links=[...toc.querySelectorAll('a:not(.site)')]; const byId=Object.fromEntries(links.map(a=>[a.getAttribute('href').slice(1),a]));
       const spy=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ links.forEach(a=>a.classList.remove('active')); (byId[e.target.id]||{}).classList?.add('active'); } }); }, {rootMargin:'-80px 0px -72% 0px'});
       heads.forEach(h=>spy.observe(h));
     } catch(e){
-      content.innerHTML = '<p>Could not load the documentation. Please try refreshing the page.</p>';
+      content.innerHTML = '<p><a href="DOCUMENTATION.md">Read the documentation in Markdown</a>.</p>';
     }
   }
   // Load when the docs section is approached, when the index is opened, or on a deep link.
@@ -1442,395 +1925,6 @@ html.anim .hero .reveal{opacity:1;transform:none}
       go(el);
     });
     addEventListener('popstate',()=>{ const el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1))); if(el) go(el); });
-  })();
-
-  /* ---------- NN paper-style figure (SVG, looping) ---------- */
-  (function(){
-    var svg=document.getElementById('nn-svg');
-    if(!svg) return;
-    var ns='http://www.w3.org/2000/svg';
-    var timeEl=document.getElementById('nn-time');
-    var cs=getComputedStyle(document.documentElement);
-    function tok(n){return cs.getPropertyValue(n).trim();}
-
-    var LAYERS=[17,16,8,3];
-    var LNAMES=['x','h¹','h²','ŷ'];
-    var INAMES=['RSSI','Δ RSSI','EWM','σ²','TX rate','Δ TX','RX rate','Δ RX',
-      'retry','fail','noise','busy','inact','TX B/s','RX B/s','TX air','RX air'];
-    var ONAMES=['healthy','degrading','failing'];
-    var LTIMES=[0,400,500,170]; // ns per layer transition
-    var TOTAL=1070;
-
-    // Layout constants (in viewBox coords 760×420)
-    var VW=760,VH=420,padL=110,padR=90,padY=52;
-    var layerX=[], nodeCoords=[];
-    var gapX=(VW-padL-padR)/(LAYERS.length-1);
-    for(var l=0;l<LAYERS.length;l++){
-      var x=padL+l*gapX; layerX.push(x);
-      var n=LAYERS[l], usable=VH-padY*2;
-      var gap=usable/(n+1);
-      var coords=[];
-      for(var i=0;i<n;i++) coords.push({x:x, y:padY+gap*(i+1)});
-      nodeCoords.push(coords);
-    }
-
-    // Build static SVG elements
-    // Edges (thin lines, all layers)
-    var edgeEls=[];
-    for(var l=0;l<LAYERS.length-1;l++){
-      var from=nodeCoords[l], to=nodeCoords[l+1], layerEdges=[];
-      for(var i=0;i<from.length;i++){
-        for(var j=0;j<to.length;j++){
-          var ln=document.createElementNS(ns,'line');
-          ln.setAttribute('x1',from[i].x); ln.setAttribute('y1',from[i].y);
-          ln.setAttribute('x2',to[j].x); ln.setAttribute('y2',to[j].y);
-          ln.setAttribute('stroke',tok('--line')); ln.setAttribute('stroke-width','0.5');
-          ln.setAttribute('opacity','0.35');
-          svg.appendChild(ln);
-          layerEdges.push(ln);
-        }
-      }
-      edgeEls.push(layerEdges);
-    }
-
-    // Nodes (circles)
-    var nodeEls=[];
-    for(var l=0;l<LAYERS.length;l++){
-      var layerNodes=[];
-      var r=l===0?3.5:l===LAYERS.length-1?7:5;
-      for(var i=0;i<nodeCoords[l].length;i++){
-        var c=document.createElementNS(ns,'circle');
-        c.setAttribute('cx',nodeCoords[l][i].x); c.setAttribute('cy',nodeCoords[l][i].y);
-        c.setAttribute('r',r); c.setAttribute('fill','none');
-        c.setAttribute('stroke',tok('--ink')); c.setAttribute('stroke-width','1.2');
-        svg.appendChild(c);
-        layerNodes.push(c);
-      }
-      nodeEls.push(layerNodes);
-    }
-
-    // Pulse dots (reusable pool — 24 dots)
-    var NPULSE=24, pulseEls=[];
-    for(var p=0;p<NPULSE;p++){
-      var dot=document.createElementNS(ns,'circle');
-      dot.setAttribute('r','2.5'); dot.setAttribute('fill',tok('--ink'));
-      dot.setAttribute('opacity','0'); svg.appendChild(dot);
-      pulseEls.push(dot);
-    }
-
-    // Layer labels (below)
-    for(var l=0;l<LAYERS.length;l++){
-      var t1=document.createElementNS(ns,'text');
-      t1.setAttribute('x',layerX[l]); t1.setAttribute('y',VH-14);
-      t1.setAttribute('text-anchor','middle'); t1.setAttribute('font-size','13');
-      t1.setAttribute('font-weight','700'); t1.setAttribute('fill',tok('--ink'));
-      t1.setAttribute('font-family',tok('--f-mono'));
-      t1.textContent=LNAMES[l];
-      svg.appendChild(t1);
-      var t2=document.createElementNS(ns,'text');
-      t2.setAttribute('x',layerX[l]); t2.setAttribute('y',VH-2);
-      t2.setAttribute('text-anchor','middle'); t2.setAttribute('font-size','10');
-      t2.setAttribute('fill',tok('--muted'));
-      t2.setAttribute('font-family',tok('--f-mono'));
-      t2.textContent=LAYERS[l]+(l===0?' features':' neurons');
-      svg.appendChild(t2);
-    }
-    // Activation labels (ReLU, argmax)
-    var acts=['','ReLU','ReLU','argmax'];
-    for(var l=1;l<LAYERS.length;l++){
-      var ta=document.createElementNS(ns,'text');
-      ta.setAttribute('x',layerX[l]); ta.setAttribute('y',32);
-      ta.setAttribute('text-anchor','middle'); ta.setAttribute('font-size','10');
-      ta.setAttribute('font-style','italic');
-      ta.setAttribute('fill',tok('--muted'));
-      ta.setAttribute('font-family',tok('--f-sans'));
-      ta.textContent=acts[l];
-      svg.appendChild(ta);
-    }
-    // Weight labels between layers
-    var wnames=['W¹','W²','W³'];
-    for(var l=0;l<LAYERS.length-1;l++){
-      var midX=(layerX[l]+layerX[l+1])/2;
-      var tw=document.createElementNS(ns,'text');
-      tw.setAttribute('x',midX); tw.setAttribute('y',22);
-      tw.setAttribute('text-anchor','middle'); tw.setAttribute('font-size','12');
-      tw.setAttribute('font-weight','600');
-      tw.setAttribute('fill',tok('--ink'));
-      tw.setAttribute('font-family',tok('--f-mono'));
-      tw.textContent=wnames[l];
-      svg.appendChild(tw);
-    }
-    // Input labels (left)
-    for(var i=0;i<INAMES.length;i++){
-      var ti=document.createElementNS(ns,'text');
-      ti.setAttribute('x',nodeCoords[0][i].x-10); ti.setAttribute('y',nodeCoords[0][i].y+3.5);
-      ti.setAttribute('text-anchor','end'); ti.setAttribute('font-size','9');
-      ti.setAttribute('fill',tok('--muted'));
-      ti.setAttribute('font-family',tok('--f-mono'));
-      ti.textContent=INAMES[i];
-      svg.appendChild(ti);
-    }
-    // Output labels (right)
-    var outLabelEls=[];
-    for(var i=0;i<ONAMES.length;i++){
-      var to2=document.createElementNS(ns,'text');
-      to2.setAttribute('x',nodeCoords[3][i].x+14); to2.setAttribute('y',nodeCoords[3][i].y+4);
-      to2.setAttribute('text-anchor','start'); to2.setAttribute('font-size','11');
-      to2.setAttribute('fill',tok('--muted'));
-      to2.setAttribute('font-family',tok('--f-mono'));
-      to2.textContent=ONAMES[i];
-      svg.appendChild(to2);
-      outLabelEls.push(to2);
-    }
-    // Timing bracket
-    var bracketLine=document.createElementNS(ns,'line');
-    bracketLine.setAttribute('y1',VH-32); bracketLine.setAttribute('y2',VH-32);
-    bracketLine.setAttribute('stroke',tok('--ink')); bracketLine.setAttribute('stroke-width','1.5');
-    bracketLine.setAttribute('opacity','0');
-    svg.appendChild(bracketLine);
-    var bracketText=document.createElementNS(ns,'text');
-    bracketText.setAttribute('y',VH-36); bracketText.setAttribute('text-anchor','middle');
-    bracketText.setAttribute('font-size','10'); bracketText.setAttribute('font-weight','600');
-    bracketText.setAttribute('fill',tok('--ink'));
-    bracketText.setAttribute('font-family',tok('--f-mono'));
-    bracketText.setAttribute('opacity','0');
-    svg.appendChild(bracketText);
-
-    // Seed activations
-    var acts0=[0.72,0.1,0.68,0.15,0.85,0.08,0.80,0.05,0.12,0.03,0.35,0.28,0.18,0.60,0.55,0.22,0.20];
-    var layerActs=[[],[],[],[]];
-    function seedActs(){
-      layerActs[0]=acts0.slice();
-      for(var l=1;l<LAYERS.length;l++){
-        layerActs[l]=[];
-        for(var i=0;i<LAYERS[l];i++){
-          var acc=0;
-          for(var j=0;j<LAYERS[l-1];j++) acc+=layerActs[l-1][j]*Math.sin(l*1000+i*31+j*7)*0.3;
-          acc+=Math.sin(l*1000+i*13)*0.1;
-          acc=Math.max(0,acc);
-          layerActs[l].push(Math.min(1,acc*2.5+0.15+Math.sin(i*0.7)*0.2));
-        }
-      }
-      layerActs[3]=[0.92,0.25,0.08];
-    }
-    seedActs();
-
-    // Animation state
-    var CYCLE=4000; // ms per full loop
-    var PAUSE=800;  // hold at end before reset
-    var running=false,raf=0;
-
-    function lerp(a,b,t){return a+(b-a)*t;}
-    function ease(t){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
-
-    function update(ts){
-      if(!running){raf=0;return;}
-      var t=(ts%((CYCLE+PAUSE)))/(CYCLE+PAUSE);
-      var inCycle=t*((CYCLE+PAUSE))/CYCLE;
-      if(inCycle>1) inCycle=1; // pause phase
-
-      // Phase: 0=inputs, 1=layer1, 2=layer2, 3=output, each proportional to timing
-      var phaseFracs=[0.12]; // input lighting
-      for(var i=1;i<LAYERS.length;i++) phaseFracs.push(LTIMES[i]/TOTAL*0.88);
-      var cumFrac=0, curPhase=0, localT=0;
-      for(var ph=0;ph<phaseFracs.length;ph++){
-        if(inCycle<=cumFrac+phaseFracs[ph]){
-          curPhase=ph; localT=(inCycle-cumFrac)/phaseFracs[ph]; break;
-        }
-        cumFrac+=phaseFracs[ph];
-        if(ph===phaseFracs.length-1){curPhase=phaseFracs.length;localT=1;}
-      }
-
-      var ink=tok('--ink'), muted=tok('--muted'), sig=tok('--signal'), line=tok('--line');
-
-      // Update nodes: fill intensity based on activation
-      for(var l=0;l<LAYERS.length;l++){
-        var active=curPhase>l||(curPhase===l&&localT>0.1);
-        for(var i=0;i<nodeEls[l].length;i++){
-          var el=nodeEls[l][i];
-          if(active){
-            var a=layerActs[l][i]||0;
-            var fadeIn=curPhase===l?Math.min(1,localT*3):1;
-            el.setAttribute('fill',ink);
-            el.setAttribute('fill-opacity',String(a*0.7*fadeIn));
-            el.setAttribute('stroke',ink);
-            el.setAttribute('stroke-opacity','1');
-          } else {
-            el.setAttribute('fill','none');
-            el.setAttribute('fill-opacity','0');
-            el.setAttribute('stroke',line);
-            el.setAttribute('stroke-opacity','0.6');
-          }
-        }
-      }
-
-      // Update edges: darken when activated
-      for(var l=0;l<edgeEls.length;l++){
-        var eActive=curPhase>l+1||(curPhase===l+1);
-        var edgeList=edgeEls[l];
-        var o=eActive?'0.18':'0.08';
-        var s=eActive?ink:line;
-        for(var e=0;e<edgeList.length;e++){
-          edgeList[e].setAttribute('stroke',s);
-          edgeList[e].setAttribute('opacity',o);
-        }
-      }
-
-      // Pulse dots: travel between layers during the active phase
-      var pi=0;
-      for(var l=0;l<LAYERS.length-1;l++){
-        if(curPhase===l+1&&localT<1){
-          var from=nodeCoords[l], to=nodeCoords[l+1];
-          var nPulses=Math.min(NPULSE-pi, Math.min(from.length,8));
-          for(var p=0;p<nPulses&&pi<NPULSE;p++){
-            var fi=p%from.length, ti=p%to.length;
-            var delay=p*0.08;
-            var pt=Math.max(0,Math.min(1,(localT-delay)/0.7));
-            if(pt>0&&pt<1){
-              var et=ease(pt);
-              pulseEls[pi].setAttribute('cx',String(lerp(from[fi].x,to[ti].x,et)));
-              pulseEls[pi].setAttribute('cy',String(lerp(from[fi].y,to[ti].y,et)));
-              pulseEls[pi].setAttribute('opacity',String(0.6*(1-pt)));
-              pulseEls[pi].setAttribute('fill',ink);
-            } else {
-              pulseEls[pi].setAttribute('opacity','0');
-            }
-            pi++;
-          }
-        }
-      }
-      for(;pi<NPULSE;pi++) pulseEls[pi].setAttribute('opacity','0');
-
-      // Output labels: highlight winner
-      for(var i=0;i<outLabelEls.length;i++){
-        var isWin=curPhase>=3&&localT>0.5&&i===0;
-        outLabelEls[i].setAttribute('fill',isWin?ink:muted);
-        outLabelEls[i].setAttribute('font-weight',isWin?'700':'400');
-      }
-
-      // Timing bracket
-      if(curPhase>=1){
-        var startX=layerX[0], endX=layerX[Math.min(curPhase,3)];
-        if(curPhase<=3) endX=lerp(layerX[curPhase-1],layerX[curPhase],localT);
-        bracketLine.setAttribute('x1',String(startX));
-        bracketLine.setAttribute('x2',String(endX));
-        bracketLine.setAttribute('opacity','0.5');
-        bracketText.setAttribute('x',String((startX+endX)/2));
-        bracketText.setAttribute('opacity','0.7');
-        var ns2=0;
-        for(var p=1;p<=Math.min(curPhase,3);p++) ns2+=p<curPhase?LTIMES[p]:LTIMES[p]*localT;
-        bracketText.textContent=ns2<1000?Math.round(ns2)+' ns':(ns2/1000).toFixed(2)+' µs';
-        if(timeEl) timeEl.textContent=ns2<1000?Math.round(ns2)+' ns':(ns2/1000).toFixed(2)+' µs';
-      } else {
-        bracketLine.setAttribute('opacity','0');
-        bracketText.setAttribute('opacity','0');
-        if(timeEl) timeEl.textContent='0 ns';
-      }
-      if(inCycle>=1&&timeEl) timeEl.textContent='1.07 µs';
-
-      raf=requestAnimationFrame(update);
-    }
-
-    function start(){if(!running){running=true;raf=requestAnimationFrame(update);}}
-    function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
-
-    // Respect reduced motion
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
-      // Show static final state
-      for(var l=0;l<LAYERS.length;l++){
-        for(var i=0;i<nodeEls[l].length;i++){
-          nodeEls[l][i].setAttribute('fill',tok('--ink'));
-          nodeEls[l][i].setAttribute('fill-opacity',String((layerActs[l][i]||0)*0.7));
-          nodeEls[l][i].setAttribute('stroke',tok('--ink'));
-        }
-      }
-      outLabelEls[0].setAttribute('fill',tok('--ink'));
-      outLabelEls[0].setAttribute('font-weight','700');
-    } else {
-      // Start when visible
-      var obs=new IntersectionObserver(function(entries){
-        if(entries[0].isIntersecting) start(); else stop();
-      },{threshold:0.15});
-      obs.observe(svg);
-    }
-  })();
-
-  /* ---------- deterministic roaming + hop-latency illustration ---------- */
-  (function(){
-    const svg=document.getElementById('roam-svg');
-    if(!svg) return;
-    const client=document.getElementById('sim-client');
-    const packet=document.getElementById('sim-packet');
-    const assoc=document.getElementById('sim-assoc');
-    const state=document.getElementById('sim-state');
-    const latency=document.getElementById('sim-latency');
-    const hopInput=document.getElementById('sim-hop');
-    const pauseInput=document.getElementById('sim-pause');
-    const hopValue=document.getElementById('sim-hop-value');
-    const pauseValue=document.getElementById('sim-pause-value');
-    const toggle=document.getElementById('sim-toggle');
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let elapsed=0,last=0,frame=0,visible=false,paused=false;
-    const cycle=9000;
-    const point=(a,b,t)=>a+(b-a)*t;
-
-    function draw(phase){
-      const hop=Number(hopInput.value),pause=Number(pauseInput.value);
-      const handoffStart=0.48;
-      const handoffEnd=handoffStart+pause/cycle;
-      const roaming=phase>=handoffStart&&phase<handoffEnd;
-      const onRelay=phase>=handoffEnd;
-      const x=phase<handoffStart?point(120,380,phase/handoffStart):
-        roaming?380:point(380,640,(phase-handoffEnd)/(1-handoffEnd));
-      const apX=onRelay?590:170;
-      const hops=onRelay?2:1;
-      client.setAttribute('cx',x.toFixed(1));
-      assoc.setAttribute('x1',String(apX));
-      assoc.setAttribute('x2',x.toFixed(1));
-      assoc.setAttribute('stroke-dasharray',roaming?'5 6':'none');
-      assoc.setAttribute('opacity',roaming?'0.35':'1');
-      state.textContent=roaming?'Handoff pause · '+pause+' ms assumed':
-        (onRelay?'Relay path · 2 wireless hops':'Root path · 1 wireless hop');
-      latency.textContent=roaming?pause+' ms modeled pause':
-        (0.4+hops*hop).toFixed(1)+' ms modeled path';
-      hopValue.textContent=hop.toFixed(1)+' ms';
-      pauseValue.textContent=pause+' ms';
-      const travel=(elapsed%1400)/1400;
-      let px,py;
-      if(onRelay){
-        if(travel<0.5){px=point(x,590,travel*2);py=point(270,135,travel*2);}
-        else{px=point(590,170,(travel-0.5)*2);py=135;}
-      } else {px=point(x,170,travel);py=point(270,135,travel);}
-      packet.setAttribute('cx',px.toFixed(1));
-      packet.setAttribute('cy',py.toFixed(1));
-      packet.setAttribute('opacity',roaming?'0':'1');
-    }
-    function tick(now){
-      frame=0;
-      if(!visible||paused||document.hidden) return;
-      if(last) elapsed+=Math.min(now-last,50);
-      last=now;
-      draw((elapsed%cycle)/cycle);
-      frame=requestAnimationFrame(tick);
-    }
-    function sync(){
-      if(visible&&!paused&&!document.hidden&&!reduced){
-        if(!frame){last=0;frame=requestAnimationFrame(tick);}
-      } else if(frame){cancelAnimationFrame(frame);frame=0;last=0;}
-    }
-    for(const input of [hopInput,pauseInput]) input.addEventListener('input',()=>draw(reduced?0.78:(elapsed%cycle)/cycle));
-    toggle.addEventListener('click',()=>{
-      paused=!paused;
-      toggle.textContent=paused?'Resume animation':'Pause animation';
-      toggle.setAttribute('aria-pressed',String(paused));
-      sync();
-    });
-    document.addEventListener('visibilitychange',sync);
-    if(reduced){paused=true;toggle.disabled=true;toggle.textContent='Animation off';draw(0.78);}
-    else if('IntersectionObserver' in window){
-      new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();},{threshold:0.1}).observe(svg);
-      draw(0);
-    } else {visible=true;draw(0);sync();}
   })();
 
   /* ---------- header: mark the section in view ---------- */
