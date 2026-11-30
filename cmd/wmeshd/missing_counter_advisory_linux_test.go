@@ -15,7 +15,7 @@ func trainedAdvisory(t *testing.T, boot uint64, seconds uint32) (*linkHealthTrac
 	base := &predict.MLPV2{}
 	base.B3[2] = 200
 	h := &linkHealthTracker{learnCurrentRules: true, ruleBase: base}
-	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -46, TxBitrate100kbps: 24020, HaveSignal: true, HaveTx: true, HaveTxRetries: true, HaveTxPackets: true, HaveTxFailed: true, AssocBootNS: boot, ConnectedSeconds: seconds}
+	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -46, TxBitrate100kbps: 24020, HaveSignal: true, HaveTx: true, HaveTxRetries: true, HaveTxPackets: true, HaveTxFailed: true, HaveRxBytes: true, RxBytesBits: 64, AssocBootNS: boot, ConnectedSeconds: seconds}
 	now := time.Unix(10000, 0)
 	for i := 0; i < 12; i++ {
 		now = now.Add(2 * time.Second)
@@ -89,6 +89,7 @@ func TestMissingCounterAdvisoryVisibleFloorAndProvenance(t *testing.T) {
 		{"retry", func(s *nlwifi.Station) { s.TxRetries += 15 }, predict.SeverityDegrading, predict.RuleRetrySpike},
 		{"signal_drop", func(s *nlwifi.Station) { s.SignalDBm = -62 }, predict.SeverityFailing, predict.RuleRSSIDrop},
 		{"rate_collapse", func(s *nlwifi.Station) { s.TxBitrate100kbps = 1000 }, predict.SeverityDegrading, predict.RuleMCSCollapse},
+		{"unconfirmed_silence", func(s *nlwifi.Station) { s.InactiveMs = 5000; s.HaveRxBytes = false }, predict.SeverityHealthy, 0},
 		{"silence", func(s *nlwifi.Station) { s.InactiveMs = 5000 }, predict.SeverityFailing, predict.RuleSilence},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
