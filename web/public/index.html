@@ -857,7 +857,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         115&nbsp;ms while the standard interface reported power save <span class="em">off</span>.
         The daemon now disables power save on the backhaul station at link formation.</p>
       <ul class="evlist">
-        <li><span class="tick">✓</span><span>Every frame delivered: <span class="em">none</span> failed, dropped or corrupted in any run.</span></li>
+        <li><span class="tick">✓</span><span>The original backhaul benchmark recorded <span class="em">zero</span> failed, dropped or corrupted radio frames.</span></li>
         <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
@@ -868,8 +868,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
         <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Directional pacing repeats</a>.</p>
       <p class="heal-note">With an unpaced client on an isolated VLAN, the relay shaped forwarded traffic in its own queue.
-        One run delivered 1.958&nbsp;Gbit/s with 7.283&nbsp;ms loaded p95, below the 2&nbsp;Gbit/s payload target.
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel/README.md">Router-side shaping on forwarded traffic</a>.</p>
+        Two eight-second uploads delivered 2.12&nbsp;Gbit/s each at 8.92 and 9.75&nbsp;ms loaded p95. All 120 ping probes returned. TCP recorded 1,019 and 1,106 retransmissions.
+        In reverse, the same queue setting delivered 1.993&nbsp;Gbit/s at 7.17&nbsp;ms in one run, just below the 2&nbsp;Gbit/s target.
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300/README.md">Forwarded uploads and controls</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-root/README.md">Reverse measurements</a>.</p>
       <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
         from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
         <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>. With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
