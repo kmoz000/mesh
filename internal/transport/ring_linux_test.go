@@ -9,14 +9,12 @@ import (
 )
 
 func TestHtons(t *testing.T) {
-	if got := htons(0x88B5); got != 0xB588 {
-		t.Fatalf("htons(0x88B5)=0x%04X want 0xB588", got)
-	}
-	if got := htons(0x0800); got != 0x0008 {
-		t.Fatalf("htons(0x0800)=0x%04X want 0x0008", got)
-	}
-	if got := htons(0); got != 0 {
-		t.Fatalf("htons(0)=0x%04X want 0", got)
+	for _, value := range []uint16{0x88b5, 0x0800, 0} {
+		var wire [2]byte
+		binary.NativeEndian.PutUint16(wire[:], htons(value))
+		if binary.BigEndian.Uint16(wire[:]) != value {
+			t.Fatalf("protocol %04x encoded as %x", value, wire)
+		}
 	}
 }
 

@@ -34,8 +34,7 @@ type Raw struct {
 	protocol uint16 // network byte order
 	feat     Features
 
-	// recvmsg scratch: iovec(16) + sockaddr_ll(20) + control(128) + msghdr(56)
-	iov  [2]uintptr // iovec: base, len
+	// Receive scratch stays with this socket between event-loop iterations.
 	sa   [sockaddrLLLen]byte
 	ctrl [128]byte
 }
@@ -191,36 +190,18 @@ func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bo
 		return 0, Addr{}, time.Time{}, false, syscall.EINVAL
 	}
 
-	// Set up the iovec for the payload.
-	r.iov[0] = uintptr(unsafe.Pointer(&buf[0]))
-	r.iov[1] = uintptr(len(buf))
-
-	salen := uint32(sockaddrLLLen)
-
-	// struct msghdr on LP64 (arm64):
-	//   msg_name(8) msg_namelen(4) [pad4] msg_iov(8) msg_iovlen(8)
-	//   msg_control(8) msg_controllen(8) msg_flags(4) [pad4] = 56 bytes
-	var mh [56]byte
-	// msg_name = &r.sa
-	*(*uintptr)(unsafe.Pointer(&mh[0])) = uintptr(unsafe.Pointer(&r.sa[0]))
-	// msg_namelen
-	*(*uint32)(unsafe.Pointer(&mh[8])) = salen
-	// msg_iov = &r.iov
-	*(*uintptr)(unsafe.Pointer(&mh[16])) = uintptr(unsafe.Pointer(&r.iov[0]))
-	// msg_iovlen = 1
-	*(*uintptr)(unsafe.Pointer(&mh[24])) = 1
-
+	iov := syscall.Iovec{Base: &buf[0]}
+	iov.SetLen(len(buf))
+	mh := syscall.Msghdr{Name: &r.sa[0], Namelen: uint32(len(r.sa)), Iov: &iov, Iovlen: 1}
 	if r.feat.RxTimestamp {
-		// msg_control = &r.ctrl
-		*(*uintptr)(unsafe.Pointer(&mh[32])) = uintptr(unsafe.Pointer(&r.ctrl[0]))
-		// msg_controllen
-		*(*uintptr)(unsafe.Pointer(&mh[40])) = uintptr(len(r.ctrl))
+		mh.Control = &r.ctrl[0]
+		mh.SetControllen(len(r.ctrl))
 	}
 
 	r1, _, e := syscall.Syscall6(
 		syscall.SYS_RECVMSG,
 		uintptr(r.fd),
-		uintptr(unsafe.Pointer(&mh[0])),
+		uintptr(unsafe.Pointer(&mh)),
 		uintptr(syscall.MSG_TRUNC|syscall.MSG_DONTWAIT),
 		0, 0, 0,
 	)
@@ -233,10 +214,8 @@ func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bo
 	// Extract kernel timestamp from cmsg, if present.
 	rxTime = time.Time{}
 	if r.feat.RxTimestamp {
-		ctrlLen := *(*uintptr)(unsafe.Pointer(&mh[40]))
-		flags := *(*int32)(unsafe.Pointer(&mh[48]))
-		if flags&syscall.MSG_CTRUNC == 0 && ctrlLen > 0 {
-			rxTime, _ = ParseTimestampNS(r.ctrl[:ctrlLen], syscall.SOL_SOCKET, scmTimestampNS)
+		if mh.Flags&syscall.MSG_CTRUNC == 0 && uint64(mh.Controllen) <= uint64(len(r.ctrl)) {
+			rxTime, _ = ParseTimestampNS(r.ctrl[:mh.Controllen], syscall.SOL_SOCKET, scmTimestampNS)
 		}
 	}
 	if rxTime.IsZero() {
@@ -331,4 +310,4 @@ func getCoalesce(fd int, ifname string) (EthtoolCoalesce, error) {
 	return c, nil
 }
 
-func htons(v uint16) uint16 { return v<<8 | v>>8 }
+func htons(v uint16) uint16 { return binary.NativeEndian.Uint16([]byte{byte(v >> 8), byte(v)}) }

@@ -5,7 +5,9 @@ package transport
 import (
 	"bytes"
 	"errors"
-	"net"
+	"os"
+	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -14,12 +16,16 @@ import (
 // Loopback keeps the test frames inside the machine. AF_PACKET on Linux
 // supplies an Ethernet-shaped header there as it does on a VLAN or bridge.
 func TestScopedRawSocketUsesItsBoundDevice(t *testing.T) {
-	lo, err := net.InterfaceByName("lo")
+	b, err := os.ReadFile("/sys/class/net/lo/ifindex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := strconv.Atoi(strings.TrimSpace(string(b)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	const ether = 0x88b5
-	receiver, _, err := ListenRawIface(ether, lo.Index, RawOptions{})
+	receiver, _, err := ListenRawIface(ether, index, RawOptions{})
 	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES) {
 		t.Skip("requires CAP_NET_RAW")
 	}
@@ -27,13 +33,13 @@ func TestScopedRawSocketUsesItsBoundDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer receiver.Close()
-	sender, _, err := ListenRawOpts(ether, RawOptions{IfIndex: lo.Index})
+	sender, _, err := ListenRawOpts(ether, RawOptions{IfIndex: index})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer sender.Close()
 	group := [6]byte{3, 0x57, 0x4d, 0x53, 0x48, 1}
-	dst := Addr{MAC: group, Ifindex: int32(lo.Index)}
+	dst := Addr{MAC: group, Ifindex: int32(index)}
 	payload := []byte("cameshd-bound-transport")
 	if err := sender.SendTo(dst, payload); err != nil {
 		t.Fatal(err)

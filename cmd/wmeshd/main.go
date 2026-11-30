@@ -391,7 +391,7 @@ func validTopology(msg ieee1905.Message) bool {
 	}
 }
 
-func htons(v uint16) uint16 { return v<<8 | v>>8 }
+func htons(v uint16) uint16 { return binary.NativeEndian.Uint16([]byte{byte(v >> 8), byte(v)}) }
 
 // recvPacket avoids syscall.Recvmsg's Sockaddr allocation on every frame.
 // Linux returns the original datagram size when MSG_TRUNC is an input flag.

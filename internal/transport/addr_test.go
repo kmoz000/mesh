@@ -1,19 +1,22 @@
 package transport
 
-import "testing"
+import (
+	"encoding/binary"
+	"testing"
+)
 
 func TestParseLL(t *testing.T) {
-	// sockaddr_ll: family=AF_PACKET(17) LE, protocol=0x88B5 BE,
-	// ifindex=3 LE, hatype=1 LE (Ethernet), pkttype=0, halen=6,
+	// sockaddr_ll uses native order for family, ifindex and hardware type,
+	// network order for EtherType, and bytes for packet type and MAC.
 	// addr=aa:bb:cc:dd:ee:ff 00 00
 	sa := make([]byte, sockaddrLLLen)
-	sa[0] = 17                                // AF_PACKET LE
-	sa[2], sa[3] = 0x88, 0xB5                 // protocol BE
-	sa[4] = 3                                 // ifindex LE
-	sa[8], sa[9] = 1, 0                       // hatype LE (Ethernet)
-	sa[10] = 0                                // pkttype
-	sa[11] = 6                                // halen
-	sa[12], sa[13], sa[14] = 0xaa, 0xbb, 0xcc // addr
+	binary.NativeEndian.PutUint16(sa[0:2], 17) // AF_PACKET
+	sa[2], sa[3] = 0x88, 0xB5                  // protocol BE
+	binary.NativeEndian.PutUint32(sa[4:8], 3)  // native ifindex
+	binary.NativeEndian.PutUint16(sa[8:10], 1) // Ethernet
+	sa[10] = 0                                 // pkttype
+	sa[11] = 6                                 // halen
+	sa[12], sa[13], sa[14] = 0xaa, 0xbb, 0xcc  // addr
 	sa[15], sa[16], sa[17] = 0xdd, 0xee, 0xff
 	got, ok := parseLL(sa)
 	if !ok {

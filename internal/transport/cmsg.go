@@ -4,39 +4,43 @@ package transport
 
 import (
 	"encoding/binary"
+	"strconv"
 	"time"
 )
 
-// cmsg header layout: Len(8) Level(4) Type(4) followed by data. LP64/arm64.
-const (
-	cmsghdrLen = 16 // sizeof(struct cmsghdr) on LP64
+// Linux SCM_TIMESTAMPNS (old timespec ABI) uses two native longs.
+const wordBytes = strconv.IntSize / 8
+const cmsghdrLen = wordBytes + 8
 
-	// cmsgAlign rounds up to the nearest 8-byte boundary (LP64 alignment).
-	cmsgAlignMask = 7
-)
+func nativeLong(b []byte) int64 {
+	if wordBytes == 4 {
+		return int64(int32(binary.NativeEndian.Uint32(b)))
+	}
+	return int64(binary.NativeEndian.Uint64(b))
+}
 
-func cmsgAlign(n int) int { return (n + cmsgAlignMask) &^ cmsgAlignMask }
-
-// ParseTimestampNS walks one control-message buffer for an SCM_TIMESTAMPNS
-// payload (a struct timespec: int64 sec + int64 nsec on LP64). Returns the
-// parsed time.Time and true when found, or the zero value and false otherwise.
-// level and typ are the expected SOL_SOCKET and SCM_TIMESTAMPNS constants —
-// passed in so this file stays platform-neutral.
+// ParseTimestampNS extracts a kernel RX timestamp from native control data.
 func ParseTimestampNS(buf []byte, level, typ int32) (time.Time, bool) {
 	for len(buf) >= cmsghdrLen {
-		cLen := int(binary.NativeEndian.Uint64(buf[0:8]))
-		if cLen < cmsghdrLen || cLen > len(buf) {
+		n := nativeLong(buf)
+		if n < cmsghdrLen || n > int64(len(buf)) {
 			break
 		}
-		cLevel := int32(binary.NativeEndian.Uint32(buf[8:12]))
-		cType := int32(binary.NativeEndian.Uint32(buf[12:16]))
-		data := buf[cmsghdrLen:cLen]
-		if cLevel == level && cType == typ && len(data) >= 16 {
-			sec := int64(binary.NativeEndian.Uint64(data[0:8]))
-			nsec := int64(binary.NativeEndian.Uint64(data[8:16]))
-			return time.Unix(sec, nsec), true
+		length := int(n)
+		if int32(binary.NativeEndian.Uint32(buf[wordBytes:])) == level &&
+			int32(binary.NativeEndian.Uint32(buf[wordBytes+4:])) == typ &&
+			length >= cmsghdrLen+2*wordBytes {
+			data := buf[cmsghdrLen:length]
+			sec, nsec := nativeLong(data), nativeLong(data[wordBytes:])
+			if nsec >= 0 && nsec < 1e9 {
+				return time.Unix(sec, nsec), true
+			}
 		}
-		buf = buf[cmsgAlign(cLen):]
+		next := (length + wordBytes - 1) &^ (wordBytes - 1)
+		if next < length || next > len(buf) {
+			break
+		}
+		buf = buf[next:]
 	}
 	return time.Time{}, false
 }
