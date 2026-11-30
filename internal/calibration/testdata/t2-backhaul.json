@@ -1,0 +1,163 @@
+{
+  "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+  "limits": {
+    "max_p95_ms": 10,
+    "max_loss_pct": 0,
+    "min_probes": 60,
+    "min_repeats": 2,
+    "min_gain_pct": 2
+  },
+  "search": {
+    "profile": "rps-bilateral-b",
+    "min_offered_bps": 1600000000,
+    "max_offered_bps": 2560000000,
+    "resolution_bps": 10000000,
+    "max_runs_per_direction": 10
+  },
+  "directions": {
+    "up": {
+      "baseline": {
+        "profile": "stock-rps",
+        "unpaced": true,
+        "offered_bps": null
+      },
+      "runs": [
+        {
+          "profile": "stock-rps",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "A1-up",
+          "receiver_bps": 1448103480,
+          "loaded_p95_ms": 4.62,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "B0-up",
+          "receiver_bps": 2410155528,
+          "loaded_p95_ms": 21.234,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2120000000,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "B1-up",
+          "receiver_bps": 2111608739,
+          "loaded_p95_ms": 9.258,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2040000000,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "B2-up",
+          "receiver_bps": 2032765179,
+          "loaded_p95_ms": 7.279,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2040000000,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "repeat-up",
+          "receiver_bps": 2032769674,
+          "loaded_p95_ms": 7.56,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "stock-rps",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "A2-up",
+          "receiver_bps": 1601205974,
+          "loaded_p95_ms": 5.029,
+          "probes_sent": 60,
+          "probes_received": 60
+        }
+      ]
+    },
+    "down": {
+      "baseline": {
+        "profile": "stock-rps",
+        "unpaced": true,
+        "offered_bps": null
+      },
+      "runs": [
+        {
+          "profile": "stock-rps",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "A1-down",
+          "receiver_bps": 1427260949,
+          "loaded_p95_ms": 4.233,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "B0-down",
+          "receiver_bps": 2557309988,
+          "loaded_p95_ms": 23.978,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2120000000,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "B1-down",
+          "receiver_bps": 2111922833,
+          "loaded_p95_ms": 10.142,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2040000000,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "B2-down",
+          "receiver_bps": 2032745205,
+          "loaded_p95_ms": 6.117,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2040000000,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "repeat-down",
+          "receiver_bps": 2029971120,
+          "loaded_p95_ms": 8.063,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "stock-rps",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-root-handover-4proc-2streams-2026-11-30",
+          "run_id": "A2-down",
+          "receiver_bps": 1420909624,
+          "loaded_p95_ms": 4.633,
+          "probes_sent": 60,
+          "probes_received": 60
+        }
+      ]
+    }
+  }
+}

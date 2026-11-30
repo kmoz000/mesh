@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"time"
 
+	"wantasticmesh/internal/calibration"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/rpsplan"
 )
@@ -21,9 +22,22 @@ import (
 // internal/radio; all the nl80211/sysfs work lives in that package.
 func runRadio(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: wmeshd radio <show|txpower|channel|peer-rate|rps-plan|rps-trial>")
+		return errors.New("usage: wmeshd radio <show|txpower|channel|peer-rate|rps-plan|rps-trial|calibrate>")
 	}
 	switch args[0] {
+	case "calibrate":
+		if len(args) != 2 {
+			return errors.New("usage: cameshd radio calibrate CAMPAIGN.json (use - for stdin)")
+		}
+		if args[1] == "-" {
+			return calibration.Run(os.Stdin, os.Stdout)
+		}
+		input, err := os.Open(args[1])
+		if err != nil {
+			return err
+		}
+		defer input.Close()
+		return calibration.Run(input, os.Stdout)
 	case "peer-rate":
 		return radioPeerRate(args[1:])
 	case "show":

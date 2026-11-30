@@ -1,0 +1,220 @@
+// Package calibration selects observed operating points within a matched service campaign.
+package calibration
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+)
+
+type Point struct {
+	Profile    string  `json:"profile"`
+	OfferedBPS *uint64 `json:"offered_bps"`
+	Unpaced    bool    `json:"unpaced,omitempty"`
+}
+
+type Window struct {
+	Point
+	ID        string   `json:"run_id"`
+	Condition string   `json:"condition"`
+	Receiver  *uint64  `json:"receiver_bps"`
+	P95       *float64 `json:"loaded_p95_ms"`
+	Sent      int      `json:"probes_sent"`
+	Received  *int     `json:"probes_received"`
+}
+
+type Limits struct {
+	P95     float64  `json:"max_p95_ms"`
+	Loss    *float64 `json:"max_loss_pct"`
+	Samples int      `json:"min_probes"`
+	Repeats int      `json:"min_repeats"`
+	Floor   uint64   `json:"min_receiver_bps"`
+	Gain    float64  `json:"min_gain_pct"`
+}
+
+type Search struct {
+	Profile    string `json:"profile"`
+	Min        uint64 `json:"min_offered_bps"`
+	Max        uint64 `json:"max_offered_bps"`
+	Resolution uint64 `json:"resolution_bps"`
+	MaxRuns    int    `json:"max_runs_per_direction"`
+}
+
+type Direction struct {
+	Baseline Point    `json:"baseline"`
+	Runs     []Window `json:"runs"`
+}
+
+type Campaign struct {
+	Condition  string               `json:"condition"`
+	Limits     Limits               `json:"limits"`
+	Search     *Search              `json:"search,omitempty"`
+	Directions map[string]Direction `json:"directions"`
+}
+
+type Measured struct {
+	Point
+	Runs       int      `json:"runs"`
+	Pass       int      `json:"passing_runs"`
+	Fail       int      `json:"failing_runs"`
+	Incomplete int      `json:"insufficient_runs"`
+	MinGoodput uint64   `json:"min_receiver_bps"`
+	MaxGoodput uint64   `json:"max_receiver_bps"`
+	Qualified  bool     `json:"qualified"`
+	WorstP95   *float64 `json:"worst_observed_p95_ms"`
+	WorstLoss  float64  `json:"worst_probe_loss_pct"`
+
+	safe       int
+	overBudget int
+}
+
+type Probe struct {
+	Action     string `json:"action"`
+	Profile    string `json:"profile,omitempty"`
+	OfferedBPS uint64 `json:"offered_bps,omitempty"`
+	Reason     string `json:"reason"`
+}
+
+type Result struct {
+	Selected Point       `json:"selected"`
+	Decision string      `json:"decision"`
+	Fastest  *Measured   `json:"fastest_qualified,omitempty"`
+	Points   []*Measured `json:"measured"`
+	Next     *Probe      `json:"next_probe,omitempty"`
+	Ceiling  string      `json:"capacity_ceiling"`
+}
+
+func validPoint(p Point) bool {
+	return strings.TrimSpace(p.Profile) != "" && ((p.Unpaced && p.OfferedBPS == nil) || (!p.Unpaced && p.OfferedBPS != nil && *p.OfferedBPS > 0))
+}
+
+type key struct {
+	profile string
+	offer   uint64
+}
+
+func (p Point) key() key {
+	k := key{profile: p.Profile}
+	if p.OfferedBPS != nil {
+		k.offer = *p.OfferedBPS
+	}
+	return k
+}
+
+// Every submitted window participates. A missing or undersampled window cannot make a point qualify.
+func (m *Measured) observe(r Window, l Limits) error {
+	if r.Receiver == nil || r.Received == nil || r.Sent <= 0 || *r.Received < 0 || *r.Received > r.Sent ||
+		(r.P95 != nil && (*r.P95 <= 0 || math.IsInf(*r.P95, 0) || math.IsNaN(*r.P95))) ||
+		(*r.Received == 0 && r.P95 != nil) {
+		return errors.New("invalid or missing receiver, RTT, or probe counts")
+	}
+	if m.Runs == 0 || *r.Receiver < m.MinGoodput {
+		m.MinGoodput = *r.Receiver
+	}
+	m.MaxGoodput = max(m.MaxGoodput, *r.Receiver)
+	m.Runs++
+	loss := 100 * float64(r.Sent-*r.Received) / float64(r.Sent)
+	m.WorstLoss = max(m.WorstLoss, loss)
+	if r.P95 != nil && (m.WorstP95 == nil || *r.P95 > *m.WorstP95) {
+		m.WorstP95 = r.P95
+	}
+	switch {
+	case r.Sent < l.Samples:
+		m.Incomplete++
+	case loss > *l.Loss || (r.P95 != nil && *r.Received >= l.Samples && *r.P95 > l.P95):
+		m.overBudget++
+		m.Fail++
+	case r.P95 == nil || *r.Received < l.Samples:
+		m.Incomplete++
+	default:
+		m.safe++
+		if *r.Receiver == 0 || *r.Receiver < l.Floor {
+			m.Fail++
+		} else {
+			m.Pass++
+		}
+	}
+	m.Qualified = m.Runs >= l.Repeats && m.Pass == m.Runs
+	return nil
+}
+
+func Evaluate(c Campaign) (map[string]Result, error) {
+	l := c.Limits
+	if strings.TrimSpace(c.Condition) == "" || len(c.Directions) == 0 || l.P95 <= 0 || l.Loss == nil || *l.Loss < 0 || *l.Loss > 100 || l.Samples < 20 || l.Repeats < 2 || l.Gain < 0 {
+		return nil, errors.New("require a matched condition, directions, positive p95 budget, loss budget 0..100, at least 20 probes and 2 repeats, and nonnegative gain margin")
+	}
+	if s := c.Search; s != nil && (strings.TrimSpace(s.Profile) == "" || s.Min == 0 || s.Max < s.Min || s.Resolution == 0 || s.MaxRuns <= 0) {
+		return nil, errors.New("invalid search profile, offer bounds, resolution or run budget")
+	}
+	results := map[string]Result{}
+	for name, d := range c.Directions {
+		if name != "up" && name != "down" {
+			return nil, fmt.Errorf("unknown direction %q", name)
+		}
+		r, err := direction(c, d)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		results[name] = r
+	}
+	return results, nil
+}
+
+func direction(c Campaign, d Direction) (Result, error) {
+	if !validPoint(d.Baseline) {
+		return Result{}, errors.New("invalid baseline")
+	}
+	r := Result{Selected: d.Baseline, Decision: "retain_baseline", Ceiling: "unknown", Points: []*Measured{}}
+	seen := map[string]bool{}
+	points := map[key]*Measured{}
+	for _, run := range d.Runs {
+		if run.Condition != c.Condition || strings.TrimSpace(run.ID) == "" || seen[run.ID] || !validPoint(run.Point) {
+			return Result{}, errors.New("unmatched condition, repeated or missing run ID, or invalid operating point")
+		}
+		seen[run.ID] = true
+		k := run.Point.key()
+		if points[k] == nil {
+			points[k] = &Measured{Point: run.Point}
+		}
+		if err := points[k].observe(run, c.Limits); err != nil {
+			return Result{}, fmt.Errorf("run %s: %w", run.ID, err)
+		}
+	}
+	for _, p := range points {
+		r.Points = append(r.Points, p)
+	}
+	sort.Slice(r.Points, func(i, j int) bool {
+		a, b := r.Points[i].key(), r.Points[j].key()
+		if a.profile != b.profile {
+			return a.profile < b.profile
+		}
+		return a.offer < b.offer
+	})
+	base := points[d.Baseline.key()]
+	for _, p := range r.Points {
+		if !p.Qualified {
+			continue
+		}
+		if r.Fastest == nil || p.MinGoodput > r.Fastest.MinGoodput || (p.MinGoodput == r.Fastest.MinGoodput && p == base) {
+			r.Fastest = p
+		}
+	}
+	// A less-preferred baseline needs comparable evidence too. Where it repeatedly
+	// misses service, a compliant point restores the budget even at a lower rate.
+	if p := r.Fastest; p != nil && base != nil && p != base && base.Runs >= c.Limits.Repeats && base.Incomplete == 0 {
+		if base.Fail == base.Runs {
+			r.Selected = p.Point
+			r.Decision = "restore_service_budget"
+		} else if float64(p.MinGoodput) > float64(base.MaxGoodput)*(1+c.Limits.Gain/100) {
+			r.Selected = p.Point
+			r.Decision = "repeatable_receiver_gain"
+		}
+	}
+	if c.Search != nil {
+		v := nextProbe(*c.Search, c.Limits, r.Points, len(d.Runs))
+		r.Next = &v
+	}
+	return r, nil
+}
