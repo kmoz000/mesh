@@ -1,0 +1,13 @@
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+connected_time=3287
+00:03:7f:12:1b:1b dev wmbh0 master br-lan
+10.98.98.2 dev br-lan lladdr 00:03:7f:12:1b:1b STALE
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.725 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.802 ms
+
+--- 10.98.98.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.802/2.263/2.725 ms
+static_capable_ok
+cameshd v0.2.0-rc.1
