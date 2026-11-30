@@ -1,0 +1,32 @@
+set -eu
+d=build/fronthaul5-rps-both
+root_s=$(cat "$d/stage"); relay_s=$(cat "$d/relay-rps-stage"); relay_ap=$(cat "$d/relay-vif")
+case "$relay_s" in /tmp/ca-fr5-*|/tmp/ca-*rps*) ;; *) exit 2;; esac
+case "$relay_ap" in cap????????1) ;; *) exit 2;; esac
+rt(){ ssh -S /tmp/ca-roam10-38 root@10.255.255.38 "cd '$root_s' && $1"; }
+ag(){ ssh -S /tmp/ca-bh6-two-ether root@192.168.24.252 "cd '$relay_s' && $1"; }
+both(){
+    op=$1
+    rt "sh ./guard $op" > "$d/root-$op" & p=$!
+    ag "sh ./guard $op" > "$d/relay-$op" & q=$!
+    r=0; wait "$p" || r=1; wait "$q" || r=1
+    [ "$r" = 0 ]
+}
+check(){
+    expected=$1
+    rt 'for c in /sys/class/net/csta5/queues/rx-*/rps_cpus; do cat "$c"; done' > "$d/root-$phase.masks"
+    ag "for c in /sys/class/net/$relay_ap/queues/rx-*/rps_cpus; do cat \$c; done" > "$d/relay-$phase.masks"
+    for side in root relay; do awk -v v="$expected" 'NF && $1!=v{bad=1}END{exit(bad||NR<1)}' "$d/$side-$phase.masks"; done
+}
+trap 'rt "sh ./guard restore" >"$d/root-final" || :; ag "sh ./guard restore" >"$d/relay-final" || :' EXIT
+rt "sh guard start" > "$d/root-start"; ag "cat ready due" > "$d/relay-start"
+for phase in B A2; do
+    expected=0
+    if [ "$phase" = B ]; then both apply; expected=d; fi
+    if [ "$phase" = A2 ]; then both restore; fi
+    check "$expected"
+    rt "sh run $phase" | tee "$d/$phase.log"
+    grep -q "^$phase-down rc=0" "$d/$phase.log"
+done
+rt 'tar czf - bench original ident' > "$d/bench.tgz"
+test -s "$d/bench.tgz"; tar xzf "$d/bench.tgz" -C "$d"

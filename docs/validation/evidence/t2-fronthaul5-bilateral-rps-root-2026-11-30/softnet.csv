@@ -1,0 +1,17 @@
+phase,direction,cpu,net_rx_softirq_delta,softnet_processed_delta,softnet_dropped_delta,softnet_squeeze_delta,softnet_received_rps_delta
+A1,up,0,50,44,0,0,0
+A1,up,1,11282,630441,0,0,0
+A1,up,2,6210,9,0,0,0
+A1,up,3,49,92,0,0,0
+A1,down,0,69,53,0,0,0
+A1,down,1,19507,1451705,0,0,0
+A1,down,2,13847,6,0,0,0
+A1,down,3,48,90,0,0,0
+B,up,0,3285,282720,0,0,1908
+B,up,1,10989,21,0,0,0
+B,up,2,12497,338743,0,0,1612
+B,up,3,2187,78752,0,0,2098
+B,down,0,16078,1091921,0,0,15122
+B,down,1,39420,24,0,0,0
+B,down,2,17583,152109,0,0,3458
+B,down,3,8346,438063,0,0,8055
