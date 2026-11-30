@@ -58,11 +58,11 @@ func (f *recoveryFake) DisableMLD() error        { f.calls = append(f.calls, "di
 func (f *recoveryFake) EnableMLD() error         { f.calls = append(f.calls, "enable"); return nil }
 
 func TestRecoverMemberOwnedZeroClientFault(t *testing.T) {
-	f := &recoveryFake{states: []RecoveryState{{MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{true, true}}, {MemberEnabled: [2]bool{true, true}}}}
+	f := &recoveryFake{states: []RecoveryState{{MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{true, true}}, {MemberEnabled: [2]bool{true, true}}}}
 	if err := RecoverMember(context.Background(), f, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"owner", "state", "fallback", "owner", "state", "arm", "guard-verify", "member", "guard-verify", "owner", "fallback", "state", "disable", "enable", "owner", "state", "disarm"}
+	want := []string{"owner", "state", "fallback", "owner", "state", "arm", "guard-verify", "owner", "state", "fallback", "member", "guard-verify", "owner", "fallback", "state", "disable", "enable", "owner", "state", "disarm"}
 	if !reflect.DeepEqual(f.calls, want) {
 		t.Fatalf("calls %v", f.calls)
 	}
@@ -90,7 +90,7 @@ func TestRecoverMemberRefusesForeignClientAndUnownedAP(t *testing.T) {
 	}
 }
 func TestRecoverMemberGuardStaysArmedOnVerificationFailure(t *testing.T) {
-	f := &recoveryFake{states: []RecoveryState{{MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}}}
+	f := &recoveryFake{states: []RecoveryState{{MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}}}
 	if err := RecoverMember(context.Background(), f, 100*time.Millisecond); err == nil {
 		t.Fatal("accepted failed verification")
 	}
@@ -100,6 +100,21 @@ func TestRecoverMemberGuardStaysArmedOnVerificationFailure(t *testing.T) {
 	for _, c := range f.calls {
 		if c == "disarm" {
 			t.Fatal("disarmed")
+		}
+	}
+}
+
+func TestRecoverMemberConcurrentSupervisorCannotActAfterLock(t *testing.T) {
+	f := &recoveryFake{states: []RecoveryState{{MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{false, true}}, {MemberEnabled: [2]bool{true, true}}}}
+	if err := RecoverMember(context.Background(), f, 100*time.Millisecond); err == nil {
+		t.Fatal("accepted stale fault after lock")
+	}
+	if f.guard == nil || f.guard.armed {
+		t.Fatal("stale guard not disarmed")
+	}
+	for _, c := range f.calls {
+		if c == "member" || c == "disable" || c == "enable" {
+			t.Fatalf("stale supervisor mutated AP: %v", f.calls)
 		}
 	}
 }

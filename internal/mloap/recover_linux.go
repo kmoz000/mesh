@@ -409,12 +409,17 @@ func (r *LinuxRecovery) ok(i int, command string) error {
 }
 
 type enableGuard struct {
-	dir   string
-	pid   int
-	start uint64
+	dir      string
+	pid      int
+	start    uint64
+	deadline time.Time
+	lock     *os.File
 }
 
 func (g *enableGuard) Verify() error {
+	if g.lock == nil || !time.Now().Before(g.deadline) {
+		return errors.New("enable guard expired")
+	}
 	b, err := os.ReadFile(filepath.Join(g.dir, "ready"))
 	if err != nil {
 		return err
@@ -432,6 +437,11 @@ func (g *enableGuard) Disarm() error {
 	if err := os.WriteFile(filepath.Join(g.dir, "disarm"), []byte("done\n"), 0600); err != nil {
 		return err
 	}
+	if g.lock != nil {
+		_ = syscall.Flock(int(g.lock.Fd()), syscall.LOCK_UN)
+		_ = g.lock.Close()
+		g.lock = nil
+	}
 	for i := 0; i < 30; i++ {
 		start, err := processStartTicks(g.pid)
 		if err != nil || start != g.start {
@@ -442,16 +452,59 @@ func (g *enableGuard) Disarm() error {
 	return errors.New("enable watcher did not exit after disarm")
 }
 
+func recoveryLockPath(specPath string) string {
+	return filepath.Join(filepath.Dir(specPath), ".cameshd-ap-recovery.lock")
+}
+
+func tryRecoveryLock(specPath string) (*os.File, error) {
+	path := recoveryLockPath(specPath)
+	if st, err := os.Lstat(path); err == nil {
+		owner, ok := st.Sys().(*syscall.Stat_t)
+		if !ok || owner.Uid != 0 || !st.Mode().IsRegular() || st.Mode().Perm() != 0600 {
+			return nil, ErrLinuxOwnership
+		}
+	} else if !os.IsNotExist(err) {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
 func (r *LinuxRecovery) ArmEnableGuard() (Guard, error) {
-	if r.GuardDir == "" {
+	if r.GuardDir == "" || filepath.Dir(r.GuardDir) != filepath.Dir(r.SpecPath) {
 		return nil, ErrLinuxOwnership
 	}
+	lock, err := tryRecoveryLock(r.SpecPath)
+	if err != nil {
+		return nil, fmt.Errorf("owned MLD transaction busy: %w", err)
+	}
+	armed := false
+	defer func() {
+		if !armed {
+			_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+			_ = lock.Close()
+		}
+	}()
 	if err := os.Mkdir(r.GuardDir, 0700); err != nil {
 		return nil, err
 	}
 	st, err := os.Lstat(r.GuardDir)
 	if err != nil || st.Mode().Perm() != 0700 || st.Sys().(*syscall.Stat_t).Uid != 0 {
 		return nil, ErrLinuxOwnership
+	}
+	start, err := processStartTicks(os.Getpid())
+	if err != nil {
+		return nil, err
+	}
+	if err := os.WriteFile(filepath.Join(r.GuardDir, "foreground"), []byte(fmt.Sprintf("%d %d\n", os.Getpid(), start)), 0600); err != nil {
+		return nil, err
 	}
 	exe, err := os.Executable()
 	if err != nil {
@@ -476,8 +529,9 @@ func (r *LinuxRecovery) ArmEnableGuard() (Guard, error) {
 			if len(parts) == 2 {
 				p, _ := strconv.Atoi(parts[0])
 				t, _ := strconv.ParseUint(parts[1], 10, 64)
-				g := &enableGuard{r.GuardDir, p, t}
+				g := &enableGuard{dir: r.GuardDir, pid: p, start: t, deadline: time.Now().Add(7 * time.Second), lock: lock}
 				if g.Verify() == nil {
+					armed = true
 					return g, nil
 				}
 			}
@@ -498,6 +552,30 @@ func RunEnableWatch(ctx context.Context, specPath, guardDir string) error {
 	r := &LinuxRecovery{Spec: s, SpecPath: specPath, GuardDir: guardDir}
 	if err := r.VerifyOwner(); err != nil {
 		return err
+	}
+	if filepath.Dir(guardDir) != filepath.Dir(specPath) {
+		return ErrLinuxOwnership
+	}
+	b, err := privateRootFile(filepath.Join(guardDir, "foreground"), 128)
+	if err != nil {
+		return err
+	}
+	parts := strings.Fields(string(b))
+	if len(parts) != 2 {
+		return ErrLinuxOwnership
+	}
+	foregroundPID, e1 := strconv.Atoi(parts[0])
+	foregroundStart, e2 := strconv.ParseUint(parts[1], 10, 64)
+	if e1 != nil || e2 != nil || foregroundPID <= 1 || foregroundPID == os.Getpid() {
+		return ErrLinuxOwnership
+	}
+	owner, err := os.FindProcess(foregroundPID)
+	if err != nil {
+		return err
+	}
+	defer owner.Release()
+	if start, e := processStartTicks(foregroundPID); e == nil && start != foregroundStart {
+		return ErrLinuxOwnership
 	}
 	start, err := processStartTicks(os.Getpid())
 	if err != nil {
@@ -520,6 +598,29 @@ func RunEnableWatch(ctx context.Context, specPath, guardDir string) error {
 			}
 		case <-timer.C:
 			if _, err := os.Stat(filepath.Join(guardDir, "disarm")); err == nil {
+				return nil
+			}
+			var lock *os.File
+			for attempt := 0; attempt < 30; attempt++ {
+				lock, err = tryRecoveryLock(specPath)
+				if err == nil {
+					break
+				}
+				if _, e := os.Stat(filepath.Join(guardDir, "disarm")); e == nil {
+					return nil
+				}
+				if attempt == 0 {
+					if start, e := processStartTicks(foregroundPID); e == nil && start == foregroundStart {
+						_ = owner.Kill()
+					}
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
+			if lock == nil {
+				return errors.New("enable watcher could not take owned MLD lock")
+			}
+			defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN); _ = lock.Close() }()
+			if _, e := os.Stat(filepath.Join(guardDir, "disarm")); e == nil {
 				return nil
 			}
 			if err := r.VerifyOwner(); err != nil {

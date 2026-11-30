@@ -72,6 +72,17 @@ func RecoverMember(ctx context.Context, c RecoveryControl, interval time.Duratio
 			if err := g.Verify(); err != nil {
 				return fmt.Errorf("enable guard verification: %w", err)
 			}
+			abortBeforeMutation := func(err error) error { return errors.Join(err, g.Disarm()) }
+			if err := c.VerifyOwner(); err != nil {
+				return abortBeforeMutation(fmt.Errorf("owner after lock: %w", err))
+			}
+			fresh, e := c.ReadState()
+			if e != nil || fresh.MemberEnabled != s.MemberEnabled || fresh.ForeignClients != 0 {
+				return abortBeforeMutation(errors.New("AP state changed while acquiring owner lock"))
+			}
+			if err := c.VerifyFallback(); err != nil {
+				return abortBeforeMutation(fmt.Errorf("fallback after lock: %w", err))
+			}
 			missing := 0
 			if s.MemberEnabled[0] {
 				missing = 1
