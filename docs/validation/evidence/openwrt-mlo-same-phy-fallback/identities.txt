@@ -1,0 +1,61 @@
+AP_PHY
+phy56
+Interface mld0
+	ifindex 2
+	wdev 0x3800000001
+	addr 02:00:00:00:00:00
+	type AP
+	wiphy 56
+	multicast TXQ:
+		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+		0	0	72	0	0	0	0	6916		72
+	MLD with links:
+	 - link ID  0 link addr 02:00:00:87:88:79
+	   channel 1 (2412 MHz), width: 20 MHz, center1: 2412 MHz
+Interface single0
+	ifindex 3
+	wdev 0x3800000002
+	addr 42:00:00:00:00:00
+	ssid vlab-independent
+	type AP
+	wiphy 56
+	channel 1 (2412 MHz), width: 20 MHz (no HT), center1: 2412 MHz
+	txpower 36.00 dBm
+	multicast TXQ:
+		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+		0	0	36	0	0	0	0	3432		36
+STA_PHY
+phy57
+Interface mld0
+	ifindex 2
+	wdev 0x3900000001
+	addr 02:00:00:00:01:00
+	type managed
+	wiphy 57
+	multicast TXQ:
+		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+		0	0	0	0	0	0	0	0		0
+	MLD with links:
+	 - link ID  0 link addr 62:82:27:ad:c2:3f
+	   channel 1 (2412 MHz), width: 20 MHz, center1: 2412 MHz
+	 - link ID  1 link addr ce:89:bd:3e:ef:cd
+	   channel 6 (2437 MHz), width: 20 MHz, center1: 2437 MHz
+Interface single0
+	ifindex 3
+	wdev 0x3900000002
+	addr 42:00:00:00:01:00
+	type managed
+	wiphy 57
+	channel 1 (2412 MHz), width: 20 MHz (no HT), center1: 2412 MHz
+	txpower 36.00 dBm
+	multicast TXQ:
+		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+		0	0	0	0	0	0	0	0		0
+bssid=42:00:00:00:00:00
+ssid=vlab-independent
+id=0
+key_mgmt=SAE
+pmf=2
+wpa_state=COMPLETED
+address=42:00:00:00:01:00
+SAE2

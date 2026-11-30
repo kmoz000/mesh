@@ -132,10 +132,10 @@ func (m *Manager) RecoverService(ctx context.Context, standby netip.Addr, dst ne
 	if err := associatedOnDisjointRadios(ctx, m.cfg); err != nil {
 		return err
 	}
-	return m.recoverService(ctx, standby, dst, out, tcpService, associatedOnDisjointRadios, 250*time.Millisecond)
+	return m.recoverService(ctx, standby, dst, out, tcpService, associatedOnDisjointRadios, 250*time.Millisecond, "service_verified_on_disjoint_fallback")
 }
 
-func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration) error {
+func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string) error {
 	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
 	if !standby.Is4() || !dst.Addr().Is4() || !standby.IsGlobalUnicast() || !dst.Addr().IsGlobalUnicast() || standby == primary || standby == dst.Addr() || primary == dst.Addr() || dst.Port() == 0 {
 		return errors.New("distinct unicast primary, standby source and service endpoint required")
@@ -176,9 +176,6 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 		}
 		misses = 0
 		log("primary_service_failed_three_times")
-		if err := associated(ctx, m.cfg); err != nil {
-			return err
-		}
 		ok, err = probe(m.cfg.Single, standby)
 		if err != nil {
 			return err
@@ -188,6 +185,20 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 		}
 		if err := m.owned(m.cfg.MLO); err != nil {
 			return err
+		}
+		// The alternate path check may have taken long enough for the primary
+		// to recover. Verify identities, then recheck the source-bound service
+		// immediately before moving the dedicated address.
+		if err := associated(ctx, m.cfg); err != nil {
+			return err
+		}
+		ok, err = probe(m.cfg.MLO, primary)
+		if err != nil {
+			return err
+		}
+		if ok {
+			log("primary_service_recovered_before_move")
+			continue
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -207,7 +218,7 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 			}
 			if ok {
 				if err = m.owned(m.cfg.Single); err == nil {
-					log("service_verified_on_disjoint_fallback")
+					log(successLabel)
 					return nil
 				}
 				break

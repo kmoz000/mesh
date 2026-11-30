@@ -175,7 +175,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  managed-roam -socket PATH -source BSSID -target BSSID  recover a managed WPA3 station after it accepts a BTM invitation")
 	fmt.Fprintln(os.Stderr, "  client-roam -socket PATH -station MAC -target BSSID  invite a protected client to a configured neighbor")
 	fmt.Fprintln(os.Stderr, "  client-station -interface IF -socket PATH -station MAC  read exact local AP/client association only")
-	fmt.Fprintln(os.Stderr, "  backhaul service-fallback  monitor dedicated routed MLO and recover verified service on a disjoint standby")
+	fmt.Fprintln(os.Stderr, "  backhaul service-fallback  monitor dedicated routed MLO; opt in to a verified disjoint or same-PHY secured standby")
 	fmt.Fprintln(os.Stderr, "  backhaul <form|status|down>  form/inspect/remove wmeshd's own WPA3-SAE wireless backhaul STA (form/down need root)")
 	fmt.Fprintln(os.Stderr, "  root-ap render              write a private hostapd SAE config from a pre-derived SAE file")
 	fmt.Fprintln(os.Stderr, "  root-ap mlo-preflight -spec PATH  read-only check of exact MLO VIF receipt, radio capabilities and fallback forwarding")

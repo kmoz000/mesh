@@ -207,6 +207,11 @@ func backhaulServiceFallback(args []string) error {
 	fs.IntVar(&cfg.Metric, "metric", 100, "existing dedicated default route metric")
 	source := fs.String("standby-source", "", "independent IPv4 address routed over standby")
 	target := fs.String("service", "", "same TCP endpoint IPv4:port for both paths")
+	samePHY := fs.Bool("same-phy", false, "explicit opt-in to a secured single-link BSS on the MLO station PHY")
+	standbyControl := fs.String("standby-control", "", "existing standby supplicant control socket")
+	standbySSID := fs.String("standby-ssid", "", "expected existing secured standby SSID")
+	standbyBSSID := fs.String("standby-bssid", "", "expected standby AP BSSID")
+	mldAddress := fs.String("mld-address", "", "expected existing primary AP MLD address")
 	duration := fs.Duration("duration", 30*time.Second, "maximum monitoring time (5s to 5m)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -231,5 +236,14 @@ func backhaulServiceFallback(args []string) error {
 	defer stop()
 	ctx, cancel := context.WithTimeout(sig, *duration)
 	defer cancel()
+	if *samePHY {
+		return m.RecoverSamePHYService(ctx, src, dst, routefailover.SamePHYProof{
+			ControlSocket: *standbyControl, SSID: *standbySSID,
+			BSSID: *standbyBSSID, MLDAddress: *mldAddress,
+		}, os.Stdout)
+	}
+	if *standbyControl != "" || *standbySSID != "" || *standbyBSSID != "" || *mldAddress != "" {
+		return errors.New("same-PHY profile identity flags require -same-phy")
+	}
 	return m.RecoverService(ctx, src, dst, os.Stdout)
 }

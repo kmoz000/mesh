@@ -1,0 +1,15 @@
+PING 198.18.78.1 (198.18.78.1) from 198.18.78.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2077ms
+rtt min/avg/max/mdev = 0.032/0.110/0.242/0.093 ms
+bssid=42:00:00:00:00:00
+ssid=vlab-independent
+id=0
+key_mgmt=SAE
+pmf=2
+wpa_state=COMPLETED
+address=42:00:00:00:01:00
+198.18.78.1 from 198.18.78.2 dev single0 uid 0 
+    cache 
+state=DISABLED
