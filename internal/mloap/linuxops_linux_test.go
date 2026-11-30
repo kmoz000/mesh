@@ -403,3 +403,31 @@ func TestTrialReservationAndUnavailableAPChannel(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestQSDKNestedEHTAPCapabilities(t *testing.T) {
+	const h = "\t\tHE Iftypes: managed, AP\n"
+	const mac = "\t\t\tEHT MAC Capabilities (0x00178f32):\n"
+	const phy = "\t\t\tEHT PHY Capabilities: (0xe2ffdbe01877d83e00):\n"
+	const freq = "\t\tFrequencies:\n\t\t\t* 5745 MHz [149] (30.0 dBm)\n"
+	cases := []struct {
+		name, caps string
+		ok         bool
+	}{
+		{"QSDK", h + mac + phy + freq, true},
+		{"upstream", "\t\tEHT Iftypes: managed, AP\n" + freq, true},
+		{"station only", "\t\tHE Iftypes: managed\n" + mac + phy + freq, false},
+		{"AP VLAN only", "\t\tHE Iftypes: AP/VLAN\n" + mac + phy + freq, false},
+		{"HE only", h + freq, false},
+		{"split records", h + mac + "\t\tHE Iftypes: managed\n" + phy + freq, false},
+		{"outside section", h + mac + freq + phy, false},
+		{"wrong band", h + mac + phy + "Band 4:\n" + freq, false},
+		{"disabled", h + mac + phy + "\t\t* 5745 MHz [149] (disabled)\n", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := bandHasEHTAP([]byte("Band 2:\n"+c.caps), 5745); got != c.ok {
+				t.Fatalf("got %v, want %v", got, c.ok)
+			}
+		})
+	}
+}

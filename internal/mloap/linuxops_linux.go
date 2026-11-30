@@ -137,7 +137,51 @@ func (o *LinuxOps) command(name string, args ...string) ([]byte, error) {
 }
 
 var channelLine = regexp.MustCompile(`(?m)^\s*channel ([0-9]+) \([0-9]+ MHz\), width: ([0-9]+) MHz, center1: ([0-9]+) MHz`)
-var ehtAPLine = regexp.MustCompile(`(?mi)^\s*EHT Iftypes:\s*AP\b`)
+var ehtMACLine = regexp.MustCompile(`^EHT MAC Capabilities \(0x[[:xdigit:]]+\):$`)
+var ehtPHYLine = regexp.MustCompile(`^EHT PHY Capabilities: \(0x[[:xdigit:]]+\):$`)
+
+// QSDK iw prints EHT capability records inside the HE Iftypes section.
+// Scope both capability records to the same AP-capable section of this band.
+func hasEHTAPType(block []byte) bool {
+	sectionDepth := -1
+	var mac, phy bool
+	for _, line := range strings.Split(string(block), "\n") {
+		text := strings.TrimLeft(line, " \t")
+		if text == "" {
+			continue
+		}
+		depth := len(line) - len(text)
+		if depth <= sectionDepth {
+			sectionDepth = -1
+		}
+		kind, types, header := strings.Cut(text, " Iftypes:")
+		if header {
+			sectionDepth = -1
+			mac, phy = false, false
+			for _, role := range strings.Split(types, ",") {
+				if strings.TrimSpace(role) != "AP" {
+					continue
+				}
+				switch kind {
+				case "EHT":
+					return true
+				case "HE":
+					sectionDepth = depth
+				}
+			}
+			continue
+		}
+		if sectionDepth >= 0 {
+			mac = mac || ehtMACLine.MatchString(text)
+			phy = phy || ehtPHYLine.MatchString(text)
+			if mac && phy {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 var phyBandLine = regexp.MustCompile(`(?m)^\s*Band [0-9]+:`)
 
 func bandHasEHTAP(out []byte, frequencyMHz int) bool {
@@ -155,7 +199,7 @@ func bandHasEHTAP(out []byte, frequencyMHz int) bool {
 		frequencyLine := strings.ToLower(string(freq.Find(block)))
 		if frequencyLine != "" && !strings.Contains(frequencyLine, "disabled") &&
 			!strings.Contains(frequencyLine, "no ir") && !strings.Contains(frequencyLine, "no-ir") &&
-			ehtAPLine.Match(block) {
+			hasEHTAPType(block) {
 			return true
 		}
 	}
