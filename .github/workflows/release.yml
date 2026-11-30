@@ -118,6 +118,27 @@ jobs:
           tar xOzf build/release/cameshd-linux-${{ matrix.arch }}.tar.gz ./BUILD.txt > build/release/BUILD-verified.txt
           grep -Fx "source_commit=$EXPECTED_SHA" build/release/BUILD-verified.txt
           grep -Fx 'source_dirty=false' build/release/BUILD-verified.txt
+      - name: Exercise the target Linux packet ABI
+        env:
+          TARGET: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          GOMIPS: ${{ matrix.gomips }}
+          GOMIPS64: ${{ matrix.gomips64 }}
+        run: |
+          case "$TARGET" in
+            amd64) emulator= ;;
+            arm64) emulator=qemu-aarch64 ;;
+            mipsle) emulator=qemu-mipsel ;;
+            mips64le) emulator=qemu-mips64el ;;
+            *) emulator="qemu-$TARGET" ;;
+          esac
+          if [ -n "$emulator" ] && ! command -v "$emulator" >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq qemu-user
+          fi
+          CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET" go test -c -o "$RUNNER_TEMP/transport.test" ./internal/transport
+          sudo env CAMESHD_REQUIRE_PACKET_SOCKET=1 ${emulator:+"$emulator"} "$RUNNER_TEMP/transport.test" \
+            -test.run '^Test(ScopedRawSocketUsesItsBoundDevice|ParseLL|ParseTimestampNS|Htons)$' -test.v
       - uses: actions/upload-artifact@v4
         with:
           name: cameshd-${{ matrix.arch }}

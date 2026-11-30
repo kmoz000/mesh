@@ -26,7 +26,7 @@ func TestScopedRawSocketUsesItsBoundDevice(t *testing.T) {
 	}
 	const ether = 0x88b5
 	receiver, _, err := ListenRawIface(ether, index, RawOptions{})
-	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES) {
+	if (errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES)) && os.Getenv("CAMESHD_REQUIRE_PACKET_SOCKET") != "1" {
 		t.Skip("requires CAP_NET_RAW")
 	}
 	if err != nil {
