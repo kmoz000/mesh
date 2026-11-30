@@ -173,3 +173,40 @@ func TestRootParentReadbackRequiresAuthorizedAssociation(t *testing.T) {
 		})
 	}
 }
+
+// Called by tools/vlab/shared-phy-ownership.sh in a private hwsim mount namespace.
+func TestGuestSharedPHYAPOwner(t *testing.T) {
+	own, other := os.Getenv("CAMESH_GUEST_OWN_AP"), os.Getenv("CAMESH_GUEST_OTHER_AP")
+	if own == "" {
+		t.Skip("requires a provisioned OpenWrt hwsim fixture")
+	}
+	if (own != "wmbh0" && own != "wmbh1") || own == other {
+		t.Fatal("invalid fixture scope")
+	}
+	ap := func(name string) [6]byte {
+		b, err := os.ReadFile("/sys/class/net/" + name + "/address")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parseMAC(strings.TrimSpace(string(b)))
+	}
+	socket, err := rootOwnedAPSocket(ap(own))
+	if err != nil || filepath.Base(socket) != own {
+		t.Fatalf("own AP lookup: %s %v", socket, err)
+	}
+	if socket, err = rootOwnedAPSocket(ap(other)); err == nil {
+		t.Fatalf("unexpected sibling AP authority: %s", socket)
+	}
+	parent := wmproto.NodeID{1}
+	child := wmproto.NodeID{2}
+	reader := rootHostapdReadback{root: parent, sta: map[wmproto.NodeID][6]byte{child: ap("capgtsta")}}
+	_, associated := reader.Observe(child, parent, ap(own), time.Time{})
+	expected := os.Getenv("CAMESH_GUEST_ASSOCIATED_AP")
+	if expected != own && expected != other {
+		t.Fatal("missing associated AP expectation")
+	}
+	if associated != (expected == own) {
+		t.Fatalf("incorrect local station proof from %s while associated to %s", own, expected)
+	}
+	t.Logf("owner=%s sibling=%s own_ap_authorized_station=%t selected_ap=%s", own, other, associated, expected)
+}
