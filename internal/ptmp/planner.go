@@ -261,9 +261,11 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 		if c.active > 0 && c.active == c.measured {
 			rate, fastest, source = r.airRate, c.fastestAir, "bytes_per_airtime"
 		}
-		efficiency := uint32(192)
+		// A faster peer can gain up to half a neutral weight from rate
+		// alone. Demand, reliability, priority and RSSI apply separately.
+		efficiency := uint32(320)
 		if rate > 0 && fastest > 0 {
-			efficiency = 128 + uint32(256*uint64(min(rate, fastest))/uint64(fastest))
+			efficiency = 256 + uint32(128*uint64(min(rate, fastest))/uint64(fastest))
 		} else {
 			rate, source = 0, "unavailable"
 		}
