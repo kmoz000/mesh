@@ -15,11 +15,48 @@ import (
 )
 
 type reading struct {
+	RetryPolicy                                          string `json:"retry_policy"`
+	Cause                                                string
 	Episode, Tick, Outage, Imminent                      int
 	RSSI, Noise, Busy, Retry, Failure, Goodput, Inactive float64
 	TxPHY                                                float64 `json:"tx_phy"`
 	RxPHY                                                float64 `json:"rx_phy"`
 	Duration                                             bool
+}
+
+// accumulate converts the generator samples to the same cumulative radio counters
+// and presence flags used by the existing model-training pipeline.
+func accumulate(obs *predict.ObservationV2, s reading) {
+	obs.DeltaMs = 2000
+	obs.RSSI = int8(math.Round(s.RSSI))
+	obs.NoiseDBm = int8(math.Round(s.Noise))
+	obs.BusyPct = uint8(math.Round(255 * s.Busy))
+	obs.InactiveMs = uint32(s.Inactive * 1000)
+	obs.TXRate100Kbps = uint32(math.Round(s.TxPHY * 10000))
+	obs.RXRate100Kbps = uint32(math.Round(s.RxPHY * 10000))
+	// Assume symmetric payload load over two seconds and 1,200 bytes per packet.
+	bytes := uint64(s.Goodput * 2e9 / 8)
+	packets := uint32(bytes / 1200)
+	obs.TXBytes += bytes
+	obs.RXBytes += bytes
+	obs.TXBytesBits = 64
+	obs.RXBytesBits = 64
+	obs.TXPackets += packets
+	obs.TXFailed += uint32(float64(packets) * s.Failure)
+	obs.TXRetries += uint32(float64(packets) * s.Retry)
+	obs.TXDurationUs += uint64(2e6 * min(1, s.Goodput/s.TxPHY))
+	obs.RXDurationUs += uint64(2e6 * min(1, s.Goodput/s.RxPHY))
+	// Vary firmware counter visibility across episode numbers.
+	obs.HasTXRate = true
+	obs.HasRXRate = s.Episode%13 != 0
+	obs.HasTXDuration = s.Duration
+	obs.HasRXDuration = s.Duration
+	obs.HasSurvey = s.Episode%3 != 0
+	obs.HasTXPackets = true
+	obs.HasTXRetries = true
+	obs.HasTXFailed = s.Episode%2 != 0
+	obs.HasTXBytes = true
+	obs.HasRXBytes = true
 }
 
 func loadModel(path string) (*predict.MLPV2, error) {
@@ -39,7 +76,14 @@ func run() error {
 	bundlePath := flag.String("model", "", "optional V2 bundle for integer scoring")
 	comparison := flag.String("compare", "", "compare a second frozen model against -model and the deterministic teacher")
 	pack := flag.String("pack", "", "read Q8.8 payload from this file and write a V2 bundle to stdout")
+	currentRules := flag.Bool("current-rules", false, "score current rule imitation on synthetic episode observations using the built-in V2 base")
 	flag.Parse()
+	if *currentRules {
+		if *bundlePath != "" || *pack != "" || *comparison != "" {
+			return fmt.Errorf("-current-rules uses only the built-in rule-student bundle")
+		}
+		return evaluateCurrentRules(os.Stdin, os.Stdout)
+	}
 	if *pack != "" {
 		payload, err := os.ReadFile(*pack)
 		if err != nil {
@@ -95,36 +139,7 @@ func run() error {
 			return fmt.Errorf("tick discontinuity")
 		}
 		prevEp, prevTick = s.Episode, s.Tick
-		obs.DeltaMs = 2000
-		obs.RSSI = int8(math.Round(s.RSSI))
-		obs.NoiseDBm = int8(math.Round(s.Noise))
-		obs.BusyPct = uint8(math.Round(255 * s.Busy))
-		obs.InactiveMs = uint32(s.Inactive * 1000)
-		obs.TXRate100Kbps = uint32(math.Round(s.TxPHY * 10000))
-		obs.RXRate100Kbps = uint32(math.Round(s.RxPHY * 10000))
-		// Assume symmetric payload load over two seconds and 1,200 bytes per packet.
-		bytes := uint64(s.Goodput * 2e9 / 8)
-		packets := uint32(bytes / 1200)
-		obs.TXBytes += bytes
-		obs.RXBytes += bytes
-		obs.TXBytesBits = 64
-		obs.RXBytesBits = 64
-		obs.TXPackets += packets
-		obs.TXFailed += uint32(float64(packets) * s.Failure)
-		obs.TXRetries += uint32(float64(packets) * s.Retry)
-		obs.TXDurationUs += uint64(2e6 * min(1, s.Goodput/s.TxPHY))
-		obs.RXDurationUs += uint64(2e6 * min(1, s.Goodput/s.RxPHY))
-		// Vary firmware counter visibility across episode numbers.
-		obs.HasTXRate = true
-		obs.HasRXRate = s.Episode%13 != 0
-		obs.HasTXDuration = s.Duration
-		obs.HasRXDuration = s.Duration
-		obs.HasSurvey = s.Episode%3 != 0
-		obs.HasTXPackets = true
-		obs.HasTXRetries = true
-		obs.HasTXFailed = s.Episode%2 != 0
-		obs.HasTXBytes = true
-		obs.HasRXBytes = true
+		accumulate(&obs, s)
 		if other != nil {
 			obs.TXRateKbps = uint16(min(obs.TXRate100Kbps, math.MaxUint16))
 		}
