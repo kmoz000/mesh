@@ -77,9 +77,9 @@ func (m *mloManager) configure(psk string) error {
 	if len(freqs) != 0 && len(freqs) != len(radios) {
 		return errors.New("WMESH_BACKHAUL_MLO_FREQS must give one frequency per radio")
 	}
-	mldPhy := backhaul.MLDPhy()
-	if mldPhy == "" {
-		fmt.Fprintln(os.Stderr, "agent backhaul: this driver has no multi-link wiphy; using the single link only")
+	mldPhy, err := backhaul.MLDPhyForRadios(radios)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "agent backhaul: %v; using the single link only\n", err)
 		return nil
 	}
 	cfg := backhaul.MLOConfig{MLDPhyName: mldPhy, MLDIfName: mloMLDName, SSID: ssid, SAEPassword: psk}

@@ -5,7 +5,9 @@ package backhaul
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -37,19 +39,47 @@ type MLO struct {
 	statusConn *hostapd.Conn // readback only; retired on any ambiguous reply
 }
 
-// MLDPhy returns the wiphy that hosts multi-link devices ("mld-phy0" on the
-// reference platform), or "" when the driver has none.
-func MLDPhy() string {
-	ents, err := os.ReadDir("/sys/class/ieee80211")
-	if err != nil {
-		return ""
+// MLDPhyForRadios returns the QSDK MLD group shared by all requested radios.
+// A standalone EHT radio may have an empty mldphy_name even when another
+// radio exposes an MLD wiphy on the same device.
+func MLDPhyForRadios(radios []string) (string, error) {
+	return sharedMLDPhy("/sys/class", radios)
+}
+
+func sharedMLDPhy(sysClass string, radios []string) (string, error) {
+	if len(radios) < 2 {
+		return "", errors.New("multi-link requires at least two physical radios")
 	}
-	for _, e := range ents {
-		if strings.HasPrefix(e.Name(), "mld") {
-			return e.Name()
+	group := ""
+	seen := make(map[string]bool, len(radios))
+	for _, radio := range radios {
+		if !fs.ValidPath(radio) || radio == "." || strings.Contains(radio, "/") || len(radio) > 15 {
+			return "", fmt.Errorf("invalid radio name %q", radio)
 		}
+		base := filepath.Join(sysClass, "net", radio)
+		value, err := os.ReadFile(filepath.Join(base, "mldphy_name"))
+		if err != nil {
+			return "", fmt.Errorf("read MLD membership for %s: %w", radio, err)
+		}
+		name := strings.TrimSpace(string(value))
+		if !fs.ValidPath(name) || name == "." || strings.Contains(name, "/") || (group != "" && group != name) {
+			return "", fmt.Errorf("radio %s does not belong to a common MLD group", radio)
+		}
+		physical, err := os.ReadFile(filepath.Join(base, "phy80211", "name"))
+		if err != nil {
+			return "", err
+		}
+		phy := strings.TrimSpace(string(physical))
+		if phy == "" || seen[phy] {
+			return "", fmt.Errorf("radio %s does not identify a distinct wiphy", radio)
+		}
+		seen[phy] = true
+		group = name
 	}
-	return ""
+	if info, err := os.Stat(filepath.Join(sysClass, "ieee80211", group)); err != nil || !info.IsDir() {
+		return "", fmt.Errorf("MLD wiphy %s is unavailable", group)
+	}
+	return group, nil
 }
 
 // PhyNameOf resolves a radio netdev (e.g. "wifi2") to its wiphy name.

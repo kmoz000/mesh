@@ -255,3 +255,34 @@ func TestMLOLateMemberReplyCannotMaskSurvivor(t *testing.T) {
 		}
 	}
 }
+
+func TestSharedMLDPhyUsesDriverMembership(t *testing.T) {
+	sys := t.TempDir()
+	for _, group := range []string{"mld-phy0", "mld-phy1"} {
+		if err := os.MkdirAll(filepath.Join(sys, "ieee80211", group), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, entry := range []struct{ radio, phy, group string }{
+		{"wifi0", "phy0", ""}, {"wifi1", "phy1", "mld-phy1"}, {"wifi2", "phy2", "mld-phy1"},
+		{"wifi3", "phy3", "mld-phy0"}, {"alias", "phy1", "mld-phy1"}, {"stale", "phy9", "mld-phy9"},
+	} {
+		base := filepath.Join(sys, "net", entry.radio)
+		if err := os.MkdirAll(filepath.Join(base, "phy80211"), 0755); err != nil {
+			t.Fatal(err)
+		}
+		for path, value := range map[string]string{"mldphy_name": entry.group, "phy80211/name": entry.phy} {
+			if err := os.WriteFile(filepath.Join(base, path), []byte(value+"\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if group, err := sharedMLDPhy(sys, []string{"wifi1", "wifi2"}); err != nil || group != "mld-phy1" {
+		t.Fatalf("got group %q, error %v", group, err)
+	}
+	for _, radios := range [][]string{{"wifi0", "wifi1"}, {"wifi1", "wifi3"}, {"wifi1", "alias"}, {"stale", "wifi1"}, {"wifi1", "missing"}, {"wifi1", "../net/wifi2"}} {
+		if group, err := sharedMLDPhy(sys, radios); group != "" || err == nil {
+			t.Errorf("unexpected MLD group %q for radios %v", group, radios)
+		}
+	}
+}
