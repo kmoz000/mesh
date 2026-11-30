@@ -5,6 +5,28 @@ import (
 	"encoding/hex"
 )
 
+func cachedMobilityDomain(encoded string) (string, bool) {
+	ies, err := hex.DecodeString(encoded)
+	if err != nil {
+		return "", false
+	}
+	var domain string
+	for len(ies) > 0 {
+		if len(ies) < 2 || int(ies[1])+2 > len(ies) {
+			return "", false
+		}
+		n := 2 + int(ies[1])
+		if ies[0] == 54 {
+			if domain != "" || n != 5 {
+				return "", false
+			}
+			domain = hex.EncodeToString(ies[2:4])
+		}
+		ies = ies[n:]
+	}
+	return domain, domain != ""
+}
+
 // cachedRSN reads the supported AKM suites and PMF bits advertised in the
 // RSN information element of a supplicant BSS record. It requires explicit
 // capabilities and validates the lengths through the end of the IE stream.
@@ -46,18 +68,26 @@ func cachedRSN(encoded string) (string, uint8, bool) {
 			return "", 0, false
 		}
 	}
-	var psk, sae bool
+	var psk, sae, ftSAE, other bool
 	for len(suites) > 0 {
 		switch binary.BigEndian.Uint32(suites) {
 		case 0x000fac02:
 			psk = true
 		case 0x000fac08:
 			sae = true
+		case 0x000fac09:
+			ftSAE = true
+		default:
+			other = true
 		}
 		suites = suites[4:]
 	}
 	var akm string
 	switch {
+	case ftSAE && !psk && !sae && !other:
+		akm = "FT-SAE"
+	case ftSAE:
+		return "", 0, false
 	case psk && sae:
 		akm = "PSK+SAE"
 	case psk:

@@ -25,6 +25,7 @@ import (
 const (
 	managedTimeout       = 400 * time.Millisecond
 	managedActionTimeout = 1200 * time.Millisecond
+	nativeHandoffGrace   = 900 * time.Millisecond
 )
 
 type managedControl interface {
@@ -32,8 +33,15 @@ type managedControl interface {
 }
 
 type managedStation struct {
-	ctrl                              managedControl
-	id, networkName, stationMAC, ssid string
+	ctrl                                   managedControl
+	id, networkName, stationMAC, ssid, akm string
+}
+
+func (m managedStation) requiredAKM() string {
+	if m.akm == "FT-SAE" {
+		return "FT-SAE"
+	}
+	return "SAE"
 }
 
 func roamField(reply, name string) string {
@@ -59,13 +67,14 @@ func (m managedStation) read(cmd string) string {
 
 func (m managedStation) sameProfile() bool {
 	return m.networkName != "" && m.read("GET_NETWORK "+m.id+" ssid") == m.networkName &&
-		m.read("GET_NETWORK "+m.id+" key_mgmt") == "SAE" && m.read("GET_NETWORK "+m.id+" ieee80211w") == "2"
+		m.read("GET_NETWORK "+m.id+" key_mgmt") == m.requiredAKM() && m.read("GET_NETWORK "+m.id+" ieee80211w") == "2"
 }
 
 func (m managedStation) complete(status, bssid string) bool {
 	return roamField(status, "wpa_state") == "COMPLETED" && roamField(status, "id") == m.id &&
 		roamField(status, "address") == m.stationMAC && roamField(status, "ssid") == m.ssid &&
-		roamField(status, "key_mgmt") == "SAE" && roamField(status, "bssid") == bssid
+		roamField(status, "key_mgmt") == m.requiredAKM() && roamField(status, "pmf") == "2" &&
+		roamField(status, "bssid") == bssid
 }
 
 func (m managedStation) restore(target string) error {
@@ -129,54 +138,65 @@ func (s *managedSelection) observe(line string, now time.Time) bool {
 // arbitrary strings embedded in other debug messages cannot supply an event.
 var managedDebugPrefix = regexp.MustCompile(`^(?:[0-9]+\.[0-9]+: |<[0-9]>)(?:[[:alnum:]_.-]+: )?(WNM: .*)$`)
 
-func waitManagedSelection(socket, logPath string, target *managedSelection, duration time.Duration) error {
+// A native target completion is a read-only success. Only an observed local
+// selection permits the caller to force a disconnect or pin a BSSID.
+func waitManagedSelection(socket, logPath string, target *managedSelection, duration time.Duration, nativeReached func() bool) (bool, error) {
 	end := time.Now().Add(duration)
 	if logPath == "" {
 		c, err := hostapd.Open(socket)
 		if err != nil {
-			return err
+			return false, err
 		}
 		defer c.Close()
 		if err = c.Attach(managedTimeout); err != nil {
-			return err
+			return false, err
 		}
 		if err = c.RequestOK("LEVEL 0", managedTimeout); err != nil {
-			return err
+			return false, err
 		}
 		fmt.Println("managed-roam: armed control monitor")
 		for time.Now().Before(end) {
-			line, err := c.WaitEvent("WNM:", time.Until(end))
+			if nativeReached() {
+				return true, nil
+			}
+			line, err := c.WaitEvent("WNM:", min(100*time.Millisecond, time.Until(end)))
+			if errors.Is(err, hostapd.ErrTimeout) {
+				continue
+			}
 			if err != nil {
-				break
+				return false, err
 			}
 			if m := managedDebugPrefix.FindStringSubmatch(line); m != nil && target.observe(m[1], time.Now()) {
-				return nil
+				return false, nil
 			}
 		}
 	} else {
 		fi, err := os.Lstat(filepath.Dir(logPath))
 		if err != nil || !fi.IsDir() || fi.Mode().Perm() != 0700 || fi.Sys().(*syscall.Stat_t).Uid != 0 {
-			return errors.New("selection log directory must be private and root-owned")
+			return false, errors.New("selection log directory must be private and root-owned")
 		}
 		f, err := os.OpenFile(logPath, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 		if err != nil {
-			return err
+			return false, err
 		}
 		defer f.Close()
 		fi, err = f.Stat()
 		if err != nil || !fi.Mode().IsRegular() || fi.Mode().Perm() != 0600 || fi.Sys().(*syscall.Stat_t).Uid != 0 {
-			return errors.New("selection log must be a private root-owned regular file")
+			return false, errors.New("selection log must be a private root-owned regular file")
 		}
 		if _, err = f.Seek(0, io.SeekEnd); err != nil {
-			return err
+			return false, err
 		}
 		fmt.Println("managed-roam: armed private supplicant monitor")
 		reader := bufio.NewReaderSize(f, 8192)
 		var partial string
 		for time.Now().Before(end) {
+			if nativeReached() {
+				return true, nil
+			}
 			part, err := reader.ReadSlice('\n')
 			if len(part)+len(partial) > 8192 {
-				return errors.New("oversized supplicant record")
+				return false, errors.New("oversized supplicant record")
 			}
 			partial += string(part)
 			if err == io.EOF {
@@ -184,16 +204,19 @@ func waitManagedSelection(socket, logPath string, target *managedSelection, dura
 				continue
 			}
 			if err != nil {
-				return err
+				return false, err
 			}
 			m := managedDebugPrefix.FindStringSubmatch(strings.TrimSpace(partial))
 			partial = ""
 			if m != nil && target.observe(m[1], time.Now()) {
-				return nil
+				return false, nil
 			}
 		}
 	}
-	return errors.New("no fresh accepted transition to the selected target")
+	if nativeReached() {
+		return true, nil
+	}
+	return false, errors.New("no fresh accepted transition to the selected target")
 }
 
 // Supplicant replies are untagged. A private return address per command keeps a
@@ -228,7 +251,10 @@ func openManagedStation(socket string) (*managedSocket, *net.Interface, error) {
 	return &managedSocket{path: socket, identity: fi}, iface, nil
 }
 
-func managedRollbackChild(socket, id, network, mac, target string) error {
+func managedRollbackChild(socket, id, network, mac, target, akm string) error {
+	if akm != "SAE" && akm != "FT-SAE" {
+		return errors.New("invalid protected station suite")
+	}
 	// Hold a handle to the exact caller. On Linux os.FindProcess uses a pidfd
 	// when available; the parent relationship below also protects old kernels.
 	parentPID := os.Getppid()
@@ -256,7 +282,7 @@ func managedRollbackChild(socket, id, network, mac, target string) error {
 	if err != nil {
 		return err
 	}
-	m := managedStation{ctrl: c, id: id, networkName: network, stationMAC: mac}
+	m := managedStation{ctrl: c, id: id, networkName: network, stationMAC: mac, akm: akm}
 	if iface.HardwareAddr.String() != mac || !m.sameProfile() || m.read("GET_NETWORK "+id+" bssid") != "FAIL" {
 		return errors.New("rollback profile changed")
 	}
@@ -331,10 +357,29 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 	if !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
 		return errors.New("network changed before recovery")
 	}
-	s := m.read("STATUS")
-	if m.complete(s, target) {
-		fmt.Println("managed-roam: target already authorized")
-		return nil
+	// BTM acceptance can precede the supplicant's native reassociation. Let
+	// that protected handoff finish before any forced disconnect or BSSID pin.
+	untilNative := time.Now().Add(nativeHandoffGrace)
+	var s string
+	for {
+		s = m.read("STATUS")
+		if m.complete(s, target) {
+			fmt.Println("managed-roam: native target authorized")
+			return nil
+		}
+		if b := roamField(s, "bssid"); b != "" && b != target && b != source {
+			return errors.New("station moved to another BSS")
+		}
+		if roamField(s, "address") != m.stationMAC {
+			return errors.New("station interface changed")
+		}
+		if id := roamField(s, "id"); id != "" && id != m.id {
+			return errors.New("another profile is active")
+		}
+		if roamField(s, "wpa_state") == "DISCONNECTED" || !time.Now().Before(untilNative) {
+			break
+		}
+		time.Sleep(30 * time.Millisecond)
 	}
 	if b := roamField(s, "bssid"); b != "" && b != target && b != source {
 		return errors.New("station moved to another BSS")
@@ -357,7 +402,7 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 	}
 	defer a.Close()
 	defer b.Close()
-	cmd := exec.Command("/proc/self/exe", "managed-roam", "--rollback-child", socket, m.id, m.networkName, m.stationMAC, target)
+	cmd := exec.Command("/proc/self/exe", "managed-roam", "--rollback-child", socket, m.id, m.networkName, m.stationMAC, target, m.requiredAKM())
 	// Keep the same advisory lock held through rollback if the caller dies.
 	cmd.ExtraFiles = []*os.File{r, b, lock}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -388,6 +433,19 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 		w.Close()
 		err = errors.Join(err, restored, cmd.Wait())
 	}()
+	// Arming the rollback child can itself take long enough for the native
+	// handoff to finish. Recheck before the first disruptive command.
+	s = m.read("STATUS")
+	if m.complete(s, target) {
+		fmt.Println("managed-roam: native target authorized")
+		return nil
+	}
+	if roamField(s, "address") != m.stationMAC || (roamField(s, "id") != "" && roamField(s, "id") != m.id) {
+		return errors.New("station ownership changed before disconnect")
+	}
+	if b := roamField(s, "bssid"); b != "" && b != source {
+		return errors.New("station moved to another BSS before disconnect")
+	}
 	if err := m.disconnect(); err != nil {
 		return err
 	}
@@ -405,8 +463,8 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 }
 
 func runManagedRoam(args []string) error {
-	if len(args) == 6 && args[0] == "--rollback-child" {
-		return managedRollbackChild(args[1], args[2], args[3], args[4], args[5])
+	if len(args) == 7 && args[0] == "--rollback-child" {
+		return managedRollbackChild(args[1], args[2], args[3], args[4], args[5], args[6])
 	}
 	fs := flag.NewFlagSet("managed-roam", flag.ContinueOnError)
 	socket := fs.String("socket", "", "managed station supplicant control socket")
@@ -439,24 +497,38 @@ func runManagedRoam(args []string) error {
 	s := m.read("STATUS")
 	m.id = roamField(s, "id")
 	m.ssid = roamField(s, "ssid")
+	m.akm = roamField(s, "key_mgmt")
 	id, err := strconv.Atoi(m.id)
 	if err != nil || id < 0 || strconv.Itoa(id) != m.id || m.ssid == "" || !m.complete(s, *source) {
 		return errors.New("source secured association not confirmed")
 	}
 	m.networkName = m.read("GET_NETWORK " + m.id + " ssid")
-	if m.networkName == "FAIL" || !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
-		return errors.New("requires an unpinned SAE-only network with required PMF")
+	if m.networkName == "FAIL" || (m.akm != "SAE" && m.akm != "FT-SAE") || !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
+		return errors.New("requires an unpinned SAE-only or FT-SAE-only network with required PMF")
 	}
 	rows := strings.Split(m.read("LIST_NETWORKS"), "\n")
 	if len(rows) != 2 || !strings.HasPrefix(rows[1], m.id+"\t") || !strings.Contains(rows[1], "[CURRENT]") {
 		return errors.New("requires a single selected managed profile")
 	}
-	validTarget := func() bool { return backhaul.ProtectedSAENeighbor(m.read("BSS "+*target), tm, m.ssid, 2*time.Minute) }
+	validTarget := func() bool {
+		if m.akm == "FT-SAE" {
+			return backhaul.ProtectedFTSAEPair(m.read("BSS "+*source), m.read("BSS "+*target), sm, tm, m.ssid, 2*time.Minute)
+		}
+		return backhaul.ProtectedSAENeighbor(m.read("BSS "+*target), tm, m.ssid, 2*time.Minute)
+	}
 	if !validTarget() {
 		return errors.New("target SAE/PMF neighbor could not be verified")
 	}
-	if err = waitManagedSelection(*socket, *logPath, &managedSelection{source: *source, target: *target}, *wait); err != nil {
+	native, err := waitManagedSelection(*socket, *logPath, &managedSelection{source: *source, target: *target}, *wait, func() bool {
+		return m.complete(m.read("STATUS"), *target) && m.sameProfile() &&
+			m.read("GET_NETWORK "+m.id+" bssid") == "FAIL" && validTarget()
+	})
+	if err != nil {
 		return err
+	}
+	if native {
+		fmt.Println("managed-roam: native protected target reached without recovery")
+		return nil
 	}
 	if !validTarget() {
 		return errors.New("target neighbor changed")

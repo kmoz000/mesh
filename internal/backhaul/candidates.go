@@ -87,6 +87,8 @@ func candidateFromDetail(row candidateRow, detail string, now time.Time, maxAge 
 		Age:        time.Duration(seconds) * time.Second,
 	}
 	switch {
+	case strings.Contains(flags, "FT/SAE"):
+		a.AKMAdvertised = "FT-SAE"
 	case strings.Contains(flags, "PSK+SAE") || strings.Contains(flags, "SAE+PSK"):
 		a.AKMAdvertised = "PSK+SAE"
 	case strings.Contains(flags, "-SAE-"):
@@ -148,4 +150,41 @@ func ProtectedSAENeighbor(detail string, bssid [6]byte, ssid string, maxAge time
 	}
 	c, ok := candidateFromDetail(candidateRow{bssid: bssid, ssid: ssid, freq: freq}, detail, time.Now(), maxAge)
 	return ok && c.AKMAdvertised == "SAE" && c.PMFKnown && c.PMF == 2
+}
+
+// ProtectedFTSAENeighbor requires exact FT-SAE, mandatory PMF, and a matching
+// mobility domain. The caller must still verify target authorization.
+func ProtectedFTSAENeighbor(detail string, bssid [6]byte, ssid, mobilityDomain string, maxAge time.Duration) bool {
+	freq, err := strconv.Atoi(statusField(detail, "freq"))
+	if err != nil || freq <= 0 || ssid == "" || len(mobilityDomain) != 4 {
+		return false
+	}
+	c, ok := candidateFromDetail(candidateRow{bssid: bssid, ssid: ssid, freq: freq}, detail, time.Now(), maxAge)
+	if !ok || c.AKMAdvertised != "FT-SAE" || !c.PMFKnown || c.PMF != 2 {
+		return false
+	}
+	found := false
+	for _, key := range []string{"ie", "beacon_ie"} {
+		if raw := statusField(detail, key); raw != "" {
+			md, ok := cachedMobilityDomain(raw)
+			if !ok || md != strings.ToLower(mobilityDomain) {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
+}
+
+// ProtectedFTSAEPair ties the target's mobility domain to the currently
+// associated source BSS rather than trusting a free-form caller value.
+func ProtectedFTSAEPair(sourceDetail, targetDetail string, source, target [6]byte, ssid string, maxAge time.Duration) bool {
+	for _, key := range []string{"ie", "beacon_ie"} {
+		if raw := statusField(sourceDetail, key); raw != "" {
+			md, ok := cachedMobilityDomain(raw)
+			return ok && ProtectedFTSAENeighbor(sourceDetail, source, ssid, md, maxAge) &&
+				ProtectedFTSAENeighbor(targetDetail, target, ssid, md, maxAge)
+		}
+	}
+	return false
 }

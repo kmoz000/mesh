@@ -215,3 +215,39 @@ func TestManagedDisconnectForeignOrRejected(t *testing.T) {
 		})
 	}
 }
+
+func TestManagedRecoveryLetsNativeFTSAEComplete(t *testing.T) {
+	const source = "02:00:00:00:00:00"
+	const target = "02:00:00:00:01:00"
+	const station = "02:00:00:00:02:00"
+	reads, writes := 0, 0
+	m := managedStation{id: "0", ssid: "vlab-roam", networkName: "\"vlab-roam\"", stationMAC: station, akm: "FT-SAE"}
+	m.ctrl = managedCtrlFunc(func(cmd string, _ time.Duration) (string, error) {
+		switch cmd {
+		case "GET_NETWORK 0 ssid":
+			return "\"vlab-roam\"", nil
+		case "GET_NETWORK 0 key_mgmt":
+			return "FT-SAE", nil
+		case "GET_NETWORK 0 ieee80211w":
+			return "2", nil
+		case "GET_NETWORK 0 bssid":
+			return "FAIL", nil
+		case "STATUS":
+			reads++
+			bssid := source
+			if reads >= 3 {
+				bssid = target
+			}
+			return "wpa_state=COMPLETED\nid=0\naddress=" + station + "\nssid=vlab-roam\nkey_mgmt=FT-SAE\npmf=2\nbssid=" + bssid, nil
+		default:
+			writes++
+			return "FAIL", nil
+		}
+	})
+	if err := m.recover("", source, target, nil); err != nil {
+		t.Fatal(err)
+	}
+	if writes != 0 || reads != 3 {
+		t.Fatalf("native handoff reads=%d mutations=%d", reads, writes)
+	}
+}
