@@ -23,6 +23,8 @@ Apply these edits to the existing page when the advertised features meet their r
 
 Each relay uses its deterministic link-health rules to teach a local model. On one physical T2, the adaptive model agreed with 16 of 17 healthy readings. A local learning update took a median of 3.1 microseconds on that relay in alpha.15. In two controlled AP outages, neither the frozen model nor the deterministic rules warned before payload loss. The station detected both disconnections after loss began. [Outage measurements](validation/t2-field-prequential-2026-11-30.md) [On-device measurements](validation/t2-live-rule-prior-2026-11-30.md) · [Congestion forecast comparison](validation/t2-congestion-transfer-2026-11-30.md)
 
+A seven-feature service-congestion predictor gave 9.11 and 8.63 seconds of warning before two of three slowdowns on the same T2 pair. It also warned in 11 of 63 quiet windows (17.5%). The model and thresholds were frozen before the run and scored on the recorded radio observations. [Congestion measurements](validation/t2-congestion-third-2026-11-30.md)
+
 ## Simulation results
 
 Across 2,400 held-out simulated episodes, the learner matched the current deterministic rule on 97.60% of eligible readings, including 77.63% of readings from degrading links. In a separate Wi-Fi 7 simulation, disabling delivery on the active 5 GHz link for four seconds left both links associated. The surviving connection returned 19 of 80 probes during the outage and all 178 afterward. [Learning results](validation/t2-local-rule-memory-2026-11-30.md) · [Multi-link simulation](validation/evidence/mlo-rf-medium-preflight-2026-11-30/README.md)
