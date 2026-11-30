@@ -1,0 +1,69 @@
+Mon Nov 30 02:20:46 UTC 2026
+327752.68 1284261.59
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+vap count: 2
+round ms: 64
+group id map: 0x1
+--------------group 0----------------
+diaglogue token: 347
+limit_mbps: 5000 Mbps
+slot ms: 64
+guard ms: 0
+slot cnt: 1000
+
+STA[0e:03:7f:12:41:41] BSSID[06:03:7f:12:46:46]:
+active: 1
+allocated slot time: 22208 ms
+quota bytes: 34470481
+limit_mbps: 5000 Mbps
+tx queue:
+	queue bytes: 0
+	inbound pkts: 868464
+	inbound bytes: 620539871
+	outbound pkts: 868464
+	outbound bytes: 620539871
+	drop pkts: 0
+	drop bytes: 0
+rx queue:
+	queue bytes: 0
+	inbound pkts: 1169358
+	inbound bytes: 1491332746
+	outbound pkts: 1169358
+	outbound bytes: 1491332746
+	drop pkts: 0
+	drop bytes: 0
+ADDR               AID CHAN TXRATE RXRATE RSSI MINRSSI MAXRSSI IDLE  TXSEQ  RXSEQ  CAPS XCAPS ACAPS     ERP    STATE MAXRATE(DOT11) HTCAPS   VHTCAPS ASSOCTIME    IEs   MODE RXNSS TXNSS                   PSMODE
+0e:03:7f:12:41:41    1  149 2402M   2402M  -32     -33     -21    0      0   65535   EPs  ETWt NULL    0          b        2882400           AWPSM           gGTRs 00:00:22     RSN WME IEEE80211_MODE_11BEA_EHT80  4 4   0  
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HT][VHT][HE]
+dot11RSNAStatsSTAAddress=0e:03:7f:12:41:41
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+  151 16932 ACCEPT     icmp --  wmbhsta0 cab88   10.98.98.1           198.18.88.5          icmptype 0 /* camesh-fr5-route */
+  151 16932 ACCEPT     icmp --  cab88  wmbhsta0  198.18.88.5          10.98.98.1           icmptype 8 /* camesh-fr5-route */
+ 869K  608M ACCEPT     tcp  --  wmbhsta0 cab88   10.98.98.1           198.18.88.5          tcp spt:5202 /* camesh-fr5-route */
+1170K 1476M ACCEPT     tcp  --  cab88  wmbhsta0  198.18.88.5          10.98.98.1           tcp dpt:5202 /* camesh-fr5-route */
+252: cab88: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 02:ca:fe:88:50:02 brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    1476084555 1170111  0       0       0       14      
+    TX: bytes  packets  errors  dropped carrier collsns 
+    620571870  868999   0       0       0       0       
+121: wmbhsta0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DORMANT group default 
+    link/ether 00:03:7f:12:1b:1b brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    32842538011 40277637 253     36451   0       0       
+    TX: bytes  packets  errors  dropped carrier collsns 
+    59511369408 46996241 0       0       0       0       
+10.98.98.1 from 198.18.88.5 dev wmbhsta0 
+    cache iif cab88 
+198.18.88.5 from 10.98.98.1 dev cab88 
+    cache iif wmbhsta0 
+capkemplomk1
+1500
+1500
