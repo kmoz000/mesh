@@ -1,0 +1,121 @@
+[
+  {
+    "phase": "F265-up",
+    "receiver_B": 2112285376,
+    "elapsed_s": 8.05,
+    "common_Gbps": 2.0991655910437577,
+    "receiver_sum_Gbps": 2.1112836256787673,
+    "offered_Gbps": 2.12,
+    "advertised_per_stream_bps": [
+      265000000
+    ],
+    "retrans": 0,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 10.606,
+    "root_peer_tx_delta_B": 2179539735,
+    "root_peer_rx_delta_B": 39995007
+  },
+  {
+    "phase": "F260a-up",
+    "receiver_B": 2080236192,
+    "elapsed_s": 8.02,
+    "common_Gbps": 2.075048570583807,
+    "receiver_sum_Gbps": 2.0793733782440094,
+    "offered_Gbps": 2.08,
+    "advertised_per_stream_bps": [
+      260000000
+    ],
+    "retrans": 0,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 7.105,
+    "root_peer_tx_delta_B": 2144701477,
+    "root_peer_rx_delta_B": 22018622
+  },
+  {
+    "phase": "F260b-up",
+    "receiver_B": 2080174792,
+    "elapsed_s": 8.03,
+    "common_Gbps": 2.0724032797089325,
+    "receiver_sum_Gbps": 2.0792784996102904,
+    "offered_Gbps": 2.08,
+    "advertised_per_stream_bps": [
+      260000000
+    ],
+    "retrans": 1,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 7.494,
+    "root_peer_tx_delta_B": 2154970750,
+    "root_peer_rx_delta_B": 20107089
+  },
+  {
+    "phase": "R260a-down",
+    "receiver_B": 2079632096,
+    "elapsed_s": 8.03,
+    "common_Gbps": 2.0718626112157796,
+    "receiver_sum_Gbps": 2.07957075846728,
+    "offered_Gbps": 2.08,
+    "advertised_per_stream_bps": [
+      260000000
+    ],
+    "retrans": 0,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 8.314,
+    "root_peer_tx_delta_B": 17086691,
+    "root_peer_rx_delta_B": 2176483113
+  },
+  {
+    "phase": "R260b-down",
+    "receiver_B": 2080237696,
+    "elapsed_s": 8.03,
+    "common_Gbps": 2.0724659487002155,
+    "receiver_sum_Gbps": 2.0800752046469895,
+    "offered_Gbps": 2.08,
+    "advertised_per_stream_bps": [
+      260000000
+    ],
+    "retrans": 0,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 7.915,
+    "root_peer_tx_delta_B": 27709296,
+    "root_peer_rx_delta_B": 2176748064
+  },
+  {
+    "phase": "R262a-down",
+    "receiver_B": 2100290208,
+    "elapsed_s": 8.03,
+    "common_Gbps": 2.0924435447152345,
+    "receiver_sum_Gbps": 2.1002379648909906,
+    "offered_Gbps": 2.1,
+    "advertised_per_stream_bps": [
+      262500000
+    ],
+    "retrans": 0,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 6.525,
+    "root_peer_tx_delta_B": 22769561,
+    "root_peer_rx_delta_B": 2197574267
+  },
+  {
+    "phase": "R262b-down",
+    "receiver_B": 2100032576,
+    "elapsed_s": 8.03,
+    "common_Gbps": 2.092186875225819,
+    "receiver_sum_Gbps": 2.099820039300192,
+    "offered_Gbps": 2.1,
+    "advertised_per_stream_bps": [
+      262500000
+    ],
+    "retrans": 0,
+    "sampled": 60,
+    "replied": 60,
+    "p95_ms": 7.941,
+    "root_peer_tx_delta_B": 26955209,
+    "root_peer_rx_delta_B": 2197845962
+  }
+]
