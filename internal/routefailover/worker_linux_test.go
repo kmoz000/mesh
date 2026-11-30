@@ -40,7 +40,7 @@ func TestOneShotRecoveryRequiresExactServiceHost(t *testing.T) {
 			called = true
 			return true, nil
 		},
-		func(context.Context, Config) error { return nil }, time.Millisecond, "fallback", true)
+		func(context.Context, Config) error { return nil }, time.Millisecond, "fallback", true, nil)
 	if err == nil || called {
 		t.Fatalf("one-shot recovery accepted mismatched endpoint: err=%v probed=%v", err, called)
 	}
@@ -89,7 +89,7 @@ func TestServiceMoveAnnouncesBeforeForwardingCheck(t *testing.T) {
 				t.Fatal("post-move forwarding checked before fallback address announcement")
 			}
 			return true, nil
-		}, func(context.Context, Config) error { return nil }, time.Millisecond, "fallback", false)
+		}, func(context.Context, Config) error { return nil }, time.Millisecond, "fallback", false, nil)
 	if err != nil || len(a.announced) != 1 {
 		t.Fatalf("fallback move did not announce once: err=%v announcements=%v", err, a.announced)
 	}
@@ -149,7 +149,7 @@ func TestColdPrimaryServiceLossRecoversWithoutHealthyBaseline(t *testing.T) {
 				return true, nil
 			}
 			return dev == m.cfg.Single && src.String() == "10.98.98.2", nil
-		}, func(context.Context, Config) error { return nil }, time.Millisecond, "verified_fallback", false)
+		}, func(context.Context, Config) error { return nil }, time.Millisecond, "verified_fallback", false, nil)
 	if err != nil || checks < 6 || m.owned(m.cfg.Single) != nil ||
 		!strings.Contains(out.String(), "standby_baseline_verified_primary_failed") ||
 		!strings.Contains(out.String(), "verified_fallback") {

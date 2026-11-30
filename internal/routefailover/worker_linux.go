@@ -188,6 +188,10 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 		return err
 	}
 	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
+	var wired timedServiceCheck
+	if p.WiredPrimary {
+		wired = timedTCPService
+	}
 	var fallbackAt time.Time
 	var lastError time.Time
 	var lastRepair time.Time
@@ -209,7 +213,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			repairAttempts = 0
 			err = standby(ctx, m.cfg)
 			if err == nil {
-				err = m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, out, check, standby, probeInterval, label, false)
+				err = m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, out, check, standby, probeInterval, label, false, wired)
 			}
 			if ctx.Err() != nil {
 				return ctx.Err()

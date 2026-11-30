@@ -82,15 +82,29 @@ func (m *Manager) owned(name string) error {
 
 type serviceCheck func(context.Context, string, netip.Addr, netip.AddrPort) (bool, error)
 
+const serviceDialTimeout = 400 * time.Millisecond
+
+type serviceDialResult struct {
+	ok, timeout bool
+	handshake   time.Duration
+}
+
+type timedServiceCheck func(context.Context, string, netip.Addr, netip.AddrPort, time.Duration) (serviceDialResult, error)
+
 func tcpService(ctx context.Context, iface string, src netip.Addr, dst netip.AddrPort) (bool, error) {
+	r, err := timedTCPService(ctx, iface, src, dst, serviceDialTimeout)
+	return r.ok, err
+}
+
+func timedTCPService(ctx context.Context, iface string, src netip.Addr, dst netip.AddrPort, budget time.Duration) (serviceDialResult, error) {
 	b, err := ip("-4", "route", "get", dst.Addr().String(), "from", src.String())
 	if err != nil {
-		return false, err
+		return serviceDialResult{}, err
 	}
 	if !iproute.MatchesLookup(b, iface, src.String(), dst.Addr().String()) {
-		return false, fmt.Errorf("unverified %s to %s route on %s", src, dst, iface)
+		return serviceDialResult{}, fmt.Errorf("unverified %s to %s route on %s", src, dst, iface)
 	}
-	d := net.Dialer{Timeout: 400 * time.Millisecond, LocalAddr: &net.TCPAddr{IP: net.IP(src.AsSlice())}, Control: func(_, _ string, rc syscall.RawConn) error {
+	d := net.Dialer{Timeout: budget, LocalAddr: &net.TCPAddr{IP: net.IP(src.AsSlice())}, Control: func(_, _ string, rc syscall.RawConn) error {
 		var setErr error
 		if err := rc.Control(func(fd uintptr) {
 			setErr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, iface)
@@ -99,19 +113,24 @@ func tcpService(ctx context.Context, iface string, src netip.Addr, dst netip.Add
 		}
 		return setErr
 	}}
+	started := time.Now()
 	c, err := d.DialContext(ctx, "tcp4", dst.String())
 	if err == nil {
+		elapsed := time.Since(started)
 		c.Close()
-		return true, nil
+		return serviceDialResult{ok: true, handshake: elapsed}, nil
 	}
 	if ctx.Err() != nil {
-		return false, ctx.Err()
+		return serviceDialResult{}, ctx.Err()
 	}
 	var nerr net.Error
-	if (errors.As(err, &nerr) && nerr.Timeout()) || errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.ECONNREFUSED) {
-		return false, nil
+	if errors.As(err, &nerr) && nerr.Timeout() {
+		return serviceDialResult{timeout: true}, nil
 	}
-	return false, err
+	if errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.ECONNREFUSED) {
+		return serviceDialResult{}, nil
+	}
+	return serviceDialResult{}, err
 }
 
 func associatedOnDisjointRadios(ctx context.Context, cfg Config) error {
@@ -216,13 +235,13 @@ func (w serviceProbeWindow) intermittent() bool {
 }
 
 func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string) error {
-	return m.recoverServiceWithBaseline(ctx, standby, dst, out, check, associated, interval, successLabel, true)
+	return m.recoverServiceWithBaseline(ctx, standby, dst, out, check, associated, interval, successLabel, true, nil)
 }
 
 // The daemon worker permits a cold start into a forwarding outage after
 // exact route ownership and station identity have already been established.
 // The standalone diagnostic retains its stricter healthy-primary baseline.
-func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string, requireHealthyPrimary bool) error {
+func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string, requireHealthyPrimary bool, wired timedServiceCheck) error {
 	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
 	if m.cfg.ServiceHost != "" && dst.Addr().String() != m.cfg.ServiceHost {
 		return errors.New("service endpoint must match the dedicated service host route")
@@ -249,6 +268,7 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 	}
 	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
 	var history serviceProbeWindow
+	var timing wiredProbeTiming
 	if !primaryOK {
 		history.observe(false)
 		log("standby_baseline_verified_primary_failed")
@@ -270,13 +290,26 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 			return err
 		}
 		timer.Reset(interval)
-		ok, err := probe(m.cfg.MLO, primary)
-		if err != nil {
-			return err
+		var ok bool
+		var err error
+		if wired == nil {
+			ok, err = probe(m.cfg.MLO, primary)
+			if err != nil {
+				return err
+			}
+			history.observe(ok)
+		} else {
+			budget := timing.budget(interval)
+			result, err := wired(ctx, m.cfg.MLO, primary, dst, budget)
+			if err != nil {
+				return err
+			}
+			timing.observe(result, budget, &history)
 		}
-		history.observe(ok)
 		standbyChecks := 1
 		switch {
+		case timing.provisionalStreak == 3:
+			log("wired_primary_probe_streak_unconfirmed")
 		case history.outage():
 			log("primary_service_failed_three_times")
 		case history.intermittent():
@@ -296,6 +329,7 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 		}
 		if !ok {
 			history = serviceProbeWindow{}
+			timing = wiredProbeTiming{}
 			continue
 		}
 		if err := m.owned(m.cfg.MLO); err != nil {
@@ -309,6 +343,13 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 			return err
 		}
 		if ok {
+			if timing.provisionalStreak != 0 {
+				// A full-budget success invalidates the provisional misses.
+				// Relearn the RTT without shortening the next probe interval.
+				history = serviceProbeWindow{}
+				timing = wiredProbeTiming{}
+				timer.Reset(interval)
+			}
 			history.observe(true)
 			log("primary_service_recovered_before_move")
 			continue
