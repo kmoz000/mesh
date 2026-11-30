@@ -1,0 +1,6 @@
+mkdir: can't create directory '/tmp/ca-service-wired-39': File exists
+clean verified cache materializations = 10
+different device identity refused
+existing trial state preserved
+changed binary digest refused without creating trial state
+guest artifact cache removed

@@ -1,0 +1,7 @@
+# Ten independent guest carrier rehearsals
+
+A private OpenWrt 24.10.4 QEMU clone ran ten independent normal-agent instances at clean commit ba6c2ca995033ceb65e5fc5367fd6d9742002a28. The SHA-256 of the ARM64 ELF was f21fc9a711fa4c96bfd1e8e5fed1bf6579354b2181ae500d01be25edbebc9a32. A real virtio NIC lost and recovered carrier once per trial. A separate hwsim station carried fallback traffic and the management route stayed available. Every guest connection delivered 220 consecutive records in each direction with the same tuple and local inode at both socket snapshots. Each trial logged a verified wireless fallback, at least three marked wired TCP checks and verified return. The guest confirmed namespace cleanup and restored both spare NICs and its original management default ten times.
+
+The T2 binary-cache materialization was independently exercised on guest tmpfs ten times. A wrong device identity, altered binary digest and pre-existing per-trial directory each caused refusal. The pre-existing directory was preserved. The clone lacked the QSDK stat applet, so the tested cache verifier uses numeric owner and permission output from BusyBox ls.
+
+The scoring controls reject missing network evidence and preserved-state violations. The earlier physical capture with reverse application data arriving after carrier recovery remains a miss for strict bidirectional carrier-zero overlap. These ten guest cycles are separate from the planned physical denominator. QEMU models an explicit link toggle and lacks the T2 SSDK port controller.
