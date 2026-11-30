@@ -19,3 +19,9 @@ B downstream=d6:5f:ae:e3:21:d4 FDB=ath4.sta2 station=02:00:00:00:02:00
 ```
 
 Reproduce in a disposable guest with `SIM_MULTI_AP=1 sh tools/vlab/root-ap-2g-wds.sh /tmp/cameshd /tmp/wmeshd-root-ap`.
+
+## Bounded private T2 launcher
+
+The separate field fixture in `tools/t2-dual-wds24-ap` prepares `br-c24w` and two private /30 addresses under an already armed, identity-verified .39 CSA guard. It uses the allocator's socket-owned numeric VAP, explicit root-only SAE file, no bridge address management by hostapd, and verified QSDK WDS/Multi-AP readbacks before publishing readiness. Its deadline precedes CSA restoration by 30 seconds. The launcher monitors the production fallback and the stock AP's idle state. A second detached watcher and a separately time-bounded child holder survive loss of the coordinating session. Cleanup checks for unexpected bridge members and addresses, then compares private VIFs, hostapd processes and private config presence against the pre-trial inventory.
+
+The ARM64 OpenWrt guest ran the production bridge and watcher code against real kernel networking with a stand-in CSA predicate and AP process. In one run loss of the stock-idle predicate stopped the AP process and removed the bridge. In a second, SIGKILL of the primary watcher left the independent deadline operational. Both addresses and the bridge were gone afterward. The .38 hardware preflight stopped before the .39 launcher was used.
