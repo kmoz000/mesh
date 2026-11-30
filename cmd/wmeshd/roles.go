@@ -201,6 +201,21 @@ type peerProvider interface {
 	MeasuredPeers() []measuredPeer
 }
 
+// A PHY's default netdev may belong to another agent on the same host. When
+// that netdev sees the same AP, its station counters describe another link.
+func foreignUplink(peers []measuredPeer, radio uint8, name string, mac [6]byte) bool {
+	matches := false
+	for _, peer := range peers {
+		if peer.Backhaul && peer.LocalRadio == radio && peer.MAC == mac {
+			if peer.StaIfName == name {
+				return false
+			}
+			matches = true
+		}
+	}
+	return matches
+}
+
 func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 	if m == nil || m.src == nil {
 		return 0
@@ -222,8 +237,10 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 	// Known peers read by MAC: on QCA the station dump can return nothing for
 	// an AP/STA vap, but a doit GET_STATION by MAC succeeds. This is how the
 	// backhaul uplink (peer = AP BSSID) becomes a measured link in the report.
+	var owned []measuredPeer
 	if m.peers != nil {
-		for _, pr := range m.peers.MeasuredPeers() {
+		owned = m.peers.MeasuredPeers()
+		for _, pr := range owned {
 			if n >= len(dst) {
 				break
 			}
@@ -283,7 +300,7 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 				break
 			}
 			key := stationCounterKey{ifindex: idx, peer: s.MAC}
-			if reported[key] {
+			if reported[key] || foreignUplink(owned, r.Index, r.Netdev, s.MAC) {
 				continue
 			}
 			reported[key] = true
@@ -325,8 +342,10 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 			TxPackets: s.TxPackets, RxPackets: s.RxPackets, TxRetries: s.TxRetries, TxFailed: s.TxFailed, InactiveMs: s.InactiveMs,
 		})
 	}
+	var owned []measuredPeer
 	if m.peers != nil {
-		for _, pr := range m.peers.MeasuredPeers() {
+		owned = m.peers.MeasuredPeers()
+		for _, pr := range owned {
 			idx, err := nlwifi.IfIndex(pr.StaIfName)
 			if err != nil {
 				continue
@@ -346,6 +365,9 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 			continue
 		}
 		for _, st := range stas {
+			if foreignUplink(owned, r.Index, r.Netdev, st.MAC) {
+				continue
+			}
 			add(r.Netdev, idx, r.Index, st)
 		}
 	}
@@ -611,6 +633,34 @@ func usableIfaces() []transport.IfaceInfo {
 		out = append(out, transport.IfaceInfo{Name: name, Ifindex: idx})
 	}
 	return out
+}
+
+// A host may run more than one logical mesh participant. Bind its control
+// socket and passive IEEE 1905 observer to the same selected Ethernet device.
+func controlInterfaceFlag(fs *flag.FlagSet) *string {
+	var selected string
+	fs.Func("control-interface", "bind control traffic and the IEEE 1905 observer to one interface", func(v string) error {
+		if v == "" || selected != "" {
+			return errors.New("specify one nonempty control interface")
+		}
+		selected = v
+		return nil
+	})
+	return &selected
+}
+
+func controlIfindex(name string) (int, error) {
+	if name == "" {
+		return 0, nil
+	}
+	iface, err := net.InterfaceByName(name)
+	if err != nil {
+		return 0, fmt.Errorf("control interface: %w", err)
+	}
+	if iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) != 6 {
+		return 0, errors.New("control interface must be an Ethernet-type interface")
+	}
+	return iface.Index, nil
 }
 
 func openPacketObserver(ifindex int) (int, int, error) {
@@ -1247,6 +1297,7 @@ func (q *sentQuery) allowRepeat(from transport.Addr) bool {
 
 func runController(args []string) error {
 	fs := flag.NewFlagSet("controller", flag.ContinueOnError)
+	controlInterface := controlInterfaceFlag(fs)
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
 	idHex := fs.String("id", "", "controller node id, 32 hex chars (16 bytes); derived from a MAC if empty")
 	agentsPath := fs.String("agents", "", "agent keystore file: lines of 'nodeid-hex keyid key-hex'")
@@ -1261,6 +1312,10 @@ func runController(args []string) error {
 	parentAdminStationsFile := fs.String("parent-admin-stations-file", "", "root-owned persistent administrative NodeID-to-STA-MAC binding for experimental parent trials")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	controlIndex, err := controlIfindex(*controlInterface)
+	if err != nil {
 		return err
 	}
 	airtime, err := newTDMAManagerFromEnv()
@@ -1329,7 +1384,7 @@ func runController(args []string) error {
 	if *staleTTL > 0 {
 		ctrl.SetStaleTTL(time.Duration(*staleTTL) * time.Second)
 	}
-	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
+	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS(), IfIndex: controlIndex}
 	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {
 		return err
@@ -1340,7 +1395,7 @@ func runController(args []string) error {
 	}
 	var multicast multicastInterfaces
 	ifindexes := multicast.refresh(raw)
-	pktFd, joined, err := openPacketObserver(0)
+	pktFd, joined, err := openPacketObserver(controlIndex)
 	if err != nil {
 		return err
 	}
@@ -1894,7 +1949,7 @@ func completeReportExchange(met *ctrlMetrics, sentAt *time.Time, exchange [16]by
 
 func runAgent(args []string) error {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
-	controlInterface := fs.String("control-interface", "", "bind control traffic and the IEEE 1905 observer to this interface")
+	controlInterface := controlInterfaceFlag(fs)
 	manageAPs := fs.Bool("manage-aps", true, "discover AP sockets, update mesh beacon elements, and run configured client steering")
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
 	idHex := fs.String("id", "", "this agent's node id, 32 hex chars; derived from a MAC if empty")
@@ -1921,16 +1976,9 @@ func runAgent(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	controlIndex := 0
-	if *controlInterface != "" {
-		iface, err := net.InterfaceByName(*controlInterface)
-		if err != nil {
-			return fmt.Errorf("control interface: %w", err)
-		}
-		if iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) != 6 {
-			return errors.New("control interface must be an Ethernet-type interface")
-		}
-		controlIndex = iface.Index
+	controlIndex, err := controlIfindex(*controlInterface)
+	if err != nil {
+		return err
 	}
 	airtime, err := newTDMAManagerFromEnv()
 	if err != nil {
