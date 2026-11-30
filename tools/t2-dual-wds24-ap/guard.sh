@@ -153,26 +153,39 @@ publish_ready(){
 verify_peer()(
 	vif=$1 radio=$2 sta=$3 bridge_mac=$4 sub=$5
 	ipaddr="198.18.$sub.2"; src="198.18.$sub.1"
-	st=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$vif" sta "$sta") || return 1
-	printf '%s\n' "$st" | grep -Fxq "$sta" || return 1
-	printf '%s\n' "$st" | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[MFP]' | grep -Fq '[WDS]' || return 1
-	all=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$vif" all_sta) || return 1
-	[ "$(printf '%s\n' "$all" | grep -E '^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$')" = "$sta" ] || return 1
-	iw dev "$vif" station get "$sta" | grep -Fq "Station $sta (on $vif)" || return 1
-	peer_net ip -4 route get "$ipaddr" from "$src" | grep -Fq " dev ca-c-end " || return 1
-	result=$(peer_net ping -I "$src" -c 2 -W 1 "$ipaddr") || return 1
-	printf '%s\n' "$result" | grep -Eq '2 packets transmitted, 2 (packets )?received, 0% packet loss' || return 1
-	peer_net ip -4 neigh show to "$ipaddr" dev ca-c-end | awk -v ip="$ipaddr" -v mac="$bridge_mac" '
+	# Commands run inside a substitution. Keep diagnostics on stderr; callers
+	# can still capture the verified proof alone on stdout.
+	reject(){ printf 'peer_proof_failed=%s upstream=%s station=%s endpoint=%s src=%s dst=%s\n' "$1" "$vif" "$sta" "$bridge_mac" "$src" "$ipaddr" >&2; exit 1; }
+	st=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$vif" sta "$sta") || reject hostapd_query
+	printf '%s\n' "$st" | grep -Fxq "$sta" || reject hostapd_identity
+	printf '%s\n' "$st" | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[MFP]' | grep -Fq '[WDS]' || reject hostapd_protection
+	all=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$vif" all_sta) || reject hostapd_enumeration
+	[ "$(printf '%s\n' "$all" | grep -E '^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$')" = "$sta" ] || reject hostapd_peer_set
+	iw dev "$vif" station get "$sta" | grep -Fq "Station $sta (on $vif)" || reject kernel_peer
+	peer_net ip -4 route get "$ipaddr" from "$src" | grep -Fq " dev ca-c-end " || reject bound_route
+	result=$(peer_net ping -I "$src" -c 2 -W 1 "$ipaddr") || {
+		printf '%s\n' "$result" | grep 'packets transmitted' >&2 || :
+		reject reverse_ping
+	}
+	printf '%s\n' "$result" | grep -Eq '2 packets transmitted, 2 (packets )?received, 0% packet loss' || { printf '%s\n' "$result" | grep 'packets transmitted' >&2 || :; reject reverse_ping_count; }
+	neighbors=$(peer_net ip -4 neigh show to "$ipaddr" dev ca-c-end) || reject neighbor_query
+	printf '%s\n' "$neighbors" | awk -v ip="$ipaddr" -v mac="$bridge_mac" '
 		$1==ip && ($NF=="REACHABLE" || $NF=="DELAY" || $NF=="STALE") {
 			for (i=1;i<NF;i++) if ($i=="lladdr" && $(i+1)==mac) n++
-		} END{exit n!=1}' || return 1
-	fdb=$(bridge fdb show br "$br") || return 1
+		} END{exit n!=1}' || {
+		printf '%s\n' "$neighbors" | awk -v ip="$ipaddr" '$1==ip {print "neighbor_observed=" $0}' >&2
+		reject neighbor_identity
+	}
+	fdb=$(bridge fdb show br "$br") || reject fdb_query
 	child=$(printf '%s\n' "$fdb" | awk -v m="$bridge_mac" -v br="$br" '
 		$1==m && $2=="dev" && $4=="master" && $5==br && !/ permanent| static| self| local/ {n++; port=$3}
-		END{if(n!=1) exit 1; print port}') || return 1
+		END{if(n!=1) exit 1; print port}') || {
+		printf '%s\n' "$fdb" | awk -v m="$bridge_mac" '$1==m { print "fdb_observed=" $0 }' >&2
+		reject fdb_identity
+	}
 	unit=${child#"$vif".sta}
-	case "$unit" in "$child"|''|*[!0-9]*) return 1;; esac
-	[ "$(basename "$(readlink "/sys/class/net/$child/master")")" = "$br" ] || return 1
+	case "$unit" in "$child"|''|*[!0-9]*) printf 'fdb_port=%s\n' "$child" >&2; reject wds_port;; esac
+	[ "$(basename "$(readlink "/sys/class/net/$child/master")")" = "$br" ] || reject child_master
 	printf 'station=%s upstream_bss=%s bridge_source=%s child=%s ifindex=%s reverse_source=%s reverse_peer=%s replies=2/2\n' 		"$sta" "$vif" "$bridge_mac" "$child" "$(cat "/sys/class/net/$child/ifindex")" "$src" "$ipaddr"
 )
 pair_live(){
@@ -199,14 +212,17 @@ verify_pair()(
 	printf '%s\n%s\nsplit_upstream_forwarding=verified\n' "$a" "$b"
 )
 verify_leaf()(
-	[ "$#" = 3 ] && leaf_mode && pair_live || exit 1
-	case "$1" in a) key=ifname; radio=wifi0;; b) key=five_ifname; radio=wifi1;; *) exit 1;; esac
+	failure(){ printf 'leaf_proof_failed=%s\n' "$1" >&2; exit 1; }
+	[ "$#" = 3 ] && leaf_mode || failure grant
+	pair_live || failure pair_at_start
+	case "$1" in a) key=ifname; radio=wifi0;; b) key=five_ifname; radio=wifi1;; *) failure phase;; esac
 	for mac in "$2" "$3"; do
-		printf '%s\n' "$mac" | grep -Eq '^([[:xdigit:]][02468ace]:)([[:xdigit:]]{2}:){4}[[:xdigit:]]{2}$' && [ "$mac" != 00:00:00:00:00:00 ] || exit 1
+		printf '%s\n' "$mac" | grep -Eq '^([[:xdigit:]][02468ace]:)([[:xdigit:]]{2}:){4}[[:xdigit:]]{2}$' && [ "$mac" != 00:00:00:00:00:00 ] || failure mac_syntax
 	done
-	[ "$2" != "$3" ] && [ -s "$s/leaf/$1-service" ] && [ "$(awk '{print $2}' "$s/leaf/$1-service")" = "$3" ] || exit 1
+	[ "$2" != "$3" ] && [ -s "$s/leaf/$1-service" ] && [ "$(awk '{print $2}' "$s/leaf/$1-service")" = "$3" ] || failure service_identity
 	vif=$(sed -n "s/^$key=//p" "$stage/ready")
-	proof=$(verify_peer "$vif" "$radio" "$2" "$3" 56) && pair_live || exit 1
+	proof=$(verify_peer "$vif" "$radio" "$2" "$3" 56) || failure upstream_peer
+	pair_live || failure pair_at_end
 	printf '%s\n' "$proof"
 )
 restore(){
