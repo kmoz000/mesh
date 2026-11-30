@@ -90,8 +90,8 @@ config wmesh 'global'
 	option backhaul_route_addr ''
 	option backhaul_route_gw ''
 	option backhaul_route_metric '100'
-	# Optional service-aware route recovery for externally provisioned, already
-	# associated L3 stations. The daemon owns only this dedicated address/route.
+	# Optional service recovery for externally provisioned L3 paths. The standby
+	# must be an associated station. The daemon owns the dedicated address/route.
 	# An empty primary_source holds a verified fallback across daemon restarts.
 	option backhaul_route_service '0'
 	# service moves only the preconfigured /32 route to the TCP service target.

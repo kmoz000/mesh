@@ -48,7 +48,7 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 		}
 		if mloIf == "" || singleIf == "" ||
 			(backhaul != nil && (backhaul.wanted() || backhaul.mlo.wanted())) {
-			return nil, errors.New("service route requires both external station names and no daemon-owned station profile")
+			return nil, errors.New("service route requires an externally provisioned primary and standby and exclusive control of their route")
 		}
 	} else {
 		if mloIf != "" || singleIf != "" {
