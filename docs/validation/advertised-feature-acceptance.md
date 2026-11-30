@@ -9,7 +9,9 @@ topology, traffic endpoints, raw samples, failures and rollback outcome.
 
 The current T2 backhaul sustained 2.077 Gbit/s from root to relay and 2.098 Gbit/s from relay to root in separate 30-second repeats. Each of these four runs met the 10 ms loaded p95 target. They used sender pacing on the two routers. [Sustained calibration](evidence/t2-root-parent-handover/sustained-directional-calibration/README.md)
 
-With simultaneous traffic the T2 pair sustained at least 1.0227 Gbit/s per direction in two 18-second repeats, with loaded p95 of 6.616 and 6.843 ms. Stock controls delivered 0.227 and 0.267 Gbit/s on the slower leg. [Simultaneous receiver, CPU and latency measurements](evidence/t2-balanced-goodput/README.md)
+In a fresh measurement session the T2 pair delivered at least 1.13549 Gbit/s in each direction simultaneously, with 6.050 and 6.717 ms p95. Both 18-second repeats had zero TCP retransmissions and all 320 probes returned. That sender offer had exceeded 10 ms in the earlier session. [Independent repeat campaign](evidence/t2-balanced-goodput/refinement/README.md)
+
+In the first session with simultaneous traffic the T2 pair sustained at least 1.0227 Gbit/s per direction in two 18-second repeats, with loaded p95 of 6.616 and 6.843 ms. Stock controls delivered 0.227 and 0.267 Gbit/s on the slower leg. [Simultaneous receiver, CPU and latency measurements](evidence/t2-balanced-goodput/README.md)
 
 The dedicated TCP service returned to Ethernet within 4.466 seconds in both directions on all seven attempted physical carrier faults. Six connections delivered every record. Trial 7 reset after record 96. Two trials showed payload in both directions strictly during carrier zero, and one passed all criteria. The remaining three prespecified trials were unrun after the reset. [Seven-trial hardware evidence](evidence/t2-carrier-ten-physical/README.md) · [Initial timed return](evidence/t2-marked-return-hold-physical-2026-11-30/README.md)
 
