@@ -24,3 +24,7 @@ Reproduce from the repository root with Python 3.10+ and Go.
 d=docs/validation/evidence/t2-crossband-service-head
 python3 "$d/score.py" | diff - "$d/score.json"
 ```
+
+## Profile enforcement on both T2 routers
+
+The fixed live caller ran on both T2s using the identical 6 GHz AP profile, frozen congestion bundle and temporary ARM64 binary from revision `8fce6c4` (binary SHA-256 `6ec3160af46c9b3d8b4720fb8d547a5805ef15f042b058a67c6a0b9f25d767c2`). Each device verified all three file hashes before sampling its existing backhaul. On the root AP the first poll had incomplete counters, seven matching polls warmed the profile and the last four returned class 0. On the station the profile mismatched on all twelve polls. Each mismatch omitted both class and logits. The model files and foreground binaries were removed on both routers after capture. This verifies that applicability checks work on the actual driver. Service outcomes were not labelled in this capture. [Root AP](evidence/t2-crossband-service-head/scope-38.jsonl.gz) · [Relay station](evidence/t2-crossband-service-head/scope-39.jsonl.gz)
