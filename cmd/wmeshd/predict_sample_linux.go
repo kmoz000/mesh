@@ -20,23 +20,24 @@ import (
 )
 
 type predictSampleRow struct {
-	Boot       string                          `json:"kernel_boot_id"`
-	Interface  string                          `json:"interface"`
-	Ifindex    int                             `json:"ifindex"`
-	Index      int                             `json:"sample_index,omitempty"`
-	Uptime     float64                         `json:"uptime_ms"`
-	ErrorMS    float64                         `json:"uptime_error_ms"`
-	RF         json.RawMessage                 `json:"rf"`
-	Rules      *predict.RuleResult             `json:"local_rules,omitempty"`
-	Version    int                             `json:"rule_student_version,omitempty"`
-	LearnRules bool                            `json:"learn_rules,omitempty"`
-	Student    *predict.RuleStudentStats       `json:"current_rule_student,omitempty"`
-	Advisory   *missingCounterAdvisory         `json:"advisory_missing_counter_fallback,omitempty"`
-	Traffic    *predict.StationTrafficInterval `json:"station_traffic,omitempty"`
-	Demand     *demandAdvice                   `json:"service_congestion_advisory,omitempty"`
-	InactiveMs uint32                          `json:"inactive_ms"`
-	RXBytes    uint64                          `json:"rx_bytes"`
-	RXWidth    uint8                           `json:"rx_bytes_bits"`
+	Boot         string                          `json:"kernel_boot_id"`
+	Interface    string                          `json:"interface"`
+	Ifindex      int                             `json:"ifindex"`
+	Index        int                             `json:"sample_index,omitempty"`
+	Uptime       float64                         `json:"uptime_ms"`
+	ErrorMS      float64                         `json:"uptime_error_ms"`
+	RF           json.RawMessage                 `json:"rf"`
+	Rules        *predict.RuleResult             `json:"local_rules,omitempty"`
+	Version      int                             `json:"rule_student_version,omitempty"`
+	LearnRules   bool                            `json:"learn_rules,omitempty"`
+	Student      *predict.RuleStudentStats       `json:"current_rule_student,omitempty"`
+	Advisory     *missingCounterAdvisory         `json:"advisory_missing_counter_fallback,omitempty"`
+	Traffic      *predict.StationTrafficInterval `json:"station_traffic,omitempty"`
+	Demand       *demandAdvice                   `json:"service_congestion_advisory,omitempty"`
+	NativeDemand *predict.NativeDemandAdvice     `json:"native_service_congestion_advisory,omitempty"`
+	InactiveMs   uint32                          `json:"inactive_ms"`
+	RXBytes      uint64                          `json:"rx_bytes"`
+	RXWidth      uint8                           `json:"rx_bytes_bits"`
 }
 
 // Sample the local radio at either end of a link without starting an agent,
@@ -47,6 +48,7 @@ func runPredictSample(args []string, out io.Writer) error {
 	address := fs.String("peer", "", "exact peer MAC")
 	model := fs.String("model", "", "verified V2 model bundle")
 	serviceDemand := fs.Bool("service-demand", false, "emit station-counter traffic rates and the bundled v1 congestion advisory on compatible AP telemetry")
+	nativeDemand := fs.Bool("native-service-demand", false, "emit native directional traffic and the opt-in congestion shadow forecast on APs (evaluated on T2 at 5745/80, 30 Mbit/s)")
 	learnRules := fs.Bool("learn-rules", false, "report pre-update local rule learning and advisory estimates for up to 3 missing TX-failure samples within 6 seconds")
 	samples := fs.Int("samples", 30, "number of two-second samples (8 to 1800)")
 	continueMissing := fs.Bool("continue-on-missing", false, "record missing peer intervals and resume with a cold history")
@@ -54,9 +56,9 @@ func runPredictSample(args []string, out io.Writer) error {
 		return err
 	}
 	mac, err := net.ParseMAC(*address)
-	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules && !*serviceDemand) || *samples < 8 || *samples > 1800 ||
+	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules && !*serviceDemand && !*nativeDemand) || *samples < 8 || *samples > 1800 ||
 		err != nil || len(mac) != 6 || mac[0]&1 != 0 || [6]byte(mac) == [6]byte{} {
-		return errors.New("need an interface, unicast peer MAC, -model, -learn-rules or -service-demand, and 8 to 1800 samples")
+		return errors.New("need an interface, unicast peer MAC, -model, -learn-rules, -service-demand or -native-service-demand, and 8 to 1800 samples")
 	}
 	bundle, err := ruleStudentBundle(*model)
 	if err != nil {
@@ -83,6 +85,16 @@ func runPredictSample(args []string, out io.Writer) error {
 	var demand *demandForecaster
 	if *serviceDemand {
 		demand, err = loadDemandForecaster()
+		if err != nil {
+			return err
+		}
+	}
+	if *nativeDemand && demand == nil {
+		demand = &demandForecaster{}
+	}
+	var native *predict.NativeDemandForecaster
+	if *nativeDemand {
+		native, err = predict.NewNativeDemandForecaster()
 		if err != nil {
 			return err
 		}
@@ -207,16 +219,27 @@ func runPredictSample(args []string, out io.Writer) error {
 			student = &state.student.Stats
 		}
 		var serviceAdvice *demandAdvice
+		var nativeAdvice *predict.NativeDemandAdvice
 		var traffic *predict.StationTrafficInterval
 		if demand != nil && state != nil {
-			serviceAdvice = demand.observe(current, station.MAC, i+1, now, state.v2Features,
-				predict.V2WindowReady(state.v2Samples), associationStamp{station.AssocBootNS, station.ConnectedSeconds}, state.v2Samples)
+			warm := predict.V2WindowReady(state.v2Samples)
+			association := associationStamp{station.AssocBootNS, station.ConnectedSeconds}
+			if *serviceDemand {
+				serviceAdvice = demand.observe(current, station.MAC, i+1, now, state.v2Features, warm, association, state.v2Samples)
+			} else {
+				demand.observeTraffic(current, station.MAC, i+1, now, association, state.v2Samples)
+			}
 			traffic = demand.traffic
+			if native != nil && current.Type == nl80211.InterfaceTypeAP && current.HaveFreq {
+				link := predict.NativeDemandLink{Interface: current.Name, Ifindex: current.Ifindex, Radio: current.Wiphy,
+					Peer: station.MAC, Frequency: current.FreqMHz, Width: current.WidthMHz}
+				nativeAdvice = native.Observe(link, i+1, warm, traffic)
+			}
 		}
 		err = encoder.Encode(predictSampleRow{
 			Boot: strings.TrimSpace(string(boot)), Interface: *name, Ifindex: current.Ifindex,
 			Index: i + 1, Uptime: rfUptime, ErrorMS: rfUncertainty, RF: trace.Bytes(), Rules: teacher,
-			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic,
+			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic, NativeDemand: nativeAdvice,
 			InactiveMs: station.InactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
 		})
 		if err != nil {

@@ -71,24 +71,7 @@ func loadDemandForecaster() (*demandForecaster, error) {
 // and workload timing are never substituted for the measured RF demand vector.
 func (d *demandForecaster) observe(ch nl80211.Interface, peer [6]byte, step int, now time.Time,
 	f predict.FeaturesV2, ready bool, association associationStamp, samples []predict.ObservationV2) *demandAdvice {
-	elapsed := now.Sub(d.when)
-	consecutive := d.step != 0 && step == d.step+1 && ch.Ifindex > 0 && ch.Ifindex == d.ifindex &&
-		ch.Name != "" && ch.Name == d.name && ch.Type == d.iftype && ch.Wiphy == d.phy && peer == d.peer &&
-		ch.FreqMHz == d.frequency && ch.WidthMHz == d.width &&
-		elapsed >= 1500*time.Millisecond && elapsed <= 2500*time.Millisecond
-	sameAssociation := association.continues(d.association, elapsed)
-	d.traffic = nil
-	// The model retains its legacy behavior on drivers without association
-	// timing. Raw byte rates require positive evidence of the same association.
-	if consecutive && sameAssociation && len(samples) >= 2 {
-		n := len(samples)
-		d.traffic = predict.MeasureStationTraffic(samples[n-2], samples[n-1], elapsed)
-	}
-	if !consecutive || (association.available() || d.association.available()) && !sameAssociation {
-		d.count = 0
-	}
-	d.step, d.ifindex, d.phy, d.when, d.association = step, ch.Ifindex, ch.Wiphy, now, association
-	d.peer, d.frequency, d.width, d.name, d.iftype = peer, ch.FreqMHz, ch.WidthMHz, ch.Name, ch.Type
+	d.observeTraffic(ch, peer, step, now, association, samples)
 	var mask uint16
 	for i, v := range f[17:] {
 		if v != 0 {
@@ -123,4 +106,26 @@ func (d *demandForecaster) observe(ch nl80211.Interface, peer [6]byte, step int,
 		d.count++
 	}
 	return result
+}
+
+// observeTraffic measures a contiguous association independently of model eligibility.
+func (d *demandForecaster) observeTraffic(ch nl80211.Interface, peer [6]byte, step int, now time.Time, association associationStamp, samples []predict.ObservationV2) {
+	elapsed := now.Sub(d.when)
+	consecutive := d.step != 0 && step == d.step+1 && ch.Ifindex > 0 && ch.Ifindex == d.ifindex &&
+		ch.Name != "" && ch.Name == d.name && ch.Type == d.iftype && ch.Wiphy == d.phy && peer == d.peer &&
+		ch.FreqMHz == d.frequency && ch.WidthMHz == d.width &&
+		elapsed >= 1500*time.Millisecond && elapsed <= 2500*time.Millisecond
+	sameAssociation := association.continues(d.association, elapsed)
+	d.traffic = nil
+	// The model retains its legacy behavior on drivers without association
+	// timing. Raw byte rates require positive evidence of the same association.
+	if consecutive && sameAssociation && len(samples) >= 2 {
+		n := len(samples)
+		d.traffic = predict.MeasureStationTraffic(samples[n-2], samples[n-1], elapsed)
+	}
+	if !consecutive || (association.available() || d.association.available()) && !sameAssociation {
+		d.count = 0
+	}
+	d.step, d.ifindex, d.phy, d.when, d.association = step, ch.Ifindex, ch.Wiphy, now, association
+	d.peer, d.frequency, d.width, d.name, d.iftype = peer, ch.FreqMHz, ch.WidthMHz, ch.Name, ch.Type
 }

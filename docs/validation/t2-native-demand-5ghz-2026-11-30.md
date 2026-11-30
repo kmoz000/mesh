@@ -45,3 +45,9 @@ python3 tools/field-service-eval/native_demand.py score --rf "$p/holdout/rf.json
 ```
 
 [Holdout receiver and phase receipts](evidence/t2-native-demand-5g/holdout/traffic.json) · [AP-side cleanup](evidence/t2-native-demand-5g/holdout/root-restored) · [Service and RF evidence](evidence/t2-native-demand-5g/holdout/)
+
+## Opt-in sampler
+
+Run `cameshd predict-sample -native-service-demand -interface AP_IFACE -peer STATION_MAC -samples 30` on a Linux AP. After warmup the optional `native_service_congestion_advisory` field reports the frozen decision score, threshold, warning and model SHA-256. The sampler requires consecutive native TX and RX byte intervals from the same association. A missing direction, changed peer or interface generation, or interrupted cadence discards the lag. The sampler labels its output `unvalidated_shadow` because it does not verify the effective per-peer scheduler limit. This diagnostic has no routing, radio or recovery actions.
+
+The Go implementation reproduced all 69 eligible Python scores and warning decisions from the held-out physical trace within an absolute score tolerance of 1e-12. Seven warmup rows produced no advisory. Both devices returned to their original configuration after the hardware capture. The three saturated transfers delivered 29.81, 29.56 and 29.63 Mbit/s at the receiver; the abrupt forward burst produced the episode the native model missed. [Holdout parity test](../../internal/predict/native_demand_test.go) · [Frozen Python scores](../../internal/predict/testdata/native_demand_holdout.csv)
