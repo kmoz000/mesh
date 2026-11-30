@@ -69,7 +69,7 @@ restore_leaf()(
 	fi
 	for i in $(seq 30); do
 		[ ! -e /sys/class/net/cawds26 ] && [ ! -e /sys/class/net/ca-l-port ] && break
-		sleep .1
+		usleep 100000
 	done
 	if [ -e "/sys/class/net/$brl" ]; then
 		[ "$(cat "$s/boot")" = "$(cat /proc/sys/kernel/random/boot_id)" ] &&
@@ -96,15 +96,15 @@ restore_leaf()(
 )
 watch_leaf(){
 	read -r phy due a b brm epm <"$l/grant"
-	for i in $(seq 30); do [ ! -f "$l/worker" ] || break; sleep .1; done
+	for i in $(seq 30); do [ ! -f "$l/worker" ] || break; usleep 100000; done
 	if [ -f "$l/worker" ] && current; then
 		read -r pid ticks <"$l/worker"
 		if [ "$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null)" = "$ticks" ] && [ "$(readlink "/proc/$pid/exe")" = "$stage/leaf-hold" ]; then
 			echo "$pid" >"$l/permitted"; mv "$l/permitted" "$l/armed"
-			while [ "$(uptime_s)" -lt "$due" ] && [ "$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null || :)" = "$ticks" ] && current; do sleep .3; done
+			while [ "$(uptime_s)" -lt "$due" ] && [ "$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null || :)" = "$ticks" ] && current; do usleep 300000; done
 		fi
 	fi
-	for i in 1 2 3; do restore_leaf && return 0; sleep .3; done
+	for i in 1 2 3; do restore_leaf && return 0; usleep 300000; done
 	return 1
 }
 case "${1:-}" in

@@ -245,7 +245,7 @@ func holdLeaf() error {
 		if e != nil || !strings.Contains(" "+route+" ", " dev ca-behind ") {
 			return errors.New("leaf route changed")
 		}
-		out, e := run(ctx, "nsenter", "-t", leaf.nsPID, "-n", "ping", "-I", "198.18.56.2", "-c", "2", "-i", ".2", "-W", "1", "198.18.56.1")
+		out, e := run(ctx, "nsenter", "-t", leaf.nsPID, "-n", "ping", "-I", "198.18.56.2", "-c", "2", "-W", "1", "198.18.56.1")
 		if e != nil || !(strings.Contains(out, "2 packets transmitted, 2 received") || strings.Contains(out, "2 packets transmitted, 2 packets received")) {
 			return fmt.Errorf("leaf %s packet test failed: %s", phase, out)
 		}
