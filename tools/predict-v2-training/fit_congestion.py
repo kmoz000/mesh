@@ -1,5 +1,6 @@
 """Fit a shadow-only congestion output head using independent field service outcomes."""
 import argparse
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -78,6 +79,8 @@ def main():
         subprocess.run(cmd, check=True, cwd=ROOT)
         report = json.loads((tmp / "labels.json").read_bytes())
         raw = trace.read_bytes()
+        if trace.suffix == ".gz":
+            raw = gzip.decompress(raw)
         if hashlib.sha256(raw).hexdigest() != report["rf_sha256"]:
             raise ValueError("RF training source changed")
         rows = [json.loads(line)["rf"] for line in raw.splitlines()]

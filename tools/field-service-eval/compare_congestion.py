@@ -76,7 +76,7 @@ def main():
     limits = None
     if args.markers:
         times = {}
-        for line in args.markers.read_text().splitlines():
+        for line in read_bytes(args.markers).decode().splitlines():
             key, _, uptime = line.split()
             times[key] = float(uptime.removeprefix("uptime=")) * 1000
         limits = (times["steady-moderate.start"], times["steady-moderate.end.rc=0"])
