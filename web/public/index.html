@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.3","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.3","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.4","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.4","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -628,7 +628,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <div class="cta reveal">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.3"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.3</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.4"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.4</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
@@ -686,10 +686,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <b>3 output classes</b>. The animation loops continuously — each pass is <b>1.07 µs</b> on the
       production hardware, with zero heap allocations and no floating point. The v0.1.0 T2 release uses
       deterministic rules. The link-quality model needs driver duration counters that this profile does not expose.</p>
-    <p class="nn-desc reveal">On a separate 5 GHz T2 trial, the RC2 congestion advisory and a traffic-rate rule each
-      warned before two of three slowdowns. The advisory warned two seconds earlier on one slowdown and raised six
-      false warnings across 29 quiet windows. The rule raised two. Both predictions are available to operators.
-      <a href="validation/t2-native-demand-third-session-result-2026-11-30.md">Field measurements and model comparison</a>.</p>
+    <p class="nn-desc reveal">In a fresh 5 GHz trial on two T2 routers, the congestion advisory warned 5.91 and 3.85 seconds
+      before two of three eligible slowdowns. It raised warnings in 2 of 27 quiet windows. The deterministic rate rule caught
+      one slowdown and warned in one quiet window. The model runs as an advisory; the relay uses deterministic rules for forwarding.
+      <a href="validation/evidence/t2-native-demand-v2-prospective-2026-11-30/README.md">T2 measurements and frozen model comparison</a>.</p>
   </div>
 </section>
 
@@ -888,10 +888,12 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
         fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
         <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
-      <p class="heal-note">In two OpenWrt Wi-Fi 7 simulations, we disabled a different AP member each time. RC3 moved a TCP service to a standby radio
-        and returned it to the primary after the member came back. The longest gaps between ping replies were 2.30 and 2.25 seconds.
-        In the second run the service recovered with only one primary link active.
-        <a href="validation/hwsim-service-host-fallback-2026-11-30.md">Simulation and packet traces</a>.</p>
+      <p class="heal-note">When a wired TCP service stopped responding on a T2, the relay moved its dedicated route to Wi-Fi.
+        The service delivered the expected HTTP response on Ethernet, on Wi-Fi during the fault, and again on Ethernet after recovery.
+        <a href="validation/evidence/t2-wired-tcp-service-2026-11-30/README.md">Physical wired failover results</a>.</p>
+      <p class="heal-note">In four OpenWrt Wi-Fi 7 simulation runs, RC3’s longest gaps between ping replies were 2.24 and 2.30 seconds.
+        With revised probe timing, the gaps fell to 1.74 and 1.70 seconds. All four runs returned the TCP service to the primary radio.
+        <a href="validation/evidence/hwsim-service-cadence-2026-11-30/README.md">Simulation and packet traces</a>.</p>
       <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
         associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">
