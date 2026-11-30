@@ -1,0 +1,65 @@
+1796080952 /tmp/camesh-split-wds-ap/state/leaf/holder.log
+qsdk_multi_ap_verified station=cawds26 wds=1 map=1 map_bss_type=128
+phase=a bssid=12:03:7f:12:41:41 station=0a:03:7f:12:46:46 forwarded=02:6a:ba:2f:f6:82 source=198.18.56.2 destination=198.18.56.1 replies=2/2
+1796080947 /tmp/camesh-split-wds-ap/state/leaf/a-service
+1796080953 /tmp/camesh-split-wds-ap/state/leaf/restored
+1796080942 /tmp/camesh-split-wds-ap/state/independent5/primary.log
+1796080953 /tmp/camesh-split-wds-ap/state/independent5/backup.log
+1796080953 /tmp/camesh-split-wds-ap/state/independent5/restored
+ath1	get_athnewind:0
+
+stage_removed_camesh-split-wds-join
+stage_removed_camesh-split-wds-ap
+stage_removed_camesh-relay-24ghz-csa
+stage_removed_camesh-relay-5ghz-csa
+
+Mon Nov 30 23:25:20 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+protected_baseline_ok
+10297248 600 5 1796003750
+d0171156a9fb7a7d97e5189c2d0ef1a7c66758563045101b35ce85695f1cfd13  /var/run/wmeshd-auto-ath-phy2/selected
+baseline_verified
+Mon Nov 30 23:25:20 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+ath1	get_athnewind:0
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+ath1	get_cac_state:0
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=1.953 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=2.664 ms
+
+--- 10.98.98.1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.953/2.308/2.664 ms
+baseline_verified
+
+=== proof-root ===
+state=ENABLED
+freq=2417
+bssid[0]=00:03:7f:12:15:15
+num_sta[0]=0
+firmware_clients=0
+ath0	get_athnewind:0
+state=ENABLED
+freq=5745
+bssid[0]=00:03:7f:12:41:41
+num_sta[0]=0
+firmware_clients=0
+ath1	get_athnewind:0
+=== proof-relay ===
+state=ENABLED
+freq=2462
+bssid[0]=00:03:7f:12:83:83
+num_sta[0]=0
+firmware_clients=0
+ath0	get_athnewind:0
+state=ENABLED
+freq=5580
+bssid[0]=00:03:7f:12:46:46
+num_sta[0]=0
+firmware_clients=0
+ath1	get_athnewind:0
