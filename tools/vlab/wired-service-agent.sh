@@ -6,6 +6,8 @@ umask 077
 bin=${1:?absolute path to candidate cameshd}
 wired=${2:?spare virtio client NIC}
 peer=${3:?spare virtio peer NIC}
+stream=${4:-}
+if [ -n "$stream" ]; then test -x "$stream"; fi
 d=$(mktemp -d /tmp/wired-service.XXXXXX)
 chmod 700 "$d"
 cns=ws-client-$$
@@ -146,9 +148,33 @@ selected() {
     test "$(c wget -O - http://198.18.88.1:8080/index.html)" = qualified
     echo "HTTP payload verified via $1"
 }
+mark() {
+    if [ -n "$stream" ]; then printf '%s %s\n' "$1" "$("$stream" -clock)" >> "$d/marks"; fi
+}
 await_event baseline_verified
 selected svc-wire
-p nft add rule netdev wired_test wire tcp dport 8080 counter drop
+if [ -n "$stream" ]; then
+    for port in svc-port ap-service; do
+        p tcpdump -p -tt -nn -S -l -i "$port" 'tcp port 8081' > "$d/$port.packets" 2> "$d/$port.capture" &
+    done
+    p "$stream" -listen -endpoint 198.18.88.1:8081 > "$d/server.csv" 2> "$d/server.err" &
+    server_pid=$!
+    sleep .3
+    c "$stream" -endpoint 198.18.88.1:8081 -source 198.18.80.2:53118 > "$d/client.csv" 2> "$d/client.err" &
+    client_pid=$!
+    n=0
+    until grep -q '^rx,12,' "$d/server.csv" && grep -q '^rx,12,' "$d/client.csv"; do
+        n=$((n+1)); [ "$n" -lt 70 ] || exit 1; sleep .1
+    done
+    c nft add table netdev wired_reply
+    c nft 'add chain netdev wired_reply wire { type filter hook ingress device "svc-wire" priority 0; policy accept; }'
+    mark before_drop
+    c nft 'add rule netdev wired_reply wire tcp sport { 8080, 8081 } counter drop'
+    p nft 'add rule netdev wired_test wire tcp dport { 8080, 8081 } counter drop'
+    mark after_drop
+else
+    p nft add rule netdev wired_test wire tcp dport 8080 counter drop
+fi
 # ARP must resolve during the TCP-only fault, on the named primary path.
 c ip neigh del 198.18.81.1 dev svc-wire 2>/dev/null || true
 c ping -q -c1 -W1 -I 198.18.81.2 198.18.81.1
@@ -156,11 +182,24 @@ c ip neigh show 198.18.81.1 dev svc-wire | grep lladdr
 c cat /sys/class/net/svc-wire/carrier | grep -x 1
 await_event service_verified_on_wireless_fallback
 selected sta-service
+if [ -n "$stream" ]; then
+    # Keep the fault active after the route changes so the original session
+    # can retransmit and deliver queued payload before the wire recovers.
+    sleep 6
+    c nft list table netdev wired_reply > "$d/reply-counters"
+fi
 p nft list table netdev wired_test | tee "$d/counters"
 grep -Eq 'counter packets [1-9][0-9]* bytes .* drop' "$d/counters"
 grep -Eq 'ip saddr 198.18.80.2 tcp dport 8080 counter packets [1-9]' "$d/counters"
+mark before_clear
 p nft flush chain netdev wired_test wire
+if [ -n "$stream" ]; then c nft flush chain netdev wired_reply wire; fi
+mark after_clear
 await_event primary_service_verified_after_return
 selected svc-wire
+if [ -n "$stream" ]; then
+    wait "$client_pid"; wait "$server_pid"
+    echo "One bidirectional socket completed both FINs: $d"
+fi
 cat "$d/agent.log" | grep -E 'baseline_verified|verified_on_wireless|verified_after_return'
 echo 'PASS wired TCP loss with fresh ARP and carrier, wireless payload, automatic wired return, management default unchanged'
