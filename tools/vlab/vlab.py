@@ -28,6 +28,7 @@ Needs qemu-system-aarch64 with HVF or KVM on an arm64 host, and Go.
 import argparse, gzip, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.request
 
 from client_roam_results import summarize as summarize_roam
+from mlo_survivor_results import summarize as summarize_mlo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = os.path.join(ROOT, "build", "vlab")
@@ -353,10 +354,12 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "mlo-survivor", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
+    ap.add_argument("--loss", choices=("disable","remove"), default="disable", help="MLO abrupt disable or announced removal")
+    ap.add_argument("--hostapd", help="optional Linux arm64 lab hostapd with LINK_REMOVE for announced removal")
     ap.add_argument("--dispatch", choices=("hostapd", "cameshd"), default="hostapd")
     ap.add_argument("--only", default="")
     ap.add_argument("--keep", action="store_true", help="leave the mesh running after the tests")
@@ -372,12 +375,38 @@ def main():
         print(vm(" ".join(a.rest), check=False))
         return
     push(a.bin)
-    if a.cmd == "client-roam":
+    if a.cmd in ("client-roam", "mlo-survivor"):
         probe = os.path.join(DIR, "t2-probe")
         env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
         subprocess.run(["go", "build", "-trimpath", "-o", probe, "./tools/t2-probe"], cwd=ROOT, env=env, check=True)
         with open(probe, "rb") as source:
             vm("cat > /root/t2-probe && chmod 755 /root/t2-probe", stdin=source.read())
+        if a.cmd == "mlo-survivor":
+            guest = "sh /root/mlo-survivor.sh"
+            with open(os.path.join(ROOT, "tools/vlab/mlo-survivor.sh"), "rb") as source:
+                vm("cat > /root/mlo-survivor.sh", stdin=source.read())
+            if a.hostapd:
+                with open(a.hostapd, "rb") as source:
+                    vm("cat > /root/hostapd-mlo-test && chmod 755 /root/hostapd-mlo-test", stdin=source.read())
+                guest = "MLO_HOSTAPD=/root/hostapd-mlo-test " + guest
+            try:
+                print(vm(guest + " up"))
+                states = vm(guest + " run " + a.loss)
+                raw = vm("cat /tmp/vlab-mlo/" + a.loss + ".json")
+                result = summarize_mlo(states, json.loads(raw))
+                print(json.dumps(result, indent=2))
+                if a.json:
+                    with open(a.json, "w") as output:
+                        json.dump(result, output, indent=2)
+                        output.write("\n")
+                    with open(a.json + ".traffic.json.gz", "wb") as output:
+                        output.write(gzip.compress(raw.encode(), mtime=0))
+                if not result["single_link_data_survived"]:
+                    raise SystemExit(1)
+            finally:
+                if not a.keep:
+                    vm(guest + " down", check=False)
+            return
         try:
             print(lab("client-roam up"))
             print(lab("client-roam run " + a.dispatch))
