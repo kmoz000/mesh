@@ -323,7 +323,8 @@ func (m *Manager) Reconcile(target string) (changed bool, err error) {
 				fmt.Errorf("remove address from %s: %w", other, err))
 		}
 		if still, err := m.address(other); err != nil || still {
-			return false, fmt.Errorf("routefailover: address still on %s after removal: %v", other, err)
+			return false, m.rollbackAddressAndHostRoute(other, otherHas, target, targetHas, previous,
+				fmt.Errorf("routefailover: address still on %s after removal: %v", other, err))
 		}
 		changed = true
 	}

@@ -16,6 +16,7 @@ type fakeOps struct {
 	unsafeMove         bool
 	failHost           bool
 	postHostFail       bool
+	dropHostOnDel      bool
 	log                []string
 	noopDel            string
 	noopAdd            string
@@ -59,6 +60,9 @@ func (f *fakeOps) DelAddress(name, _ string) error {
 	f.log = append(f.log, "del "+name)
 	if name != f.noopDel {
 		f.addr[name] = false
+		if f.dropHostOnDel {
+			f.hostRoutes = nil
+		}
 	}
 	if name == f.postDelFail {
 		return errors.New("injected error after address removal")
@@ -199,6 +203,20 @@ func TestServiceHostFailedReplaceRestoresAddressAndHost(t *testing.T) {
 	}
 	if f.addr["wmbhmld0"] || !f.addr["wmbhsta0"] || f.hostRoutes[0].Device != "wmbhsta0" {
 		t.Fatalf("post-effect error duplicated address: addr=%v host=%v", f.addr, f.hostRoutes)
+	}
+}
+
+func TestServiceHostRestoresKernelDroppedRouteAfterAddressFailure(t *testing.T) {
+	f := hostInitialOps()
+	f.dropHostOnDel = true
+	f.failAdd = "wmbhsta0"
+	m := hostManager(t, f)
+	if _, err := m.Reconcile("wmbhsta0"); err == nil {
+		t.Fatal("failed address add accepted")
+	}
+	if !f.addr["wmbhmld0"] || f.addr["wmbhsta0"] || len(f.hostRoutes) != 1 ||
+		f.hostRoutes[0].Device != "wmbhmld0" {
+		t.Fatalf("kernel-deleted route was not restored: addr=%v host=%v log=%v", f.addr, f.hostRoutes, f.log)
 	}
 }
 
