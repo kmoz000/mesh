@@ -66,3 +66,11 @@ rates, and TCP connect latency for each successful measurement. When the
 baseline transfer outlasts the candidate scan, the agent may perform one
 passive scan on the instructed channel. The target must still pass its exact
 BSSID, frequency, freshness and security checks before association.
+
+## Exploring a slow service on a strong radio link
+
+On the relay, `parent_service_budget_ms` sets the maximum acceptable TCP connection time to the configured measurement endpoint. The CLI equivalent is `-parent-trial-service-budget-ms`. Zero disables these checks. Values from 1 to 998 ms enable them when parent trials and the measured endpoint are configured. On the controller, `parent_degraded_trials` enables guarded exploration.
+
+The relay opens one source-bound TCP connection per readiness cycle, normally every two seconds. It sends no application data on this connection. Three consecutive successful handshakes must each exceed the budget on the same verified parent path within six seconds. A failed connection, changed association or failed path check clears the evidence. The relay adds time spent in its readiness cache to the reported age. The controller also counts the time since it received that report. It logs the admission reason, observed radio conditions, minimum connection time and budget when it issues a trial.
+
+A slow connection authorizes a comparison. Keeping the alternate still requires the measured upload and download, path ownership, fresh parent-side association proof and rollback checks described above. The optional probes and thresholds are local to the configured endpoint.
