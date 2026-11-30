@@ -21,7 +21,7 @@ import (
 // internal/radio; all the nl80211/sysfs work lives in that package.
 func runRadio(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: wmeshd radio <show|txpower|channel|peer-rate|rps-plan>")
+		return errors.New("usage: wmeshd radio <show|txpower|channel|peer-rate|rps-plan|rps-trial>")
 	}
 	switch args[0] {
 	case "peer-rate":
@@ -32,6 +32,10 @@ func runRadio(args []string) error {
 		return radioTxPower(args[1:])
 	case "channel":
 		return radioChannel(args[1:])
+	case "_rps-worker":
+		return rpsWorker(args[1:])
+	case "rps-trial":
+		return radioRPSTrial(args[1:])
 	case "rps-plan":
 		return radioRPSPlan(args[1:])
 	default:

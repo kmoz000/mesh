@@ -172,7 +172,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  agent -net <hex> -controller-id <hex> [-id <hex>] [-key-file f] [-key-id n] [-port n] [-duration s]")
 	fmt.Fprintln(os.Stderr, "                               run the agent role (answers queries with observed links)")
 	fmt.Fprintln(os.Stderr, "  status -state <file>         print a controller's last written graph")
-	fmt.Fprintln(os.Stderr, "  radio <show|peer-rate|txpower|channel|rps-plan> inspect radios, rates and read-only receive steering plans")
+	fmt.Fprintln(os.Stderr, "  radio <show|peer-rate|txpower|channel|rps-plan|rps-trial> inspect radios, rates and read-only receive steering plans")
 	fmt.Fprintln(os.Stderr, "  qsdk-limit -radio wifiN [-apply|-restore] inspect or reconcile a delegated native pre-association rate ceiling")
 	fmt.Fprintln(os.Stderr, "  tdma <status|plan|apply|reset> inspect or plan station weights; writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
 	fmt.Fprintln(os.Stderr, "  predict-feedback              validate paired local RF and independent traffic against a frozen model")
