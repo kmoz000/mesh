@@ -1,0 +1,14 @@
+agent backhaul up: wmbhsta0 <-> 42:00:00:00:00:00 signal=-14dBm rx=48Mbit/s
+agent backhaul up: wmbhsta0 <-> 42:00:00:00:00:00 signal=-14dBm rx=54Mbit/s
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=176492673 download_bps=27675738 connect_us=5156
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=857023878 download_bps=993070555 connect_us=85
+controller: node a0000000000000000000000000000002 joined
+controller: node b0000000000000000000000000000003 joined
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=a0000000000000000000000000000002
+1.06
+0.00
+initial_signal_dbm=-85
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+2.52
+relay_readback_unavailable_seconds=18
+timeout

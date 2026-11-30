@@ -492,10 +492,27 @@ def main():
         if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
             traffic = lab(a.cmd)
             print(traffic)
-            if a.json:
-                receipt = parent_journal_result(a.cmd, traffic,
-                                                lab("in C cat /tmp/wmeshd.log"),
+            if a.json or a.cmd == "parent-proof-recovery":
+                receipt = parent_journal_result(a.cmd, traffic, lab("in C cat /tmp/wmeshd.log"),
                                                 lab("in B cat /tmp/wmeshd.log"))
+            if a.cmd == "parent-proof-recovery":
+                reverse = lab("parent-proof-return")
+                print(reverse)
+                returned = re.search(r"return_sent=(\d+) return_received=(\d+) return_max_gap_ms=([0-9.]+)", reverse)
+                logs = lab("in B cat /tmp/wmeshd.log")
+                journals = [json.loads(line) for line in logs.splitlines() if line.startswith("{")]
+                final = [r for r in journals if r.get("origin") == "cameshd_agent_action_journal"][-1]
+                initial = receipt["journal"]
+                events = final["events"]
+                if (not returned or final["process_epoch"] != initial["process_epoch"] or final["boot_id"] != initial["boot_id"]
+                        or final["clock_gaps"] or final["calls_in_progress"] or final["discarded_through_sequence"]
+                        or events[:4] != initial["events"] or len(events) != 8 or
+                        [(e["trial_id"], e["action"], e["phase"]) for e in events[4:]] !=
+                        [(2, action, phase) for action in ("join", "commit") for phase in ("begin", "returned")]):
+                    raise ValueError("return trip missing a continuous two-switch action journal or traffic result")
+                receipt["return_trip"] = {"sent": int(returned[1]), "received": int(returned[2]),
+                                          "maximum_reply_gap_ms": float(returned[3]), "journal": final}
+            if a.json:
                 with open(a.json, "w") as stream:
                     json.dump(receipt, stream, indent=2)
                     stream.write("\n")

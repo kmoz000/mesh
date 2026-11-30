@@ -194,3 +194,33 @@ parent_switch() {
 		printf "sent=%d received=%d max_reply_gap_ms=%.1f\n", sent, received, gap*1000 }' /tmp/parent-pings || return 1
 	echo "reconciled_parent=$final authorized_on=$proof_node station=$sta"
 }
+
+# Reprice the two paths after the first transaction reconciles, in the same boot.
+parent_proof_return() (
+    set -eu
+    phy_root=$(sed -n '1p' /lab/phys)
+    phy_relay=$(sed -n '4p' /lab/phys)
+    root_bss=$(in_ C cat /sys/class/net/wmbh0/address)
+    relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
+    sta=$(in_ B cat /sys/class/net/wmbhsta0/address)
+    old=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+    [ "$old" = "$relay_bss" ]
+    # Re-enable the original root signal and degrade only the relay AP.
+    echo 4294967256 > "/sys/kernel/debug/ieee80211/$phy_root/hwsim/rx_rssi"
+    in_ C iw dev wmbh0 set txpower auto
+    in_ A iw dev wmbh1 set txpower fixed 0
+    echo 4294967211 > "/sys/kernel/debug/ieee80211/$phy_relay/hwsim/rx_rssi"
+    in_ A tc qdisc replace dev wmbhsta0 root netem delay 4ms rate 30mbit
+    relay_port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
+    case "$relay_port" in wmbh0.sta[0-9]*) :;; *) exit 1;; esac
+    in_ C tc qdisc replace dev "$relay_port" root netem delay 4ms rate 30mbit
+    in_ B sh -c '/usr/bin/ping -n -D -i 0.05 -I 10.77.0.3 -w 85 10.77.0.1 >/tmp/return-pings 2>&1 & echo $! >/tmp/return-pid'
+    wait_ 80 in_ C grep -Eq "parent-trial: reconciled id=2 node=b0000000000000000000000000000003 outcome=2 bssid=$(echo "$root_bss"|tr -d :)" /tmp/wmeshd.log
+    in_ B iw dev wmbhsta0 link | grep -F "Connected to $root_bss"
+    in_ C hostapd_cli -p "/var/run/hostapd-$phy_root" -i wmbh0 sta "$sta" | grep -F '[AUTHORIZED]'
+    in_ B /usr/bin/ping -q -I 10.77.0.3 -c 5 -i 0.1 -W 1 10.77.0.1 | grep -F ' 0% packet loss'
+    in_ B sh -c 'kill -INT "$(cat /tmp/return-pid)"'
+    wait_ 3 in_ B grep -q 'packets transmitted' /tmp/return-pings
+    in_ B awk '/bytes from/ {t=$1; gsub(/[][]/,"",t);if (last && t-last>gap) gap=t-last;last=t;count++} /packets transmitted/{sent=$1;received=$4} END{if(sent<2||received!=count)exit 1;printf "return_sent=%d return_received=%d return_max_gap_ms=%.1f\n",sent,received,gap*1000}' /tmp/return-pings
+    in_ B grep 'parent-service: id=2 ' /tmp/wmeshd.log
+)
