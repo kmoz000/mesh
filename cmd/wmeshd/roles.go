@@ -1655,11 +1655,15 @@ func runController(args []string) error {
 			pathApplied = observedAppliedParents(self, local, nodeBuf[:n], pathApplied,
 				now, pathActor.policy.MaxAge)
 			before := pathActor.pending
+			beforeChallenge := pathActor.remoteChallenge
 			var previous controller.PathTrial
 			if before != nil {
 				previous, _ = ctrl.PendingPathTrial(before.Node)
 			}
 			status := pathActor.Tick(local, nodeBuf[:n], pathApplied, now)
+			if ch := pathActor.remoteChallenge; before != nil && ch != nil && beforeChallenge != ch && ch.issuedAt.Sub(ch.outcomeAt) > remoteProofWindow {
+				fmt.Fprintf(os.Stderr, "parent-trial: rechecking id=%d node=%x parent=%x after_ms=%d\n", before.Directive.ID, ch.child, ch.parent, ch.issuedAt.Sub(ch.outcomeAt).Milliseconds())
+			}
 			if before == nil && pathActor.pending != nil {
 				// A new challenge obtains a second authenticated report while
 				// the independently observed scan and readiness are still fresh.

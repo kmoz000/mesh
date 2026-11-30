@@ -36,7 +36,7 @@ func remoteReportStationVisible(parent controller.Node, child wmproto.NodeID,
 	for i := 0; i < parent.PathTelemetry.NumParentStations; i++ {
 		p := parent.PathTelemetry.ParentStations[i]
 		if p.StationMAC == station {
-			if p.BSSID != bssid || p.AgeMS > 3000 {
+			if p.BSSID != bssid || now.Sub(parent.LastReport)+time.Duration(p.AgeMS)*time.Millisecond > 3*time.Second {
 				return false
 			}
 			seen++

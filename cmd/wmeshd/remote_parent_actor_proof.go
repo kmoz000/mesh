@@ -36,11 +36,13 @@ type parentProofQueryBuilder interface {
 	BuildParentProofQuery(wmproto.NodeID, [6]byte, [6]byte, []byte, time.Time) (wmproto.ExchangeID, int, error)
 }
 
-// postOutcomeParentProof is an optional actor capability. The production T2
-// root proof does not implement it; remote issuance therefore stays off.
+const remoteProofWindow = 6 * time.Second
+
+// postOutcomeParentProof adds a fresh remote AP readback to local root proof.
 type postOutcomeParentProof interface {
 	parentSideReadback
 	RefreshParents([]controller.Node, time.Time)
+	CanRecheck(wmproto.NodeID, wmproto.NodeID, [6]byte, controller.PathTrial, time.Time) bool
 	StartChallenge(wmproto.NodeID, wmproto.NodeID, [6]byte, time.Time, time.Time) (remoteParentChallenge, bool)
 	ObserveChallenge(remoteParentChallenge, time.Time) (time.Time, bool)
 	ClearChallenge(remoteParentChallenge)
@@ -137,17 +139,57 @@ func (p *challengedParentReadback) Observe(child, parent wmproto.NodeID,
 	return p.local.Observe(child, parent, bssid, now)
 }
 
+// CanRecheck requires both ends to report the expected attachment again
+// before opening another readback window. A new challenge can verify a
+// delayed outcome, but it cannot retry the radio switch.
+func (p *challengedParentReadback) CanRecheck(child, parent wmproto.NodeID, bssid [6]byte,
+	trial controller.PathTrial, after time.Time) bool {
+	n, ok := p.parents[child]
+	if !ok || n.Boot != trial.AgentBoot || !n.LastReport.After(after) ||
+		!freshPathReport(n, p.now, 3*time.Second) || !n.HasPathTelemetry ||
+		(n.PathOutcome != (wmproto.PathOutcome{}) && n.PathOutcome != trial.Outcome) ||
+		n.NumLinks < 1 || n.NumLinks > len(n.Links) {
+		return false
+	}
+	state := n.PathTelemetry.DirectiveState
+	if !state.Present || state.TrialActive || state.HighestAcceptedID != trial.Directive.ID {
+		return false
+	}
+	found := false
+	for _, l := range n.Links[:n.NumLinks] {
+		if l.Flags&wmproto.LinkBackhaul == 0 {
+			continue
+		}
+		if found || l.LocalRadio != trial.Directive.Radio || l.Peer != bssid ||
+			l.Flags&wmproto.LinkApprox != 0 || l.Flags&wmproto.LinkBidirectional == 0 ||
+			l.Confidence < 200 || p.now.Sub(n.LastReport)+time.Duration(l.AgeMs)*time.Millisecond > 3*time.Second {
+			return false
+		}
+		found = true
+	}
+	ap := p.parents[parent]
+	return found && ap.LastReport.After(after) &&
+		remoteReportStationVisible(ap, child, bssid, p.bindings, p.now, 3*time.Second)
+}
+
 // StartChallenge is called only after the child reports a terminal outcome.
 // It retains the exact encoded Query even if the first send fails, allowing
 // bounded retransmission of the same exchange without issuing a new proof.
 func (p *challengedParentReadback) StartChallenge(child, parent wmproto.NodeID,
 	bssid [6]byte, outcomeAt, now time.Time) (remoteParentChallenge, bool) {
-	if p == nil || p.active != nil || parent == p.root ||
+	if p == nil || parent == p.root ||
 		!now.After(outcomeAt) || !p.CanObserve(child, parent, bssid) {
 		return remoteParentChallenge{}, false
 	}
 	station := p.bindings[child]
 	n := p.parents[parent]
+	if p.active != nil {
+		prev := p.active.proof
+		if prev.child != child || prev.parent != parent || prev.bssid != bssid || prev.parentBoot != n.Boot ||
+			!prev.outcomeAt.Equal(outcomeAt) || n.Sequence <= prev.parentSeq || !now.After(prev.issuedAt.Add(remoteProofWindow)) {
+			return remoteParentChallenge{}, false
+		}
+	}
 	var buf [wmproto.MaxDatagram]byte
 	exchange, length, err := p.queries.BuildParentProofQuery(parent, bssid, station, buf[:], now)
 	if err != nil || length <= 0 || length > len(buf) {
@@ -175,19 +217,18 @@ func (p *challengedParentReadback) sendActive(now time.Time) {
 // ObserveChallenge accepts only a post-challenge authenticated parent Report
 // with an exact fresh-read proof. A missing or reordered response retains the
 // challenge. Retries resend the same Query at one-second spacing, at most
-// three times and only within six seconds of the terminal outcome.
+// three times within the lifetime of that Query.
 func (p *challengedParentReadback) ObserveChallenge(challenge remoteParentChallenge,
 	now time.Time) (time.Time, bool) {
 	if p == nil || p.active == nil || p.active.proof != challenge || now.IsZero() ||
-		now.Before(challenge.issuedAt) {
+		now.Before(challenge.issuedAt) || now.After(challenge.issuedAt.Add(remoteProofWindow)) {
 		return time.Time{}, false
 	}
 	if n, known := p.parents[challenge.parent]; known &&
 		challenge.matches(n, p.bindings, now) {
 		return n.LastReport, true
 	}
-	if !now.After(challenge.outcomeAt.Add(6*time.Second)) &&
-		now.Sub(p.active.lastSend) >= time.Second {
+	if now.Sub(p.active.lastSend) >= time.Second {
 		p.sendActive(now)
 	}
 	return time.Time{}, false

@@ -172,7 +172,11 @@ func TestPathOutcomeNeedsIssuedCommandExactBSSIDAndIndependentResolution(t *test
 		t.Fatalf("valid later outcome: %v", err)
 	}
 	c.recordPathOutcome(cfg, applied, now.Add(2*time.Second))
-	n.LastReport = now.Add(2 * time.Second)
+	c.recordPathOutcome(cfg, applied, now.Add(2050*time.Millisecond))
+	if !cfg.pathTrial.outcomeAt.Equal(now.Add(2 * time.Second)) {
+		t.Fatal("repeated terminal report invalidated a pending parent proof")
+	}
+	n.LastReport = now.Add(2050 * time.Millisecond)
 	n.PathOutcome = applied
 	if err := c.ResolvePathDirective(ctlAgent, d.TargetBSSID,
 		now.Add(2*time.Second), now.Add(2*time.Second)); err != ErrPathNotReady {

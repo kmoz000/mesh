@@ -51,7 +51,7 @@ func (c remoteParentChallenge) matches(parent controller.Node,
 	}
 	p := parent.PathTelemetry.ParentProof
 	if !p.Present || p.Challenge != c.challenge || p.BSSID != c.bssid ||
-		p.StationMAC != c.station || p.AgeMS > 3000 {
+		p.StationMAC != c.station || now.Sub(parent.LastReport)+time.Duration(p.AgeMS)*time.Millisecond > 3*time.Second {
 		return false
 	}
 	owned := 0

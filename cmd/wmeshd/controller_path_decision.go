@@ -113,11 +113,25 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 			if !capable {
 				return coord.ScheduleReconcileRequired
 			}
-			if a.remoteChallenge == nil {
-				if !now.After(trial.OutcomeAt) {
+			deadline := trial.OutcomeAt.Add(remoteProofWindow)
+			after := trial.OutcomeAt
+			if !now.After(after) {
+				return coord.SchedulePending
+			}
+			if previous := a.remoteChallenge; previous != nil {
+				if previous.child != p.Node || previous.parent != parent ||
+					previous.bssid != bssid || !previous.outcomeAt.Equal(trial.OutcomeAt) {
+					return coord.ScheduleReconcileRequired
+				}
+				after = previous.issuedAt
+				deadline = after.Add(remoteProofWindow)
+				observedAt, ok = remote.ObserveChallenge(*previous, now)
+				if !ok && !now.After(deadline) {
 					return coord.SchedulePending
 				}
-				if now.After(trial.OutcomeAt.Add(6 * time.Second)) {
+			}
+			if !ok {
+				if now.After(deadline) && !remote.CanRecheck(p.Node, parent, bssid, trial, after) {
 					return coord.ScheduleReconcileRequired
 				}
 				challenge, started := remote.StartChallenge(p.Node, parent, bssid, trial.OutcomeAt, now)
@@ -125,15 +139,6 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 					return coord.ScheduleReconcileRequired
 				}
 				a.remoteChallenge = &challenge
-				return coord.SchedulePending
-			}
-			challenge := *a.remoteChallenge
-			if challenge.child != p.Node || challenge.parent != parent ||
-				challenge.bssid != bssid || !challenge.outcomeAt.Equal(trial.OutcomeAt) {
-				return coord.ScheduleReconcileRequired
-			}
-			observedAt, ok = remote.ObserveChallenge(challenge, now)
-			if !ok && !now.After(trial.OutcomeAt.Add(6*time.Second)) {
 				return coord.SchedulePending
 			}
 		}

@@ -159,12 +159,12 @@ func TestActorRemoteProofTimeoutRetainsPendingAndRestartCannotArm(t *testing.T) 
 	if status := a.Tick(local, nodes, applied, nodes[0].LastReport); status != coord.SchedulePending || *sends != 1 {
 		t.Fatalf("challenge not issued: %s sends=%d", status, *sends)
 	}
-	for _, step := range []time.Duration{2 * time.Second, 3 * time.Second, 7 * time.Second} {
+	for _, step := range []time.Duration{2 * time.Second, 3 * time.Second, 8 * time.Second} {
 		status := a.Tick(local, nodes, applied, terminal.Add(step))
-		if step < 7*time.Second && status != coord.SchedulePending {
+		if step < 8*time.Second && status != coord.SchedulePending {
 			t.Fatalf("missing proof released pending at %s: %s", step, status)
 		}
-		if step == 7*time.Second && (status != coord.ScheduleReconcileRequired ||
+		if step == 8*time.Second && (status != coord.ScheduleReconcileRequired ||
 			a.pending == nil || !control.active || control.resolved || *sends != 3) {
 			t.Fatalf("timeout released trial: status=%s sends=%d", status, *sends)
 		}
@@ -218,5 +218,47 @@ func TestRemoteChallengeAdapterRejectsDuplicateParentAndSecondChild(t *testing.T
 	proof.RefreshParents(nodes, terminal.Add(2*time.Second))
 	if proof.CanObserve(nodes[1].ID, nodes[0].ID, nodes[0].PathTelemetry.APBSS[0].BSSID) {
 		t.Fatal("duplicate parent identity accepted")
+	}
+}
+
+func TestRecheckAfterLostRemoteProofRequiresBothLiveEndpoints(t *testing.T) {
+	a, control, proof, queries, nodes, local, applied, now, _, _ := challengeActorFixture(t)
+	a.Tick(local, nodes, applied, now)
+	child, parent := &nodes[1], &nodes[0]
+	bssid := parent.PathTelemetry.APBSS[0].BSSID
+	done := now.Add(time.Second)
+	control.trial.Outcome = wmproto.PathOutcome{ID: 1, Status: wmproto.PathOutcomeRolledBack, ObservedBSSID: bssid}
+	control.trial.OutcomeAt = done
+	issued := done.Add(time.Millisecond)
+	parent.LastReport = issued
+	a.Tick(local, nodes, applied, issued)
+	first := *a.remoteChallenge
+	late := issued.Add(remoteProofWindow + time.Second)
+	parent.LastReport, child.LastReport = late, late
+	parent.Sequence++
+	child.Sequence++
+	child.PathTelemetry.DirectiveState.HighestAcceptedID = 1
+	parent.PathTelemetry.NumParentStations = 1
+	parent.PathTelemetry.ParentStations[0] = pathtelemetry.ParentStation{BSSID: bssid, StationMAC: proof.bindings[child.ID]}
+	// Even a matching delayed proof cannot complete an expired exchange.
+	parent.PathTelemetry.ParentProof = pathtelemetry.ParentProof{Present: true, BSSID: bssid, StationMAC: first.station, Challenge: first.challenge}
+	child.Links[0].AgeMs = 4000
+	if a.Tick(local, nodes, applied, late) != coord.ScheduleReconcileRequired || queries.calls != 1 {
+		t.Fatal("stale child data renewed proof")
+	}
+	child.Links[0].AgeMs = 0
+	if a.Tick(local, nodes, applied, late) != coord.SchedulePending || queries.calls != 2 ||
+		a.nextID != 2 || a.remoteChallenge.challenge == first.challenge || !control.active {
+		t.Fatal("fresh endpoints did not renew only the independent readback")
+	}
+	parent.LastReport = late.Add(100 * time.Millisecond)
+	parent.Sequence++
+	parent.PathTelemetry.ParentProof = pathtelemetry.ParentProof{Present: true, BSSID: bssid, StationMAC: first.station, Challenge: first.challenge}
+	if a.Tick(local, nodes, applied, parent.LastReport) != coord.SchedulePending || control.resolved {
+		t.Fatal("expired exchange confirmed a renewed proof")
+	}
+	parent.PathTelemetry.ParentProof.Challenge = a.remoteChallenge.challenge
+	if a.Tick(local, nodes, applied, parent.LastReport) != coord.ScheduleReady || !control.resolved || proof.active != nil {
+		t.Fatal("fresh independent readback failed after telemetry returned")
 	}
 }

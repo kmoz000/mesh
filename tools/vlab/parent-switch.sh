@@ -50,6 +50,11 @@ parent_reconciled() {
 
 parent_switch() {
 	case_name=${1:-parent-switch}
+	hide_readback=0
+	if [ "$case_name" = parent-proof-recovery ]; then
+		case_name=parent-degraded-relay
+		hide_readback=1
+	fi
 	measure_ip=
 	case "$case_name" in
 		parent-service-gain|parent-degraded-relay) measure_node=C; measure_ip=10.77.0.1 ;;
@@ -133,7 +138,19 @@ parent_switch() {
 		$explore_flag -remote-parent-proof-experimental -parent-stations-file /tmp/stations </dev/null >/tmp/wmeshd.log 2>&1 &
 		echo \$! >/tmp/run/wmeshd.pid"
 	echo "initial_parent=$start target=$target_bss station=$sta"
+	if [ "$hide_readback" = 1 ]; then
+		# Hide only hostapd's control pathname in the disposable relay.
+		# The AP keeps forwarding and the agent keeps exchanging Reports.
+		wait_ 60 in_ A sh -c "hostapd_cli -p '$relay_ctrl' -i wmbh1 sta '$sta' | grep -q '\[AUTHORIZED\]'" || return 1
+		in_ A mv "$relay_ctrl/wmbh1" "$relay_ctrl/.readback-held" || return 1
+		sleep 18
+		in_ A mv "$relay_ctrl/.readback-held" "$relay_ctrl/wmbh1" || return 1
+		echo "relay_readback_unavailable_seconds=18"
+	fi
 	wait_ 90 parent_reconciled || return 1
+	if [ "$hide_readback" = 1 ]; then
+		in_ C grep "parent-trial: rechecking id=.* node=$BID " /tmp/wmeshd.log || return 1
+	fi
 	final=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
 	if [ -n "$measure_ip" ]; then
 		in_ B grep 'parent-service:' /tmp/wmeshd.log

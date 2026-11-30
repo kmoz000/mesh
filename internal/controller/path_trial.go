@@ -233,7 +233,11 @@ func (c *Controller) recordPathOutcome(cfg *agentCfg, o wmproto.PathOutcome, now
 		return
 	}
 	p := &cfg.pathTrial
-	p.outcome, p.outcomeAt = o, now
+	// Retransmitting a terminal outcome after a lost Ack describes the same
+	// event. Keep the original time used to bind the parent readback.
+	if p.outcome != o {
+		p.outcome, p.outcomeAt = o, now
+	}
 }
 
 // ResolvePathDirective frees the one-command slot only after a later,
