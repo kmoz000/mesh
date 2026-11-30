@@ -462,6 +462,17 @@ func setup(candidate, oldHash, newHash string, secs int, relay *relaySpec) (s sp
 	if e != nil {
 		return s, e
 	}
+	if relay != nil {
+		created, statErr := os.Lstat(s.Base)
+		if statErr != nil {
+			return s, statErr
+		}
+		defer func() {
+			if err != nil {
+				err = errors.Join(err, removeRejectedRelayStage(s, created))
+			}
+		}()
+	}
 	if e = os.Chmod(s.Base, 0711); e != nil {
 		return s, e
 	}

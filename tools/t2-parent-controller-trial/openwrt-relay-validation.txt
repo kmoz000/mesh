@@ -29,3 +29,5 @@ final_controller_alive=true
 3 packets transmitted, 3 received, 0% packet loss, time 2071ms
 rtt min/avg/max/mdev = 0.197/0.259/0.336/0.057 ms
 The upstream hwsim driver has no QSDK mldphy_name. These real process and forwarding checks used the explicitly selected single-only relay profile. A separate ARM64 unit test accepted the complete 15-key QSDK profile and rejected a missing MLO setting or mismatched IPv4 source. The manually staged guest marker exercised admission of the optional path. Hardware commissioning is a separate operation. These trials did not exercise a parent change or an MLO transfer.
+
+Follow-up cleanup regression, same ARM64 OpenWrt guest: TestRejectedRelayStageCleanup passed. Its isolated setup rejected a replaced directory identity, preserved candidate state with either the armed marker or watchdog log, and removed the fresh unmounted candidate copy on preflight failure. The physical handover qualification above uses the original guard hash.

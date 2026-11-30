@@ -3,6 +3,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -45,5 +47,48 @@ func TestRelayPinsPhysicalRegistrationAndRoute(t *testing.T) {
 	r.SingleOnly = true
 	if r.registration(i) == nil {
 		t.Fatal("MLO settings unexpectedly discarded for single-only mode")
+	}
+}
+
+func TestRejectedRelayStageCleanup(t *testing.T) {
+	stage, err := os.MkdirTemp("/tmp", "cameshd-parent-controller-trial.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(stage)
+	s := spec{Base: stage, Relay: &relaySpec{}}
+	if err = os.Mkdir(s.private(""), 0700); err != nil {
+		t.Fatal(err)
+	}
+	created, err := os.Lstat(stage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(s.private("cameshd"), []byte("fixture"), 0500); err != nil {
+		t.Fatal(err)
+	}
+	foreign, err := os.Stat(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = removeRejectedRelayStage(s, foreign); err == nil || !exists(s.private("cameshd")) {
+		t.Fatal("failed to preserve replacement generation")
+	}
+	for _, marker := range []string{"armed", "watchdog.log"} {
+		if err = os.WriteFile(s.private(marker), nil, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err = removeRejectedRelayStage(s, created); err == nil || !exists(s.private("cameshd")) {
+			t.Fatal("failed to preserve watchdog state")
+		}
+		if err = os.Remove(s.private(marker)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = removeRejectedRelayStage(s, created); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = os.Lstat(filepath.Clean(stage)); !os.IsNotExist(err) {
+		t.Fatal("owned rejected stage remains")
 	}
 }

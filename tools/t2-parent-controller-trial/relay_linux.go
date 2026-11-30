@@ -199,3 +199,30 @@ func (s spec) preflightRelay() error {
 	}
 	return nil
 }
+
+// Called only by setup's error return. The directory identity was captured at
+// creation; once setup succeeds, the caller and watchdog own all recovery files.
+func removeRejectedRelayStage(s spec, created os.FileInfo) error {
+	if filepath.Dir(s.Base) != "/tmp" || !strings.HasPrefix(filepath.Base(s.Base), "cameshd-parent-controller-trial.") {
+		return errors.New("unexpected trial stage path")
+	}
+	now, err := os.Lstat(s.Base)
+	if err != nil || !now.IsDir() || !created.IsDir() || !os.SameFile(now, created) {
+		return errors.New("trial stage identity changed")
+	}
+	if exists(s.private("armed")) || exists(s.private("watchdog.log")) {
+		return errors.New("retaining watchdog state")
+	}
+	files := []string{s.private("plan"), s.private("cameshd"), s.launcher(), s.old(), s.private(""), s.Base}
+	for _, path := range files {
+		if active, _, err := mounted(path); err != nil || active {
+			return errors.New("retaining mounted trial stage")
+		}
+	}
+	for _, path := range files {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
