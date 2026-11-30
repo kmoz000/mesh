@@ -1,0 +1,6 @@
+PING 10.98.98.1 (10.98.98.1) from 198.18.88.5: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=63 time=16.417 ms
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 16.417/16.417/16.417 ms

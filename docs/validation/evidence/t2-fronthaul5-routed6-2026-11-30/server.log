@@ -1,0 +1,149 @@
+-----------------------------------------------------------
+Server listening on 5202 (test #1)
+-----------------------------------------------------------
+Accepted connection from 198.18.88.5, port 59881
+[  5] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 59993
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-1.00   sec  68.8 MBytes   577 Mbits/sec
+[  5]   1.00-2.00   sec  97.4 MBytes   817 Mbits/sec
+[  5]   2.00-3.00   sec   108 MBytes   908 Mbits/sec
+[  5]   3.00-4.00   sec   107 MBytes   900 Mbits/sec
+[  5]   4.00-5.00   sec   109 MBytes   911 Mbits/sec
+[  5]   5.00-6.00   sec   110 MBytes   925 Mbits/sec
+[  5]   6.00-6.01   sec   673 KBytes   925 Mbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-6.01   sec   601 MBytes   840 Mbits/sec                  receiver
+-----------------------------------------------------------
+Server listening on 5202 (test #2)
+-----------------------------------------------------------
+Accepted connection from 198.18.88.5, port 44125
+[  5] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 53487
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec  76.6 MBytes   642 Mbits/sec    0    987 KBytes
+[  5]   1.00-2.00   sec  88.8 MBytes   745 Mbits/sec    0   1.01 MBytes
+[  5]   2.00-3.00   sec  90.0 MBytes   755 Mbits/sec    0   1.01 MBytes
+[  5]   3.00-4.00   sec  91.2 MBytes   765 Mbits/sec    0   1.01 MBytes
+[  5]   4.00-5.00   sec  92.5 MBytes   776 Mbits/sec    0   1.18 MBytes
+[  5]   5.00-6.00   sec  98.8 MBytes   828 Mbits/sec    0   1.32 MBytes
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-6.01   sec   538 MBytes   751 Mbits/sec    0             sender
+-----------------------------------------------------------
+Server listening on 5202 (test #3)
+-----------------------------------------------------------
+Accepted connection from 198.18.88.5, port 49343
+[  5] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 52853
+[  8] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 38649
+[ 10] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 58835
+[ 12] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 48447
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-1.00   sec  18.3 MBytes   154 Mbits/sec
+[  8]   0.00-1.00   sec  27.7 MBytes   232 Mbits/sec
+[ 10]   0.00-1.00   sec  37.5 MBytes   315 Mbits/sec
+[ 12]   0.00-1.00   sec  36.3 MBytes   305 Mbits/sec
+[SUM]   0.00-1.00   sec   120 MBytes  1.01 Gbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   1.00-2.00   sec  27.2 MBytes   228 Mbits/sec
+[  8]   1.00-2.00   sec  27.5 MBytes   231 Mbits/sec
+[ 10]   1.00-2.00   sec  28.2 MBytes   237 Mbits/sec
+[ 12]   1.00-2.00   sec  44.1 MBytes   369 Mbits/sec
+[SUM]   1.00-2.00   sec   127 MBytes  1.07 Gbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   2.00-3.00   sec  27.8 MBytes   234 Mbits/sec
+[  8]   2.00-3.00   sec  27.5 MBytes   230 Mbits/sec
+[ 10]   2.00-3.00   sec  28.3 MBytes   237 Mbits/sec
+[ 12]   2.00-3.00   sec  42.3 MBytes   355 Mbits/sec
+[SUM]   2.00-3.00   sec   126 MBytes  1.06 Gbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   3.00-4.00   sec  29.4 MBytes   247 Mbits/sec
+[  8]   3.00-4.00   sec  29.5 MBytes   248 Mbits/sec
+[ 10]   3.00-4.00   sec  29.5 MBytes   247 Mbits/sec
+[ 12]   3.00-4.00   sec  29.8 MBytes   250 Mbits/sec
+[SUM]   3.00-4.00   sec   118 MBytes   992 Mbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   4.00-5.00   sec  30.6 MBytes   257 Mbits/sec
+[  8]   4.00-5.00   sec  30.6 MBytes   257 Mbits/sec
+[ 10]   4.00-5.00   sec  30.5 MBytes   256 Mbits/sec
+[ 12]   4.00-5.00   sec  30.5 MBytes   256 Mbits/sec
+[SUM]   4.00-5.00   sec   122 MBytes  1.03 Gbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   5.00-6.00   sec  30.0 MBytes   252 Mbits/sec
+[  8]   5.00-6.00   sec  30.8 MBytes   258 Mbits/sec
+[ 10]   5.00-6.00   sec  31.3 MBytes   262 Mbits/sec
+[ 12]   5.00-6.00   sec  34.9 MBytes   292 Mbits/sec
+[SUM]   5.00-6.00   sec   127 MBytes  1.06 Gbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   6.00-6.03   sec   891 KBytes   259 Mbits/sec
+[  8]   6.00-6.03   sec   889 KBytes   259 Mbits/sec
+[ 10]   6.00-6.03   sec   827 KBytes   241 Mbits/sec
+[ 12]   6.00-6.03   sec   891 KBytes   259 Mbits/sec
+[SUM]   6.00-6.03   sec  3.42 MBytes  1.02 Gbits/sec
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate
+[  5]   0.00-6.03   sec   164 MBytes   228 Mbits/sec                  receiver
+[  8]   0.00-6.03   sec   174 MBytes   243 Mbits/sec                  receiver
+[ 10]   0.00-6.03   sec   186 MBytes   259 Mbits/sec                  receiver
+[ 12]   0.00-6.03   sec   219 MBytes   305 Mbits/sec                  receiver
+[SUM]   0.00-6.03   sec   744 MBytes  1.03 Gbits/sec                  receiver
+-----------------------------------------------------------
+Server listening on 5202 (test #4)
+-----------------------------------------------------------
+Accepted connection from 198.18.88.5, port 56487
+[  5] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 44651
+[  8] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 45707
+[ 10] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 52759
+[ 12] local 10.98.98.1 port 5202 connected to 198.18.88.5 port 54947
+[ ID] Interval           Transfer     Bitrate         Retr  Cwnd
+[  5]   0.00-1.00   sec  27.8 MBytes   233 Mbits/sec    0    643 KBytes
+[  8]   0.00-1.00   sec  36.8 MBytes   308 Mbits/sec    0    749 KBytes
+[ 10]   0.00-1.00   sec  37.0 MBytes   310 Mbits/sec    0    805 KBytes
+[ 12]   0.00-1.00   sec  38.4 MBytes   322 Mbits/sec    0    783 KBytes
+[SUM]   0.00-1.00   sec   140 MBytes  1.17 Gbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   1.00-2.00   sec  32.5 MBytes   273 Mbits/sec    0    802 KBytes
+[  8]   1.00-2.00   sec  32.5 MBytes   273 Mbits/sec    0    925 KBytes
+[ 10]   1.00-2.00   sec  33.8 MBytes   283 Mbits/sec    0    894 KBytes
+[ 12]   1.00-2.00   sec  32.5 MBytes   273 Mbits/sec    0    839 KBytes
+[SUM]   1.00-2.00   sec   131 MBytes  1.10 Gbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   2.00-3.00   sec  27.5 MBytes   231 Mbits/sec    0    624 KBytes
+[  8]   2.00-3.00   sec  30.0 MBytes   252 Mbits/sec    0    925 KBytes
+[ 10]   2.00-3.00   sec  30.0 MBytes   252 Mbits/sec    0    894 KBytes
+[ 12]   2.00-3.00   sec  28.8 MBytes   241 Mbits/sec    0    839 KBytes
+[SUM]   2.00-3.00   sec   116 MBytes   975 Mbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   3.00-4.00   sec  26.2 MBytes   220 Mbits/sec    0    653 KBytes
+[  8]   3.00-4.00   sec  30.0 MBytes   252 Mbits/sec    0    976 KBytes
+[ 10]   3.00-4.00   sec  28.8 MBytes   241 Mbits/sec    0    894 KBytes
+[ 12]   3.00-4.00   sec  28.8 MBytes   241 Mbits/sec    0    839 KBytes
+[SUM]   3.00-4.00   sec   114 MBytes   954 Mbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   4.00-5.00   sec  28.8 MBytes   241 Mbits/sec    0    752 KBytes
+[  8]   4.00-5.00   sec  27.5 MBytes   231 Mbits/sec    0    976 KBytes
+[ 10]   4.00-5.00   sec  26.2 MBytes   220 Mbits/sec    0    894 KBytes
+[ 12]   4.00-5.00   sec  28.8 MBytes   241 Mbits/sec    0    839 KBytes
+[SUM]   4.00-5.00   sec   111 MBytes   934 Mbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   5.00-6.00   sec  27.5 MBytes   231 Mbits/sec    0    785 KBytes
+[  8]   5.00-6.00   sec  28.8 MBytes   241 Mbits/sec    0   1.00 MBytes
+[ 10]   5.00-6.00   sec  30.0 MBytes   252 Mbits/sec    0    946 KBytes
+[ 12]   5.00-6.00   sec  30.0 MBytes   252 Mbits/sec    0    858 KBytes
+[SUM]   5.00-6.00   sec   116 MBytes   975 Mbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[  5]   6.00-6.01   sec  0.00 Bytes  0.00 bits/sec    0    785 KBytes
+[  8]   6.00-6.01   sec  1.25 MBytes  1.49 Gbits/sec    0   1.00 MBytes
+[ 10]   6.00-6.01   sec  0.00 Bytes  0.00 bits/sec    0    946 KBytes
+[ 12]   6.00-6.01   sec  0.00 Bytes  0.00 bits/sec    0    858 KBytes
+[SUM]   6.00-6.01   sec  1.25 MBytes  1.49 Gbits/sec    0
+- - - - - - - - - - - - - - - - - - - - - - - - -
+[ ID] Interval           Transfer     Bitrate         Retr
+[  5]   0.00-6.01   sec   170 MBytes   238 Mbits/sec    0             sender
+[  8]   0.00-6.01   sec   187 MBytes   261 Mbits/sec    0             sender
+[ 10]   0.00-6.01   sec   186 MBytes   259 Mbits/sec    0             sender
+[ 12]   0.00-6.01   sec   187 MBytes   261 Mbits/sec    0             sender
+[SUM]   0.00-6.01   sec   730 MBytes  1.02 Gbits/sec    0             sender
+iperf3: interrupt - the server has terminated
+-----------------------------------------------------------
+Server listening on 5202 (test #5)
+-----------------------------------------------------------
