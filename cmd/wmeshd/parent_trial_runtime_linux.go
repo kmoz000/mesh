@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"sort"
 	"time"
 
 	"wantasticmesh/internal/agent"
@@ -216,11 +217,25 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 	if err != nil {
 		return absent, cachedCandidate{}
 	}
-	target, ok := selectRuntimeParentCandidate(candidates, uint8(linkCfg.Phy),
-		current, required, cfg.TargetBSSID, cfg.DynamicTargets, time.Now())
+	now := time.Now()
+	var target pathtelemetry.Candidate
+	if cfg.DynamicTargets {
+		// The controller can know that a weaker BSSID is the shorter verified
+		// rootward path, but readiness names one exact BSSID per Report. Cycle
+		// eligible scan entries so a stronger, unowned or longer-path AP
+		// cannot hide that better candidate indefinitely.
+		target, ok = selectRuntimeParentCandidateNext(candidates, uint8(linkCfg.Phy),
+			current, required, discovery.lastReadyBSSID, now)
+	} else {
+		target, ok = selectRuntimeParentCandidate(candidates, uint8(linkCfg.Phy),
+			current, required, cfg.TargetBSSID, false, now)
+	}
 	if ok {
 		for _, raw := range candidates {
 			if raw.BSSID == target.BSSID && raw.FrequencyMHz == int(target.FrequencyMHz) {
+				if cfg.DynamicTargets {
+					discovery.lastReadyBSSID = target.BSSID
+				}
 				return pathtelemetry.TrialReadiness{Present: true, Radio: target.Radio,
 					CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID, FrequencyMHz: target.FrequencyMHz,
 					ServiceMeasureReady: cfg.Measure.Enabled}, cachedCandidate{radio: target.Radio, candidate: raw}
@@ -237,9 +252,10 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 // cache misses, scan one channel at a time and leave forwarding intervals
 // between scans. The driver supplies channels for dedicated station radios.
 type parentDiscovery struct {
-	next        time.Time
-	cursor      int
-	currentTurn bool
+	next           time.Time
+	cursor         int
+	currentTurn    bool
+	lastReadyBSSID [6]byte
 }
 
 func (d *parentDiscovery) refresh(manager *backhaulManager, expected *backhaul.Link, current, phy int, now time.Time) {
@@ -309,6 +325,44 @@ func (d *parentDiscovery) nextFrequency(current int, channels []radio.Channel) i
 func selectRuntimeParentCandidate(candidates []backhaul.Candidate, radio uint8,
 	current backhaul.ParentAssociation, required pathtelemetry.Security,
 	fixed [6]byte, dynamic bool, now time.Time) (pathtelemetry.Candidate, bool) {
+	valid := eligibleRuntimeParentCandidates(candidates, radio, current, required, fixed, dynamic, now)
+	var best pathtelemetry.Candidate
+	for _, c := range valid {
+		if best == (pathtelemetry.Candidate{}) || c.SignalDBm > best.SignalDBm ||
+			(c.SignalDBm == best.SignalDBm && (c.AgeMS < best.AgeMS ||
+				(c.AgeMS == best.AgeMS && bytes.Compare(c.BSSID[:], best.BSSID[:]) < 0))) {
+			best = c
+		}
+	}
+	return best, best != (pathtelemetry.Candidate{})
+}
+
+// The first dynamic report retains the strongest-BSS behavior. Later reports
+// advance lexicographically from the last actually advertised BSSID, wrapping
+// at the end. This cursor has bounded state, remains fair when signal rankings
+// jitter, and never changes the fixed-target trial path.
+func selectRuntimeParentCandidateNext(candidates []backhaul.Candidate, radio uint8,
+	current backhaul.ParentAssociation, required pathtelemetry.Security,
+	last [6]byte, now time.Time) (pathtelemetry.Candidate, bool) {
+	if last == ([6]byte{}) {
+		return selectRuntimeParentCandidate(candidates, radio, current, required, [6]byte{}, true, now)
+	}
+	valid := eligibleRuntimeParentCandidates(candidates, radio, current, required, [6]byte{}, true, now)
+	if len(valid) == 0 {
+		return pathtelemetry.Candidate{}, false
+	}
+	sort.Slice(valid, func(i, j int) bool { return bytes.Compare(valid[i].BSSID[:], valid[j].BSSID[:]) < 0 })
+	for _, c := range valid {
+		if bytes.Compare(c.BSSID[:], last[:]) > 0 {
+			return c, true
+		}
+	}
+	return valid[0], true
+}
+
+func eligibleRuntimeParentCandidates(candidates []backhaul.Candidate, radio uint8,
+	current backhaul.ParentAssociation, required pathtelemetry.Security,
+	fixed [6]byte, dynamic bool, now time.Time) []pathtelemetry.Candidate {
 	counts := make(map[[6]byte]int, len(candidates))
 	valid := make([]pathtelemetry.Candidate, 0, len(candidates))
 	for _, raw := range candidates {
@@ -321,18 +375,14 @@ func selectRuntimeParentCandidate(candidates []backhaul.Candidate, radio uint8,
 		counts[c.BSSID]++
 		valid = append(valid, c)
 	}
-	var best pathtelemetry.Candidate
+	out := valid[:0]
 	for _, c := range valid {
 		if counts[c.BSSID] != 1 {
 			continue
 		}
-		if best == (pathtelemetry.Candidate{}) || c.SignalDBm > best.SignalDBm ||
-			(c.SignalDBm == best.SignalDBm && (c.AgeMS < best.AgeMS ||
-				(c.AgeMS == best.AgeMS && bytes.Compare(c.BSSID[:], best.BSSID[:]) < 0))) {
-			best = c
-		}
+		out = append(out, c)
 	}
-	return best, best != (pathtelemetry.Candidate{})
+	return out
 }
 
 func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,

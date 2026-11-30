@@ -120,6 +120,43 @@ func TestDiscoveredParentCandidateIsFreshCompatibleUniqueAndDeterministic(t *tes
 	}
 }
 
+func TestDynamicReadinessRotatesAcrossExactEligibleBSSIDs(t *testing.T) {
+	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	current := backhaul.ParentAssociation{BSSID: [6]byte{2, 0, 0, 0, 0, 1}, SSID: "mesh", FrequencyMHz: 5955}
+	required, ok := configuredParentTrialSecurity(backhaul.Config{SSID: "mesh", SAEPassword: "key"})
+	if !ok {
+		t.Fatal("missing configured security")
+	}
+	makeCandidate := func(last byte, signal int) backhaul.Candidate {
+		return backhaul.Candidate{BSSID: [6]byte{2, 0, 0, 0, 0, last}, SSID: "mesh",
+			FrequencyMHz: 5955, SignalDBm: signal, AKMAdvertised: "SAE", PMF: 2,
+			PMFKnown: true, ObservedAt: now.Add(-time.Second)}
+	}
+	strong, direct := makeCandidate(6, -35), makeCandidate(7, -55)
+	first, ok := selectRuntimeParentCandidateNext([]backhaul.Candidate{direct, strong}, 2, current, required, [6]byte{}, now)
+	if !ok || first.BSSID != strong.BSSID {
+		t.Fatalf("first strongest=%+v %v", first, ok)
+	}
+	second, ok := selectRuntimeParentCandidateNext([]backhaul.Candidate{strong, direct}, 2, current, required, first.BSSID, now)
+	if !ok || second.BSSID != direct.BSSID {
+		t.Fatalf("weaker direct BSS remained hidden: %+v %v", second, ok)
+	}
+	third, ok := selectRuntimeParentCandidateNext([]backhaul.Candidate{direct, strong}, 2, current, required, second.BSSID, now)
+	if !ok || third.BSSID != strong.BSSID {
+		t.Fatalf("rotation did not wrap: %+v %v", third, ok)
+	}
+	// A duplicate BSSID is ambiguous even when it has the best signal.
+	unique, ok := selectRuntimeParentCandidateNext([]backhaul.Candidate{strong, strong, direct}, 2, current, required, [6]byte{}, now)
+	if !ok || unique.BSSID != direct.BSSID {
+		t.Fatalf("ambiguous BSS advertised: %+v %v", unique, ok)
+	}
+	// A fixed envelope never rotates to a different BSSID.
+	fixed, ok := selectRuntimeParentCandidate([]backhaul.Candidate{strong, direct}, 2, current, required, direct.BSSID, false, now)
+	if !ok || fixed.BSSID != direct.BSSID {
+		t.Fatalf("fixed target changed: %+v %v", fixed, ok)
+	}
+}
+
 func TestRuntimeParentMeasurementRequiresExplicitBoundedEndpoint(t *testing.T) {
 	m := &backhaulManager{cfg: backhaul.Config{SSID: "mesh", SAEPassword: "key", Phy: 2, IfName: "mesh0"}}
 	base := parentTrialRuntimeConfig{Enabled: true, ProtocolV3: true,

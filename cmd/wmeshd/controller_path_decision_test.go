@@ -201,6 +201,33 @@ func TestChoosePathDirectiveRequiresIndependentTargetReadback(t *testing.T) {
 	}
 }
 
+func TestRotatedReadinessExposesVerifiedDirectRootPath(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	// The station hears a stronger BSS with no authenticated AP owner. The
+	// root's weaker BSS is a verified one-hop candidate in the same Report.
+	direct := nodes[1].PathTelemetry.Candidates[0]
+	strongUnowned := direct
+	strongUnowned.BSSID = pathTestMAC(99)
+	strongUnowned.SignalDBm = -35
+	nodes[1].PathTelemetry.Candidates[1] = strongUnowned
+	nodes[1].PathTelemetry.NumCandidates = 2
+	nodes[1].PathTelemetry.TrialReadiness.TargetBSSID = strongUnowned.BSSID
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 19, policy, nil); status == coord.ScheduleReady {
+		t.Fatalf("unowned readiness BSSID issued a directive: %+v", d)
+	}
+	nodes[1].PathTelemetry.TrialReadiness.TargetBSSID = direct.BSSID
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 19, policy, nil)
+	if status != coord.ScheduleReady || d.Directive.TargetNode != root || d.Directive.TargetBSSID != direct.BSSID {
+		t.Fatalf("verified shorter root path remained blocked: %s %+v", status, d)
+	}
+	// Once independently observed on the direct root, the same proposal is
+	// no longer a move; cycling readiness cannot create a redundant switch.
+	applied[nodes[1].ID] = coord.AppliedParent{Parent: root, SeenAt: now, SwitchedAt: now, Verified: true}
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 20, policy, nil); status == coord.ScheduleReady {
+		t.Fatalf("rotated readiness repeated an already applied move: %+v", d)
+	}
+}
+
 func TestChoosePathDirectiveFailsClosedOnStaleAmbiguousOrUnsupportedEvidence(t *testing.T) {
 	cases := map[string]func(*trustedRootPathAPs, []controller.Node, *fixedParentProof, time.Time){
 		"stale root AP": func(l *trustedRootPathAPs, _ []controller.Node, _ *fixedParentProof, now time.Time) {
