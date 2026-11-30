@@ -13,7 +13,7 @@ def raw(path):
     return gzip.decompress(data) if str(path).endswith(".gz") else data
 
 
-def observations(path):
+def observations(path, interface="wmbh0", peer="00:03:7f:12:1b:1b", require_retry_counter=False):
     history = []
     values = {}
     for line in raw(path).splitlines():
@@ -21,7 +21,8 @@ def observations(path):
         rf = row.get("rf", {})
         f = rf.get("features_q8_8", [])
         if (len(f) != 27 or not all(f[i] for i in (17, 18, 22, 25, 26))
-                or row["interface"] != "wmbh0" or rf.get("peer") != "00:03:7f:12:1b:1b"):
+                or (require_retry_counter and not f[23])
+                or row["interface"] != interface or rf.get("peer") != peer):
             history = []
             continue
         step = rf["trace_sequence"]
