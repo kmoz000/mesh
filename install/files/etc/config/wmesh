@@ -118,3 +118,7 @@ config wmesh 'global'
 
 	# --- optional observation-only link classifier (versioned bundle) ---
 	option predict_model ''
+	# RAM-only per-peer imitation of current deterministic severity (requires V2 model).
+	option predict_rule_student '0'
+	# Optional separate V2 bundle when predict_model is a V1 model.
+	option predict_rule_model ''

@@ -9,6 +9,7 @@ import (
 	"wantasticmesh/internal/controller"
 	"wantasticmesh/internal/coord"
 	"wantasticmesh/internal/gnss"
+	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
@@ -727,7 +728,16 @@ type ifaceCoalesce struct {
 }
 
 // agentStatus is what a leaf knows about itself.
+type currentRuleLinkStatus struct {
+	radio uint8
+	peer  [6]byte
+	iface string
+	at    time.Time
+	stats predict.RuleStudentStats
+}
+
 type agentStatus struct {
+	CurrentRuleShadow    []currentRuleLinkStatus
 	Self                 wmproto.NodeID
 	Network              wmproto.NetworkID
 	Controller           wmproto.NodeID
@@ -780,6 +790,32 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 	w.hex("id", s.Controller[:])
 	w.flag("alive", s.ControllerAlive)
 	w.close('}')
+	if s.CurrentRuleShadow != nil {
+		w.open("current_rule_shadow", '[')
+		for _, link := range s.CurrentRuleShadow {
+			w.open("", '{')
+			w.num("radio", int64(link.radio))
+			w.hex("peer", link.peer[:])
+			w.str("interface", link.iface)
+			w.num("observed_unix_ms", link.at.UnixMilli())
+			w.num("frozen_class", int64(link.stats.LastFrozen))
+			w.num("preupdate_student_class", int64(link.stats.LastStudent))
+			w.num("teacher_class", int64(link.stats.LastTeacher))
+			w.unum("updates", link.stats.Updates)
+			w.open("by_teacher_class", '[')
+			for k, n := range link.stats.Examples {
+				w.open("", '{')
+				w.num("class", int64(k))
+				w.unum("examples", n)
+				w.unum("frozen_errors", link.stats.FrozenErrors[k])
+				w.unum("preupdate_student_errors", link.stats.StudentErrors[k])
+				w.close('}')
+			}
+			w.close(']')
+			w.close('}')
+		}
+		w.close(']')
+	}
 	w.open("backhaul", '{')
 	w.flag("managed", s.BackhaulWanted)
 	if s.BackhaulWanted {

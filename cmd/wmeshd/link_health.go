@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"sort"
 	"time"
 
 	"wantasticmesh/internal/backhaul"
@@ -17,17 +18,19 @@ import (
 // linkHealthTracker keeps a short, bounded history for measured backhaul
 // stations. A classifier verdict is telemetry only: it never restarts a link.
 type linkHealthTracker struct {
-	parentActions   *backhaul.ParentActionJournal
-	model           *predict.MLP
-	shadow          *predict.ModelBundle
-	shadowModel     *predict.MLPV2
-	shadowTrace     io.Writer
-	shadowRows      uint32
-	evidenceTrace   io.Writer
-	evidenceRows    uint64
-	kernelBoot      string
-	evidenceBinding shadowEvidenceBinding
-	links           map[linkHealthKey]*linkHealthState
+	parentActions     *backhaul.ParentActionJournal
+	model             *predict.MLP
+	shadow            *predict.ModelBundle
+	shadowModel       *predict.MLPV2
+	learnCurrentRules bool
+	ruleBase          *predict.MLPV2
+	shadowTrace       io.Writer
+	shadowRows        uint32
+	evidenceTrace     io.Writer
+	evidenceRows      uint64
+	kernelBoot        string
+	evidenceBinding   shadowEvidenceBinding
+	links             map[linkHealthKey]*linkHealthState
 }
 
 type linkHealthKey struct {
@@ -36,16 +39,20 @@ type linkHealthKey struct {
 }
 
 type linkHealthState struct {
-	samples    []predict.Observation
-	v2Samples  []predict.ObservationV2
-	v2Features predict.FeaturesV2
-	model      predict.Predictor
-	last       time.Time
-	bad        uint8
-	good       uint8
-	candidate  uint8
-	class      uint8
-	full       uint8 // consecutive samples with all neural-model counters
+	samples        []predict.Observation
+	v2Samples      []predict.ObservationV2
+	v2Features     predict.FeaturesV2
+	student        *predict.RuleStudent
+	studentIface   string
+	studentIfindex int
+	studentSamples uint8
+	model          predict.Predictor
+	last           time.Time
+	bad            uint8
+	good           uint8
+	candidate      uint8
+	class          uint8
+	full           uint8 // consecutive samples with all neural-model counters
 }
 
 const linkHealthWindow = 8
@@ -60,13 +67,23 @@ func (h *linkHealthTracker) observeWithSurvey(radio uint8, s nlwifi.Station, sur
 }
 
 func (h *linkHealthTracker) observeOnInterface(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time, ifname string) uint8 {
+	return h.observeStationGeneration(radio, s, survey, now, ifname, 0)
+}
+
+func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time, ifname string, ifindex int) uint8 {
 	// Invalid signal and missing packet counters cannot support the rules or
 	// the learned model. They must not be interpreted as a zero RSSI or zero
 	// failure rate. Duration and survey fields can be absent; the model remains
 	// opt-in until it has been validated on the target firmware.
 	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
-	shadowActive := h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
+	shadowActive := h.learnCurrentRules || h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
+		if h.learnCurrentRules {
+			if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
+				st.student = nil
+				st.studentSamples = 0
+			}
+		}
 		return 0
 	}
 	if h.links == nil {
@@ -92,11 +109,22 @@ func (h *linkHealthTracker) observeOnInterface(radio uint8, s nlwifi.Station, su
 		}
 		return healthFlags(state.class)
 	}
+	if h.learnCurrentRules {
+		if !rulesReady || state.studentIface != ifname || state.studentIfindex != ifindex || now.Sub(state.last) > 10*time.Second {
+			state.student = nil
+			state.studentSamples = 0
+		}
+		state.studentIface, state.studentIfindex = ifname, ifindex
+		if rulesReady && state.studentSamples < linkHealthWindow {
+			state.studentSamples++
+		}
+	}
 	// Reassociation resets counters and the learned bitrate baseline. Keep a
 	// new history rather than treating the reset as a huge loss spike.
 	if rulesReady && len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
 		state.samples[len(state.samples)-1].TXPackets-s.TxPackets <= 1<<31 {
 		state.samples = state.samples[:0]
+		state.student = nil
 		state.v2Samples = state.v2Samples[:0]
 		state.model.MaxTXRate = 0
 		state.bad, state.good, state.candidate, state.class, state.full = 0, 0, 0, 0, 0
@@ -144,6 +172,9 @@ func (h *linkHealthTracker) observeOnInterface(radio uint8, s nlwifi.Station, su
 			state.v2Samples = state.v2Samples[:linkHealthWindow]
 		}
 		state.v2Features = predict.ExtractV2(state.v2Samples)
+		if h.learnCurrentRules && (!rulesReady || !predict.V2WindowReady(state.v2Samples)) {
+			state.student = nil
+		}
 		if h.shadowTrace != nil && h.shadowRows < maxV2ShadowRows {
 			h.shadowRows++
 			var presence uint16
@@ -216,6 +247,12 @@ func (h *linkHealthTracker) observeOnInterface(radio uint8, s nlwifi.Station, su
 		}
 	}
 	assessment := state.model.Assess(state.samples)
+	if h.learnCurrentRules && state.studentSamples == linkHealthWindow && h.ruleBase != nil && len(state.samples) == linkHealthWindow && predict.V2WindowReady(state.v2Samples) {
+		if state.student == nil {
+			state.student = new(predict.RuleStudent)
+		}
+		state.student.Observe(h.ruleBase, state.v2Features, assessment.Rules.Severity)
+	}
 	if h.evidenceTrace != nil && len(state.samples) == linkHealthWindow &&
 		predict.V2WindowReady(state.v2Samples) {
 		h.emitShadowEvidence(radio, s.MAC, ifname, now, state, assessment.Rules)
@@ -267,4 +304,23 @@ func healthFlags(class uint8) uint8 {
 	default:
 		return 0
 	}
+}
+
+func (h *linkHealthTracker) currentRuleStatus(now time.Time) []currentRuleLinkStatus {
+	if !h.learnCurrentRules {
+		return nil
+	}
+	links := make([]currentRuleLinkStatus, 0, len(h.links))
+	for key, s := range h.links {
+		if s.student != nil && now.Sub(s.last) <= 10*time.Second {
+			links = append(links, currentRuleLinkStatus{radio: key.radio, peer: key.peer, iface: s.studentIface, at: s.last, stats: s.student.Stats})
+		}
+	}
+	sort.Slice(links, func(i, j int) bool {
+		if links[i].radio != links[j].radio {
+			return links[i].radio < links[j].radio
+		}
+		return string(links[i].peer[:]) < string(links[j].peer[:])
+	})
+	return links
 }

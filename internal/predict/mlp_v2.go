@@ -95,7 +95,10 @@ func (m *MLPV2) digestWeights() [32]byte {
 // Forward is bit-exact integer inference with saturating ReLU hidden layers.
 // It deliberately has no API that changes a live link class or action.
 func (m *MLPV2) Forward(input FeaturesV2) [OutputSize]int32 {
-	h2 := m.hidden2(input)
+	return m.output(m.hidden2(input))
+}
+
+func (m *MLPV2) output(h2 [Hidden2Size]int16) [OutputSize]int32 {
 	var out [OutputSize]int32
 	for i := range out {
 		acc := int64(m.B3[i]) << 8

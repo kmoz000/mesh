@@ -101,7 +101,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		}
 		previous = now
 		trace.Reset()
-		tracker.observeOnInterface(uint8(current.Wiphy), station, sv, now, *name)
+		tracker.observeStationGeneration(uint8(current.Wiphy), station, sv, now, *name, current.Ifindex)
 		if !json.Valid(trace.Bytes()) {
 			return fmt.Errorf("missing RF trace at sample %d", i+1)
 		}

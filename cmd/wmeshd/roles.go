@@ -257,7 +257,7 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			if pr.Backhaul {
 				flags |= wmproto.LinkBackhaul
 				if m.health != nil {
-					flags |= m.health.observeOnInterface(pr.LocalRadio, st, survey, now, pr.StaIfName)
+					flags |= m.health.observeStationGeneration(pr.LocalRadio, st, survey, now, pr.StaIfName, idx)
 				}
 			}
 			dst[n] = m.stationRecord(idx, pr.LocalRadio, st, survey, flags, now)
@@ -1979,6 +1979,23 @@ func runAgent(args []string) error {
 			health.shadowModel = shadowModel
 		}
 	}
+	if envEnabled("WMESH_PREDICT_RULE_STUDENT") {
+		health.ruleBase = health.shadowModel
+		if path := os.Getenv("WMESH_PREDICT_RULE_MODEL"); path != "" {
+			bundle, err := predict.LoadModelBundle(path)
+			if err != nil {
+				return fmt.Errorf("current-rule shadow model: %w", err)
+			}
+			health.ruleBase, err = predict.DecodeV2Shadow(bundle)
+			if err != nil {
+				return fmt.Errorf("current-rule shadow model: %w", err)
+			}
+		}
+		if health.ruleBase == nil {
+			return errors.New("current-rule shadow learning requires a V2 predict_rule_model or predict_model")
+		}
+		health.learnCurrentRules = true
+	}
 	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
 	var reportRadios agent.RadioSource = radioSrc
 	var pathCache *pathTelemetryCache
@@ -2340,8 +2357,9 @@ func runAgent(args []string) error {
 			bh := bhMgr.statusSnapshot()
 			st := agentStatus{
 				Self: self, Network: network, Controller: ctrlID, Boot: ag.Boot(),
-				ControllerAlive: ag.ControllerAlive(),
-				BackhaulWanted:  bh.wanted, BackhaulUp: bh.up,
+				ControllerAlive:   ag.ControllerAlive(),
+				CurrentRuleShadow: health.currentRuleStatus(now),
+				BackhaulWanted:    bh.wanted, BackhaulUp: bh.up,
 				BackhaulSSID: bh.ssid, BackhaulIface: bh.iface, BackhaulPath: bh.path,
 				MLOConfigured: bh.mloConfigured, MLOLinks: bh.configuredLinks,
 				MLOPrimary: bh.primary, MLOActive: bh.activeInterfaces,

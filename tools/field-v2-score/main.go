@@ -1,5 +1,5 @@
 // Replay native observations or verify archived model inputs with the production integer scorer.
-// Start one process per independent endpoint and never pass outcome labels to the scorer.
+// Start one process per independent endpoint and supply current-rule labels only in explicit imitation mode.
 package main
 
 import (
@@ -20,8 +20,9 @@ type input struct {
 }
 
 func run() error {
-	if len(os.Args) != 2 {
-		return errors.New("usage: field-v2-score MODEL < rows.jsonl")
+	imitate := len(os.Args) == 3 && os.Args[2] == "current-rules"
+	if len(os.Args) != 2 && !imitate {
+		return errors.New("usage: field-v2-score MODEL [current-rules] < rows.jsonl")
 	}
 	bundle, err := predict.LoadModelBundle(os.Args[1])
 	if err != nil {
@@ -32,6 +33,13 @@ func run() error {
 		return err
 	}
 	var ring []predict.ObservationV2
+	if imitate {
+		report, err := predict.ReplayRuleStudent(model, os.Stdin)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(report)
+	}
 	decoder := json.NewDecoder(os.Stdin)
 	out := bufio.NewWriter(os.Stdout)
 	for {

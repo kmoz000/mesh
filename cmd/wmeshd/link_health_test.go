@@ -251,3 +251,47 @@ func TestLinkHealthShadowCapturesMissingRuleCounters(t *testing.T) {
 		t.Fatalf("recovery borrowed missing interval: samples=%d features=%v", len(state.samples), state.v2Features)
 	}
 }
+
+func TestCurrentRuleStudentUsesLiveRulesAndIsolatesNetdevGeneration(t *testing.T) {
+	base := &predict.MLPV2{}
+	base.B3[2] = 200
+	h := linkHealthTracker{learnCurrentRules: true, ruleBase: base}
+	control := linkHealthTracker{}
+	now := time.Now()
+	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -45, TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	for i := 0; i < 12; i++ {
+		s.TxPackets += 20
+		at := now.Add(time.Duration(i) * time.Second)
+		got := h.observeStationGeneration(1, s, nil, at, "sta0", 4)
+		want := control.observeStationGeneration(1, s, nil, at, "sta0", 4)
+		if got != want || got != 0 {
+			t.Fatal("shadow learning changed live flags")
+		}
+	}
+	r := h.currentRuleStatus(now.Add(11 * time.Second))
+	if len(r) != 1 || r[0].stats.Examples[0] != 5 || r[0].stats.FrozenErrors[0] != 5 || r[0].stats.StudentErrors[0] >= 5 {
+		t.Fatalf("rules not learned: %+v", r)
+	}
+	raw := agentStatusJSON(agentStatus{CurrentRuleShadow: r}, now, now, nil, nil, nil)
+	if !json.Valid(raw) || !bytes.Contains(raw, []byte("preupdate_student_errors")) {
+		t.Fatal(string(raw))
+	}
+	s.TxPackets += 20
+	h.observeStationGeneration(1, s, nil, now.Add(12*time.Second), "sta0", 9)
+	if len(h.currentRuleStatus(now.Add(12*time.Second))) != 0 {
+		t.Fatal("netdev generation inherited learned weights")
+	}
+	for i := 13; i < 20; i++ {
+		s.TxPackets += 20
+		h.observeStationGeneration(1, s, nil, now.Add(time.Duration(i)*time.Second), "sta0", 9)
+	}
+	r = h.currentRuleStatus(now.Add(19 * time.Second))
+	if len(r) != 1 || r[0].stats.Examples[0] != 1 || r[0].stats.StudentErrors[0] != 1 {
+		t.Fatal("replacement netdev did not cold start")
+	}
+	s.HaveTxFailed = false
+	h.observeStationGeneration(1, s, nil, now.Add(20*time.Second), "sta0", 9)
+	if len(h.currentRuleStatus(now.Add(20*time.Second))) != 0 {
+		t.Fatal("missing live teacher retained stale output")
+	}
+}
