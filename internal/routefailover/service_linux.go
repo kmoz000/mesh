@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/bits"
 	"net"
 	"net/netip"
 	"os"
@@ -126,13 +127,37 @@ func associatedOnDisjointRadios(ctx context.Context, cfg Config) error {
 }
 
 // RecoverService observes a dedicated routed MLD and a pre-associated standby.
-// A move requires initial service, three consecutive losses, a fresh standby
-// service response and exclusive route ownership. It retains a verified move.
+// A move requires sustained loss, working standby service and exclusive
+// ownership of the routed address. It retains a verified move.
 func (m *Manager) RecoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer) error {
 	if err := associatedOnDisjointRadios(ctx, m.cfg); err != nil {
 		return err
 	}
 	return m.recoverService(ctx, standby, dst, out, tcpService, associatedOnDisjointRadios, 250*time.Millisecond, "service_verified_on_disjoint_fallback")
+}
+
+// Keep the last six independent TCP results. A single success breaks a
+// full outage but does not erase persistent intermittent forwarding loss.
+type serviceProbeWindow struct {
+	samples  uint8
+	failures uint8
+}
+
+func (w *serviceProbeWindow) observe(ok bool) {
+	const size = 6
+	if w.samples < size {
+		w.samples++
+	}
+	w.failures = (w.failures << 1) & ((1 << size) - 1)
+	if !ok {
+		w.failures |= 1
+	}
+}
+
+func (w serviceProbeWindow) outage() bool { return w.failures&7 == 7 }
+
+func (w serviceProbeWindow) intermittent() bool {
+	return w.samples == 6 && w.failures&1 != 0 && bits.OnesCount8(w.failures) >= 4
 }
 
 func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string) error {
@@ -155,7 +180,7 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 	}
 	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
 	log("baseline_verified")
-	misses := 0
+	var history serviceProbeWindow
 	for {
 		select {
 		case <-ctx.Done():
@@ -166,21 +191,28 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 		if err != nil {
 			return err
 		}
-		if ok {
-			misses = 0
+		history.observe(ok)
+		standbyChecks := 1
+		switch {
+		case history.outage():
+			log("primary_service_failed_three_times")
+		case history.intermittent():
+			log("primary_service_intermittent")
+			standbyChecks = 2
+		default:
 			continue
 		}
-		misses++
-		if misses < 3 {
-			continue
-		}
-		misses = 0
-		log("primary_service_failed_three_times")
-		ok, err = probe(m.cfg.Single, standby)
-		if err != nil {
-			return err
+		for i := 0; i < standbyChecks; i++ {
+			ok, err = probe(m.cfg.Single, standby)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				break
+			}
 		}
 		if !ok {
+			history = serviceProbeWindow{}
 			continue
 		}
 		if err := m.owned(m.cfg.MLO); err != nil {
@@ -197,6 +229,7 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 			return err
 		}
 		if ok {
+			history.observe(true)
 			log("primary_service_recovered_before_move")
 			continue
 		}

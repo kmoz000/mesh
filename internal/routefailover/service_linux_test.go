@@ -151,3 +151,56 @@ func TestServiceFallbackRecoversThenFailsDurablyInSameRun(t *testing.T) {
 		t.Fatalf("transient recovery or durable failure mishandled: err=%v associations=%d checks=%d operations=%v", err, associations, checks, f.log)
 	}
 }
+
+func TestPersistentIntermittentForwardingLoss(t *testing.T) {
+	for _, tc := range []struct {
+		name, results string
+		intermittent  bool
+	}{
+		{"insufficient history", "x.x.x", false},
+		{"alternating", ".x.x.x", false},
+		{"minority of failures", "x...xx", false},
+		{"sustained partial loss", "xx.xx.x", true},
+		{"last probe succeeded", "xx.xx.", false},
+		{"old loss rolled out", "xx.xx.....x", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var history serviceProbeWindow
+			for _, result := range tc.results {
+				history.observe(result == '.')
+			}
+			if history.intermittent() != tc.intermittent {
+				t.Fatalf("unexpected loss decision for %s", tc.results)
+			}
+		})
+	}
+}
+
+func TestIntermittentPrimaryKeepsAddressIfStandbyIsIntermittent(t *testing.T) {
+	f := initialOps()
+	m := testManager(t, f)
+	standby := netip.MustParseAddr("10.98.99.2")
+	target := netip.MustParseAddrPort("10.98.98.1:8080")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	var primaryCalls, standbyCalls int
+	err := m.recoverService(ctx, standby, target, io.Discard,
+		func(_ context.Context, dev string, _ netip.Addr, _ netip.AddrPort) (bool, error) {
+			if dev == m.cfg.MLO {
+				primaryCalls++
+				return primaryCalls%3 == 1, nil // baseline, then two misses per success
+			}
+			standbyCalls++
+			if standbyCalls == 3 { // baseline, one verification, one failure
+				cancel()
+				return false, nil
+			}
+			return true, nil
+		}, func(context.Context, Config) error {
+			t.Fatal("unreliable standby reached the association check")
+			return nil
+		}, time.Millisecond, "service_verified")
+	if !errors.Is(err, context.Canceled) || standbyCalls != 3 || len(f.log) != 0 {
+		t.Fatalf("unreliable standby: checks=%d operations=%v err=%v", standbyCalls, f.log, err)
+	}
+}
