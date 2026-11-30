@@ -183,3 +183,58 @@ func TestDirectionalPhysicalFollowup(t *testing.T) {
 		t.Fatal(r)
 	}
 }
+
+func TestBalancedQualifiedBySlowerSimultaneousFlow(t *testing.T) {
+	offer := uint64(1e9)
+	point := Point{Profile: "active", OfferedBPS: &offer}
+	loss, latency := 0.0, 4.0
+	count := 100
+	c := Campaign{Condition: "simultaneous", Limits: Limits{P95: 10, Loss: &loss, Samples: 20, Repeats: 2, Floor: 800000000},
+		Directions: map[string]Direction{}}
+	window := func(id string, forward, reverse uint64) Window {
+		return Window{ID: id, Point: point, Condition: c.Condition, Receiver: &forward, Counterflow: &Counterflow{Receiver: &reverse},
+			P95: &latency, Sent: count, Received: &count}
+	}
+	d := Direction{Baseline: point, Runs: []Window{window("one", 990000000, 890000000), window("two", 880000000, 980000000)}}
+	c.Directions["balanced"] = d
+	p := evaluate(t, c)["balanced"].Fastest
+	if p == nil || p.MinGoodput != 880000000 || p.MaxGoodput != 890000000 {
+		t.Fatalf("unexpected slower-leg range: %+v", p)
+	}
+	tooSlow := uint64(700000000)
+	d.Runs[1].Counterflow.Receiver = &tooSlow
+	if r := evaluate(t, c)["balanced"]; r.Fastest != nil || r.Points[0].Fail != 1 {
+		t.Fatalf("a fast forward leg masked a slow return: %+v", r)
+	}
+	delete(c.Directions, "balanced")
+	c.Directions["up"] = d
+	if _, err := Evaluate(c); err == nil {
+		t.Fatal("accepted simultaneous observations as a one-way experiment")
+	}
+}
+
+func TestBalancedBothSendersMustMeetTCPBudget(t *testing.T) {
+	c := fixture(t, "t2-backhaul")
+	d := c.Directions["up"]
+	c.Directions = map[string]Direction{"balanced": d}
+	zero := 0.0
+	c.Limits.RetransPerGiB = &zero
+	for i := range d.Runs {
+		r := &d.Runs[i]
+		r.Counterflow = &Counterflow{Receiver: r.Receiver, TCPCounters: TCPCounters{ReceiverBytes: r.ReceiverBytes}}
+	}
+	if r := evaluate(t, c)["balanced"]; r.Fastest != nil {
+		t.Fatal("qualified with missing reverse sender counters")
+	}
+	bad := uint64(100000)
+	for _, r := range d.Runs {
+		r.Counterflow.Retransmits = &bad
+	}
+	if r := evaluate(t, c)["balanced"]; r.Fastest != nil || r.Points[0].Fail == 0 {
+		t.Fatal("qualified with reverse retransmissions above budget")
+	}
+	d.Runs[0].Counterflow = nil
+	if _, err := Evaluate(c); err == nil {
+		t.Fatal("accepted an unpaired window")
+	}
+}

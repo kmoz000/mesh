@@ -23,20 +23,28 @@ type TCPCounters struct {
 
 type TCPObservation struct {
 	RunID string `json:"run_id"`
+	Flow  string `json:"flow,omitempty"`
 	TCPCounters
 	PerGiB *float64 `json:"sender_tcp_retransmits_per_gib"`
+}
+
+// Counterflow records the reverse sender and receiver during the same transfer.
+type Counterflow struct {
+	Receiver *uint64 `json:"receiver_bps"`
+	TCPCounters
 }
 
 type Window struct {
 	Point
 	TCPCounters
-	QdiscSentBytes *uint64  `json:"qdisc_sent_bytes,omitempty"`
-	ID             string   `json:"run_id"`
-	Condition      string   `json:"condition"`
-	Receiver       *uint64  `json:"receiver_bps"`
-	P95            *float64 `json:"loaded_p95_ms"`
-	Sent           int      `json:"probes_sent"`
-	Received       *int     `json:"probes_received"`
+	Counterflow    *Counterflow `json:"counterflow,omitempty"`
+	QdiscSentBytes *uint64      `json:"qdisc_sent_bytes,omitempty"`
+	ID             string       `json:"run_id"`
+	Condition      string       `json:"condition"`
+	Receiver       *uint64      `json:"receiver_bps"`
+	P95            *float64     `json:"loaded_p95_ms"`
+	Sent           int          `json:"probes_sent"`
+	Received       *int         `json:"probes_received"`
 }
 
 type Limits struct {
@@ -145,21 +153,40 @@ func (m *Measured) observe(r Window, l Limits) error {
 		(*r.Received == 0 && r.P95 != nil) {
 		return errors.New("invalid or missing receiver, RTT, or probe counts")
 	}
-	if m.Runs == 0 || *r.Receiver < m.MinGoodput {
-		m.MinGoodput = *r.Receiver
+	goodput := *r.Receiver
+	if r.Counterflow != nil {
+		if r.Counterflow.Receiver == nil {
+			return errors.New("missing simultaneous reverse receiver rate")
+		}
+		goodput = min(goodput, *r.Counterflow.Receiver)
 	}
-	m.MaxGoodput = max(m.MaxGoodput, *r.Receiver)
+	if m.Runs == 0 || goodput < m.MinGoodput {
+		m.MinGoodput = goodput
+	}
+	m.MaxGoodput = max(m.MaxGoodput, goodput)
 	m.Runs++
 	loss := 100 * float64(r.Sent-*r.Received) / float64(r.Sent)
 	m.WorstLoss = max(m.WorstLoss, loss)
 	if r.P95 != nil && (m.WorstP95 == nil || *r.P95 > *m.WorstP95) {
 		m.WorstP95 = r.P95
 	}
-	tcpRate := r.TCPCounters.perGiB()
-	if r.ReceiverBytes != nil || r.Retransmits != nil {
-		m.TCP = append(m.TCP, TCPObservation{RunID: r.ID, TCPCounters: r.TCPCounters, PerGiB: tcpRate})
+	overTCP, missingTCP := false, false
+	recordTCP := func(flow string, counters TCPCounters) {
+		rate := counters.perGiB()
+		if counters.ReceiverBytes != nil || counters.Retransmits != nil {
+			m.TCP = append(m.TCP, TCPObservation{RunID: r.ID, Flow: flow, TCPCounters: counters, PerGiB: rate})
+		}
+		if l.RetransPerGiB != nil {
+			missingTCP = missingTCP || rate == nil
+			overTCP = overTCP || (rate != nil && *rate > *l.RetransPerGiB)
+		}
 	}
-	overTCP := l.RetransPerGiB != nil && tcpRate != nil && *tcpRate > *l.RetransPerGiB
+	if r.Counterflow == nil {
+		recordTCP("", r.TCPCounters)
+	} else {
+		recordTCP("forward", r.TCPCounters)
+		recordTCP("reverse", r.Counterflow.TCPCounters)
+	}
 	switch {
 	case r.QdiscBPS > 0 && (r.QdiscSentBytes == nil || r.ReceiverBytes == nil || *r.QdiscSentBytes < *r.ReceiverBytes || *r.QdiscSentBytes == 0):
 		m.Incomplete++
@@ -168,11 +195,11 @@ func (m *Measured) observe(r Window, l Limits) error {
 	case overTCP || loss > *l.Loss || (r.P95 != nil && *r.Received >= l.Samples && *r.P95 > l.P95):
 		m.overBudget++
 		m.Fail++
-	case r.P95 == nil || *r.Received < l.Samples || (l.RetransPerGiB != nil && tcpRate == nil):
+	case r.P95 == nil || *r.Received < l.Samples || missingTCP:
 		m.Incomplete++
 	default:
 		m.safe++
-		if *r.Receiver == 0 || *r.Receiver < l.Floor {
+		if goodput == 0 || goodput < l.Floor {
 			m.Fail++
 		} else {
 			m.Pass++
@@ -198,8 +225,17 @@ func Evaluate(c Campaign) (map[string]Result, error) {
 	}
 	results := map[string]Result{}
 	for name, d := range c.Directions {
-		if name != "up" && name != "down" {
+		balanced := name == "balanced"
+		if balanced && (len(c.Directions) != 1 || c.QueueSearch != nil || d.Baseline.QdiscBPS != 0) {
+			return nil, errors.New("a balanced campaign requires one simultaneous workload without queue ceilings")
+		}
+		if !balanced && name != "up" && name != "down" {
 			return nil, fmt.Errorf("unknown direction %q", name)
+		}
+		for _, run := range d.Runs {
+			if balanced != (run.Counterflow != nil) || (balanced && run.QdiscBPS != 0) {
+				return nil, errors.New("balanced windows require both receiver rates for the same transfer and no queue ceiling")
+			}
 		}
 		r, err := direction(c, d)
 		if err != nil {

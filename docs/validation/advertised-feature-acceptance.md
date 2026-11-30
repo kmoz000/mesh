@@ -11,7 +11,9 @@ The current T2 backhaul sustained 2.077 Gbit/s from root to relay and 2.098 Gbit
 
 A dedicated TCP service also survived physical Ethernet carrier loss and returned to wired on the original socket with the opt-in marked probe. All 420 records arrived in each direction, with payload captured on both Wi-Fi edges during carrier loss. The first test took over five seconds from carrier return to payload on the wired path. Scheduling the next probe at the existing hold deadline brought both conservative upper bounds below 4.42 seconds in the subsequent physical test. Both receivers got all 420 records in each trial. [Timing and directional packet evidence](evidence/t2-marked-return-hold-physical-2026-11-30/README.md) [Physical failback evidence](evidence/t2-marked-return-physical-2026-11-30/README.md)
 
-The frozen congestion model warned before 6 of 9 eligible slowdowns across three held-out controlled sessions on one pair. The rate rule warned before 4. Only the last session was prospective for the model. [Paired prediction results](evidence/t2-native-demand-paired/README.md)
+On the existing 6 GHz backhaul the frozen congestion model warned before all three controlled load ramps, 8.7–9.8 seconds in advance, with zero warnings in 41 eligible quiet windows. [Prospective 6 GHz transfer](evidence/t2-native-demand-6ghz-transfer/README.md)
+
+On 5 GHz the frozen congestion model warned before 6 of 9 eligible slowdowns across three held-out controlled sessions on one pair. The rate rule warned before 4. Only the last session was prospective for the model. [Paired prediction results](evidence/t2-native-demand-paired/README.md)
 
 | Feature | Current evidence | Release gate |
 | --- | --- | --- |
