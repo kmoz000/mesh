@@ -138,3 +138,14 @@ func sortCandidates(c []Candidate) {
 		return false
 	})
 }
+
+// ProtectedSAENeighbor checks the advertised identity and RSN parameters of
+// one exact BSS before reconnecting a managed WPA3 station to its own ESS.
+func ProtectedSAENeighbor(detail string, bssid [6]byte, ssid string, maxAge time.Duration) bool {
+	freq, err := strconv.Atoi(statusField(detail, "freq"))
+	if err != nil || freq <= 0 || ssid == "" {
+		return false
+	}
+	c, ok := candidateFromDetail(candidateRow{bssid: bssid, ssid: ssid, freq: freq}, detail, time.Now(), maxAge)
+	return ok && c.AKMAdvertised == "SAE" && c.PMFKnown && c.PMF == 2
+}
