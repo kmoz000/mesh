@@ -104,6 +104,9 @@ config wmesh 'global'
 	# Instead of an MLD, select an unbridged Ethernet interface or an 802.1Q VLAN
 	# over Ethernet. Requires service /32 scope and an associated wireless standby.
 	option backhaul_route_wired_if ''
+	# Experimental wired return probe using a temporary marked /32 lookup.
+	# Requires a healthy wired service observation and a dedicated primary source.
+	option backhaul_route_marked_return '0'
 	option backhaul_route_single_if ''
 	option backhaul_route_service_target ''
 	option backhaul_route_standby_source ''

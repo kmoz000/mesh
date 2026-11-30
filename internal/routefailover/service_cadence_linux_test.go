@@ -150,3 +150,38 @@ func TestDetachedStandbyCanReturnOnlyToVerifiedPrimary(t *testing.T) {
 		})
 	}
 }
+
+func TestWiredReturnChecksAtHoldDeadline(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := hostInitialOps()
+		m := hostManager(t, f)
+		m.cfg.WiredPrimary = true
+		p := testServicePolicy()
+		p.Endpoint = netip.MustParseAddrPort("198.18.20.1:8080")
+		p.WiredPrimary = true
+		p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+		f.ownersByHost = map[string][]string{p.PrimarySource.String(): {m.cfg.MLO}}
+		if _, err := m.Reconcile(m.cfg.Single); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		start := time.Now()
+		var primaryChecks []time.Duration
+		check := func(_ context.Context, dev string, src netip.Addr, _ netip.AddrPort) (bool, error) {
+			if dev == m.cfg.MLO {
+				if src == p.PrimarySource {
+					primaryChecks = append(primaryChecks, time.Since(start))
+				} else {
+					cancel()
+				}
+			}
+			return true, nil
+		}
+		verify := func(context.Context, Config) error { return nil }
+		m.runService(ctx, p, io.Discard, check, verify, verify, "fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
+		if len(primaryChecks) != 3 || primaryChecks[0] != 5*time.Second || primaryChecks[2] != 5500*time.Millisecond || m.owned(m.cfg.MLO) != nil {
+			t.Fatalf("independent checks %v, selected %s", primaryChecks, m.Selected())
+		}
+	})
+}

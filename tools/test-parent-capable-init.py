@@ -239,6 +239,18 @@ procd_set_param() {
         self.assertIn('WMESH_BACKHAUL_ROUTE_WIRED_IF=eth0.120', env)
         self.assertIn('WMESH_BACKHAUL_ROUTE_SINGLE_IF=private-sta', env)
         self.assertIn('WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=198.18.81.2', env)
+        opt_in = 'WMESH_BACKHAUL_ROUTE_MARKED_RETURN=1'
+        self.assertNotIn(opt_in, env)
+        enabled = dict(wired, backhaul_route_marked_return='1')
+        result, argv = self.run_service(**enabled)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(opt_in, self.env_file.read_text().splitlines())
+        for missing in ('backhaul_route_service', 'backhaul_route_wired_if',
+                        'backhaul_route_primary_source'):
+            with self.subTest(missing=missing):
+                result, argv = self.run_service(**dict(enabled, **{missing: ''}))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(argv, [])
         for conflict in (dict(backhaul_route_scope='default'),
                          dict(backhaul_route_mlo_if='private-mld'),
                          dict(backhaul_route_same_phy='1')):

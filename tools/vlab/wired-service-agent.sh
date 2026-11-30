@@ -8,6 +8,10 @@ wired=${2:?spare virtio client NIC}
 peer=${3:?spare virtio peer NIC}
 stream=${4:-}
 carrier=${WMESH_LAB_CARRIER:-0}
+marked=${WMESH_LAB_MARKED_RETURN:-0}
+kill_probe=${WMESH_LAB_MARKED_KILL:-0}
+case "$kill_probe" in 0) ;; 1|2) test "$marked" = 1 ;; *) exit 2 ;; esac
+case "$marked" in 0) ;; 1) test "$carrier" = 1 ;; *) exit 2 ;; esac
 case "$carrier" in 0) ;; 1) test -z "$stream" ;; *) exit 2 ;; esac
 if [ -n "$stream" ]; then test -x "$stream"; fi
 d=$(mktemp -d /tmp/wired-service.XXXXXX)
@@ -129,7 +133,7 @@ p nft add table netdev wired_test
 p nft 'add chain netdev wired_test wire { type filter hook ingress device "svc-port" priority 0; policy accept; }'
 p nft 'add chain netdev wired_test wifi { type filter hook ingress device "ap-service" priority 0; policy accept; }'
 p nft add rule netdev wired_test wifi ip saddr 198.18.80.2 tcp dport 8080 counter
-c env WMESH_BACKHAUL_ROUTE_SERVICE=1 WMESH_BACKHAUL_ROUTE_SCOPE=service \
+c env WMESH_BACKHAUL_ROUTE_MARKED_RETURN="$marked" WMESH_BACKHAUL_ROUTE_SERVICE=1 WMESH_BACKHAUL_ROUTE_SCOPE=service \
     WMESH_BACKHAUL_ROUTE_WIRED_IF=svc-wire WMESH_BACKHAUL_ROUTE_SINGLE_IF=sta-service \
     WMESH_BACKHAUL_ROUTE_ADDR=198.18.80.2/30 WMESH_BACKHAUL_ROUTE_GW=198.18.80.1 \
     WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=198.18.82.2 WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=198.18.81.2 \
@@ -179,14 +183,69 @@ if [ "$carrier" = 1 ]; then
     c nft delete table inet carrier_gate
     await_event service_verified_on_wireless_fallback
     selected sta-service
+    if [ "$marked" = 1 ]; then
+        c ip -4 route del table 211 198.18.88.1/32 via 198.18.81.1 dev svc-wire 2>/dev/null ||
+            test -z "$(c ip -4 route show table 211 exact 198.18.88.1/32 2>/dev/null)"
+        c ip -4 route del table 211 198.18.81.0/30 dev svc-wire 2>/dev/null ||
+            test -z "$(c ip -4 route show table 211 exact 198.18.81.0/30 2>/dev/null)"
+        test -z "$(c ip -4 route show table 211 2>/dev/null)"
+    fi
     echo WAIT_FOR_HOST_CARRIER_UP
     n=0
     until [ "$(c cat /sys/class/net/svc-wire/carrier)" = 1 ]; do
         n=$((n+1)); [ "$n" -lt 100 ]; sleep .1
     done
+    if [ "$kill_probe" != 0 ]; then
+        # Hold the exact return dial while its private FIB entries are live.
+        c nft add table inet marked_kill
+        c nft 'add chain inet marked_kill out { type filter hook output priority 0; policy accept; }'
+        c nft 'add rule inet marked_kill out ip saddr 198.18.81.2 tcp dport 8080 drop'
+        n=0
+        until c ip -4 rule show | grep -q fwmark; do
+            n=$((n+1)); [ "$n" -lt 250 ]; sleep .05
+        done
+        actor=; writer=; watcher=
+        for process in $(ip netns pids "$cns"); do
+            [ "$(readlink /proc/"$process"/exe 2>/dev/null || true)" = "$bin" ] || continue
+            mode=$(tr '\000' '\n' < /proc/"$process"/cmdline | sed -n '2p')
+            case "$mode" in
+                agent) actor=$process ;;
+                _wired-probe-guard) writer=$process ;;
+                _wired-probe-watch) watcher=$process ;;
+            esac
+        done
+        test -n "$actor"; test -n "$writer"; test -n "$watcher"
+        kill -STOP "$writer"
+        c ip -4 rule show | grep fwmark
+        c ip -4 route show table all | grep onlink
+        case "$kill_probe" in
+            1) kill -KILL "$actor" "$writer" ;;
+            2) kill -KILL "$actor" ;;
+        esac
+        n=0
+        while c ip -4 rule show | grep -q fwmark || c ip -4 route show table all | grep -q onlink; do
+            n=$((n+1)); [ "$n" -lt 60 ]; sleep .05
+        done
+        [ "$(c ip -4 route show default)" = "$default" ]
+        if [ "$kill_probe" = 2 ]; then
+            test ! -e "/proc/$writer/status" || grep -Eq '^State:[[:space:]]+Z' "/proc/$writer/status"
+            echo 'Stopped writer, killed agent only: kernel terminated writer and independent watcher removed both entries'
+        else
+            echo 'Simultaneous agent and writer SIGKILL: independent watcher removed both entries'
+        fi
+        exit 0
+    fi
     await_event primary_service_verified_after_return
     selected svc-wire
     grep -E 'baseline_verified|wired_carrier_down|observation_error|verified_on_wireless|verified_after_return' "$d/agent.log"
+    if [ "$marked" = 1 ]; then
+        grep -q '^wired_return_probe_path_pinned$' "$d/agent.log"
+        test "$(grep -c '^marked_wired_return_tcp_verified$' "$d/agent.log")" -ge 3
+        test -z "$(c ip -4 route show table 211 2>/dev/null)"
+        c ip -4 rule show
+        if c ip -4 rule show | grep -q 'fwmark'; then exit 1; fi
+        if c ip -4 route show table all | grep -q 'onlink'; then exit 1; fi
+    fi
     echo 'PASS carrier recovery with both independent defaults preserved'
     exit 0
 fi

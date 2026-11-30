@@ -17,16 +17,20 @@ import (
 // recovery. PrimarySource is a separate, retained address on the MLD; without
 // it a verified fallback is held until an operator explicitly changes policy.
 type ServicePolicy struct {
-	WiredPrimary  bool
-	StandbySource netip.Addr
-	PrimarySource netip.Addr
-	Endpoint      netip.AddrPort
-	SamePHY       *SamePHYProof
-	PrimaryRepair *PrimaryRepairProof
+	MarkedWiredReturn bool
+	WiredPrimary      bool
+	StandbySource     netip.Addr
+	PrimarySource     netip.Addr
+	Endpoint          netip.AddrPort
+	SamePHY           *SamePHYProof
+	PrimaryRepair     *PrimaryRepairProof
 }
 
 func (p ServicePolicy) Validate(cfg Config) error {
 	primary := netip.MustParsePrefix(cfg.Address).Addr()
+	if p.MarkedWiredReturn && (!p.WiredPrimary || !p.PrimarySource.IsValid()) {
+		return errors.New("marked return probe requires wired service and independent primary source")
+	}
 	if p.WiredPrimary && (cfg.ServiceHost == "" || p.SamePHY != nil || p.PrimaryRepair != nil) {
 		return errors.New("wired primary requires a dedicated service host route and cannot request radio repair or same-PHY operation")
 	}
@@ -110,7 +114,8 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 		if err != nil {
 			return err
 		}
-		return m.runService(ctx, p, out, tcpService, verify, verify, "service_verified_on_wireless_fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
+		check := m.wiredReturnCheck(ctx, p, out, verify)
+		return m.runService(ctx, p, out, check, verify, verify, "service_verified_on_wireless_fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
 	}
 	mlo, err := readStationDevice(m.cfg.MLO)
 	if err != nil {
@@ -199,6 +204,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 	standbyFailures := 0
 	repairAttempts := 0
 	for ctx.Err() == nil {
+		nextPoll := retryInterval
 		owner, err := m.InspectOwner()
 		if errors.Is(err, errPartialOwnership) && p.WiredPrimary && m.cfg.WiredPrimary && m.Selected() == m.cfg.MLO {
 			handled, recoveryErr := m.recoverWithdrawnWired(ctx, p, check, standby, label, log)
@@ -287,7 +293,15 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 				goto retry
 			}
 			standbyFailures = 0
-			if p.PrimarySource.IsValid() && time.Since(fallbackAt) >= returnHold {
+			if p.PrimarySource.IsValid() {
+				// A healthy fallback waits for the full hold. Wake at
+				// its deadline when the ordinary retry would overshoot it.
+				if remaining := time.Until(fallbackAt.Add(returnHold)); remaining > 0 {
+					if p.WiredPrimary {
+						nextPoll = min(nextPoll, remaining)
+					}
+					goto retry
+				}
 				if repair != nil {
 					var primaryOK bool
 					primaryOK, err = check(ctx, m.cfg.MLO, p.PrimarySource, p.Endpoint)
@@ -328,7 +342,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			lastError = time.Now()
 			log("service_route_observation_error: " + err.Error())
 		}
-		if err := waitService(ctx, retryInterval); err != nil {
+		if err := waitService(ctx, nextPoll); err != nil {
 			return err
 		}
 	}
