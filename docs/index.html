@@ -763,13 +763,15 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="proof-copy reveal">
       <span class="sec-no">/ 03</span>
       <h2 id="proof-t">Link quality intelligence</h2>
-      <p>The daemon reads available nl80211 station and survey data from the kernel every two seconds.
-        Deterministic rules use link signal, rates, retries and activity; the optional neural model expects
-        17 features, including duration counters absent from the current T2 driver feed.</p>
+      <p>Every two seconds, cameshd reads the station and channel counters the driver provides.
+        Deterministic rules use signal, data rates, retries and airtime to detect link faults.
+        The 902-byte neural classifier stays off in the stable T2 profile because the driver omits some of its 17 inputs.</p>
       <ul class="evlist">
         <li><span class="tick">✓</span><span>Composite <span class="em">link score</span> uses available SNR, rate, channel and retry observations.</span></li>
         <li><span class="tick">✓</span><span>6 deterministic rules catch <span class="em">hard faults</span>: RSSI drop, retry spike, MCS collapse, silence.</span></li>
-        <li><span class="tick">✓</span><span>Integer-only <span class="em">MLP</span> benchmarked for ambiguous states; disabled in the T2 release pending input validation.</span></li>
+        <li><span class="tick">✓</span><span>In a separate 5&nbsp;GHz T2 trial, a congestion model using native driver counters warned
+          <span class="em">3.85 and 5.91 seconds</span> ahead of two of three eligible episodes. It also warned in two of 27 quiet windows.
+          The rate-based rule warned before one episode and in one quiet window. <a href="validation/evidence/t2-native-demand-v2-prospective-2026-11-30/README.md">Controlled two-router trial</a>.</span></li>
       </ul>
       <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
     </div>
