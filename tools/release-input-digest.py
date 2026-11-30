@@ -14,6 +14,7 @@ def input_paths():
         ROOT / name
         for name in (
             "go.mod",
+            "internal/predict/rule_student.bundle",
             "LICENSE",
             "install/files/etc/init.d/wmeshd",
             "install/files/etc/init.d/wmeshd-root-ap",
