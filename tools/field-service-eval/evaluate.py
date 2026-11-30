@@ -95,8 +95,10 @@ def evaluate(replay, probes, role, provenance):
               'interface': replay['interface'], 'peer': replay['peer'],
               'rf_sha256': replay['raw_trace_sha256'], 'model_sha256': replay['weights_sha256'],
               'service_sha256': provenance['service_sha256'], 'service_attempts': len(probes),
-              'service_onsets': len(events), 'scored_rf': 0, 'missing_counters': 0,
+              'service_onsets': len(events), 'service_onset_uptime_ms': events,
+              'scored_rf': 0, 'missing_counters': 0,
               'rf_presence_masks': {}, 'windows': {'positive': 0, 'negative': 0, 'censored': 0},
+              'window_rows': [],
               'models': {name: {'positive_warnings': 0, 'negative_warnings': 0, 'onsets_warned': 0,
                                 'onsets_with_eligible_rf': 0, 'negative_hours': 0.0}
                          for name in ('frozen', 'preupdate_student', 'previous_teacher', 'always_healthy')}}
@@ -111,13 +113,21 @@ def evaluate(replay, probes, role, provenance):
         key = str(rf['presence_mask'])
         result['rf_presence_masks'][key] = result['rf_presence_masks'].get(key, 0) + 1
         t = rf['uptime_ms']
+        detail = {'sequence': rf['sequence'], 'uptime_ms': t,
+                  'presence_mask': rf['presence_mask'],
+                  'teacher': rf.get('teacher'),
+                  'scores': {name: rf.get(name) for name in result['models']}}
         if rf['uptime_error_ms'] > 10:
             result['windows']['censored'] += 1
+            detail['outcome'] = 'censored_clock'
+            result['window_rows'].append(detail)
             continue
         candidates = [i for i, onset in enumerate(events)
                       if 2000 <= onset-t <= 10000 and covered_before_onset(probes, t, onset)]
         if candidates:
             result['windows']['positive'] += 1
+            detail['outcome'] = 'positive'
+            detail['onset_uptime_ms'] = events[candidates[0]]
             for name, counts in result['models'].items():
                 score = rf.get(name)
                 if score is None:
@@ -128,6 +138,7 @@ def evaluate(replay, probes, role, provenance):
                     warned_onsets[name].update(candidates)
         elif complete_zero_loss(probes, t, t+12000) and not any(0 <= onset-t <= 12000 for onset in events):
             result['windows']['negative'] += 1
+            detail['outcome'] = 'negative'
             for name, counts in result['models'].items():
                 score = rf.get(name)
                 if score is None:
@@ -137,6 +148,8 @@ def evaluate(replay, probes, role, provenance):
                     counts['negative_warnings'] += 1
         else:
             result['windows']['censored'] += 1
+            detail['outcome'] = 'censored_service_or_lead'
+        result['window_rows'].append(detail)
     for name, counts in result['models'].items():
         counts['onsets_with_eligible_rf'] = len(eligible_onsets[name])
         counts['onsets_warned'] = len(warned_onsets[name])
