@@ -31,6 +31,21 @@ func TestServiceHostRequiresExactProbeEndpoint(t *testing.T) {
 	}
 }
 
+func TestOneShotRecoveryRequiresExactServiceHost(t *testing.T) {
+	m := hostManager(t, hostInitialOps())
+	called := false
+	err := m.recoverServiceWithBaseline(context.Background(), netip.MustParseAddr("10.98.99.2"),
+		netip.MustParseAddrPort("198.18.20.2:8080"), &bytes.Buffer{},
+		func(context.Context, string, netip.Addr, netip.AddrPort) (bool, error) {
+			called = true
+			return true, nil
+		},
+		func(context.Context, Config) error { return nil }, time.Millisecond, "fallback", true)
+	if err == nil || called {
+		t.Fatalf("one-shot recovery accepted mismatched endpoint: err=%v probed=%v", err, called)
+	}
+}
+
 func fallbackOps() *fakeOps {
 	return &fakeOps{addr: map[string]bool{"wmbhsta0": true},
 		routes: []Route{{Gateway: "10.98.98.1", Device: "wmbhsta0", Metric: 100}}}

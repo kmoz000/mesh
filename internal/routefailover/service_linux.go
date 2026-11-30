@@ -201,6 +201,9 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 // The standalone diagnostic retains its stricter healthy-primary baseline.
 func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string, requireHealthyPrimary bool) error {
 	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
+	if m.cfg.ServiceHost != "" && dst.Addr().String() != m.cfg.ServiceHost {
+		return errors.New("service endpoint must match the dedicated service host route")
+	}
 	if !standby.Is4() || !dst.Addr().Is4() || !standby.IsGlobalUnicast() || !dst.Addr().IsGlobalUnicast() || standby == primary || standby == dst.Addr() || primary == dst.Addr() || dst.Port() == 0 {
 		return errors.New("distinct unicast primary, standby source and service endpoint required")
 	}

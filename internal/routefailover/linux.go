@@ -107,6 +107,10 @@ func (LinuxOps) HostRoutes(host string) ([]Route, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseHostRoutes(host, out)
+}
+
+func parseHostRoutes(host, out string) ([]Route, error) {
 	var routes []Route
 	for _, line := range strings.Split(strings.TrimSpace(out), "\n") {
 		if line == "" {
@@ -116,26 +120,58 @@ func (LinuxOps) HostRoutes(host string) ([]Route, error) {
 		if len(fields) == 0 || fields[0] != host && fields[0] != host+"/32" {
 			return nil, fmt.Errorf("routefailover: unexpected service host route %q", line)
 		}
-		for _, field := range fields {
-			if field == "src" || field == "prefsrc" || field == "nexthop" || field == "encap" || field == "nhid" {
-				return nil, fmt.Errorf("routefailover: service host route has unsupported ownership attributes %q", line)
-			}
-		}
 		var route Route
-		for i := 1; i+1 < len(fields); i++ {
+		var hasMetric, hasProto, hasTable, hasLinkdown bool
+		for i := 1; i < len(fields); i++ {
 			switch fields[i] {
-			case "via":
-				route.Gateway = fields[i+1]
-			case "dev":
-				route.Device = fields[i+1]
-			case "metric":
-				route.Metric, err = strconv.Atoi(fields[i+1])
-				if err != nil {
-					return nil, fmt.Errorf("routefailover: invalid service host route metric %q", line)
+			case "via", "dev", "metric", "proto", "table":
+				if i+1 >= len(fields) {
+					return nil, fmt.Errorf("routefailover: incomplete service host route %q", line)
 				}
+				key := fields[i]
+				i++
+				switch key {
+				case "via":
+					if route.Gateway != "" {
+						return nil, fmt.Errorf("routefailover: duplicate service host gateway %q", line)
+					}
+					route.Gateway = fields[i]
+				case "dev":
+					if route.Device != "" {
+						return nil, fmt.Errorf("routefailover: duplicate service host device %q", line)
+					}
+					route.Device = fields[i]
+				case "metric":
+					if hasMetric {
+						return nil, fmt.Errorf("routefailover: duplicate service host metric %q", line)
+					}
+					hasMetric = true
+					var err error
+					route.Metric, err = strconv.Atoi(fields[i])
+					if err != nil {
+						return nil, fmt.Errorf("routefailover: invalid service host route metric %q", line)
+					}
+				case "proto":
+					if hasProto || fields[i] != "boot" {
+						return nil, fmt.Errorf("routefailover: foreign service host protocol %q", line)
+					}
+					hasProto = true
+				case "table":
+					if hasTable || fields[i] != "main" {
+						return nil, fmt.Errorf("routefailover: foreign service host table %q", line)
+					}
+					hasTable = true
+				}
+			case "linkdown":
+				if hasLinkdown {
+					return nil, fmt.Errorf("routefailover: duplicate linkdown observation %q", line)
+				}
+				hasLinkdown = true
+			default:
+				return nil, fmt.Errorf("routefailover: unsupported service host route attribute %q", line)
 			}
 		}
-		if route.Gateway == "" || route.Device == "" {
+		if route.Gateway == "" || route.Device == "" || !hasMetric {
 			return nil, fmt.Errorf("routefailover: incomplete service host route %q", line)
 		}
 		routes = append(routes, route)
