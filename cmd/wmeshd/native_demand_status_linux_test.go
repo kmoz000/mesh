@@ -38,18 +38,83 @@ func TestNativeDemandPublishedStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := status("boot", 1001)
-	if s.Advisory == nil || *s.Advisory != *advice || s.Peer != peer || s.Expires != 6000 {
+	if s.Advisory == nil || *s.Advisory != *advice || s.LoadRule != nil || s.Peer != peer || s.Expires != 6000 {
 		t.Fatalf("unexpected available status %+v", s)
 	}
+	// An unmatched scheduler profile must not expose the measured-profile
+	// comparator, even when the generic model shadow remains available.
+	wrong := *advice
+	row.NativeLoadRule = &predict.NativeLoadRuleAdvice{SourceModelSHA256: advice.Model,
+		ObservedMbps: 12, ThresholdMbps: 9.122433116827096, Warning: true,
+		Profile: "matched_local_scheduler_profile_shadow"}
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = freshNativeStatus(path, "boot", 1001); err == nil {
+		t.Fatal("unmatched profile published native total-rate rule")
+	}
+	row.NativeDemand = &wrong
+	row.NativeLoadRule = nil
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if s := status("boot", 1001); s.LoadRule != nil {
+		t.Fatal("unmatched profile retained native rule")
+	}
+	matched := *advice
+	matched.Profile = "matched_local_scheduler_profile_shadow"
+	row.NativeDemand = &matched
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = freshNativeStatus(path, "boot", 1001); err == nil {
+		t.Fatal("matched profile accepted missing native rule")
+	}
+	row.NativeLoadRule = &predict.NativeLoadRuleAdvice{SourceModelSHA256: advice.Model,
+		ObservedMbps: 12, ThresholdMbps: 9.122433116827096, Warning: true,
+		Profile: matched.Profile}
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if s := status("boot", 1001); s.LoadRule == nil || !s.LoadRule.Warning {
+		t.Fatal("matched rule not published")
+	}
+	row.NativeLoadRule.ObservedMbps = 2
+	row.NativeLoadRule.Warning = false
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if s := status("boot", 1001); s.LoadRule == nil || s.LoadRule.Warning {
+		t.Fatal("matched below-threshold decision lost")
+	}
+	row.NativeLoadRule.Warning = true
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = freshNativeStatus(path, "boot", 1001); err == nil {
+		t.Fatal("contradictory native rule decision accepted")
+	}
+	row.NativeLoadRule.Warning = false
+	row.NativeLoadRule.SourceModelSHA256 = "foreign-model"
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = freshNativeStatus(path, "boot", 1001); err == nil {
+		t.Fatal("native rule from foreign model accepted")
+	}
+	row.NativeLoadRule.SourceModelSHA256 = advice.Model
+	if err = writer.Encode(row); err != nil {
+		t.Fatal(err)
+	}
 	for _, stale := range []nativeStatus{status("boot", 6000), status("new-boot", 1100), status("boot", 999)} {
-		if stale.Advisory != nil || stale.State != "unavailable" || stale.Reason != "expired" {
+		if stale.Advisory != nil || stale.LoadRule != nil || stale.State != "unavailable" || stale.Reason != "expired" {
 			t.Fatal("retained stale advice")
 		}
 	}
 	if err = writer.Encode(predict.SampleGap{Boot: "boot", Interface: "vap1", Ifindex: 9, Uptime: 3000, Reason: "peer_rssi_unavailable"}); err != nil {
 		t.Fatal(err)
 	}
-	if s := status("boot", 3001); s.Advisory != nil || s.Reason != "peer_rssi_unavailable" {
+	if s := status("boot", 3001); s.Advisory != nil || s.LoadRule != nil || s.Reason != "peer_rssi_unavailable" {
 		t.Fatal("gap retained score")
 	}
 	row.Uptime = 3003

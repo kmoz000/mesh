@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strings"
 	"syscall"
@@ -20,16 +21,17 @@ const nativeStatusPath = "/var/run/cameshd-native-demand.json"
 const nativeStatusTTLMS = 5000
 
 type nativeStatus struct {
-	Generation string                      `json:"publisher_id,omitempty"`
-	State      string                      `json:"state"`
-	Reason     string                      `json:"reason,omitempty"`
-	Boot       string                      `json:"kernel_boot_id,omitempty"`
-	Interface  string                      `json:"interface,omitempty"`
-	Peer       string                      `json:"peer,omitempty"`
-	Ifindex    int                         `json:"ifindex,omitempty"`
-	Observed   float64                     `json:"observed_uptime_ms,omitempty"`
-	Expires    float64                     `json:"expires_uptime_ms,omitempty"`
-	Advisory   *predict.NativeDemandAdvice `json:"native_service_congestion_advisory,omitempty"`
+	Generation string                        `json:"publisher_id,omitempty"`
+	State      string                        `json:"state"`
+	Reason     string                        `json:"reason,omitempty"`
+	Boot       string                        `json:"kernel_boot_id,omitempty"`
+	Interface  string                        `json:"interface,omitempty"`
+	Peer       string                        `json:"peer,omitempty"`
+	Ifindex    int                           `json:"ifindex,omitempty"`
+	Observed   float64                       `json:"observed_uptime_ms,omitempty"`
+	Expires    float64                       `json:"expires_uptime_ms,omitempty"`
+	Advisory   *predict.NativeDemandAdvice   `json:"native_service_congestion_advisory,omitempty"`
+	LoadRule   *predict.NativeLoadRuleAdvice `json:"native_total_rate_rule,omitempty"`
 }
 
 type nativeStatusWriter struct {
@@ -76,6 +78,7 @@ func (w *nativeStatusWriter) Encode(value any) error {
 	case predictSampleRow:
 		s.Boot, s.Interface, s.Ifindex, s.Observed = v.Boot, v.Interface, v.Ifindex, v.Uptime
 		s.Advisory = v.NativeDemand
+		s.LoadRule = v.NativeLoadRule
 		if s.Advisory != nil {
 			s.State = "available"
 		} else {
@@ -125,10 +128,21 @@ func freshNativeStatus(path, boot string, uptime float64) (nativeStatus, error) 
 	if s.Generation == "" || s.Interface == "" || s.Peer == "" ||
 		(s.State != "available" && s.State != "unavailable") ||
 		(s.State == "available" && (s.Ifindex <= 0 || s.Advisory == nil || s.Advisory.Model == "" || s.Advisory.Profile == "" || s.Advisory.Validation == "")) ||
-		(s.State == "unavailable" && (s.Advisory != nil || s.Reason == "")) {
+		(s.State == "unavailable" && (s.Advisory != nil || s.LoadRule != nil || s.Reason == "")) {
 		return nativeStatus{}, errors.New("incomplete native status")
 	}
 	if s.State == "available" {
+		matched := s.Advisory.Profile == "matched_local_scheduler_profile_shadow"
+		if matched != (s.LoadRule != nil) {
+			return nativeStatus{}, errors.New("native rule/profile mismatch")
+		}
+		if s.LoadRule != nil && (s.LoadRule.Profile != s.Advisory.Profile ||
+			s.LoadRule.SourceModelSHA256 != s.Advisory.Model ||
+			math.IsNaN(s.LoadRule.ObservedMbps) || math.IsInf(s.LoadRule.ObservedMbps, 0) || s.LoadRule.ObservedMbps < 0 ||
+			math.IsNaN(s.LoadRule.ThresholdMbps) || math.IsInf(s.LoadRule.ThresholdMbps, 0) || s.LoadRule.ThresholdMbps <= 0 ||
+			s.LoadRule.Warning != (s.LoadRule.ObservedMbps >= s.LoadRule.ThresholdMbps)) {
+			return nativeStatus{}, errors.New("invalid native total-rate rule")
+		}
 		// JSON zero values are valid scores and valid no-warning decisions;
 		// require field presence so a partial snapshot cannot imply either.
 		var fields struct {
@@ -137,13 +151,22 @@ func freshNativeStatus(path, boot string, uptime float64) (nativeStatus, error) 
 				Threshold *float64 `json:"warning_threshold"`
 				Warning   *bool    `json:"warning"`
 			} `json:"native_service_congestion_advisory"`
+			LoadRule struct {
+				Observed  *float64 `json:"observed_native_total_mbps"`
+				Threshold *float64 `json:"warning_threshold_mbps"`
+				Warning   *bool    `json:"warning"`
+			} `json:"native_total_rate_rule"`
 		}
 		if err = json.Unmarshal(data, &fields); err != nil || fields.Advisory.Score == nil || fields.Advisory.Threshold == nil || fields.Advisory.Warning == nil {
 			return nativeStatus{}, errors.New("incomplete native advisory decision")
 		}
+		if s.LoadRule != nil && (fields.LoadRule.Observed == nil || fields.LoadRule.Threshold == nil || fields.LoadRule.Warning == nil) {
+			return nativeStatus{}, errors.New("incomplete native rule decision")
+		}
 	}
 	if s.Boot != boot || s.Observed <= 0 || uptime < s.Observed || uptime >= s.Expires || s.Expires != s.Observed+nativeStatusTTLMS || !nativePublisherActive(path, s.Generation) {
 		s.Advisory = nil
+		s.LoadRule = nil
 		s.State = "unavailable"
 		s.Reason = "expired"
 	}

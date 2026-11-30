@@ -32,12 +32,24 @@ type NativeDemandAdvice struct {
 	Validation         string  `json:"validation_profile"`
 }
 
+// NativeLoadRuleAdvice is the fixed, development-set native payload-rate
+// comparator. It is published only after the operator verifies the measured
+// AP/peer scheduler profile; it never controls routing or radio settings.
+type NativeLoadRuleAdvice struct {
+	SourceModelSHA256 string  `json:"source_model_sha256"`
+	ObservedMbps      float64 `json:"observed_native_total_mbps"`
+	ThresholdMbps     float64 `json:"warning_threshold_mbps"`
+	Warning           bool    `json:"warning"`
+	Profile           string  `json:"profile"`
+}
+
 type NativeDemandForecaster struct {
 	model struct {
-		Version      int
-		Intercept    float64
-		Coefficients []float64
-		Threshold    float64
+		Version                 int
+		Intercept               float64
+		Coefficients            []float64
+		Threshold               float64
+		NativeLoadThresholdMbps float64 `json:"native_load_threshold_mbps"`
 	}
 	digest     string
 	link       NativeDemandLink
@@ -50,11 +62,33 @@ func NewNativeDemandForecaster() (*NativeDemandForecaster, error) {
 	if err := json.Unmarshal(nativeDemandWeights, &d.model); err != nil {
 		return nil, err
 	}
-	if d.model.Version != 1 || len(d.model.Coefficients) != 4 {
+	if d.model.Version != 1 || len(d.model.Coefficients) != 4 ||
+		math.IsNaN(d.model.NativeLoadThresholdMbps) || math.IsInf(d.model.NativeLoadThresholdMbps, 0) ||
+		d.model.NativeLoadThresholdMbps <= 0 {
 		return nil, fmt.Errorf("invalid native demand model")
 	}
 	d.digest = fmt.Sprintf("%x", sha256.Sum256(nativeDemandWeights))
 	return d, nil
+}
+
+// NativeLoadRule uses exactly the frozen total-rate threshold. The caller must
+// have received an Observe advisory for this same interval and independently
+// verified the live local scheduler allocation for the exact AP and peer.
+func (d *NativeDemandForecaster) NativeLoadRule(traffic *StationTrafficInterval, profileMatched bool) *NativeLoadRuleAdvice {
+	if !profileMatched || traffic == nil || traffic.TX == nil || traffic.RX == nil {
+		return nil
+	}
+	tx, rx := traffic.TX.BitsPerSecond, traffic.RX.BitsPerSecond
+	if math.IsNaN(tx) || math.IsNaN(rx) || math.IsInf(tx, 0) || math.IsInf(rx, 0) || tx < 0 || rx < 0 {
+		return nil
+	}
+	total := (tx + rx) / 1e6
+	if math.IsInf(total, 0) {
+		return nil
+	}
+	return &NativeLoadRuleAdvice{SourceModelSHA256: d.digest, ObservedMbps: total,
+		ThresholdMbps: d.model.NativeLoadThresholdMbps, Warning: total >= d.model.NativeLoadThresholdMbps,
+		Profile: "matched_local_scheduler_profile_shadow"}
 }
 
 // Observe consumes only native intervals from MeasureStationTraffic. That meter

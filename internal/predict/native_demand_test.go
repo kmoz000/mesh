@@ -93,6 +93,87 @@ func TestNativeDemandPhysicalHoldout(t *testing.T) {
 	}
 }
 
+// Frozen Python native_load baseline decisions from two independently acquired
+// physical T2 sessions. These sequences are deliberately not inferred from the
+// Go rule under test.
+func TestNativeLoadRulePhysicalParity(t *testing.T) {
+	cases := []struct {
+		name string
+		want []int
+	}{
+		{"t2-native-demand-5g/holdout", []int{13, 14, 15, 16, 27, 28, 29, 30, 31, 40, 41, 42, 43, 44, 54, 55, 56, 57, 58, 59, 60, 61}},
+		{"t2-native-demand-rc-cohort-2026-11-30", []int{20, 21, 22, 23, 24, 25, 26, 27, 28, 36, 37, 38, 39, 40, 41, 50, 51, 52, 53, 54, 55, 56, 57}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f, err := os.Open("../../docs/validation/evidence/" + tc.name + "/rf.jsonl.gz")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			z, err := gzip.NewReader(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer z.Close()
+			model, err := NewNativeDemandForecaster()
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := make(map[int]bool, len(tc.want))
+			for _, seq := range tc.want {
+				want[seq] = true
+			}
+			scan := bufio.NewScanner(z)
+			ready, warned := 0, 0
+			for scan.Scan() {
+				var row struct {
+					Name    string `json:"interface"`
+					Ifindex int
+					Traffic *StationTrafficInterval `json:"station_traffic"`
+					RF      struct {
+						Peer  string
+						Radio int
+						Seq   int  `json:"trace_sequence"`
+						Warm  bool `json:"score_available"`
+					}
+				}
+				if err := json.Unmarshal(scan.Bytes(), &row); err != nil {
+					t.Fatal(err)
+				}
+				mac, err := net.ParseMAC(row.RF.Peer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				link := NativeDemandLink{Interface: row.Name, Ifindex: row.Ifindex, Radio: row.RF.Radio,
+					Peer: [6]byte(mac), Frequency: 5745, Width: 80}
+				advice := model.Observe(link, row.RF.Seq, row.RF.Warm, row.Traffic)
+				if advice == nil {
+					continue
+				}
+				if model.NativeLoadRule(row.Traffic, false) != nil {
+					t.Fatal("unmatched profile received native rule")
+				}
+				rule := model.NativeLoadRule(row.Traffic, true)
+				if rule == nil || rule.ThresholdMbps != 9.122433116827096 ||
+					rule.SourceModelSHA256 != model.digest || rule.Warning != want[row.RF.Seq] {
+					t.Fatalf("sequence %d: rule %+v", row.RF.Seq, rule)
+				}
+				ready++
+				if rule.Warning {
+					warned++
+				}
+			}
+			if err := scan.Err(); err != nil {
+				t.Fatal(err)
+			}
+			if ready != 69 || warned != len(tc.want) {
+				t.Fatalf("ready=%d warned=%d expected=%d", ready, warned, len(tc.want))
+			}
+		})
+	}
+}
+
 func TestNativeDemandContinuity(t *testing.T) {
 	d, err := NewNativeDemandForecaster()
 	if err != nil {

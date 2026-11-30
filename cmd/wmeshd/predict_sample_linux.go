@@ -20,24 +20,25 @@ import (
 )
 
 type predictSampleRow struct {
-	Boot         string                          `json:"kernel_boot_id"`
-	Interface    string                          `json:"interface"`
-	Ifindex      int                             `json:"ifindex"`
-	Index        int                             `json:"sample_index,omitempty"`
-	Uptime       float64                         `json:"uptime_ms"`
-	ErrorMS      float64                         `json:"uptime_error_ms"`
-	RF           json.RawMessage                 `json:"rf"`
-	Rules        *predict.RuleResult             `json:"local_rules,omitempty"`
-	Version      int                             `json:"rule_student_version,omitempty"`
-	LearnRules   bool                            `json:"learn_rules,omitempty"`
-	Student      *predict.RuleStudentStats       `json:"current_rule_student,omitempty"`
-	Advisory     *missingCounterAdvisory         `json:"advisory_missing_counter_fallback,omitempty"`
-	Traffic      *predict.StationTrafficInterval `json:"station_traffic,omitempty"`
-	Demand       *demandAdvice                   `json:"service_congestion_advisory,omitempty"`
-	NativeDemand *predict.NativeDemandAdvice     `json:"native_service_congestion_advisory,omitempty"`
-	InactiveMs   uint32                          `json:"inactive_ms"`
-	RXBytes      uint64                          `json:"rx_bytes"`
-	RXWidth      uint8                           `json:"rx_bytes_bits"`
+	Boot           string                          `json:"kernel_boot_id"`
+	Interface      string                          `json:"interface"`
+	Ifindex        int                             `json:"ifindex"`
+	Index          int                             `json:"sample_index,omitempty"`
+	Uptime         float64                         `json:"uptime_ms"`
+	ErrorMS        float64                         `json:"uptime_error_ms"`
+	RF             json.RawMessage                 `json:"rf"`
+	Rules          *predict.RuleResult             `json:"local_rules,omitempty"`
+	Version        int                             `json:"rule_student_version,omitempty"`
+	LearnRules     bool                            `json:"learn_rules,omitempty"`
+	Student        *predict.RuleStudentStats       `json:"current_rule_student,omitempty"`
+	Advisory       *missingCounterAdvisory         `json:"advisory_missing_counter_fallback,omitempty"`
+	Traffic        *predict.StationTrafficInterval `json:"station_traffic,omitempty"`
+	Demand         *demandAdvice                   `json:"service_congestion_advisory,omitempty"`
+	NativeDemand   *predict.NativeDemandAdvice     `json:"native_service_congestion_advisory,omitempty"`
+	NativeLoadRule *predict.NativeLoadRuleAdvice   `json:"native_total_rate_rule,omitempty"`
+	InactiveMs     uint32                          `json:"inactive_ms"`
+	RXBytes        uint64                          `json:"rx_bytes"`
+	RXWidth        uint8                           `json:"rx_bytes_bits"`
 }
 
 // Sample the local radio at either end of a link without starting an agent,
@@ -236,6 +237,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		}
 		var serviceAdvice *demandAdvice
 		var nativeAdvice *predict.NativeDemandAdvice
+		var nativeLoadRule *predict.NativeLoadRuleAdvice
 		var traffic *predict.StationTrafficInterval
 		if demand != nil && state != nil {
 			warm := predict.V2WindowReady(state.v2Samples)
@@ -255,6 +257,7 @@ func runPredictSample(args []string, out io.Writer) error {
 					nativeAdvice.SchedulerLimitMbps = limit
 					if matched {
 						nativeAdvice.Profile = "matched_local_scheduler_profile_shadow"
+						nativeLoadRule = native.NativeLoadRule(traffic, matched)
 					}
 				}
 			}
@@ -262,7 +265,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		err = encoder.Encode(predictSampleRow{
 			Boot: strings.TrimSpace(string(boot)), Interface: *name, Ifindex: current.Ifindex,
 			Index: i + 1, Uptime: rfUptime, ErrorMS: rfUncertainty, RF: trace.Bytes(), Rules: teacher,
-			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic, NativeDemand: nativeAdvice,
+			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic, NativeDemand: nativeAdvice, NativeLoadRule: nativeLoadRule,
 			InactiveMs: station.InactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
 		})
 		if err != nil {
