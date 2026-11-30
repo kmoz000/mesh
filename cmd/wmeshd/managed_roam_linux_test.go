@@ -3,7 +3,6 @@
 package main
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"net"
@@ -51,54 +50,6 @@ func TestManagedSelectionRequiresFreshLocalAgreement(t *testing.T) {
 	}
 	if managedDebugPrefix.MatchString("1795997022.355: EAP log ssid=WNM: Transition to BSS " + b) {
 		t.Fatal("treated payload as trusted event")
-	}
-}
-
-func TestManagedAcceptedTargetAttemptHardwareOrdering(t *testing.T) {
-	const source = "06:03:7f:12:15:15"
-	const target = "0a:03:7f:12:15:15"
-	selectB := "WNM: Transition to BSS " + target + " based on BSS Transition Management Request (old BSSID " + source + " after_new_scan=0)"
-	accepted := "WNM: Send BSS Transition Management Response to " + source + " dialog_token=12 status=0 reason=0 delay=0"
-	trying := "Trying to associate with " + target + " (SSID='camesh-trial-local' freq=2417 MHz)"
-	start := time.Now()
-	s := &managedSelection{source: source, target: target, targetFreq: 2417}
-	if s.observe(selectB, start) || !s.observe(accepted, start.Add(time.Millisecond)) {
-		t.Fatal("protected selection not accepted")
-	}
-	if err := s.observeAttempt(trying, s.accepted.Add(1400*time.Microsecond)); err != nil || !s.targetAttempt {
-		t.Fatalf("exact target attempt not recognized: %v", err)
-	}
-	status := "wpa_state=COMPLETED\nbssid=" + source // QSDK STATUS still reports source.
-	if !nativeHandoffPending("SAE", status, source, target, s.targetAttempt) {
-		t.Fatal("would disconnect 46 ms after observed native target attempt")
-	}
-	if got := nativeObservationDeadline(s.accepted, "SAE", false).Sub(s.accepted); got != 400*time.Millisecond {
-		t.Fatalf("single TRY_ASSOC got %s initial grace", got)
-	}
-	if got := nativeObservationDeadline(s.accepted, "SAE", true).Sub(s.accepted); got != 900*time.Millisecond {
-		t.Fatalf("four-way progress got %s maximum grace", got)
-	}
-	if got := nativeObservationDeadline(s.accepted, "FT-SAE", false).Sub(s.accepted); got != 900*time.Millisecond {
-		t.Fatalf("FT policy got %s grace", got)
-	}
-	for _, wrong := range []string{
-		"Trying to associate with 02:03:7f:12:15:15 (SSID='camesh-trial-local' freq=2417 MHz)",
-		"Trying to associate with " + target + " (SSID='camesh-trial-local' freq=2462 MHz)",
-	} {
-		fresh := &managedSelection{source: source, target: target, targetFreq: 2417, accepted: time.Now()}
-		if err := fresh.observeAttempt(wrong, fresh.accepted.Add(time.Millisecond)); err == nil || fresh.targetAttempt {
-			t.Fatalf("foreign target/frequency accepted: %s", wrong)
-		}
-	}
-	stale := &managedSelection{source: source, target: target, targetFreq: 2417, accepted: time.Now()}
-	if err := stale.observeAttempt(trying, stale.accepted.Add(nativeAttemptProbe+time.Millisecond)); err != nil || stale.targetAttempt {
-		t.Fatal("stale native attempt became current evidence")
-	}
-	log := bufio.NewReader(strings.NewReader("1795997022.355: csta24: " + trying + "\n"))
-	current := &managedSelection{source: source, target: target, targetFreq: 2417, accepted: time.Now()}
-	partial := ""
-	if err := watchLogTargetAttempt(log, &partial, current); err != nil || !current.targetAttempt {
-		t.Fatalf("private log target attempt not consumed: %v", err)
 	}
 }
 
@@ -293,7 +244,7 @@ func TestManagedRecoveryLetsNativeFTSAEComplete(t *testing.T) {
 			return "FAIL", nil
 		}
 	})
-	if err := m.recover("", source, target, &managedSelection{accepted: time.Now()}, nil); err != nil {
+	if err := m.recover("", source, target, nil); err != nil {
 		t.Fatal(err)
 	}
 	if writes != 0 || reads != 3 {
@@ -305,21 +256,19 @@ func TestManagedNativeGraceFollowsSuiteAndProgress(t *testing.T) {
 	const source = "02:00:00:00:00:00"
 	for _, tc := range []struct {
 		name, akm, state, bssid string
-		observed, pending       bool
+		pending                 bool
 	}{
-		{"healthy SAE source", "SAE", "COMPLETED", source, false, false},
-		{"observed SAE attempt while old status lingers", "SAE", "COMPLETED", source, true, true},
-		{"healthy FT source", "FT-SAE", "COMPLETED", source, false, true},
-		{"SAE authenticating without evidence", "SAE", "AUTHENTICATING", source, false, false},
-		{"SAE target associating", "SAE", "ASSOCIATING", "02:00:00:00:01:00", false, true},
-		{"FT target associating", "FT-SAE", "ASSOCIATING", "02:00:00:00:01:00", false, true},
-		{"observed disconnected handoff", "SAE", "DISCONNECTED", source, true, true},
-		{"disconnected without evidence", "FT-SAE", "DISCONNECTED", source, false, false},
-		{"unknown state", "SAE", "", source, true, false},
+		{"healthy SAE source", "SAE", "COMPLETED", source, false},
+		{"healthy FT source", "FT-SAE", "COMPLETED", source, true},
+		{"SAE authenticating", "SAE", "AUTHENTICATING", source, false},
+		{"SAE target associating", "SAE", "ASSOCIATING", "02:00:00:00:01:00", true},
+		{"FT target associating", "FT-SAE", "ASSOCIATING", "02:00:00:00:01:00", true},
+		{"disconnected", "FT-SAE", "DISCONNECTED", source, false},
+		{"unknown state", "SAE", "", source, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status := "wpa_state=" + tc.state + "\nbssid=" + tc.bssid
-			if got := nativeHandoffPending(tc.akm, status, source, "02:00:00:00:01:00", tc.observed); got != tc.pending {
+			if got := nativeHandoffPending(tc.akm, status, source, "02:00:00:00:01:00"); got != tc.pending {
 				t.Fatalf("pending=%v want %v", got, tc.pending)
 			}
 		})
@@ -352,11 +301,7 @@ func TestManagedObservesSAETargetHandshake(t *testing.T) {
 				n++
 				return status + "\nwpa_state=" + state, nil
 			})
-			accepted := time.Now()
-			if tc.grace == 0 {
-				accepted = accepted.Add(-nativeHandoffGrace)
-			}
-			ok, err := m.observeNative(source, target, accepted, true)
+			ok, err := m.observeNative(source, target, time.Now().Add(tc.grace))
 			if ok != tc.complete || (err != nil) != tc.rejected || n != len(tc.states) {
 				t.Fatalf("complete=%v err=%v reads=%d", ok, err, n)
 			}

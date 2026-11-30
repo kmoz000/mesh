@@ -23,11 +23,9 @@ import (
 )
 
 const (
-	managedTimeout        = 400 * time.Millisecond
-	managedActionTimeout  = 1200 * time.Millisecond
-	nativeHandoffGrace    = 900 * time.Millisecond
-	nativeSAEAttemptGrace = 400 * time.Millisecond
-	nativeAttemptProbe    = 80 * time.Millisecond
+	managedTimeout       = 400 * time.Millisecond
+	managedActionTimeout = 1200 * time.Millisecond
+	nativeHandoffGrace   = 900 * time.Millisecond
 )
 
 type managedControl interface {
@@ -79,16 +77,14 @@ func (m managedStation) complete(status, bssid string) bool {
 		roamField(status, "bssid") == bssid
 }
 
-func nativeHandoffPending(akm, status, source, target string, observedTargetAttempt bool) bool {
+func nativeHandoffPending(akm, status, source, target string) bool {
 	state, peer := roamField(status, "wpa_state"), roamField(status, "bssid")
 	if state == "COMPLETED" {
-		return peer == source && (akm == "FT-SAE" || observedTargetAttempt)
+		return akm == "FT-SAE" && peer == source
 	}
 	switch state {
 	case "SCANNING", "AUTHENTICATING", "ASSOCIATING", "ASSOCIATED", "4WAY_HANDSHAKE", "GROUP_HANDSHAKE":
-		return akm == "FT-SAE" || observedTargetAttempt || peer == target
-	case "DISCONNECTED":
-		return observedTargetAttempt
+		return akm == "FT-SAE" || peer == target
 	}
 	return false
 }
@@ -96,15 +92,7 @@ func nativeHandoffPending(akm, status, source, target string, observedTargetAtte
 // BTM acceptance and starting the rollback process can both race the native
 // handshake. Share one deadline across both observations so a stalled target
 // still gets one guarded recovery, without interrupting a healthy handoff.
-func nativeObservationDeadline(accepted time.Time, akm string, fourWayProgress bool) time.Time {
-	if akm == "FT-SAE" || fourWayProgress {
-		return accepted.Add(nativeHandoffGrace)
-	}
-	return accepted.Add(nativeSAEAttemptGrace)
-}
-
-func (m managedStation) observeNative(source, target string, accepted time.Time, observedTargetAttempt bool) (bool, error) {
-	fourWayProgress := false
+func (m managedStation) observeNative(source, target string, deadline time.Time) (bool, error) {
 	for {
 		s := m.read("STATUS")
 		if m.complete(s, target) {
@@ -120,19 +108,11 @@ func (m managedStation) observeNative(source, target string, accepted time.Time,
 		if peer != "" && peer != source && peer != target {
 			return false, errors.New("station moved to another BSS")
 		}
-		state := roamField(s, "wpa_state")
-		if observedTargetAttempt && peer == target && roamField(s, "id") == m.id &&
-			(state == "4WAY_HANDSHAKE" || state == "GROUP_HANDSHAKE") &&
-			(roamField(s, "ssid") == "" || roamField(s, "ssid") == m.ssid) &&
-			(roamField(s, "key_mgmt") == "" || roamField(s, "key_mgmt") == m.requiredAKM()) &&
-			(roamField(s, "pmf") == "" || roamField(s, "pmf") == "2") {
-			fourWayProgress = true
-		}
-		pending := nativeHandoffPending(m.requiredAKM(), s, source, target, observedTargetAttempt)
+		pending := nativeHandoffPending(m.requiredAKM(), s, source, target)
 		if peer == target && !pending {
 			return false, errors.New("unexpected association state at target")
 		}
-		remaining := time.Until(nativeObservationDeadline(accepted, m.requiredAKM(), fourWayProgress))
+		remaining := time.Until(deadline)
 		if !pending || remaining <= 0 {
 			if peer == target && (roamField(s, "id") != m.id || roamField(s, "ssid") != m.ssid) {
 				return false, errors.New("target profile identity unconfirmed")
@@ -169,14 +149,10 @@ func (m managedStation) restore(target string) error {
 
 var selectionLine = regexp.MustCompile(`^WNM: Transition to BSS ([[:xdigit:]:]{17}) based on BSS Transition Management Request \(old BSSID ([[:xdigit:]:]{17}) after_new_scan=[01]\)$`)
 var responseLine = regexp.MustCompile(`^WNM: Send BSS Transition Management Response to ([[:xdigit:]:]{17}) dialog_token=([0-9]{1,3}) status=0 reason=0 delay=0$`)
-var nativeAttemptLine = regexp.MustCompile(`^Trying to associate with ([[:xdigit:]:]{17}) \([^\r\n]{0,160}freq=([0-9]{4,5}) MHz\)$`)
 
 type managedSelection struct {
 	source, target string
-	targetFreq     int
 	selected       time.Time
-	accepted       time.Time
-	targetAttempt  bool
 }
 
 func (s *managedSelection) observe(line string, now time.Time) bool {
@@ -199,81 +175,14 @@ func (s *managedSelection) observe(line string, now time.Time) bool {
 			return false
 		}
 		token, _ := strconv.Atoi(m[2])
-		if token > 0 && token <= 255 {
-			s.accepted = now
-			return true
-		}
-		return false
+		return token > 0 && token <= 255
 	}
 	return false
 }
 
-// Only a local supplicant DEBUG record after this exact accepted selection
-// can extend the native handoff window. A foreign target aborts without a
-// forced disconnect; a stale or wrong-frequency line is never evidence.
-func (s *managedSelection) observeAttempt(line string, now time.Time) error {
-	if s.accepted.IsZero() || now.Before(s.accepted) || now.Sub(s.accepted) > nativeAttemptProbe {
-		return nil
-	}
-	m := nativeAttemptLine.FindStringSubmatch(line)
-	if m == nil {
-		return nil
-	}
-	freq, err := strconv.Atoi(m[2])
-	if err != nil || !strings.EqualFold(m[1], s.target) || freq != s.targetFreq {
-		return errors.New("native attempt to another BSS or frequency")
-	}
-	s.targetAttempt = true
-	return nil
-}
-
 // Accept only the supplicant's own DEBUG message prefix. SSID dumps and
 // arbitrary strings embedded in other debug messages cannot supply an event.
-var managedDebugPrefix = regexp.MustCompile(`^(?:[0-9]+\.[0-9]+: |<[0-9]>)(?:[[:alnum:]_.-]+: )?((?:WNM: |Trying to associate with ).*)$`)
-
-func watchControlTargetAttempt(c *hostapd.Conn, selection *managedSelection) error {
-	end := selection.accepted.Add(nativeAttemptProbe)
-	for time.Now().Before(end) {
-		line, err := c.WaitEvent("", min(10*time.Millisecond, time.Until(end)))
-		if errors.Is(err, hostapd.ErrTimeout) {
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if m := managedDebugPrefix.FindStringSubmatch(line); m != nil {
-			if err := selection.observeAttempt(m[1], time.Now()); err != nil || selection.targetAttempt {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-func watchLogTargetAttempt(reader *bufio.Reader, partial *string, selection *managedSelection) error {
-	end := selection.accepted.Add(nativeAttemptProbe)
-	for time.Now().Before(end) {
-		part, err := reader.ReadSlice('\n')
-		if len(part)+len(*partial) > 8192 {
-			return errors.New("oversized supplicant record")
-		}
-		*partial += string(part)
-		if err == io.EOF {
-			time.Sleep(min(10*time.Millisecond, time.Until(end)))
-			continue
-		}
-		if err != nil {
-			return err
-		}
-		if m := managedDebugPrefix.FindStringSubmatch(strings.TrimSpace(*partial)); m != nil {
-			if err := selection.observeAttempt(m[1], time.Now()); err != nil || selection.targetAttempt {
-				return err
-			}
-		}
-		*partial = ""
-	}
-	return nil
-}
+var managedDebugPrefix = regexp.MustCompile(`^(?:[0-9]+\.[0-9]+: |<[0-9]>)(?:[[:alnum:]_.-]+: )?(WNM: .*)$`)
 
 // A native target completion is a read-only success. Only an observed local
 // selection permits the caller to force a disconnect or pin a BSSID.
@@ -304,7 +213,7 @@ func waitManagedSelection(socket, logPath string, target *managedSelection, dura
 				return false, err
 			}
 			if m := managedDebugPrefix.FindStringSubmatch(line); m != nil && target.observe(m[1], time.Now()) {
-				return false, watchControlTargetAttempt(c, target)
+				return false, nil
 			}
 		}
 	} else {
@@ -352,7 +261,7 @@ func waitManagedSelection(socket, logPath string, target *managedSelection, dura
 			m := managedDebugPrefix.FindStringSubmatch(strings.TrimSpace(partial))
 			partial = ""
 			if m != nil && target.observe(m[1], time.Now()) {
-				return false, watchLogTargetAttempt(reader, &partial, target)
+				return false, nil
 			}
 		}
 	}
@@ -496,14 +405,12 @@ func (m managedStation) disconnect() error {
 	return errors.New("disconnect acknowledged but disconnected state unconfirmed")
 }
 
-func (m managedStation) recover(socket, source, target string, selection *managedSelection, lock *os.File) (err error) {
+func (m managedStation) recover(socket, source, target string, lock *os.File) (err error) {
 	if !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
 		return errors.New("network changed before recovery")
 	}
-	if selection == nil || selection.accepted.IsZero() {
-		return errors.New("accepted transition missing before recovery")
-	}
-	if completed, err := m.observeNative(source, target, selection.accepted, selection.targetAttempt); err != nil || completed {
+	untilNative := time.Now().Add(nativeHandoffGrace)
+	if completed, err := m.observeNative(source, target, untilNative); err != nil || completed {
 		if completed {
 			fmt.Println("managed-roam: native target authorized")
 		}
@@ -558,7 +465,7 @@ func (m managedStation) recover(socket, source, target string, selection *manage
 	}()
 	// Arming the rollback child can itself take long enough for the native
 	// handoff to finish. Recheck before the first disruptive command.
-	if completed, err := m.observeNative(source, target, selection.accepted, selection.targetAttempt); err != nil || completed {
+	if completed, err := m.observeNative(source, target, untilNative); err != nil || completed {
 		if completed {
 			fmt.Println("managed-roam: native target authorized")
 		}
@@ -635,28 +542,16 @@ func runManagedRoam(args []string) error {
 	if len(rows) != 2 || !strings.HasPrefix(rows[1], m.id+"\t") || !strings.Contains(rows[1], "[CURRENT]") {
 		return errors.New("requires a single selected managed profile")
 	}
-	var targetFreq int
 	validTarget := func() bool {
-		detail := m.read("BSS " + *target)
-		freq, err := strconv.Atoi(roamField(detail, "freq"))
-		if err != nil || freq <= 0 || (targetFreq != 0 && freq != targetFreq) {
-			return false
-		}
 		if m.akm == "FT-SAE" {
-			if !backhaul.ProtectedFTSAEPair(m.read("BSS "+*source), detail, sm, tm, m.ssid, 2*time.Minute) {
-				return false
-			}
-		} else if !backhaul.ProtectedSAENeighbor(detail, tm, m.ssid, 2*time.Minute) {
-			return false
+			return backhaul.ProtectedFTSAEPair(m.read("BSS "+*source), m.read("BSS "+*target), sm, tm, m.ssid, 2*time.Minute)
 		}
-		targetFreq = freq
-		return true
+		return backhaul.ProtectedSAENeighbor(m.read("BSS "+*target), tm, m.ssid, 2*time.Minute)
 	}
 	if !validTarget() {
 		return errors.New("target SAE/PMF neighbor could not be verified")
 	}
-	selection := &managedSelection{source: *source, target: *target, targetFreq: targetFreq}
-	native, err := waitManagedSelection(*socket, *logPath, selection, *wait, func() bool {
+	native, err := waitManagedSelection(*socket, *logPath, &managedSelection{source: *source, target: *target}, *wait, func() bool {
 		return m.complete(m.read("STATUS"), *target) && m.sameProfile() &&
 			m.read("GET_NETWORK "+m.id+" bssid") == "FAIL" && validTarget()
 	})
@@ -670,7 +565,7 @@ func runManagedRoam(args []string) error {
 	if !validTarget() {
 		return errors.New("target neighbor changed")
 	}
-	if err = m.recover(*socket, *source, *target, selection, lock); err != nil {
+	if err = m.recover(*socket, *source, *target, lock); err != nil {
 		return err
 	}
 	if !m.complete(m.read("STATUS"), *target) || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
