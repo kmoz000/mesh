@@ -1,0 +1,44 @@
+Mon Nov 30 06:19:24 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+	addr 00:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	type AP
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+ath1	get_ampdu:64
+ath1	get_amsdu:3
+ath1	get_ba_bufsize:6
+ath1	get_maxampdu:3
+ath1	get_vhtmaxampdu:7
+ath1	get_he_max_ampdu_len_exp:3
+ath1	get_he_amsdu_in_ampdu_supp:1
+wmbh1	get_ba_bufsize:6
+		config_get wnm "$vif" wnm
+		[ -n "$wnm" ] && "$device_if" "$ifname" wnm "$wnm"
+
+		config_get ampdu "$vif" ampdu
+		[ -n "$ampdu" ] && "$device_if" "$ifname" ampdu "$ampdu"
+
+		config_get amsdu "$vif" amsdu
+		[ -n "$amsdu" ] && "$device_if" "$ifname" amsdu "$amsdu"
+
+		config_get maxampdu "$vif" maxampdu
+		[ -n "$maxampdu" ] && "$device_if" "$ifname" maxampdu "$maxampdu"
+
+		config_get vhtmaxampdu "$vif" vhtmaxampdu
+		[ -n "$vhtmaxampdu" ] && "$device_if" "$ifname" vhtmaxampdu "$vhtmaxampdu"
+
+		config_get setaddbaoper "$vif" setaddbaoper
+		[ -n "$setaddbaoper" ] && "$device_if" "$ifname" setaddbaoper "$setaddbaoper"
+
+		config_get addbaresp "$vif" addbaresp
+		[ -n "$addbaresp" ] && "$device_if" "$ifname" $addbaresp
+
+		config_get addba "$vif" addba
+		[ -n "$addba" ] && "$device_if" "$ifname" addba $addba
+
+		config_get delba "$vif" delba
+		[ -n "$delba" ] && "$device_if" "$ifname" delba $delba
+
+		config_get_bool stafwd "$vif" stafwd 0
+drwxr-xr-x    2 root     root             0 Nov 26 15:55 .
+drwxr-xr-x    7 root     root             0 Nov 26 15:55 ..
