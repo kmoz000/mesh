@@ -66,7 +66,12 @@ parent_switch() {
 	node C "$1" "$2"; node A "$3" "$4"; node B "$5" "$6"
 	in_ C ip addr add 10.77.0.1/24 dev br-mesh
 	in_ A ip addr add 10.77.0.2/24 dev br-mesh
-	in_ B ip addr add 10.77.0.3/24 dev br-mesh
+	case "$case_name" in
+		parent-cold-rc5|parent-cold-next)
+			profile=${case_name##*-}
+			for space in A B C; do in_ "$space" cp "/root/ca-cold-$profile" /root/cameshd || return 1; done ;;
+		*) in_ B ip addr add 10.77.0.3/24 dev br-mesh ;;
+	esac
 	parent_ap C "$1" wmbh0 && parent_ap A "$4" wmbh1 || return 1
 	root_bss=$(in_ C cat /sys/class/net/wmbh0/address)
 	relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
@@ -85,8 +90,23 @@ parent_switch() {
 	if [ "$case_name" = parent-degraded-relay ]; then
 		initial_bss=$root_bss target_bss=$relay_bss
 	fi
-	parent_agent B "$BID" "$KEY_B" wl-high "$initial_bss" -parent-trial-experimental \
-		-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1
+	case "$case_name" in
+		parent-cold-*)
+			printf '%s\n' "$KEY_B" | in_ B sh -c 'umask 077; cat >/etc/wmeshd/control.key' || return 1
+			in_ B sh /root/ca-cold-relay-init.sh "$profile" "$NET" "$BID" "$CID" "$initial_bss" || return 1
+			cold_pid=$(in_ B cat /tmp/run/wmeshd.pid)
+			cold_start=$(awk '{print $22}' "/proc/$cold_pid/stat")
+			wait_ 25 linked B || return 1
+			if in_ B ip -4 route get 10.77.0.1 >/dev/null 2>&1; then return 1; fi
+			printf 'station_associated_before_address parent=%s delay_seconds=8\n' "$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')"
+			sleep 8
+			in_ B ip addr add 10.77.0.3/24 dev br-mesh || return 1
+			in_ B ip route get 10.77.0.1
+			printf 'address_added_after_association pid=%s start_ticks=%s\n' "$cold_pid" "$cold_start" ;;
+		*)
+			parent_agent B "$BID" "$KEY_B" wl-high "$initial_bss" -parent-trial-experimental \
+				-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1 ;;
+	esac
 	wait_ 25 reach B 10.77.0.1 || return 1
 	if [ "$case_name" = parent-service-rotation ]; then
 		in_ B wpa_cli -i wmbhsta0 scan >/dev/null || return 1
@@ -176,6 +196,15 @@ parent_switch() {
 		in_ A mv "$relay_ctrl/.readback-held" "$relay_ctrl/wmbh1" || return 1
 		echo "relay_readback_unavailable_seconds=18"
 	fi
+	if [ "$case_name" = parent-cold-rc5 ]; then
+		sleep 15
+		test "$(awk '{print $22}' "/proc/$cold_pid/stat")" = "$cold_start" || return 1
+		tr '\000' ' ' <"/proc/$cold_pid/cmdline" | grep -q -- '-parent-trial-' && return 1
+		still=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+		[ "$still" = "$initial_bss" ] && ! parent_reconciled && reach B 10.77.0.1 || return 1
+		echo "negative_control same_process=$cold_pid parent=$still reachable=1 parent_worker_absent=1"
+		return 0
+	fi
 	wait_ 90 parent_reconciled || return 1
 	if [ "$case_name" = parent-service-rotation ]; then
 		in_ C hostapd_cli -p "/var/run/hostapd-$2" -i wmbh-rogue status | grep -q '^state=ENABLED' || return 1
@@ -227,6 +256,11 @@ parent_switch() {
 	} /packets transmitted/ { sent=$1; received=$4 }
 	END { if (sent<2 || received!=count) exit 1;
 		printf "sent=%d received=%d max_reply_gap_ms=%.1f\n", sent, received, gap*1000 }' /tmp/parent-pings || return 1
+	if [ "$case_name" = parent-cold-next ]; then
+		test "$(awk '{print $22}' "/proc/$cold_pid/stat")" = "$cold_start" || return 1
+		printf 'cold_shortcut same_process=%s start_ticks=%s\n' "$cold_pid" "$cold_start"
+		in_ C grep 'parent-trial: reconciled' /tmp/wmeshd.log
+	fi
 	echo "reconciled_parent=$final authorized_on=$proof_node station=$sta"
 }
 
