@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"net"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -59,7 +58,7 @@ func (f fakeForward) Verify(_ context.Context, _ string, _ ParentAssociation) er
 
 func testOwnedLinkTrial(t *testing.T, noJoin bool) (*OwnedLinkParentTrial, *trialCommandLog, **Link) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "supplicant")
+	path := shortSupplicantSocketPath(t)
 	server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +165,7 @@ func TestCurrentParentAssociationRequiresUnchangedOwnedSecurity(t *testing.T) {
 		{"foreign BSSID lock", "SAE", "2", "02:01:02:03:04:07", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "supplicant")
+			path := shortSupplicantSocketPath(t)
 			server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
 			if err != nil {
 				t.Fatal(err)

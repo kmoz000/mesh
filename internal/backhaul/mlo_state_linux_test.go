@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"wantasticmesh/internal/hostapd"
 )
@@ -204,5 +205,53 @@ func TestAttachMLOInspectsSurvivorWhenPartnerVdevIsAbsent(t *testing.T) {
 	cfg.Links[0].IfName = "wmesh-test-missing-first"
 	if _, err := AttachMLO(cfg); err == nil {
 		t.Fatal("adopted MLO with no existing link vdev")
+	}
+}
+
+// A late status from the failed member has the same textual shape as the
+// surviving member's answer. Inject it just as the new query reaches the
+// server, including when the radios are using unpinned channel discovery.
+func TestMLOLateMemberReplyCannotMaskSurvivor(t *testing.T) {
+	path := shortSupplicantSocketPath(t)
+	server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	go func() {
+		var stale *net.UnixAddr
+		var buf [256]byte
+		for {
+			n, peer, err := server.ReadFromUnix(buf[:])
+			if err != nil {
+				return
+			}
+			switch string(buf[:n]) {
+			case "IFNAME=wmbhml0 STATUS":
+				stale = peer
+			case "IFNAME=wmbhml1 STATUS":
+				if stale != nil {
+					_, _ = server.WriteToUnix([]byte("wpa_state=DISCONNECTED\n"), stale)
+				}
+				_, _ = server.WriteToUnix([]byte("bssid=02:03:7f:12:56:57\nfreq=5955\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"), peer)
+			}
+		}
+	}()
+	cfg := mloTestConfig()
+	cfg.GlobalCtrl = path
+	for i := range cfg.Links {
+		cfg.Links[i].FreqMHz = 0
+	}
+	g, err := hostapd.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := &MLO{cfg: cfg, g: g}
+	defer m.Detach()
+	for i := 0; i < 2; i++ {
+		state, err := m.readState(100 * time.Millisecond)
+		if err != nil || len(state.Active) != 1 || state.Primary != "wmbhml1" || state.Active[0] != state.Primary {
+			t.Fatalf("round %d: state %+v err %v", i, state, err)
+		}
 	}
 }

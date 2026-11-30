@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"wantasticmesh/internal/hostapd"
@@ -31,6 +32,9 @@ const interfaceTool = "iw"
 type MLO struct {
 	cfg MLOConfig
 	g   *hostapd.Conn
+
+	stateMu    sync.Mutex
+	statusConn *hostapd.Conn // readback only; retired on any ambiguous reply
 }
 
 // MLDPhy returns the wiphy that hosts multi-link devices ("mld-phy0" on the
@@ -172,14 +176,37 @@ func (m *MLO) wait(timeout time.Duration) error {
 // MLO association and select the single-link fallback. If no completed link
 // remains, return the first query error for the normal recovery path.
 func (m *MLO) State() (MLOState, error) {
-	if m == nil || m.g == nil {
+	return m.readState(2 * time.Second)
+}
+
+func (m *MLO) readState(timeout time.Duration) (MLOState, error) {
+	if m == nil {
+		return MLOState{}, errors.New("backhaul: multi-link is detached")
+	}
+	m.stateMu.Lock()
+	defer m.stateMu.Unlock()
+	if m.g == nil {
 		return MLOState{}, errors.New("backhaul: multi-link is detached")
 	}
 	status := map[string]string{}
 	var firstErr error
 	for _, l := range m.cfg.Links {
-		s, err := m.g.Request("IFNAME="+l.IfName+" STATUS", 2*time.Second)
+		if m.statusConn == nil {
+			c, err := hostapd.Open(m.g.Path())
+			if err != nil {
+				if firstErr == nil {
+					firstErr = fmt.Errorf("backhaul: open status socket for %s: %w", l.IfName, err)
+				}
+				continue
+			}
+			m.statusConn = c
+		}
+		s, err := m.statusConn.Request("IFNAME="+l.IfName+" STATUS", timeout)
 		if err != nil {
+			// Global control replies have no request or interface tag. A late
+			// reply must never become another link's status or a join reply.
+			m.statusConn.Close()
+			m.statusConn = nil
 			if firstErr == nil {
 				firstErr = fmt.Errorf("backhaul: status %s: %w", l.IfName, err)
 			}
@@ -249,7 +276,16 @@ func AttachMLO(cfg MLOConfig) (*MLO, error) {
 
 // Detach closes the control connection without changing the links.
 func (m *MLO) Detach() {
-	if m != nil && m.g != nil {
+	if m == nil {
+		return
+	}
+	m.stateMu.Lock()
+	defer m.stateMu.Unlock()
+	if m.statusConn != nil {
+		m.statusConn.Close()
+		m.statusConn = nil
+	}
+	if m.g != nil {
 		m.g.Close()
 		m.g = nil
 	}
