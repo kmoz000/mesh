@@ -1,0 +1,152 @@
+[
+  {
+    "phase": "baseline",
+    "direction": "up",
+    "receiver_bytes": 1464266832,
+    "elapsed_s": 8.18,
+    "common_receiver_gbps": 1.43205,
+    "loaded_icmp_sent": 82,
+    "loaded_icmp_received": 82,
+    "loaded_p95_ms": 7.325,
+    "tcp_retransmissions": 0,
+    "in_load_peer_histogram": {
+      "wmbh0_rx": {
+        "nss1": 60,
+        "nss2": 4642,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      },
+      "csta6_tx": {
+        "nss1": 0,
+        "nss2": 4853,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      }
+    }
+  },
+  {
+    "phase": "baseline",
+    "direction": "down",
+    "receiver_bytes": 1603460176,
+    "elapsed_s": 8.06,
+    "common_receiver_gbps": 1.59152,
+    "loaded_icmp_sent": 81,
+    "loaded_icmp_received": 81,
+    "loaded_p95_ms": 12.373,
+    "tcp_retransmissions": 0,
+    "in_load_peer_histogram": {
+      "wmbh0_tx": {
+        "nss1": 0,
+        "nss2": 10750,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      },
+      "csta6_rx": {
+        "nss1": 739,
+        "nss2": 10221,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      }
+    }
+  },
+  {
+    "phase": "steered",
+    "direction": "up",
+    "receiver_bytes": 1930525728,
+    "elapsed_s": 8.06,
+    "common_receiver_gbps": 1.91615,
+    "loaded_icmp_sent": 81,
+    "loaded_icmp_received": 81,
+    "loaded_p95_ms": 15.296,
+    "tcp_retransmissions": 0,
+    "in_load_peer_histogram": {
+      "wmbh0_rx": {
+        "nss1": 224,
+        "nss2": 15030,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      },
+      "csta6_tx": {
+        "nss1": 0,
+        "nss2": 15847,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      }
+    }
+  },
+  {
+    "phase": "steered",
+    "direction": "down",
+    "receiver_bytes": 1888258608,
+    "elapsed_s": 8.06,
+    "common_receiver_gbps": 1.8742,
+    "loaded_icmp_sent": 81,
+    "loaded_icmp_received": 81,
+    "loaded_p95_ms": 15.061,
+    "tcp_retransmissions": 0,
+    "in_load_peer_histogram": {
+      "wmbh0_tx": {
+        "nss1": 0,
+        "nss2": 20155,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      },
+      "csta6_rx": {
+        "nss1": 1579,
+        "nss2": 19079,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      }
+    }
+  },
+  {
+    "phase": "paced",
+    "direction": "up",
+    "receiver_bytes": 1911345336,
+    "elapsed_s": 8.05,
+    "common_receiver_gbps": 1.89947,
+    "loaded_icmp_sent": 81,
+    "loaded_icmp_received": 81,
+    "loaded_p95_ms": 15.088,
+    "tcp_retransmissions": 0,
+    "in_load_peer_histogram": {
+      "wmbh0_rx": {
+        "nss1": 392,
+        "nss2": 23029,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      },
+      "csta6_tx": {
+        "nss1": 0,
+        "nss2": 24331,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      }
+    }
+  },
+  {
+    "phase": "paced",
+    "direction": "down",
+    "receiver_bytes": 1851476624,
+    "elapsed_s": 8.07,
+    "common_receiver_gbps": 1.83542,
+    "loaded_icmp_sent": 81,
+    "loaded_icmp_received": 81,
+    "loaded_p95_ms": 14.641,
+    "tcp_retransmissions": 0,
+    "in_load_peer_histogram": {
+      "wmbh0_tx": {
+        "nss1": 0,
+        "nss2": 29208,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      },
+      "csta6_rx": {
+        "nss1": 2368,
+        "nss2": 27613,
+        "nss_over_2": 0,
+        "modal_mcs": 13
+      }
+    }
+  }
+]

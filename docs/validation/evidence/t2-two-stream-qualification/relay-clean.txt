@@ -1,0 +1,6 @@
+wmbhsta0	get_nss:4
+wmbhsta0	get_eht_rxmcsmap:-1
+wmbhsta0	get_eht_txmcsmap:-1
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+private-relay-vif-address-stage-absent

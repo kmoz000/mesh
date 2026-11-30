@@ -1,0 +1,12 @@
+6733:		config_get nss "$vif" nss
+6734:		[ -n "$nss" ] && "$device_if" "$ifname" nss "$nss"
+3058:		config_get nss "$vif" nss
+3059:		[ -n "$nss" ] && iwpriv "$ifname" nss "$nss"
+	 get_nss                        
+	 eht_txmcsmap                   
+	 get_eht_txmcsmap               
+	 eht_rxmcsmap                   
+	 get_eht_rxmcsmap               
+	 get_eht_ul_nss                 
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
