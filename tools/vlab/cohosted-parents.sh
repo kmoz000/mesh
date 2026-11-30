@@ -97,19 +97,18 @@ authorized(){
 	rolecmd "$r" hostapd_cli -p "/var/run/hostapd-$phy" -i "$vif" sta "$mac" |
 		grep '^flags=' | grep -F '[MFP]' | grep -F '[AUTHORIZED]'
 }
-if [ "${1:-}" = down ]; then [ -f "$stage/guest-owned" ] && cleanup; exit; fi
 elf=${1:?absolute guest cameshd ELF path}
 [ -x "$elf" ] && [ -x /root/wmesh-measure-endpoint ]
 [ ! -e "$stage" ]
 for n in P Q E; do test ! -e "/var/run/netns/cap4$n"; done
-# Only simulated PHYs may be removed or moved.
+# Start with no PHYs, so cleanup can remove only radios this run created.
 for p in /sys/class/ieee80211/*; do
-	[ -e "$p" ] || continue
-	case "$(readlink -f "$p/device")" in */mac80211_hwsim/*) ;; *) echo "non-hwsim radio $p"; exit 1;; esac
+	[ ! -e "$p" ] || { echo "guest already has a wireless PHY: $p"; exit 1; }
 done
+[ ! -e /sys/module/mac80211_hwsim ] || { echo "guest hwsim module already in use"; exit 1; }
 umask 077; mkdir -m700 "$stage"; echo guest >"$stage/guest-owned"
 trap 'cleanup' EXIT
-[ ! -e /sys/module/mac80211_hwsim ] || rmmod mac80211_hwsim
+trap 'exit 1' HUP INT TERM
 insmod mac80211_hwsim radios=4
 sleep 1
 set -- $(ls /sys/class/ieee80211 | sort -V)
