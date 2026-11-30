@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Run the unpinned parent fixture in an already booted disposable vlab guest.
 
-Usage: parent-unpinned-admission.py BINARY stock|patched|fault|strong-fault OUT.json
+Usage: parent-unpinned-admission.py BINARY stock|patched|fault OUT.json
+       parent-unpinned-admission.py BINARY strong-fault OUT.json WMEDIUMD_ARM64
 The guest is always torn down, including on a failed assertion. This copies
 only guest fixture scripts and the supplied binary; it never touches routers.
 """
@@ -14,9 +15,13 @@ import vlab
 
 
 def main():
-    binary, arm, output = sys.argv[1:]
+    if len(sys.argv) not in (4, 5):
+        raise SystemExit(__doc__)
+    binary, arm, output = sys.argv[1:4]
     if arm not in ("stock", "patched", "fault", "strong-fault"):
         raise SystemExit("invalid arm")
+    if (arm == "strong-fault") != (len(sys.argv) == 5):
+        raise SystemExit("strong-fault requires the ARM64 wmediumd binary")
     if not vlab.running():
         raise SystemExit("disposable vlab guest is not running")
     here = Path(__file__).resolve().parent
@@ -30,6 +35,11 @@ def main():
         data["fixture_sha256"][name] = hashlib.sha256((here / name).read_bytes()).hexdigest()
     try:
         vlab.push(binary)
+        if arm == "strong-fault":
+            medium = Path(sys.argv[4])
+            data["medium_sha256"] = hashlib.sha256(medium.read_bytes()).hexdigest()
+            vlab.vm("cat >/tmp/ca-wmediumd-rf && chmod 700 /tmp/ca-wmediumd-rf",
+                    stdin=medium.read_bytes())
         command = "parent-unpinned" + ("-strong-fault" if arm == "strong-fault"
                                        else "-fault" if arm == "fault" else "")
         try:

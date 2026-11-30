@@ -120,6 +120,16 @@ up() {
 }
 
 down() {
+	if [ -f /tmp/ca-parent-medium.pid ]; then
+		medium_pid=$(cat /tmp/ca-parent-medium.pid)
+		case "$medium_pid" in
+			""|*[!0-9]*) ;;
+			*) if [ "$(readlink "/proc/$medium_pid/exe")" = /tmp/ca-wmediumd-rf ]; then
+				kill "$medium_pid" 2>/dev/null || true
+			fi ;;
+		esac
+		rm -f /tmp/ca-parent-medium.pid
+	fi
 	for n in C A B; do
 		[ -s $LAB/$n/pid ] || continue
 		ns=$(readlink /proc/$(pid $n)/ns/net 2>/dev/null) || continue

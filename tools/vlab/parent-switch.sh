@@ -262,7 +262,19 @@ parent_unpinned() {
     in_ A ip addr add 10.77.0.2/24 dev br-mesh
     in_ B ip addr add 10.77.0.3/24 dev br-mesh
     echo STAGE_relay_ap; parent_ap A "$4" wmbh1
-    if [ "$mode" = strong-fault ]; then in_ A iw dev wmbh1 set txpower fixed 0 || return 1; fi
+    if [ "$mode" = strong-fault ]; then
+        cat > /tmp/ca-parent-medium.cfg <<'CONFIG'
+ifaces : {
+ ids = ["42:00:00:00:00:00", "42:00:00:00:01:00", "42:00:00:00:02:00", "42:00:00:00:03:00", "42:00:00:00:04:00", "42:00:00:00:05:00"];
+ links = ((0, 5, 35), (3, 5, 15));
+};
+CONFIG
+        /tmp/ca-wmediumd-rf -c /tmp/ca-parent-medium.cfg -l 6 >/tmp/ca-parent-medium.log 2>&1 </dev/null &
+        echo $! >/tmp/ca-parent-medium.pid
+        sleep 1
+        kill -0 "$(cat /tmp/ca-parent-medium.pid)" || return 1
+        echo MEDIUM_MATRIX root_leaf_snr=35 relay_leaf_snr=15
+    fi
     relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
     echo STAGE_leaf_supplicant; supplicant B; bridge_sta B
     parent_agent B "$BID" "$KEY_B" wl-high '' -parent-trial-experimental \
@@ -284,11 +296,19 @@ parent_unpinned() {
     echo STAGE_leaf_reach; wait_ 25 reach B 10.77.0.1
     sta=$(in_ B cat /sys/class/net/wmbhsta0/address)
     if [ "$mode" = strong-fault ]; then
-        in_ B wpa_cli -i wmbhsta0 scan >/dev/null || return 1
-        sleep 2
-        scan=$(in_ B wpa_cli -i wmbhsta0 scan_results)
+        echo ROOT_AP_STATUS; in_ C hostapd_cli -p "/var/run/hostapd-$1" -i wmbh0 status | grep -E "^(state|freq|bssid|ssid)=" || true
+        scan=
+        for attempt in $(seq 1 10); do
+            scan=$(in_ B iw dev wmbhsta0 scan freq 2412 2>/tmp/ca-scan-error | awk '
+                /^BSS / { mac=$2; sub(/\(.*/, "", mac) }
+                /signal:/ { if(mac!="") print mac, $2 }
+            ')
+            printf 'SCAN_NL80211_ATTEMPT=%d\n%s\n' "$attempt" "$scan"
+            printf '%s\n' "$scan" | grep -Fq "$root_bss" && printf '%s\n' "$scan" | grep -Fq "$relay_bss" && break
+            sleep 0.5
+        done
         printf '%s\n' "$scan" | awk -v root="$root_bss" -v relay="$relay_bss" '
-            $1==root {r=$3; seenr=1} $1==relay {a=$3; seena=1}
+            $1==root {r=$2; seenr=1} $1==relay {a=$2; seena=1}
             END {if (!seenr || !seena || r-a<15) exit 1;
                  printf "SCAN_ROOT_STRONGER root_dbm=%d relay_dbm=%d delta_db=%d\n", r,a,r-a}' || return 1
         still=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')

@@ -19,32 +19,44 @@ requests arriving without that mark were dropped. The pretrial drop counter
 was zero. Thus the rollback arm tested a candidate-only service failure while
 the original path remained usable.
 
-The stronger-candidate variant lowered only the simulated relay AP's
-transmit power and required an actual leaf scan with root RSSI at least
-15 dB stronger before starting the controller. Its first attempt made the
-guest stop answering SSH at the banner stage. After a disposable guest
-restart, the bounded retry reached the scan gate but exited before
-`SCAN_ROOT_STRONGER`, before the candidate fault, and before a controller
-trial. The leaf was still on the old relay at −50 dBm. The scan's exact
-two-RSSI values were not captured, so this is a failed setup rather than a
-measured stronger-candidate rollback. Both attempts were torn down; the
-second abort receipt is archived. **No stronger-candidate rollback claim**
-is made.
+## Stronger candidate with a measured client scan
+
+The first power-only attempt did not produce a signal gap. The follow-up
+used the existing hwsim wmediumd SNR matrix: root C → leaf B 35 dB and
+relay A → leaf B 15 dB. The leaf first associated with relay A while C's
+AP did not exist. Once C appeared, a direct nl80211 scan on that same leaf
+station showed C at **−56 dBm** and A at **−76 dBm**, a 20 dB gap. The
+source was still associated to A. The candidate-only ingress fault was
+then armed with a zero drop counter before starting the controller.
+
+| Binary | Trial result | Leaf association and service after trial |
+| --- | --- | --- |
+| Earlier patch `ccd61f93910f...` | Trial 1 queued; leaf transaction rejected; no reconciliation in 90 seconds | **Wrong:** `iw link` and `STATUS` showed failed root C `42:00:00:00:00:00` even though original network 0 said `any [CURRENT]` and temporary pinned root network 1 was disabled. Source-bound ping 0/5; root fault counter dropped six requests. |
+| Exact-BSSID return patch `535093aad74d...` (`ca621d0`) | Trial 1 reconciled `outcome=3` in 6.56 seconds | Old relay A `42:00:00:00:03:00`; original network 0 remained `any [CURRENT]` and `GET_NETWORK 0 bssid` returned `FAIL`. Source-bound ping 5/5, 0% loss. |
+
+The same matrix, key, BSSID identities, candidate-only fault, and guest
+scripts were used for both arms. These receipts establish the old wildcard
+rollback failure and the corrected exact-BSSID return in this guest; they
+do not establish radio performance on physical devices.
 
 ## Reproduce
 
 Boot the repository's existing vlab guest on port 2222. Run
-`tools/vlab/parent-unpinned-admission.py BINARY stock|patched|fault|strong-fault OUT.json`
-for each arm, with the stock and patched ARM64 executables supplied explicitly.
+`tools/vlab/parent-unpinned-admission.py BINARY stock|patched|fault OUT.json`
+for the original three arms. For the measured stronger-candidate pair, run
+`tools/vlab/parent-unpinned-admission.py BINARY strong-fault OUT.json WMEDIUMD_ARM64`
+once with each binary. The tested static ARM64 wmediumd SHA-256 was
+`d8ba811f16b262d8c1ca5e0efde54b334cd4c932f07d222078fd78c0f8114fb1`.
 The runner installs the exact two guest scripts alongside the binary, records
 the controller and leaf logs/readbacks, and runs `lab down` in a `finally`
 block. The stronger arm refuses to proceed without both BSSIDs in the leaf's
 scan and a measured signal gap of at least 15 dB.
 
-The three completed raw receipts and one aborted setup receipt are in
+The five completed raw receipts and one aborted setup receipt are in
 `evidence/parent-unpinned-admission-2026-11-30/*.json.gz`. The first two
 receipts predate the runner's later extra `leaf_root_ping` field; their
 setup output itself records `STAGE_leaf_reach` and the returned wait time.
 All three runs finished with the lab down before the next run. The aborted
 stronger arm required terminating its unresponsive disposable QEMU guest.
-The bounded retry ran `lab down` and left `/lab/phys` absent.
+The two measured stronger arms each ran `lab down` and left `/lab/phys`
+absent.
