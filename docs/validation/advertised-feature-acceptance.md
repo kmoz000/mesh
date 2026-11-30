@@ -27,6 +27,8 @@ On the existing 6 GHz backhaul the frozen congestion model warned before all thr
 
 A subsequent preregistered 6 GHz holdout deliberately separated moderate bursts, gradual overload and abrupt overload. The on-device model warned before both gradual onsets and neither abrupt onset. It warned in 14 of 83 quiet windows. Eleven of those warnings occurred in the two moderate-only blocks. All 2,950 independent echo transactions succeeded. [Mixed-load scores and receipts](evidence/t2-native-mixed-demand/README.md)
 
+A new prospective capture tested gradual, abrupt and moderate-only workloads in both directions. The direction-invariant challenger and V2 each predicted both gradual slowdowns and missed both abrupt ones. Quiet-window warnings fell from 14/83 to 10/83. The challenger missed all nine eligible events in three separate historical 5 GHz sessions, where V2 detected six. It remains a research model. [Matched physical results](evidence/t2-directional-demand-holdout/README.md)
+
 On 5 GHz the frozen congestion model warned before 6 of 9 eligible slowdowns across three held-out controlled sessions on one pair. The rate rule warned before 4. Only the last session was prospective for the model. [Paired prediction results](evidence/t2-native-demand-paired/README.md)
 
 | Feature | Current evidence | Release gate |
