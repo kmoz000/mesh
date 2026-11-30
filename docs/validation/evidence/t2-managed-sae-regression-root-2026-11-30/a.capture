@@ -1,0 +1,5 @@
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on capfddnckni1, link-type EN10MB (Ethernet), capture size 100 bytes
+216 packets captured
+216 packets received by filter
+0 packets dropped by kernel
