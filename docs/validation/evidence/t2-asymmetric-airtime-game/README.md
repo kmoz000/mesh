@@ -17,7 +17,7 @@ The minimum airtime fraction across all revised PHY-only runs was 5.53%, compare
 
 ## Reproduction
 
-Use the exact simulator source at 4d6235ca with planner 81e73760 for the arithmetic baseline and 30329d2a for the traffic-weighted fallback. For each planner, run the commands below. When replaying the old revision use a disposable checkout and copy only `tools/airtime-game/{main.go,directional.go,directional_test.go}` from 4d6235ca. Neither comparison modifies planner code. The original seed/default invocation also produced byte-identical output before and after the simulator extension on both revisions.
+Use the exact simulator source at 90aca857 with planner 81e73760 for the arithmetic baseline and 30329d2a for the traffic-weighted fallback. For each planner, run the commands below. When replaying the old revision use a disposable checkout and copy only `tools/airtime-game/{main.go,directional.go,directional_test.go}` from 90aca857. Neither comparison modifies planner code. The original seed/default invocation also produced byte-identical output before and after the simulator extension on both revisions.
 
 ```sh
 go test ./tools/airtime-game
