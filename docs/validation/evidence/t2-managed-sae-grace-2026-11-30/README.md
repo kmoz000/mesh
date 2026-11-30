@@ -25,7 +25,9 @@ source authorization with MFP before BTM, target authorization with MFP,
 and paired target TCP SYN/SYN-ACK traffic. For the first two trials, its
 matched TCP gaps were 2.684960 and 2.632178 seconds with zero capture drops
 (root companion commit `ec191dd9`). In the final trial, root reported target
-authorization 0.93 seconds after invitation. The station probe scheduler's
+authorization 0.93 seconds after invitation and an independent 1.794352-second
+matched TCP gap with zero capture drops (root companion commit `c5edf767`).
+The station probe scheduler's
 maximum start lateness was 7.364, 7.423 and 1.085 ms respectively; these
 misses were deadline failures, not packet-loss measurements.
 
@@ -34,7 +36,9 @@ response-to-disconnect and strict service gaps versus the flat-grace trial.
 One run per candidate on separately recreated physical fixtures is too small
 to qualify a latency distribution or attribute the entire difference to the
 code. The final 1.8-second strict service gap still does **not** meet a
-subsecond client-roaming objective. These were two BSSIDs on one root radio
+subsecond client-roaming objective; it also remains slower than an earlier
+physical A→B baseline of about 1.3 seconds under a related fixture. These
+were two BSSIDs on one root radio
 and a managed T2 station, not cross-node or consumer-client roaming.
 
 `grace900.tgz`, `progress.tgz` and `ftonly.tgz` retain the allowlisted
