@@ -83,7 +83,7 @@ func TestParentServiceSamplerSourceBoundAndAttested(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	got, err := s.Sample(ctx, *a)
-	if err != nil || got.UploadBps == 0 || got.DownloadBps == 0 || got.RTT <= 0 {
+	if err != nil || got.UploadBps == 0 || got.DownloadBps == 0 || got.RTT <= 0 || got.UploadConnect <= 0 {
 		t.Fatalf("sample=%+v err=%v", got, err)
 	}
 	if *routes != 3 || *dials != 2 {

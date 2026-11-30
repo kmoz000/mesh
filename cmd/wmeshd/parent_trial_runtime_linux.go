@@ -62,8 +62,8 @@ func (s parentTrialServiceSampler) Sample(ctx context.Context, a backhaul.Parent
 		stage = "candidate"
 	}
 	if err == nil {
-		fmt.Printf("parent-service: id=%d stage=%s bssid=%x upload_bps=%d download_bps=%d connect_us=%d\n",
-			s.id, stage, a.BSSID, m.UploadBps, m.DownloadBps, m.RTT.Microseconds())
+		fmt.Printf("parent-service: id=%d stage=%s bssid=%x upload_bps=%d download_bps=%d connect_us=%d upload_connect_us=%d\n",
+			s.id, stage, a.BSSID, m.UploadBps, m.DownloadBps, m.RTT.Microseconds(), m.UploadConnect.Microseconds())
 	} else {
 		fmt.Printf("parent-service: id=%d stage=%s bssid=%x unavailable\n", s.id, stage, a.BSSID)
 	}

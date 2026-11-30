@@ -20,17 +20,18 @@ import (
 )
 
 type result struct {
-	At          time.Time                  `json:"at"`
-	Source      string                     `json:"source"`
-	Destination string                     `json:"destination"`
-	Interface   string                     `json:"interface"`
-	Port        uint16                     `json:"port"`
-	Bytes       uint32                     `json:"bytes"`
-	Association backhaul.ParentAssociation `json:"association"`
-	UploadBps   uint64                     `json:"upload_bps,omitempty"`
-	DownloadBps uint64                     `json:"download_bps,omitempty"`
-	ConnectRTT  int64                      `json:"connect_rtt_ns,omitempty"`
-	Error       string                     `json:"error,omitempty"`
+	At            time.Time                  `json:"at"`
+	Source        string                     `json:"source"`
+	Destination   string                     `json:"destination"`
+	Interface     string                     `json:"interface"`
+	Port          uint16                     `json:"port"`
+	Bytes         uint32                     `json:"bytes"`
+	Association   backhaul.ParentAssociation `json:"association"`
+	UploadBps     uint64                     `json:"upload_bps,omitempty"`
+	DownloadBps   uint64                     `json:"download_bps,omitempty"`
+	ConnectRTT    int64                      `json:"connect_rtt_ns,omitempty"`
+	UploadConnect int64                      `json:"upload_connect_ns,omitempty"`
+	Error         string                     `json:"error,omitempty"`
 }
 
 func main() {
@@ -71,6 +72,7 @@ func main() {
 		fail(&r, err.Error())
 	}
 	r.UploadBps, r.DownloadBps, r.ConnectRTT = sample.UploadBps, sample.DownloadBps, sample.RTT.Nanoseconds()
+	r.UploadConnect = sample.UploadConnect.Nanoseconds()
 	printJSON(r)
 }
 

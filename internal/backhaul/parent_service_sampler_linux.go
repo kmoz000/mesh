@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"wantasticmesh/internal/iproute"
@@ -85,7 +86,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	if err := s.attest(probeCtx, association, true); err != nil {
 		return PathServiceSample{}, err
 	}
-	var connectRTT time.Duration
+	var connectNS atomic.Int64
 	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true, DisableCompression: true, MaxConnsPerHost: 1,
 		MaxResponseHeaderBytes: 8 << 10,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -102,7 +103,9 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 				d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IP(s.source.AsSlice())}}
 				conn, err = d.DialContext(ctx, family, net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port))))
 			}
-			connectRTT = time.Since(start)
+			if err == nil {
+				connectNS.Store(time.Since(start).Nanoseconds())
+			}
 			return conn, err
 		},
 	}
@@ -128,6 +131,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 		return PathServiceSample{}, fmt.Errorf("backhaul: upload sample: %w", err)
 	}
 	ackElapsed := time.Since(uploadStart)
+	uploadConnect := time.Duration(connectNS.Swap(0))
 	ackBody := make([]byte, 1)
 	n, bodyErr := ack.Body.Read(ackBody)
 	_ = ack.Body.Close()
@@ -168,7 +172,8 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	if err := s.attest(probeCtx, association, false); err != nil {
 		return PathServiceSample{}, err
 	}
-	if connectRTT <= 0 || elapsed <= 0 {
+	connectRTT := time.Duration(connectNS.Load())
+	if uploadConnect <= 0 || connectRTT <= 0 || elapsed <= 0 {
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
 	// Including connection and request overhead gives a conservative goodput
@@ -178,7 +183,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	if uploadBps == 0 || downloadBps == 0 {
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
-	return PathServiceSample{UploadBps: uploadBps, DownloadBps: downloadBps, RTT: connectRTT}, nil
+	return PathServiceSample{UploadBps: uploadBps, DownloadBps: downloadBps, RTT: connectRTT, UploadConnect: uploadConnect}, nil
 }
 
 type zeroSampleReader struct{}
