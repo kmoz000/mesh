@@ -10,7 +10,13 @@ import (
 	"slices"
 )
 
+type RulePriorComparison struct {
+	Version int              `json:"student_version"`
+	Stats   RuleStudentStats `json:"same_input_preupdate_stats"`
+}
+
 type RuleStudentReplay struct {
+	Alternate    *RulePriorComparison   `json:"counterfactual_student,omitempty"`
 	LiveVerified int                    `json:"live_student_windows_verified,omitempty"`
 	Boot         string                 `json:"boot"`
 	Interface    string                 `json:"interface"`
@@ -43,21 +49,27 @@ type RuleStudentReplayRow struct {
 // ReplayRuleStudent starts cold for one recorded predict-sample session.
 // Traffic outcomes never supply labels for current-rule imitation.
 func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error) {
-	return replayRuleStudent(base, input, false)
+	return replayRuleStudent(base, input, false, false)
 }
 
 // ReplayRuleStudentRows adds causal per-window scores for independently
 // labelled service evaluation. Teacher imitation still updates only after
 // each prediction; service outcomes are never fed to the student.
 func ReplayRuleStudentRows(base *MLPV2, input io.Reader) (*RuleStudentReplay, error) {
-	return replayRuleStudent(base, input, true)
+	return replayRuleStudent(base, input, true, false)
 }
 
-func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStudentReplay, error) {
+// CompareRuleStudentPriors also runs the other prior on the same ordered
+// teacher windows. Only the recorded version is checked against live output.
+func CompareRuleStudentPriors(base *MLPV2, input io.Reader) (*RuleStudentReplay, error) {
+	return replayRuleStudent(base, input, false, true)
+}
+
+func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) (*RuleStudentReplay, error) {
 	if base == nil {
 		return nil, errors.New("cannot replay without a V2 model")
 	}
-	var student RuleStudent
+	var student, alternate RuleStudent
 	var previous feedbackSample
 	var seen, unlabelled, missing, liveVerified int
 	var prior uint8
@@ -82,6 +94,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 		}
 		if seen == 1 {
 			student.legacyPrior = row.RuleStudentVersion < RuleStudentVersion
+			alternate.legacyPrior = !student.legacyPrior
 		}
 		if row.LiveStudent != nil && (!row.LearnRules || !rf.Scored || row.Teacher == nil) {
 			return nil, errors.New("live student without a scored teacher window")
@@ -122,6 +135,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			if row.LearnRules {
 				// Missing rule observations discard the live per-peer residual.
 				student = RuleStudent{legacyPrior: student.legacyPrior}
+				alternate = RuleStudent{legacyPrior: alternate.legacyPrior}
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -139,6 +153,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			}
 			if row.LearnRules {
 				student = RuleStudent{legacyPrior: student.legacyPrior}
+				alternate = RuleStudent{legacyPrior: alternate.legacyPrior}
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -158,6 +173,9 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			alwaysHealthyErrors[label]++
 		}
 		student.Observe(base, f, label)
+		if compare {
+			alternate.Observe(base, f, label)
+		}
 		if row.LearnRules {
 			if row.LiveStudent == nil || *row.LiveStudent != student.Stats {
 				return nil, fmt.Errorf("live student disagrees with causal replay at sample %d", seen)
@@ -175,8 +193,16 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 	if seen < 8 {
 		return nil, errors.New("incomplete recording")
 	}
+	var comparison *RulePriorComparison
+	if compare {
+		version := RuleStudentVersion
+		if alternate.legacyPrior {
+			version = 1
+		}
+		comparison = &RulePriorComparison{Version: version, Stats: alternate.Stats}
+	}
 	return &RuleStudentReplay{
-		Boot: previous.Boot, Interface: previous.Interface, Peer: previous.RF.Peer,
+		Alternate: comparison, Boot: previous.Boot, Interface: previous.Interface, Peer: previous.RF.Peer,
 		RawSHA: fmt.Sprintf("%x", hash.Sum(nil)), ModelSHA: fmt.Sprintf("%x", base.WeightsSHA256),
 		LiveVerified: liveVerified, Unlabelled: unlabelled, Missing: missing,
 		Stats: student.Stats, Persistence: persistenceErrors, Healthy: alwaysHealthyErrors, Rows: rows,

@@ -22,8 +22,9 @@ type input struct {
 func run() error {
 	imitate := len(os.Args) == 3 && os.Args[2] == "current-rules"
 	rows := len(os.Args) == 3 && os.Args[2] == "current-rules-rows"
-	if len(os.Args) != 2 && !imitate && !rows {
-		return errors.New("usage: field-v2-score MODEL [current-rules|current-rules-rows] < rows.jsonl")
+	compare := len(os.Args) == 3 && os.Args[2] == "compare-rule-priors"
+	if len(os.Args) != 2 && !imitate && !rows && !compare {
+		return errors.New("usage: field-v2-score MODEL [current-rules|current-rules-rows|compare-rule-priors] < rows.jsonl")
 	}
 	bundle, err := predict.LoadModelBundle(os.Args[1])
 	if err != nil {
@@ -34,9 +35,11 @@ func run() error {
 		return err
 	}
 	var ring []predict.ObservationV2
-	if imitate || rows {
+	if imitate || rows || compare {
 		var report *predict.RuleStudentReplay
-		if rows {
+		if compare {
+			report, err = predict.CompareRuleStudentPriors(model, os.Stdin)
+		} else if rows {
 			report, err = predict.ReplayRuleStudentRows(model, os.Stdin)
 		} else {
 			report, err = predict.ReplayRuleStudent(model, os.Stdin)
