@@ -1,0 +1,7 @@
+2026-11-30T12:37:37Z uptime=364763.62 phase=active_written
+2026-11-30T12:37:37Z uptime=364763.63 phase=watchdog_ready
+2026-11-30T12:37:38Z uptime=364764.63 phase=watchdog_armed
+2026-11-30T12:37:38Z uptime=364764.63 phase=before_target_csa
+2026-11-30T12:37:39Z uptime=364765.74 phase=target_verified
+2026-11-30T12:41:25Z uptime=364991.92 phase=before_restore_csa
+2026-11-30T12:41:26Z uptime=364992.97 phase=baseline_restored

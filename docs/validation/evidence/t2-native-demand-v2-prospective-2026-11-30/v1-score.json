@@ -1,0 +1,78 @@
+{
+  "results": {
+    "native": {
+      "positive_warnings": 3,
+      "positive_windows": 12,
+      "false_warnings": 5,
+      "quiet_windows": 27,
+      "eligible_episodes": 3,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "355966244.33987": 5914.339869976044,
+        "355998178.969": 3848.96899998188
+      }
+    },
+    "native_load": {
+      "positive_warnings": 2,
+      "positive_windows": 12,
+      "false_warnings": 1,
+      "quiet_windows": 27,
+      "eligible_episodes": 3,
+      "warned_episodes": 1,
+      "earliest_leads_ms": {
+        "355966244.33987": 5914.339869976044
+      }
+    },
+    "seven_feature": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 27,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    },
+    "earlier_head": {
+      "positive_warnings": 4,
+      "positive_windows": 12,
+      "false_warnings": 8,
+      "quiet_windows": 27,
+      "eligible_episodes": 3,
+      "warned_episodes": 3,
+      "earliest_leads_ms": {
+        "355933667.179596": 9337.17959600687,
+        "355966244.33987": 5914.339869976044,
+        "355998178.969": 3848.96899998188
+      }
+    },
+    "no_alarm": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 27,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    }
+  },
+  "role": "holdout",
+  "forecast_rows": 69,
+  "all_rf_rows": 76,
+  "independent_congestion_onsets": [
+    355897236.565725,
+    355933667.179596,
+    355966244.33987,
+    355998178.969
+  ],
+  "outright_outages": [
+    355936930
+  ],
+  "windows": {
+    "censored": 30,
+    "negative": 27,
+    "positive": 12
+  },
+  "service_attempts": 1500,
+  "rf_sha256": "775ef7cd1071815a07f4a1d765175dcf88fc9e576116a806f4a7b023a074517f",
+  "service_sha256": "e6c9e042d6c2e5d5cc3d800825a2b7781fc7fc1d9b1768a891d6f532b6636430"
+}
