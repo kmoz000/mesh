@@ -118,7 +118,7 @@ start_service() {
 
 	# Configure the supported v3 roles through normal procd startup.
 	# Only switching nodes need a local forwarding and rollback witness.
-	local parent_mode parent_reason bindings root_ip source_ip owner_marker degraded
+	local parent_mode parent_reason bindings admin_bindings root_ip source_ip owner_marker degraded
 	local measure_ip measure_port measure_path measure_bytes
 	config_get parent_mode global parent_mode 'off'
 	if [ "$parent_mode" = capable ]; then
@@ -128,8 +128,10 @@ start_service() {
 		parent_mode=off
 		if [ "$role" = root ]; then
 			config_get bindings global parent_station_bindings ''
-			if [ -n "$bindings" ]; then
-				if parent_reason=$("$BIN" parent-capable root -bindings "$bindings" 2>&1); then
+			config_get admin_bindings global parent_admin_station_bindings ''
+			if [ -n "$bindings" ] || [ -n "$admin_bindings" ]; then
+				if parent_reason=$("$BIN" parent-capable root -bindings "$bindings" -admin-bindings "$admin_bindings" \
+					-agents /etc/wmeshd/agents.txt -net "$net" -id "$nodeid" 2>&1); then
 					parent_mode=auto
 				else
 					echo "cameshd: capable root preflight failed: $parent_reason; continuing without parent switching" >&2
@@ -163,8 +165,20 @@ start_service() {
 		set -- "$@" -protocol-v3-experimental
 		if [ "$role" = root ]; then
 			config_get bindings global parent_station_bindings ''
-			[ -f "$bindings" ] || { echo 'cameshd: parent_mode auto requires parent_station_bindings on the root' >&2; return 1; }
-			set -- "$@" -auto-parent-experimental -remote-parent-proof-experimental -parent-stations-file "$bindings"
+			config_get admin_bindings global parent_admin_station_bindings ''
+			if [ -n "$bindings" ]; then
+				[ -z "$admin_bindings" ] || { echo 'cameshd: configure only one root station binding source' >&2; return 1; }
+			else
+				[ -n "$admin_bindings" ] || { echo 'cameshd: parent_mode auto requires a root station binding source' >&2; return 1; }
+			fi
+			if [ -n "$bindings" ]; then
+				[ -f "$bindings" ] || { echo 'cameshd: parent_mode auto requires parent_station_bindings on the root' >&2; return 1; }
+				set -- "$@" -parent-stations-file "$bindings"
+			else
+				[ -f "$admin_bindings" ] || { echo 'cameshd: parent_mode auto requires parent_admin_station_bindings on the root' >&2; return 1; }
+				set -- "$@" -parent-admin-stations-file "$admin_bindings"
+			fi
+			set -- "$@" -auto-parent-experimental -remote-parent-proof-experimental
 			config_get_bool degraded global parent_degraded_trials 0
 			[ "$degraded" = 1 ] && set -- "$@" -auto-parent-degraded-explore-experimental
 		else

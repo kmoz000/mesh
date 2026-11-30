@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -23,23 +24,43 @@ import (
 // by a trusted provisioner. The control-plane source MAC is deliberately not
 // used: a forwarded L2 frame may carry an intermediate node's MAC instead.
 type rootStationBinding struct {
-	BootID   string `json:"boot_id"`
-	Stations []struct {
-		NodeID     string `json:"node_id"`
-		StationMAC string `json:"station_mac"`
-	} `json:"stations"`
+	BootID   string                `json:"boot_id"`
+	Stations []stationBindingEntry `json:"stations"`
 }
+
+type stationBindingEntry struct {
+	NodeID     string `json:"node_id"`
+	StationMAC string `json:"station_mac"`
+}
+
+// Unlike a boot receipt, this is explicit durable administrative trust.
+// Network and root identity bind it to one installation; the current agent
+// keystore still determines which of its entries are authorized to act.
+type adminRootStationBinding struct {
+	Schema    string                `json:"schema"`
+	NetworkID string                `json:"network_id"`
+	RootID    string                `json:"root_id"`
+	Stations  []stationBindingEntry `json:"stations"`
+}
+
+const adminRootStationSchema = "wmesh.admin-stations.v1"
 
 func parseRootStationBindings(data []byte, boot string) (map[wmproto.NodeID][6]byte, error) {
 	var doc rootStationBinding
 	if len(data) == 0 || len(data) > maxRootBindingBytes || json.Unmarshal(data, &doc) != nil ||
-		doc.BootID == "" || doc.BootID != boot || len(doc.Stations) == 0 ||
-		len(doc.Stations) > controller.MaxAgents {
+		doc.BootID == "" || doc.BootID != boot {
 		return nil, errors.New("controller: invalid root station binding")
 	}
-	out := make(map[wmproto.NodeID][6]byte, len(doc.Stations))
-	seenMAC := make(map[[6]byte]bool, len(doc.Stations))
-	for _, entry := range doc.Stations {
+	return parseStationBindingEntries(doc.Stations)
+}
+
+func parseStationBindingEntries(entries []stationBindingEntry) (map[wmproto.NodeID][6]byte, error) {
+	if len(entries) == 0 || len(entries) > controller.MaxAgents {
+		return nil, errors.New("controller: invalid root station binding count")
+	}
+	out := make(map[wmproto.NodeID][6]byte, len(entries))
+	seenMAC := make(map[[6]byte]bool, len(entries))
+	for _, entry := range entries {
 		var id wmproto.NodeID
 		if len(entry.NodeID) != len(id)*2 || len(entry.StationMAC) != 17 ||
 			decodeFixedHex(id[:], entry.NodeID) != nil {
@@ -62,6 +83,31 @@ func parseRootStationBindings(data []byte, boot string) (map[wmproto.NodeID][6]b
 	return out, nil
 }
 
+func parseAdminRootStationBindings(data []byte, network wmproto.NetworkID, root wmproto.NodeID,
+	authorized map[wmproto.NodeID]bool) (map[wmproto.NodeID][6]byte, error) {
+	if len(data) == 0 || len(data) > maxRootBindingBytes {
+		return nil, errors.New("controller: invalid administrative station binding size")
+	}
+	var doc adminRootStationBinding
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&doc) != nil || dec.Decode(new(any)) != io.EOF ||
+		doc.Schema != adminRootStationSchema || doc.NetworkID != hex.EncodeToString(network[:]) ||
+		doc.RootID != hex.EncodeToString(root[:]) {
+		return nil, errors.New("controller: invalid administrative station binding identity or schema")
+	}
+	bindings, err := parseStationBindingEntries(doc.Stations)
+	if err != nil {
+		return nil, err
+	}
+	for id := range bindings {
+		if id == root || !authorized[id] {
+			return nil, errors.New("controller: administrative station binding names an unauthorized node")
+		}
+	}
+	return bindings, nil
+}
+
 const maxRootBindingBytes = 16 * 1024
 
 func decodeFixedHex(dst []byte, value string) error {
@@ -70,6 +116,18 @@ func decodeFixedHex(dst []byte, value string) error {
 }
 
 func loadRootStationBindings(path string) (map[wmproto.NodeID][6]byte, error) {
+	data, err := readRootStationBindingBytes(path)
+	if err != nil {
+		return nil, err
+	}
+	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return nil, err
+	}
+	return parseRootStationBindings(data, strings.TrimSpace(string(boot)))
+}
+
+func readRootStationBindingBytes(path string) ([]byte, error) {
 	if path == "" || os.Geteuid() != 0 {
 		return nil, errors.New("controller: station binding must be read as root")
 	}
@@ -94,11 +152,33 @@ func loadRootStationBindings(path string) (map[wmproto.NodeID][6]byte, error) {
 	if len(data) == 0 || len(data) > maxRootBindingBytes {
 		return nil, errors.New("controller: station binding size changed while reading")
 	}
-	boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	return data, nil
+}
+
+func loadAdminRootStationBindings(path string, network wmproto.NetworkID, root wmproto.NodeID,
+	ctrl *controller.Controller) (map[wmproto.NodeID][6]byte, error) {
+	if ctrl == nil {
+		return nil, errors.New("controller: administrative binding requires authorized agents")
+	}
+	parent, err := os.Lstat(filepath.Dir(path))
+	if err != nil || !parent.IsDir() || parent.Mode().Perm() != 0700 {
+		return nil, errors.New("controller: administrative binding directory must be private")
+	}
+	owner, ok := parent.Sys().(*syscall.Stat_t)
+	if !ok || owner.Uid != 0 {
+		return nil, errors.New("controller: administrative binding directory must be root-owned")
+	}
+	data, err := readRootStationBindingBytes(path)
 	if err != nil {
 		return nil, err
 	}
-	return parseRootStationBindings(data, strings.TrimSpace(string(boot)))
+	var ids [controller.MaxAgents]wmproto.NodeID
+	count := ctrl.Agents(ids[:])
+	authorized := make(map[wmproto.NodeID]bool, count)
+	for _, id := range ids[:count] {
+		authorized[id] = true
+	}
+	return parseAdminRootStationBindings(data, network, root, authorized)
 }
 
 // rootHostapdReadback can verify only an AP hosted by this controller. Remote

@@ -33,13 +33,22 @@ if len(sys.argv) > 1 and sys.argv[1] == 'parent-capable':
     flags = dict(zip(args[::2], args[1::2]))
     try:
         if role == 'root':
-            path = flags['-bindings']
+            path = flags['-bindings'] or flags['-admin-bindings']
+            if bool(flags['-bindings']) == bool(flags['-admin-bindings']):
+                raise ValueError('choose exactly one binding source')
             st = os.lstat(path)
             if not stat.S_ISREG(st.st_mode) or stat.S_IMODE(st.st_mode) != 0o600:
                 raise ValueError('binding is not private regular file')
             doc = json.load(open(path))
-            if doc['boot_id'] != 'fixture' or not doc['stations']:
-                raise ValueError('stale or empty binding')
+            if flags['-bindings']:
+                if doc['boot_id'] != os.environ['TEST_BOOT_ID'] or not doc['stations']:
+                    raise ValueError('stale or empty binding')
+            else:
+                if doc['schema'] != 'wmesh.admin-stations.v1' or doc['network_id'] != flags['-net'] or doc['root_id'] != flags['-id'] or not doc['stations']:
+                    raise ValueError('invalid administrative identity')
+                agents = open(flags['-agents']).read()
+                if any(row['node_id'] not in agents for row in doc['stations']):
+                    raise ValueError('revoked agent')
         elif role == 'relay':
             source = ipaddress.ip_address(flags['-source-ip'])
             root = ipaddress.ip_address(flags['-root-ip'])
@@ -59,6 +68,7 @@ sys.exit(0)
         self.binary.chmod(0o755)
         self.agents = self.base / 'agents.txt'
         self.agents.write_text('a' * 32 + ' 1 ' + 'b' * 64 + '\n')
+        self.agents.chmod(0o600)
         self.control = self.base / 'control.key'
         self.control.write_text('c' * 64)
         self.wireless = self.base / 'net.key'
@@ -67,10 +77,16 @@ sys.exit(0)
         self.bindings.write_text('{"boot_id":"fixture","stations":[{"node_id":"' +
                                  'a' * 32 + '","station_mac":"02:00:00:00:00:01"}]}\n')
         self.bindings.chmod(0o600)
+        self.admin_bindings = self.base / 'admin-stations.json'
+        self.admin_bindings.write_text('{"schema":"wmesh.admin-stations.v1","network_id":"574d534801020304","root_id":"' +
+                                       'c0000000000000000000000000000001' + '","stations":[{"node_id":"' +
+                                       'a' * 32 + '","station_mac":"02:00:00:00:00:01"}]}\n')
+        self.admin_bindings.chmod(0o600)
         self.argv = self.base / 'argv'
 
     def run_service(self, **changes):
         self.argv.unlink(missing_ok=True)
+        test_boot = changes.pop('_test_boot', 'fixture')
         cfg = shipped_config()
         cfg.update(enabled='1', daemon_bin=str(self.binary),
                    net='574d534801020304', id='c0000000000000000000000000000001',
@@ -104,7 +120,7 @@ procd_set_param() {
 '''
         script = self.base / 'startup.sh'
         script.write_text(wrapper + '\n' + service + '\nstart_service\n')
-        env = dict(os.environ, TEST_BIN=str(self.binary), TEST_ARGV=str(self.argv))
+        env = dict(os.environ, TEST_BIN=str(self.binary), TEST_ARGV=str(self.argv), TEST_BOOT_ID=test_boot)
         env.update({f'CFG_{k}': v for k, v in cfg.items()})
         result = subprocess.run(['/bin/sh', str(script)], env=env, capture_output=True, text=True)
         argv = self.argv.read_bytes().rstrip(b'\0').decode().split('\0') if self.argv.exists() else []
@@ -197,6 +213,26 @@ procd_set_param() {
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('-parent-trial-experimental', argv)
             self.assertIn('preflight failed', result.stderr)
+
+    def test_durable_admin_mapping_across_boots_and_revocation(self):
+        root = dict(role='root', parent_admin_station_bindings=str(self.admin_bindings))
+        for boot in ('first-boot', 'second-boot'):
+            result, argv = self.run_service(**dict(root, _test_boot=boot))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn('-parent-admin-stations-file', argv)
+            self.assertNotIn('-parent-stations-file', argv)
+        self.agents.write_text('e' * 32 + ' 1 ' + 'b' * 64 + '\n')
+        result, argv = self.run_service(**root)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('-auto-parent-experimental', argv)
+        self.assertIn('preflight failed', result.stderr)
+        self.agents.write_text('a' * 32 + ' 1 ' + 'b' * 64 + '\n')
+        result, argv = self.run_service(**dict(root, parent_station_bindings=str(self.bindings)))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('-auto-parent-experimental', argv)
+        result, argv = self.run_service(**dict(root, parent_mode='auto', parent_station_bindings=str(self.bindings)))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(argv, [])
 
 
 if __name__ == '__main__':

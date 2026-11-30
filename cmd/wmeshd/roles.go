@@ -1243,6 +1243,7 @@ func runController(args []string) error {
 	degradedExplore := fs.Bool("auto-parent-degraded-explore-experimental", false, "opt in to guarded trials of exact alternates when the current parent link is freshly degraded")
 	remoteParentProof := fs.Bool("remote-parent-proof-experimental", false, "opt in to challenged remote parent AP proof for guarded v3 trials")
 	parentStationsFile := fs.String("parent-stations-file", "", "root-owned boot-scoped NodeID-to-STA-MAC binding for experimental parent trials")
+	parentAdminStationsFile := fs.String("parent-admin-stations-file", "", "root-owned persistent administrative NodeID-to-STA-MAC binding for experimental parent trials")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -1267,6 +1268,12 @@ func runController(args []string) error {
 	if err != nil {
 		return err
 	}
+	if *agentsPath == "" {
+		return errors.New("-agents keystore is required")
+	}
+	if err := loadAgents(ctrl, *agentsPath); err != nil {
+		return err
+	}
 	if *protocolV3 {
 		ctrl.EnableProtocolV3()
 	}
@@ -1280,10 +1287,15 @@ func runController(args []string) error {
 		return errors.New("degraded parent exploration requires -auto-parent-experimental")
 	}
 	if *autoParent {
-		if !*protocolV3 || *parentStationsFile == "" {
-			return errors.New("experimental automatic parent trials require -protocol-v3-experimental and -parent-stations-file")
+		if !*protocolV3 || (*parentStationsFile == "") == (*parentAdminStationsFile == "") {
+			return errors.New("experimental automatic parent trials require v3 and exactly one station binding source")
 		}
-		bindings, err := loadRootStationBindings(*parentStationsFile)
+		var bindings map[wmproto.NodeID][6]byte
+		if *parentStationsFile != "" {
+			bindings, err = loadRootStationBindings(*parentStationsFile)
+		} else {
+			bindings, err = loadAdminRootStationBindings(*parentAdminStationsFile, network, self, ctrl)
+		}
 		if err != nil {
 			return err
 		}
@@ -1302,13 +1314,6 @@ func runController(args []string) error {
 	if *staleTTL > 0 {
 		ctrl.SetStaleTTL(time.Duration(*staleTTL) * time.Second)
 	}
-	if *agentsPath == "" {
-		return errors.New("-agents keystore is required")
-	}
-	if err := loadAgents(ctrl, *agentsPath); err != nil {
-		return err
-	}
-
 	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
 	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {

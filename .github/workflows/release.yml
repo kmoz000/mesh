@@ -19,7 +19,7 @@ jobs:
         with:
           go-version: '1.27.3'
       - run: go test ./...
-      - run: sudo "$(command -v go)" test ./cmd/wmeshd -run '^TestParentCapable' -count=1
+      - run: sudo "$(command -v go)" test ./cmd/wmeshd -run '^Test(ParentCapable|AdministrativeStationBinding)' -count=1
       - run: go vet ./...
       - run: sudo "$(command -v go)" test ./internal/mloap -count=1
       - run: |

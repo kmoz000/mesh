@@ -9,6 +9,8 @@ import (
 	"fmt"
 
 	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/wmproto"
 )
 
 // runParentCapable is read-only. The capable OpenWrt profile calls it before
@@ -24,10 +26,36 @@ func runParentCapable(args []string) error {
 	switch args[0] {
 	case "root":
 		bindings := fs.String("bindings", "", "boot-scoped station binding file")
+		admin := fs.String("admin-bindings", "", "persistent administrative station binding file")
+		agents := fs.String("agents", "", "root authorized agent keystore")
+		netHex := fs.String("net", "", "network ID")
+		idHex := fs.String("id", "", "root node ID")
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
 			return errors.New("invalid root preflight arguments")
 		}
-		_, err := loadRootStationBindings(*bindings)
+		if (*bindings == "") == (*admin == "") {
+			return errors.New("root preflight requires exactly one binding source")
+		}
+		if *bindings != "" {
+			_, err := loadRootStationBindings(*bindings)
+			return err
+		}
+		var network wmproto.NetworkID
+		if err := parseHexInto(network[:], *netHex, "-net"); err != nil {
+			return err
+		}
+		self, err := resolveID(*idHex)
+		if err != nil {
+			return err
+		}
+		ctrl, err := controller.New(network, self, nil)
+		if err != nil {
+			return err
+		}
+		if err := loadAgents(ctrl, *agents); err != nil {
+			return err
+		}
+		_, err = loadAdminRootStationBindings(*admin, network, self, ctrl)
 		return err
 	case "relay":
 		source := fs.String("source-ip", "", "backhaul source IP")

@@ -3,9 +3,15 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"wantasticmesh/internal/controller"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -34,6 +40,86 @@ func TestRootStationBindingRejectsStaleDuplicateAndInvalidIdentity(t *testing.T)
 				t.Fatal("unsafe binding accepted")
 			}
 		})
+	}
+}
+
+func TestAdministrativeStationBindingSurvivesControllerBootsButRequiresCurrentKeystore(t *testing.T) {
+	network := wmproto.NetworkID{1, 2, 3, 4, 5, 6, 7, 8}
+	root, node := wmproto.NodeID{0xc0, 1}, wmproto.NodeID{0xa0, 2}
+	data := []byte(fmt.Sprintf(`{"schema":%q,"network_id":"%x","root_id":"%x","stations":[{"node_id":"%x","station_mac":"02:00:00:00:00:02"}]}`,
+		adminRootStationSchema, network, root, node))
+	allowed := map[wmproto.NodeID]bool{node: true}
+	if got, err := parseAdminRootStationBindings(data, network, root, allowed); err != nil || len(got) != 1 {
+		t.Fatalf("valid durable mapping: count=%d err=%v", len(got), err)
+	}
+	if _, err := parseAdminRootStationBindings(data, network, root, nil); err == nil {
+		t.Fatal("revoked node retained an administrative binding")
+	}
+	for name, raw := range map[string][]byte{
+		"wrong network":      []byte(strings.Replace(string(data), fmt.Sprintf(`"network_id":"%x"`, network), `"network_id":"0000000000000000"`, 1)),
+		"wrong root":         []byte(strings.Replace(string(data), fmt.Sprintf(`"root_id":"%x"`, root), `"root_id":"00000000000000000000000000000000"`, 1)),
+		"boot receipt":       []byte(`{"boot_id":"old-boot","stations":[{"node_id":"a0020000000000000000000000000000","station_mac":"02:00:00:00:00:02"}]}`),
+		"unknown boot field": []byte(strings.Replace(string(data), `"stations":`, `"boot_id":"old-boot","stations":`, 1)),
+		"duplicate node":     []byte(strings.Replace(string(data), `}]}`, `},{"node_id":"a0020000000000000000000000000000","station_mac":"02:00:00:00:00:03"}]}`, 1)),
+		"duplicate MAC":      []byte(strings.Replace(string(data), `}]}`, `},{"node_id":"a0030000000000000000000000000000","station_mac":"02:00:00:00:00:02"}]}`, 1)),
+		"multicast MAC":      []byte(strings.Replace(string(data), `02:00:00:00:00:02`, `03:00:00:00:00:02`, 1)),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := parseAdminRootStationBindings(raw, network, root, allowed); err == nil {
+				t.Fatal("unsafe administrative binding accepted")
+			}
+		})
+	}
+	if os.Geteuid() != 0 {
+		t.Skip("private root-owned file validation requires root")
+	}
+	privateDir := t.TempDir()
+	if err := os.Chmod(privateDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(privateDir, "admin-stations.json")
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, seed := range []byte{1, 2} { // two different controller process boots
+		ctrl, err := controller.New(network, root, bytes.NewReader(bytes.Repeat([]byte{seed}, 128)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ctrl.AddAgent(node, 1, bytes.Repeat([]byte{0x6b}, wmproto.KeySize)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := loadAdminRootStationBindings(path, network, root, ctrl); err != nil || len(got) != 1 {
+			t.Fatalf("boot seed=%d: count=%d err=%v", seed, len(got), err)
+		}
+		if err := os.Chmod(path, 0644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadAdminRootStationBindings(path, network, root, ctrl); err == nil {
+			t.Fatal("world-readable administrative mapping accepted")
+		}
+		if err := os.Chmod(path, 0600); err != nil {
+			t.Fatal(err)
+		}
+		alias := filepath.Join(privateDir, "alias.json")
+		if err := os.Symlink(path, alias); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadAdminRootStationBindings(alias, network, root, ctrl); err == nil {
+			t.Fatal("symlink administrative mapping accepted")
+		}
+		if err := os.Remove(alias); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(privateDir, 0755); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := loadAdminRootStationBindings(path, network, root, ctrl); err == nil {
+			t.Fatal("public administrative mapping directory accepted")
+		}
+		if err := os.Chmod(privateDir, 0700); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
