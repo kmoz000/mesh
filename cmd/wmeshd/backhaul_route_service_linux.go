@@ -17,7 +17,7 @@ import (
 func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.ServicePolicy, error) {
 	mode := os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE")
 	if mode == "" || mode == "0" {
-		for _, key := range []string{"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE",
+		for _, key := range []string{"WMESH_BACKHAUL_ROUTE_MARKED_RETURN", "WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE",
 			"WMESH_BACKHAUL_ROUTE_WIRED_IF", "WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "WMESH_BACKHAUL_ROUTE_MLO_IF", "WMESH_BACKHAUL_ROUTE_SINGLE_IF",
 			"WMESH_BACKHAUL_ROUTE_SAME_PHY", "WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL", "WMESH_BACKHAUL_ROUTE_STANDBY_SSID",
 			"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID", "WMESH_BACKHAUL_ROUTE_MLD_ADDRESS",
@@ -40,6 +40,13 @@ func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.Servi
 		return nil, fmt.Errorf("service route endpoint: %w", err)
 	}
 	p := &routefailover.ServicePolicy{StandbySource: standby, Endpoint: endpoint, WiredPrimary: os.Getenv("WMESH_BACKHAUL_ROUTE_WIRED_IF") != ""}
+	switch os.Getenv("WMESH_BACKHAUL_ROUTE_MARKED_RETURN") {
+	case "", "0":
+	case "1":
+		p.MarkedWiredReturn = true
+	default:
+		return nil, errors.New("marked return opt-in must be 0 or 1")
+	}
 	if value := os.Getenv("WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE"); value != "" {
 		p.PrimarySource, err = netip.ParseAddr(value)
 		if err != nil {
@@ -77,4 +84,8 @@ func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.Servi
 		return nil, err
 	}
 	return p, nil
+}
+
+func wiredProbeGuard(spec string, watch bool) error {
+	return routefailover.RunMarkedProbeGuard(spec, watch)
 }

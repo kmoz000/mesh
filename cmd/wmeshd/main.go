@@ -88,6 +88,14 @@ func main() {
 			fmt.Fprintln(os.Stderr, "wmeshd controller:", err)
 			os.Exit(1)
 		}
+	case "_wired-probe-guard", "_wired-probe-watch":
+		if len(args) != 2 {
+			os.Exit(2)
+		}
+		if err := wiredProbeGuard(args[1], args[0] == "_wired-probe-watch"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	case "agent":
 		if err := runAgent(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd agent:", err)

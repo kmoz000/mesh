@@ -17,16 +17,20 @@ import (
 // recovery. PrimarySource is a separate, retained address on the MLD; without
 // it a verified fallback is held until an operator explicitly changes policy.
 type ServicePolicy struct {
-	WiredPrimary  bool
-	StandbySource netip.Addr
-	PrimarySource netip.Addr
-	Endpoint      netip.AddrPort
-	SamePHY       *SamePHYProof
-	PrimaryRepair *PrimaryRepairProof
+	MarkedWiredReturn bool
+	WiredPrimary      bool
+	StandbySource     netip.Addr
+	PrimarySource     netip.Addr
+	Endpoint          netip.AddrPort
+	SamePHY           *SamePHYProof
+	PrimaryRepair     *PrimaryRepairProof
 }
 
 func (p ServicePolicy) Validate(cfg Config) error {
 	primary := netip.MustParsePrefix(cfg.Address).Addr()
+	if p.MarkedWiredReturn && (!p.WiredPrimary || !p.PrimarySource.IsValid()) {
+		return errors.New("marked return probe requires wired service and independent primary source")
+	}
 	if p.WiredPrimary && (cfg.ServiceHost == "" || p.SamePHY != nil || p.PrimaryRepair != nil) {
 		return errors.New("wired primary requires a dedicated service host route and cannot request radio repair or same-PHY operation")
 	}
@@ -110,7 +114,32 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 		if err != nil {
 			return err
 		}
-		return m.runService(ctx, p, out, tcpService, verify, verify, "service_verified_on_wireless_fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
+		check := serviceCheck(tcpService)
+		if p.MarkedWiredReturn {
+			path, err := pinWiredProbe(ctx, m, p)
+			if err != nil {
+				return fmt.Errorf("pin independent return path: %w", err)
+			}
+			fmt.Fprintln(out, "wired_return_probe_path_pinned")
+			check = func(ctx context.Context, iface string, src netip.Addr, dst netip.AddrPort) (bool, error) {
+				if m.Selected() != m.cfg.Single || iface != m.cfg.MLO || src != p.PrimarySource || dst != p.Endpoint {
+					return tcpService(ctx, iface, src, dst)
+				}
+				if err := verify(ctx, m.cfg); err != nil {
+					return false, err
+				}
+				ok, err := tcpService(ctx, iface, src, dst)
+				if err == nil {
+					return ok, nil
+				}
+				ok, err = path.probe(ctx)
+				if ok && err == nil {
+					fmt.Fprintln(out, "marked_wired_return_tcp_verified")
+				}
+				return ok, err
+			}
+		}
+		return m.runService(ctx, p, out, check, verify, verify, "service_verified_on_wireless_fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
 	}
 	mlo, err := readStationDevice(m.cfg.MLO)
 	if err != nil {
