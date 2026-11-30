@@ -338,15 +338,28 @@ func (c *Client) WiphyFeatures(phy int) (uint32, error) {
 // NewOwnedInterface asks the driver to assign the MAC and binds the VIF
 // lifetime to this socket. The kernel's creation reply identifies the VIF.
 func (c *Client) NewOwnedInterface(phy int, name string, mode uint32) (Interface, [6]byte, error) {
+	return c.newOwnedInterface(phy, name, mode, false)
+}
+
+// NewOwnedFourAddrStation creates a socket-owned managed VIF with four-address mode enabled in the creation request.
+func (c *Client) NewOwnedFourAddrStation(phy int, name string) (Interface, [6]byte, error) {
+	return c.newOwnedInterface(phy, name, nl80211IftypeStation, true)
+}
+
+func (c *Client) newOwnedInterface(phy int, name string, mode uint32, fourAddr bool) (Interface, [6]byte, error) {
 	var it Interface
 	var mac [6]byte
 	if (mode != nl80211IftypeStation && mode != nl80211IftypeAP) || phy < 0 || len(name) == 0 || len(name) > 15 || strings.IndexByte(name, 0) >= 0 {
 		return it, mac, ErrInvalid
 	}
 	const socketOwner = 204
-	err := c.execute(c.family, nl80211CmdNewIf, 0, nlmFRequest|nlmFAck, false, true, []attribute{
+	createAttrs := []attribute{
 		u32attr(nl80211AttrWiphy, uint32(phy)), stringAttr(nl80211AttrIfname, name), u32attr(nl80211AttrIftype, mode), {typ: socketOwner},
-	}, func(cmd uint8, attrs []byte) error {
+	}
+	if fourAddr {
+		createAttrs = append(createAttrs, u8attr(nl80211Attr4Addr, 1))
+	}
+	err := c.execute(c.family, nl80211CmdNewIf, 0, nlmFRequest|nlmFAck, false, true, createAttrs, func(cmd uint8, attrs []byte) error {
 		ev := parseEvent(cmd, attrs)
 		var ok bool
 		it, ok = ev.CreatedInterface(mode)
