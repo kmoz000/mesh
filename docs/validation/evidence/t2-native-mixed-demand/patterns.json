@@ -1,0 +1,45 @@
+{
+  "decoy": {
+    "onsets_ms": [],
+    "eligible_onsets_ms": [],
+    "warned_onsets_ms": [],
+    "quiet_windows": 25,
+    "quiet_warnings": 11
+  },
+  "abrupt": {
+    "onsets_ms": [
+      390825171.99589,
+      390948470.886014
+    ],
+    "eligible_onsets_ms": [
+      390825171.99589,
+      390948470.886014
+    ],
+    "warned_onsets_ms": [],
+    "quiet_windows": 0,
+    "quiet_warnings": 0
+  },
+  "ramp": {
+    "onsets_ms": [
+      390866470.188096,
+      390907370.594555
+    ],
+    "eligible_onsets_ms": [
+      390866470.188096,
+      390907370.594555
+    ],
+    "warned_onsets_ms": [
+      390866470.188096,
+      390907370.594555
+    ],
+    "quiet_windows": 0,
+    "quiet_warnings": 0
+  },
+  "outside": {
+    "onsets_ms": [],
+    "eligible_onsets_ms": [],
+    "warned_onsets_ms": [],
+    "quiet_windows": 58,
+    "quiet_warnings": 3
+  }
+}

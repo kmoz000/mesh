@@ -689,7 +689,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <p class="nn-desc reveal">In a fresh 5 GHz trial on two T2 routers, the congestion advisory warned 5.91 and 3.85 seconds
       before two of three eligible slowdowns. It raised warnings in 2 of 27 quiet windows. The deterministic rate rule caught
       one slowdown and warned in one quiet window. Including two earlier held-out sessions on the same pair, the model warned before 6 of 9 controlled slowdowns and the rule warned before 4. The relay uses deterministic rules for forwarding.
-      <a href="validation/evidence/t2-native-demand-v2-prospective-2026-11-30/README.md">Prospective T2 measurements</a> · <a href="validation/evidence/t2-native-demand-paired/README.md">All three 5 GHz sessions</a>. On the same pair at 6 GHz, the frozen model warned 8.7–9.8 seconds before all three controlled slowdowns, with zero warnings in 41 eligible quiet windows. <a href="validation/evidence/t2-native-demand-6ghz-transfer/README.md">6 GHz measurements</a>.</p>
+      <a href="validation/evidence/t2-native-demand-v2-prospective-2026-11-30/README.md">Prospective T2 measurements</a> · <a href="validation/evidence/t2-native-demand-paired/README.md">All three 5 GHz sessions</a>. On the same pair at 6 GHz, the frozen model warned before all three gradual load ramps in the first session. In a fresh mixed-load session it warned 8.8–9.9 seconds before both gradual slowdowns, missed both abrupt slowdowns and warned in 14 of 83 quiet windows. Forwarding decisions use deterministic rules. <a href="validation/evidence/t2-native-mixed-demand/README.md">Mixed-load field results</a> · <a href="validation/evidence/t2-native-demand-6ghz-transfer/README.md">First 6 GHz session</a>.</p>
   </div>
 </section>
 
@@ -915,7 +915,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <a href="validation/evidence/t2-wired-cadence-abba/README.md">Four matched hardware runs</a> · <a href="validation/evidence/rc7-wired-stream-2026-11-30/physical/README.md">Release binary and packet captures</a> · <a href="validation/evidence/t2-rc7-normal-agent-physical-carrier/README.md">Original carrier fault</a> · <a href="validation/evidence/t2-wired-carrier-integrated-confirmation/README.md">Fixed-agent hardware result</a>.</p>
       <p class="heal-note">In OpenWrt simulation, the recovery code shipped in RC5 handled the loss of either Wi-Fi 7 AP member.
         Service moved to a separate wireless standby in 1.74–1.80 seconds. Both original links and primary HTTP service returned in 16.01–16.11 seconds.
-        <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Simulation results for both links</a>.</p>
+        In a matched OpenWrt test, the earlier supervisor reset a pair that had already rejoined and delivered 5 of 80 probes. The candidate verified the protected stations against the kernel and hostapd, kept both links active and delivered all 80 probes in two recovery timings. Physical single-member survival remains open. <a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Rejoin measurements</a> · <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Standby recovery</a>.</p>
       <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
         associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">

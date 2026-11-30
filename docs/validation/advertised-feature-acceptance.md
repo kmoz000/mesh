@@ -19,6 +19,8 @@ Three new diagnostic faults on the same candidate completed the original socket 
 
 On the existing 6 GHz backhaul the frozen congestion model warned before all three controlled load ramps, 8.7–9.8 seconds in advance, with zero warnings in 41 eligible quiet windows. [Prospective 6 GHz transfer](evidence/t2-native-demand-6ghz-transfer/README.md)
 
+A subsequent preregistered 6 GHz holdout deliberately separated moderate bursts, gradual overload and abrupt overload. The on-device model warned before both gradual onsets and neither abrupt onset. It warned in 14 of 83 quiet windows. Eleven of those warnings occurred in the two moderate-only blocks. All 2,950 independent echo transactions succeeded. [Mixed-load scores and receipts](evidence/t2-native-mixed-demand/README.md)
+
 On 5 GHz the frozen congestion model warned before 6 of 9 eligible slowdowns across three held-out controlled sessions on one pair. The rate rule warned before 4. Only the last session was prospective for the model. [Paired prediction results](evidence/t2-native-demand-paired/README.md)
 
 | Feature | Current evidence | Release gate |

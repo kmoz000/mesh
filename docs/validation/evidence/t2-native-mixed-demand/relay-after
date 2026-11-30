@@ -1,0 +1,18 @@
+G1TK7EY00023A
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+1
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 1485449344 bytes (137659402 packets)
+	TX: 2242876825 bytes (126234839 packets)
+	signal: -41 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	1
+	beacon int:	100
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 2.922/3.664/4.406 ms
