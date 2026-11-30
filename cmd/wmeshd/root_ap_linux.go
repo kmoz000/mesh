@@ -181,7 +181,7 @@ func writeAPFile(path string, data []byte, index string) error {
 
 func runRootAP(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: root-ap <render|mlo-private-check|mlo-preflight|mlo-lease|mlo-trial> ...")
+		return errors.New("usage: root-ap <render|mlo-private-check|mlo-preflight|mlo-lease|mlo-trial|mlo-recover> ...")
 	}
 	switch args[0] {
 	case "hold-auto-ath":
@@ -192,8 +192,10 @@ func runRootAP(args []string) error {
 		return rootAPMLO(args[1:], args[0])
 	case "mlo-preflight":
 		return rootAPMLOPreflight(args[1:])
+	case "mlo-recover", "mlo-recover-watch":
+		return rootAPRecover(args[1:], args[0])
 	default:
-		return errors.New("usage: root-ap <render|mlo-private-check|mlo-preflight|mlo-lease|mlo-trial> ...")
+		return errors.New("usage: root-ap <render|mlo-private-check|mlo-preflight|mlo-lease|mlo-trial|mlo-recover> ...")
 	}
 }
 
