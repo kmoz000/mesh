@@ -15,6 +15,8 @@ In a 5 GHz, 80 MHz test with two Cyber Antennas T2 routers, the station sent 1.3
 
 On a separate single-hop 5 GHz test, a T2 acting as a WPA3 client reached 1.445 Gbit/s upload and 1.263 Gbit/s download at 80 MHz. The test used four TCP streams and a server on the peer AP’s private bridge. Loaded p95 round-trip latency was 16.96 ms on upload and 9.28 ms on download. [Client measurements](validation/t2-fronthaul5-real-station-2026-11-30.md)
 
+With eight TCP streams split across four processes, a separate 5 GHz, 80 MHz run delivered **1.572 Gbit/s upload and 1.411 Gbit/s download** across the full test interval. The two T2s reported four spatial streams in each direction. Loaded p95 RTT was 35.58 ms on upload and 20.10 ms on download. [Client capacity and latency](validation/t2-fronthaul5-parallel-root-2026-11-30.md)
+
 A T2 Wi-Fi client delivered 1.035 Gbit/s upload and 1.002 Gbit/s download through a relay over two wireless hops. The fronthaul used 5 GHz at 80 MHz and the backhaul used 6 GHz at 160 MHz. Loaded p95 round-trip latency stayed below 9.5 ms in both directions during the six-second runs. [Two-hop measurements](validation/t2-fronthaul5-routed6-2026-11-30.md)
 
 **Measured wired failover copy for the results section**
