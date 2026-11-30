@@ -7,6 +7,8 @@ bin=${1:?absolute path to candidate cameshd}
 wired=${2:?spare virtio client NIC}
 peer=${3:?spare virtio peer NIC}
 stream=${4:-}
+carrier=${WMESH_LAB_CARRIER:-0}
+case "$carrier" in 0) ;; 1) test -z "$stream" ;; *) exit 2 ;; esac
 if [ -n "$stream" ]; then test -x "$stream"; fi
 d=$(mktemp -d /tmp/wired-service.XXXXXX)
 chmod 700 "$d"
@@ -153,6 +155,41 @@ mark() {
 }
 await_event baseline_verified
 selected svc-wire
+if [ "$carrier" = 1 ]; then
+    # The QEMU host toggles ONLY the spare client NIC at each marker.
+    echo WAIT_FOR_HOST_CARRIER_DOWN
+    n=0
+    until [ "$(c cat /sys/class/net/svc-wire/carrier)" = 0 ]; do
+        n=$((n+1)); [ "$n" -lt 100 ]; sleep .1
+    done
+    c ip route add default via 198.18.82.1 dev sta-service metric 100
+    default=$(c ip -4 route show default)
+    echo "$default"
+    # Emulate the platform withdrawing only its test /32. Hold independent
+    # standby probes briefly to exercise retry through another loop iteration.
+    c nft add table inet carrier_gate
+    c nft 'add chain inet carrier_gate out { type filter hook output priority 0; policy accept; }'
+    c nft 'add rule inet carrier_gate out ip saddr 198.18.82.2 tcp dport 8080 counter reject'
+    c ip route del 198.18.88.1/32 via 198.18.80.1 dev svc-wire metric 100 ||
+        test -z "$(c ip route show exact 198.18.88.1/32)"
+    c ip -4 -o addr show dev svc-wire | grep '198.18.80.2/30'
+    echo carrier_zero_and_platform_host_route_withdrawn
+    sleep 3
+    c nft list chain inet carrier_gate out
+    c nft delete table inet carrier_gate
+    await_event service_verified_on_wireless_fallback
+    selected sta-service
+    echo WAIT_FOR_HOST_CARRIER_UP
+    n=0
+    until [ "$(c cat /sys/class/net/svc-wire/carrier)" = 1 ]; do
+        n=$((n+1)); [ "$n" -lt 100 ]; sleep .1
+    done
+    await_event primary_service_verified_after_return
+    selected svc-wire
+    grep -E 'baseline_verified|wired_carrier_down|observation_error|verified_on_wireless|verified_after_return' "$d/agent.log"
+    echo 'PASS carrier recovery with both independent defaults preserved'
+    exit 0
+fi
 if [ -n "$stream" ]; then
     for port in svc-port ap-service; do
         p tcpdump -p -tt -nn -S -l -i "$port" 'tcp port 8081' > "$d/$port.packets" 2> "$d/$port.capture" &
