@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"net/netip"
 	"os"
 	"strconv"
 
@@ -15,6 +16,21 @@ import (
 func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.Manager, error) {
 	addr := os.Getenv("WMESH_BACKHAUL_ROUTE_ADDR")
 	gw := os.Getenv("WMESH_BACKHAUL_ROUTE_GW")
+	var serviceHost string
+	switch scope := os.Getenv("WMESH_BACKHAUL_ROUTE_SCOPE"); scope {
+	case "", "default":
+	case "service":
+		if os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE") != "1" || addr == "" || gw == "" {
+			return nil, errors.New("service host route requires service mode and a dedicated address and gateway")
+		}
+		endpoint, err := netip.ParseAddrPort(os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE_TARGET"))
+		if err != nil || !endpoint.Addr().Is4() || endpoint.Port() == 0 {
+			return nil, errors.New("service host route requires an IPv4 TCP endpoint")
+		}
+		serviceHost = endpoint.Addr().String()
+	default:
+		return nil, errors.New("backhaul route scope must be default or service")
+	}
 	if addr == "" && gw == "" {
 		return nil, nil
 	}
@@ -46,6 +62,6 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 	}
 	return routefailover.NewLinuxOwner(routefailover.Config{
 		MLO: mloIf, Single: singleIf,
-		Address: addr, Gateway: gw, Metric: metric,
+		Address: addr, Gateway: gw, Metric: metric, ServiceHost: serviceHost,
 	})
 }

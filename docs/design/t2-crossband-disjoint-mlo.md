@@ -69,3 +69,9 @@ recreation of a deliberately removed `wmbhsta0` supplicant/vdev. A prior
 normal reboot restored the persisted 6 GHz fallback; that does not prove a
 timer rollback can recreate it during a live trial. Therefore no destructive
 migration helper is provided or safe to deploy from this evidence.
+
+### Moving a single service between preprovisioned stations
+
+With `backhaul_route_service=1` and `backhaul_route_scope=service`, the agent derives the destination from the IPv4 address in `backhaul_route_service_target`. It adopts the operator-provisioned main-table /32 route to that destination and the dedicated address on its selected station. The Ethernet management default stays on its own interface. The existing `default` scope continues to manage a default route.
+
+Each station needs an independent source address and route to the same TCP endpoint for service verification. Use disjoint source subnets so that moving the dedicated address preserves these paths. Configure `backhaul_route_primary_source` to enable a verified return after the primary recovers. The bounded `cameshd backhaul service-fallback` command selects the same routing scope with `-service-host-route`.

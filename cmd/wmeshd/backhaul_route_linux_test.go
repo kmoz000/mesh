@@ -65,3 +65,35 @@ func TestServiceRouteAcceptsOnlyExternalPreexistingStationNames(t *testing.T) {
 		t.Fatal("service policy accepted feature fields without opt-in")
 	}
 }
+
+func TestServiceHostRouteUsesConfiguredProbeEndpoint(t *testing.T) {
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SCOPE", "service")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_ADDR", "198.18.80.2/30")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_GW", "198.18.80.1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_MLO_IF", "mldtrial0")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SINGLE_IF", "statrial0")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "198.18.84.1:5202")
+	if _, err := newBackhaulRouteManagerFromEnv(nil); err == nil {
+		t.Fatal("host scope accepted without service mode")
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE", "1")
+	m, err := newBackhaulRouteManagerFromEnv(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := m.Config().ServiceHost
+	m.Close()
+	if host != "198.18.84.1" {
+		t.Fatalf("managed host = %q", host)
+	}
+	for _, target := range []string{"", "[::1]:5202", "198.18.84.1:0"} {
+		t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", target)
+		if _, err := newBackhaulRouteManagerFromEnv(nil); err == nil {
+			t.Fatalf("invalid target accepted: %q", target)
+		}
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SCOPE", "other")
+	if _, err := newBackhaulRouteManagerFromEnv(nil); err == nil {
+		t.Fatal("invalid scope selected a route")
+	}
+}

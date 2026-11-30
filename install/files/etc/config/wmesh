@@ -94,6 +94,8 @@ config wmesh 'global'
 	# associated L3 stations. The daemon owns only this dedicated address/route.
 	# An empty primary_source holds a verified fallback across daemon restarts.
 	option backhaul_route_service '0'
+	# service moves only the preconfigured /32 route to the TCP service target.
+	option backhaul_route_scope 'default'
 	option backhaul_route_mlo_if ''
 	option backhaul_route_single_if ''
 	option backhaul_route_service_target ''

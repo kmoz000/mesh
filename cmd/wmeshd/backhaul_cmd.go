@@ -204,7 +204,8 @@ func backhaulServiceFallback(args []string) error {
 	fs.StringVar(&cfg.Single, "single", "", "pre-associated disjoint standby netdev")
 	fs.StringVar(&cfg.Address, "address", "", "existing dedicated MLD IPv4 CIDR to migrate")
 	fs.StringVar(&cfg.Gateway, "gateway", "", "existing managed gateway")
-	fs.IntVar(&cfg.Metric, "metric", 100, "existing dedicated default route metric")
+	fs.IntVar(&cfg.Metric, "metric", 100, "existing managed route metric")
+	hostRoute := fs.Bool("service-host-route", false, "move the pre-existing /32 route to the service endpoint")
 	source := fs.String("standby-source", "", "independent IPv4 address routed over standby")
 	target := fs.String("service", "", "same TCP endpoint IPv4:port for both paths")
 	samePHY := fs.Bool("same-phy", false, "explicit opt-in to a secured single-link BSS on the MLO station PHY")
@@ -226,6 +227,9 @@ func backhaulServiceFallback(args []string) error {
 	dst, err := netip.ParseAddrPort(*target)
 	if err != nil {
 		return err
+	}
+	if *hostRoute {
+		cfg.ServiceHost = dst.Addr().String()
 	}
 	m, err := routefailover.NewLinuxOwner(cfg)
 	if err != nil {
