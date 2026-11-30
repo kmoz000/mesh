@@ -29,7 +29,7 @@ Both paths used the same 288,000 raw observations, 2,400 independent episodes, s
 
 The scoring path ran production `CheckRules` on full, current observations and the maximum rate in the current eight-read window. The inference path removed the TX failure value and its presence flag **before** production feature extraction. The resulting failure-ratio feature was neutral and the required presence bit was clear. The retained head learned from 201,600 visible examples. It received zero labels and made zero weight updates during gaps. Seven consecutive visible warmup reads followed each reset or return of the counter, accounting for 50,400 rows. Every episode restarted the frozen model residual and last-known teacher. A regression test changes only hidden failure counts and verifies that the oracle can change while all three candidate predictions remain identical.
 
-To reproduce the compact result from the repository root, run the same generator with the paired-evaluation option.
+To reproduce the original compact result, run the following at revision `03e56bc`. Later evaluators also report the effect of current visible deterministic rules.
 
 ```sh
 python3 tools/predict-v2-training/current_rules.py --masked-fallback > /tmp/masked-fallback.json

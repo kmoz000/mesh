@@ -16,8 +16,11 @@ func VisibleSeverityFloor(window []ObservationV2, signalValid bool) RuleResult {
 	if !cur.HasTXPackets || !prev.HasTXPackets || !cur.HasTXRetries || !prev.HasTXRetries {
 		c.TXPackets, p.TXPackets, c.TXRetries, p.TXRetries = 0, 0, 0, 0
 	}
-	if !cur.HasRXBytes || !prev.HasRXBytes {
-		c.RXBytesBits, p.RXBytesBits = 0, 0
+	// The T2 can report stale inactivity while payloads still arrive.
+	// Without comparable RX readings we cannot rule out such progress.
+	if !cur.HasRXBytes || !prev.HasRXBytes || c.RXBytesBits != p.RXBytesBits ||
+		(c.RXBytesBits != 32 && c.RXBytesBits != 64) || c.RXBytes < p.RXBytes {
+		c.InactiveMs = 0
 	}
 	if !signalValid || c.RSSI >= 0 || p.RSSI >= 0 {
 		// Zero is neutral for both RSSI rules. The caller must establish
@@ -30,14 +33,5 @@ func VisibleSeverityFloor(window []ObservationV2, signalValid bool) RuleResult {
 			fastest = sample.TXRate100Kbps
 		}
 	}
-	r := CheckRulesWithTXRate(c, p, cur.TXRate100Kbps, cur.HasTXRate, fastest)
-	// Defensive exclusion if the shared rule detector changes later.
-	r.Triggered &^= RuleFailSpike
-	r.Severity = SeverityHealthy
-	if r.Triggered&(RuleRSSIDrop|RuleSilence) != 0 {
-		r.Severity = SeverityFailing
-	} else if r.Triggered != 0 {
-		r.Severity = SeverityDegrading
-	}
-	return r
+	return CheckRulesWithTXRate(c, p, cur.TXRate100Kbps, cur.HasTXRate, fastest)
 }

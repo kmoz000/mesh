@@ -6,9 +6,9 @@ func floorWindow() []ObservationV2 {
 	w := make([]ObservationV2, 8)
 	for i := range w {
 		w[i] = ObservationV2{
-			Observation:   Observation{DeltaMs: 2000, RSSI: -45, TXPackets: uint32(100 + 20*i), TXRetries: uint32(10 + i), TXFailed: uint32(i), TXRateKbps: 24020},
+			Observation:   Observation{DeltaMs: 2000, RSSI: -45, TXPackets: uint32(100 + 20*i), TXRetries: uint32(10 + i), TXFailed: uint32(i), TXRateKbps: 24020, RXBytesBits: 64},
 			TXRate100Kbps: 24020, HasTXRate: true, HasTXPackets: true, HasTXRetries: true,
-			HasTXFailed: i != 7,
+			HasTXFailed: i != 7, HasRXBytes: true,
 		}
 	}
 	return w
@@ -36,6 +36,8 @@ func TestVisibleSeverityFloorUsesOnlyPresentEvidence(t *testing.T) {
 		{"weak", func(w []ObservationV2) { w[7].RSSI = -80 }, RuleResult{RuleRSSIDrop | RuleWeakRSSI, SeverityFailing}},
 		{"rate", func(w []ObservationV2) { w[7].TXRate100Kbps = 1000 }, RuleResult{RuleMCSCollapse, SeverityDegrading}},
 		{"missing rate", func(w []ObservationV2) { w[7].TXRate100Kbps = 0; w[7].HasTXRate = false }, RuleResult{}},
+		{"missing RX cannot confirm silence", func(w []ObservationV2) { w[7].HasRXBytes = false; w[7].InactiveMs = 5001 }, RuleResult{}},
+		{"ongoing RX contradicts silence", func(w []ObservationV2) { w[7].RXBytes++; w[7].InactiveMs = 5001 }, RuleResult{}},
 		{"silence", func(w []ObservationV2) { w[7].InactiveMs = 5001 }, RuleResult{RuleSilence, SeverityFailing}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

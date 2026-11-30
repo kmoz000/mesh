@@ -55,7 +55,7 @@ func TestMaskedFallbackVisibleDropFloorUsesSameOracle(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := evaluateMaskedFallback(&stream, &output); err != nil {
+	if err := evaluateMaskedFallback(&stream, &output, predict.RuleStudent{}); err != nil {
 		t.Fatal(err)
 	}
 	var got maskedResult
