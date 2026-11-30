@@ -1,0 +1,11 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+	type AP
+	wiphy 2
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+ath1	get_ampdu:64
+ath1	get_ba_bufsize:6
+ath1	get_maxampdu:3
+ath1	get_vhtmaxampdu:7
+ath1	g_mcs12_13_supp:1
+ath1	g_eht_mcs:0
+ath1	get_maxrate:2882400
