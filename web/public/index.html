@@ -888,9 +888,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
         fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
         <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
-      <p class="heal-note">In a two-link Wi-Fi 7 simulation, RC3 moved a TCP service to a standby radio after one AP member failed.
-        The longest gap between ping replies was 2.30 seconds. After the member came back, the agent repaired the association
-        and returned the service to the primary. All 927 post-return probes succeeded.
+      <p class="heal-note">In two OpenWrt Wi-Fi 7 simulations, we disabled a different AP member each time. RC3 moved a TCP service to a standby radio
+        and returned it to the primary after the member came back. The longest gaps between ping replies were 2.30 and 2.25 seconds.
+        In the second run the service recovered with only one primary link active.
         <a href="validation/hwsim-service-host-fallback-2026-11-30.md">Simulation and packet traces</a>.</p>
       <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
         associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
