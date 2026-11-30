@@ -93,3 +93,18 @@ Linux fixture tests cover receipt identity and channel conflicts, partial associ
 To observe a partner fault, pass `-observe-survivor <expected-member-name>` to the bounded station command. After the initial secured pair it accepts a single member only when the nominated survivor reports COMPLETED at the expected frequency with the expected SSID, local address, BSSID and SAE/CCMP. Timestamped changes distinguish an explicitly inactive partner, zero-frequency stale state, unavailable control status, and a return to the full pair. Missing survivor status has a two-second grace period and cannot qualify at expiry. Ownership and independent fallback checks continue throughout. The supervisor never issues a rejoin. Correlate these association receipts with source-bound peer traffic while the fault remains active to measure actual forwarding.
 
 When the private member provisioner supplies the receipt, also pass `-provisioner-stage "$STAGE" -spec "$STAGE/station.json"`. The station command verifies the mode-0700 stage, owner UUID, watchdog command and process start ticks, receipt identity and an uptime deadline long enough for the session plus ten seconds of cleanup. Revoking the lease or creating `$STAGE/stop-station` cancels the private supplicant. The provisioner can then verify both members are idle before removing them.
+
+## QSDK member readback on T2
+
+During the November 26 administrative fault, hostapd reported `wmml3=ENABLED` both before and after restoration. The member retained ifindex 88, the same BSSID and the same MLD master. The kernel reported these two states.
+
+```text
+during_fault_wmml3=ENABLED
+during_fault_link=88: wmml3: <BROADCAST,MULTICAST,SLAVE> mtu 1500 qdisc noqueue master wmmld0 state DOWN mode DEFAULT group default \    link/ether 02:03:7f:12:56:57 brd ff:ff:ff:ff:ff:ff
+after_wmml3=ENABLED
+after_link=88: wmml3: <BROADCAST,MULTICAST,SLAVE,UP,LOWER_UP> mtu 1500 qdisc noqueue master wmmld0 state UP mode DEFAULT group default \    link/ether 02:03:7f:12:56:57 brd ff:ff:ff:ff:ff:ff
+```
+
+The private QSDK BSS trial now also requires the member's kernel IFF_UP flag before counting it as a surviving AP. A present control socket on a down VIF remains ambiguous and cannot authorize adding a BSS. This check establishes administrative state. Payload forwarding and a protected two-link association each require a separate measurement.
+
+The simultaneous November 26 AP and station capture illustrates the remaining recovery gate. Hostapd listed two authorized PMF station entries with different first-line addresses. The relay reported a completed association at 5955 MHz on one member and no connection on the other. The IDs shared in AP statistics, or ENABLED on both sockets, are insufficient to certify a healthy pair. For qualification, capture the private AP's per-member STATUS and station tables with the matching relay's MLD/link MACs and real per-link association, before loss, while disabled and after return. The private isolated-bridge preflight left both trial BSSes down and supplied no such control replies.

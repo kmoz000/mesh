@@ -392,12 +392,16 @@ func (o *LinuxOps) VerifyBSS(l Link) error {
 	if err != nil {
 		return err
 	}
-	if !strings.Contains(reply, "state=ENABLED\n") && !strings.HasSuffix(reply, "state=ENABLED") {
+	if exactLines([]byte(reply))["state"] != "ENABLED" {
 		return errors.New("mloap: BSS not enabled")
 	}
 	identity, err := hostapd.ParseAPIdentity(reply, reply, time.Now())
 	if err != nil || identity.BSSID != l.BSSID || identity.FrequencyMHz != linkFrequency(l) {
 		return errors.New("mloap: BSS identity mismatch")
+	}
+	// QSDK can keep reporting ENABLED after the member VIF is down.
+	if !interfaceAdminStateMatches(filepath.Join(o.SysRoot, l.Interface), true) {
+		return errors.New("mloap: BSS member interface is not verified administratively up")
 	}
 	return nil
 }

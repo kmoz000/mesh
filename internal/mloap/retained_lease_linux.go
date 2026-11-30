@@ -145,7 +145,7 @@ func collectRetainedBSSLease(o *LinuxOps, p Profile, mldInterface string) (Owner
 			!validToken(phy, 15) || !validToken(group, 32) ||
 			(commonMLDPhy != "" && group != commonMLDPhy) ||
 			linkBase(filepath.Join(o.SysRoot, link.Radio, "phy80211")) != phy ||
-			o.VerifyStopped(link) != nil || !interfaceDown(path) {
+			o.VerifyStopped(link) != nil || !interfaceAdminStateMatches(path, false) {
 			return OwnerManifest{}, ErrLinuxOwnership
 		}
 		commonMLDPhy = group
@@ -174,9 +174,9 @@ func collectRetainedBSSLease(o *LinuxOps, p Profile, mldInterface string) (Owner
 	return receipt, nil
 }
 
-func interfaceDown(path string) bool {
+func interfaceAdminStateMatches(path string, wantUp bool) bool {
 	flags, err := strconv.ParseUint(readValue(filepath.Join(path, "flags")), 0, 32)
-	return err == nil && flags&1 == 0 // IFF_UP must be clear before BSS ADD.
+	return err == nil && (flags&syscall.IFF_UP != 0) == wantUp
 }
 
 func positiveIndex(path string) (int, error) {

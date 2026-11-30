@@ -297,6 +297,7 @@ func TestLinuxOpsHostapdControlUsesExactOwnedBSS(t *testing.T) {
 	if got := <-global; got != "ADD bss_config="+l.Interface+":"+staged[l.Interface] {
 		t.Fatalf("unexpected ADD: %q", got)
 	}
+	writeFixture(t, filepath.Join(o.SysRoot, l.Interface, "flags"), "0x1\n")
 	if err := o.VerifyBSS(l); err != nil {
 		t.Fatal(err)
 	}
@@ -427,6 +428,41 @@ func TestQSDKNestedEHTAPCapabilities(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := bandHasEHTAP([]byte("Band 2:\n"+c.caps), 5745); got != c.ok {
 				t.Fatalf("got %v, want %v", got, c.ok)
+			}
+		})
+	}
+}
+
+// The Nov 26 T2 wmml3 receipt records ENABLED for both samples. During the
+// fault ip link showed BROADCAST,MULTICAST,SLAVE; after recovery it showed
+// BROADCAST,MULTICAST,SLAVE,UP,LOWER_UP at the same ifindex and address.
+func TestQSDKMemberAdminFault(t *testing.T) {
+	o, _ := linuxFixture(t)
+	l := Link{Interface: "wmml3", Radio: "wifi3", Band: "6g", Channel: 1, BSSID: [6]byte{0x02, 0x03, 0x7f, 0x12, 0x56, 0x57}}
+	const status = "state=ENABLED\nbssid[0]=02:03:7f:12:56:57\nssid[0]=wmesh-mlo\nfreq=5955\n"
+	bss := fakeHostapdSocket(t, o.bssSocket(l), func(string) string { return status })
+	for _, tc := range []struct {
+		name, flags string
+		eligible    bool
+	}{
+		{"missing flags", "", false},
+		{"malformed flags", "unavailable", false},
+		{"member administratively down", "0x1802", false},
+		{"member restored", "0x11803", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.flags != "" {
+				writeFixture(t, filepath.Join(o.SysRoot, l.Interface, "flags"), tc.flags+"\n")
+			}
+			err := o.VerifyBSS(l)
+			if (err == nil) != tc.eligible {
+				t.Fatalf("VerifyBSS %v, eligible=%t", err, tc.eligible)
+			}
+			if got := <-bss; got != "STATUS" {
+				t.Fatalf("unexpected hostapd command %q", got)
+			}
+			if !tc.eligible && o.VerifyStopped(l) == nil {
+				t.Fatal("present BSS eligible for re-add")
 			}
 		})
 	}
