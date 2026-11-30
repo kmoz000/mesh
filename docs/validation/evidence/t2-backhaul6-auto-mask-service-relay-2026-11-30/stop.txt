@@ -1,0 +1,6 @@
+stop_start_relay_uptime_s=333282.25
+stop_done_relay_uptime_s=333282.27
+scoped_input_packets_before_stop=440
+scoped_input_bytes_before_stop=23760
+service_listen_after_stop=absent
+scoped_rule_after_stop=absent
