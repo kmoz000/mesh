@@ -1,0 +1,9 @@
+347811.00 1361521.10
+active=native_holdout16
+restored=no
+quarantined=no
+channel=149
+Not connected.
+tcp        0      0 198.18.88.2:5202        0.0.0.0:*               LISTEN      
+tcp        0      0 198.18.88.2:5206        0.0.0.0:*               LISTEN      
+ 7401 1868K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206

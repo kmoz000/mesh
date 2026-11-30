@@ -1,0 +1,14 @@
+347835.72 1361617.24
+active=
+restored=yes
+quarantined=no
+channel=116
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 595753909 bytes (82205411 packets)
+	TX: 2647377348 bytes (80756333 packets)
+Device "csta5" does not exist.
+3: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000\    link/ether e0:5d:54:4b:e5:de brd ff:ff:ff:ff:ff:ff
+uci_cmp=2
