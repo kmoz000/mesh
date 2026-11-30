@@ -26,7 +26,7 @@
   <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh</code></pre>
   <p>Or, if only <code>wget</code> is available:</p>
   <pre><code>wget -qO- https://aiwifimesh.wantastic.app/install/get.sh | sh</code></pre>
-  <p>For cameshd v0.2.0-rc.1, use the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.1">versioned installer and release notes</a>. The release candidate includes the adaptive link-health advisory and guarded parent selection.</p>
+  <p>For cameshd v0.2.0-rc.2, use the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.2">versioned installer and release notes</a>. This release candidate can find the relay’s backhaul source address automatically. An enrolled relay remains eligible for parent selection when another node’s key is revoked.</p>
   <p>For more options:</p>
   <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh -s -- --help</code></pre>
   <p>The installer leaves the daemon disabled until you configure the two nodes and enable the service. It does not change the wireless configuration.</p>

@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.1","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.1","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.2","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.2","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -621,14 +621,14 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <h1 class="hero-rise">Cyber<wbr>Antennas <em>AI-Powered Wi-Fi Mesh</em></h1>
     <p class="hero-sub reveal">An adaptive Wi-Fi mesh protocol built for secure wireless networking. On Qualcomm QSDK routers,
       cameshd uses deterministic rules to recover links and learns from their decisions on device. AI predictions are advisory.
-      On a 160&nbsp;MHz Wi-Fi&nbsp;7 link, a dedicated 4×4 T2 client sustained 2.11&nbsp;Gbit/s each way in separate eight-second paced TCP runs,
+      On a 160&nbsp;MHz Wi-Fi&nbsp;7 link, a dedicated 4×4 T2 client with temporary receive-queue tuning sustained 2.11&nbsp;Gbit/s each way in separate eight-second paced TCP runs,
       with loaded p95 round-trip latency under 8.3&nbsp;ms in both directions. <a href="validation/evidence/t2-client6-parked-station-2026-11-30/paced/README.md">Client measurements</a>.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
     <div class="cta reveal">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.1"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.1</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.2"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.2</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
@@ -717,13 +717,14 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <div class="fig-footer"><span>Model: 0.4 ms processing + N × per-hop delay</span><span id="sim-latency" class="sim-summary">2.4 ms modeled path</span></div>
       <div class="sim-controls">
         <label for="sim-hop">Per-hop delay <input id="sim-hop" type="range" min="0.5" max="8" step="0.5" value="2"><output id="sim-hop-value" for="sim-hop">2.0 ms</output></label>
-        <label for="sim-pause">Handoff pause <input id="sim-pause" type="range" min="0" max="250" step="10" value="80"><output id="sim-pause-value" for="sim-pause">80 ms</output></label>
+        <label for="sim-pause">Handoff pause <input id="sim-pause" type="range" min="0" max="2500" step="10" value="1230"><output id="sim-pause-value" for="sim-pause">1230 ms</output></label>
         <button id="sim-toggle" type="button" aria-pressed="false">Pause animation</button>
       </div>
     </figure>
     <p class="nn-desc reveal"><b>How to read this:</b> the client uses a one-hop path to the root, then a two-hop path through the relay.
-      Move the controls to see how assumed per-hop delay and handoff pause affect the model. The values are synthetic;
-      this release has not measured client roaming, multi-hop latency or packet loss during handoff on T2 hardware.
+      The 1,230 ms starting pause approximates the shorter TCP reply gap in a T2 handoff between two BSSIDs on one AP radio.
+      Move the sliders to explore other pauses and per-hop delays. Roaming between two physical APs is still a simulation here.
+      <a href="validation/evidence/t2-managed-roam-71d5a136-2026-11-30/README.md">Measured T2 handoffs</a>.
       A separate <a href="validation/client-path-synthetic-simulation.md">reproducible packet-path model</a> explores finite queues and a buffered handoff.</p>
   </div>
 </section>
@@ -880,9 +881,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>Each link scans only its own channel: rejoin fell from 1.75&nbsp;s to <span class="em">0.53&nbsp;s</span>.</span></li>
         <li><span class="tick">✓</span><span>The controller sees <span class="em">both</span> backhaul radios and measures both links.</span></li>
       </ul>
-      <p class="heal-note">Open limitations: the multi-link access point is provisioned outside the daemon and does not survive
-        losing one of its links; four fault cases were not run; failover from a wired uplink to the mesh
-        was attempted once and did not succeed.</p>
+      <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
+        fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
+        <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
       <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
         associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">
@@ -1864,7 +1865,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     function draw(phase){
       const hop=Number(hopInput.value),pause=Number(pauseInput.value);
       const handoffStart=0.48;
-      const handoffEnd=handoffStart+0.04+(pause/250)*0.10;
+      const handoffEnd=handoffStart+pause/cycle;
       const roaming=phase>=handoffStart&&phase<handoffEnd;
       const onRelay=phase>=handoffEnd;
       const x=phase<handoffStart?point(120,380,phase/handoffStart):
