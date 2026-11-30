@@ -20,3 +20,27 @@ Early runs timed out waiting for fresh candidate evidence or rolled back with an
 After integrating the local intervention journal, a fresh run of each measured scenario also passed. Receipts showed Join and Commit for the faster path and Join and Restore for the slower path. Neither journal claimed coverage of external managers. [Faster-path receipt](evidence/openwrt-measured-parent-2026-11-29/parent-service-gain-journal.json) and [slower-path receipt](evidence/openwrt-measured-parent-2026-11-29/parent-service-loss-journal.json).
 
 Reproduce with `python3 tools/vlab/vlab.py setup`, then run `parent-service-gain` or `parent-service-loss` with the same tool. [Root-service trial log](evidence/openwrt-measured-parent-2026-11-29/root-service.txt) and [relay-service trial log](evidence/openwrt-measured-parent-2026-11-29/relay-service.txt).
+
+## A degraded direct parent versus a two-hop relay
+
+On 30 November, five consecutive fresh three-node starts switched the leaf
+from the root AP to a relay AP and restored source-bound service. In each
+start the leaf measured the root at −85 dBm. The simulated root-to-leaf WDS
+port was limited to 30 Mbit/s with 4 ms added delay. The relay reached the
+root through a separate WDS port. The daemon had to measure improvement in
+both directions, verify the rootward topology and reconcile against the
+remote relay's station readback. Each trial verified the final BSSID and
+authorized station independently. Maximum inter-reply gaps were 401.6,
+414.2, 352.6, 386.0 and 365.9 ms at a requested 50 ms probe interval.
+Four runs additionally preserved and verified the agent mutation journal.
+The first recorded both traffic and controller outcome but omitted the journal.
+
+The tested ARM64 binary hash was
+`67b463f4253cfdd33e0d84f8445c2a7621e0e828a0c696820c9a24f7fe88a5bb`.
+A preceding diagnostic build rejected one directive before taking service
+measurements. A separate attempt to automate repetitions lost the guest SSH
+transport before another measured trial. The five trials above started
+after restarting the isolated guest. Reproduce with
+`python3 tools/vlab/vlab.py parent-degraded-relay --json result.json`.
+The rates characterize the simulated radio and configured service path.
+[Per-start traffic, service measurements and controller outcomes](evidence/openwrt-degraded-parent/trials.json)
