@@ -14,3 +14,9 @@ The station issued short TCP connections from 198.18.88.2 to the root's 198.18.8
 Root cleanup removed the test APs, bridge, temporary credential and executable stage. Its stock radio remained at 2417 MHz/20 MHz, the fallback probe passed, and management over Ethernet, original boot ID and wireless configuration checksum were verified.
 
 [Neighbor rows, invitation receipts, authorization timestamps, TCP counters and rollback](evidence/t2-managed-btm-root/events.txt) · [Matched SYN and SYN-ACK timestamps by AP and client port](evidence/t2-managed-btm-root/tcp-source-ports.txt)
+
+## Integrated Go command
+
+A later run replaced the station recovery prototype with `cameshd managed-roam` (station binary SHA-256 `2dcf5d6d98b751e100bd86ace3227c29a2e76c621460430fcedb079b73ff7226`). It moved the client from B to A. The root recorded invocation at monotonic 311533.28, source disconnect at 311533.35 and target authorization at 311533.72. Target A carried client TCP traffic. The last source SYN-ACK and first target SYN-ACK were 1.115500 s apart. The station reported authorization on the requested BSSID and restored its unpinned network policy.
+
+[Integrated binary B-to-A root receipt and service timings](evidence/t2-managed-btm-root/go-first.txt)
