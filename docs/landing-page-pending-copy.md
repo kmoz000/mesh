@@ -41,4 +41,4 @@ In 2,400 held-out simulated Wi-Fi mesh episodes, the revised learner matched the
 
 **Wi-Fi client throughput**
 
-A T2 station on a single 5 GHz, 80 MHz Wi-Fi 7 hop delivered 1.672 Gbit/s upload and 1.658 Gbit/s download in separate TCP runs. Both used a standard 1,500-byte MTU. [Measured client goodput](validation/t2-fronthaul5-mtu-root-2026-11-30.md)
+Across separate single-hop 5 GHz, 80 MHz Wi-Fi 7 tests at MTU 1500, a T2 client reached **1.685 Gbit/s upload** and **1.658 Gbit/s download**. At peak upload the loaded round-trip latency was 35.1 ms at the 95th percentile. The driver reported four spatial streams and used MCS 11 for most transmissions. [Direct client measurements](validation/t2-fronthaul5-direct-2026-11-30.md) · [Peak download measurement](validation/t2-fronthaul5-mtu-root-2026-11-30.md)
