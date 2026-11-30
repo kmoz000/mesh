@@ -204,6 +204,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 	standbyFailures := 0
 	repairAttempts := 0
 	for ctx.Err() == nil {
+		nextPoll := retryInterval
 		owner, err := m.InspectOwner()
 		if errors.Is(err, errPartialOwnership) && p.WiredPrimary && m.cfg.WiredPrimary && m.Selected() == m.cfg.MLO {
 			handled, recoveryErr := m.recoverWithdrawnWired(ctx, p, check, standby, label, log)
@@ -292,7 +293,15 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 				goto retry
 			}
 			standbyFailures = 0
-			if p.PrimarySource.IsValid() && time.Since(fallbackAt) >= returnHold {
+			if p.PrimarySource.IsValid() {
+				// A healthy fallback waits for the full hold. Wake at
+				// its deadline when the ordinary retry would overshoot it.
+				if remaining := time.Until(fallbackAt.Add(returnHold)); remaining > 0 {
+					if p.WiredPrimary {
+						nextPoll = min(nextPoll, remaining)
+					}
+					goto retry
+				}
 				if repair != nil {
 					var primaryOK bool
 					primaryOK, err = check(ctx, m.cfg.MLO, p.PrimarySource, p.Endpoint)
@@ -333,7 +342,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			lastError = time.Now()
 			log("service_route_observation_error: " + err.Error())
 		}
-		if err := waitService(ctx, retryInterval); err != nil {
+		if err := waitService(ctx, nextPoll); err != nil {
 			return err
 		}
 	}
