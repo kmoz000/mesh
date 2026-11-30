@@ -15,7 +15,7 @@ import (
 func runPredictFeedback(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("predict-feedback", flag.ContinueOnError)
 	model := fs.String("model", "", "frozen V2 model bundle")
-	trace := fs.String("rf", "", "complete predict-sample JSON lines")
+	trace := fs.String("rf", "", "complete predict-sample JSON lines including optional missing-peer observations")
 	probe := fs.String("probe", "", "strict independent t2-probe report")
 	peer := fs.String("peer", "", "expected radio peer MAC")
 	iface := fs.String("interface", "", "expected radio and probe interface")

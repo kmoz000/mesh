@@ -61,6 +61,7 @@ class SplitTraceTest(unittest.TestCase):
     def test_refuses_false_continuity(self):
         mutations = [
             lambda rows: rows[9].update(sample_index=11),
+            lambda rows: rows[9].update(peer="02:00:00:00:00:ff"),
             lambda rows: rows[9].update(rf={"score_available": True}),
             lambda rows: rows[10]["rf"].update(trace_sequence=9),
             lambda rows: rows[10]["rf"].update(score_available=True),

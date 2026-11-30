@@ -60,14 +60,14 @@ func TestPredictSampleGapCensorsAndResetsHistory(t *testing.T) {
 		t.Fatal("gap retained predictor history or discarded frozen model binding")
 	}
 	var out bytes.Buffer
-	if err := emitPredictSampleGap(json.NewEncoder(&out), "boot", "csta5", 227, 9, 1234, 0.5, "peer_rssi_unavailable"); err != nil {
+	if err := emitPredictSampleGap(json.NewEncoder(&out), "boot", "csta5", "02:00:00:00:00:01", 227, 9, 1234, 0.5, "peer_rssi_unavailable"); err != nil {
 		t.Fatal(err)
 	}
 	var row map[string]any
 	if err := json.Unmarshal(out.Bytes(), &row); err != nil {
 		t.Fatal(err)
 	}
-	if row["kind"] != "missing_peer" || row["sample_index"] != float64(9) || row["reason"] != "peer_rssi_unavailable" {
+	if row["kind"] != "missing_peer" || row["peer"] != "02:00:00:00:00:01" || row["sample_index"] != float64(9) || row["reason"] != "peer_rssi_unavailable" {
 		t.Fatalf("missing gap identity: %v", row)
 	}
 	if _, ok := row["rf"]; ok {

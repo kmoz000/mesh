@@ -102,7 +102,7 @@ func runPredictSample(args []string, out io.Writer) error {
 				return err
 			}
 			resetPredictSampleHistory(&tracker)
-			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, original.Ifindex, i+1, uptime, uncertainty, "interface_read_error"); err != nil {
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, mac.String(), original.Ifindex, i+1, uptime, uncertainty, "interface_read_error"); err != nil {
 				return err
 			}
 			continue
@@ -120,7 +120,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		if haveOriginal && current.Ifindex > 0 && !samePredictSampleInterface(current, original) {
 			if *continueMissing && samePredictSampleDevice(current, original) && current.Type != original.Type {
 				resetPredictSampleHistory(&tracker)
-				if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, current.Ifindex, i+1, uptime, uncertainty, "interface_mode_unavailable"); err != nil {
+				if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, mac.String(), current.Ifindex, i+1, uptime, uncertainty, "interface_mode_unavailable"); err != nil {
 					return err
 				}
 				continue
@@ -133,7 +133,7 @@ func runPredictSample(args []string, out io.Writer) error {
 				return errors.New("AP/station interface unavailable or changed during sampling")
 			}
 			resetPredictSampleHistory(&tracker)
-			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, original.Ifindex, i+1, uptime, uncertainty, "interface_unavailable"); err != nil {
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, mac.String(), original.Ifindex, i+1, uptime, uncertainty, "interface_unavailable"); err != nil {
 				return err
 			}
 			continue
@@ -146,7 +146,7 @@ func runPredictSample(args []string, out io.Writer) error {
 				return err
 			}
 			resetPredictSampleHistory(&tracker)
-			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, current.Ifindex, i+1, uptime, uncertainty, "station_read_error"); err != nil {
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, mac.String(), current.Ifindex, i+1, uptime, uncertainty, "station_read_error"); err != nil {
 				return err
 			}
 			continue
@@ -156,7 +156,7 @@ func runPredictSample(args []string, out io.Writer) error {
 				return errors.New("exact peer RSSI unavailable")
 			}
 			resetPredictSampleHistory(&tracker)
-			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, current.Ifindex, i+1, uptime, uncertainty, "peer_rssi_unavailable"); err != nil {
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, mac.String(), current.Ifindex, i+1, uptime, uncertainty, "peer_rssi_unavailable"); err != nil {
 				return err
 			}
 			continue
@@ -233,15 +233,9 @@ func resetPredictSampleHistory(tracker *linkHealthTracker) {
 	tracker.shadowRows = 0
 }
 
-func emitPredictSampleGap(encoder *json.Encoder, boot, iface string, ifindex, index int, uptime, uncertainty float64, reason string) error {
-	return encoder.Encode(struct {
-		Kind      string  `json:"kind"`
-		Boot      string  `json:"kernel_boot_id"`
-		Interface string  `json:"interface"`
-		Ifindex   int     `json:"ifindex"`
-		Index     int     `json:"sample_index"`
-		Uptime    float64 `json:"uptime_ms"`
-		ErrorMS   float64 `json:"uptime_error_ms"`
-		Reason    string  `json:"reason"`
-	}{"missing_peer", boot, iface, ifindex, index, uptime, uncertainty, reason})
+func emitPredictSampleGap(encoder *json.Encoder, boot, iface, peer string, ifindex, index int, uptime, uncertainty float64, reason string) error {
+	return encoder.Encode(predict.SampleGap{
+		Kind: "missing_peer", Boot: boot, Interface: iface, Peer: peer, Ifindex: ifindex,
+		Index: index, Uptime: uptime, ErrorMS: uncertainty, Reason: reason,
+	})
 }

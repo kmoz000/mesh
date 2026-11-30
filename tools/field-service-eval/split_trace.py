@@ -39,6 +39,11 @@ def split(raw):
                 "station_read_error", "peer_rssi_unavailable"
             ):
                 raise ValueError("invalid gap row")
+            gap_peer = row.get("peer")
+            if gap_peer is not None:
+                if not isinstance(gap_peer, str) or not gap_peer or (peer is not None and gap_peer != peer):
+                    raise ValueError("gap peer changed or empty")
+                peer = gap_peer
             gap_ifindex = row.get("ifindex")
             if not isinstance(gap_ifindex, int) or gap_ifindex < 0:
                 raise ValueError("invalid gap ifindex")

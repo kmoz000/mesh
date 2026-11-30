@@ -36,3 +36,17 @@ Across the three nonempty client-radio sessions there were 86 RF rows: 21 warmup
 This controlled experiment shows that the shadow model did **not** anticipate either abrupt service outage in this one site and configuration. It supplies no natural outage recall, fade recall, attack attribution, or deployment gate. A model action or online training update must not be inferred from these results.
 
 A separate committed 2.4 GHz air-client campaign has 60 native RF rows, 53 scored, all frozen/student/rule healthy with zero teacher disagreements. Its 294 service deadline misses were induced by Ethernet-underlay experiments, so they are not radio-link positive labels and are excluded from RF onset recall. The archived source and raw SHA appear in `teacher-replay.json`. This adds a distinct radio configuration for negative/teacher-coverage context, not an independent environmental holdout.
+
+## Association readback and service recovery
+
+Reanalysis of the archived 5 GHz trial measured when station readback detected each outage and when forecasting resumed. Across 1,824 pre-teardown echo attempts, the independent client lost service twice, for 128 and 129 consecutive attempts. In the 2–10 seconds before each onset, four eligible RF forecasts were available. The frozen model, the contemporaneous deterministic rules and the always-healthy baseline each gave zero warnings. These were abrupt, controlled AP removals on the same hardware. They supply two challenge events and no natural fade or attack labels.
+
+The station produced two distinct disconnected-state runs. Both first appeared **after** the first failed echo. Bracketing each readback between consecutive kernel-uptime timestamps places detection 0.75–1.80 seconds after the first onset and 0.51–1.56 seconds after the second. This is observed incident detection at the receiver. The independent echo recovered before the forecast model finished rebuilding its history. The next valid score arrived 13.97 seconds after the first recovery. The service listener's conservative cutoff preceded the next valid score after the second recovery. [Machine-readable episode measurements and input hashes](evidence/t2-field-prequential-2026-11-30/association-visibility.json)
+
+Reproduce the measurement from the repository root.
+
+```sh
+python3 tools/field-service-eval/association_visibility.py docs/validation/evidence/t2-ai5-controlled-root-2026-11-30
+```
+
+The production `predict-feedback` auditor now accepts indexed `predict-sample -continue-on-missing` traces. It counts explicit telemetry gaps separately, checks the new RF sequence from one, and requires eight contiguous observations after each gap before accepting another forecast. Acquisition identity, independent probe verification and frozen-logit checks apply across the capture.

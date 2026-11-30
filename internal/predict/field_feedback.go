@@ -2,6 +2,7 @@ package predict
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -16,21 +17,22 @@ import (
 // counted as observations; neither natural cause nor action-free provenance
 // can be inferred from this pair of captures.
 type FeedbackReport struct {
-	BootID          string         `json:"kernel_boot_id"`
-	Interface       string         `json:"interface"`
-	Source          string         `json:"source"`
-	Target          string         `json:"target"`
-	Peer            string         `json:"peer"`
-	ProbeSHA256     string         `json:"probe_sha256"`
-	TraceSHA256     string         `json:"trace_sha256"`
-	WeightsSHA256   string         `json:"weights_sha256"`
-	Total           int            `json:"observations"`
-	Unscored        int            `json:"unscored"`
-	MissingTeacher  int            `json:"missing_teacher"`
-	MissingCounters int            `json:"missing_counters"`
-	Censored        int            `json:"censored"`
-	Quiet           FeedbackCounts `json:"zero_loss"`
-	OutagePrecursor FeedbackCounts `json:"precursor_to_observed_outage"`
+	BootID           string         `json:"kernel_boot_id"`
+	Interface        string         `json:"interface"`
+	Source           string         `json:"source"`
+	Target           string         `json:"target"`
+	Peer             string         `json:"peer"`
+	ProbeSHA256      string         `json:"probe_sha256"`
+	TraceSHA256      string         `json:"trace_sha256"`
+	WeightsSHA256    string         `json:"weights_sha256"`
+	Total            int            `json:"observations"`
+	MissingTelemetry int            `json:"missing_telemetry,omitempty"`
+	Unscored         int            `json:"unscored"`
+	MissingTeacher   int            `json:"missing_teacher"`
+	MissingCounters  int            `json:"missing_counters"`
+	Censored         int            `json:"censored"`
+	Quiet            FeedbackCounts `json:"zero_loss"`
+	OutagePrecursor  FeedbackCounts `json:"precursor_to_observed_outage"`
 }
 
 type FeedbackCounts struct {
@@ -39,6 +41,8 @@ type FeedbackCounts struct {
 }
 
 type feedbackSample struct {
+	Kind               string            `json:"kind"`
+	Index              int               `json:"sample_index"`
 	RuleStudentVersion int               `json:"rule_student_version"`
 	LearnRules         bool              `json:"learn_rules"`
 	LiveStudent        *RuleStudentStats `json:"current_rule_student"`
@@ -86,33 +90,53 @@ func AuditFeedback(model *MLPV2, trace io.Reader, probeRaw []byte, peer, iface, 
 	h := sha256.New()
 	scan := bufio.NewScanner(io.TeeReader(trace, h))
 	var probe verifiedProbe
-	var last feedbackSample
+	var previousUptime float64
+	var ifindex, segmentRows int
+	var radio *uint8
+	var indexed bool
 	for scan.Scan() {
 		var sample feedbackSample
 		if err := json.Unmarshal(scan.Bytes(), &sample); err != nil {
 			return FeedbackReport{}, err
 		}
 		result.Total++
-		rf := sample.RF
-		if result.Total > 1800 || rf.Sequence != result.Total || sample.Interface != iface ||
-			sample.Ifindex <= 0 || rf.Radio == nil || rf.Peer != result.Peer ||
-			rf.Type != "predict_v2_shadow" || rf.Version != 3 || rf.Schema != schema ||
-			rf.Weights != result.WeightsSHA256 || sample.Boot == "" || sample.Uptime <= 0 ||
-			sample.ErrorMS <= 0 || sample.ErrorMS > 1000 || len(rf.Features) != V2InputSize {
-			return FeedbackReport{}, fmt.Errorf("predict: invalid trace identity, features or timing at sample %d", result.Total)
-		}
 		if result.Total == 1 {
+			indexed = sample.Index != 0
 			result.BootID = sample.Boot
 			probe, err = verifyProbe(probeRaw, ShadowProposal{BootID: sample.Boot, Interface: iface, Source: source, Target: target})
 			if err != nil {
 				return FeedbackReport{}, err
 			}
 			result.ProbeSHA256 = probe.SHA256
-		} else if sample.Boot != result.BootID || sample.Ifindex != last.Ifindex ||
-			*rf.Radio != *last.RF.Radio || sample.Uptime-last.Uptime < 1500 || sample.Uptime-last.Uptime > 2500 {
-			return FeedbackReport{}, errors.New("predict: RF stream switched identity or lost cadence")
 		}
-		last = sample
+		if result.Total > 1800 || sample.Interface != iface || sample.Boot == "" || sample.Boot != result.BootID ||
+			sample.Uptime <= 0 || sample.ErrorMS <= 0 || sample.ErrorMS > 1000 ||
+			(indexed && sample.Index != result.Total) || (!indexed && sample.Index != 0) ||
+			(result.Total > 1 && (sample.Uptime-previousUptime < 1500 || sample.Uptime-previousUptime > 2500)) ||
+			sample.Ifindex < 0 || (ifindex > 0 && sample.Ifindex != ifindex) {
+			return FeedbackReport{}, fmt.Errorf("predict: invalid stream identity, index or cadence at sample %d", result.Total)
+		}
+		previousUptime = sample.Uptime
+		if sample.Ifindex > 0 {
+			ifindex = sample.Ifindex
+		}
+		if sample.Kind == "missing_peer" {
+			if !indexed || !validFeedbackGap(scan.Bytes(), result.Peer) {
+				return FeedbackReport{}, fmt.Errorf("predict: invalid telemetry gap at sample %d", result.Total)
+			}
+			result.MissingTelemetry++
+			segmentRows = 0
+			continue
+		}
+		segmentRows++
+		rf := sample.RF
+		if sample.Kind != "" || sample.Ifindex <= 0 || rf.Sequence != segmentRows || rf.Radio == nil ||
+			(radio != nil && *rf.Radio != *radio) || rf.Peer != result.Peer ||
+			rf.Type != "predict_v2_shadow" || rf.Version != 3 || rf.Schema != schema ||
+			rf.Weights != result.WeightsSHA256 || len(rf.Features) != V2InputSize {
+			return FeedbackReport{}, fmt.Errorf("predict: invalid RF identity, features or sequence at sample %d", result.Total)
+		}
+		radio = rf.Radio
 		if !rf.Scored {
 			if rf.Predicted != nil || rf.Logits != nil {
 				return FeedbackReport{}, errors.New("predict: contradictory unscored row")
@@ -120,7 +144,7 @@ func AuditFeedback(model *MLPV2, trace io.Reader, probeRaw []byte, peer, iface, 
 			result.Unscored++
 			continue
 		}
-		if result.Total < 8 {
+		if segmentRows < 8 {
 			return FeedbackReport{}, errors.New("predict: scored RF row without a complete sampling window")
 		}
 		features := FeaturesV2(rf.Features)
@@ -161,9 +185,37 @@ func AuditFeedback(model *MLPV2, trace io.Reader, probeRaw []byte, peer, iface, 
 	if err := scan.Err(); err != nil {
 		return FeedbackReport{}, err
 	}
-	if result.Total < 8 {
+	if result.Total < 8 || radio == nil {
 		return FeedbackReport{}, errors.New("predict: incomplete RF stream")
 	}
 	result.TraceSHA256 = fmt.Sprintf("%x", h.Sum(nil))
 	return result, nil
+}
+
+// SampleGap records one acquisition interval without a usable RF observation.
+type SampleGap struct {
+	Peer      string  `json:"peer,omitempty"`
+	Kind      string  `json:"kind"`
+	Boot      string  `json:"kernel_boot_id"`
+	Interface string  `json:"interface"`
+	Ifindex   int     `json:"ifindex"`
+	Index     int     `json:"sample_index"`
+	Uptime    float64 `json:"uptime_ms"`
+	ErrorMS   float64 `json:"uptime_error_ms"`
+	Reason    string  `json:"reason"`
+}
+
+// Reject any payload or teacher alongside a gap, including empty score objects.
+func validFeedbackGap(raw []byte, peer string) bool {
+	var gap SampleGap
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&gap) != nil || (gap.Peer != "" && gap.Peer != peer) {
+		return false
+	}
+	switch gap.Reason {
+	case "interface_read_error", "interface_unavailable", "interface_mode_unavailable", "station_read_error", "peer_rssi_unavailable":
+		return true
+	}
+	return false
 }
