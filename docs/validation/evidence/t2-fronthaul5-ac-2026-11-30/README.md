@@ -1,6 +1,6 @@
 # Standard-MTU 5 GHz TCP across WMM access categories
 
-| Phase | Direction | Receiver Mbit/s | p95 RTT ms | TCP retransmissions | Verified class |
+| Phase | Direction | Receiver Mbit/s | p95 RTT ms | TCP retransmissions | Prespecified AC-share gate |
 |---|---|---:|---:|---:|---|
 | A1 | up | 1669.0 | 35.61 | 0 | yes |
 | A1 | down | 1661.0 | 41.55 | 0 | yes |
@@ -13,11 +13,11 @@ Up is the independent T2 station sending, down is the relay sending. Goodput use
 
 ## Interpretation
 
-With four CS4-marked and four Best Effort streams, upload goodput fell 10.6–11.3% versus the ordinary brackets and download fell 9.4–10.8%. Loaded p95 RTT roughly doubled or tripled. Every one of the six tests reported zero TCP retransmissions and zero missing ICMP replies. The common-window target of 2 Gbit/s was missed in every window.
+With four CS4-marked and four Best Effort streams, upload goodput fell 10.6–11.3% versus the ordinary brackets and download fell 9.4–10.8%. Loaded p95 RTT roughly doubled or tripled. Every one of the six tests reported zero TCP retransmissions and zero missing ICMP replies. The common-window target of 2 Gbit/s was missed in every window. The fastest ordinary upload was 1.681 Gbit/s and the fastest ordinary download was 1.661 Gbit/s.
 
 The physical treatment moved packets into the Video category at both peers in both directions. Only 2.7% of upload and 4.0% of download packets remained in Best Effort. Both marked windows therefore failed the preregistered minimum 10% share for each category. They measure strong prioritization and starvation, rather than the capacity of two comparably loaded queues. The four Best Effort streams received just 30.44 MB in upload and 43.71 MB in download against roughly 1.1 GB for the four CS4 streams in each direction. This evidence does not support marking throughput traffic CS4 or forcing aggregation settings.
 
-The last A2-download receiver window closed at station uptime 341944.51. Both endpoint scripts required the exact native 5000 Mbit/s config and all four private RPS masks d at each boundary. The final relay snapshot completed at uptime 350867.13 and the explicit cleanup then restored 30 Mbit/s. The prior root and relay snapshots established 5745/80 and native peer/group 5000 on the relay. The root's local station-side TDMA map had no group, so no local per-peer limit was inferred. The station's stock VAP reported different numeric transmit power in separate preflights while retaining its configuration; the runner never set TX power.
+The last A2-download receiver window closed at station uptime 341944.51. Both endpoint scripts required the exact native 5000 Mbit/s config and all four private RPS masks d at each boundary. The final relay snapshot completed at uptime 350867.13 and the explicit cleanup then restored 30 Mbit/s. The admission snapshots established 5745/80 and native peer/group 5000 on the relay. The root's local station-side TDMA map had no group, so no local per-peer limit was inferred. The station's stock VAP reported different numeric transmit power in separate preflights while retaining its configuration; the runner never set TX power.
 
 ## Traffic classification
 
