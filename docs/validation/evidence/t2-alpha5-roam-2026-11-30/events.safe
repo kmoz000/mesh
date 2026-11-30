@@ -1,0 +1,12 @@
+1795998858.298724: csta24: CTRL-EVENT-CONNECTED - Connection to 06:03:7f:12:15:15 completed [id=0 id_str=]
+1795998882.899378: WNM: BSS Transition Management Request: dialog_token=1 request_mode=0x3 disassoc_timer=0 validity_interval=1
+1795998882.899771: csta24: WNM: Transition to BSS 0a:03:7f:12:15:15 based on BSS Transition Management Request (old BSSID 06:03:7f:12:15:15 after_new_scan=0)
+1795998882.899789: WNM: Send BSS Transition Management Response to 06:03:7f:12:15:15 dialog_token=1 status=0 reason=0 delay=0
+1795998882.941983: csta24: Request to deauthenticate - bssid=00:00:00:00:00:00 pending_bssid=0a:03:7f:12:15:15 reason=3 (DEAUTH_LEAVING) state=ASSOCIATING
+1795998883.506020: csta24: CTRL-EVENT-DISCONNECTED bssid=0a:03:7f:12:15:15 reason=3 locally_generated=1
+1795998884.185550: csta24: CTRL-EVENT-CONNECTED - Connection to 06:03:7f:12:15:15 completed [id=0 id_str=]
+1795998947.834869: csta24: Request to deauthenticate - bssid=06:03:7f:12:15:15 pending_bssid=00:00:00:00:00:00 reason=3 (DEAUTH_LEAVING) state=COMPLETED
+1795998948.416027: csta24: CTRL-EVENT-DISCONNECTED bssid=06:03:7f:12:15:15 reason=3 locally_generated=1
+1795998949.066895: csta24: CTRL-EVENT-CONNECTED - Connection to 06:03:7f:12:15:15 completed [id=0 id_str=]
+1795998987.186035: csta24: CTRL-EVENT-DISCONNECTED bssid=06:03:7f:12:15:15 reason=8
+1795998997.328551: csta24: Request to deauthenticate - bssid=00:00:00:00:00:00 pending_bssid=00:00:00:00:00:00 reason=3 (DEAUTH_LEAVING) state=SCANNING
