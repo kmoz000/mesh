@@ -25,6 +25,10 @@ Each relay uses its deterministic link-health rules to teach a local model. On o
 
 A seven-feature service-congestion predictor gave 9.11 and 8.63 seconds of warning before two of three slowdowns on the same T2 pair. It also warned in 11 of 63 quiet windows (17.5%). The model and thresholds were frozen before the run and scored on the recorded radio observations. [Congestion measurements](validation/t2-congestion-third-2026-11-30.md)
 
+On a separate 5 GHz, 80 MHz client link, the same frozen predictor missed all three measured slowdowns and gave zero false warnings in 18 quiet windows. An earlier model detected all three, with 2.42–6.44 seconds of warning and one false warning. The predictor runs in advisory mode. [5 GHz field run](validation/evidence/t2-demand-prospective5-2026-11-30/result.json)
+
 ## Simulation results
 
 Across 2,400 held-out simulated episodes, the learner matched the current deterministic rule on 97.60% of eligible readings, including 77.63% of readings from degrading links. In a separate Wi-Fi 7 simulation, disabling delivery on the active 5 GHz link for four seconds left both links associated. The surviving connection returned 19 of 80 probes during the outage and all 178 afterward. [Learning results](validation/t2-local-rule-memory-2026-11-30.md) · [Multi-link simulation](validation/evidence/mlo-rf-medium-preflight-2026-11-30/README.md)
+
+In a two-path OpenWrt simulation, the running daemon restored a dedicated service route in 2.44 seconds when the primary stopped forwarding. Starting the daemon during an existing outage restored the route in 2.16 seconds. Both runs used a pre-associated standby radio. [Service recovery simulation](validation/evidence/agent-service-route-2026-11-30/README.md)
