@@ -387,6 +387,10 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	var complete func()
+	if m.postMove != nil {
+		complete = m.postMove(m.cfg.MLO, netip.MustParsePrefix(m.cfg.Address).Addr(), dst)
+	}
 	if _, err := m.Reconcile(m.cfg.MLO); err != nil {
 		// Reconcile can report an error after a kernel mutation. Restore only if
 		// the complete MLO address and managed route are still exclusively ours.
@@ -412,6 +416,9 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	for i := 0; i < 3; i++ {
 		ok, err := check(ctx, m.cfg.MLO, netip.MustParsePrefix(m.cfg.Address).Addr(), dst)
 		if err == nil && ok && m.owned(m.cfg.MLO) == nil {
+			if complete != nil {
+				complete()
+			}
 			fmt.Fprintf(out, "%s primary_service_verified_after_return\n", time.Now().UTC().Format(time.RFC3339Nano))
 			return nil
 		}

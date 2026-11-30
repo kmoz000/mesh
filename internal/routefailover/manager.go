@@ -71,6 +71,9 @@ type AllDefaultRouteOps interface {
 }
 
 type Manager struct {
+	// Installed before starting the service worker. A nil hook is inert.
+	postMove func(string, netip.Addr, netip.AddrPort) func()
+
 	cfg       Config
 	ops       Ops
 	hostOps   HostRouteOps

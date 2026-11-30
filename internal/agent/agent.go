@@ -95,13 +95,14 @@ type PathTrialSnapshot struct {
 
 // Agent holds one agent's identity, codec, and liveness state.
 type Agent struct {
-	self       wmproto.NodeID
-	controller wmproto.NodeID
-	network    wmproto.NetworkID
-	codec      *wmproto.Codec
-	keyID      uint16
-	boot       wmproto.BootID
-	seq        uint64
+	serviceProof func(time.Time) pathtelemetry.ServicePath
+	self         wmproto.NodeID
+	controller   wmproto.NodeID
+	network      wmproto.NetworkID
+	codec        *wmproto.Codec
+	keyID        uint16
+	boot         wmproto.BootID
+	seq          uint64
 
 	neighbors      NeighborSource
 	radios         RadioSource
@@ -169,6 +170,7 @@ type Agent struct {
 
 // Config carries the agent's identity and shared key with its controller.
 type Config struct {
+	ServiceProof  func(time.Time) pathtelemetry.ServicePath
 	Network       wmproto.NetworkID
 	Self          wmproto.NodeID
 	Controller    wmproto.NodeID
@@ -231,10 +233,10 @@ func New(cfg Config) (*Agent, error) {
 		neighbors:     cfg.Neighbors,
 		radios:        cfg.Radios,
 		position:      cfg.Position,
-		pathTelemetry: cfg.PathTelemetry,
-		pathTrial:     cfg.PathTrial,
-		routeTxn:      cfg.RouteTxn,
-		protocolV3:    cfg.ProtocolV3,
+		pathTelemetry: cfg.PathTelemetry, serviceProof: cfg.ServiceProof,
+		pathTrial:  cfg.PathTrial,
+		routeTxn:   cfg.RouteTxn,
+		protocolV3: cfg.ProtocolV3,
 	}, nil
 }
 
@@ -523,6 +525,10 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 				extras = snapshot
 			}
 		}
+		extras.ServicePath = pathtelemetry.ServicePath{} // Only the dedicated post-move observer produces this claim.
+		if a.serviceProof != nil {
+			extras.ServicePath = a.serviceProof(now)
+		}
 		extras.DirectiveState = pathtelemetry.DirectiveState{Present: true,
 			HighestAcceptedID: a.directiveGate.LastID, TrialActive: a.pathActive}
 		extras.TrialReadiness = a.pathReadiness
@@ -545,7 +551,9 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 			}
 			// Preserve owned AP identity and directive state before the
 			// advisory scan-cache tail when the fixed v3 budget fills.
-			if extras.NumCandidates > 0 {
+			if extras.ServicePath.Generation != 0 {
+				extras.ServicePath = pathtelemetry.ServicePath{}
+			} else if extras.NumCandidates > 0 {
 				extras.NumCandidates--
 			} else if extras.NumParentStations > 0 {
 				extras.NumParentStations--

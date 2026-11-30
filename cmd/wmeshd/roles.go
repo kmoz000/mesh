@@ -1304,6 +1304,7 @@ func runController(args []string) error {
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
+	servicePathPolicy := fs.String("service-path-peer", "", "observe one enrolled post-move TCP proof: peer,plan,source,endpoint,interface,ifindex,mac (requires v3)")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (path directives need separate opt-in)")
 	autoParent := fs.Bool("auto-parent-experimental", false, "opt in to guarded v3 parent trials with root AP station proof")
 	degradedExplore := fs.Bool("auto-parent-degraded-explore-experimental", false, "opt in to guarded trials of exact alternates when the current parent link is freshly degraded")
@@ -1346,6 +1347,19 @@ func runController(args []string) error {
 	}
 	if *protocolV3 {
 		ctrl.EnableProtocolV3()
+	}
+	var lastServiceExpiry time.Time
+	if *servicePathPolicy != "" {
+		if !*protocolV3 {
+			return errors.New("service-path verification requires authenticated v3")
+		}
+		policy, e := parseServicePathPolicy(*servicePathPolicy)
+		if e != nil {
+			return e
+		}
+		if e = ctrl.EnableServicePathVerifier(policy); e != nil {
+			return e
+		}
 	}
 	var pathActor *controllerPathActor
 	var rootEvidence *rootPathEvidence
@@ -1530,6 +1544,12 @@ func runController(args []string) error {
 			switch verdict {
 			case wmproto.VerdictFresh, wmproto.VerdictNudge:
 				if ack != nil {
+					if *servicePathPolicy != "" {
+						if proof, expiry, ok := ctrl.VerifiedServicePath(now); ok && !expiry.Equal(lastServiceExpiry) {
+							lastServiceExpiry = expiry
+							fmt.Printf("service_path_peer_proof observed=%s peer=%x plan=%x source=%s endpoint=%s interface=%s ifindex=%d mac=%x generation=%d age_ms=%d expires=%s\n", now.UTC().Format(time.RFC3339Nano), sender, proof.Plan, proof.Source, proof.Endpoint, proof.Interface, proof.IfIndex, proof.MAC, proof.Generation, proof.AgeMS, expiry.UTC().Format(time.RFC3339Nano))
+						}
+					}
 					pathReportArrived = true
 					book.note(sender, from)
 					// RTT: a Report (verdict Fresh with an ack) answers the
@@ -1956,6 +1976,7 @@ func runAgent(args []string) error {
 	ctrlHex := fs.String("controller-id", "", "controller node id, 32 hex chars (16 bytes)")
 	keyFile := fs.String("key-file", "", "file holding this agent's 32-byte key (hex or raw); or set WMESH_KEY")
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
+	servicePathPlan := fs.String("service-path-proof", "", "report fresh wired-service post-move TCP proofs for this 32-hex plan (requires v3)")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
 	parentTrial := fs.Bool("parent-trial-experimental", false, "allow authenticated v3 parent trials within an explicit hardware qualification envelope")
 	parentDiscovered := fs.Bool("parent-trial-discovered-target-experimental", false, "advertise one fresh compatible scan candidate for controller-verified parent trials")
@@ -2037,6 +2058,24 @@ func runAgent(args []string) error {
 	if err != nil {
 		return err
 	}
+	var recorder *serviceProofRecorder
+	var proofSnapshot func(time.Time) pathtelemetry.ServicePath
+	if *servicePathPlan != "" {
+		if !*protocolV3 || routeService == nil || !routeService.WiredPrimary {
+			return errors.New("service-path proof requires authenticated v3 and wired-primary service routing")
+		}
+		plan, e := servicePlan(*servicePathPlan)
+		if e != nil {
+			return e
+		}
+		recorder, e = newServiceProofRecorder(plan)
+		if e != nil {
+			return e
+		}
+		defer recorder.close()
+		routeMgr.SetPostMoveProof(recorder.begin)
+		proofSnapshot = recorder.snapshot
+	}
 	if routeService != nil {
 		if *parentTrial || uplinkMgr != nil {
 			return errors.New("service route is incompatible with parent trials and bridged uplink failover")
@@ -2049,6 +2088,9 @@ func runAgent(args []string) error {
 		serviceDone := make(chan struct{})
 		go func() {
 			defer close(serviceDone)
+			if recorder != nil {
+				defer recorder.clear()
+			}
 			if err := routeMgr.RunService(serviceCtx, *routeService, os.Stderr); err != nil && serviceCtx.Err() == nil {
 				fmt.Fprintln(os.Stderr, "agent backhaul service route stopped:", err)
 			}
@@ -2191,8 +2233,8 @@ func runAgent(args []string) error {
 		Radios:        reportRadios,
 		Position:      positionSourceOrNil(gpsSrc),
 		ProtocolV3:    *protocolV3,
-		PathTelemetry: pathSource,
-		PathTrial:     pathTrial,
+		PathTelemetry: pathSource, ServiceProof: proofSnapshot,
+		PathTrial: pathTrial,
 	})
 	for i := range key { // wipe the key copy from this frame; the codec holds its own HMAC state
 		key[i] = 0
@@ -2253,6 +2295,15 @@ func runAgent(args []string) error {
 	var lastReadiness pathtelemetry.TrialReadiness
 	var announce func(now time.Time)
 	loop := transport.NewLoop(ctrlTick)
+	if recorder != nil {
+		loop.Add(recorder.pipe[0], func() {
+			var b [256]byte
+			if n, _ := syscall.Read(recorder.pipe[0], b[:]); n > 0 && announce != nil {
+				ag.MarkUrgent(wmproto.Urgent)
+				announce(time.Now())
+			}
+		})
+	}
 	if routeService != nil && routeService.WiredPrimary {
 		stop, err := uplink.ListenWiredServiceLoss(loop, routeMgr.Config().MLO, routeService.Endpoint.Addr(), routeMgr.NotifyWiredLoss)
 		if err != nil {

@@ -23,6 +23,22 @@ func TestServiceFallbackRequiresProbableOutageAndSameLiveStandby(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := initialOps()
 			m := testManager(t, f)
+			var completed int
+			m.SetPostMoveProof(func(dev string, src netip.Addr, dst netip.AddrPort) func() {
+				if dev != m.cfg.Single || src.String() != "10.98.98.2" || dst != target {
+					t.Fatal("proof bound to wrong service")
+				}
+				return func() { completed++ }
+			})
+			defer func() {
+				want := 0
+				if !tc.postErr && !tc.badBaseline {
+					want = 1
+				}
+				if completed != want {
+					t.Fatalf("completed %d proof(s), want %d", completed, want)
+				}
+			}()
 			var calls int
 			check := func(_ context.Context, dev string, src netip.Addr, peer netip.AddrPort) (bool, error) {
 				calls++

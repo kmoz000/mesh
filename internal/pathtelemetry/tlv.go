@@ -78,6 +78,7 @@ type Candidate struct {
 }
 
 type Extras struct {
+	ServicePath       ServicePath
 	APBSS             [MaxAPBSS]APBSS
 	NumAPBSS          int
 	Candidates        [MaxCandidates]Candidate
@@ -477,6 +478,12 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 	} else if o != (RouteOutcome{}) {
 		return dst[:start], ErrInvalid
 	}
+	if p := e.ServicePath; p != (ServicePath{}) {
+		if !p.Valid() {
+			return dst[:start], ErrInvalid
+		}
+		dst = p.appendTo(dst)
+	}
 	if len(dst)-start > MaxBytes {
 		return dst[:start], ErrCapacity
 	}
@@ -511,6 +518,12 @@ func Parse(raw []byte, out *Extras) error {
 		value := raw[:n]
 		raw = raw[n:]
 		switch typ {
+		case typeServicePath:
+			p, ok := parseServicePath(value)
+			if !ok || result.ServicePath != (ServicePath{}) {
+				return ErrInvalid
+			}
+			result.ServicePath = p
 		case typeRouteOutcome:
 			if result.RouteOutcome.Present || len(value) != 42 {
 				return ErrInvalid

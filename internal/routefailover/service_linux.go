@@ -379,8 +379,18 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 
 // Both the normal service-failure path and a proven withdrawn primary require
 // the same address announcement, source-bound payload check and rollback.
+// SetPostMoveProof installs an optional read-only observer before RunService starts.
+// The observer invalidates the prior generation and captures the interface at
+// transaction entry. Its completion is called only after dedicated TCP service
+// and exact kernel ownership are both verified on the new path.
+func (m *Manager) SetPostMoveProof(f func(string, netip.Addr, netip.AddrPort) func()) { m.postMove = f }
+
 func (m *Manager) moveVerifiedService(ctx context.Context, dst netip.AddrPort, check serviceCheck, successLabel string, log func(string), withdrawnPrimary bool) error {
 	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
+	var complete func()
+	if m.postMove != nil {
+		complete = m.postMove(m.cfg.Single, primary, dst)
+	}
 	if _, err := m.reconcile(m.cfg.Single, withdrawnPrimary); err != nil {
 		if !withdrawnPrimary && m.owned(m.cfg.Single) == nil {
 			_, rollback := m.Reconcile(m.cfg.MLO)
@@ -404,6 +414,9 @@ func (m *Manager) moveVerifiedService(ctx context.Context, dst netip.AddrPort, c
 			}
 			if ok {
 				if err = m.owned(m.cfg.Single); err == nil {
+					if complete != nil {
+						complete()
+					}
 					log(successLabel)
 					return nil
 				}

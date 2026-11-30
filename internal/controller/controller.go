@@ -119,14 +119,15 @@ type nodeRecord struct {
 
 // Controller holds configured agents and the assembled view.
 type Controller struct {
-	self     wmproto.NodeID
-	network  wmproto.NetworkID
-	boot     wmproto.BootID
-	priv     *ecdh.PrivateKey // ephemeral for this run; gone at exit
-	pub      [wmproto.PubKeySize]byte
-	rng      io.Reader
-	staleTTL time.Duration
-	changes  uint64 // bumped whenever a node joins, restarts, or flips stale
+	servicePath *servicePathGate
+	self        wmproto.NodeID
+	network     wmproto.NetworkID
+	boot        wmproto.BootID
+	priv        *ecdh.PrivateKey // ephemeral for this run; gone at exit
+	pub         [wmproto.PubKeySize]byte
+	rng         io.Reader
+	staleTTL    time.Duration
+	changes     uint64 // bumped whenever a node joins, restarts, or flips stale
 
 	cookieKey [32]byte  // secret for probe cookies; gone at exit
 	started   time.Time // origin of the cookie clock, set on first use
@@ -322,6 +323,9 @@ func (c *Controller) HandleInbound(data, ackBuf []byte, now time.Time) (sender w
 		cfg.pinnedKey = k
 		if err := c.storeReport(h, body, pathExtras, provenAt, now); err != nil {
 			return h.Sender, wmproto.VerdictFresh, nil, err
+		}
+		if c.servicePath != nil {
+			c.servicePath.observe(h, pathExtras.ServicePath, provenAt, now)
 		}
 		if h.WireVersion >= 3 {
 			var rb wmproto.ReportBody
@@ -529,7 +533,9 @@ func (c *Controller) checkClientRouteClaim(sender wmproto.NodeID, incoming patht
 		return nil
 	}
 	if c.claimStore != nil {
-		if err := c.claimStoreCurrent(); err != nil { return err }
+		if err := c.claimStoreCurrent(); err != nil {
+			return err
+		}
 		return c.checkDurableClaim(sender, incoming)
 	}
 	for i := range c.nodes {
@@ -577,6 +583,8 @@ func (c *Controller) storeReport(h wmproto.Header, body []byte, pathExtras patht
 	rec.NumRadios = rb.NumRadios
 	rec.Links = rb.Links
 	rec.NumLinks = rb.NumLinks
+	// Expose service-path proofs only through the enrolled, expiring verifier.
+	pathExtras.ServicePath = pathtelemetry.ServicePath{}
 	rec.PathTelemetry = pathExtras
 	if pathExtras.ClientRoute.Present {
 		rec.ClientRouteClaim = pathExtras.ClientRoute
