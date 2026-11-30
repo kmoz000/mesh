@@ -17,7 +17,7 @@ import (
 const rollbackScript = `#!/bin/sh
 set -eu
 set +x
-dir=$1; boot=$2; mld=$3; mld_mac=$4; bridge=$5; sysroot=$6; global=$7; wpa=$8; expires=$9; parent_index=${10}
+dir=$1; boot=$2; mld=$3; mld_mac=$4; bridge=$5; sysroot=$6; global=$7; wpa=$8; expires=$9; parent_index=${10}; private_bridge_index=${11:-0}
 # Open the same transition lock as the foreground writer. The marker stops
 # new writers before the watcher waits for an in-flight control request.
 exec 9>"$dir/transition.lock"
@@ -35,7 +35,12 @@ while [ -e "$dir/active" ]; do
     [ "$(cat /proc/sys/kernel/random/boot_id)" = "$boot" ] || exit 2
     [ "$(cat "$sysroot/$mld/address" 2>/dev/null)" = "$mld_mac" ] || exit 2
     [ "$(cat "$sysroot/$mld/ifindex" 2>/dev/null)" = "$parent_index" ] || exit 2
-    [ "$(basename "$(readlink "$sysroot/$mld/master" 2>/dev/null)")" = "$bridge" ] || exit 2
+    if [ "$private_bridge_index" != 0 ] && [ ! -e "$sysroot/$mld/master" ] && [ ! -L "$sysroot/$mld/master" ]; then
+        : # The private bridge guard already detached this exact MLD.
+    else
+        [ "$(basename "$(readlink "$sysroot/$mld/master" 2>/dev/null)")" = "$bridge" ] || exit 2
+        [ "$private_bridge_index" = 0 ] || [ "$(cat "$sysroot/$bridge/ifindex" 2>/dev/null)" = "$private_bridge_index" ] || exit 2
+    fi
     # A prior ADD may have reached the global socket but timed out before
     # the per-BSS socket was created. Drain it before testing for absence.
     if [ "$("$wpa" -g "$global" raw PING 2>/dev/null)" != PONG ]; then sleep 1; continue; fi
@@ -163,7 +168,7 @@ func (o *LinuxOps) ArmRollback(p Profile, names []string, deadline time.Time) (G
 	defer log.Close()
 	cmd := exec.Command("/bin/sh", scriptPath, o.stagedDir, o.manifest.BootID,
 		o.manifest.MLDInterface, macString(o.manifest.MLDAddress), o.manifest.Bridge,
-		o.SysRoot, o.GlobalSocket, wpa, strconv.FormatInt(uptime+int64(delay)+1, 10), strconv.Itoa(o.manifest.MLDIfIndex))
+		o.SysRoot, o.GlobalSocket, wpa, strconv.FormatInt(uptime+int64(delay)+1, 10), strconv.Itoa(o.manifest.MLDIfIndex), strconv.Itoa(o.manifest.PrivateBridgeIndex))
 	cmd.ExtraFiles = []*os.File{o.reservation}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, log, log

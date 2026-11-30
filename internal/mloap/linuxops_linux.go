@@ -29,13 +29,14 @@ type OwnerManifest struct {
 	// Scope distinguishes a controlled creation receipt from a read-only
 	// lease of retained netdevs. Both authorize BSS operations only; neither
 	// authorizes netdev deletion through this package.
-	Scope        string      `json:"scope,omitempty"`
-	BootID       string      `json:"boot_id"`
-	MLDInterface string      `json:"mld_interface"`
-	MLDIfIndex   int         `json:"mld_ifindex"`
-	MLDAddress   [6]byte     `json:"mld_address"`
-	Bridge       string      `json:"bridge"`
-	Links        []OwnerLink `json:"links"`
+	Scope              string      `json:"scope,omitempty"`
+	BootID             string      `json:"boot_id"`
+	MLDInterface       string      `json:"mld_interface"`
+	MLDIfIndex         int         `json:"mld_ifindex"`
+	MLDAddress         [6]byte     `json:"mld_address"`
+	Bridge             string      `json:"bridge"`
+	PrivateBridgeIndex int         `json:"private_bridge_ifindex,omitempty"`
+	Links              []OwnerLink `json:"links"`
 }
 
 type OwnerLink struct {
@@ -52,6 +53,7 @@ type LinuxOps struct {
 	// BridgeAttachReceiptPath is a private, same-boot receipt from the
 	// independently guarded retained-parent bridge transaction.
 	BridgeAttachReceiptPath string
+	PrivateBridgeIndex      int
 	RunRoot                 string
 	SysRoot                 string
 	GlobalSocket            string
@@ -208,6 +210,9 @@ func (o *LinuxOps) VerifyOwned(p Profile) error {
 	if err := o.verifyInterfaces(p); err != nil {
 		return err
 	}
+	if o.PrivateBridgeIndex != 0 && linkBase(filepath.Join(o.SysRoot, o.manifest.MLDInterface, "master")) != p.Bridge {
+		return ErrLinuxOwnership
+	}
 	if o.manifest.Scope == "retained_bss_only" {
 		return verifyBridgeAttachReceipt(o, p, o.manifest.MLDInterface, o.manifest.MLDIfIndex, o.manifest.BootID)
 	}
@@ -224,15 +229,25 @@ func (o *LinuxOps) verifyInterfaces(p Profile) error {
 	if err != nil {
 		return err
 	}
+	if m.PrivateBridgeIndex != o.PrivateBridgeIndex || m.PrivateBridgeIndex != 0 && (m.Scope != "retained_bss_only") {
+		return ErrLinuxOwnership
+	}
 	if m.MLDAddress != p.MLDAddress || m.Bridge != p.Bridge ||
 		len(m.Links) != len(p.Links) {
 		return ErrLinuxOwnership
 	}
 	root := o.SysRoot
 	parent := filepath.Join(root, m.MLDInterface)
+	attached := linkBase(filepath.Join(parent, "master")) == m.Bridge
+	if attached && m.PrivateBridgeIndex != 0 {
+		attached = readValue(filepath.Join(root, m.Bridge, "ifindex")) == strconv.Itoa(m.PrivateBridgeIndex)
+	}
+	// The independent bridge guard can detach before BSS rollback. Only
+	// removal may proceed on the exact now-detached MLD and owned link VIFs.
+	detachedPrivate := m.PrivateBridgeIndex > 0 && noMaster(root, m.MLDInterface)
 	if readValue(filepath.Join(parent, "address")) != macString(m.MLDAddress) ||
 		readValue(filepath.Join(parent, "ifindex")) != strconv.Itoa(m.MLDIfIndex) ||
-		linkBase(filepath.Join(parent, "master")) != m.Bridge {
+		(!attached && !detachedPrivate) {
 		return ErrLinuxOwnership
 	}
 	seen := map[string]bool{}
@@ -396,6 +411,11 @@ func (o *LinuxOps) AddBSS(l Link, configPath string) error {
 	}
 	if err := o.guard.Verify(); err != nil {
 		return err
+	}
+	if o.PrivateBridgeIndex != 0 {
+		if err := o.VerifyFallback(); err != nil {
+			return err
+		}
 	}
 	return o.globalCommand("ADD bss_config=" + l.Interface + ":" + configPath)
 }

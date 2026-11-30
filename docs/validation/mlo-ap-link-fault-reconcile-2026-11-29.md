@@ -36,3 +36,35 @@ also records the actual root preflight. With the root at 10.98.98.1, it
 verified an ICMP reply from 10.98.98.2, the neighbor MAC, and a unique
 forwarding-table port on wmbh0. With the ownership manifest intentionally
 absent, preflight stopped before BSS startup.
+
+## Private bridge for a two-link trial
+
+The private mode keeps the stock AP on its current bridge and attaches only the retained MLD parent to a separate test bridge. Create the empty test bridge in volatile kernel state, assign its dedicated endpoint IPv4 prefix if needed, and record its ifindex. Use the exact operating channels and BSSIDs read from both retained link interfaces. The earlier T2 pair used 5745 MHz and 5955 MHz, with its independent 6595 MHz AP forwarding on `br-lan`.
+
+Set `profile.Bridge` to the private bridge, `fallback.bridge` to its existing bridge and `bridge_attach_receipt_path` to `/etc/aiwifimesh/mlo-parent-bridge-trial/receipt.json`. The root-owned 0600 spec takes a new `private_bridge` object. The following values illustrate its shape. Supply the current boot ID, bridge ifindex, MLD name and actual management peer and interface. Omit `endpoint_ipv4_cidr` for an unnumbered bridge.
+
+```json
+{
+  "private_bridge": {
+    "boot_id": "<current kernel boot ID>",
+    "ifindex": 98,
+    "mld_interface": "wmmld0",
+    "endpoint_ipv4_cidr": "198.18.87.1/30",
+    "management_peer": "192.168.24.249",
+    "management_interface": "eth0"
+  }
+}
+```
+
+Use a private test SSID and SAE file. Supply the updated installed bridge guard and a root-owned executable `$PROBE` that runs `exec /absolute/path/to/cameshd root-ap mlo-private-check -spec /absolute/path/to/trial.json`. The guard re-runs this probe before attaching the parent, immediately afterwards and during the trial. Its deadline must cover BSS rollback. A 120-second bridge hold and 45-second foreground trial leave time for the lease, preflight and BSS rollback. Current boot, interface index and address arguments come from sysfs.
+
+```sh
+cameshd root-ap mlo-private-check -spec "$SPEC"
+t2-mlo-parent-bridge-guard start-private "$MLD" "$MLD_INDEX" "$MLD_MAC" "$PRIVATE_BRIDGE" "$BOOT" 120 "$PROBE" "$PRIVATE_BRIDGE_INDEX"
+cameshd root-ap mlo-lease -spec "$SPEC" -mld-if "$MLD"
+cameshd root-ap mlo-preflight -spec "$SPEC"
+cameshd root-ap mlo-trial -spec "$SPEC" -duration 45s
+t2-mlo-parent-bridge-guard stop
+```
+
+The BSS lease is bound to both the MLD and bridge ifindices. The guard rejects foreign bridge ports, unexpected global addresses, a default route through the trial bridge, a changed management route and physical radios shared with the fallback. The root trial requires separate relay association and source-bound traffic measurements to establish a two-link forwarding baseline. Remove only the owned temporary bridge after checking its original ifindex and empty port list. The root workflow was tested with Linux fixtures. Physical T2 operation remains unverified.

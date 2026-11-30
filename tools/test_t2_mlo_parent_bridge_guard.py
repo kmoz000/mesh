@@ -69,6 +69,30 @@ class BridgeGuardTest(unittest.TestCase):
         return self.call("start", "wmmld0", "39", MAC, "br-lan",
                          self.boot.read_text().strip(), seconds, str(self.probe), good=good)
 
+    def test_private_bridge_binding_and_foreign_port_refusal(self):
+        br = self.sys / "trialbr"
+        (br / "brif").mkdir(parents=True)
+        (br / "bridge").mkdir()
+        (br / "ifindex").write_text("77")
+        foreign = br / "brif" / "eth0"
+        foreign.touch()
+        args = ["start-private", "wmmld0", "39", MAC, "trialbr",
+                self.boot.read_text().strip(), "12", str(self.probe), "77"]
+        self.assertNotEqual(self.call(*args, good=False).returncode, 0)
+        self.assertFalse(self.state.exists())
+        foreign.unlink()
+        # Model the kernel's bridge port readback on its successful attach.
+        self.ip.write_text(self.ip.read_text().replace('master) ln -s ', 'master) touch "$MOCK_SYS/$6/brif/wmmld0"; ln -s '))
+        self.call(*args)
+        receipt = json.loads((self.state / "receipt.json").read_text())
+        self.assertEqual(receipt["private_bridge_ifindex"], 77)
+        (br / "ifindex").write_text("78")
+        self.assertNotEqual(self.call("stop", good=False).returncode, 0)
+        self.assertTrue((self.parent / "master").is_symlink())
+        (br / "ifindex").write_text("77")
+        self.call("stop")
+        self.assertFalse((self.parent / "master").is_symlink())
+
     def test_attach_receipt_stop(self):
         self.start()
         r = json.loads((self.state / "receipt.json").read_text())

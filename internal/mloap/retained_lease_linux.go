@@ -19,6 +19,7 @@ type bridgeAttachReceipt struct {
 	MLDIfIndex               int    `json:"mld_ifindex"`
 	MLDAddress               string `json:"mld_address"`
 	Bridge                   string `json:"bridge"`
+	PrivateBridgeIndex       int    `json:"private_bridge_ifindex,omitempty"`
 	WatchdogPID              int    `json:"watchdog_pid"`
 	WatchdogStartTicks       uint64 `json:"watchdog_start_ticks"`
 	BackupWatchdogPID        int    `json:"backup_watchdog_pid"`
@@ -73,7 +74,7 @@ func verifyBridgeAttachThrough(o *LinuxOps, p Profile, mld string, index int, bo
 	backupTicks, backupErr := processStartTicks(r.BackupWatchdogPID)
 	if r.BootID != boot || r.MLDInterface != mld ||
 		r.MLDIfIndex != index || r.MLDAddress != macString(p.MLDAddress) ||
-		r.Bridge != p.Bridge || r.WatchdogPID <= 1 || r.BackupWatchdogPID <= 1 ||
+		r.Bridge != p.Bridge || r.PrivateBridgeIndex != o.PrivateBridgeIndex || r.WatchdogPID <= 1 || r.BackupWatchdogPID <= 1 ||
 		r.WatchdogPID == r.BackupWatchdogPID ||
 		uptimeErr != nil || r.DeadlineUptime <= uptime+seconds || r.DeadlineUptime > uptime+181 ||
 		startErr != nil || r.WatchdogStartTicks != startTicks ||
@@ -130,7 +131,7 @@ func collectRetainedBSSLease(o *LinuxOps, p Profile, mldInterface string) (Owner
 	}
 	receipt := OwnerManifest{Scope: "retained_bss_only", BootID: boot,
 		MLDInterface: mldInterface, MLDIfIndex: parentIndex,
-		MLDAddress: p.MLDAddress, Bridge: p.Bridge}
+		MLDAddress: p.MLDAddress, Bridge: p.Bridge, PrivateBridgeIndex: o.PrivateBridgeIndex}
 	var commonMLDPhy string
 	for _, link := range p.Links {
 		if link.Interface == mldInterface || link.Interface == p.Bridge {

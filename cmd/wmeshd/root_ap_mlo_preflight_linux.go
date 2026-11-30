@@ -21,11 +21,12 @@ import (
 )
 
 type rootAPMLOSpec struct {
-	BridgeAttachReceiptPath string              `json:"bridge_attach_receipt_path,omitempty"`
-	ManifestPath            string              `json:"manifest_path"`
-	SAEFile                 string              `json:"sae_file"`
-	Profile                 mloap.Profile       `json:"profile"`
-	Fallback                mloap.FallbackProbe `json:"fallback"`
+	BridgeAttachReceiptPath string               `json:"bridge_attach_receipt_path,omitempty"`
+	PrivateBridge           *mloap.PrivateBridge `json:"private_bridge,omitempty"`
+	ManifestPath            string               `json:"manifest_path"`
+	SAEFile                 string               `json:"sae_file"`
+	Profile                 mloap.Profile        `json:"profile"`
+	Fallback                mloap.FallbackProbe  `json:"fallback"`
 }
 
 // rootAPMLOPreflight is deliberately read-only. The current QSDK VIF creator
@@ -77,8 +78,8 @@ func rootAPMLO(args []string, mode string) error {
 	if err := dec.Decode(new(any)); err != io.EOF {
 		return errors.New("spec JSON must contain exactly one object")
 	}
-	if !filepath.IsAbs(spec.ManifestPath) || !filepath.IsAbs(spec.SAEFile) || spec.Fallback.Bridge != spec.Profile.Bridge {
-		return errors.New("spec needs manifest_path, sae_file, and a fallback on the profile bridge")
+	if !filepath.IsAbs(spec.ManifestPath) || !filepath.IsAbs(spec.SAEFile) || (spec.PrivateBridge == nil) != (spec.Fallback.Bridge == spec.Profile.Bridge) {
+		return errors.New("spec needs manifest_path, sae_file, and explicit private_bridge for a disjoint trial bridge")
 	}
 	if spec.Fallback.SysRoot != "" && spec.Fallback.SysRoot != "/sys/class/net" ||
 		spec.Fallback.GlobalSocket != "" && spec.Fallback.GlobalSocket != "/var/run/hostapd/global" {
@@ -91,6 +92,15 @@ func rootAPMLO(args []string, mode string) error {
 			return errors.New("fallback must use an independent interface and radio")
 		}
 	}
+	if mode == "mlo-private-check" {
+		if spec.PrivateBridge == nil {
+			return errors.New("private bridge declaration required")
+		}
+		if err := spec.PrivateBridge.Verify(spec.Profile, spec.Fallback, true); err != nil {
+			return err
+		}
+		return spec.Fallback.Verify()
+	}
 	secret, err := readRootAPSAEFile(spec.SAEFile)
 	if err != nil {
 		return fmt.Errorf("SAE file: %w", err)
@@ -101,6 +111,18 @@ func rootAPMLO(args []string, mode string) error {
 	}
 	o := &mloap.LinuxOps{ManifestPath: spec.ManifestPath, BridgeAttachReceiptPath: spec.BridgeAttachReceiptPath, SysRoot: spec.Fallback.SysRoot,
 		GlobalSocket: spec.Fallback.GlobalSocket, Fallback: spec.Fallback.Verify}
+	if b := spec.PrivateBridge; b != nil {
+		if !filepath.IsAbs(spec.BridgeAttachReceiptPath) || (mode == "mlo-lease" && mld != b.MLDInterface) {
+			return errors.New("private bridge requires a guarded retained MLD lease")
+		}
+		o.PrivateBridgeIndex = b.IfIndex
+		o.Fallback = func() error {
+			if err := b.Verify(spec.Profile, spec.Fallback, false); err != nil {
+				return err
+			}
+			return spec.Fallback.Verify()
+		}
+	}
 	if mode == "mlo-lease" {
 		if !filepath.IsAbs(spec.BridgeAttachReceiptPath) || mld == "" {
 			return errors.New("retained MLO lease requires a guarded bridge receipt and -mld-if")
