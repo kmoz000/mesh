@@ -19,7 +19,7 @@ start_service() {
 	local enabled role net nodeid controller_id key_file key_id
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file bh_orphan_takeover gps rssi_magnitude
 	local mlo_ssid mlo_radios mlo_freqs gps_file steering steering_ifaces busy_poll_us predict_model predict_rule_student predict_rule_model
-	local bh_route_addr bh_route_gw bh_route_metric bh_route_wired_if
+	local bh_route_addr bh_route_gw bh_route_metric bh_route_wired_if bh_route_marked_return
 	local bh_route_service bh_route_scope bh_route_mlo_if bh_route_single_if bh_route_target bh_route_standby_source bh_route_primary_source
 	local bh_route_primary_control bh_route_primary_ssid bh_route_primary_mld
 	local bh_route_same_phy bh_route_standby_control bh_route_standby_ssid bh_route_standby_bssid bh_route_mld_address
@@ -54,6 +54,7 @@ start_service() {
 	config_get bh_route_gw global backhaul_route_gw ''
 	config_get bh_route_metric global backhaul_route_metric '100'
 	config_get_bool bh_route_service global backhaul_route_service 0
+	config_get_bool bh_route_marked_return global backhaul_route_marked_return 0
 	config_get bh_route_scope global backhaul_route_scope default
 	config_get bh_route_mlo_if global backhaul_route_mlo_if ''
 	config_get bh_route_wired_if global backhaul_route_wired_if ''
@@ -116,6 +117,11 @@ start_service() {
 			[ -n "$bh_route_primary_control" ] && [ -n "$bh_route_primary_ssid" ] && [ -n "$bh_route_primary_mld" ] || {
 			echo 'cameshd: primary repair requires disjoint service mode, a primary source, control socket, SSID and AP MLD address' >&2
 			return 1
+		}
+	fi
+	if [ "$bh_route_marked_return" = 1 ]; then
+		[ "$bh_route_service" = 1 ] && [ -n "$bh_route_wired_if" ] && [ -n "$bh_route_primary_source" ] || {
+			echo 'cameshd: marked return probes require wired service and an independent primary source' >&2; return 1;
 		}
 	fi
 	if [ -n "$bh_route_wired_if" ]; then
@@ -303,6 +309,7 @@ start_service() {
 	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
 	[ -n "$bh_route_addr" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_ADDR=$bh_route_addr" "WMESH_BACKHAUL_ROUTE_GW=$bh_route_gw" "WMESH_BACKHAUL_ROUTE_METRIC=$bh_route_metric"
 	if [ "$bh_route_service" = 1 ]; then
+		[ "$bh_route_marked_return" != 1 ] || procd_append_param env WMESH_BACKHAUL_ROUTE_MARKED_RETURN=1
 		[ -z "$bh_route_wired_if" ] || procd_append_param env "WMESH_BACKHAUL_ROUTE_WIRED_IF=$bh_route_wired_if"
 		procd_append_param env WMESH_BACKHAUL_ROUTE_SERVICE=1 "WMESH_BACKHAUL_ROUTE_SCOPE=$bh_route_scope" \
 			"WMESH_BACKHAUL_ROUTE_MLO_IF=$bh_route_mlo_if" "WMESH_BACKHAUL_ROUTE_SINGLE_IF=$bh_route_single_if" \

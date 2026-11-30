@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -219,7 +220,7 @@ func (p wiredProbePath) probe(ctx context.Context) (ok bool, err error) {
 	defer cancel()
 	cmd := exec.CommandContext(lifetime, "/proc/self/exe", "_wired-probe-guard", string(data))
 	cmd.ExtraFiles = []*os.File{r, u, writerLife}
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Pdeathsig: syscall.SIGKILL}
 	stdin, e := cmd.StdinPipe()
 	if e != nil {
 		return false, e
@@ -230,6 +231,11 @@ func (p wiredProbePath) probe(ctx context.Context) (ok bool, err error) {
 	}
 	var failure strings.Builder
 	cmd.Stderr = &failure
+	// Linux ties the parent-death signal to the creating OS thread. Keep it
+	// alive until Wait reaps the writer. The independent cleanup watcher
+	// survives this process and receives EOF even when the writer was stopped.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	if e = cmd.Start(); e != nil {
 		return false, e
 	}

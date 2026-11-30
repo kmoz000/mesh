@@ -17,7 +17,10 @@ import (
 func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.ServicePolicy, error) {
 	mode := os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE")
 	if mode == "" || mode == "0" {
-		for _, key := range []string{"WMESH_BACKHAUL_ROUTE_MARKED_RETURN", "WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE",
+		if marked := os.Getenv("WMESH_BACKHAUL_ROUTE_MARKED_RETURN"); marked != "" && marked != "0" {
+			return nil, errors.New("marked return requires service route opt-in")
+		}
+		for _, key := range []string{"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE",
 			"WMESH_BACKHAUL_ROUTE_WIRED_IF", "WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "WMESH_BACKHAUL_ROUTE_MLO_IF", "WMESH_BACKHAUL_ROUTE_SINGLE_IF",
 			"WMESH_BACKHAUL_ROUTE_SAME_PHY", "WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL", "WMESH_BACKHAUL_ROUTE_STANDBY_SSID",
 			"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID", "WMESH_BACKHAUL_ROUTE_MLD_ADDRESS",

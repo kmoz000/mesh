@@ -10,7 +10,7 @@ stream=${4:-}
 carrier=${WMESH_LAB_CARRIER:-0}
 marked=${WMESH_LAB_MARKED_RETURN:-0}
 kill_probe=${WMESH_LAB_MARKED_KILL:-0}
-case "$kill_probe" in 0) ;; 1) test "$marked" = 1 ;; *) exit 2 ;; esac
+case "$kill_probe" in 0) ;; 1|2) test "$marked" = 1 ;; *) exit 2 ;; esac
 case "$marked" in 0) ;; 1) test "$carrier" = 1 ;; *) exit 2 ;; esac
 case "$carrier" in 0) ;; 1) test -z "$stream" ;; *) exit 2 ;; esac
 if [ -n "$stream" ]; then test -x "$stream"; fi
@@ -195,7 +195,7 @@ if [ "$carrier" = 1 ]; then
     until [ "$(c cat /sys/class/net/svc-wire/carrier)" = 1 ]; do
         n=$((n+1)); [ "$n" -lt 100 ]; sleep .1
     done
-    if [ "$kill_probe" = 1 ]; then
+    if [ "$kill_probe" != 0 ]; then
         # Hold the exact return dial while its private FIB entries are live.
         c nft add table inet marked_kill
         c nft 'add chain inet marked_kill out { type filter hook output priority 0; policy accept; }'
@@ -218,13 +218,21 @@ if [ "$carrier" = 1 ]; then
         kill -STOP "$writer"
         c ip -4 rule show | grep fwmark
         c ip -4 route show table all | grep onlink
-        kill -KILL "$actor" "$writer"
+        case "$kill_probe" in
+            1) kill -KILL "$actor" "$writer" ;;
+            2) kill -KILL "$actor" ;;
+        esac
         n=0
         while c ip -4 rule show | grep -q fwmark || c ip -4 route show table all | grep -q onlink; do
             n=$((n+1)); [ "$n" -lt 60 ]; sleep .05
         done
         [ "$(c ip -4 route show default)" = "$default" ]
-        echo 'Simultaneous agent and writer SIGKILL: independent watcher removed both entries'
+        if [ "$kill_probe" = 2 ]; then
+            test ! -e "/proc/$writer/status" || grep -Eq '^State:[[:space:]]+Z' "/proc/$writer/status"
+            echo 'Stopped writer, killed agent only: kernel terminated writer and independent watcher removed both entries'
+        else
+            echo 'Simultaneous agent and writer SIGKILL: independent watcher removed both entries'
+        fi
         exit 0
     fi
     await_event primary_service_verified_after_return
