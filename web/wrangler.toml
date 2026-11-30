@@ -5,7 +5,7 @@ main = "src/worker.js"
 
 routes = [
   { pattern = "aiwifimesh.wantastic.app", custom_domain = true },
-  { pattern = "wmesh.wantastic.app/*", zone_name = "wantastic.app" }
+  { pattern = "wmesh.wantastic.app", custom_domain = true }
 ]
 
 [assets]
