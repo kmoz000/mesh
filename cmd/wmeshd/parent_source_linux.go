@@ -133,7 +133,8 @@ func discoverParentSource(ctx context.Context, root, station string, p parentSou
 	}
 	probe, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if _, err := p.station(station); err != nil {
+	ifindex, err := p.station(station)
+	if err != nil {
 		return "", err
 	}
 	master, err := p.master(station)
@@ -173,6 +174,16 @@ func discoverParentSource(ctx context.Context, root, station string, p parentSou
 	}
 	if master != "" && !iproute.BridgeEgress(string(raw), source, root, master, station, bridgeRun) {
 		return "", errors.New("source-bound bridge egress changed")
+	}
+	// A freshly created VIF can reuse the old station name and IP. Keep
+	// the station and bridge identity consistent across both route reads.
+	finalIndex, err := p.station(station)
+	if err != nil || finalIndex != ifindex {
+		return "", errors.New("station changed during source discovery")
+	}
+	finalMaster, err := p.master(station)
+	if err != nil || finalMaster != master {
+		return "", errors.New("station bridge changed during source discovery")
 	}
 	return source, nil
 }

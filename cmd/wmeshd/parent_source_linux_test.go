@@ -20,6 +20,8 @@ func TestParentSourceDiscoveryOwnsKernelRoute(t *testing.T) {
 		stationOK, want                      bool
 	}{
 		{"direct station", station, "", source, "", true, true},
+		{"station replaced during lookup", station, "", source, "", true, false},
+		{"station bridged during lookup", station, "", source, "", true, false},
 		{"bridge only on station", "br-lan", "br-lan", source, "02:01:02:03:04:05 dev wmbhsta0 master br-lan", true, true},
 		{"management route", "eth0", "", source, "", true, false},
 		{"overlay route", "wg0", "", source, "", true, false},
@@ -29,14 +31,25 @@ func TestParentSourceDiscoveryOwnsKernelRoute(t *testing.T) {
 		{"not a managed station", station, "", source, "", false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			stationReads, masterReads := 0, 0
 			p := parentSourceProbe{
 				station: func(name string) (int, error) {
+					stationReads++
+					if tc.name == "station replaced during lookup" && stationReads > 1 {
+						return 10, nil
+					}
 					if name == station && tc.stationOK {
 						return 9, nil
 					}
 					return 0, errors.New("not a managed station")
 				},
-				master: func(name string) (string, error) { return tc.master, nil },
+				master: func(name string) (string, error) {
+					masterReads++
+					if tc.name == "station bridged during lookup" && masterReads > 1 {
+						return "br-new", nil
+					}
+					return tc.master, nil
+				},
 				run: func(_ context.Context, cmd string, args ...string) ([]byte, error) {
 					if cmd == "bridge" {
 						return []byte(tc.fdb), nil
