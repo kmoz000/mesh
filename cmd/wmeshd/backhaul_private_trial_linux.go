@@ -24,6 +24,7 @@ func backhaulPrivateStationTrial(args []string) error {
 	fs := flag.NewFlagSet("backhaul mlo-station-trial", flag.ContinueOnError)
 	spec := fs.String("spec", "", "private root-owned station provisioner receipt")
 	check := fs.Bool("check", false, "verify retained identities, vacancy and fallback only")
+	stage := fs.String("provisioner-stage", "", "bind the session to a private station provisioner watchdog")
 	survivor := fs.String("observe-survivor", "", "after full association, monitor this specific surviving member during a partner fault")
 	duration := fs.Duration("duration", 45*time.Second, "bounded station session (5s–120s)")
 	if err := fs.Parse(args); err != nil {
@@ -70,6 +71,18 @@ func backhaulPrivateStationTrial(args []string) error {
 	defer cancel()
 	ctx, end := context.WithTimeout(ctx, *duration)
 	defer end()
+	if *stage != "" {
+		reserve := *duration
+		if *check {
+			reserve = 0
+		}
+		child, stop, e := monitorStationProvisioner(ctx, *stage, *spec, receipt.Boot, st, reserve)
+		if e != nil {
+			return e
+		}
+		ctx = child
+		defer stop()
+	}
 	if *check {
 		if err := receipt.CheckStationTrial(ctx); err != nil {
 			return err
@@ -77,5 +90,9 @@ func backhaulPrivateStationTrial(args []string) error {
 		fmt.Println("mlo_station_preflight=passed members=2")
 		return nil
 	}
-	return backhaul.RunStationTrial(ctx, receipt, strings.TrimSpace(string(secret)), *survivor, os.Stdout)
+	err = backhaul.RunStationTrial(ctx, receipt, strings.TrimSpace(string(secret)), *survivor, os.Stdout)
+	if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) && !errors.Is(cause, context.DeadlineExceeded) {
+		return errors.Join(err, cause)
+	}
+	return err
 }
