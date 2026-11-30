@@ -1,7 +1,10 @@
 #!/bin/sh
 # Sourced exclusively by the split association fixture, with private state $s.
 bridge_lock(){
-	for i in $(seq 20); do flock -n "$1" && return 0; sleep .1; done
+	for i in $(seq 20); do
+		flock -n "$1" && return 0
+		if command -v usleep >/dev/null 2>&1; then usleep 100000; else sleep 0.1; fi
+	done
 	return 1
 }
 join_empty(){
