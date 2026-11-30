@@ -289,6 +289,7 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 			// Preserve the pending probe deadline and its failure history.
 			if wired != nil && m.wiredCarrierDown() {
 				if state, err := m.route(); err == nil && !state.hasManaged {
+					log("wired_kernel_loss_hint_confirmed")
 					return errWiredWithdrawalHint
 				}
 			}
