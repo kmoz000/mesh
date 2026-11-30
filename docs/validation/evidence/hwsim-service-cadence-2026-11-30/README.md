@@ -1,6 +1,6 @@
 # Time between service probes under Wi-Fi 7 link loss
 
-On 30 November 2026, a normal ARM64 agent moved its service to a separate SAE station after one OWE AP member was disabled, then returned automatically when the member was enabled. The two-minute comparison used the same isolated OpenWrt 24.10.4 VM. Each arm created both AP members, both stations and the private management path afresh. The [existing fixture](../../../../tools/vlab/mlo-service-host-integrated.sh) ran with 30 seconds of ping recording at a 50 ms interval.
+On 30 November 2026, a normal ARM64 agent moved its service to a separate SAE station after one OWE AP member was disabled, then returned automatically when the member was enabled. The four-run comparison used the same isolated OpenWrt 24.10.4 VM. Each arm created both AP members, both stations and the private management path afresh. The [existing fixture](../../../../tools/vlab/mlo-service-host-integrated.sh) ran with 30 seconds of ping recording at a 50 ms interval.
 
 | Run | Build | Replies | Longest reply gap | Fault to verified standby TCP |
 | --- | --- | ---: | ---: | ---: |

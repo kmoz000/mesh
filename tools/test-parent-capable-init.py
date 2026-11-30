@@ -227,6 +227,28 @@ procd_set_param() {
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(argv, [])
 
+    def test_wired_service_exports_ethernet_primary_and_station(self):
+        wired = dict(backhaul_route_service='1', backhaul_route_scope='service',
+                     backhaul_route_wired_if='eth0.120', backhaul_route_single_if='private-sta',
+                     backhaul_route_addr='198.18.80.2/30', backhaul_route_gw='198.18.80.1',
+                     backhaul_route_service_target='198.18.88.1:8080',
+                     backhaul_route_standby_source='198.18.82.2',
+                     backhaul_route_primary_source='198.18.81.2')
+        result, argv = self.run_service(**wired)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(argv[1], 'agent')
+        env = self.env_file.read_text().splitlines()
+        self.assertIn('WMESH_BACKHAUL_ROUTE_WIRED_IF=eth0.120', env)
+        self.assertIn('WMESH_BACKHAUL_ROUTE_SINGLE_IF=private-sta', env)
+        self.assertIn('WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=198.18.81.2', env)
+        for conflict in (dict(backhaul_route_scope='default'),
+                         dict(backhaul_route_mlo_if='private-mld'),
+                         dict(backhaul_route_same_phy='1')):
+            with self.subTest(conflict=conflict):
+                result, argv = self.run_service(**dict(wired, **conflict))
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(argv, [])
+
     def test_capable_defers_to_exclusive_route_service(self):
         service = dict(backhaul_route_service='1',
                        backhaul_route_addr='198.18.80.2/30',
