@@ -15,7 +15,7 @@ func trainedAdvisory(t *testing.T, boot uint64, seconds uint32) (*linkHealthTrac
 	base := &predict.MLPV2{}
 	base.B3[2] = 200
 	h := &linkHealthTracker{learnCurrentRules: true, ruleBase: base}
-	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -46, TxBitrate100kbps: 24020, HaveSignal: true, HaveTx: true, HaveTxRetries: true, HaveTxPackets: true, HaveTxFailed: true, HaveRxBytes: true, RxBytesBits: 32, AssocBootNS: boot, ConnectedSeconds: seconds}
+	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -46, TxBitrate100kbps: 24020, HaveSignal: true, HaveInactive: true, HaveTx: true, HaveTxRetries: true, HaveTxPackets: true, HaveTxFailed: true, HaveRxBytes: true, RxBytesBits: 32, AssocBootNS: boot, ConnectedSeconds: seconds}
 	now := time.Unix(10000, 0)
 	for i := 0; i < 12; i++ {
 		now = now.Add(2 * time.Second)
@@ -198,7 +198,7 @@ func TestMissingCounterAdvisoryLeavesLiveFlagsUnchanged(t *testing.T) {
 	enabled := &linkHealthTracker{learnCurrentRules: true, ruleBase: &predict.MLPV2{}}
 	control := &linkHealthTracker{shadow: &predict.ModelBundle{Version: 2}}
 	s := nlwifi.Station{MAC: [6]byte{2, 3}, AssocBootNS: 12000, SignalDBm: -82,
-		TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true, HaveTxPackets: true,
+		TxBitrate100kbps: 10000, HaveSignal: true, HaveInactive: true, HaveTx: true, HaveTxPackets: true,
 		HaveTxRetries: true}
 	now := time.Unix(3000, 0)
 	var sawLiveAlarm, sawAdvice bool
@@ -247,5 +247,62 @@ func TestMissingCounterAdvisoryUsesVerifiedRXAgainstStaleInactivity(t *testing.T
 	h.observeStationGeneration(1, s, nil, now.Add(2*time.Second), "sta0", 11)
 	if state.advisory.result != nil {
 		t.Fatal("reused old reception to override another stale-inactivity reading")
+	}
+}
+
+func TestMissingAgeBoundsAndStudentRewarm(t *testing.T) {
+	h, s, now := trainedAdvisory(t, 1000000, 0)
+	key := linkHealthKey{radio: 1, peer: s.MAC}
+	var trace bytes.Buffer
+	h.shadowTrace = &trace
+	model := &predict.MLPV2{}
+	model.W1[0][10], model.W2[0][0], model.W3[2][0] = 256, 256, 256
+	model.B3[0] = 128 // Healthy at zero age and failing at the other endpoint.
+	h.shadowModel = model
+	s.HaveInactive = false
+	s.InactiveMs = 9000 // An unavailable attribute must not leak into any score or rule.
+	step := func() {
+		now = now.Add(2 * time.Second)
+		trace.Reset()
+		h.observeStationGeneration(1, s, nil, now, "sta0", 11)
+	}
+	step()
+	state := h.links[key]
+	var partial struct {
+		Version   int                       `json:"trace_version"`
+		Score     bool                      `json:"score_available"`
+		Bounds    *predict.InactivityBounds `json:"missing_inactivity"`
+		Features  json.RawMessage           `json:"features_q8_8"`
+		Predicted *uint8                    `json:"predicted_class"`
+	}
+	if err := json.Unmarshal(trace.Bytes(), &partial); err != nil {
+		t.Fatal(err)
+	}
+	if partial.Version != 4 || partial.Score || partial.Predicted != nil || partial.Features != nil || partial.Bounds == nil ||
+		partial.Bounds.CertifiedClass != nil || partial.Bounds.Lower == nil || partial.Bounds.Lower[2] != 0 || partial.Bounds.Upper[2] != 256 {
+		t.Fatalf("inactivity ambiguity lost: %s", trace.Bytes())
+	}
+	if state.student != nil || state.advisory.result != nil || state.lastRules.Triggered&predict.RuleSilence != 0 {
+		t.Fatal("missing age leaked into teacher, advisory or current silence rule")
+	}
+	s.HaveInactive, s.InactiveMs = true, 0
+	for i := 0; i < linkHealthWindow; i++ {
+		step()
+		if (state.student != nil) != (i == linkHealthWindow-1) {
+			t.Fatalf("incorrect student rewarm on step %d", i+1)
+		}
+	}
+	var point struct {
+		Version   int    `json:"trace_version"`
+		Score     bool   `json:"score_available"`
+		Predicted *uint8 `json:"predicted_class"`
+	}
+	if err := json.Unmarshal(trace.Bytes(), &point); err != nil || point.Version != 3 || !point.Score || point.Predicted == nil || *point.Predicted != 0 {
+		t.Fatalf("reported age zero failed: %s", trace.Bytes())
+	}
+	s.HaveInactive, s.HaveTxFailed = false, false
+	step()
+	if state.advisory.result != nil {
+		t.Fatal("retained head guessed station inactivity")
 	}
 }

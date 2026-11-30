@@ -68,10 +68,41 @@ type feedbackSample struct {
 		Radio       *uint8  `json:"radio"`
 		Peer        string  `json:"peer"`
 		Features    []int16 `json:"features_q8_8"`
-		Scored      bool    `json:"score_available"`
-		Predicted   *uint8  `json:"predicted_class"`
-		Logits      []int32 `json:"logits_q8_8"`
+		MissingAge  *struct {
+			AtZero         []int16 `json:"features_at_zero_age_q8_8"`
+			Lower          []int32 `json:"lower_logits_q8_8"`
+			Upper          []int32 `json:"upper_logits_q8_8"`
+			CertifiedClass *uint8  `json:"certified_class"`
+		} `json:"missing_inactivity"`
+		Scored    bool    `json:"score_available"`
+		Predicted *uint8  `json:"predicted_class"`
+		Logits    []int32 `json:"logits_q8_8"`
 	} `json:"rf"`
+}
+
+// A bounded missing-age row carries no point feature, frozen prediction or
+// teacher label. Keep it in sequence without supplying it to point training.
+func (s *feedbackSample) validShadowVersion(model *MLPV2) bool {
+	rf := s.RF
+	if rf.Version == 3 {
+		return rf.MissingAge == nil
+	}
+	a := rf.MissingAge
+	if rf.Version != 4 || a == nil || len(a.AtZero) != V2InputSize || a.AtZero[10] != 0 ||
+		rf.Features != nil || rf.Scored || rf.Logits != nil || rf.Predicted != nil || s.Teacher != nil || s.LiveStudent != nil {
+		return false
+	}
+	if rf.ScoreReason != "station_inactivity_unreported" {
+		return a.Lower == nil && a.Upper == nil && a.CertifiedClass == nil
+	}
+	want := BoundInactivity(FeaturesV2(a.AtZero), model)
+	if !slices.Equal(a.Lower, want.Lower[:]) || !slices.Equal(a.Upper, want.Upper[:]) {
+		return false
+	}
+	if want.CertifiedClass == nil {
+		return a.CertifiedClass == nil
+	}
+	return a.CertifiedClass != nil && *a.CertifiedClass == *want.CertifiedClass
 }
 
 // AuditFeedback reads an entire predict-sample stream and one t2-probe
@@ -132,8 +163,8 @@ func AuditFeedback(model *MLPV2, trace io.Reader, probeRaw []byte, peer, iface, 
 		rf := sample.RF
 		if sample.Kind != "" || sample.Ifindex <= 0 || rf.Sequence != segmentRows || rf.Radio == nil ||
 			(radio != nil && *rf.Radio != *radio) || rf.Peer != result.Peer ||
-			rf.Type != "predict_v2_shadow" || rf.Version != 3 || rf.Schema != schema ||
-			rf.Weights != result.WeightsSHA256 || len(rf.Features) != V2InputSize {
+			rf.Type != "predict_v2_shadow" || !sample.validShadowVersion(model) || rf.Schema != schema ||
+			rf.Weights != result.WeightsSHA256 || (rf.Version == 3 && len(rf.Features) != V2InputSize) {
 			return FeedbackReport{}, fmt.Errorf("predict: invalid RF identity, features or sequence at sample %d", result.Total)
 		}
 		radio = rf.Radio

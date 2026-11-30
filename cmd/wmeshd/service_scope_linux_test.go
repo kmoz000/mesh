@@ -83,7 +83,7 @@ func TestFieldServiceHeadProfile(t *testing.T) {
 	// data after a single mismatched row nor stale inputs may fill its window.
 	var trace bytes.Buffer
 	h := linkHealthTracker{shadow: bundle, shadowModel: net, shadowTrace: &trace, serviceScope: scope}
-	s := nlwifi.Station{MAC: peer, HaveTx: true, HaveRx: true, HaveSignal: true, SignalDBm: -40, HaveTxPackets: true,
+	s := nlwifi.Station{MAC: peer, HaveTx: true, HaveRx: true, HaveSignal: true, HaveInactive: true, SignalDBm: -40, HaveTxPackets: true,
 		HaveTxRetries: true, HaveTxFailed: true, HaveTxBytes: true, HaveRxBytes: true, TxBytesBits: 64, RxBytesBits: 64, TxBitrate100kbps: 20000, RxBitrate100kbps: 20000}
 	now := time.Unix(2000, 0)
 	for i := 0; i < 20; i++ {

@@ -49,7 +49,7 @@ func (s *linkHealthState) forgetRuleStudent() {
 func (a *advisoryState) missing(s nlwifi.Station, base *predict.MLPV2, window []predict.ObservationV2, f predict.FeaturesV2, now time.Time) {
 	age := now.Sub(a.trained)
 	a.result = nil
-	if a.head == nil || base == nil || !s.HaveSignal || s.SignalDBm >= 0 || !s.HaveTx || s.TxBitrate100kbps == 0 ||
+	if a.head == nil || base == nil || !s.HaveInactive || !s.HaveSignal || s.SignalDBm >= 0 || !s.HaveTx || s.TxBitrate100kbps == 0 ||
 		!s.HaveTxPackets || !s.HaveTxRetries || s.HaveTxFailed ||
 		age <= 0 || age > advisoryMaxAge || a.rank >= 3 || !predict.V2WindowReady(window) ||
 		f[17] != 256 || f[22] != 256 || f[23] != 256 || f[24] != 0 || f[5] != 128 {

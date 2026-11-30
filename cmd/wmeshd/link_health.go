@@ -98,6 +98,7 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 	// failure rate. Duration and survey fields can be absent; the model remains
 	// opt-in until it has been validated on the target firmware.
 	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
+	teacherReady := rulesReady && s.HaveInactive
 	shadowActive := h.learnCurrentRules || h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
 		if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
@@ -142,7 +143,7 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 	}
 	if elapsed < time.Second {
 		// A skipped sample cannot justify reusing the previous advisory.
-		if h.learnCurrentRules && (!rulesReady || state.advisory.rank > 0) {
+		if h.learnCurrentRules && (!teacherReady || state.advisory.rank > 0) {
 			state.forgetRuleStudent()
 		}
 		if !rulesReady {
@@ -153,12 +154,12 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 	if h.learnCurrentRules {
 		state.advisory.result = nil
 		state.advisory.association = stamp
-		if !rulesReady {
+		if !teacherReady {
 			state.student = nil
 			state.studentSamples = 0
 		}
 		state.studentIface, state.studentIfindex = ifname, ifindex
-		if rulesReady && state.studentSamples < linkHealthWindow {
+		if teacherReady && state.studentSamples < linkHealthWindow {
 			state.studentSamples++
 		}
 	}
@@ -182,6 +183,11 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 		TXBytes: s.TxBytes, RXBytes: s.RxBytes,
 		TXBytesBits: s.TxBytesBits, RXBytesBits: s.RxBytesBits,
 		TXDurationUs: s.TxDurationUS, RXDurationUs: s.RxDurationUS,
+	}
+	if !s.HaveInactive {
+		// An absent age supplies no evidence for the silence rule. Other measured
+		// faults may still raise the live deterministic severity.
+		obs.InactiveMs = 0
 	}
 	if survey != nil && survey.CompleteForModel() {
 		obs.NoiseDBm = survey.NoiseDBm
@@ -226,7 +232,7 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 		}
 		state.v2Features = predict.ExtractV2(state.v2Samples)
 		if h.learnCurrentRules {
-			if !rulesReady {
+			if !teacherReady {
 				state.advisory.missing(s, h.ruleBase, state.v2Samples, state.v2Features, now)
 			} else {
 				// Returning telemetry always rewarms the supervised path.
@@ -248,6 +254,14 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 			}
 			// One bounded JSON line per accepted link sample, at most once per
 			// second per link. Scores are uncalibrated shadow outputs only.
+			version := uint16(3)
+			point := &state.v2Features
+			var bounds *predict.InactivityBounds
+			if !s.HaveInactive {
+				version, point = 4, nil
+				value := predict.BoundInactivity(state.v2Features, nil)
+				bounds = &value
+			}
 			var logits *[predict.OutputSize]int32
 			var predicted *uint8
 			scoreReason := "no_v2_model"
@@ -273,7 +287,10 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 						ready = false
 					}
 				}
-				if ready {
+				if ready && bounds != nil {
+					*bounds = predict.BoundInactivity(state.v2Features, h.shadowModel)
+					scoreReason = "station_inactivity_unreported"
+				} else if ready {
 					result := h.shadowModel.Forward(state.v2Features)
 					class := predict.Argmax(result)
 					logits, predicted = &result, &class
@@ -297,14 +314,15 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 				UnixMs         int64                      `json:"unix_ms"`
 				Radio          uint8                      `json:"radio"`
 				Peer           string                     `json:"peer"`
-				Features       predict.FeaturesV2         `json:"features_q8_8"`
+				Features       *predict.FeaturesV2        `json:"features_q8_8,omitempty"`
+				InactiveBounds *predict.InactivityBounds  `json:"missing_inactivity,omitempty"`
 				Presence       uint16                     `json:"presence_mask"`
 				ModelSHA256    string                     `json:"model_sha256,omitempty"`
 				ScoreAvailable bool                       `json:"score_available"`
 				ScoreReason    string                     `json:"score_reason,omitempty"`
 				Logits         *[predict.OutputSize]int32 `json:"logits_q8_8,omitempty"`
 				Predicted      *uint8                     `json:"predicted_class,omitempty"`
-			}{purpose, "predict_v2_shadow", 3, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
+			}{purpose, "predict_v2_shadow", version, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), point, bounds, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
 		}
 	}
 	state.last = now
@@ -355,7 +373,7 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 			state.advisory.trained = now
 		}
 	}
-	if h.evidenceTrace != nil && len(state.samples) == linkHealthWindow &&
+	if h.evidenceTrace != nil && teacherReady && len(state.samples) == linkHealthWindow &&
 		predict.V2WindowReady(state.v2Samples) {
 		h.emitShadowEvidence(radio, s.MAC, ifname, now, state, assessment.Rules)
 	}
@@ -385,7 +403,7 @@ func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Statio
 }
 
 func fullModelCounters(s nlwifi.Station) bool {
-	return s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries &&
+	return s.HaveInactive && s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries &&
 		s.HaveTxFailed && s.HaveRx && s.HaveTxBytes && s.HaveRxBytes &&
 		s.HaveTxDuration && s.HaveRxDuration
 }

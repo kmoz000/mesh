@@ -36,7 +36,7 @@ type predictSampleRow struct {
 	Demand         *demandAdvice                   `json:"service_congestion_advisory,omitempty"`
 	NativeDemand   *predict.NativeDemandAdvice     `json:"native_service_congestion_advisory,omitempty"`
 	NativeLoadRule *predict.NativeLoadRuleAdvice   `json:"native_total_rate_rule,omitempty"`
-	InactiveMs     uint32                          `json:"inactive_ms"`
+	InactiveMs     *uint32                         `json:"inactive_ms,omitempty"`
 	RXBytes        uint64                          `json:"rx_bytes"`
 	RXWidth        uint8                           `json:"rx_bytes_bits"`
 }
@@ -220,7 +220,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		}
 		var teacher *predict.RuleResult
 		state := tracker.links[linkHealthKey{radio: uint8(current.Wiphy), peer: station.MAC}]
-		if state != nil && len(state.samples) == linkHealthWindow {
+		if station.HaveInactive && state != nil && len(state.samples) == linkHealthWindow && (!*learnRules || state.student != nil) {
 			// The daemon has already assessed this complete rule window and
 			// selected its measured rate baseline. Use the same deterministic
 			// result; it remains distinct from a future traffic-outage label.
@@ -262,11 +262,15 @@ func runPredictSample(args []string, out io.Writer) error {
 				}
 			}
 		}
+		var inactiveMs *uint32
+		if station.HaveInactive {
+			inactiveMs = &station.InactiveMs
+		}
 		err = encoder.Encode(predictSampleRow{
 			Boot: strings.TrimSpace(string(boot)), Interface: *name, Ifindex: current.Ifindex,
 			Index: i + 1, Uptime: rfUptime, ErrorMS: rfUncertainty, RF: trace.Bytes(), Rules: teacher,
 			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic, NativeDemand: nativeAdvice, NativeLoadRule: nativeLoadRule,
-			InactiveMs: station.InactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
+			InactiveMs: inactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
 		})
 		if err != nil {
 			return err

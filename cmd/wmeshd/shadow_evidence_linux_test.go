@@ -18,7 +18,7 @@ func TestShadowEvidenceFromRulesIsUnlabelledAndSourceBound(t *testing.T) {
 	now := time.Now()
 	s := nlwifi.Station{MAC: [6]byte{2, 3, 127, 18, 221, 223}, SignalDBm: -50,
 		TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
-		HaveSignal: true, HaveTx: true, HaveRx: true, HaveTxPackets: true,
+		HaveSignal: true, HaveInactive: true, HaveTx: true, HaveRx: true, HaveTxPackets: true,
 		HaveTxRetries: true, HaveTxFailed: true, HaveTxBytes: true, HaveRxBytes: true,
 		TxBytesBits: 32, RxBytesBits: 32}
 	for i := 0; i < 8; i++ {

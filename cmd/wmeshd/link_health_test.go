@@ -128,7 +128,7 @@ func TestLinkHealthModelNeedsFullTelemetryWindow(t *testing.T) {
 	now := time.Unix(300, 0)
 	s := nlwifi.Station{MAC: [6]byte{9}, SignalDBm: -45,
 		TxBitrate100kbps: 10000, RxBitrate100kbps: 10000,
-		HaveSignal: true, HaveTx: true, HaveRx: true,
+		HaveSignal: true, HaveInactive: true, HaveTx: true, HaveRx: true,
 		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
 		HaveTxBytes: true, HaveRxBytes: true, HaveTxDuration: true, HaveRxDuration: true}
 	for i := 0; i < 8; i++ {
@@ -159,7 +159,7 @@ func TestLinkHealthV2ShadowKeepsWideRatesAndMissingDuration(t *testing.T) {
 	h := &linkHealthTracker{shadowTrace: &trace}
 	s := nlwifi.Station{MAC: [6]byte{7}, SignalDBm: -45,
 		TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
-		HaveSignal: true, HaveTx: true, HaveRx: true,
+		HaveSignal: true, HaveInactive: true, HaveTx: true, HaveRx: true,
 		HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
 	h.observe(1, s, time.Unix(400, 0))
 	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
@@ -220,7 +220,7 @@ func TestV2ShadowScoreNeverChangesLiveFlags(t *testing.T) {
 	var trace bytes.Buffer
 	h := &linkHealthTracker{shadow: bundle, shadowModel: m, shadowTrace: &trace}
 	s := nlwifi.Station{MAC: [6]byte{9}, SignalDBm: -45, TxBitrate100kbps: 64000, RxBitrate100kbps: 48000,
-		HaveSignal: true, HaveTx: true, HaveRx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
+		HaveSignal: true, HaveInactive: true, HaveTx: true, HaveRx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true,
 		HaveTxBytes: true, HaveRxBytes: true, TxPackets: 100, TxBytesBits: 32, RxBytesBits: 32}
 	for i := 0; i < 9; i++ {
 		s.TxPackets += 20
@@ -290,7 +290,7 @@ func TestCurrentRuleStudentUsesLiveRulesAndIsolatesNetdevGeneration(t *testing.T
 	h := linkHealthTracker{learnCurrentRules: true, ruleBase: base}
 	control := linkHealthTracker{}
 	now := time.Now()
-	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -45, TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
+	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -45, TxBitrate100kbps: 10000, HaveSignal: true, HaveInactive: true, HaveTx: true, HaveTxPackets: true, HaveTxRetries: true, HaveTxFailed: true}
 	for i := 0; i < 12; i++ {
 		s.TxPackets += 20
 		at := now.Add(time.Duration(i) * time.Second)

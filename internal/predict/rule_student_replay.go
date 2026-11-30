@@ -108,7 +108,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 		rf := row.RF
 		seen++
 		if seen > 1800 || rf.Sequence != seen || row.Boot == "" || row.Interface == "" || row.Ifindex <= 0 || rf.Radio == nil || rf.Peer == "" ||
-			rf.Type != "predict_v2_shadow" || rf.Version != 3 || rf.Schema != fmt.Sprintf("%x", V2SchemaHash()) || rf.Weights != fmt.Sprintf("%x", base.WeightsSHA256) {
+			rf.Type != "predict_v2_shadow" || !row.validShadowVersion(base) || rf.Schema != fmt.Sprintf("%x", V2SchemaHash()) || rf.Weights != fmt.Sprintf("%x", base.WeightsSHA256) {
 			return nil, errors.New("invalid identity, sequence or frozen model binding")
 		}
 		if row.RuleStudentVersion < 0 || row.RuleStudentVersion > RuleStudentVersion || (row.RuleStudentVersion != 0 && !row.LearnRules) {
@@ -130,6 +130,18 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 		}
 		previous = row
 		detail := RuleStudentReplayRow{Sequence: seen, UnixMS: rf.UnixMS, UptimeMS: row.Uptime, UptimeErrorMS: row.ErrorMS, PresenceMask: rf.Presence, Scored: rf.Scored}
+		if rf.MissingAge != nil {
+			missing++
+			detail.MissingCounters = true
+			if row.LearnRules {
+				finishEpoch()
+				havePrior = false
+			}
+			if includeRows {
+				rows = append(rows, detail)
+			}
+			continue
+		}
 		if !rf.Scored {
 			// Scoped service inference can explicitly abstain at any sample.
 			// Preserve the row as unscored without generating a pseudo-label.
