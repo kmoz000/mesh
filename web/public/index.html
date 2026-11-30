@@ -496,6 +496,9 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 #nn-svg .winner{fill:var(--signal);font-weight:700}
 #nn-svg .nn-short{display:none}
 #nn-svg .waiting-output{fill:var(--muted);font-weight:400}
+.nn-readout{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px;padding:10px 16px;border-top:1px solid var(--line);font:500 .78rem/1.6 var(--f-mono);color:var(--ink)}
+.nn-readout select{color:var(--ink);background:var(--panel);border:1px solid var(--line);font:inherit;min-height:32px}
+.nn-readout select:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 #nn-svg .pulse{fill:var(--signal);stroke:var(--panel);stroke-width:1}
 #nn-viz .timeline{display:flex;gap:16px;align-items:center}
 #nn-viz button{background:var(--panel);color:var(--ink);border:1px solid var(--muted);border-radius:4px;
@@ -754,92 +757,95 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
       <span class="note">17 → 16 → 8 → 3 MLP · int16 Q8.8 · 451 params</span>
     </div>
     <figure class="nn-fig" aria-labelledby="nn-title" aria-describedby="nn-explain">
-      <figcaption class="cap"><b id="nn-title">Link-quality classifier · forward pass</b><span>Illustrative replay · synthetic inputs and weights</span></figcaption>
+      <figcaption class="cap"><b id="nn-title">Link-quality classifier · forward pass</b><span>Frozen research weights · synthetic RF histories</span></figcaption>
       <svg id="nn-svg" role="img" aria-labelledby="nn-svg-title nn-svg-desc">
         <title id="nn-svg-title">Network diagram of the 902-byte link-quality classifier</title>
-        <desc id="nn-svg-desc">Seventeen radio features feed sixteen and then eight hidden units. Each hidden layer applies ReLU. The highest of three output scores selects the example class.</desc>
+        <desc id="nn-svg-desc">Seventeen radio features feed sixteen and then eight hidden units. Each hidden layer applies ReLU. The highest of three output scores selects the class. Select an example to compare the three signed scores.</desc>
         <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-          <path class="network-edges" vector-effect="non-scaling-stroke" d="M220 135.0L420 137.7M220 135.0L420 185.3M220 135.0L420 232.9M220 135.0L420 280.6M220 135.0L420 328.2M220 135.0L420 375.9M220 135.0L420 423.5M220 135.0L420 471.2M220 135.0L420 518.8M220 135.0L420 566.5M220 135.0L420 614.1M220 135.0L420 661.8M220 135.0L420 709.4M220 135.0L420 757.1M220 135.0L420 804.7M220 135.0L420 852.4M220 180.0L420 137.7M220 180.0L420 185.3M220 180.0L420 232.9M220 180.0L420 280.6M220 180.0L420 328.2M220 180.0L420 375.9M220 180.0L420 423.5M220 180.0L420 471.2M220 180.0L420 518.8M220 180.0L420 566.5M220 180.0L420 614.1M220 180.0L420 661.8M220 180.0L420 709.4M220 180.0L420 757.1M220 180.0L420 804.7M220 180.0L420 852.4M220 225.0L420 137.7M220 225.0L420 185.3M220 225.0L420 232.9M220 225.0L420 280.6M220 225.0L420 328.2M220 225.0L420 375.9M220 225.0L420 423.5M220 225.0L420 471.2M220 225.0L420 518.8M220 225.0L420 566.5M220 225.0L420 614.1M220 225.0L420 661.8M220 225.0L420 709.4M220 225.0L420 757.1M220 225.0L420 804.7M220 225.0L420 852.4M220 270.0L420 137.7M220 270.0L420 185.3M220 270.0L420 232.9M220 270.0L420 280.6M220 270.0L420 328.2M220 270.0L420 375.9M220 270.0L420 423.5M220 270.0L420 471.2M220 270.0L420 518.8M220 270.0L420 566.5M220 270.0L420 614.1M220 270.0L420 661.8M220 270.0L420 709.4M220 270.0L420 757.1M220 270.0L420 804.7M220 270.0L420 852.4M220 315.0L420 137.7M220 315.0L420 185.3M220 315.0L420 232.9M220 315.0L420 280.6M220 315.0L420 328.2M220 315.0L420 375.9M220 315.0L420 423.5M220 315.0L420 471.2M220 315.0L420 518.8M220 315.0L420 566.5M220 315.0L420 614.1M220 315.0L420 661.8M220 315.0L420 709.4M220 315.0L420 757.1M220 315.0L420 804.7M220 315.0L420 852.4M220 360.0L420 137.7M220 360.0L420 185.3M220 360.0L420 232.9M220 360.0L420 280.6M220 360.0L420 328.2M220 360.0L420 375.9M220 360.0L420 423.5M220 360.0L420 471.2M220 360.0L420 518.8M220 360.0L420 566.5M220 360.0L420 614.1M220 360.0L420 661.8M220 360.0L420 709.4M220 360.0L420 757.1M220 360.0L420 804.7M220 360.0L420 852.4M220 405.0L420 137.7M220 405.0L420 185.3M220 405.0L420 232.9M220 405.0L420 280.6M220 405.0L420 328.2M220 405.0L420 375.9M220 405.0L420 423.5M220 405.0L420 471.2M220 405.0L420 518.8M220 405.0L420 566.5M220 405.0L420 614.1M220 405.0L420 661.8M220 405.0L420 709.4M220 405.0L420 757.1M220 405.0L420 804.7M220 405.0L420 852.4M220 450.0L420 137.7M220 450.0L420 185.3M220 450.0L420 232.9M220 450.0L420 280.6M220 450.0L420 328.2M220 450.0L420 375.9M220 450.0L420 423.5M220 450.0L420 471.2M220 450.0L420 518.8M220 450.0L420 566.5M220 450.0L420 614.1M220 450.0L420 661.8M220 450.0L420 709.4M220 450.0L420 757.1M220 450.0L420 804.7M220 450.0L420 852.4M220 495.0L420 137.7M220 495.0L420 185.3M220 495.0L420 232.9M220 495.0L420 280.6M220 495.0L420 328.2M220 495.0L420 375.9M220 495.0L420 423.5M220 495.0L420 471.2M220 495.0L420 518.8M220 495.0L420 566.5M220 495.0L420 614.1M220 495.0L420 661.8M220 495.0L420 709.4M220 495.0L420 757.1M220 495.0L420 804.7M220 495.0L420 852.4M220 540.0L420 137.7M220 540.0L420 185.3M220 540.0L420 232.9M220 540.0L420 280.6M220 540.0L420 328.2M220 540.0L420 375.9M220 540.0L420 423.5M220 540.0L420 471.2M220 540.0L420 518.8M220 540.0L420 566.5M220 540.0L420 614.1M220 540.0L420 661.8M220 540.0L420 709.4M220 540.0L420 757.1M220 540.0L420 804.7M220 540.0L420 852.4M220 585.0L420 137.7M220 585.0L420 185.3M220 585.0L420 232.9M220 585.0L420 280.6M220 585.0L420 328.2M220 585.0L420 375.9M220 585.0L420 423.5M220 585.0L420 471.2M220 585.0L420 518.8M220 585.0L420 566.5M220 585.0L420 614.1M220 585.0L420 661.8M220 585.0L420 709.4M220 585.0L420 757.1M220 585.0L420 804.7M220 585.0L420 852.4M220 630.0L420 137.7M220 630.0L420 185.3M220 630.0L420 232.9M220 630.0L420 280.6M220 630.0L420 328.2M220 630.0L420 375.9M220 630.0L420 423.5M220 630.0L420 471.2M220 630.0L420 518.8M220 630.0L420 566.5M220 630.0L420 614.1M220 630.0L420 661.8M220 630.0L420 709.4M220 630.0L420 757.1M220 630.0L420 804.7M220 630.0L420 852.4M220 675.0L420 137.7M220 675.0L420 185.3M220 675.0L420 232.9M220 675.0L420 280.6M220 675.0L420 328.2M220 675.0L420 375.9M220 675.0L420 423.5M220 675.0L420 471.2M220 675.0L420 518.8M220 675.0L420 566.5M220 675.0L420 614.1M220 675.0L420 661.8M220 675.0L420 709.4M220 675.0L420 757.1M220 675.0L420 804.7M220 675.0L420 852.4M220 720.0L420 137.7M220 720.0L420 185.3M220 720.0L420 232.9M220 720.0L420 280.6M220 720.0L420 328.2M220 720.0L420 375.9M220 720.0L420 423.5M220 720.0L420 471.2M220 720.0L420 518.8M220 720.0L420 566.5M220 720.0L420 614.1M220 720.0L420 661.8M220 720.0L420 709.4M220 720.0L420 757.1M220 720.0L420 804.7M220 720.0L420 852.4M220 765.0L420 137.7M220 765.0L420 185.3M220 765.0L420 232.9M220 765.0L420 280.6M220 765.0L420 328.2M220 765.0L420 375.9M220 765.0L420 423.5M220 765.0L420 471.2M220 765.0L420 518.8M220 765.0L420 566.5M220 765.0L420 614.1M220 765.0L420 661.8M220 765.0L420 709.4M220 765.0L420 757.1M220 765.0L420 804.7M220 765.0L420 852.4M220 810.0L420 137.7M220 810.0L420 185.3M220 810.0L420 232.9M220 810.0L420 280.6M220 810.0L420 328.2M220 810.0L420 375.9M220 810.0L420 423.5M220 810.0L420 471.2M220 810.0L420 518.8M220 810.0L420 566.5M220 810.0L420 614.1M220 810.0L420 661.8M220 810.0L420 709.4M220 810.0L420 757.1M220 810.0L420 804.7M220 810.0L420 852.4M220 855.0L420 137.7M220 855.0L420 185.3M220 855.0L420 232.9M220 855.0L420 280.6M220 855.0L420 328.2M220 855.0L420 375.9M220 855.0L420 423.5M220 855.0L420 471.2M220 855.0L420 518.8M220 855.0L420 566.5M220 855.0L420 614.1M220 855.0L420 661.8M220 855.0L420 709.4M220 855.0L420 757.1M220 855.0L420 804.7M220 855.0L420 852.4"/>
-          <path class="network-edges" vector-effect="non-scaling-stroke" d="M420 137.7L610 180.0M420 137.7L610 270.0M420 137.7L610 360.0M420 137.7L610 450.0M420 137.7L610 540.0M420 137.7L610 630.0M420 137.7L610 720.0M420 137.7L610 810.0M420 185.3L610 180.0M420 185.3L610 270.0M420 185.3L610 360.0M420 185.3L610 450.0M420 185.3L610 540.0M420 185.3L610 630.0M420 185.3L610 720.0M420 185.3L610 810.0M420 232.9L610 180.0M420 232.9L610 270.0M420 232.9L610 360.0M420 232.9L610 450.0M420 232.9L610 540.0M420 232.9L610 630.0M420 232.9L610 720.0M420 232.9L610 810.0M420 280.6L610 180.0M420 280.6L610 270.0M420 280.6L610 360.0M420 280.6L610 450.0M420 280.6L610 540.0M420 280.6L610 630.0M420 280.6L610 720.0M420 280.6L610 810.0M420 328.2L610 180.0M420 328.2L610 270.0M420 328.2L610 360.0M420 328.2L610 450.0M420 328.2L610 540.0M420 328.2L610 630.0M420 328.2L610 720.0M420 328.2L610 810.0M420 375.9L610 180.0M420 375.9L610 270.0M420 375.9L610 360.0M420 375.9L610 450.0M420 375.9L610 540.0M420 375.9L610 630.0M420 375.9L610 720.0M420 375.9L610 810.0M420 423.5L610 180.0M420 423.5L610 270.0M420 423.5L610 360.0M420 423.5L610 450.0M420 423.5L610 540.0M420 423.5L610 630.0M420 423.5L610 720.0M420 423.5L610 810.0M420 471.2L610 180.0M420 471.2L610 270.0M420 471.2L610 360.0M420 471.2L610 450.0M420 471.2L610 540.0M420 471.2L610 630.0M420 471.2L610 720.0M420 471.2L610 810.0M420 518.8L610 180.0M420 518.8L610 270.0M420 518.8L610 360.0M420 518.8L610 450.0M420 518.8L610 540.0M420 518.8L610 630.0M420 518.8L610 720.0M420 518.8L610 810.0M420 566.5L610 180.0M420 566.5L610 270.0M420 566.5L610 360.0M420 566.5L610 450.0M420 566.5L610 540.0M420 566.5L610 630.0M420 566.5L610 720.0M420 566.5L610 810.0M420 614.1L610 180.0M420 614.1L610 270.0M420 614.1L610 360.0M420 614.1L610 450.0M420 614.1L610 540.0M420 614.1L610 630.0M420 614.1L610 720.0M420 614.1L610 810.0M420 661.8L610 180.0M420 661.8L610 270.0M420 661.8L610 360.0M420 661.8L610 450.0M420 661.8L610 540.0M420 661.8L610 630.0M420 661.8L610 720.0M420 661.8L610 810.0M420 709.4L610 180.0M420 709.4L610 270.0M420 709.4L610 360.0M420 709.4L610 450.0M420 709.4L610 540.0M420 709.4L610 630.0M420 709.4L610 720.0M420 709.4L610 810.0M420 757.1L610 180.0M420 757.1L610 270.0M420 757.1L610 360.0M420 757.1L610 450.0M420 757.1L610 540.0M420 757.1L610 630.0M420 757.1L610 720.0M420 757.1L610 810.0M420 804.7L610 180.0M420 804.7L610 270.0M420 804.7L610 360.0M420 804.7L610 450.0M420 804.7L610 540.0M420 804.7L610 630.0M420 804.7L610 720.0M420 804.7L610 810.0M420 852.4L610 180.0M420 852.4L610 270.0M420 852.4L610 360.0M420 852.4L610 450.0M420 852.4L610 540.0M420 852.4L610 630.0M420 852.4L610 720.0M420 852.4L610 810.0"/>
-          <path class="network-edges" vector-effect="non-scaling-stroke" d="M610 180.0L780 292.5M610 180.0L780 495.0M610 180.0L780 697.5M610 270.0L780 292.5M610 270.0L780 495.0M610 270.0L780 697.5M610 360.0L780 292.5M610 360.0L780 495.0M610 360.0L780 697.5M610 450.0L780 292.5M610 450.0L780 495.0M610 450.0L780 697.5M610 540.0L780 292.5M610 540.0L780 495.0M610 540.0L780 697.5M610 630.0L780 292.5M610 630.0L780 495.0M610 630.0L780 697.5M610 720.0L780 292.5M610 720.0L780 495.0M610 720.0L780 697.5M610 810.0L780 292.5M610 810.0L780 495.0M610 810.0L780 697.5"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M220 135.0L420 137.7M220 135.0L420 185.3M220 135.0L420 232.9M220 135.0L420 280.6M220 135.0L420 328.2M220 135.0L420 375.9M220 135.0L420 423.5M220 135.0L420 471.2M220 135.0L420 518.8M220 135.0L420 566.5M220 135.0L420 614.1M220 135.0L420 661.8M220 135.0L420 709.4M220 135.0L420 757.1M220 135.0L420 804.7M220 135.0L420 852.4M220 180.0L420 137.7M220 180.0L420 185.3M220 180.0L420 232.9M220 180.0L420 280.6M220 180.0L420 328.2M220 180.0L420 375.9M220 180.0L420 423.5M220 180.0L420 471.2M220 180.0L420 518.8M220 180.0L420 566.5M220 180.0L420 614.1M220 180.0L420 661.8M220 180.0L420 709.4M220 180.0L420 757.1M220 180.0L420 804.7M220 180.0L420 852.4M220 225.0L420 137.7M220 225.0L420 185.3M220 225.0L420 232.9M220 225.0L420 280.6M220 225.0L420 328.2M220 225.0L420 375.9M220 225.0L420 423.5M220 225.0L420 471.2M220 225.0L420 518.8M220 225.0L420 566.5M220 225.0L420 614.1M220 225.0L420 661.8M220 225.0L420 709.4M220 225.0L420 757.1M220 225.0L420 804.7M220 225.0L420 852.4M220 270.0L420 137.7M220 270.0L420 185.3M220 270.0L420 232.9M220 270.0L420 280.6M220 270.0L420 328.2M220 270.0L420 375.9M220 270.0L420 423.5M220 270.0L420 471.2M220 270.0L420 518.8M220 270.0L420 566.5M220 270.0L420 614.1M220 270.0L420 661.8M220 270.0L420 709.4M220 270.0L420 757.1M220 270.0L420 804.7M220 270.0L420 852.4M220 315.0L420 137.7M220 315.0L420 185.3M220 315.0L420 232.9M220 315.0L420 280.6M220 315.0L420 328.2M220 315.0L420 375.9M220 315.0L420 423.5M220 315.0L420 471.2M220 315.0L420 518.8M220 315.0L420 566.5M220 315.0L420 614.1M220 315.0L420 661.8M220 315.0L420 709.4M220 315.0L420 757.1M220 315.0L420 804.7M220 315.0L420 852.4M220 360.0L420 137.7M220 360.0L420 185.3M220 360.0L420 232.9M220 360.0L420 280.6M220 360.0L420 328.2M220 360.0L420 375.9M220 360.0L420 423.5M220 360.0L420 471.2M220 360.0L420 518.8M220 360.0L420 566.5M220 360.0L420 614.1M220 360.0L420 661.8M220 360.0L420 709.4M220 360.0L420 757.1M220 360.0L420 804.7M220 360.0L420 852.4M220 450.0L420 137.7M220 450.0L420 185.3M220 450.0L420 232.9M220 450.0L420 280.6M220 450.0L420 328.2M220 450.0L420 375.9M220 450.0L420 423.5M220 450.0L420 471.2M220 450.0L420 518.8M220 450.0L420 566.5M220 450.0L420 614.1M220 450.0L420 661.8M220 450.0L420 709.4M220 450.0L420 757.1M220 450.0L420 804.7M220 450.0L420 852.4M220 495.0L420 137.7M220 495.0L420 185.3M220 495.0L420 232.9M220 495.0L420 280.6M220 495.0L420 328.2M220 495.0L420 375.9M220 495.0L420 423.5M220 495.0L420 471.2M220 495.0L420 518.8M220 495.0L420 566.5M220 495.0L420 614.1M220 495.0L420 661.8M220 495.0L420 709.4M220 495.0L420 757.1M220 495.0L420 804.7M220 495.0L420 852.4M220 540.0L420 137.7M220 540.0L420 185.3M220 540.0L420 232.9M220 540.0L420 280.6M220 540.0L420 328.2M220 540.0L420 375.9M220 540.0L420 423.5M220 540.0L420 471.2M220 540.0L420 518.8M220 540.0L420 566.5M220 540.0L420 614.1M220 540.0L420 661.8M220 540.0L420 709.4M220 540.0L420 757.1M220 540.0L420 804.7M220 540.0L420 852.4M220 585.0L420 137.7M220 585.0L420 232.9M220 585.0L420 280.6M220 585.0L420 328.2M220 585.0L420 375.9M220 585.0L420 423.5M220 585.0L420 471.2M220 585.0L420 518.8M220 585.0L420 566.5M220 585.0L420 614.1M220 585.0L420 661.8M220 585.0L420 709.4M220 585.0L420 757.1M220 585.0L420 804.7M220 585.0L420 852.4M220 720.0L420 137.7M220 720.0L420 185.3M220 720.0L420 232.9M220 720.0L420 280.6M220 720.0L420 328.2M220 720.0L420 375.9M220 720.0L420 423.5M220 720.0L420 471.2M220 720.0L420 518.8M220 720.0L420 566.5M220 720.0L420 614.1M220 720.0L420 661.8M220 720.0L420 709.4M220 720.0L420 757.1M220 720.0L420 804.7M220 720.0L420 852.4M220 765.0L420 137.7M220 765.0L420 185.3M220 765.0L420 232.9M220 765.0L420 280.6M220 765.0L420 328.2M220 765.0L420 375.9M220 765.0L420 423.5M220 765.0L420 471.2M220 765.0L420 518.8M220 765.0L420 566.5M220 765.0L420 614.1M220 765.0L420 661.8M220 765.0L420 709.4M220 765.0L420 757.1M220 765.0L420 804.7M220 765.0L420 852.4M220 810.0L420 137.7M220 810.0L420 185.3M220 810.0L420 232.9M220 810.0L420 280.6M220 810.0L420 328.2M220 810.0L420 375.9M220 810.0L420 423.5M220 810.0L420 471.2M220 810.0L420 518.8M220 810.0L420 566.5M220 810.0L420 614.1M220 810.0L420 661.8M220 810.0L420 709.4M220 810.0L420 757.1M220 810.0L420 804.7M220 810.0L420 852.4M220 855.0L420 137.7M220 855.0L420 185.3M220 855.0L420 232.9M220 855.0L420 280.6M220 855.0L420 328.2M220 855.0L420 375.9M220 855.0L420 423.5M220 855.0L420 471.2M220 855.0L420 518.8M220 855.0L420 566.5M220 855.0L420 614.1M220 855.0L420 661.8M220 855.0L420 709.4M220 855.0L420 757.1M220 855.0L420 804.7M220 855.0L420 852.4"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M420 137.7L610 270.0M420 137.7L610 360.0M420 137.7L610 450.0M420 137.7L610 630.0M420 137.7L610 720.0M420 185.3L610 270.0M420 185.3L610 360.0M420 185.3L610 450.0M420 185.3L610 630.0M420 185.3L610 720.0M420 232.9L610 270.0M420 232.9L610 360.0M420 232.9L610 450.0M420 232.9L610 630.0M420 232.9L610 720.0M420 280.6L610 270.0M420 280.6L610 360.0M420 280.6L610 450.0M420 280.6L610 630.0M420 280.6L610 720.0M420 328.2L610 270.0M420 328.2L610 360.0M420 328.2L610 450.0M420 328.2L610 630.0M420 328.2L610 720.0M420 375.9L610 270.0M420 375.9L610 360.0M420 375.9L610 450.0M420 375.9L610 630.0M420 375.9L610 720.0M420 423.5L610 270.0M420 423.5L610 360.0M420 423.5L610 450.0M420 423.5L610 630.0M420 423.5L610 720.0M420 471.2L610 270.0M420 471.2L610 360.0M420 471.2L610 450.0M420 471.2L610 630.0M420 471.2L610 720.0M420 518.8L610 270.0M420 518.8L610 360.0M420 518.8L610 450.0M420 518.8L610 630.0M420 518.8L610 720.0M420 566.5L610 270.0M420 566.5L610 360.0M420 566.5L610 450.0M420 566.5L610 630.0M420 566.5L610 720.0M420 614.1L610 270.0M420 614.1L610 360.0M420 614.1L610 450.0M420 614.1L610 630.0M420 614.1L610 720.0M420 661.8L610 270.0M420 661.8L610 360.0M420 661.8L610 450.0M420 661.8L610 630.0M420 661.8L610 720.0M420 709.4L610 270.0M420 709.4L610 360.0M420 709.4L610 450.0M420 709.4L610 630.0M420 709.4L610 720.0M420 757.1L610 270.0M420 757.1L610 360.0M420 757.1L610 450.0M420 757.1L610 630.0M420 757.1L610 720.0M420 804.7L610 270.0M420 804.7L610 360.0M420 804.7L610 450.0M420 804.7L610 630.0M420 804.7L610 720.0M420 852.4L610 270.0M420 852.4L610 360.0M420 852.4L610 450.0M420 852.4L610 630.0M420 852.4L610 720.0"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M610 270.0L780 292.5M610 270.0L780 495.0M610 270.0L780 697.5M610 360.0L780 292.5M610 360.0L780 495.0M610 360.0L780 697.5M610 450.0L780 292.5M610 450.0L780 495.0M610 450.0L780 697.5M610 630.0L780 292.5M610 630.0L780 495.0M610 630.0L780 697.5M610 720.0L780 292.5M610 720.0L780 495.0M610 720.0L780 697.5M610 810.0L780 697.5"/>
         </svg>
         <g class="units"><text class="heading" x="22%" y="6%" text-anchor="middle">Input</text>
-          <circle class="node" cx="22%" cy="13.5%" r="4" style="--charge:0.55"/>
+          <circle class="node" cx="22%" cy="13.5%" r="4" style="--charge:1.0000"><title>Q8.8 code -164</title></circle>
           <text class="unit-label" x="22%" y="13.5%" dx="-9" dy=".34em" text-anchor="end">RSSI</text>
-          <circle class="node" cx="22%" cy="18.0%" r="4" style="--charge:0.15"/>
+          <circle class="node" cx="22%" cy="18.0%" r="4" style="--charge:0.1524"><title>Q8.8 code -25</title></circle>
           <text class="unit-label" x="22%" y="18.0%" dx="-9" dy=".34em" text-anchor="end">Δ RSSI</text>
-          <circle class="node" cx="22%" cy="22.5%" r="4" style="--charge:0.58"/>
+          <circle class="node" cx="22%" cy="22.5%" r="4" style="--charge:0.8902"><title>Q8.8 code -146</title></circle>
           <text class="unit-label" x="22%" y="22.5%" dx="-9" dy=".34em" text-anchor="end">RSSI EWM</text>
-          <circle class="node" cx="22%" cy="27.0%" r="4" style="--charge:0.18"/>
+          <circle class="node" cx="22%" cy="27.0%" r="4" style="--charge:0.6037"><title>Q8.8 code 99</title></circle>
           <text class="unit-label" x="22%" y="27.0%" dx="-9" dy=".34em" text-anchor="end">RSSI var.</text>
-          <circle class="node" cx="22%" cy="31.5%" r="4" style="--charge:0.21"/>
+          <circle class="node" cx="22%" cy="31.5%" r="4" style="--charge:0.5122"><title>Q8.8 code 84</title></circle>
           <text class="unit-label" x="22%" y="31.5%" dx="-9" dy=".34em" text-anchor="end">TX retry</text>
-          <circle class="node" cx="22%" cy="36.0%" r="4" style="--charge:0.11"/>
+          <circle class="node" cx="22%" cy="36.0%" r="4" style="--charge:0.0488"><title>Q8.8 code 8</title></circle>
           <text class="unit-label" x="22%" y="36.0%" dx="-9" dy=".34em" text-anchor="end">TX fail</text>
-          <circle class="node" cx="22%" cy="40.5%" r="4" style="--charge:0.10"/>
-          <text class="unit-label" x="22%" y="40.5%" dx="-9" dy=".34em" text-anchor="end">RX retry</text>
-          <circle class="node" cx="22%" cy="45.0%" r="4" style="--charge:1.00"/>
+          <circle class="node" cx="22%" cy="40.5%" r="4" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
+          <text class="unit-label" x="22%" y="40.5%" dx="-9" dy=".34em" text-anchor="end">RX retry*</text>
+          <circle class="node" cx="22%" cy="45.0%" r="4" style="--charge:0.4207"><title>Q8.8 code 69</title></circle>
           <text class="unit-label" x="22%" y="45.0%" dx="-9" dy=".34em" text-anchor="end">TX rate</text>
-          <circle class="node" cx="22%" cy="49.5%" r="4" style="--charge:0.16"/>
+          <circle class="node" cx="22%" cy="49.5%" r="4" style="--charge:0.1402"><title>Q8.8 code -23</title></circle>
           <text class="unit-label" x="22%" y="49.5%" dx="-9" dy=".34em" text-anchor="end">Δ TX rate</text>
-          <circle class="node" cx="22%" cy="54.0%" r="4" style="--charge:0.91"/>
+          <circle class="node" cx="22%" cy="54.0%" r="4" style="--charge:0.3902"><title>Q8.8 code 64</title></circle>
           <text class="unit-label" x="22%" y="54.0%" dx="-9" dy=".34em" text-anchor="end">RX rate</text>
-          <circle class="node" cx="22%" cy="58.5%" r="4" style="--charge:0.11"/>
+          <circle class="node" cx="22%" cy="58.5%" r="4" style="--charge:0.0061"><title>Q8.8 code 1</title></circle>
           <text class="unit-label" x="22%" y="58.5%" dx="-9" dy=".34em" text-anchor="end">Idle time</text>
-          <circle class="node" cx="22%" cy="63.0%" r="4" style="--charge:0.79"/>
+          <circle class="node" cx="22%" cy="63.0%" r="4" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
           <text class="unit-label" x="22%" y="63.0%" dx="-9" dy=".34em" text-anchor="end">TX B/s</text>
-          <circle class="node" cx="22%" cy="67.5%" r="4" style="--charge:0.69"/>
+          <circle class="node" cx="22%" cy="67.5%" r="4" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
           <text class="unit-label" x="22%" y="67.5%" dx="-9" dy=".34em" text-anchor="end">RX B/s</text>
-          <circle class="node" cx="22%" cy="72.0%" r="4" style="--charge:0.39"/>
+          <circle class="node" cx="22%" cy="72.0%" r="4" style="--charge:0.0244"><title>Q8.8 code 4</title></circle>
           <text class="unit-label" x="22%" y="72.0%" dx="-9" dy=".34em" text-anchor="end">TX air</text>
-          <circle class="node" cx="22%" cy="76.5%" r="4" style="--charge:0.29"/>
+          <circle class="node" cx="22%" cy="76.5%" r="4" style="--charge:0.0244"><title>Q8.8 code 4</title></circle>
           <text class="unit-label" x="22%" y="76.5%" dx="-9" dy=".34em" text-anchor="end">RX air</text>
-          <circle class="node" cx="22%" cy="81.0%" r="4" style="--charge:0.90"/>
+          <circle class="node" cx="22%" cy="81.0%" r="4" style="--charge:0.7805"><title>Q8.8 code 128</title></circle>
           <text class="unit-label" x="22%" y="81.0%" dx="-9" dy=".34em" text-anchor="end">Noise</text>
-          <circle class="node" cx="22%" cy="85.5%" r="4" style="--charge:0.50"/>
+          <circle class="node" cx="22%" cy="85.5%" r="4" style="--charge:0.7805"><title>Q8.8 code 128</title></circle>
           <text class="unit-label" x="22%" y="85.5%" dx="-9" dy=".34em" text-anchor="end">Busy time</text>
           <text class="operation" x="22%" y="95%" text-anchor="middle"><tspan class="nn-long">17 features</tspan><tspan class="nn-short">17 RF</tspan></text></g>
         <g class="units"><text class="heading" x="42%" y="6%" text-anchor="middle"><tspan class="nn-long">Hidden 1</tspan><tspan class="nn-short">H1</tspan></text>
-          <circle class="node" cx="42%" cy="13.765%" r="5" style="--charge:0.48"/>
-          <circle class="node" cx="42%" cy="18.529%" r="5" style="--charge:0.23"/>
-          <circle class="node" cx="42%" cy="23.294%" r="5" style="--charge:0.54"/>
-          <circle class="node" cx="42%" cy="28.059%" r="5" style="--charge:0.10"/>
-          <circle class="node" cx="42%" cy="32.824%" r="5" style="--charge:0.57"/>
-          <circle class="node" cx="42%" cy="37.588%" r="5" style="--charge:0.10"/>
-          <circle class="node" cx="42%" cy="42.353%" r="5" style="--charge:0.10"/>
-          <circle class="node" cx="42%" cy="47.118%" r="5" style="--charge:1.00"/>
-          <circle class="node" cx="42%" cy="51.882%" r="5" style="--charge:0.10"/>
-          <circle class="node" cx="42%" cy="56.647%" r="5" style="--charge:0.10"/>
-          <circle class="node" cx="42%" cy="61.412%" r="5" style="--charge:0.74"/>
-          <circle class="node" cx="42%" cy="66.176%" r="5" style="--charge:0.54"/>
-          <circle class="node" cx="42%" cy="70.941%" r="5" style="--charge:0.36"/>
-          <circle class="node" cx="42%" cy="75.706%" r="5" style="--charge:0.10"/>
-          <circle class="node" cx="42%" cy="80.471%" r="5" style="--charge:0.63"/>
-          <circle class="node" cx="42%" cy="85.235%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="13.765%" r="5" style="--charge:0.0311"><title>Q8.8 code 13</title></circle>
+          <circle class="node" cx="42%" cy="18.529%" r="5" style="--charge:0.8636"><title>Q8.8 code 361</title></circle>
+          <circle class="node" cx="42%" cy="23.294%" r="5" style="--charge:0.0311"><title>Q8.8 code 13</title></circle>
+          <circle class="node" cx="42%" cy="28.059%" r="5" style="--charge:0.0359"><title>Q8.8 code 15</title></circle>
+          <circle class="node" cx="42%" cy="32.824%" r="5" style="--charge:0.0455"><title>Q8.8 code 19</title></circle>
+          <circle class="node" cx="42%" cy="37.588%" r="5" style="--charge:0.0478"><title>Q8.8 code 20</title></circle>
+          <circle class="node" cx="42%" cy="42.353%" r="5" style="--charge:1.0000"><title>Q8.8 code 418</title></circle>
+          <circle class="node" cx="42%" cy="47.118%" r="5" style="--charge:0.7153"><title>Q8.8 code 299</title></circle>
+          <circle class="node" cx="42%" cy="51.882%" r="5" style="--charge:0.0335"><title>Q8.8 code 14</title></circle>
+          <circle class="node" cx="42%" cy="56.647%" r="5" style="--charge:0.7177"><title>Q8.8 code 300</title></circle>
+          <circle class="node" cx="42%" cy="61.412%" r="5" style="--charge:0.0335"><title>Q8.8 code 14</title></circle>
+          <circle class="node" cx="42%" cy="66.176%" r="5" style="--charge:0.7201"><title>Q8.8 code 301</title></circle>
+          <circle class="node" cx="42%" cy="70.941%" r="5" style="--charge:0.7225"><title>Q8.8 code 302</title></circle>
+          <circle class="node" cx="42%" cy="75.706%" r="5" style="--charge:0.0431"><title>Q8.8 code 18</title></circle>
+          <circle class="node" cx="42%" cy="80.471%" r="5" style="--charge:0.2512"><title>Q8.8 code 105</title></circle>
+          <circle class="node" cx="42%" cy="85.235%" r="5" style="--charge:0.7488"><title>Q8.8 code 313</title></circle>
           <text class="operation" x="42%" y="95%" text-anchor="middle"><tspan class="nn-long">16 · ReLU</tspan><tspan class="nn-short">16 units</tspan></text></g>
         <g class="units"><text class="heading" x="61%" y="6%" text-anchor="middle"><tspan class="nn-long">Hidden 2</tspan><tspan class="nn-short">H2</tspan></text>
-          <circle class="node" cx="61%" cy="18.0%" r="6" style="--charge:0.57"/>
-          <circle class="node" cx="61%" cy="27.0%" r="6" style="--charge:0.10"/>
-          <circle class="node" cx="61%" cy="36.0%" r="6" style="--charge:0.10"/>
-          <circle class="node" cx="61%" cy="45.0%" r="6" style="--charge:1.00"/>
-          <circle class="node" cx="61%" cy="54.0%" r="6" style="--charge:0.10"/>
-          <circle class="node" cx="61%" cy="63.0%" r="6" style="--charge:0.10"/>
-          <circle class="node" cx="61%" cy="72.0%" r="6" style="--charge:0.45"/>
-          <circle class="node" cx="61%" cy="81.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="18.0%" r="6" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
+          <circle class="node" cx="61%" cy="27.0%" r="6" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
+          <circle class="node" cx="61%" cy="36.0%" r="6" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
+          <circle class="node" cx="61%" cy="45.0%" r="6" style="--charge:1.0000"><title>Q8.8 code 2567</title></circle>
+          <circle class="node" cx="61%" cy="54.0%" r="6" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
+          <circle class="node" cx="61%" cy="63.0%" r="6" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
+          <circle class="node" cx="61%" cy="72.0%" r="6" style="--charge:0.3054"><title>Q8.8 code 784</title></circle>
+          <circle class="node" cx="61%" cy="81.0%" r="6" style="--charge:0.0000"><title>Q8.8 code 0</title></circle>
           <text class="operation" x="61%" y="95%" text-anchor="middle"><tspan class="nn-long">8 · ReLU</tspan><tspan class="nn-short">8 units</tspan></text></g>
         <g class="units"><text class="heading" x="78%" y="6%" text-anchor="middle">Output</text>
-          <circle class="node" cx="78%" cy="29.25%" r="8" style="--charge:0.67"/>
+          <circle class="node" cx="78%" cy="29.25%" r="8" style="--charge:1.0000"><title>Q8.8 code -5188</title></circle>
           <text class="unit-label" x="78%" y="29.25%" dx="12" dy=".34em" text-anchor="start">Healthy</text>
-          <circle class="node" cx="78%" cy="49.5%" r="8" style="--charge:1.00"/>
+          <circle class="node" cx="78%" cy="49.5%" r="8" style="--charge:0.2548"><title>Q8.8 code 1322</title></circle>
           <text class="unit-label" x="78%" y="49.5%" dx="12" dy=".34em" text-anchor="start">Degrading</text>
-          <circle class="node" cx="78%" cy="69.75%" r="8" style="--charge:0.69"/>
+          <circle class="node" cx="78%" cy="69.75%" r="8" style="--charge:0.6928"><title>Q8.8 code 3594</title></circle>
           <text class="unit-label winner" x="78%" y="69.75%" dx="12" dy=".34em" text-anchor="start">Failing</text>
           <text class="operation" x="78%" y="95%" text-anchor="middle">3 scores</text></g>
         <g id="nn-pulses" aria-hidden="true"></g>
       </svg>
-      <div class="fig-footer"><span>Full pass on T2 · <b class="nn-time">1.07 µs</b></span><div class="timeline"><span id="nn-phase">Example result · Failing</span><button id="nn-toggle" type="button" aria-controls="nn-svg" hidden>Pause replay</button></div></div>
+      <div class="nn-readout"><label id="nn-choice" hidden>Input history <select id="nn-sample"><option value="0">Synthetic 01</option><option value="1">Synthetic 02</option><option value="2" selected>Synthetic 03</option></select></label><span id="nn-scores">Output codes · Healthy -5188 / Degrading 1322 / Failing 3594</span></div>
+      <div class="fig-footer"><span>Full pass on T2 · <b class="nn-time">1.07 µs</b></span><div class="timeline"><span id="nn-phase">Predicted · Failing</span><button id="nn-toggle" type="button" aria-controls="nn-svg" hidden>Pause replay</button></div></div>
     </figure>
-    <p class="nn-desc" id="nn-explain">Follow 17 radio features through two hidden layers. The moving dots trace selected weighted connections. Circle shading shows the relative magnitude within each layer. The highest output score selects <b>healthy</b>, <b>degrading</b> or <b>failing</b>. This example plays at reading speed. The T2 benchmark measures one integer forward pass with zero heap allocations. The stable T2 profile uses deterministic forwarding rules because its driver omits inputs the classifier needs.</p>
+    <p class="nn-desc" id="nn-explain">The frozen v1 research model uses 451 signed 16-bit weights and biases. Replay three synthetic eight-sample RF histories. Shading shows each unit’s absolute value relative to its layer. Pulses follow its largest nonzero weighted contributions. Output codes are signed Q8.8 logits (divide by 256). The highest score selects the class. The v1 extractor always encodes RX retry* as zero. Animation time is for reading. The T2 benchmark measured one complete integer pass. The stable T2 profile uses deterministic forwarding because its driver omits required inputs.</p>
+    <details class="nn-desc"><summary>Model and input provenance</summary><p>Simulation training used 6,000 histories and seed 20261126. Validation selected epoch 71. These inputs are rows 1–3 of the separately generated synthetic test corpus, in the original 17-feature order. Rows 1 and 3 use the extractor’s neutral survey codes for missing noise and channel-busy readings. To verify all 24 hidden activations and three output scores for each input, run <code>go run ./tools/nn-figure-check docs/index.html</code> from the source tree. The figure embeds the exact 950-byte versioned bundle, including its 902-byte parameter payload. Bundle SHA-256 <code style="overflow-wrap:anywhere">1a37ba116ba99b513205e35757b7a74d22a7386338bd1080dd7aff500c95c561</code>. <a href="https://github.com/kmoz000/mesh/blob/e907eec5/internal/predict/features.go">Feature extractor</a> · <a href="https://github.com/kmoz000/mesh/blob/e907eec5/internal/predict/mlp.go">Go classifier</a>.</p></details>
+    <script id="nn-fixture" type="application/json">{"bundle":"V01FU0hNTDEBABEAwwEAAEbRRGqHs2VmaJRieufMPSDELpoc3FCMYYea0Zw9Vu+6LAAJAL//DwBx/sX/AABwAB8APAAJAAAAAADy/+///P8oANr/3v/z/83/DADU/wAAjgD9/5wAAAAAAAAA+v/6//b/SwAqAAIAx//w/5H+vP8AAHkAHABPAAgAAAAAAPL/8P/8/x8AIgAFAML/+f99/sD/AABzAB4ASAAIAAAAAADy/+///f8eACMADQC2/xkAZf7L/wAAbgAgADMACgAAAAAA8v/v//z/KwAxABIAr/82AEr+z/8AAHUAIgAyAAsAAAAAAPL/7//8/zMAw//X/wkAt/+JANz/AACkAPT/zAD+/wAAAAD9//7/8/9KAJv/7v/2/w8AlQFDAAAAs//c//L/+P8AAAAADQAQAPr/QAAqAAUAw//3/3r+vf8AAHIAHgA/AAgAAAAAAPL/7//7/yUAlv/s//j/BQCeAUEAAADG/9v/7//4/wAAAAANABAA+v85ADAA/f/T/+H/pP62/wAAdQAaAFcABwAAAAAA8v/w//z/HQCO/+///v8QAJMBQwAAALX/3P/v//j/AAAAAA0AEAD7/zUAl//v//H/FQCRAUMAAADB/9z/8f/4/wAAAAANABAA+v8/ADYA+//Y/9n/o/6x/wAAfAAaAFMABwAAAAAA8v/w//z/IAAYAO3/4/++//7+rv8AAI4AEQB5AAQAAAAAAPP/8v/4/y4AlP/r//r//P+cATwAAADH/9z////4/wAAAAANABAA+/8+AEkA6gBKAEsARQBEAO4ATgBRAE0AVQBSAEgAYACCAFcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACEAIoAhQCIAIMAhgCDAI3/iQCT/4cAkf+W/40AmACj/6YAkACgAKUAqgC2AF0Akv+mAI//nQCQ/5b/ogCjAJb/Hf/DAE7/Of8L/+r+HwEoATj/MQFs/ycBIwF8//r/NwEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL4AhQCvALgAxADOAFwAkv+8AIz/qQCS/5X/rgCpAIz/Tf/J/zr/Qf9Z/17/2P++AD//tgAw/8EAwwAp/zP/qwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUABTAJkAAABQAAMAAAAAAMsA+gAQ/gAAFgHR/wAAAAA4APD/DgEAAMb/JP4AAAAApv6V/vEAAAB2/oMBAgC6/0kA+f8=","samples":[{"row":1,"input":[-98,8,-102,19,2,0,0,145,3,110,1,0,0,3,4,128,128],"h1":[187,428,192,192,187,193,462,103,193,109,195,104,108,205,276,128],"h2":[0,1295,1432,431,0,1525,0,0],"scores":[3176,375,-5730]},{"row":2,"input":[-128,-8,-120,31,48,1,0,127,-13,118,2,0,0,3,4,-158,99],"h1":[107,433,117,115,106,106,494,197,115,204,123,198,202,130,223,221],"h2":[0,758,806,1518,0,845,0,0],"scores":[-706,1598,-2046]},{"row":3,"input":[-164,-25,-146,99,84,8,0,69,-23,64,1,0,0,4,4,128,128],"h1":[13,361,13,15,19,20,418,299,14,300,14,301,302,18,105,313],"h2":[0,0,0,2567,0,0,784,0],"scores":[-5188,1322,3594]}]}</script>
     <script>
     (() => {
       const svg = document.getElementById('nn-svg');
@@ -847,9 +853,58 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
       const phaseLabel = document.getElementById('nn-phase');
       const layers = [...svg.querySelectorAll('.units')].map(group => [...group.querySelectorAll('.node')]);
       const edges = [...svg.querySelectorAll('.network-edges')];
-      const phases = ['Read 17 features', 'First hidden layer · ReLU', 'Second hidden layer · ReLU', 'Compare three scores', 'Example result · Failing'];
-      // Selected strong contributions in the fixed-point example above.
-      const flow = [[[7,14],[15,12],[9,4],[12,2],[11,1],[2,10]],[[7,0],[10,3],[2,6]],[[0,2],[3,1],[6,0],[7,2],[5,2],[4,2]]];
+      const fixture = JSON.parse(document.getElementById('nn-fixture').textContent);
+      const bytes = Uint8Array.from(atob(fixture.bundle), c => c.charCodeAt(0));
+      const data = new DataView(bytes.buffer, 48); // Verified v1 header, then 451 little-endian int16s.
+      let offset = 0;
+      function take() { const value = data.getInt16(offset, true); offset += 2; return value; }
+      const model = [[17,16],[16,8],[8,3]].map(([inputs, count]) => ({
+        weights: Array.from({length: count}, () => Array.from({length: inputs}, take)),
+        bias: Array.from({length: count}, take)
+      }));
+      const classes = ['Healthy', 'Degrading', 'Failing'];
+      const phases = ['Read 17 features', 'First hidden layer · ReLU', 'Second hidden layer · ReLU', 'Compare three scores', ''];
+      let flow = [];
+      function applySample(index) {
+        const sample = fixture.samples[index];
+        let active = sample.input;
+        const values = [active];
+        flow = model.map(({weights, bias}, layer) => {
+          const contributions = [];
+          const next = weights.map((row, dest) => {
+            let sum = bias[dest] * 256;
+            row.forEach((weight, source) => {
+              const product = weight * active[source];
+              sum += product;
+              if (product !== 0) contributions.push({source, dest, magnitude: Math.abs(product)});
+            });
+            // Every possible v1 accumulator fits exactly in a JS Number. Floor matches
+            // Go's signed arithmetic shift for negative values without JS's 32-bit truncation.
+            const shifted = Math.floor(sum / 256);
+            return layer < 2 ? Math.max(0, Math.min(32767, shifted)) : shifted;
+          });
+          active = next; values.push(next);
+          return contributions.sort((a,b) => b.magnitude - a.magnitude).slice(0,6).map(c => [c.source,c.dest]);
+        });
+        values.slice(1).forEach((layer, i) => {
+          const reference = [sample.h1, sample.h2, sample.scores][i];
+          if (layer.some((v,j) => v !== reference[j])) throw Error('Classifier replay mismatch');
+        });
+        values.forEach((layer, i) => {
+          const max = Math.max(1, ...layer.map(Math.abs));
+          layer.forEach((v,j) => {
+            layers[i][j].style.setProperty('--charge', Math.abs(v) / max);
+            layers[i][j].querySelector('title').textContent = 'Q8.8 code ' + v;
+          });
+        });
+        const winner = active.indexOf(Math.max(...active));
+        layers[3][0].parentNode.querySelectorAll('.unit-label').forEach((label,i) => {
+          label.classList.toggle('winner', i === winner); label.classList.remove('waiting-output');
+        });
+        phases[4] = 'Predicted · ' + classes[winner];
+        document.getElementById('nn-scores').textContent =
+          'Output codes · ' + classes.map((label,i) => label + ' ' + active[i]).join(' / ');
+      }
       const pulses = Array.from({length: 6}, () => {
         const dot = document.createElementNS(svg.namespaceURI, 'circle');
         dot.setAttribute('class', 'pulse'); dot.setAttribute('r', '3.6');
@@ -894,6 +949,13 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
         paint();
         if (!paused && visible && !document.hidden) frame = requestAnimationFrame(tick);
       }
+      const select = document.getElementById('nn-sample');
+      applySample(Number(select.value));
+      document.getElementById('nn-choice').hidden = false;
+      select.addEventListener('change', () => {
+        applySample(Number(select.value));
+        elapsed = paused ? 5800 : 0; lastPhase = -1; sync();
+      });
       toggle.hidden = false;
       toggle.addEventListener('click', () => { paused = !paused; sync(); });
       motion.addEventListener('change', () => { paused = motion.matches; if (paused) elapsed = 5800; sync(); });
