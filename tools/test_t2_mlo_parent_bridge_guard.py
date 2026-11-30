@@ -209,30 +209,40 @@ class BridgeGuardTest(unittest.TestCase):
 
     def test_stop_waits_for_inflight_attach(self):
         counter = self.root / "probe-count"
+        entered, release = self.root / "attach-entered", self.root / "release"
         self.probe.write_text("#!/bin/sh\n"
                               f"echo x >> '{counter}'\n"
-                              f"[ $(wc -l < '{counter}') -ne 2 ] || sleep 1\n")
+                              f"if [ $(wc -l < '{counter}') -eq 2 ]; then\n"
+                              f"  touch '{entered}'\n"
+                              f"  while [ ! -e '{release}' ]; do sleep 0.02; done\n"
+                              "fi\n")
         args = ["sh", str(SCRIPT), "start", "wmmld0", "39", MAC, "br-lan",
                 self.boot.read_text().strip(), "12", str(self.probe)]
         start = subprocess.Popen(args, env=self.env, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True)
+        stop = None
         try:
-            for _ in range(50):
-                if counter.exists() and len(counter.read_text().splitlines()) >= 2:
-                    break
+            # The first probe runs before the watchdogs arm. Wait for the
+            # second probe, inside the transition lock, before issuing stop.
+            until = time.monotonic() + 8
+            while not entered.exists() and start.poll() is None and time.monotonic() < until:
                 time.sleep(0.02)
-            self.assertTrue(counter.exists())
-            self.call("stop")
-            stdout, stderr = start.communicate(timeout=8)
-            # Stop may acquire the transition lock before attach; start then
-            # fails closed because the state directory has been removed.
-            self.assertIn(start.returncode, (0, 4), (stdout, stderr))
+            self.assertTrue(entered.exists(), "start never entered the locked attach transition")
+            self.assertNotEqual(subprocess.run(["flock", "-n", str(self.state / "lock"), "true"]).returncode, 0)
+            stop = subprocess.Popen(["sh", str(SCRIPT), "stop"], env=self.env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            release.touch()
+            for process in (start, stop):
+                stdout, stderr = process.communicate(timeout=8)
+                self.assertEqual(process.returncode, 0, (stdout, stderr))
             self.assertFalse((self.parent / "master").exists())
             self.assertFalse(self.state.exists())
         finally:
-            if start.poll() is None:
-                start.kill()
-                start.wait()
+            release.touch()
+            for process in (start, stop):
+                if process is not None and process.poll() is None:
+                    process.kill()
+                    process.wait()
 
     def test_new_boot_clears_receipt_without_interface_mutation(self):
         self.start()
