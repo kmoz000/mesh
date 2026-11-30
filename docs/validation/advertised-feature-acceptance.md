@@ -11,6 +11,8 @@ The current T2 backhaul sustained 2.077 Gbit/s from root to relay and 2.098 Gbit
 
 In a four-slot comparison with both T2s sending simultaneously, two 128 KiB write runs delivered at least 1.19696 Gbit/s each way, around 2.394 Gbit/s combined. Loaded p95 RTT was 9.070 and 8.757 ms with zero TCP retransmissions and all 320 probes returned. At the same sender offer the two 32 KiB runs exceeded 10 ms p95. [Simultaneous application write comparison](evidence/t2-balanced-write-size/README.md)
 
+The root's candidate `cameshd` proposed a 1.20 Gbit/s offer in each direction during a fresh session on the 160 MHz T2 backhaul. The first transfer reached 10.91 ms p95. The deterministic calibrator reduced the offer, required two passing measurements and then explored higher offers. Its fastest repeated slower-direction goodput in this session was **1.135 Gbit/s simultaneously each way** at a sender offer of 1.13750 Gbit/s each way. Loaded p95 at that setting was 9.82 and 7.70 ms. [Receiver and calibration results](evidence/t2-balanced-boundary/README.md)
+
 In a fresh measurement session the T2 pair delivered at least 1.13549 Gbit/s in each direction simultaneously, with 6.050 and 6.717 ms p95. Both 18-second repeats had zero TCP retransmissions and all 320 probes returned. That sender offer had exceeded 10 ms in the earlier session. [Independent repeat campaign](evidence/t2-balanced-goodput/refinement/README.md)
 
 In the first session with simultaneous traffic the T2 pair sustained at least 1.0227 Gbit/s per direction in two 18-second repeats, with loaded p95 of 6.616 and 6.843 ms. Stock controls delivered 0.227 and 0.267 Gbit/s on the slower leg. [Simultaneous receiver, CPU and latency measurements](evidence/t2-balanced-goodput/README.md)
