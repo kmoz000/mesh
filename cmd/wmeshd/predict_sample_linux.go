@@ -234,6 +234,13 @@ func runPredictSample(args []string, out io.Writer) error {
 				link := predict.NativeDemandLink{Interface: current.Name, Ifindex: current.Ifindex, Radio: current.Wiphy,
 					Peer: station.MAC, Frequency: current.FreqMHz, Width: current.WidthMHz}
 				nativeAdvice = native.Observe(link, i+1, warm, traffic)
+				if nativeAdvice != nil {
+					limit, matched := nativeDemandAllocation("/", current, station.MAC)
+					nativeAdvice.SchedulerLimitMbps = limit
+					if matched {
+						nativeAdvice.Profile = "matched_local_scheduler_profile_shadow"
+					}
+				}
 			}
 		}
 		err = encoder.Encode(predictSampleRow{

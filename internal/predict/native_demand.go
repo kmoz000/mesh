@@ -23,12 +23,13 @@ type NativeDemandLink struct {
 }
 
 type NativeDemandAdvice struct {
-	Model      string  `json:"model_sha256"`
-	Score      float64 `json:"decision_score"`
-	Threshold  float64 `json:"warning_threshold"`
-	Warning    bool    `json:"warning"`
-	Profile    string  `json:"profile"`
-	Validation string  `json:"validation_profile"`
+	SchedulerLimitMbps uint32  `json:"local_scheduler_limit_mbps,omitempty"`
+	Model              string  `json:"model_sha256"`
+	Score              float64 `json:"decision_score"`
+	Threshold          float64 `json:"warning_threshold"`
+	Warning            bool    `json:"warning"`
+	Profile            string  `json:"profile"`
+	Validation         string  `json:"validation_profile"`
 }
 
 type NativeDemandForecaster struct {

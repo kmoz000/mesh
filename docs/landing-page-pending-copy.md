@@ -25,7 +25,7 @@ Each relay uses its deterministic link-health rules to teach a local model. On o
 
 A seven-feature service-congestion predictor gave 9.11 and 8.63 seconds of warning before two of three slowdowns on the same T2 pair. It also warned in 11 of 63 quiet windows (17.5%). The model and thresholds were frozen before the run and scored on the recorded radio observations. [Congestion measurements](validation/t2-congestion-third-2026-11-30.md)
 
-On a separate 5 GHz, 80 MHz client link, the same frozen predictor missed all three measured slowdowns and gave zero false warnings in 18 quiet windows. An earlier model detected all three, with 2.42–6.44 seconds of warning and one false warning. The predictor runs in advisory mode. [5 GHz field run](validation/evidence/t2-demand-prospective5-2026-11-30/result.json)
+On a separate 5 GHz, 80 MHz client link, the same frozen predictor missed all three measured slowdowns and gave zero false warnings in 18 quiet windows. An earlier model detected all three, with 2.42–6.44 seconds of warning and one false warning. A later predictor used full-resolution transmit and receive traffic counters. In a separate 5 GHz holdout it warned 2.38 and 6.13 seconds before two of three slowdowns and gave four false warnings in 32 quiet windows. A simple load threshold caught one slowdown and gave seven false warnings. [Native-rate field measurements](validation/t2-native-demand-5ghz-2026-11-30.md) [5 GHz field run](validation/evidence/t2-demand-prospective5-2026-11-30/result.json)
 
 ## Simulation results
 
