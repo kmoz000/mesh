@@ -10,6 +10,12 @@
   "rx_raw_positive_intervals": 62,
   "rx_raw_positive_legacy_zero": 60,
   "trace_sha256": "950e5f51a756b559671d11cda74e34fd17f162fca8133bcc118246662c48b8b3",
+  "traffic_validation": {
+    "arithmetic_checks": 0,
+    "mismatches": [],
+    "traffic_rows": 0,
+    "unpaired_first_directions": 0
+  },
   "tx_direction_verified": false,
   "tx_raw_rows": 0,
   "valid_rx_intervals": 62

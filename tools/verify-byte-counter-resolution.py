@@ -65,6 +65,52 @@ def replay(rows):
     }
 
 
+def verify_traffic(rows):
+    """Check opt-in native counters without deriving unobserved directions."""
+    checks = 0
+    mismatches = []
+    unpaired = 0
+    traffic_rows = 0
+    for index, row in enumerate(rows):
+        traffic = row.get('station_traffic')
+        if not traffic:
+            continue
+        traffic_rows += 1
+        interval = traffic.get('interval_ns', 0)
+        if interval <= 0:
+            mismatches.append(f'{index}:invalid_interval_ns')
+            continue
+        if index:
+            prior = rows[index - 1]
+            dt_ns = (row['uptime_ms'] - prior['uptime_ms']) * 1_000_000
+            uncertainty_ns = (row.get('uptime_error_ms', 0) + prior.get('uptime_error_ms', 0) + 1) * 1_000_000
+            checks += 1
+            if abs(interval - dt_ns) > uncertainty_ns:
+                mismatches.append(f'{index}:interval_vs_uptime')
+        for direction in ('tx', 'rx'):
+            item = traffic.get(direction)
+            if item is None:
+                continue
+            delta = item['delta_bytes']
+            checks += 1
+            expected_bps = delta * 8_000_000_000 / interval
+            if abs(item['bits_per_second'] - expected_bps) > max(1e-6, expected_bps * 1e-12):
+                mismatches.append(f'{index}:{direction}:rate')
+            previous = rows[index - 1].get('station_traffic', {}).get(direction) if index else None
+            if previous is None:
+                unpaired += 1
+                continue
+            checks += 1
+            if previous['counter_bits'] != item['counter_bits']:
+                mismatches.append(f'{index}:{direction}:width_changed')
+                continue
+            expected_delta = forward_delta(previous['counter_bytes'], item['counter_bytes'], item['counter_bits'])
+            if expected_delta is None or expected_delta != delta:
+                mismatches.append(f'{index}:{direction}:delta')
+    return {'traffic_rows': traffic_rows, 'arithmetic_checks': checks,
+            'unpaired_first_directions': unpaired, 'mismatches': mismatches}
+
+
 def selftest():
     assert forward_delta(100, 200, 32) == 100
     assert forward_delta((1 << 32) - 5, 7, 32) == 12
@@ -77,6 +123,18 @@ def selftest():
     assert result['rx_raw_positive_legacy_zero'] == 1
     assert result['legacy_rx_bucket_mismatches'] == 0
     assert result['tx_direction_verified'] is False
+    r0 = sample(0, 0, 128)
+    r1 = sample(10_000, 2000, 0)
+    r1['station_traffic'] = {'interval_ns': 2_000_000_000,
+                             'tx': {'counter_bytes': 1000, 'counter_bits': 32,
+                                    'delta_bytes': 1000, 'bits_per_second': 4000.0}}
+    r2 = sample(20_000, 4000, 0)
+    r2['station_traffic'] = {'interval_ns': 2_000_000_000,
+                             'tx': {'counter_bytes': 2000, 'counter_bits': 32,
+                                    'delta_bytes': 1000, 'bits_per_second': 4000.0}}
+    assert verify_traffic([r0, r1, r2])['mismatches'] == []
+    r2['station_traffic']['tx']['bits_per_second'] = 3999.0
+    assert verify_traffic([r0, r1, r2])['mismatches'] == ['2:tx:rate']
 
 
 def main():
@@ -90,6 +148,7 @@ def main():
     text = gzip.decompress(data).decode() if args.trace.suffix == '.gz' else data.decode()
     rows = [json.loads(line) for line in text.splitlines() if line.strip()]
     result = replay(rows)
+    result['traffic_validation'] = verify_traffic(rows)
     result['trace_sha256'] = hashlib.sha256(data).hexdigest()
     print(json.dumps(result, sort_keys=True, indent=2))
 
