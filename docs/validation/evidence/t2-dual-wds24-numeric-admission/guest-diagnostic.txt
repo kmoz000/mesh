@@ -1,0 +1,5 @@
+created=cawds24 ifindex=73 phy=52 mac=02:00:00:00:00:00 fouraddr=on admin=down
+created=cawds25 ifindex=74 phy=52 mac=42:00:00:00:00:00 fouraddr=on admin=down
+held_pair=ready
+station readback mismatch: requested fouraddr=on require_down=true; creation {name=cawds24 ifindex=73 phy=52 type=2 mac=02:00:00:00:00:00 fouraddr=on} receipt_mac=02:00:00:00:00:00; nl80211 {name=cawds24 ifindex=73 phy=52 type=2 mac=02:00:00:00:00:00 fouraddr=on}; netdev {name=cawds24 ifindex=73 phy=phy52 mac=02:00:00:00:00:00 flags=0x1003 admin_up=true}
+both_vifs_released

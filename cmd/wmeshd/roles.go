@@ -3,11 +3,13 @@
 package main
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -24,10 +26,11 @@ import (
 	"wantasticmesh/internal/ieee1905"
 	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/nlwifi"
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/radio"
-	"wantasticmesh/internal/steering"
 	"wantasticmesh/internal/transport"
+	"wantasticmesh/internal/uplink"
 	"wantasticmesh/internal/vendorie"
 	"wantasticmesh/internal/wmproto"
 )
@@ -175,9 +178,11 @@ func (o *observedNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 // LinkBackhaul flag — the high-confidence, measured half of the topology that
 // the 1905-observed links only approximate.
 type measuredNeighbors struct {
-	src    *radio.Source
-	peers  peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
-	health *linkHealthTracker
+	nativeRates nativeRates
+	src         *radio.Source
+	peers       peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
+	health      *linkHealthTracker
+	retries     map[stationCounterKey]stationRetryWindow
 }
 
 // measuredPeer is a peer whose metrics must be read by a doit GET_STATION by MAC
@@ -196,12 +201,84 @@ type peerProvider interface {
 	MeasuredPeers() []measuredPeer
 }
 
+// A PHY's default netdev may belong to another agent on the same host. When
+// that netdev sees the same AP, its station counters describe another link.
+func foreignUplink(peers []measuredPeer, radio uint8, name string, mac [6]byte) bool {
+	matches := false
+	for _, peer := range peers {
+		if peer.Backhaul && peer.LocalRadio == radio && peer.MAC == mac {
+			if peer.StaIfName == name {
+				return false
+			}
+			matches = true
+		}
+	}
+	return matches
+}
+
 func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 	if m == nil || m.src == nil {
 		return 0
 	}
 	caps := m.src.Snapshot()
 	n := 0
+	for key, sample := range m.retries {
+		if now.Sub(sample.at) > maxRetryWindow {
+			delete(m.retries, key)
+		}
+	}
+	// A crowded fronthaul may fill every report slot. Reserve the measured
+	// backhaul peers first, then add clients from the station dump.
+	reported := make(map[stationCounterKey]bool)
+	var seenRulePeers map[linkHealthKey]bool
+	if m.health != nil && m.health.learnCurrentRules {
+		seenRulePeers = make(map[linkHealthKey]bool)
+	}
+	// Known peers read by MAC: on QCA the station dump can return nothing for
+	// an AP/STA vap, but a doit GET_STATION by MAC succeeds. This is how the
+	// backhaul uplink (peer = AP BSSID) becomes a measured link in the report.
+	var owned []measuredPeer
+	if m.peers != nil {
+		owned = m.peers.MeasuredPeers()
+		for _, pr := range owned {
+			if n >= len(dst) {
+				break
+			}
+			idx, err := nlwifi.IfIndex(pr.StaIfName)
+			if err != nil {
+				continue
+			}
+			key := stationCounterKey{ifindex: idx, peer: pr.MAC}
+			if reported[key] {
+				continue
+			}
+			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
+			if err != nil || !ok || st.MAC != pr.MAC {
+				continue
+			}
+			reported[key] = true
+			survey := measuredInUseSurvey(idx)
+			flags := wmproto.LinkBidirectional
+			if pr.Backhaul {
+				if seenRulePeers != nil {
+					seenRulePeers[linkHealthKey{pr.LocalRadio, pr.MAC}] = true
+				}
+				flags |= wmproto.LinkBackhaul
+				if m.health != nil {
+					flags |= m.health.observeStationGeneration(pr.LocalRadio, st, survey, now, pr.StaIfName, idx)
+				}
+			}
+			dst[n] = m.stationRecord(idx, pr.LocalRadio, st, survey, flags, now)
+			n++
+		}
+	}
+	if seenRulePeers != nil {
+		for key, state := range m.health.links {
+			if !seenRulePeers[key] {
+				state.forgetRuleStudent()
+			}
+		}
+	}
 	for _, r := range caps.Radios {
 		if n >= len(dst) || r.Netdev == "" {
 			continue
@@ -214,68 +291,24 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 		if err != nil {
 			continue
 		}
+		var survey *nlwifi.Survey
+		if len(stas) > 0 {
+			survey = measuredInUseSurvey(idx)
+		}
 		for _, s := range stas {
 			if n >= len(dst) {
 				break
 			}
+			key := stationCounterKey{ifindex: idx, peer: s.MAC}
+			if reported[key] || foreignUplink(owned, r.Index, r.Netdev, s.MAC) {
+				continue
+			}
+			reported[key] = true
 			flags := wmproto.LinkBidirectional
 			if r.Backhaul {
 				flags |= wmproto.LinkBackhaul
 			}
-			ms := s.InactiveMs
-			if ms > 0xffff {
-				ms = 0xffff
-			}
-			dst[n] = wmproto.LinkRecord{
-				LocalRadio: r.Index,
-				Peer:       s.MAC,
-				RSSI:       s.SignalDBm,
-				AgeMs:      uint16(ms),
-				Confidence: 200, // measured via nl80211, high confidence
-				Flags:      flags,
-			}
-			n++
-		}
-	}
-	// Known peers read by MAC: on QCA the station dump above returns nothing for
-	// an AP/STA vap, but a doit GET_STATION by MAC succeeds. This is how the
-	// backhaul uplink (peer = AP BSSID) becomes a measured link in the report.
-	if m.peers != nil {
-		for _, pr := range m.peers.MeasuredPeers() {
-			if n >= len(dst) {
-				break
-			}
-			idx, err := nlwifi.IfIndex(pr.StaIfName)
-			if err != nil {
-				continue
-			}
-			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
-			if err != nil || !ok {
-				continue
-			}
-			flags := wmproto.LinkBidirectional
-			if pr.Backhaul {
-				flags |= wmproto.LinkBackhaul
-				if m.health != nil {
-					var survey *nlwifi.Survey
-					if sv, ok, err := nlwifi.SurveyInUse(idx); err == nil && ok {
-						survey = &sv
-					}
-					flags |= m.health.observeWithSurvey(pr.LocalRadio, st, survey, now)
-				}
-			}
-			ms := st.InactiveMs
-			if ms > 0xffff {
-				ms = 0xffff
-			}
-			dst[n] = wmproto.LinkRecord{
-				LocalRadio: pr.LocalRadio,
-				Peer:       pr.MAC,
-				RSSI:       st.SignalDBm,
-				AgeMs:      uint16(ms),
-				Confidence: 200,
-				Flags:      flags,
-			}
+			dst[n] = m.stationRecord(idx, r.Index, s, survey, flags, now)
 			n++
 		}
 	}
@@ -291,10 +324,38 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 	}
 	caps := m.src.Snapshot()
 	var out []linkTelemetry
-	for _, r := range caps.Radios {
-		if r.Netdev == "" {
-			continue
+	seen := make(map[stationCounterKey]bool)
+	add := func(name string, idx int, radio uint8, s nlwifi.Station) {
+		key := stationCounterKey{idx, s.MAC}
+		if seen[key] {
+			return
 		}
+		seen[key] = true
+		out = append(out, linkTelemetry{
+			Interface: name, Ifindex: idx, Peer: s.MAC, LocalRadio: radio, SignalDBm: s.SignalDBm,
+			TxMbps: s.TxMbps(), RxMbps: s.RxMbps(), TXPHY: s.TXPHY, RXPHY: s.RXPHY,
+			TxBytes: s.TxBytes, RxBytes: s.RxBytes, TxBytesBits: s.TxBytesBits, RxBytesBits: s.RxBytesBits,
+			HaveSignal: s.HaveSignal, HaveTxRate: s.HaveTx, HaveRxRate: s.HaveRx,
+			HaveTxPackets: s.HaveTxPackets, HaveTxRetries: s.HaveTxRetries, HaveTxFailed: s.HaveTxFailed,
+			HaveTxBytes: s.HaveTxBytes, HaveRxBytes: s.HaveRxBytes, HaveTxDuration: s.HaveTxDuration, HaveRxDuration: s.HaveRxDuration,
+			TxDurationUs: s.TxDurationUS, RxDurationUs: s.RxDurationUS, ModelSampleComplete: fullModelCounters(s),
+			TxPackets: s.TxPackets, RxPackets: s.RxPackets, TxRetries: s.TxRetries, TxFailed: s.TxFailed, InactiveMs: s.InactiveMs,
+		})
+	}
+	var owned []measuredPeer
+	if m.peers != nil {
+		owned = m.peers.MeasuredPeers()
+		for _, pr := range owned {
+			idx, err := nlwifi.IfIndex(pr.StaIfName)
+			if err != nil {
+				continue
+			}
+			if st, ok, err := nlwifi.GetStation(idx, pr.MAC); err == nil && ok {
+				add(pr.StaIfName, idx, pr.LocalRadio, st)
+			}
+		}
+	}
+	for _, r := range caps.Radios {
 		idx, err := nlwifi.IfIndex(r.Netdev)
 		if err != nil {
 			continue
@@ -303,43 +364,14 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 		if err != nil {
 			continue
 		}
-		for _, s := range stas {
-			out = append(out, linkTelemetry{
-				Peer: s.MAC, LocalRadio: r.Index, SignalDBm: s.SignalDBm,
-				TxMbps: s.TxMbps(), RxMbps: s.RxMbps(),
-				TxBytes: s.TxBytes, RxBytes: s.RxBytes,
-				TxBytesBits: s.TxBytesBits, RxBytesBits: s.RxBytesBits,
-				HaveTxDuration: s.HaveTxDuration, HaveRxDuration: s.HaveRxDuration,
-				ModelSampleComplete: fullModelCounters(s),
-				TxPackets:           s.TxPackets, RxPackets: s.RxPackets,
-				TxRetries: s.TxRetries, TxFailed: s.TxFailed,
-				InactiveMs: s.InactiveMs,
-			})
-		}
-	}
-	if m.peers != nil {
-		for _, pr := range m.peers.MeasuredPeers() {
-			idx, err := nlwifi.IfIndex(pr.StaIfName)
-			if err != nil {
+		for _, st := range stas {
+			if foreignUplink(owned, r.Index, r.Netdev, st.MAC) {
 				continue
 			}
-			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
-			if err != nil || !ok {
-				continue
-			}
-			out = append(out, linkTelemetry{
-				Peer: pr.MAC, LocalRadio: pr.LocalRadio, SignalDBm: st.SignalDBm,
-				TxMbps: st.TxMbps(), RxMbps: st.RxMbps(),
-				TxBytes: st.TxBytes, RxBytes: st.RxBytes,
-				TxBytesBits: st.TxBytesBits, RxBytesBits: st.RxBytesBits,
-				HaveTxDuration: st.HaveTxDuration, HaveRxDuration: st.HaveRxDuration,
-				ModelSampleComplete: fullModelCounters(st),
-				TxPackets:           st.TxPackets, RxPackets: st.RxPackets,
-				TxRetries: st.TxRetries, TxFailed: st.TxFailed,
-				InactiveMs: st.InactiveMs,
-			})
+			add(r.Netdev, idx, r.Index, st)
 		}
 	}
+	m.nativeRates.populate(out)
 	return out
 }
 
@@ -515,7 +547,12 @@ type multicastInterfaces struct {
 }
 
 func (m *multicastInterfaces) refresh(raw *transport.Raw) []uint32 {
-	current := usableIfindexes()
+	var current []uint32
+	if bound := raw.Features().BoundIface; bound > 0 {
+		current = []uint32{uint32(bound)}
+	} else {
+		current = usableIfindexes()
+	}
 	if m.joined == nil {
 		m.joined = make(map[uint32]bool)
 		m.attempted = make(map[uint32]bool)
@@ -598,17 +635,51 @@ func usableIfaces() []transport.IfaceInfo {
 	return out
 }
 
-func openPacketObserver() (int, int, error) {
+// A host may run more than one logical mesh participant. Bind its control
+// socket and passive IEEE 1905 observer to the same selected Ethernet device.
+func controlInterfaceFlag(fs *flag.FlagSet) *string {
+	var selected string
+	fs.Func("control-interface", "bind control traffic and the IEEE 1905 observer to one interface", func(v string) error {
+		if v == "" || selected != "" {
+			return errors.New("specify one nonempty control interface")
+		}
+		selected = v
+		return nil
+	})
+	return &selected
+}
+
+func controlIfindex(name string) (int, error) {
+	if name == "" {
+		return 0, nil
+	}
+	iface, err := net.InterfaceByName(name)
+	if err != nil {
+		return 0, fmt.Errorf("control interface: %w", err)
+	}
+	if iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) != 6 {
+		return 0, errors.New("control interface must be an Ethernet-type interface")
+	}
+	return iface.Index, nil
+}
+
+func openPacketObserver(ifindex int) (int, int, error) {
 	protocol := htons(ieee1905.EtherType)
-	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW, int(protocol))
+	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW|syscall.SOCK_CLOEXEC, 0)
 	if err != nil {
 		return -1, 0, fmt.Errorf("open AF_PACKET socket: %w", err)
 	}
-	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: protocol}); err != nil {
+	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: protocol, Ifindex: ifindex}); err != nil {
 		syscall.Close(fd)
 		return -1, 0, fmt.Errorf("bind packet socket: %w", err)
 	}
-	joined, _ := join1905Multicast(fd)
+	joined := 1
+	if ifindex == 0 {
+		joined, _ = join1905Multicast(fd)
+	} else if err := join1905On(fd, ifindex); err != nil {
+		syscall.Close(fd)
+		return -1, 0, fmt.Errorf("join 1905 multicast on selected interface: %w", err)
+	}
 	if err := syscall.SetNonblock(fd, true); err != nil {
 		syscall.Close(fd)
 		return -1, 0, fmt.Errorf("set nonblocking: %w", err)
@@ -682,10 +753,12 @@ type backhaulManager struct {
 	mu                   sync.Mutex
 	link                 *backhaul.Link
 	owned                bool      // true only for a vdev this process created with Form
+	profileOwned         bool      // true after proof-backed claim of an adopted profile; never permits vdev teardown
 	orphanTakeover       bool      // explicit opt-in to reclaim a stale wmbhsta0
 	orphanSince          time.Time // first verified unassociated observation
 	orphanScanning       bool      // whether the current grace tracks a stuck scan
 	forming              bool
+	parentTrialActive    bool // excludes the self-heal worker during a local parent transaction
 	lastTry              time.Time
 	wait                 time.Duration // before the next attempt; grows while formation keeps failing
 	downAt               time.Time     // when the link was first seen down; zero while it is up
@@ -801,7 +874,7 @@ func (m *backhaulManager) reconcile(now time.Time) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.forming || now.Sub(m.lastTry) < m.wait {
+	if m.forming || m.parentTrialActive || now.Sub(m.lastTry) < m.wait {
 		return
 	}
 	m.forming = true
@@ -843,12 +916,24 @@ func (m *backhaulManager) work() {
 	link := m.link
 	m.mu.Unlock()
 	if link != nil {
-		if ok, _ := link.Matches(); ok {
+		status, err := link.Observe()
+		if err == nil && status.Matches {
 			up = true
 			m.mu.Lock()
 			m.downAt = time.Time{}
 			m.mu.Unlock()
 			return // still healthy
+		}
+		gone := false
+		if err != nil {
+			var down bool
+			gone, down = link.CarrierAfterStatusError()
+			if !gone && !down {
+				// A missing control reply alone cannot revoke a forwarding link.
+				up = true // retry at the normal cadence
+				return
+			}
+			status.Reconnecting = down // allow the ordinary reassociation grace
 		}
 		m.mu.Lock()
 		if m.downAt.IsZero() {
@@ -857,11 +942,11 @@ func (m *backhaulManager) work() {
 		}
 		owned, since := m.owned, time.Since(m.downAt)
 		m.mu.Unlock()
-		if busy, err := link.Reconnecting(); err == nil && busy && since < backhaulGrace {
+		if status.Reconnecting && since < backhaulGrace {
 			up = true // not up, but being handled: look again next tick without backing off
 			return
 		}
-		if owned {
+		if owned && !gone {
 			_ = link.Teardown()
 		} else {
 			link.Detach() // an adopted platform vdev is never removed by this daemon
@@ -869,6 +954,7 @@ func (m *backhaulManager) work() {
 		m.mu.Lock()
 		m.link = nil
 		m.owned = false
+		m.profileOwned = false
 		m.downAt = time.Time{}
 		m.gen++
 		m.wait = backhaulCheck / 2 // the first re-formation follows at once; failures back off from here
@@ -884,6 +970,7 @@ func (m *backhaulManager) work() {
 				m.mu.Lock()
 				m.link = l
 				m.owned = false
+				m.profileOwned = false
 				m.orphanSince = time.Time{}
 				m.orphanScanning = false
 				m.gen++
@@ -947,6 +1034,7 @@ formSingle:
 	m.mu.Lock()
 	m.link = formed
 	m.owned = true
+	m.profileOwned = true
 	m.gen++
 	m.mu.Unlock()
 	up = true
@@ -971,17 +1059,17 @@ func (m *backhaulManager) MeasuredPeers() []measuredPeer {
 	}
 	m.mu.Lock()
 	link := m.link
-	standbyRepairing := m.standbyRepairing
+	mutating := m.standbyRepairing || m.parentTrialActive
+	bssid := m.cfg.BSSID
 	if m.mlo.link != nil {
 		peers := m.mloPeers()
 		m.mu.Unlock()
 		return peers
 	}
 	m.mu.Unlock()
-	if link == nil || standbyRepairing {
+	if link == nil || mutating {
 		return nil
 	}
-	bssid := m.cfg.BSSID
 	if bssid == "" {
 		bssid = link.PeerBSSID()
 	}
@@ -1209,17 +1297,33 @@ func (q *sentQuery) allowRepeat(from transport.Addr) bool {
 
 func runController(args []string) error {
 	fs := flag.NewFlagSet("controller", flag.ContinueOnError)
+	controlInterface := controlInterfaceFlag(fs)
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
 	idHex := fs.String("id", "", "controller node id, 32 hex chars (16 bytes); derived from a MAC if empty")
 	agentsPath := fs.String("agents", "", "agent keystore file: lines of 'nodeid-hex keyid key-hex'")
 	statePath := fs.String("state", "", "optional file to write the current graph for 'status'")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	staleTTL := fs.Int("stale-ttl", 0, "seconds of silence before a node is flagged stale (0 = default 30s); the self-heal engine emits a rejoin for a stale node")
-	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
+	servicePathPolicy := fs.String("service-path-peer", "", "observe one enrolled post-move TCP proof: peer,plan,source,endpoint,interface,ifindex,mac (requires v3)")
+	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (path directives need separate opt-in)")
+	autoParent := fs.Bool("auto-parent-experimental", false, "opt in to guarded v3 parent trials with root AP station proof")
+	degradedExplore := fs.Bool("auto-parent-degraded-explore-experimental", false, "opt in to guarded trials of exact alternates when the current parent link is freshly degraded")
+	remoteParentProof := fs.Bool("remote-parent-proof-experimental", false, "opt in to challenged remote parent AP proof for guarded v3 trials")
+	parentStationsFile := fs.String("parent-stations-file", "", "root-owned boot-scoped NodeID-to-STA-MAC binding for experimental parent trials")
+	parentAdminStationsFile := fs.String("parent-admin-stations-file", "", "root-owned persistent administrative NodeID-to-STA-MAC binding for experimental parent trials")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	controlIndex, err := controlIfindex(*controlInterface)
+	if err != nil {
+		return err
+	}
+	airtime, err := newTDMAManagerFromEnv()
+	if err != nil {
+		return err
+	}
+	defer airtime.close()
 	if os.Geteuid() != 0 {
 		return errors.New("need root or CAP_NET_RAW for the packet socket")
 	}
@@ -1235,20 +1339,66 @@ func runController(args []string) error {
 	if err != nil {
 		return err
 	}
-	if *protocolV3 {
-		ctrl.EnableProtocolV3()
-	}
-	if *staleTTL > 0 {
-		ctrl.SetStaleTTL(time.Duration(*staleTTL) * time.Second)
-	}
 	if *agentsPath == "" {
 		return errors.New("-agents keystore is required")
 	}
 	if err := loadAgents(ctrl, *agentsPath); err != nil {
 		return err
 	}
-
-	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
+	if *protocolV3 {
+		ctrl.EnableProtocolV3()
+	}
+	var lastServiceExpiry time.Time
+	if *servicePathPolicy != "" {
+		if !*protocolV3 {
+			return errors.New("service-path verification requires authenticated v3")
+		}
+		policy, e := parseServicePathPolicy(*servicePathPolicy)
+		if e != nil {
+			return e
+		}
+		if e = ctrl.EnableServicePathVerifier(policy); e != nil {
+			return e
+		}
+	}
+	var pathActor *controllerPathActor
+	var rootEvidence *rootPathEvidence
+	var stationBindings map[wmproto.NodeID][6]byte
+	if *remoteParentProof && !*autoParent {
+		return errors.New("remote parent proof requires -auto-parent-experimental")
+	}
+	if *degradedExplore && !*autoParent {
+		return errors.New("degraded parent exploration requires -auto-parent-experimental")
+	}
+	if *autoParent {
+		if !*protocolV3 || (*parentStationsFile == "") == (*parentAdminStationsFile == "") {
+			return errors.New("experimental automatic parent trials require v3 and exactly one station binding source")
+		}
+		var bindings map[wmproto.NodeID][6]byte
+		if *parentStationsFile != "" {
+			bindings, err = loadRootStationBindings(*parentStationsFile)
+		} else {
+			bindings, err = loadAdminRootStationBindings(*parentAdminStationsFile, network, self, ctrl)
+		}
+		if err != nil {
+			return err
+		}
+		stationBindings = bindings
+		ctrl.EnablePathDirectivesExperimental()
+		var stopRootEvidence func()
+		rootEvidence, stopRootEvidence = startRootPathEvidence(self, bindings)
+		defer stopRootEvidence()
+		pathActor = newControllerPathActor(self, ctrl, rootEvidence.proof,
+			coord.SwitchSchedulePolicy{MaxAge: 10 * time.Second, HoldDown: 30 * time.Second,
+				TrialTimeout: 15 * time.Second, ExploreDegraded: *degradedExplore})
+		if pathActor == nil {
+			return errors.New("experimental automatic parent actor unavailable")
+		}
+	}
+	if *staleTTL > 0 {
+		ctrl.SetStaleTTL(time.Duration(*staleTTL) * time.Second)
+	}
+	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS(), IfIndex: controlIndex}
 	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {
 		return err
@@ -1259,7 +1409,7 @@ func runController(args []string) error {
 	}
 	var multicast multicastInterfaces
 	ifindexes := multicast.refresh(raw)
-	pktFd, joined, err := openPacketObserver()
+	pktFd, joined, err := openPacketObserver(controlIndex)
 	if err != nil {
 		return err
 	}
@@ -1284,6 +1434,9 @@ func runController(args []string) error {
 	wasStale := map[wmproto.NodeID]bool{}
 	oldTelemetry := map[wmproto.NodeID]bool{}
 	nodeBuf := make([]controller.Node, controller.MaxAgents)
+	pathApplied := make(map[wmproto.NodeID]coord.AppliedParent)
+	var pathTickAt time.Time
+	var pathReportArrived bool
 
 	// reach is where a boot was when it proved itself; it is the place to
 	// query until that boot's first Report puts an address on file.
@@ -1293,6 +1446,26 @@ func runController(args []string) error {
 			return addr, true
 		}
 		return reach.lookup(id)
+	}
+	if *remoteParentProof {
+		if err := enableChallengedParentProof(pathActor, ctrl,
+			func(parent wmproto.NodeID, packet []byte) error {
+				addr, ok := target(parent)
+				if !ok {
+					return errors.New("remote parent proof: parent address unavailable")
+				}
+				if err := raw.SendTo(addr, packet); err != nil {
+					return err
+				}
+				met.TxFrames++
+				met.TxBytes += uint64(len(packet))
+				met.QueriesSent++
+				met.ExchangesStarted++
+				met.LastTxAt = time.Now()
+				return nil
+			}, stationBindings); err != nil {
+			return err
+		}
 	}
 	// The newest Query sent to each agent, kept so that a bounded replay can
 	// reach an alternate source. sentAt is the original userspace TX time for
@@ -1371,6 +1544,13 @@ func runController(args []string) error {
 			switch verdict {
 			case wmproto.VerdictFresh, wmproto.VerdictNudge:
 				if ack != nil {
+					if *servicePathPolicy != "" {
+						if proof, expiry, ok := ctrl.VerifiedServicePath(now); ok && !expiry.Equal(lastServiceExpiry) {
+							lastServiceExpiry = expiry
+							fmt.Printf("service_path_peer_proof observed=%s peer=%x plan=%x source=%s endpoint=%s interface=%s ifindex=%d mac=%x generation=%d age_ms=%d expires=%s\n", now.UTC().Format(time.RFC3339Nano), sender, proof.Plan, proof.Source, proof.Endpoint, proof.Interface, proof.IfIndex, proof.MAC, proof.Generation, proof.AgeMS, expiry.UTC().Format(time.RFC3339Nano))
+						}
+					}
+					pathReportArrived = true
 					book.note(sender, from)
 					// RTT: a Report (verdict Fresh with an ack) answers the
 					// Query whose Exchange it echoes. Match by Exchange bytes
@@ -1408,6 +1588,10 @@ func runController(args []string) error {
 					query(sender, addr, now)
 				}
 			case wmproto.VerdictRepeat:
+				// A verified copy of the newest Announce can arrive on another
+				// interface. Keep the legacy replay/error total and expose this
+				// verdict separately so operators can account for those copies.
+				met.RepeatedAnnounces++
 				if q := lastQ[sender]; q != nil && ctrl.Unanswered(sender) && q.allowRepeat(from) {
 					_ = raw.SendTo(from, q.buf[:q.n])
 					met.TxFrames++
@@ -1452,20 +1636,17 @@ func runController(args []string) error {
 	// Open event listeners for nl80211 multicast and hostapd events.
 	kmet := &kstackMetrics{}
 	hubState := &eventHubState{}
+	stopClientRoaming, err := startClientRoaming(kmet, hubState)
+	if err != nil {
+		return err
+	}
+	defer stopClientRoaming()
 
-	// STA association tracking: maps a station MAC to the hostapd socket
-	// path it connected through, so steering can target the right control
-	// socket. The map lives in the single-threaded ppoll loop, no mutex.
-	staSocket := map[[6]byte]string{}
-
-	// Steering dispatch: when the coordination engine emits HealRelocate
-	// for a node, send a BSS_TM_REQ to the node's station. The request
-	// carries no targets (the Plan has none); it asks the station to leave.
-	// A per-node cooldown prevents flooding a persistently weak link.
-	steerCooldown := map[wmproto.NodeID]time.Time{}
-	const steerCooldownDur = 60 * time.Second
-	var steerFromPlan func(coord.Plan, time.Time)
-	var steerAt time.Time
+	// HealRelocate is an advisory weak-link signal. It has no destination BSS,
+	// station security, or comparable target score. The separate parent-trial
+	// actor is the only runtime path that can issue a backhaul parent change;
+	// its exact-BSSID and independent readback gates must not be bypassed by a
+	// targetless BTM request.
 
 	hub, hubErr := openEventHub()
 	if hubErr != nil {
@@ -1481,27 +1662,13 @@ func runController(args []string) error {
 
 		hub.onStaConnect = func(ev hostapd.StaEvent) {
 			kmet.StaConnects.Add(1)
-			// Look up the socket path from the cached iface map (populated
-			// once at open time), avoiding a directory walk on every event.
-			if path, ok := hub.ifacePath[ev.Iface]; ok {
-				staSocket[ev.MAC] = path
-			}
 			fmt.Fprintf(os.Stderr, "sta-connect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
 		hub.onStaDisconnect = func(ev hostapd.StaEvent) {
 			kmet.StaDisconnects.Add(1)
-			delete(staSocket, ev.MAC)
 			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
-		hub.onBTMResponse = func(ev hostapd.BTMResponseEvent) {
-			kmet.BTMResponses.Add(1)
-			if ev.StatusCode == 0 {
-				kmet.BTMAccepts.Add(1)
-			} else {
-				kmet.BTMRejects.Add(1)
-			}
-			fmt.Fprintf(os.Stderr, "steering: observed BTM response sta=%x status=%d iface=%s (association outcome unverified)\n", ev.MAC, ev.StatusCode, ev.Iface)
-		}
+		hub.onBTMResponse = kmet.observeBTM
 		hub.onCSAFinished = func(ev hostapd.CSAEvent) {
 			kmet.CSAEvents.Add(1)
 			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)
@@ -1518,50 +1685,6 @@ func runController(args []string) error {
 			}
 		}
 		hub.addToLoop(loop)
-	}
-	if hub != nil && steeringEnabled() {
-		hubState.SteeringEnabled = true
-		steerFromPlan = func(plan coord.Plan, now time.Time) {
-			for _, h := range plan.Heals {
-				if h.Kind != coord.HealRelocate {
-					continue
-				}
-				if last, ok := steerCooldown[h.Node]; ok && now.Sub(last) < steerCooldownDur {
-					continue
-				}
-				// Prefer the MAC observed in this node's authenticated
-				// Report, but only if hostapd knows it as a station.
-				// NodeID[:6] is a compatibility fallback, not proof that
-				// the node used that MAC on its backhaul STA.
-				observed, haveObserved := book.lookup(h.Node)
-				mac, sock, found := findSteeringStation(h.Node, observed, haveObserved, staSocket, hub.ifacePath)
-				if !found {
-					fmt.Fprintf(os.Stderr, "steering: no hostapd socket for node %x (sta not associated via hostapd)\n", h.Node)
-					continue
-				}
-				req := steering.Request{StaMAC: mac}
-				err := dispatchSteering(sock, req)
-				if err != nil && hub != nil {
-					delete(staSocket, mac)
-					if replacement, ok := findStationSocket(hub.ifacePath, mac); ok && replacement != sock {
-						sock = replacement
-						err = dispatchSteering(sock, req)
-						if err == nil {
-							staSocket[mac] = sock
-						}
-					}
-				}
-				if err != nil {
-					fmt.Fprintf(os.Stderr, "steering: %v\n", err)
-					continue
-				}
-				steerCooldown[h.Node] = now
-				kmet.SteeringSent.Add(1)
-				fmt.Fprintf(os.Stderr, "steering: sent BTM to %x via %s reason=%q\n", mac, sock, h.Reason)
-			}
-		}
-	} else if !steeringEnabled() {
-		fmt.Fprintln(os.Stderr, "steering: disabled (opt-in WMESH_STEERING=1 required)")
 	}
 
 	// Inject vendor IE into AP beacons.
@@ -1580,17 +1703,10 @@ func runController(args []string) error {
 
 	lastHostapdRefresh := time.Now()
 	tick := func(now time.Time) {
+		airtime.reconcile(now)
 		if hub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
 			lastHostapdRefresh = now
 			changed := hub.refreshHostapd(loop)
-			for mac, path := range staSocket {
-				for _, old := range changed.retired {
-					if path == old {
-						delete(staSocket, mac)
-						break
-					}
-				}
-			}
 			for _, path := range changed.retired {
 				delete(vendorIEPaths, path)
 			}
@@ -1631,6 +1747,40 @@ func runController(args []string) error {
 				wasStale[nd.ID] = nd.Stale
 			}
 		}
+		if pathActor != nil && (now.Sub(pathTickAt) >= tickInterval || (pathReportArrived && now.Sub(pathTickAt) >= ctrlTick)) {
+			pathTickAt, pathReportArrived = now, false
+			n := ctrl.Nodes(nodeBuf)
+			local := rootEvidence.snapshot()
+			pathApplied = observedAppliedParents(self, local, nodeBuf[:n], pathApplied,
+				now, pathActor.policy.MaxAge)
+			before := pathActor.pending
+			beforeChallenge := pathActor.remoteChallenge
+			var previous controller.PathTrial
+			if before != nil {
+				previous, _ = ctrl.PendingPathTrial(before.Node)
+			}
+			status := pathActor.Tick(local, nodeBuf[:n], pathApplied, now)
+			if ch := pathActor.remoteChallenge; before != nil && ch != nil && beforeChallenge != ch && ch.issuedAt.Sub(ch.outcomeAt) > remoteProofWindow {
+				fmt.Fprintf(os.Stderr, "parent-trial: rechecking id=%d node=%x parent=%x after_ms=%d\n", before.Directive.ID, ch.child, ch.parent, ch.issuedAt.Sub(ch.outcomeAt).Milliseconds())
+			}
+			if before == nil && pathActor.pending != nil {
+				// A new challenge obtains a second authenticated report while
+				// the independently observed scan and readiness are still fresh.
+				id := pathActor.pending.Node
+				if addr, ok := target(id); ok && !ctrl.Unanswered(id) {
+					query(id, addr, now)
+				}
+				fmt.Fprintf(os.Stderr, "parent-trial: queued id=%d node=%x target=%x\n",
+					pathActor.pending.Directive.ID, pathActor.pending.Node,
+					pathActor.pending.Directive.TargetNode)
+				if d := pathActor.pending; d.Admission != "" {
+					fmt.Fprintf(os.Stderr, "parent-trial: admission id=%d reason=%s current_rssi_dbm=%d current_noise_dbm=%d retry_permil=%d service_samples=%d min_connect_ms=%d budget_ms=%d oldest_ms=%d\n", d.Directive.ID, d.Admission, d.CurrentLink.RSSI, d.CurrentLink.NoiseDBm, d.CurrentLink.RetryPermil, d.SlowService.Samples, d.SlowService.MinConnectMS, d.SlowService.BudgetMS, d.SlowService.OldestAgeMS)
+				}
+			} else if before != nil && pathActor.pending == nil && status == coord.ScheduleReady {
+				fmt.Fprintf(os.Stderr, "parent-trial: reconciled id=%d node=%x outcome=%d bssid=%x\n",
+					before.Directive.ID, before.Node, previous.Outcome.Status, previous.Outcome.ObservedBSSID)
+			}
+		}
 		nIDs := ctrl.Agents(agentIDs[:])
 		for i := 0; i < nIDs; i++ {
 			id := agentIDs[i]
@@ -1651,12 +1801,6 @@ func runController(args []string) error {
 				n := ctrl.Nodes(nodeBuf)
 				writeStatusFile(*statusPath, controllerStatusJSON(self, network, nodeBuf[:n], agentCount(ctrl), rttUS, feat, now, started, met, nodeRTTs, kmet, hubState))
 			}
-		}
-		// Run the coordination engine and dispatch steering on the tickInterval
-		// cadence, independent of whether -state/-status are set.
-		if steerFromPlan != nil && now.Sub(steerAt) >= tickInterval {
-			steerAt = now
-			steerFromPlan(planFor(nodeBuf[:ctrl.Nodes(nodeBuf)]), now)
 		}
 	}
 	return loop.Run(time.Now, parseDeadline(*seconds), tick)
@@ -1825,16 +1969,56 @@ func completeReportExchange(met *ctrlMetrics, sentAt *time.Time, exchange [16]by
 
 func runAgent(args []string) error {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
+	controlInterface := controlInterfaceFlag(fs)
+	manageAPs := fs.Bool("manage-aps", true, "discover AP sockets, update mesh beacon elements, and run configured client steering")
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
 	idHex := fs.String("id", "", "this agent's node id, 32 hex chars; derived from a MAC if empty")
 	ctrlHex := fs.String("controller-id", "", "controller node id, 32 hex chars (16 bytes)")
 	keyFile := fs.String("key-file", "", "file holding this agent's 32-byte key (hex or raw); or set WMESH_KEY")
 	keyID := fs.Int("key-id", 1, "key id matching the controller's keystore entry")
+	servicePathPlan := fs.String("service-path-proof", "", "report fresh wired-service post-move TCP proofs for this 32-hex plan (requires v3)")
 	protocolV3 := fs.Bool("protocol-v3-experimental", false, "opt in to authenticated v3 capability exchange (no path directives)")
+	parentTrial := fs.Bool("parent-trial-experimental", false, "allow authenticated v3 parent trials within an explicit hardware qualification envelope")
+	parentDiscovered := fs.Bool("parent-trial-discovered-target-experimental", false, "advertise one fresh compatible scan candidate for controller-verified parent trials")
+	parentTargetNode := fs.String("parent-trial-target-node", "", "independently verified target node ID for parent trials")
+	parentTargetBSSID := fs.String("parent-trial-target-bssid", "", "independently verified exact target AP BSSID")
+	parentRootIP := fs.String("parent-trial-root-ip", "", "reachable root probe IP on the backhaul path")
+	parentDiscoverSource := fs.Bool("parent-trial-discover-source", false, "resolve the source from the owned station route to the configured IPv4 root")
+	parentSourceIP := fs.String("parent-trial-source-ip", "", "retained backhaul source IP for root probe")
+	parentOwnerMarker := fs.String("parent-trial-owner-marker", "", "optional short-lived root-owned proof for adopted STA profile")
+	parentMeasure := fs.Bool("parent-trial-measure-experimental", false, "require measured source-bound service improvement before committing a parent trial")
+	parentMeasureIP := fs.String("parent-trial-measure-ip", "", "explicit LAN measurement endpoint IP")
+	parentMeasurePort := fs.Int("parent-trial-measure-port", 0, "explicit LAN measurement endpoint TCP port")
+	parentMeasurePath := fs.String("parent-trial-measure-path", "", "immutable HTTP range resource on measurement endpoint")
+	parentServiceBudget := fs.Int("parent-trial-service-budget-ms", 0, "explore measured parent alternatives after repeated TCP connects over this budget (1–998 ms; 0 disables)")
+	parentMeasureBytes := fs.Uint("parent-trial-measure-bytes", 0, "response bytes for each baseline and candidate measurement (1–64 MiB)")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	controlIndex, err := controlIfindex(*controlInterface)
+	if err != nil {
+		return err
+	}
+	airtime, err := newTDMAManagerFromEnv()
+	if err != nil {
+		return err
+	}
+	defer airtime.close()
+	if !*parentMeasure && (*parentMeasureIP != "" || *parentMeasurePort != 0 ||
+		*parentMeasurePath != "" || *parentMeasureBytes != 0 || *parentServiceBudget != 0) {
+		return errors.New("parent trial measurement endpoint requires -parent-trial-measure-experimental")
+	}
+	if *parentDiscoverSource && (!*parentTrial || *parentSourceIP != "") {
+		return errors.New("parent source discovery requires a parent trial and no fixed source IP")
+	}
+	if *parentDiscovered && (!*parentTrial || *parentTargetNode != "" || *parentTargetBSSID != "") {
+		return errors.New("discovered parent targets require a guarded trial and no fixed target flags")
+	}
+	if *parentMeasure && (!*parentTrial || *parentMeasurePort < 1 || *parentMeasurePort > 65535 ||
+		*parentMeasureBytes > uint(backhaul.MaxParentSampleBytes)) {
+		return errors.New("parent trial measurement requires guarded trial, valid TCP port and bounded byte count")
 	}
 	if os.Geteuid() != 0 {
 		return errors.New("need root or CAP_NET_RAW for the packet observer")
@@ -1869,6 +2053,57 @@ func runAgent(args []string) error {
 	if err != nil {
 		return err
 	}
+	defer routeMgr.Close()
+	routeService, err := backhaulRouteServiceFromEnv(routeMgr)
+	if err != nil {
+		return err
+	}
+	var recorder *serviceProofRecorder
+	var proofSnapshot func(time.Time) pathtelemetry.ServicePath
+	if *servicePathPlan != "" {
+		if !*protocolV3 || routeService == nil || !routeService.WiredPrimary {
+			return errors.New("service-path proof requires authenticated v3 and wired-primary service routing")
+		}
+		plan, e := servicePlan(*servicePathPlan)
+		if e != nil {
+			return e
+		}
+		recorder, e = newServiceProofRecorder(plan)
+		if e != nil {
+			return e
+		}
+		defer recorder.close()
+		routeMgr.SetPostMoveProof(recorder.begin)
+		proofSnapshot = recorder.snapshot
+	}
+	if routeService != nil {
+		if *parentTrial || uplinkMgr != nil {
+			return errors.New("service route is incompatible with parent trials and bridged uplink failover")
+		}
+		owner, err := routeMgr.InspectOwner()
+		if err != nil || owner == "" {
+			return fmt.Errorf("service route needs an exclusively owned existing dedicated address and route: %w", errors.Join(errors.New("startup ownership failed"), err))
+		}
+		serviceCtx, cancel := context.WithCancel(context.Background())
+		serviceDone := make(chan struct{})
+		go func() {
+			defer close(serviceDone)
+			if recorder != nil {
+				defer recorder.clear()
+			}
+			if err := routeMgr.RunService(serviceCtx, *routeService, os.Stderr); err != nil && serviceCtx.Err() == nil {
+				fmt.Fprintln(os.Stderr, "agent backhaul service route stopped:", err)
+			}
+		}()
+		defer func() {
+			cancel()
+			select {
+			case <-serviceDone:
+			case <-time.After(30 * time.Second):
+				fmt.Fprintln(os.Stderr, "agent backhaul service route: bounded shutdown exceeded")
+			}
+		}()
+	}
 	if uplinkMgr != nil {
 		defer func() {
 			if err := uplinkMgr.Restore(); err != nil {
@@ -1897,27 +2132,109 @@ func runAgent(args []string) error {
 		}
 	}
 	var health linkHealthTracker
+	if os.Getenv("WMESH_PREDICT_V2_SHADOW") == "1" {
+		health.shadowTrace = os.Stderr
+	}
+	var actions *backhaul.ParentActionJournal
+	evidenceEnabled := os.Getenv("WMESH_PREDICT_V2_EVIDENCE") == "1"
+	if evidenceEnabled || os.Getenv("WMESH_PARENT_ACTION_JOURNAL") == "1" {
+		boot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+		if err != nil || strings.TrimSpace(string(boot)) == "" {
+			return errors.New("agent shadow evidence: kernel boot ID unavailable")
+		}
+		health.kernelBoot = strings.TrimSpace(string(boot))
+		actions = backhaul.NewParentActionJournal(health.kernelBoot, journalUptime)
+		stopJournal := publishParentActions(actions, os.Stderr)
+		defer stopJournal()
+	}
+	if evidenceEnabled {
+		health.parentActions = actions
+		health.evidenceTrace = os.Stderr
+		health.evidenceBinding = shadowEvidenceBinding{source: os.Getenv("WMESH_PREDICT_V2_SOURCE"), target: os.Getenv("WMESH_PREDICT_V2_TARGET")}
+	}
 	if path := os.Getenv("WMESH_PREDICT_WEIGHTS"); path != "" {
-		model, loadErr := predict.LoadVerifiedWeights(path)
+		bundle, loadErr := predict.LoadModelBundle(path)
 		if loadErr != nil {
 			return fmt.Errorf("agent prediction model: %w", loadErr)
 		}
-		if model == nil {
+		if bundle == nil {
 			return fmt.Errorf("agent prediction model: %s does not exist", path)
 		}
-		health.model = model
+		// V2 scores are trace-only; no V2 output enters live link flags.
+		if bundle.Version == 1 {
+			health.model = bundle.V1
+		} else {
+			health.shadow = bundle
+			shadowModel, err := predict.DecodeV2Shadow(bundle)
+			if err != nil {
+				return fmt.Errorf("agent shadow model: %w", err)
+			}
+			health.shadowModel = shadowModel
+			health.serviceScope = loadServiceScope(path, bundle, shadowModel)
+		}
+	}
+	if envEnabled("WMESH_PREDICT_RULE_STUDENT") {
+		if health.serviceScope == nil {
+			health.ruleBase = health.shadowModel
+		}
+		path := os.Getenv("WMESH_PREDICT_RULE_MODEL")
+		if path != "" || health.ruleBase == nil {
+			bundle, err := ruleStudentBundle(path)
+			if err != nil {
+				return fmt.Errorf("current-rule shadow model: %w", err)
+			}
+			if bundle != nil && bundle.ServiceAdvisory {
+				return errors.New("current-rule base weights must have RF model purpose")
+			}
+			health.ruleBase, err = predict.DecodeV2Shadow(bundle)
+			if err != nil {
+				return fmt.Errorf("current-rule shadow model: %w", err)
+			}
+		}
+		health.learnCurrentRules = true
 	}
 	neighbors := &combinedNeighbors{measured: &measuredNeighbors{src: radioSrc, peers: bhMgr, health: &health}, observed: neigh}
+	var reportRadios agent.RadioSource = radioSrc
+	var pathCache *pathTelemetryCache
+	var pathSource agent.PathTelemetrySource
+	if *protocolV3 {
+		pathCache = newRuntimePathTelemetryCache(bhMgr)
+		pathSource = pathCache
+		reportRadios = relayRadioSource{base: radioSrc, cache: pathCache}
+	}
+	var targetNode wmproto.NodeID
+	if *parentTrial && !*parentDiscovered {
+		if err := parseHexInto(targetNode[:], *parentTargetNode, "-parent-trial-target-node"); err != nil {
+			return err
+		}
+	}
+	parentRuntimeCfg := parentTrialRuntimeConfig{
+		Journal: actions,
+		Enabled: *parentTrial, ProtocolV3: *protocolV3,
+		DynamicTargets: *parentDiscovered,
+		TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
+		RootIP: *parentRootIP, SourceIP: *parentSourceIP, DiscoverSource: *parentDiscoverSource,
+		OwnerMarker: *parentOwnerMarker,
+		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure, BudgetMS: *parentServiceBudget,
+			Destination: *parentMeasureIP, Port: uint16(*parentMeasurePort),
+			Resource: *parentMeasurePath, Bytes: uint32(*parentMeasureBytes)},
+	}
+	pathTrial, err := newRuntimeParentTrialWorker(parentRuntimeCfg, bhMgr)
+	if err != nil {
+		return err
+	}
 	ag, err := agent.New(agent.Config{
-		Network:    network,
-		Self:       self,
-		Controller: ctrlID,
-		KeyID:      uint16(*keyID),
-		Key:        key,
-		Neighbors:  neighbors,
-		Radios:     radioSrc,
-		Position:   positionSourceOrNil(gpsSrc),
-		ProtocolV3: *protocolV3,
+		Network:       network,
+		Self:          self,
+		Controller:    ctrlID,
+		KeyID:         uint16(*keyID),
+		Key:           key,
+		Neighbors:     neighbors,
+		Radios:        reportRadios,
+		Position:      positionSourceOrNil(gpsSrc),
+		ProtocolV3:    *protocolV3,
+		PathTelemetry: pathSource, ServiceProof: proofSnapshot,
+		PathTrial: pathTrial,
 	})
 	for i := range key { // wipe the key copy from this frame; the codec holds its own HMAC state
 		key[i] = 0
@@ -1925,8 +2242,16 @@ func runAgent(args []string) error {
 	if err != nil {
 		return err
 	}
+	if pathCache != nil {
+		stopPathTelemetry := startPathTelemetryWorker(pathCache)
+		defer stopPathTelemetry()
+	}
+	if pathTrial != nil {
+		stopParentReadiness := startParentReadinessWorker(pathTrial, parentRuntimeCfg, bhMgr, pathCache)
+		defer stopParentReadiness()
+	}
 
-	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
+	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS(), IfIndex: controlIndex}
 	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {
 		return err
@@ -1937,7 +2262,7 @@ func runAgent(args []string) error {
 	}
 	var multicast multicastInterfaces
 	ifindexes := multicast.refresh(raw)
-	pktFd, joined, err := openPacketObserver()
+	pktFd, joined, err := openPacketObserver(controlIndex)
 	if err != nil {
 		return err
 	}
@@ -1967,8 +2292,26 @@ func runAgent(args []string) error {
 	agentMet := &ctrlMetrics{StartedAt: time.Now()}
 
 	var lastAnnounce time.Time
+	var lastReadiness pathtelemetry.TrialReadiness
 	var announce func(now time.Time)
 	loop := transport.NewLoop(ctrlTick)
+	if recorder != nil {
+		loop.Add(recorder.pipe[0], func() {
+			var b [256]byte
+			if n, _ := syscall.Read(recorder.pipe[0], b[:]); n > 0 && announce != nil {
+				ag.MarkUrgent(wmproto.Urgent)
+				announce(time.Now())
+			}
+		})
+	}
+	if routeService != nil && routeService.WiredPrimary {
+		stop, err := uplink.ListenWiredServiceLoss(loop, routeMgr.Config().MLO, routeService.Endpoint.Addr(), routeMgr.NotifyWiredLoss)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "agent service carrier events unavailable, continuing with polling:", err)
+		} else {
+			defer stop()
+		}
+	}
 	loop.Add(pktFd, func() {
 		for {
 			n, trunc, e := recvPacket(pktFd, frame[:])
@@ -2045,9 +2388,18 @@ func runAgent(args []string) error {
 	// Open event listeners for nl80211 multicast and hostapd events.
 	agentKmet := &kstackMetrics{}
 	agentHubState := &eventHubState{}
-	agentHub, agentHubErr := openEventHub()
-	if agentHubErr != nil {
-		fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", agentHubErr)
+	var agentHub *eventHub
+	if *manageAPs {
+		stopClientRoaming, err := startClientRoaming(agentKmet, agentHubState)
+		if err != nil {
+			return err
+		}
+		defer stopClientRoaming()
+		var hubErr error
+		agentHub, hubErr = openEventHub()
+		if hubErr != nil {
+			fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", hubErr)
+		}
 	}
 	if agentHub != nil {
 		defer agentHub.close()
@@ -2064,6 +2416,7 @@ func runAgent(args []string) error {
 			agentKmet.StaDisconnects.Add(1)
 			fmt.Fprintf(os.Stderr, "sta-disconnect: %x iface=%s\n", ev.MAC, ev.Iface)
 		}
+		agentHub.onBTMResponse = agentKmet.observeBTM
 		agentHub.onCSAFinished = func(ev hostapd.CSAEvent) {
 			agentKmet.CSAEvents.Add(1)
 			fmt.Fprintf(os.Stderr, "csa-finished: freq=%d chan=%d iface=%s\n", ev.Freq, ev.Channel, ev.Iface)
@@ -2086,8 +2439,10 @@ func runAgent(args []string) error {
 	var netID [8]byte
 	copy(netID[:], network[:8])
 	vendorIEPaths := make(map[string]bool)
-	for _, path := range injectVendorIEPaths(hostapdSocketPaths(), vendorie.RoleAgent, netID, vendorie.Capabilities{}) {
-		vendorIEPaths[path] = true
+	if *manageAPs {
+		for _, path := range injectVendorIEPaths(hostapdSocketPaths(), vendorie.RoleAgent, netID, vendorie.Capabilities{}) {
+			vendorIEPaths[path] = true
+		}
 	}
 	if n := len(vendorIEPaths); n > 0 {
 		agentKmet.VendorIEInjected.Store(int64(n))
@@ -2138,11 +2493,38 @@ func runAgent(args []string) error {
 	}
 	var statusAt time.Time
 	var lastUplinkError time.Time
+	reconcileUplink := func(now time.Time, carrierLoss bool) {
+		if uplinkMgr == nil || bhMgr.parentTrialInProgress() {
+			return
+		}
+		reconcile := uplinkMgr.Reconcile
+		if carrierLoss {
+			reconcile = uplinkMgr.CarrierLoss
+		}
+		selected, changed, err := reconcile(bhMgr.up())
+		if err != nil {
+			if lastUplinkError.IsZero() || now.Sub(lastUplinkError) >= 10*time.Second {
+				lastUplinkError = now
+				fmt.Fprintln(os.Stderr, "agent uplink:", err)
+			}
+		} else if changed {
+			fmt.Printf("agent uplink: bridge %s now forwards via %s\n", uplinkMgr.Config().Bridge, selected)
+		}
+	}
+	if uplinkMgr != nil {
+		closeEvents, err := uplink.ListenWiredLoss(loop, uplinkMgr.Config().Wired, func() { reconcileUplink(time.Now(), true) })
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "agent uplink carrier events unavailable, continuing with polling:", err)
+		} else {
+			defer closeEvents()
+		}
+	}
 	var lastRouteError time.Time
 	var statusRadios [wmproto.MaxRadios]wmproto.RadioRecord
 	var statusLinks [wmproto.MaxLinks]wmproto.LinkRecord
 	lastHostapdRefresh := time.Now()
 	tick := func(now time.Time) {
+		airtime.reconcile(now)
 		if agentHub != nil && now.Sub(lastHostapdRefresh) >= hostapdRefreshInterval {
 			lastHostapdRefresh = now
 			changed := agentHub.refreshHostapd(loop)
@@ -2163,7 +2545,7 @@ func runAgent(args []string) error {
 			agentHubState.HostapdInterfaces = append([]string(nil), agentHub.ifaceNames...)
 		}
 		bhMgr.reconcile(now)
-		if routeMgr != nil {
+		if routeMgr != nil && routeService == nil && !bhMgr.parentTrialInProgress() {
 			target := bhMgr.activeIface()
 			if target != "" {
 				changed, err := routeMgr.Reconcile(target)
@@ -2177,17 +2559,7 @@ func runAgent(args []string) error {
 				}
 			}
 		}
-		if uplinkMgr != nil {
-			selected, changed, err := uplinkMgr.Reconcile(bhMgr.up())
-			if err != nil {
-				if lastUplinkError.IsZero() || now.Sub(lastUplinkError) >= 10*time.Second {
-					lastUplinkError = now
-					fmt.Fprintln(os.Stderr, "agent uplink:", err)
-				}
-			} else if changed {
-				fmt.Printf("agent uplink: bridge %s now forwards via %s\n", uplinkMgr.Config().Bridge, selected)
-			}
-		}
+		reconcileUplink(now, false)
 		// Re-probe on the slow cadence, and at once when the backhaul link
 		// changed: the radio's channel and width follow the link.
 		gen := bhMgr.generation()
@@ -2205,6 +2577,13 @@ func runAgent(args []string) error {
 		}
 		// Announce on the regular cadence, and once early when a Report has
 		// gone unacknowledged: its echo is the proof the lost Report carried.
+		if pathTrial != nil {
+			ready := pathTrial.Snapshot().Readiness
+			if ready.Present && ready != lastReadiness {
+				ag.MarkUrgent(wmproto.Urgent)
+			}
+			lastReadiness = ready
+		}
 		if now.Sub(lastAnnounce) >= tickInterval-ctrlTick/2 || ag.AnnounceDue(now) {
 			lastAnnounce = now
 			announce(now)
@@ -2214,8 +2593,9 @@ func runAgent(args []string) error {
 			bh := bhMgr.statusSnapshot()
 			st := agentStatus{
 				Self: self, Network: network, Controller: ctrlID, Boot: ag.Boot(),
-				ControllerAlive: ag.ControllerAlive(),
-				BackhaulWanted:  bh.wanted, BackhaulUp: bh.up,
+				ControllerAlive:   ag.ControllerAlive(),
+				CurrentRuleShadow: health.currentRuleStatus(now),
+				BackhaulWanted:    bh.wanted, BackhaulUp: bh.up,
 				BackhaulSSID: bh.ssid, BackhaulIface: bh.iface, BackhaulPath: bh.path,
 				MLOConfigured: bh.mloConfigured, MLOLinks: bh.configuredLinks,
 				MLOPrimary: bh.primary, MLOActive: bh.activeInterfaces,
@@ -2249,7 +2629,7 @@ func runAgent(args []string) error {
 					continue
 				}
 				sv, ok, serr := nlwifi.SurveyInUse(idx)
-				if serr != nil || !ok {
+				if serr != nil || !ok || !sv.CompleteForModel() {
 					continue
 				}
 				surveys = append(surveys, surveyInfo{
@@ -2279,9 +2659,16 @@ func runAgent(args []string) error {
 
 func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	native := fs.Bool("native-demand", false, "read the fresh native service-congestion advisory from the procd companion")
 	statePath := fs.String("state", "", "graph file written by a controller's -state")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *native {
+		if *statePath != "" || fs.NArg() != 0 {
+			return errors.New("use status -native-demand on its own")
+		}
+		return readNativeStatus(nativeStatusPath, os.Stdout)
 	}
 	if *statePath == "" {
 		return errors.New("-state path is required")

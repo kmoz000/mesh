@@ -1,0 +1,703 @@
+{
+  "model_sha256": "3ded9079753455c7e222da1633049d53e1d1fd64964f2a4377adf9127251ad5c",
+  "earlier_head_sha256": "be28803442a2e3a0db11c023719cfc6d7d9f5fb2ff3f694911f09d5350c4ff4e",
+  "archive_sha256": "1c098c1f52255466e6c3816cf03f60670062b7ffa7dd9c32d1dd2d9b23455d5a",
+  "service_sha256": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
+  "probes": 1824,
+  "total_probes": 1900,
+  "rolling_onsets_client_uptime_ms": [
+    319650840.579916,
+    319713940.746998
+  ],
+  "outage_onsets_client_uptime_ms": [
+    319650560,
+    319713660
+  ],
+  "sampled_disconnects_client_uptime_ms": [
+    319651330.0,
+    319714190.0
+  ],
+  "nonremoval_onsets": [],
+  "clock_sensitivity_ms": 2000,
+  "per_segment": [
+    {
+      "segment": 1,
+      "iface": "capmdpabmph1",
+      "ifindex": 257,
+      "raw_sha256": "0d57d903cc13bce1608fe4d936d87b4582186640fa557d1c956b0da332fd30ba",
+      "raw": 41,
+      "compatible": 34,
+      "clock_offset_reference": "client_uptime_minus_AP_uptime",
+      "observed_rx_bytes_delta": 1091918,
+      "rows": [
+        {
+          "seq": 8,
+          "score": -0.9661780345450883,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 9,
+          "score": -1.0246893942655275,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 10,
+          "score": -1.0758868340209118,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 11,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 12,
+          "score": -1.0246893942655275,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 13,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 14,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 15,
+          "score": -1.002747634370363,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 16,
+          "score": -1.0978285939160763,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 17,
+          "score": -1.0100615543354177,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 18,
+          "score": -1.002747634370363,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 19,
+          "score": -1.002747634370363,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 20,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 21,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 22,
+          "score": -1.002747634370363,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 23,
+          "score": -0.9740220699570525,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 24,
+          "score": -1.053945074125747,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 25,
+          "score": -0.9515501946149787,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 26,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 27,
+          "score": -0.9515501946149787,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 28,
+          "score": -1.0832007539859667,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 29,
+          "score": -1.0758868340209118,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 30,
+          "score": -1.0832007539859667,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 31,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 32,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 33,
+          "score": -1.0758868340209118,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 34,
+          "score": -1.1417121137064057,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 35,
+          "score": -1.0398473496425467,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 36,
+          "score": -1.0758868340209118,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 37,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 38,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 39,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 40,
+          "score": -1.1563399536365155,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 41,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        }
+      ],
+      "matched_clock_bracket_ms": [
+        -8922020.0,
+        -8920100.0
+      ]
+    },
+    {
+      "segment": 2,
+      "iface": "capmhonlilo1",
+      "ifindex": 258,
+      "raw_sha256": "49818368998d9fb4a63b0ce4b50b2ddfb4f94b9a219c1ebf7a3d169daeeed49a",
+      "raw": 22,
+      "compatible": 15,
+      "clock_offset_reference": "client_uptime_minus_AP_uptime",
+      "observed_rx_bytes_delta": 574288,
+      "rows": [
+        {
+          "seq": 8,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 9,
+          "score": -0.9881197944402531,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 10,
+          "score": -0.9661780345450883,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 11,
+          "score": -1.0978285939160763,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 12,
+          "score": -1.13492830918826,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 13,
+          "score": -1.1197703538112411,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 14,
+          "score": -0.9881197944402531,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 15,
+          "score": -1.0978285939160763,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "quiet"
+        },
+        {
+          "seq": 16,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 17,
+          "score": -0.9661780345450883,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 18,
+          "score": -1.1197703538112411,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": false,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 19,
+          "score": -1.061258994090802,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 20,
+          "score": -1.0758868340209118,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 21,
+          "score": -1.002747634370363,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        },
+        {
+          "seq": 22,
+          "score": -1.0393172341956374,
+          "byte_demand_q8": 0,
+          "decisions": {
+            "causal_logistic": false,
+            "tuned_load": false,
+            "traffic_present": false,
+            "earlier_head": true,
+            "no_alarm": false
+          },
+          "outcome": "censored"
+        }
+      ],
+      "matched_clock_bracket_ms": [
+        -8921930.0,
+        -8920260.0
+      ]
+    }
+  ],
+  "counters": {
+    "causal_logistic": 0,
+    "tuned_load": 0,
+    "traffic_present": 0,
+    "earlier_head": 27,
+    "no_alarm": 0
+  },
+  "quiet": 35,
+  "positive": 0,
+  "censored": 14
+}

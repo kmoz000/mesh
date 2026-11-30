@@ -1,0 +1,10 @@
+      960 capdmfdennd1.packets
+     1030 capikoeoahl1.packets
+     1990 total
+349881.92 1370058.55
+a capdmfdennd1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=29
+ext_capab=04000f00000000400040000000
+b capikoeoahl1 0a:03:7f:12:15:15

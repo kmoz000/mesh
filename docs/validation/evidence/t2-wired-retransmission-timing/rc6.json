@@ -1,0 +1,58 @@
+{
+  "record": 30,
+  "missing_byte": 3712,
+  "server_wired_attempts": [
+    {
+      "after_fault_ms": 39.229,
+      "first": 3712,
+      "end": 3840,
+      "ack": 3712
+    },
+    {
+      "after_fault_ms": 271.275,
+      "first": 3712,
+      "end": 4096,
+      "ack": 3712
+    },
+    {
+      "after_fault_ms": 701.272,
+      "first": 3712,
+      "end": 4096,
+      "ack": 3712
+    },
+    {
+      "after_fault_ms": 1551.287,
+      "first": 3712,
+      "end": 4096,
+      "ack": 3712
+    },
+    {
+      "after_fault_ms": 3311.271,
+      "first": 3712,
+      "end": 4096,
+      "ack": 3712
+    }
+  ],
+  "first_wifi_ingress": {
+    "after_fault_ms": 3340.726,
+    "first": 3712,
+    "end": 4096,
+    "ack": 3712
+  },
+  "first_wifi_hole_fill": {
+    "after_fault_ms": 6751.262,
+    "first": 3712,
+    "end": 4096,
+    "ack": 12416
+  },
+  "first_advancing_ack": {
+    "after_fault_ms": 6757.138,
+    "first": null,
+    "end": null,
+    "ack": 4096
+  },
+  "ingress_to_fill_ms": 3410.536,
+  "last_wired_attempt_to_ingress_ms": 29.455,
+  "last_wired_client_data_before_logged_move_ms_relay_clock": 103.525,
+  "logged_move_to_first_wifi_client_data_ms_relay_clock": 1666.501
+}

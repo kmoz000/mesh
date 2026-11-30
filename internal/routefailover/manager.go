@@ -6,17 +6,21 @@ package routefailover
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"regexp"
+	"sync"
 )
 
 var interfaceName = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,15}$`)
 
 type Config struct {
-	MLO, Single string
-	Address     string // host CIDR, e.g. 10.98.98.2/30
-	Gateway     string // gateway inside Address's prefix
-	Metric      int    // default-route metric; zero selects 100
+	MLO, Single  string
+	Address      string // host CIDR, e.g. 10.98.98.2/30
+	Gateway      string // gateway inside Address's prefix
+	Metric       int    // default-route metric; zero selects 100
+	ServiceHost  string // optional exact IPv4 service destination; empty uses default route
+	WiredPrimary bool   // service worker with an independently pinned Ethernet primary
 }
 
 type Route struct {
@@ -36,10 +40,47 @@ type Ops interface {
 	ReplaceDefault(Route) error
 }
 
+// HostRouteOps is required only for destination-scoped service routing.
+// Keeping it separate preserves the legacy Ops contract.
+type HostRouteOps interface {
+	HostRoutes(host string) ([]Route, error)
+	ReplaceHost(host string, route Route) error
+}
+
+// HostMoveSafetyOps refuses to remove the last address from an interface
+// carrying routes outside the dedicated service path and kernel prefix.
+type HostMoveSafetyOps interface {
+	PreMoveSafe(ifname, cidr, host, gateway string, metric int) error
+}
+
+// WithdrawnHostOps restores only a previously absent, exact /32. AddHost
+// uses an exclusive kernel add, never a replacement.
+type WithdrawnHostOps interface {
+	AddHost(host string, route Route) error
+	DeleteHost(host string, route Route) error
+}
+
+// IndependentDefaultOps separately proves an observed standby default can
+// survive moving the service address off the standby.
+type IndependentDefaultOps interface {
+	VerifyStandbyDefault(route Route, cfg Config) error
+}
+
+type AllDefaultRouteOps interface {
+	AllDefaultRoutes() ([]Route, error)
+}
+
 type Manager struct {
-	cfg      Config
-	ops      Ops
-	selected string
+	// Installed before starting the service worker. A nil hook is inert.
+	postMove func(string, netip.Addr, netip.AddrPort) func()
+
+	cfg       Config
+	ops       Ops
+	hostOps   HostRouteOps
+	mu        sync.RWMutex // selected is read by the agent status loop
+	selected  string
+	lease     io.Closer
+	wiredLoss chan struct{}
 }
 
 type defaultRouteState struct {
@@ -68,14 +109,48 @@ func New(cfg Config, ops Ops) (*Manager, error) {
 	}
 	cfg.Address = prefix.String()
 	cfg.Gateway = gw.String()
-	return &Manager{cfg: cfg, ops: ops}, nil
+	var hostOps HostRouteOps
+	if cfg.ServiceHost != "" {
+		host, err := netip.ParseAddr(cfg.ServiceHost)
+		if err != nil || !host.Is4() || !host.IsGlobalUnicast() || host == prefix.Addr() {
+			return nil, errors.New("routefailover: service host must be a distinct unicast IPv4 address")
+		}
+		var ok bool
+		hostOps, ok = ops.(HostRouteOps)
+		if !ok {
+			return nil, errors.New("routefailover: service host requires host-route operations")
+		}
+		cfg.ServiceHost = host.String()
+	}
+	m := &Manager{cfg: cfg, ops: ops, hostOps: hostOps}
+	if cfg.WiredPrimary && cfg.ServiceHost != "" {
+		m.wiredLoss = make(chan struct{}, 1)
+	}
+	return m, nil
+}
+
+// NotifyWiredLoss coalesces kernel notifications for the dedicated wired service.
+// The route worker independently verifies the current device and service state.
+func (m *Manager) NotifyWiredLoss() {
+	select {
+	case m.wiredLoss <- struct{}{}:
+	default:
+	}
 }
 
 func (m *Manager) Selected() string {
 	if m == nil {
 		return ""
 	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	return m.selected
+}
+
+func (m *Manager) selectRoute(name string) {
+	m.mu.Lock()
+	m.selected = name
+	m.mu.Unlock()
 }
 
 func (m *Manager) Config() Config {
@@ -86,6 +161,20 @@ func (m *Manager) Config() Config {
 }
 
 func (m *Manager) route() (defaultRouteState, error) {
+	if m.hostOps != nil {
+		routes, err := m.hostOps.HostRoutes(m.cfg.ServiceHost)
+		if err != nil {
+			return defaultRouteState{}, err
+		}
+		if len(routes) == 0 {
+			return defaultRouteState{}, nil
+		}
+		if len(routes) != 1 || routes[0].Gateway != m.cfg.Gateway || routes[0].Metric != m.cfg.Metric ||
+			(routes[0].Device != m.cfg.MLO && routes[0].Device != m.cfg.Single) {
+			return defaultRouteState{}, fmt.Errorf("routefailover: foreign or ambiguous service host route: %+v", routes)
+		}
+		return defaultRouteState{managed: routes[0], hasManaged: true}, nil
+	}
 	routes, err := m.ops.DefaultRoutes()
 	if err != nil {
 		return defaultRouteState{}, err
@@ -109,9 +198,92 @@ func (m *Manager) route() (defaultRouteState, error) {
 	return state, nil
 }
 
+// A last-address deletion can cause Linux to discard a route on that device.
+// Only the wired-service standby may carry a default, and only with positive
+// evidence that its gateway and source survive the dedicated address move.
+func (m *Manager) guardManagedDefaults() error {
+	if m.hostOps == nil {
+		return nil
+	}
+	var routes []Route
+	var err error
+	if all, ok := m.ops.(AllDefaultRouteOps); ok {
+		routes, err = all.AllDefaultRoutes()
+	} else {
+		routes, err = m.ops.DefaultRoutes()
+	}
+	if err != nil {
+		return err
+	}
+	for _, route := range routes {
+		if m.cfg.WiredPrimary && route.Device == m.cfg.Single {
+			if safe, ok := m.ops.(IndependentDefaultOps); ok {
+				if err := safe.VerifyStandbyDefault(route, m.cfg); err != nil {
+					return err
+				}
+				continue
+			}
+		}
+		if route.Device == m.cfg.MLO || route.Device == m.cfg.Single {
+			return fmt.Errorf("routefailover: default route on managed interface %s blocks service host move", route.Device)
+		}
+	}
+	return nil
+}
+
+func (m *Manager) replaceRoute(route Route) error {
+	if m.hostOps != nil {
+		return m.hostOps.ReplaceHost(m.cfg.ServiceHost, route)
+	}
+	return m.ops.ReplaceDefault(route)
+}
+
 func (m *Manager) address(ifname string) (bool, error) {
 	return m.ops.HasAddress(ifname, m.cfg.Address)
 }
+
+// InspectOwner adopts only a complete, exclusive dedicated address and route.
+// Empty means no managed state exists yet; a partial or foreign state is an
+// error, so a restarted worker never overwrites an uncertain route.
+func (m *Manager) InspectOwner() (string, error) {
+	if err := m.guardManagedDefaults(); err != nil {
+		return "", err
+	}
+	if err := m.checkAddressOwners(); err != nil {
+		return "", err
+	}
+	mlo, err := m.address(m.cfg.MLO)
+	if err != nil {
+		return "", err
+	}
+	single, err := m.address(m.cfg.Single)
+	if err != nil {
+		return "", err
+	}
+	state, err := m.route()
+	if err != nil {
+		return "", err
+	}
+	if !mlo && !single && !state.hasManaged && !state.externalPreferred {
+		m.selectRoute("")
+		return "", nil
+	}
+	if state.hasManaged && !state.externalPreferred {
+		if mlo && !single && state.managed.Device == m.cfg.MLO {
+			m.selectRoute(m.cfg.MLO)
+			return m.cfg.MLO, nil
+		}
+		if single && !mlo && state.managed.Device == m.cfg.Single {
+			m.selectRoute(m.cfg.Single)
+			return m.cfg.Single, nil
+		}
+	}
+	return "", errPartialOwnership
+}
+
+var errLostHostOwnership = errors.New("service host route ownership lost")
+
+var errPartialOwnership = errors.New("routefailover: dedicated address and route have partial or competing ownership")
 
 func (m *Manager) checkAddressOwners() error {
 	host := netip.MustParsePrefix(m.cfg.Address).Addr().String()
@@ -141,11 +313,18 @@ func (m *Manager) checkAddressOwners() error {
 // has proved the target station is associated. It refuses unrelated routes and
 // verifies each mutation through kernel state before recording the selection.
 func (m *Manager) Reconcile(target string) (changed bool, err error) {
+	return m.reconcile(target, false)
+}
+
+func (m *Manager) reconcile(target string, withdrawnPrimary bool) (changed bool, err error) {
 	if m == nil {
 		return false, nil
 	}
 	if target != m.cfg.MLO && target != m.cfg.Single {
 		return false, errors.New("routefailover: target is not a configured backhaul interface")
+	}
+	if err := m.guardManagedDefaults(); err != nil {
+		return false, err
 	}
 	// A previous single-link interface may still own this address after a
 	// configuration change. Refuse the entire transition before any mutation.
@@ -171,27 +350,42 @@ func (m *Manager) Reconcile(target string) (changed bool, err error) {
 	if err != nil {
 		return false, err
 	}
+	exclusive, canAdd := m.ops.(WithdrawnHostOps)
+	if withdrawnPrimary && (!canAdd || !m.cfg.WiredPrimary || m.hostOps == nil || other != m.cfg.MLO ||
+		!otherHas || targetHas || previous.hasManaged || previous.externalPreferred || m.Selected() != other) {
+		return false, errors.New("routefailover: withdrawn wired service changed before move")
+	}
 	if targetHas && ((previous.hasManaged && previous.managed.Device == target) ||
 		(!previous.hasManaged && previous.externalPreferred)) {
-		m.selected = target
+		m.selectRoute(target)
 		return false, nil
 	}
 	if otherHas {
+		if m.hostOps != nil {
+			safety, ok := m.ops.(HostMoveSafetyOps)
+			if !ok {
+				return false, errors.New("routefailover: service host move requires route safety inspection")
+			}
+			if err := safety.PreMoveSafe(other, m.cfg.Address, m.cfg.ServiceHost, m.cfg.Gateway, m.cfg.Metric); err != nil {
+				return false, err
+			}
+		}
 		if err := m.ops.DelAddress(other, m.cfg.Address); err != nil {
-			return false, m.rollbackAddress(other, otherHas, target, targetHas,
+			return false, m.rollbackAddressAndHostRoute(other, otherHas, target, targetHas, previous,
 				fmt.Errorf("remove address from %s: %w", other, err))
 		}
 		if still, err := m.address(other); err != nil || still {
-			return false, fmt.Errorf("routefailover: address still on %s after removal: %v", other, err)
+			return false, m.rollbackAddressAndHostRoute(other, otherHas, target, targetHas, previous,
+				fmt.Errorf("routefailover: address still on %s after removal: %v", other, err))
 		}
 		changed = true
 	}
 	if !targetHas {
 		if err := m.ops.AddAddress(target, m.cfg.Address); err != nil {
-			return changed, m.rollbackAddress(other, otherHas, target, targetHas, err)
+			return changed, m.rollbackAddressAndHostRoute(other, otherHas, target, targetHas, previous, err)
 		}
 		if on, err := m.address(target); err != nil || !on {
-			return changed, m.rollbackAddress(other, otherHas, target, targetHas,
+			return changed, m.rollbackAddressAndHostRoute(other, otherHas, target, targetHas, previous,
 				fmt.Errorf("address not on %s after add: %v", target, err))
 		}
 		changed = true
@@ -202,19 +396,66 @@ func (m *Manager) Reconcile(target string) (changed bool, err error) {
 	// If Ethernet later disappears, the next tick can install the managed route.
 	if !previous.externalPreferred || previous.hasManaged {
 		if !previous.hasManaged || previous.managed != want {
-			if err := m.ops.ReplaceDefault(want); err != nil {
+			if withdrawnPrimary {
+				if err := exclusive.AddHost(m.cfg.ServiceHost, want); err != nil {
+					// An independent writer may have won. Do not adopt its route
+					// or remove an address on which that route could depend.
+					if got, inspectErr := m.route(); inspectErr != nil || got.hasManaged {
+						m.selectRoute("")
+						return changed, fmt.Errorf("%w: exclusive add refused and route ownership changed: %v", errLostHostOwnership, err)
+					}
+					return changed, m.rollbackAddress(other, otherHas, target, targetHas, err)
+				}
+			} else if err := m.replaceRoute(want); err != nil {
 				return changed, m.rollbackRoute(other, otherHas, target, targetHas, previous, err)
 			}
 			got, err := m.route()
 			if err != nil || !got.hasManaged || got.managed != want {
+				if withdrawnPrimary {
+					m.selectRoute("")
+					return changed, fmt.Errorf("%w: exclusive added route uncertain: state=%+v error=%v", errLostHostOwnership, got, err)
+				}
 				return changed, m.rollbackRoute(other, otherHas, target, targetHas, previous,
 					fmt.Errorf("default route did not move to %s: state=%+v err=%v", target, got, err))
 			}
 			changed = true
 		}
 	}
-	m.selected = target
+	m.selectRoute(target)
 	return changed, nil
+}
+
+func (m *Manager) rollbackAddressAndHostRoute(old string, oldHad bool, attempted string, attemptedHad bool, previous defaultRouteState, cause error) error {
+	rollbackErr := m.rollbackAddress(old, oldHad, attempted, attemptedHad, cause)
+	if m.hostOps == nil || !previous.hasManaged || !oldHad {
+		return rollbackErr
+	}
+	got, err := m.route()
+	if err != nil {
+		m.selectRoute("")
+		return fmt.Errorf("%v; service route rollback uncertain: %w", rollbackErr, err)
+	}
+	if got.hasManaged && got.managed == previous.managed {
+		return rollbackErr
+	}
+	if got.hasManaged {
+		m.selectRoute("")
+		return fmt.Errorf("%v; service route changed during rollback", rollbackErr)
+	}
+	if on, err := m.address(old); err != nil || !on {
+		m.selectRoute("")
+		return fmt.Errorf("%v; cannot restore service route without old address: %v", rollbackErr, err)
+	}
+	if err := m.replaceRoute(previous.managed); err != nil {
+		m.selectRoute("")
+		return fmt.Errorf("%v; restore service route: %w", rollbackErr, err)
+	}
+	got, err = m.route()
+	if err != nil || !got.hasManaged || got.managed != previous.managed {
+		m.selectRoute("")
+		return fmt.Errorf("%v; service route not restored: state=%+v err=%v", rollbackErr, got, err)
+	}
+	return rollbackErr
 }
 
 func (m *Manager) rollbackAddress(old string, oldHad bool, attempted string, attemptedHad bool, cause error) error {
@@ -224,6 +465,16 @@ func (m *Manager) rollbackAddress(old string, oldHad bool, attempted string, att
 	if on, err := m.address(attempted); err != nil {
 		return fmt.Errorf("routefailover: %v; rollback inspect: %w", cause, err)
 	} else if on && !attemptedHad {
+		if m.hostOps != nil {
+			safe, ok := m.ops.(HostMoveSafetyOps)
+			if !ok {
+				return fmt.Errorf("%w: cannot prove attempted address safe to remove", errLostHostOwnership)
+			}
+			if err := safe.PreMoveSafe(attempted, m.cfg.Address, m.cfg.ServiceHost, m.cfg.Gateway, m.cfg.Metric); err != nil {
+				m.selectRoute("")
+				return fmt.Errorf("%w: %v; rollback address dependencies changed: %v", errLostHostOwnership, cause, err)
+			}
+		}
 		if err := m.ops.DelAddress(attempted, m.cfg.Address); err != nil {
 			return fmt.Errorf("routefailover: %v; rollback remove attempted address: %w", cause, err)
 		}
@@ -242,9 +493,9 @@ func (m *Manager) rollbackAddress(old string, oldHad bool, attempted string, att
 		if on, err := m.address(old); err != nil || !on {
 			return fmt.Errorf("routefailover: %v; rollback address did not return to %s: %v", cause, old, err)
 		}
-		m.selected = old
+		m.selectRoute(old)
 	} else {
-		m.selected = ""
+		m.selectRoute("")
 	}
 	return fmt.Errorf("routefailover: %w", cause)
 }
@@ -254,11 +505,11 @@ func (m *Manager) rollbackRoute(old string, oldHad bool, attempted string, attem
 	// this leaves one usable path and avoids restoring the same IP twice.
 	got, err := m.route()
 	if err != nil {
-		m.selected = ""
+		m.selectRoute("")
 		return fmt.Errorf("routefailover: %v; route state is uncertain, leaving target address in place: %w", cause, err)
 	}
 	if got.hasManaged && got.managed.Device == attempted {
-		m.selected = attempted
+		m.selectRoute(attempted)
 		return fmt.Errorf("routefailover: %v; route already moved to %s", cause, attempted)
 	}
 	rollbackErr := m.rollbackAddress(old, oldHad, attempted, attemptedHad, cause)
@@ -270,11 +521,13 @@ func (m *Manager) rollbackRoute(old string, oldHad bool, attempted string, attem
 	if previous.hasManaged && oldOn && !newOn && previous.managed.Device != attempted {
 		got, err := m.route()
 		if err != nil || !got.hasManaged || got.managed != previous.managed {
-			if err := m.ops.ReplaceDefault(previous.managed); err != nil {
+			if err := m.replaceRoute(previous.managed); err != nil {
+				m.selectRoute("")
 				return fmt.Errorf("%v; restore default route: %w", rollbackErr, err)
 			}
 			got, err = m.route()
 			if err != nil || !got.hasManaged || got.managed != previous.managed {
+				m.selectRoute("")
 				return fmt.Errorf("%v; default route not restored: state=%+v err=%v", rollbackErr, got, err)
 			}
 		}

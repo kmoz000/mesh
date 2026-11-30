@@ -1,0 +1,13 @@
+# Relay side of the 5 GHz native-demand holdout
+
+The model and scoring protocol were frozen by the root-side owner before this holdout: model SHA-256 `6223446d16e0c5e318e88d7e91befb0e61d2c9cad4b848cf1fc095195b3f6c6e`, commit `c1fe112`. This folder records the independent relay fixture and restoration, not a model score.
+
+An initial setup was aborted before any qualification capture because manual smoke and handoff consumed the guarded window. `aborted-smoke.txt` records that setup; the root-side owner confirmed there were no qualification rows or raw holdout directory. We restored the relay's stock channel and rearmed a fresh guarded window before acquisition.
+
+The valid attempt used a temporary standalone SAE/PMF client `csta5` at `198.18.88.2/30`, exact MAC `06:03:7f:12:46:46`, associated to private AP `0e:03:7f:12:41:41` on 5745 MHz/80 MHz. Scoped listeners on TCP 5202 and 5206 were active at relay uptime 347643.80. The root-side source-bound smoke passed and its frozen collector ran UTC 1796025140–1796025290 for 150 seconds, returning rc0 with all six load phases and both sample streams. `during-v16.txt` independently shows association and listener/rule counters at uptime 347659.80. The relay's production 6 GHz backhaul remained associated throughout sampled checks.
+
+`end-v16.txt` was taken at relay uptime 347811.00, after the projected collection end; the private client was then disconnected while the scoped listeners and rules remained. This observation is not evidence of association continuity through every holdout row. The root-side paired sample streams and their coverage checks determine eligible forecast windows.
+
+On the root-side release, the relay stopped both services, removed `csta5`, and restored stock channel 116/5580 MHz/80 MHz at uptime 347827.74, before the local CSA deadline of about 347835.60. `after-v16.txt` shows stock channel, no private interface/address/rules/listeners, Ethernet `LOWER_UP`, and the 6 GHz association. A subsequent check compared the correct private guard files `/tmp/run/wmeshd-relay-wifi1-csa-v16/{uci.backup,current-uci}` byte for byte (`cmp=0`); the private stage and key were removed after their watchers ended. The `uci_cmp=2` printed in `after-v16.txt` used an incorrect probe path and is superseded by this correct-path comparison.
+
+The preceding development fixture is recorded in the sibling `t2-native-demand-dev-relay-2026-11-30` directory. Its root-side 200-second AP guard ended about 17 seconds before its planned quiet tail; that tail was censored rather than repeated. The relay returned to stock channel and configuration before the holdout model was frozen and before this later holdout acquisition.

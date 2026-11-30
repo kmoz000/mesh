@@ -1,0 +1,182 @@
+[
+  {
+    "phase": "A1",
+    "direction": "up",
+    "verified_ac": true,
+    "receiver_bytes": 1268433520,
+    "seconds": 6.08,
+    "mbps": 1668.991,
+    "retransmits": 0,
+    "rtt_attempts": 61,
+    "rtt_misses": 0,
+    "p95_rtt_ms": 35.607,
+    "receiver_bytes_by_server": [
+      292216536,
+      324352000,
+      333988440,
+      317876544
+    ],
+    "station_ac": [
+      879748,
+      0,
+      0,
+      4
+    ],
+    "ap_ac": [
+      879748,
+      0,
+      0,
+      4
+    ]
+  },
+  {
+    "phase": "A1",
+    "direction": "down",
+    "verified_ac": true,
+    "receiver_bytes": 1260307344,
+    "seconds": 6.07,
+    "mbps": 1661.031,
+    "retransmits": 0,
+    "rtt_attempts": 61,
+    "rtt_misses": 0,
+    "p95_rtt_ms": 41.554,
+    "receiver_bytes_by_server": [
+      345027992,
+      325219352,
+      277862512,
+      312197488
+    ],
+    "station_ac": [
+      879255,
+      0,
+      0,
+      0
+    ],
+    "ap_ac": [
+      878975,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "phase": "B",
+    "direction": "up",
+    "verified_ac": false,
+    "receiver_bytes": 1127722672,
+    "seconds": 6.05,
+    "mbps": 1491.204,
+    "retransmits": 0,
+    "rtt_attempts": 61,
+    "rtt_misses": 0,
+    "p95_rtt_ms": 78.37,
+    "receiver_bytes_by_server": [
+      9032624,
+      21402888,
+      591308176,
+      505978984
+    ],
+    "station_ac": [
+      21274,
+      0,
+      759655,
+      0
+    ],
+    "ap_ac": [
+      21274,
+      0,
+      759655,
+      0
+    ]
+  },
+  {
+    "phase": "B",
+    "direction": "down",
+    "verified_ac": false,
+    "receiver_bytes": 1127551808,
+    "seconds": 6.09,
+    "mbps": 1481.185,
+    "retransmits": 0,
+    "rtt_attempts": 61,
+    "rtt_misses": 0,
+    "p95_rtt_ms": 87.562,
+    "receiver_bytes_by_server": [
+      25247328,
+      18460552,
+      538327304,
+      545516624
+    ],
+    "station_ac": [
+      31452,
+      0,
+      757175,
+      0
+    ],
+    "ap_ac": [
+      31444,
+      0,
+      757175,
+      0
+    ]
+  },
+  {
+    "phase": "A2",
+    "direction": "up",
+    "verified_ac": true,
+    "receiver_bytes": 1273524512,
+    "seconds": 6.06,
+    "mbps": 1681.22,
+    "retransmits": 0,
+    "rtt_attempts": 61,
+    "rtt_misses": 0,
+    "p95_rtt_ms": 38.238,
+    "receiver_bytes_by_server": [
+      304569888,
+      339475720,
+      365760456,
+      263718448
+    ],
+    "station_ac": [
+      883295,
+      0,
+      0,
+      0
+    ],
+    "ap_ac": [
+      883295,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "phase": "A2",
+    "direction": "down",
+    "verified_ac": true,
+    "receiver_bytes": 1240274264,
+    "seconds": 6.07,
+    "mbps": 1634.628,
+    "retransmits": 0,
+    "rtt_attempts": 61,
+    "rtt_misses": 0,
+    "p95_rtt_ms": 26.044,
+    "receiver_bytes_by_server": [
+      258213152,
+      400564584,
+      331487744,
+      250008784
+    ],
+    "station_ac": [
+      863758,
+      0,
+      0,
+      0
+    ],
+    "ap_ac": [
+      863750,
+      0,
+      0,
+      0
+    ]
+  }
+]

@@ -1,0 +1,128 @@
+{
+  "same_root_boot": true,
+  "same_committed_root_pid_start": "19472/37336094",
+  "router_epoch_after": 1796067768,
+  "elapsed_since_install_commit_s": 7952,
+  "incumbent_iperf_sessions_after": 0,
+  "temporary_benchmark_stages_after": 0,
+  "before": {
+    "controller": {
+      "metrics": {
+        "auth_failures": 0,
+        "tx_frames": 9166,
+        "decode_errors": 7730,
+        "rx_frames": 15462,
+        "acks_sent": 3864
+      },
+      "utc_status": "2026-11-30T19:38:30Z",
+      "active_nodes": 1,
+      "stale_nodes": 0,
+      "controller": true,
+      "remote_proof": true,
+      "admin_bindings": true,
+      "auto_parent": true,
+      "running": true,
+      "role": "controller",
+      "pid": 19472,
+      "network_matches": true,
+      "nodes": [
+        {
+          "reports": 3864,
+          "expected_relay": true,
+          "sequence": 19286,
+          "stale": false,
+          "ap_bssid_matches": true,
+          "report_age_s": 2,
+          "telemetry_stale": false
+        }
+      ],
+      "configured": 1,
+      "proto_v3": true,
+      "root_matches": true,
+      "host_utc": "2026-11-30T19:38:31.054+00:00"
+    },
+    "root-path": {
+      "hostapd_pid": "2367",
+      "ap_ifindex": "61",
+      "owner_ok": "1",
+      "authorized_mfp": "1",
+      "fdb_ok": "1",
+      "rc": 0,
+      "host_utc": "2026-11-30T19:38:30.680+00:00"
+    },
+    "relay-path": {
+      "reports": 9635,
+      "controller_alive": true,
+      "exchanges": 9634,
+      "managed": true,
+      "controller_matches": true,
+      "at": "2026-11-30T19:38:29Z",
+      "role": "agent",
+      "acks": 9635,
+      "station_matches": true,
+      "associated": true,
+      "rc": 0,
+      "host_utc": "2026-11-30T19:38:30.681+00:00"
+    }
+  },
+  "after": {
+    "controller": {
+      "metrics": {
+        "auth_failures": 0,
+        "tx_frames": 9425,
+        "decode_errors": 7988,
+        "rx_frames": 15979,
+        "acks_sent": 3994
+      },
+      "utc_status": "2026-11-30T19:42:48Z",
+      "active_nodes": 1,
+      "stale_nodes": 0,
+      "controller": true,
+      "remote_proof": true,
+      "admin_bindings": true,
+      "auto_parent": true,
+      "running": true,
+      "role": "controller",
+      "pid": 19472,
+      "network_matches": true,
+      "nodes": [
+        {
+          "reports": 3994,
+          "expected_relay": true,
+          "sequence": 19545,
+          "stale": false,
+          "ap_bssid_matches": true,
+          "report_age_s": 1,
+          "telemetry_stale": false
+        }
+      ],
+      "configured": 1,
+      "proto_v3": true,
+      "root_matches": true,
+      "host_utc": "2026-11-30T19:42:49.123+00:00"
+    },
+    "root-path": {
+      "hostapd_pid": "2367",
+      "ap_ifindex": "61",
+      "owner_ok": "1",
+      "authorized_mfp": "1",
+      "fdb_ok": "1",
+      "rc": 0,
+      "host_utc": "2026-11-30T19:42:48.641+00:00"
+    },
+    "relay-path": {
+      "reports": 9765,
+      "controller_alive": true,
+      "exchanges": 9763,
+      "managed": true,
+      "controller_matches": true,
+      "at": "2026-11-30T19:42:48Z",
+      "role": "agent",
+      "acks": 9765,
+      "station_matches": true,
+      "associated": true,
+      "rc": 0,
+      "host_utc": "2026-11-30T19:42:48.641+00:00"
+    }
+  }
+}

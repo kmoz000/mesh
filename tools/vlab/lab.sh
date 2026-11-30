@@ -120,6 +120,16 @@ up() {
 }
 
 down() {
+	if [ -f /tmp/ca-parent-medium.pid ]; then
+		medium_pid=$(cat /tmp/ca-parent-medium.pid)
+		case "$medium_pid" in
+			""|*[!0-9]*) ;;
+			*) if [ "$(readlink "/proc/$medium_pid/exe")" = /tmp/ca-wmediumd-rf ]; then
+				kill "$medium_pid" 2>/dev/null || true
+			fi ;;
+		esac
+		rm -f /tmp/ca-parent-medium.pid
+	fi
 	for n in C A B; do
 		[ -s $LAB/$n/pid ] || continue
 		ns=$(readlink /proc/$(pid $n)/ns/net 2>/dev/null) || continue
@@ -164,6 +174,13 @@ outage() {
 stop_proc() { in_ $1 sh -c "kill -9 \$(cat /tmp/run/$2.pid) 2>/dev/null; rm -f /tmp/run/$2.pid"; }
 
 case "${1:-}" in
+	agent-wired|agent-wired-bounded|agent-control-ingress) . /root/parent-switch.sh; . /root/agent-wired.sh; agent_wired "$1" ;;
+	client-roam) shift; exec sh /root/client-roam.sh "$@" ;;
+	parent-unpinned) . /root/parent-switch.sh; parent_unpinned ;;
+	parent-unpinned-fault) . /root/parent-switch.sh; parent_unpinned fault ;;
+	parent-unpinned-strong-fault) . /root/parent-switch.sh; parent_unpinned strong-fault ;;
+	parent-proof-return) . /root/parent-switch.sh; parent_proof_return ;;
+	parent-service-budget-negative|parent-service-budget-positive|parent-handshake-negative|parent-handshake-gain|parent-cold-rc5|parent-cold-next|parent-switch|parent-partial-revocation|parent-rollback|parent-service-gain|parent-service-rotation|parent-service-loss|parent-degraded-relay|parent-proof-recovery) . /root/parent-switch.sh; parent_switch "$1" ;;
 	up|down|view) "$1" ;;
 	in) shift; in_ "$@" ;;
 	wait) shift; wait_ "$@" ;;

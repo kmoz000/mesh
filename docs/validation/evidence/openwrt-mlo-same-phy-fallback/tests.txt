@@ -1,0 +1,54 @@
+=== RUN   TestDeterministicFaultCampaign
+    campaign_test.go:89: seed_family=0x57534d45 episodes=512 steps=128 transitions=65536 injected=57403 rejected=51078 changed=40928 ethernet_events=9266
+--- PASS: TestDeterministicFaultCampaign (0.03s)
+=== RUN   TestRefusesStaleFallbackAddressOwnerWithoutMutation
+--- PASS: TestRefusesStaleFallbackAddressOwnerWithoutMutation (0.00s)
+=== RUN   TestRefusesAddressOwnerInspectionFailureWithoutMutation
+--- PASS: TestRefusesAddressOwnerInspectionFailureWithoutMutation (0.00s)
+=== RUN   TestRefusesSameHostWithDifferentPrefixWithoutMutation
+--- PASS: TestRefusesSameHostWithDifferentPrefixWithoutMutation (0.00s)
+=== RUN   TestMovesAddressAndRouteInOrder
+--- PASS: TestMovesAddressAndRouteInOrder (0.00s)
+=== RUN   TestRefusesNoopRemovalBeforeDuplicateAddress
+--- PASS: TestRefusesNoopRemovalBeforeDuplicateAddress (0.00s)
+=== RUN   TestRemovalErrorAfterEffectRestoresOldAddress
+--- PASS: TestRemovalErrorAfterEffectRestoresOldAddress (0.00s)
+=== RUN   TestNoopAndFailedAddRestoreOldAddress
+--- PASS: TestNoopAndFailedAddRestoreOldAddress (0.00s)
+=== RUN   TestRouteErrorAfterEffectDoesNotDuplicateAddress
+--- PASS: TestRouteErrorAfterEffectDoesNotDuplicateAddress (0.00s)
+=== RUN   TestAmbiguousPostRouteStateDoesNotRemoveTargetAddress
+--- PASS: TestAmbiguousPostRouteStateDoesNotRemoveTargetAddress (0.00s)
+=== RUN   TestRouteFailureRollsAddressBackOnlyAfterVerifiedRemoval
+--- PASS: TestRouteFailureRollsAddressBackOnlyAfterVerifiedRemoval (0.00s)
+=== RUN   TestRouteFailurePreservesAddressAlreadyOnTarget
+--- PASS: TestRouteFailurePreservesAddressAlreadyOnTarget (0.00s)
+=== RUN   TestPreferredExternalDefaultKeepsEthernetAndMovesBackhaulAddress
+--- PASS: TestPreferredExternalDefaultKeepsEthernetAndMovesBackhaulAddress (0.00s)
+=== RUN   TestRejectsForeignDefaultRouteAndUnsafeConfig
+--- PASS: TestRejectsForeignDefaultRouteAndUnsafeConfig (0.00s)
+=== RUN   TestIndependentSingleLinkRejectsAnyAffiliatedLink
+=== RUN   TestIndependentSingleLinkRejectsAnyAffiliatedLink/independent
+=== RUN   TestIndependentSingleLinkRejectsAnyAffiliatedLink/wrong_BSSID
+=== RUN   TestIndependentSingleLinkRejectsAnyAffiliatedLink/affiliated_link_zero
+=== RUN   TestIndependentSingleLinkRejectsAnyAffiliatedLink/affiliated_link_one
+--- PASS: TestIndependentSingleLinkRejectsAnyAffiliatedLink (0.00s)
+    --- PASS: TestIndependentSingleLinkRejectsAnyAffiliatedLink/independent (0.00s)
+    --- PASS: TestIndependentSingleLinkRejectsAnyAffiliatedLink/wrong_BSSID (0.00s)
+    --- PASS: TestIndependentSingleLinkRejectsAnyAffiliatedLink/affiliated_link_zero (0.00s)
+    --- PASS: TestIndependentSingleLinkRejectsAnyAffiliatedLink/affiliated_link_one (0.00s)
+=== RUN   TestServiceFallbackRequiresProbableOutageAndSameLiveStandby
+=== RUN   TestServiceFallbackRequiresProbableOutageAndSameLiveStandby/verified
+=== RUN   TestServiceFallbackRequiresProbableOutageAndSameLiveStandby/rollback
+=== RUN   TestServiceFallbackRequiresProbableOutageAndSameLiveStandby/standby-unavailable
+--- PASS: TestServiceFallbackRequiresProbableOutageAndSameLiveStandby (0.02s)
+    --- PASS: TestServiceFallbackRequiresProbableOutageAndSameLiveStandby/verified (0.01s)
+    --- PASS: TestServiceFallbackRequiresProbableOutageAndSameLiveStandby/rollback (0.01s)
+    --- PASS: TestServiceFallbackRequiresProbableOutageAndSameLiveStandby/standby-unavailable (0.00s)
+=== RUN   TestLinuxManagersExcludeCompetingRouteOwner
+--- PASS: TestLinuxManagersExcludeCompetingRouteOwner (0.00s)
+=== RUN   TestServiceFallbackLeavesHealthyPrimaryAlone
+--- PASS: TestServiceFallbackLeavesHealthyPrimaryAlone (0.02s)
+=== RUN   TestServiceFallbackRecoversThenFailsDurablyInSameRun
+--- PASS: TestServiceFallbackRecoversThenFailsDurablyInSameRun (0.01s)
+PASS

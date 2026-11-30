@@ -15,7 +15,7 @@
     <text x="165" y="106" font-weight="bold">Query</text><text x="165" y="117" font-size="9.5">challenge, agent boot and seq, ephemeral key</text>
     <text x="165" y="156" font-size="9.5" font-style="italic">answered only for the current boot and a recent seq</text>
     <text x="165" y="168" font-weight="bold">Report</text><text x="165" y="179" font-size="9.5">echoes challenge; radios, links, position (session key)</text>
-    <text x="165" y="218" font-size="9.5" font-style="italic">one-shot challenge consumed; boot pinned; view updated</text>
+    <text x="165" y="218" font-size="9.5" font-style="italic">pinned boot: consume challenge and update telemetry</text>
     <text x="165" y="230" font-weight="bold">Ack</text><text x="165" y="241" font-size="9.5">names the Report's boot and seq (session key)</text>
     <text x="165" y="274" font-size="9.5" font-style="italic">unanswered Query: retry every 0.5 s, then back off to 6 s</text>
   </g>

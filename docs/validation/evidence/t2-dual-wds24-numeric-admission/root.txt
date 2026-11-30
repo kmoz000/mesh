@@ -1,0 +1,24 @@
+protected_baseline_ok
+Mon Nov 30 21:25:03 UTC 2026
+supervisor=30045
+cawds24: station receipt differs from live VIF
+holder_exit=1
+protected_baseline_restored
+protected_baseline_ok
+[387491.212842] wlan: [30150:I:ANY] osifp_create_wlan_vap: VDEV Create 06:03:7f:12:15:15
+[387491.219265] wlan: [30150:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[387491.227368] wlan: [30150:I:ANY] wlan_vap_create: devhandle=0x00000000c4e20db4, opmode=IEEE80211_M_STA, flags=0x1
+[387491.237588] wlan: [30150:E:ANY] ol_ath_set_mec_timer: vdev is NULL
+[387491.249431] wlan: [30150:I:ANY] ol_ath_vap_set_param: VDEV params:EHT su_bfee:1|su_bfer:1|mu_bfee:0|mu_bfer:1|dl_ofdma:1|ul_ofdma:1|ulmumimo:1|dl_muofdma_bfer:1|dl_muofdma_mumimo:0|ul_muofdma_mumimo:0
+[387491.255480] wlan: [30150:I:ANY] ol_ath_vap_set_param: eht_mu_bf_mode=0xfb
+[387491.273739] wlan: [30150:E:ANY] wlan_create_attach_vdev_rawsim_ctxt: simulation module not registerd
+[387491.321095] wlan: [30150:I:ANY] osif_pltfrm_create_ppe_vp_802_3_redir_vap: 
+[387491.321095] dev:000000001d4203a5, dev->name:cawds24 osnetdev:00000000d668132b, allocated VP # 73 
+[387491.334280] wlan: [30150:I:RPTR] RPTR vdev flags:0 pdev flags:0 vdev_id:1 pdev_id:0
+[387491.480955] wlan: [18549:I:ANY] osif_pltfrm_delete_vap: 
+[387491.481027] wlan: [0:I:CMN_MLME] cm_handle_discon_req_in_non_connected_state: vdev 1 dropping disconnect req from source 5 in INIT state
+[387491.506519] wlan: [18549:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2 
+[387491.511714] wlan: [18549:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated 
+[387491.523803] wlan: [18549:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated 
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 21:25:11 UTC 2026

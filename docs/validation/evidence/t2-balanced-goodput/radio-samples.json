@@ -1,0 +1,266 @@
+{
+  "stock1": {
+    "samples": 8,
+    "root_tx_matches": 8,
+    "relay_tx_matches": 8,
+    "root_signal_dbm": [
+      -45.0,
+      -45.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      4211.2
+    ],
+    "root_cpu_busy_pct": [
+      38.4,
+      31.0,
+      100.0,
+      10.2
+    ],
+    "relay_signal_dbm": [
+      -42.0,
+      -42.0
+    ],
+    "relay_tx_phy_mbps": [
+      2467.5,
+      2467.5
+    ],
+    "relay_cpu_busy_pct": [
+      16.4,
+      11.9,
+      72.5,
+      10.3
+    ]
+  },
+  "tuned1": {
+    "samples": 8,
+    "root_tx_matches": 8,
+    "relay_tx_matches": 7,
+    "root_signal_dbm": [
+      -45.0,
+      -44.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      4211.2
+    ],
+    "root_cpu_busy_pct": [
+      38.3,
+      34.1,
+      45.0,
+      35.8
+    ],
+    "relay_signal_dbm": [
+      -42.0,
+      -42.0
+    ],
+    "relay_tx_phy_mbps": [
+      1987.2,
+      2467.5
+    ],
+    "relay_cpu_busy_pct": [
+      33.5,
+      31.1,
+      39.7,
+      33.8
+    ]
+  },
+  "tuned2": {
+    "samples": 8,
+    "root_tx_matches": 8,
+    "relay_tx_matches": 7,
+    "root_signal_dbm": [
+      -45.0,
+      -43.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      4211.2
+    ],
+    "root_cpu_busy_pct": [
+      41.3,
+      35.5,
+      43.7,
+      34.6
+    ],
+    "relay_signal_dbm": [
+      -42.0,
+      -42.0
+    ],
+    "relay_tx_phy_mbps": [
+      2467.5,
+      6376.0
+    ],
+    "relay_cpu_busy_pct": [
+      32.4,
+      30.5,
+      39.9,
+      34.9
+    ]
+  },
+  "tuned3": {
+    "samples": 9,
+    "root_tx_matches": 9,
+    "relay_tx_matches": 8,
+    "root_signal_dbm": [
+      -45.0,
+      -43.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      4211.2
+    ],
+    "root_cpu_busy_pct": [
+      77.3,
+      59.2,
+      62.2,
+      63.8
+    ],
+    "relay_signal_dbm": [
+      -42.0,
+      -42.0
+    ],
+    "relay_tx_phy_mbps": [
+      2467.5,
+      2467.5
+    ],
+    "relay_cpu_busy_pct": [
+      52.5,
+      55.1,
+      54.6,
+      55.1
+    ]
+  },
+  "tuned4": {
+    "samples": 8,
+    "root_tx_matches": 7,
+    "relay_tx_matches": 5,
+    "root_signal_dbm": [
+      -46.0,
+      -44.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      6376.0
+    ],
+    "root_cpu_busy_pct": [
+      56.4,
+      49.9,
+      53.7,
+      47.0
+    ],
+    "relay_signal_dbm": [
+      -42.0,
+      -42.0
+    ],
+    "relay_tx_phy_mbps": [
+      2467.5,
+      6376.0
+    ],
+    "relay_cpu_busy_pct": [
+      39.9,
+      42.1,
+      44.1,
+      37.3
+    ]
+  },
+  "tuned5": {
+    "samples": 8,
+    "root_tx_matches": 8,
+    "relay_tx_matches": 8,
+    "root_signal_dbm": [
+      -46.0,
+      -43.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      4211.2
+    ],
+    "root_cpu_busy_pct": [
+      43.6,
+      48.3,
+      54.6,
+      42.2
+    ],
+    "relay_signal_dbm": [
+      -42.0,
+      -41.0
+    ],
+    "relay_tx_phy_mbps": [
+      2467.5,
+      6376.0
+    ],
+    "relay_cpu_busy_pct": [
+      39.6,
+      43.7,
+      46.7,
+      33.9
+    ]
+  },
+  "tuned6": {
+    "samples": 8,
+    "root_tx_matches": 7,
+    "relay_tx_matches": 5,
+    "root_signal_dbm": [
+      -46.0,
+      -43.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      6376.0
+    ],
+    "root_cpu_busy_pct": [
+      63.7,
+      62.2,
+      65.0,
+      63.1
+    ],
+    "relay_signal_dbm": [
+      -43.0,
+      -40.0
+    ],
+    "relay_tx_phy_mbps": [
+      1987.2,
+      6376.0
+    ],
+    "relay_cpu_busy_pct": [
+      53.1,
+      54.9,
+      55.6,
+      57.1
+    ]
+  },
+  "stock2": {
+    "samples": 8,
+    "root_tx_matches": 8,
+    "relay_tx_matches": 8,
+    "root_signal_dbm": [
+      -45.0,
+      -41.0
+    ],
+    "root_tx_phy_mbps": [
+      4211.2,
+      6405.6
+    ],
+    "root_cpu_busy_pct": [
+      13.4,
+      37.7,
+      100.0,
+      26.4
+    ],
+    "relay_signal_dbm": [
+      -44.0,
+      -40.0
+    ],
+    "relay_tx_phy_mbps": [
+      1987.2,
+      6376.0
+    ],
+    "relay_cpu_busy_pct": [
+      10.9,
+      14.3,
+      71.5,
+      9.5
+    ]
+  }
+}

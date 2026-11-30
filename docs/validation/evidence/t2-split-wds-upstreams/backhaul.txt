@@ -1,0 +1,8 @@
+Mon Nov 30 22:01:59 UTC 2026
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+--- 10.98.98.1 ping statistics ---
+70 packets transmitted, 70 packets received, 0% packet loss
+round-trip min/avg/max = 1.578/2.289/4.224 ms

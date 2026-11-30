@@ -1,0 +1,61 @@
+selected=mld0
+PING 198.18.88.1 (198.18.88.1) from 10.98.98.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.167/0.232/0.298 ms
+PING 198.18.88.1 (198.18.88.1) from 198.18.81.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.278/0.278/0.278 ms
+PING 198.18.88.1 (198.18.88.1) from 198.18.82.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.222/0.222/0.222 ms
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2: 56 data bytes
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.367/0.367/0.367 ms
+selected=sta0
+PING 198.18.88.1 (198.18.88.1) from 10.98.98.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.181/0.268/0.355 ms
+PING 198.18.88.1 (198.18.88.1) from 198.18.82.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.372/0.372/0.372 ms
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2: 56 data bytes
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.166/0.166/0.166 ms
+selected=mld0
+PING 198.18.88.1 (198.18.88.1) from 10.98.98.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.194/0.249/0.305 ms
+PING 198.18.88.1 (198.18.88.1) from 198.18.81.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.337/0.337/0.337 ms
+PING 198.18.88.1 (198.18.88.1) from 198.18.82.2: 56 data bytes
+
+--- 198.18.88.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.202/0.202/0.202 ms
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2: 56 data bytes
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.337/0.337/0.337 ms
+routefailover: route on mld0 may depend on moved address: "198.18.99.1 via 10.98.98.1 "
+routefailover: foreign or ambiguous service host route: [{Gateway:192.0.2.1 Device:mgmt0 Metric:10} {Gateway:10.98.98.1 Device:mld0 Metric:100}]
+PASS service /32 migrated in both directions, management default preserved, competing route rejected

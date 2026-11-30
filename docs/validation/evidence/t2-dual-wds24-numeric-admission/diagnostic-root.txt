@@ -1,0 +1,24 @@
+protected_baseline_ok
+Mon Nov 30 21:30:43 UTC 2026
+supervisor=4760
+cawds24: station readback mismatch: requested fouraddr=on require_down=true; creation {name=cawds24 ifindex=325 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=off} receipt_mac=06:03:7f:12:15:15; nl80211 {name=cawds24 ifindex=325 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=off}; netdev {name=cawds24 ifindex=325 phy=phy0 mac=06:03:7f:12:15:15 flags=0x1002 admin_up=false}
+holder_exit=1
+protected_baseline_restored
+protected_baseline_ok
+[387831.113205] wlan: [4872:I:ANY] osifp_create_wlan_vap: VDEV Create 06:03:7f:12:15:15
+[387831.119781] wlan: [4872:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[387831.127783] wlan: [4872:I:ANY] wlan_vap_create: devhandle=0x00000000c4e20db4, opmode=IEEE80211_M_STA, flags=0x1
+[387831.138016] wlan: [4872:E:ANY] ol_ath_set_mec_timer: vdev is NULL
+[387831.149671] wlan: [4872:I:ANY] ol_ath_vap_set_param: VDEV params:EHT su_bfee:1|su_bfer:1|mu_bfee:0|mu_bfer:1|dl_ofdma:1|ul_ofdma:1|ulmumimo:1|dl_muofdma_bfer:1|dl_muofdma_mumimo:0|ul_muofdma_mumimo:0
+[387831.155500] wlan: [4872:I:ANY] ol_ath_vap_set_param: eht_mu_bf_mode=0xfb
+[387831.173986] wlan: [4872:E:ANY] wlan_create_attach_vdev_rawsim_ctxt: simulation module not registerd
+[387831.250491] wlan: [4872:I:ANY] osif_pltfrm_create_ppe_vp_802_3_redir_vap: 
+[387831.250491] dev:00000000cfe0c78a, dev->name:cawds24 osnetdev:000000008c1cc01e, allocated VP # 73 
+[387831.263348] wlan: [4872:I:RPTR] RPTR vdev flags:0 pdev flags:0 vdev_id:1 pdev_id:0
+[387831.410470] wlan: [23456:I:ANY] osif_pltfrm_delete_vap: 
+[387831.410535] wlan: [0:I:CMN_MLME] cm_handle_discon_req_in_non_connected_state: vdev 1 dropping disconnect req from source 5 in INIT state
+[387831.452087] wlan: [23456:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2 
+[387831.452124] wlan: [23456:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated 
+[387831.463166] wlan: [23456:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated 
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 21:30:51 UTC 2026

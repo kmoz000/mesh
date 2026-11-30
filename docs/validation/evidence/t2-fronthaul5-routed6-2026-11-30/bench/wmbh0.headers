@@ -1,0 +1,809 @@
+tcpdump: listening on wmbh0, link-type EN10MB (Ethernet), capture size 125 bytes
+1796005225.796948 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 1514: (tos 0x0, ttl 63, id 52362, offset 0, flags [DF], proto ICMP (1), length 1500)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7196, seq 0, length 1480
+1796005225.797064 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 1514: (tos 0x0, ttl 64, id 33356, offset 0, flags [none], proto ICMP (1), length 1500)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7196, seq 0, length 1480
+1796005225.835845 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52366, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7205, seq 0, length 64
+1796005225.835959 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33360, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7205, seq 0, length 64
+1796005225.973930 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52373, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7214, seq 0, length 64
+1796005225.974042 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33371, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7214, seq 0, length 64
+1796005226.112684 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52375, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7246, seq 0, length 64
+1796005226.112806 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33373, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7246, seq 0, length 64
+1796005226.250007 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52377, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7278, seq 0, length 64
+1796005226.250120 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33379, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7278, seq 0, length 64
+1796005226.387396 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52391, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7287, seq 0, length 64
+1796005226.387505 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33391, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7287, seq 0, length 64
+1796005226.525122 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52396, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7296, seq 0, length 64
+1796005226.525250 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33398, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7296, seq 0, length 64
+1796005226.664572 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52405, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7305, seq 0, length 64
+1796005226.664684 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33407, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7305, seq 0, length 64
+1796005226.801789 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52408, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7315, seq 0, length 64
+1796005226.801900 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33411, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7315, seq 0, length 64
+1796005226.938582 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52415, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7324, seq 0, length 64
+1796005226.938692 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33414, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7324, seq 0, length 64
+1796005227.076004 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52419, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7333, seq 0, length 64
+1796005227.076119 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33416, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7333, seq 0, length 64
+1796005227.213003 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52426, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7388, seq 0, length 64
+1796005227.213116 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33421, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7388, seq 0, length 64
+1796005227.350290 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52431, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7397, seq 0, length 64
+1796005227.350404 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33435, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7397, seq 0, length 64
+1796005227.487666 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52439, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7406, seq 0, length 64
+1796005227.487781 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33447, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7406, seq 0, length 64
+1796005227.624464 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52452, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7415, seq 0, length 64
+1796005227.624577 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33461, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7415, seq 0, length 64
+1796005227.762081 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52459, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7425, seq 0, length 64
+1796005227.762193 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33475, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7425, seq 0, length 64
+1796005227.872706 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 50814, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.59881 > 10.98.98.1.5202: Flags [S], cksum 0x63da (correct), seq 2410420848, win 64240, options [mss 1460,sackOK,TS val 1111847964 ecr 0,nop,wscale 7], length 0
+1796005227.872873 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.59881: Flags [S.], cksum 0x9e67 (correct), seq 3776179090, ack 2410420849, win 65160, options [mss 1460,sackOK,TS val 1284024474 ecr 1111847964,nop,wscale 7], length 0
+1796005227.884266 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 28674, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.59993 > 10.98.98.1.5202: Flags [S], cksum 0x69c2 (correct), seq 3418150907, win 64240, options [mss 1460,sackOK,TS val 1111847976 ecr 0,nop,wscale 7], length 0
+1796005227.884348 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.59993: Flags [S.], cksum 0xcb4e (correct), seq 3228362030, ack 3418150908, win 65160, options [mss 1460,sackOK,TS val 1284024486 ecr 1111847976,nop,wscale 7], length 0
+1796005227.909311 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52463, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7441, seq 0, length 64
+1796005227.909412 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33488, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7441, seq 0, length 64
+1796005228.065654 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52476, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7450, seq 0, length 64
+1796005228.065743 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33500, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7450, seq 0, length 64
+1796005228.235446 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52480, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7494, seq 0, length 64
+1796005228.235550 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33501, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7494, seq 0, length 64
+1796005228.415550 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52490, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7517, seq 0, length 64
+1796005228.415646 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33508, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7517, seq 0, length 64
+1796005228.566923 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52501, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7529, seq 0, length 64
+1796005228.567011 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33516, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7529, seq 0, length 64
+1796005228.708443 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52503, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7538, seq 0, length 64
+1796005228.708544 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33528, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7538, seq 0, length 64
+1796005228.854100 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52510, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7548, seq 0, length 64
+1796005228.854192 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33529, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7548, seq 0, length 64
+1796005228.995039 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52511, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7557, seq 0, length 64
+1796005228.995139 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33534, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7557, seq 0, length 64
+1796005229.144433 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52524, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7566, seq 0, length 64
+1796005229.144513 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33538, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7566, seq 0, length 64
+1796005229.301416 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52528, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7604, seq 0, length 64
+1796005229.301513 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33540, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7604, seq 0, length 64
+1796005229.449840 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52538, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7630, seq 0, length 64
+1796005229.449946 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33554, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7630, seq 0, length 64
+1796005229.587004 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52539, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7639, seq 0, length 64
+1796005229.587088 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33556, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7639, seq 0, length 64
+1796005229.723299 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52544, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7649, seq 0, length 64
+1796005229.723374 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33559, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7649, seq 0, length 64
+1796005229.863412 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52556, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7658, seq 0, length 64
+1796005229.863500 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33567, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7658, seq 0, length 64
+1796005230.004110 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52557, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7667, seq 0, length 64
+1796005230.004185 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33578, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7667, seq 0, length 64
+1796005230.145279 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52561, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7676, seq 0, length 64
+1796005230.145354 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33583, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7676, seq 0, length 64
+1796005230.289508 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52570, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7701, seq 0, length 64
+1796005230.289584 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33585, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7701, seq 0, length 64
+1796005230.424600 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52579, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7740, seq 0, length 64
+1796005230.424673 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33591, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7740, seq 0, length 64
+1796005230.570113 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52586, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7749, seq 0, length 64
+1796005230.570188 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33605, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7749, seq 0, length 64
+1796005230.700904 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52590, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7758, seq 0, length 64
+1796005230.700972 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33611, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7758, seq 0, length 64
+1796005230.836394 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52601, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7768, seq 0, length 64
+1796005230.836480 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33624, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7768, seq 0, length 64
+1796005230.972056 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52606, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7777, seq 0, length 64
+1796005230.972137 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33637, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7777, seq 0, length 64
+1796005231.112391 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52607, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7786, seq 0, length 64
+1796005231.112467 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33640, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7786, seq 0, length 64
+1796005231.253122 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52613, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7806, seq 0, length 64
+1796005231.253200 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33646, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7806, seq 0, length 64
+1796005231.391625 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52622, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7820, seq 0, length 64
+1796005231.391708 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33659, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7820, seq 0, length 64
+1796005231.523737 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52634, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7859, seq 0, length 64
+1796005231.523810 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33665, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7859, seq 0, length 64
+1796005231.666743 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52641, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7868, seq 0, length 64
+1796005231.666827 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33671, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7868, seq 0, length 64
+1796005231.802789 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52647, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7878, seq 0, length 64
+1796005231.802863 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33679, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7878, seq 0, length 64
+1796005231.936412 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52657, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7887, seq 0, length 64
+1796005231.936484 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33692, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7887, seq 0, length 64
+1796005232.068730 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52662, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7896, seq 0, length 64
+1796005232.068807 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33703, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7896, seq 0, length 64
+1796005232.217531 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52664, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7905, seq 0, length 64
+1796005232.217612 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33706, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7905, seq 0, length 64
+1796005232.351467 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52677, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7930, seq 0, length 64
+1796005232.351546 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33707, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7930, seq 0, length 64
+1796005232.495318 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52689, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7961, seq 0, length 64
+1796005232.495411 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33711, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7961, seq 0, length 64
+1796005232.635414 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52696, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7978, seq 0, length 64
+1796005232.635489 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33725, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7978, seq 0, length 64
+1796005232.774656 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52708, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7988, seq 0, length 64
+1796005232.774728 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33728, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7988, seq 0, length 64
+1796005232.909651 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52715, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 7997, seq 0, length 64
+1796005232.909718 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33730, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 7997, seq 0, length 64
+1796005233.052869 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52720, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8006, seq 0, length 64
+1796005233.052967 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33733, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8006, seq 0, length 64
+1796005233.190403 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52731, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8015, seq 0, length 64
+1796005233.190474 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33736, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8015, seq 0, length 64
+1796005233.323760 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52745, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8040, seq 0, length 64
+1796005233.323829 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33742, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8040, seq 0, length 64
+1796005233.479628 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52748, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8049, seq 0, length 64
+1796005233.479706 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33749, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8049, seq 0, length 64
+1796005233.623615 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52750, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8088, seq 0, length 64
+1796005233.623707 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33753, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8088, seq 0, length 64
+1796005233.756745 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52759, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8098, seq 0, length 64
+1796005233.756819 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33756, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8098, seq 0, length 64
+1796005233.886850 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52761, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8107, seq 0, length 64
+1796005233.886937 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33757, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8107, seq 0, length 64
+1796005234.013455 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 64073, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.44125 > 10.98.98.1.5202: Flags [S], cksum 0x3c27 (correct), seq 3965586178, win 64240, options [mss 1460,sackOK,TS val 1111854103 ecr 0,nop,wscale 7], length 0
+1796005234.013598 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.44125: Flags [S.], cksum 0x4190 (correct), seq 2363448558, ack 3965586179, win 65160, options [mss 1460,sackOK,TS val 1284030615 ecr 1111854103,nop,wscale 7], length 0
+1796005234.029274 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52764, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8142, seq 0, length 64
+1796005234.029338 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33758, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8142, seq 0, length 64
+1796005234.031178 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 5133, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.53487 > 10.98.98.1.5202: Flags [S], cksum 0xf5d4 (correct), seq 2721478358, win 64240, options [mss 1460,sackOK,TS val 1111854123 ecr 0,nop,wscale 7], length 0
+1796005234.031252 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.53487: Flags [S.], cksum 0x87ca (correct), seq 3072173586, ack 2721478359, win 65160, options [mss 1460,sackOK,TS val 1284030632 ecr 1111854123,nop,wscale 7], length 0
+1796005234.155997 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52768, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8151, seq 0, length 64
+1796005234.156088 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33759, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8151, seq 0, length 64
+1796005234.291946 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52780, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8168, seq 0, length 64
+1796005234.292030 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33767, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8168, seq 0, length 64
+1796005234.430463 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52787, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8185, seq 0, length 64
+1796005234.430569 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33772, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8185, seq 0, length 64
+1796005234.562096 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52796, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8194, seq 0, length 64
+1796005234.562209 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33782, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8194, seq 0, length 64
+1796005234.694314 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52803, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8233, seq 0, length 64
+1796005234.694439 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33795, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8233, seq 0, length 64
+1796005234.826165 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52811, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8243, seq 0, length 64
+1796005234.826240 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33804, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8243, seq 0, length 64
+1796005234.962099 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52813, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8252, seq 0, length 64
+1796005234.962183 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33807, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8252, seq 0, length 64
+1796005235.099799 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52820, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8261, seq 0, length 64
+1796005235.099885 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33818, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8261, seq 0, length 64
+1796005235.233851 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52824, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8270, seq 0, length 64
+1796005235.233946 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33828, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8270, seq 0, length 64
+1796005235.374675 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52831, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8295, seq 0, length 64
+1796005235.374774 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33837, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8295, seq 0, length 64
+1796005235.507088 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52835, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8304, seq 0, length 64
+1796005235.507168 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33840, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8304, seq 0, length 64
+1796005235.642289 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52849, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8330, seq 0, length 64
+1796005235.642389 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33854, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8330, seq 0, length 64
+1796005235.781055 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52854, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8353, seq 0, length 64
+1796005235.781141 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33867, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8353, seq 0, length 64
+1796005235.921726 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52866, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8363, seq 0, length 64
+1796005235.921800 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33880, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8363, seq 0, length 64
+1796005236.057753 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52878, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8372, seq 0, length 64
+1796005236.057828 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33890, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8372, seq 0, length 64
+1796005236.192903 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52891, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8381, seq 0, length 64
+1796005236.192997 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33900, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8381, seq 0, length 64
+1796005236.324623 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52894, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8402, seq 0, length 64
+1796005236.324707 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33911, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8402, seq 0, length 64
+1796005236.459591 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52905, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8415, seq 0, length 64
+1796005236.459689 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33915, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8415, seq 0, length 64
+1796005236.590730 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52909, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8424, seq 0, length 64
+1796005236.590816 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33917, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8424, seq 0, length 64
+1796005236.728869 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52916, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8465, seq 0, length 64
+1796005236.728948 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33921, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8465, seq 0, length 64
+1796005236.870512 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52918, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8474, seq 0, length 64
+1796005236.870598 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33924, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8474, seq 0, length 64
+1796005237.003704 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52926, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8483, seq 0, length 64
+1796005237.003797 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33936, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8483, seq 0, length 64
+1796005237.143376 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52939, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8492, seq 0, length 64
+1796005237.143464 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33944, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8492, seq 0, length 64
+1796005237.274278 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52949, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8501, seq 0, length 64
+1796005237.274368 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33950, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8501, seq 0, length 64
+1796005237.417789 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52960, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8526, seq 0, length 64
+1796005237.417884 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33960, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8526, seq 0, length 64
+1796005237.557202 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52966, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8535, seq 0, length 64
+1796005237.557283 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33969, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8535, seq 0, length 64
+1796005237.699241 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52978, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8544, seq 0, length 64
+1796005237.699337 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33970, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8544, seq 0, length 64
+1796005237.846278 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52987, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8584, seq 0, length 64
+1796005237.846356 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33982, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8584, seq 0, length 64
+1796005237.986478 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52995, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8593, seq 0, length 64
+1796005237.986556 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33985, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8593, seq 0, length 64
+1796005238.130025 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 52998, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8602, seq 0, length 64
+1796005238.130108 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33995, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8602, seq 0, length 64
+1796005238.268503 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53009, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8611, seq 0, length 64
+1796005238.268594 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 33999, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8611, seq 0, length 64
+1796005238.401055 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53021, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8636, seq 0, length 64
+1796005238.401130 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34008, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8636, seq 0, length 64
+1796005238.540470 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53026, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8645, seq 0, length 64
+1796005238.540551 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34015, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8645, seq 0, length 64
+1796005238.675498 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53036, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8654, seq 0, length 64
+1796005238.675586 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34024, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8654, seq 0, length 64
+1796005238.815512 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53041, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8683, seq 0, length 64
+1796005238.815605 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34035, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8683, seq 0, length 64
+1796005238.946999 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53050, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8703, seq 0, length 64
+1796005238.947083 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34045, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8703, seq 0, length 64
+1796005239.082678 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53051, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8712, seq 0, length 64
+1796005239.082768 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34056, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8712, seq 0, length 64
+1796005239.232260 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53062, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8721, seq 0, length 64
+1796005239.232347 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34066, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8721, seq 0, length 64
+1796005239.371738 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53075, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8741, seq 0, length 64
+1796005239.371821 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34072, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8741, seq 0, length 64
+1796005239.512020 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53077, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8755, seq 0, length 64
+1796005239.512108 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34076, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8755, seq 0, length 64
+1796005239.652290 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53081, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8764, seq 0, length 64
+1796005239.652373 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34080, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8764, seq 0, length 64
+1796005239.798490 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53092, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8774, seq 0, length 64
+1796005239.798587 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34086, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8774, seq 0, length 64
+1796005239.942458 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53097, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8813, seq 0, length 64
+1796005239.942553 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34095, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8813, seq 0, length 64
+1796005240.074135 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53106, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8822, seq 0, length 64
+1796005240.074222 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34107, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8822, seq 0, length 64
+1796005240.199096 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 12235, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.49343 > 10.98.98.1.5202: Flags [S], cksum 0xcf38 (correct), seq 3610927240, win 64240, options [mss 1460,sackOK,TS val 1111860289 ecr 0,nop,wscale 7], length 0
+1796005240.199241 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.49343: Flags [S.], cksum 0x4454 (correct), seq 1175722974, ack 3610927241, win 65160, options [mss 1460,sackOK,TS val 1284036800 ecr 1111860289,nop,wscale 7], length 0
+1796005240.214811 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53117, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8857, seq 0, length 64
+1796005240.214869 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34121, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8857, seq 0, length 64
+1796005240.218987 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 8356, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.52853 > 10.98.98.1.5202: Flags [S], cksum 0x46e4 (correct), seq 2279025268, win 64240, options [mss 1460,sackOK,TS val 1111860311 ecr 0,nop,wscale 7], length 0
+1796005240.219077 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.52853: Flags [S.], cksum 0x7b14 (correct), seq 1306809573, ack 2279025269, win 65160, options [mss 1460,sackOK,TS val 1284036820 ecr 1111860311,nop,wscale 7], length 0
+1796005240.224057 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 38440, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.38649 > 10.98.98.1.5202: Flags [S], cksum 0x55a5 (correct), seq 800500555, win 64240, options [mss 1460,sackOK,TS val 1111860316 ecr 0,nop,wscale 7], length 0
+1796005240.224132 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.38649: Flags [S.], cksum 0x71de (correct), seq 1609128658, ack 800500556, win 65160, options [mss 1460,sackOK,TS val 1284036825 ecr 1111860316,nop,wscale 7], length 0
+1796005240.228965 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 5613, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.58835 > 10.98.98.1.5202: Flags [S], cksum 0x5d05 (correct), seq 1923093027, win 64240, options [mss 1460,sackOK,TS val 1111860320 ecr 0,nop,wscale 7], length 0
+1796005240.229004 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.58835: Flags [S.], cksum 0xa8df (correct), seq 3454844200, ack 1923093028, win 65160, options [mss 1460,sackOK,TS val 1284036830 ecr 1111860320,nop,wscale 7], length 0
+1796005240.232968 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 39073, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.48447 > 10.98.98.1.5202: Flags [S], cksum 0xabb2 (correct), seq 957031834, win 64240, options [mss 1460,sackOK,TS val 1111860325 ecr 0,nop,wscale 7], length 0
+1796005240.233044 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.48447: Flags [S.], cksum 0x4833 (correct), seq 1865272125, ack 957031835, win 65160, options [mss 1460,sackOK,TS val 1284036834 ecr 1111860325,nop,wscale 7], length 0
+1796005240.345665 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53129, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8874, seq 0, length 64
+1796005240.345740 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34123, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8874, seq 0, length 64
+1796005240.477131 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53138, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8891, seq 0, length 64
+1796005240.477205 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34127, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8891, seq 0, length 64
+1796005240.616437 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53144, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8900, seq 0, length 64
+1796005240.616540 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34131, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8900, seq 0, length 64
+1796005240.761955 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53151, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8910, seq 0, length 64
+1796005240.762032 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34132, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8910, seq 0, length 64
+1796005240.903266 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53159, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8937, seq 0, length 64
+1796005240.903343 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34144, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8937, seq 0, length 64
+1796005241.047697 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53165, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8958, seq 0, length 64
+1796005241.047779 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34151, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8958, seq 0, length 64
+1796005241.189979 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53172, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8967, seq 0, length 64
+1796005241.190067 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34152, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8967, seq 0, length 64
+1796005241.326454 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53184, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 8976, seq 0, length 64
+1796005241.326556 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34165, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 8976, seq 0, length 64
+1796005241.463026 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53188, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9001, seq 0, length 64
+1796005241.463104 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34172, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9001, seq 0, length 64
+1796005241.598399 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53190, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9010, seq 0, length 64
+1796005241.598484 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34179, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9010, seq 0, length 64
+1796005241.732698 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53203, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9020, seq 0, length 64
+1796005241.732774 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34188, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9020, seq 0, length 64
+1796005241.864844 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53204, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9029, seq 0, length 64
+1796005241.864918 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34194, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9029, seq 0, length 64
+1796005242.002434 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53212, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9068, seq 0, length 64
+1796005242.002504 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34208, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9068, seq 0, length 64
+1796005242.136044 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53223, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9077, seq 0, length 64
+1796005242.136124 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34215, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9077, seq 0, length 64
+1796005242.273885 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53227, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9086, seq 0, length 64
+1796005242.273957 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34217, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9086, seq 0, length 64
+1796005242.408249 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53229, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9105, seq 0, length 64
+1796005242.408323 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34227, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9105, seq 0, length 64
+1796005242.547612 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53241, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9120, seq 0, length 64
+1796005242.547693 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34231, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9120, seq 0, length 64
+1796005242.686094 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53246, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9129, seq 0, length 64
+1796005242.686164 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34235, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9129, seq 0, length 64
+1796005242.822957 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53252, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9139, seq 0, length 64
+1796005242.823031 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34241, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9139, seq 0, length 64
+1796005242.955546 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53263, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9148, seq 0, length 64
+1796005242.955621 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34247, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9148, seq 0, length 64
+1796005243.087743 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53269, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9187, seq 0, length 64
+1796005243.087824 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34249, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9187, seq 0, length 64
+1796005243.225884 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53275, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9196, seq 0, length 64
+1796005243.225969 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34251, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9196, seq 0, length 64
+1796005243.361718 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53281, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9205, seq 0, length 64
+1796005243.361845 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34253, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9205, seq 0, length 64
+1796005243.504080 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53296, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9230, seq 0, length 64
+1796005243.504165 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34255, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9230, seq 0, length 64
+1796005243.645544 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53301, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9239, seq 0, length 64
+1796005243.645619 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34263, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9239, seq 0, length 64
+1796005243.783907 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53308, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9249, seq 0, length 64
+1796005243.783981 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34264, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9249, seq 0, length 64
+1796005243.922238 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53310, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9258, seq 0, length 64
+1796005243.922319 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34276, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9258, seq 0, length 64
+1796005244.070621 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53321, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9276, seq 0, length 64
+1796005244.070701 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34290, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9276, seq 0, length 64
+1796005244.213067 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53331, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9306, seq 0, length 64
+1796005244.213145 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34294, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9306, seq 0, length 64
+1796005244.347402 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53337, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9315, seq 0, length 64
+1796005244.347481 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34301, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9315, seq 0, length 64
+1796005244.488081 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53345, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9340, seq 0, length 64
+1796005244.488167 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34314, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9340, seq 0, length 64
+1796005244.631437 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53356, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9349, seq 0, length 64
+1796005244.631544 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34318, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9349, seq 0, length 64
+1796005244.774948 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53358, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9359, seq 0, length 64
+1796005244.775018 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34324, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9359, seq 0, length 64
+1796005244.909733 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53364, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9368, seq 0, length 64
+1796005244.909807 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34334, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9368, seq 0, length 64
+1796005245.041081 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53376, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9377, seq 0, length 64
+1796005245.041161 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34346, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9377, seq 0, length 64
+1796005245.177986 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53390, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9416, seq 0, length 64
+1796005245.178056 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34356, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9416, seq 0, length 64
+1796005245.313525 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53392, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9425, seq 0, length 64
+1796005245.313596 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34357, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9425, seq 0, length 64
+1796005245.453142 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53393, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9447, seq 0, length 64
+1796005245.453226 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34366, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9447, seq 0, length 64
+1796005245.586298 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53407, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9464, seq 0, length 64
+1796005245.586381 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34374, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9464, seq 0, length 64
+1796005245.721289 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53408, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9473, seq 0, length 64
+1796005245.721371 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34385, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9473, seq 0, length 64
+1796005245.852906 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53416, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9483, seq 0, length 64
+1796005245.852976 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34394, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9483, seq 0, length 64
+1796005245.986589 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53417, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9492, seq 0, length 64
+1796005245.986660 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34406, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9492, seq 0, length 64
+1796005246.123586 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53424, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9501, seq 0, length 64
+1796005246.123668 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34411, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9501, seq 0, length 64
+1796005246.279113 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53427, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9540, seq 0, length 64
+1796005246.279171 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34417, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9540, seq 0, length 64
+1796005246.404560 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 15905, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.56487 > 10.98.98.1.5202: Flags [S], cksum 0xf514 (correct), seq 2089967919, win 64240, options [mss 1460,sackOK,TS val 1111866494 ecr 0,nop,wscale 7], length 0
+1796005246.404704 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.56487: Flags [S.], cksum 0xe193 (correct), seq 3846434060, ack 2089967920, win 65160, options [mss 1460,sackOK,TS val 1284043006 ecr 1111866494,nop,wscale 7], length 0
+1796005246.419663 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53428, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9584, seq 0, length 64
+1796005246.419719 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34427, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9584, seq 0, length 64
+1796005246.422365 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 18201, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.44651 > 10.98.98.1.5202: Flags [S], cksum 0x0081 (correct), seq 3545247021, win 64240, options [mss 1460,sackOK,TS val 1111866514 ecr 0,nop,wscale 7], length 0
+1796005246.422458 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.44651: Flags [S.], cksum 0xc82d (correct), seq 177925238, ack 3545247022, win 65160, options [mss 1460,sackOK,TS val 1284043024 ecr 1111866514,nop,wscale 7], length 0
+1796005246.427556 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 27821, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.45707 > 10.98.98.1.5202: Flags [S], cksum 0x4ce5 (correct), seq 1739540549, win 64240, options [mss 1460,sackOK,TS val 1111866519 ecr 0,nop,wscale 7], length 0
+1796005246.427634 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.45707: Flags [S.], cksum 0xa149 (correct), seq 1057565515, ack 1739540550, win 65160, options [mss 1460,sackOK,TS val 1284043029 ecr 1111866519,nop,wscale 7], length 0
+1796005246.432969 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 41736, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.52759 > 10.98.98.1.5202: Flags [S], cksum 0x3507 (correct), seq 925463831, win 64240, options [mss 1460,sackOK,TS val 1111866525 ecr 0,nop,wscale 7], length 0
+1796005246.433076 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.52759: Flags [S.], cksum 0xdbbb (correct), seq 3195885953, ack 925463832, win 65160, options [mss 1460,sackOK,TS val 1284043034 ecr 1111866525,nop,wscale 7], length 0
+1796005246.438072 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 63, id 3245, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.54947 > 10.98.98.1.5202: Flags [S], cksum 0x12f3 (correct), seq 2203337328, win 64240, options [mss 1460,sackOK,TS val 1111866529 ecr 0,nop,wscale 7], length 0
+1796005246.438140 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    10.98.98.1.5202 > 198.18.88.5.54947: Flags [S.], cksum 0xdef2 (correct), seq 2081388191, ack 2203337329, win 65160, options [mss 1460,sackOK,TS val 1284043039 ecr 1111866529,nop,wscale 7], length 0
+1796005246.579684 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53439, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9601, seq 0, length 64
+1796005246.579778 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34436, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9601, seq 0, length 64
+1796005246.730005 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53441, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9610, seq 0, length 64
+1796005246.730091 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34451, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9610, seq 0, length 64
+1796005246.880776 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53456, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9620, seq 0, length 64
+1796005246.880865 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34460, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9620, seq 0, length 64
+1796005247.022370 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53468, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9629, seq 0, length 64
+1796005247.022463 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34462, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9629, seq 0, length 64
+1796005247.161582 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53480, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9638, seq 0, length 64
+1796005247.161684 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34470, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9638, seq 0, length 64
+1796005247.305809 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53489, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9679, seq 0, length 64
+1796005247.305896 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34484, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9679, seq 0, length 64
+1796005247.451323 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53499, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9696, seq 0, length 64
+1796005247.451414 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34492, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9696, seq 0, length 64
+1796005247.598709 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53510, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9713, seq 0, length 64
+1796005247.598797 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34502, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9713, seq 0, length 64
+1796005247.733671 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53521, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9722, seq 0, length 64
+1796005247.733756 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34515, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9722, seq 0, length 64
+1796005247.875197 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53530, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9732, seq 0, length 64
+1796005247.875297 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34526, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9732, seq 0, length 64
+1796005248.007427 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53544, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9741, seq 0, length 64
+1796005248.007517 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34535, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9741, seq 0, length 64
+1796005248.148200 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53548, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9750, seq 0, length 64
+1796005248.148280 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34543, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9750, seq 0, length 64
+1796005248.294081 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53550, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9759, seq 0, length 64
+1796005248.294182 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34552, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9759, seq 0, length 64
+1796005248.428355 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53554, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9798, seq 0, length 64
+1796005248.428442 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34554, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9798, seq 0, length 64
+1796005248.560085 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53567, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9823, seq 0, length 64
+1796005248.560163 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34566, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9823, seq 0, length 64
+1796005248.706527 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53568, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9832, seq 0, length 64
+1796005248.706603 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34581, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9832, seq 0, length 64
+1796005248.852153 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53579, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9842, seq 0, length 64
+1796005248.852263 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34591, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9842, seq 0, length 64
+1796005248.999824 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53591, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9851, seq 0, length 64
+1796005248.999915 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34605, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9851, seq 0, length 64
+1796005249.130069 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53602, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9860, seq 0, length 64
+1796005249.130143 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34607, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9860, seq 0, length 64
+1796005249.266515 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53608, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9869, seq 0, length 64
+1796005249.266602 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34608, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9869, seq 0, length 64
+1796005249.400455 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53621, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9908, seq 0, length 64
+1796005249.400548 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34612, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9908, seq 0, length 64
+1796005249.539893 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53630, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9930, seq 0, length 64
+1796005249.539983 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34619, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9930, seq 0, length 64
+1796005249.675309 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53638, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9942, seq 0, length 64
+1796005249.675427 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34629, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9942, seq 0, length 64
+1796005249.815715 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53639, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9952, seq 0, length 64
+1796005249.815810 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34643, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9952, seq 0, length 64
+1796005249.958569 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53652, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9961, seq 0, length 64
+1796005249.958646 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34648, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9961, seq 0, length 64
+1796005250.092791 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53660, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9970, seq 0, length 64
+1796005250.092870 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34660, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9970, seq 0, length 64
+1796005250.231896 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53665, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9979, seq 0, length 64
+1796005250.231989 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34672, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9979, seq 0, length 64
+1796005250.368402 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53678, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 9988, seq 0, length 64
+1796005250.368504 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34674, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 9988, seq 0, length 64
+1796005250.502157 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53690, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10035, seq 0, length 64
+1796005250.502258 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34686, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10035, seq 0, length 64
+1796005250.631425 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53695, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10052, seq 0, length 64
+1796005250.631500 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34697, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10052, seq 0, length 64
+1796005250.780618 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53697, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10062, seq 0, length 64
+1796005250.780703 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34706, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10062, seq 0, length 64
+1796005250.914992 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53700, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10071, seq 0, length 64
+1796005250.915071 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34709, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10071, seq 0, length 64
+1796005251.049793 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53707, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10080, seq 0, length 64
+1796005251.049896 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34715, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10080, seq 0, length 64
+1796005251.193427 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53721, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10089, seq 0, length 64
+1796005251.193509 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34724, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10089, seq 0, length 64
+1796005251.333316 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53725, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10098, seq 0, length 64
+1796005251.333397 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34729, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10098, seq 0, length 64
+1796005251.466985 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53730, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10127, seq 0, length 64
+1796005251.467095 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34740, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10127, seq 0, length 64
+1796005251.601019 00:03:7f:12:1b:1b > e0:5d:54:4b:e6:d1, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 63, id 53733, offset 0, flags [DF], proto ICMP (1), length 84)
+    198.18.88.5 > 10.98.98.1: ICMP echo request, id 10162, seq 0, length 64
+1796005251.601104 e0:5d:54:4b:e6:d1 > 00:03:7f:12:1b:1b, ethertype IPv4 (0x0800), length 98: (tos 0x0, ttl 64, id 34746, offset 0, flags [none], proto ICMP (1), length 84)
+    10.98.98.1 > 198.18.88.5: ICMP echo reply, id 10162, seq 0, length 64
+
+402 packets captured
+414 packets received by filter
+0 packets dropped by kernel

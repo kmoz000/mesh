@@ -38,8 +38,10 @@ const (
 	// HealReformBackhaul: the node is reporting but has no usable backhaul link;
 	// instruct it to (re)associate its backhaul STA.
 	HealReformBackhaul
-	// HealRelocate: the node's backhaul link is up but weak; move it to a better
-	// parent/channel so the topology stays high-throughput over time.
+	// HealRelocate reports a weak but live backhaul link. It is an advisory
+	// signal, not a command: Heal carries no verified target BSSID, station
+	// identity, compatible security, or comparable target score. The runtime
+	// must use a separately validated parent trial before changing the link.
 	HealRelocate
 )
 

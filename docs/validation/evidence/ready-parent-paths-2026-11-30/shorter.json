@@ -1,0 +1,74 @@
+{
+  "case": "parent-switch",
+  "controller_trial_id": 1,
+  "controller_outcome": 2,
+  "final_authorized_parent": "42:00:00:00:00:00",
+  "authorized_on": "C",
+  "sent": 81,
+  "received": 76,
+  "maximum_reply_gap_ms": 378.0,
+  "journal": {
+    "clock_resolution_ms": 10,
+    "first_sequence": 1,
+    "origin": "cameshd_agent_action_journal",
+    "version": 1,
+    "boot_id": "60faa1d9-f521-4a5c-a6a1-3fd729dc7643",
+    "process_epoch": "WN3XRHIEK4PKZW54SI5TEFSCUU",
+    "scope": "in_process_parent_trial_calls",
+    "complete": false,
+    "external_owners": "unobserved",
+    "coverage_start_uptime_ms": 38580,
+    "coverage_end_uptime_ms": 41820,
+    "coverage_clock_valid": true,
+    "clock_gaps": 0,
+    "discarded_through_sequence": 0,
+    "last_sequence": 4,
+    "calls_in_progress": 0,
+    "events": [
+      {
+        "sequence": 1,
+        "call_sequence": 1,
+        "at_uptime_ms": 41260,
+        "trial_id": 1,
+        "radio": 13,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "join",
+        "phase": "begin"
+      },
+      {
+        "sequence": 2,
+        "call_sequence": 1,
+        "at_uptime_ms": 41710,
+        "trial_id": 1,
+        "radio": 13,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "join",
+        "phase": "returned"
+      },
+      {
+        "sequence": 3,
+        "call_sequence": 3,
+        "at_uptime_ms": 41820,
+        "trial_id": 1,
+        "radio": 13,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "commit",
+        "phase": "begin"
+      },
+      {
+        "sequence": 4,
+        "call_sequence": 3,
+        "at_uptime_ms": 41820,
+        "trial_id": 1,
+        "radio": 13,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "commit",
+        "phase": "returned"
+      }
+    ]
+  }
+}

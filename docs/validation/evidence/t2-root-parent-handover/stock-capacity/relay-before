@@ -1,0 +1,14 @@
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+0.0.0.0:5201 10116/iperf3
+already_active_sessions=0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+0
+0
+0
+0

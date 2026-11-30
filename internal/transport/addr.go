@@ -8,6 +8,8 @@
 // package is unavailable, so all socket calls are raw syscalls.
 package transport
 
+import "encoding/binary"
+
 // EtherType is the IEEE 802 Local Experimental EtherType 1 (0x88B5) used for
 // WantasticMesh control frames. It is distinct from IEEE 1905.1 (0x893A) so the
 // two can coexist on the same interface.
@@ -33,7 +35,7 @@ func parseLL(sa []byte) (Addr, bool) {
 		return Addr{}, false
 	}
 	var a Addr
-	a.Ifindex = int32(sa[4]) | int32(sa[5])<<8 | int32(sa[6])<<16 | int32(sa[7])<<24
+	a.Ifindex = int32(binary.NativeEndian.Uint32(sa[4:8]))
 	halen := sa[11]
 	if halen >= 6 {
 		copy(a.MAC[:], sa[12:18])

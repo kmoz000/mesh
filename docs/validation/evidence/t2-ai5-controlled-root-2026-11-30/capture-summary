@@ -1,0 +1,10 @@
+attempts 1900 TCP_connected 1592 exact_echo 1592 scheduler_late_over_20ms 0
+same_boot f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35 clock_offset_ms_minmax 1795686414692.15 1795686414699.13
+three_or_more_consecutive_misses 986 1113 319650560 319663260 128
+three_or_more_consecutive_misses 1617 1745 319713660 319726460 129
+three_or_more_consecutive_misses 1849 1899 319736860 319741860 51
+qualifying_raw_failure_runs 3
+rf_rows 86 scored 65 classes {0: 62, 1: 3}
+predict-001.jsonl rows 50 first_uptime_ms 319551970 last_uptime_ms 319649970
+predict-007.jsonl rows 26 first_uptime_ms 319663330 last_uptime_ms 319713330
+predict-013.jsonl rows 10 first_uptime_ms 319726560 last_uptime_ms 319744560

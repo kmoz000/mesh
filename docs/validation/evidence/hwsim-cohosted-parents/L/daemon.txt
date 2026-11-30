@@ -1,0 +1,10 @@
+wmeshd agent started ether=0x88b5 observer-joins=1 boot=bb9051e3dad0bf4b rx_timestamp=true wmm_vo=true busy_poll=0µs
+events: nl80211=true hostapd_listeners=0
+agent: backhaul formation enabled (radio phy41 if=cleafsta ssid="ca-parent-front")
+nl80211: cmd=19 ifindex=10 mac=020000000100
+agent backhaul up: cleafsta <-> 02:00:00:00:01:00 signal=-14dBm rx=54Mbit/s
+parent-service: id=1 stage=baseline bssid=020000000100 upload_bps=14485965 download_bps=14879651 connect_us=13597 upload_connect_us=12652
+nl80211: cmd=20 ifindex=10 mac=020000000100
+nl80211: cmd=19 ifindex=10 mac=420000000100
+parent-service: id=1 stage=candidate bssid=420000000100 upload_bps=15257903 download_bps=15221315 connect_us=375 upload_connect_us=373
+Killed

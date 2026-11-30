@@ -71,3 +71,87 @@ func TestPlanNormalizesEachInterfaceIndependently(t *testing.T) {
 		t.Fatalf("cross-radio demand distorted local weights: %+v", plan)
 	}
 }
+
+func TestHighRatePeersUseComparableCapacityOnEachInterface(t *testing.T) {
+	before := []Sample{sample(1), sample(2)}
+	after := append([]Sample(nil), before...)
+	for i := range after {
+		after[i].TXBytes = 8_000_000
+		after[i].TXPackets = 6000
+	}
+	after[0].RXRate100Kbps, after[0].TXRate100Kbps = 24020, 24020
+	after[1].RXRate100Kbps, after[1].TXRate100Kbps = 6005, 6005
+	check := func(fast, slow int, source string) {
+		t.Helper()
+		plan := Plan(before, after, Config{})
+		if plan[fast].Weight <= plan[slow].Weight || plan[fast].Efficiency <= plan[slow].Efficiency ||
+			plan[fast].EfficiencySource != source || plan[slow].EfficiencySource != source {
+			t.Fatalf("capacity ranking (%s): %+v", source, plan)
+		}
+	}
+	check(0, 1, "phy")
+	// Same delivered bytes, but the radio advertising the faster PHY now
+	// takes four times as much airtime. A measured ranking should reverse.
+	after[0].TXDurationUS, after[1].TXDurationUS = 320000, 80000
+	check(1, 0, "bytes_per_airtime")
+	after[1].HaveDuration = false
+	check(0, 1, "phy")
+	after[1].HaveDuration = true
+	after[1].AssocBootNS = 100
+	check(0, 1, "phy")
+	after[1].AssocBootNS = 0
+	after[1].IfIndex++
+	check(0, 1, "phy")
+}
+
+func TestEpochTrafficWrapResetAndExtremeRates(t *testing.T) {
+	before, after := sample(1), sample(1)
+	before.TXBytesBits, after.TXBytesBits = 32, 32
+	before.TXBytes, after.TXBytes = (1<<32)-1000, 1000
+	after.TXDurationUS = 1000
+	if e := epochTraffic(before, after); e.txBytes != 2000 || e.airRate != 160 {
+		t.Fatalf("32-bit rollover: %+v", e)
+	}
+	before.TXBytes = 1100
+	if e := epochTraffic(before, after); e.txBytes != 0 || e.airRate != 0 {
+		t.Fatal("small reset accepted")
+	}
+	before.TXBytesBits = 64
+	if e := epochTraffic(before, after); e.txBytes != 0 || e.airRate != 0 {
+		t.Fatal("counter-width change accepted")
+	}
+	before.TXBytes, after.TXBytesBits, after.TXBytes = 0, 64, ^uint64(0)
+	if e := epochTraffic(before, after); e.airRate != ^uint32(0) {
+		t.Fatalf("overflow produced rate %d", e.airRate)
+	}
+	after.RXRate100Kbps, after.TXRate100Kbps = ^uint32(0), ^uint32(0)-2
+	if got := phyRate(after); got != ^uint32(0)-1 {
+		t.Fatalf("averaging overflow: %d", got)
+	}
+}
+
+func TestPHYSchedulerUsesTrafficDirection(t *testing.T) {
+	before := []Sample{sample(1), sample(2)}
+	after := append([]Sample(nil), before...)
+	after[0].TXRate100Kbps, after[0].RXRate100Kbps = 1000, 9000
+	after[1].TXRate100Kbps, after[1].RXRate100Kbps = 3000, 3000
+	for _, tc := range []struct {
+		tx, rx uint64
+		want   uint32
+	}{
+		{8_000_000, 0, 1000}, {0, 8_000_000, 9000}, {4_000_000, 4_000_000, 1800},
+		{1_000_000, 7_000_000, 4500}, {1 << 60, 1 << 60, 1800},
+	} {
+		for i := range after {
+			after[i].TXBytes, after[i].RXBytes = tc.tx, tc.rx
+		}
+		plan := Plan(before, after, Config{HysteresisPct: 1})
+		if plan[0].TXBytes != tc.tx || plan[0].RXBytes != tc.rx || plan[0].EfficiencyRate100Kbps != tc.want || (plan[0].Weight > plan[1].Weight) != (tc.want > 3000) {
+			t.Fatalf("tx=%d rx=%d expected PHY %d: %+v", tc.tx, tc.rx, tc.want, plan)
+		}
+	}
+	after[0].TXRate100Kbps = 0
+	if plan := Plan(before, after, Config{}); plan[0].EfficiencySource != "unavailable" {
+		t.Fatalf("missing active TX rate: %+v", plan)
+	}
+}

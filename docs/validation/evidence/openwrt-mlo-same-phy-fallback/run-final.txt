@@ -1,0 +1,17 @@
+fault_uptime 75770.66 302611.04
+OK
+2026-11-30T03:01:05.363033895Z baseline_verified
+2026-11-30T03:01:09.382532379Z primary_service_failed_three_times
+2026-11-30T03:01:09.799244389Z address_and_route_moved
+2026-11-30T03:01:09.80154438Z service_verified_on_same_phy_fallback
+verified_uptime 75773.00 302620.32
+state=DISABLED
+wpa_state=COMPLETED
+ap_mld_addr=02:00:00:00:00:00
+198.18.78.1 from 198.18.78.2 dev single0 uid 0 
+    cache 
+3: single0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    inet 198.18.79.2/30 scope global single0
+       valid_lft forever preferred_lft forever
+    inet 198.18.78.2/30 scope global single0
+       valid_lft forever preferred_lft forever

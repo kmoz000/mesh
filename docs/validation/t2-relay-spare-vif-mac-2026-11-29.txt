@@ -1,0 +1,22 @@
+3 packets transmitted, 3 packets received, 0% packet loss
+admin_down=true
+event={Name:cstakommfkhp1 Ifindex:147 PHY:4 MAC:00:03:7f:12:0a:0a} readback={Name:cstakommfkhp1 Ifindex:147 PHY:4 MAC:00:03:7f:12:0a:0a} read_error=<nil>
+updated={Name:cstakommfkhp1 Ifindex:147 PHY:4 MAC:02:b8:de:a8:56:ac} admin_down=true
+reply={Name:cstakommfkhp1 Ifindex:147 PHY:4 MAC:00:03:7f:12:0a:0a} child_error=<nil> event_error=<nil>
+confirmed=kernel_creation_reply,event,sysfs,socket_cleanup
+0
+Sun Nov 29 21:07:58 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+977adc7ac1110a875b4805c909e5918c21bff3c79aa49f30e8339cc4074b2245  -
+3946
+	channel 1 (5955 MHz), width: 320 MHz, center1: 6105 MHz
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+state=ENABLED
+freq=5955
+num_sta[0]=0
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0
+    cache
+5 packets transmitted, 5 packets received, 0% packet loss
+round-trip min/avg/max = 1.764/2.350/2.926 ms

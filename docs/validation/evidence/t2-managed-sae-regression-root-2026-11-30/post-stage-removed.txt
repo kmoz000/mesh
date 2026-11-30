@@ -1,0 +1,5 @@
+1796018186
+331772.18 1299688.18
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+private_bridge_absent

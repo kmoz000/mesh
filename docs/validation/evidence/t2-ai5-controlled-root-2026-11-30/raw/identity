@@ -1,0 +1,31 @@
+Mon Nov 30 02:32:46 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+319551.67 1252799.30
+f60b8a7f1dc14e44e7226d9fda8fe97b0f1d0b19f50306b02dd48b26ee9b3c66  ./cameshd
+7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4  ./synthetic.bundle
+3ee2ae617981f830cf60b2be79400b28b23cbda68c892f9e2943aaccd6fcda13  ./probe
+198.18.88.4 from 198.18.88.5 dev cawlan5 uid 0 
+    cache 
+Interface csta5
+	ifindex 227
+	wdev 0x200000031
+	addr 0e:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	ssid camesh-trial-local
+	type managed
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	txpower 28.00 dBm
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 604 bytes (4 packets)
+	TX: 984 bytes (10 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 6494.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+collector_uptime=319551 deadline_uptime=319744

@@ -1,0 +1,29 @@
+Mon Nov 30 07:41:05 UTC 2026
+346972.33 1358249.73
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+private_stage_absent
+private_sta_absent
+private_address_absent
+private_rules_absent
+private_listeners_absent
+	type AP
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+state=ENABLED
+freq=5580
+channel=116
+edmg_channel=0
+secondary_channel=1
+0
+1
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 595700971 bytes (82204830 packets)
+	TX: 2647267321 bytes (80755337 packets)
+wireless_uci_identical
+active=
+restored=yes
+quarantined=no
+channel=116

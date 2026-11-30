@@ -1,0 +1,7 @@
+350506.65 1372505.93
+350728
+/tmp/ca-parent-root.AabdBi/cameshd controller -net 0011223344556677 -id 38000000000000000000000000000038 -agents /etc/wmeshd/agents.txt -state /tmp/ca-parent-root.AabdBi/state -status /tmp/ca-parent-root.AabdBi/status.json -protocol-v3-experimental -parent-admin-stations-file /tmp/ca-parent-root.AabdBi/binding.json -auto-parent-experimental -remote-parent-proof-experimental
+stock_pids=
+/tmp/ca-parent-root.AabdBi/cameshd
+ea850862469a017c35068491759fe7d4e2728cdfd6a9aa3ec16f24a06f8050c8  /proc/1736/exe
+sh /tmp/ca-parent-root.AabdBi/guard watch

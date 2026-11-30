@@ -1,0 +1,72 @@
+{
+  "rf_rows": 63,
+  "forecasts": 56,
+  "max_logit_error": 2.220446049250313e-16,
+  "success_echoes": 1156,
+  "service_attempts": 1240,
+  "windows": {
+    "censored": 26,
+    "negative": 18,
+    "positive": 12
+  },
+  "rolling_onsets": [
+    336481693.775266,
+    336511707.590706,
+    336542299.985859
+  ],
+  "outages": [
+    336512060,
+    336513560
+  ],
+  "baselines": {
+    "causal_logistic": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "negative_windows": 18,
+      "episodes_eligible": 3,
+      "episodes_warned": 0,
+      "leads_ms": {}
+    },
+    "tuned_load": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "negative_windows": 18,
+      "episodes_eligible": 3,
+      "episodes_warned": 0,
+      "leads_ms": {}
+    },
+    "traffic_present": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "negative_windows": 18,
+      "episodes_eligible": 3,
+      "episodes_warned": 0,
+      "leads_ms": {}
+    },
+    "earlier_head": {
+      "positive_warnings": 4,
+      "positive_windows": 12,
+      "false_warnings": 1,
+      "negative_windows": 18,
+      "episodes_eligible": 3,
+      "episodes_warned": 3,
+      "leads_ms": {
+        "336481693.775266": 2423.775265991688,
+        "336511707.590706": 6437.590705990791,
+        "336542299.985859": 3029.985858976841
+      }
+    },
+    "no_alarm": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "negative_windows": 18,
+      "episodes_eligible": 3,
+      "episodes_warned": 0,
+      "leads_ms": {}
+    }
+  }
+}

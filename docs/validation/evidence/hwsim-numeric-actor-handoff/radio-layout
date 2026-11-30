@@ -1,0 +1,7 @@
+role=A ifname=causta phy=phy10
+role=B ifname=cubsta phy=phy11
+role=A ifname=ath6 phy=phy11
+role=B ifname=ath7 phy=phy11
+role=C ifname=ath4 phy=phy12
+role=C ifname=ath5 phy=phy13
+role=L ifname=cleafsta phy=phy13

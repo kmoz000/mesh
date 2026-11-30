@@ -1,0 +1,4 @@
+c.gz: OK
+cameshd: OK
+cff4287de68c48e0e400382daf3d31fe4ebf068e3643a5cf483c95d06036e501  cameshd
+cameshd v0.2.0-rc.7.0.20261130195318-5480d4f5b0ad

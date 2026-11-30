@@ -1,0 +1,7 @@
+# T2 split-radio four-address station admission
+
+On 30 November 2026 the root T2 simultaneously held two distinct unassociated station VIFs in four-address mode while both remained administratively down. The 2.4 GHz station used phy0, ifindex 327 and MAC 06:03:7f:12:15:15. The 5 GHz station used phy2, ifindex 328 and MAC 0e:03:7f:12:41:41. Both creation readbacks reported four-address mode off. The kernel acknowledged each explicit SET_INTERFACE request. Both station records were read back while the pair simultaneously existed, and iw independently showed four-address mode on for each.
+
+Both station VIFs were unbridged and had no IPv4 address or supplicant attachment. No association, channel change or forwarding took place. The stock 2.4 and 5 GHz APs had zero clients and retained their prior configuration and identities. The root removed both test VIFs and its private stage. The relay recorded 12 of 12 source-bound 6 GHz echo replies across the check. Physical evidence here qualifies creation and mode control on separate radios. A dual protected upstream association still requires independent WDS peer and forwarding evidence on both paths.
+
+The OpenWrt hwsim check retained two distinct PHY stations and confirmed that SIGKILL released both. Source 83e0bac, physical ARM64 SHA-256 16c8d2066062e2c2df5bb4b6c78dac10ef4fdec72f6841366eb379bd245fc1e8, guard SHA-256 c297744f963018f4b18814e15cdc482607e90bdff51a85bfe1b2daf8b7c2d674.

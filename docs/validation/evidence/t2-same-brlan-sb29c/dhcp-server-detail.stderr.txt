@@ -1,0 +1,1 @@
+reading from file docs/validation/evidence/t2-same-brlan-sb29c/dhcp.pcap, link-type EN10MB (Ethernet), snapshot length 262144

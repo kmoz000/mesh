@@ -1,0 +1,159 @@
+{
+  "38-server.csv": {
+    "complete": true,
+    "max_local_receive_gap_ms": [
+      1699.381633,
+      31,
+      32
+    ],
+    "received": 420,
+    "socket_events": [
+      [
+        "socket",
+        "start",
+        "1796074126133471036",
+        "13544778",
+        "198.18.213.1:54210",
+        "198.18.210.2:53118",
+        "0"
+      ],
+      [
+        "socket",
+        "end",
+        "1796074168134385194",
+        "13544778",
+        "198.18.213.1:54210",
+        "198.18.210.2:53118",
+        "6"
+      ]
+    ]
+  },
+  "39-client.csv": {
+    "complete": true,
+    "max_local_receive_gap_ms": [
+      3446.686714,
+      31,
+      32
+    ],
+    "received": 420,
+    "socket_events": [
+      [
+        "socket",
+        "start",
+        "1796074126135971024",
+        "32804391",
+        "198.18.210.2:53118",
+        "198.18.213.1:54210",
+        "0"
+      ],
+      [
+        "socket",
+        "end",
+        "1796074168137452744",
+        "32804391",
+        "198.18.210.2:53118",
+        "198.18.213.1:54210",
+        "4"
+      ]
+    ]
+  },
+  "agent": [
+    "2026-11-30T21:28:41.959798047Z baseline_verified",
+    "2026-11-30T21:28:50.475262298Z wired_carrier_down_service_route_withdrawn",
+    "2026-11-30T21:28:50.59938616Z service_verified_on_wireless_fallback",
+    "2026-11-30T21:28:50.605023985Z verified_fallback_held",
+    "marked_wired_return_tcp_verified",
+    "marked_wired_return_tcp_verified",
+    "marked_wired_return_tcp_verified",
+    "2026-11-30T21:28:56.578374322Z primary_service_verified_after_return",
+    "2026-11-30T21:28:56.627606353Z baseline_verified"
+  ],
+  "carrier": {
+    "first_next_one": 396638.67,
+    "first_zero": 396636.64,
+    "last_prior_one": 396636.54,
+    "last_zero": 396638.56,
+    "strict_wall_end": 1796074132.1078012,
+    "strict_wall_start": 1796074130.244711
+  },
+  "wifi": {
+    "relay_to_root": {
+      "first_payload_wall": 1796074130.935835,
+      "last_payload_wall": 1796074136.336298,
+      "mirrored_payload_after_return": 0,
+      "mirrored_payload_before_fault": 0,
+      "mirrored_payload_during_zero": 14,
+      "mirrored_zero_length_during_zero": 0,
+      "positive_length_during_zero": 14,
+      "total_payload_segments": 57
+    },
+    "root_to_relay": {
+      "first_payload_wall": 1796074132.683917,
+      "last_payload_wall": 1796074136.438665,
+      "mirrored_payload_after_return": 0,
+      "mirrored_payload_before_fault": 0,
+      "mirrored_payload_during_zero": 0,
+      "mirrored_zero_length_during_zero": 14,
+      "positive_length_during_zero": 0,
+      "total_payload_segments": 42
+    }
+  },
+  "wifi_management": {
+    "received": 115,
+    "sent": 115
+  },
+  "wire": {
+    "relay_to_root": {
+      "first_payload_wall": 1796074126.236605,
+      "last_payload_wall": 1796074129.237252,
+      "mirrored_payload_after_return": 0,
+      "mirrored_payload_before_fault": 31,
+      "mirrored_payload_during_zero": 0,
+      "mirrored_zero_length_during_zero": 0,
+      "positive_length_during_zero": 0,
+      "total_payload_segments": 31
+    },
+    "root_to_relay": {
+      "first_payload_wall": 1796074126.237073,
+      "last_payload_wall": 1796074129.237228,
+      "mirrored_payload_after_return": 0,
+      "mirrored_payload_before_fault": 31,
+      "mirrored_payload_during_zero": 0,
+      "mirrored_zero_length_during_zero": 0,
+      "positive_length_during_zero": 0,
+      "total_payload_segments": 31
+    }
+  },
+  "wire_gateway": {
+    "relay_to_root": {
+      "first_return_payload_root_wall": 1796074136.534104,
+      "from_actual_up_edge_seconds": [
+        4.2821643352508545,
+        4.40927791595459
+      ],
+      "from_first_up_sample_seconds": [
+        4.2821643352508545,
+        4.2992777824401855
+      ],
+      "resumed_payload_segments": 317,
+      "segments_after_daemon_verified": 316
+    },
+    "root_minus_relay_seconds_pre_fault": [
+      -0.002974987030029297,
+      -0.002771139144897461
+    ],
+    "root_to_relay": {
+      "first_return_payload_root_wall": 1796074136.534439,
+      "from_actual_up_edge_seconds": [
+        4.282499313354492,
+        4.4096128940582275
+      ],
+      "from_first_up_sample_seconds": [
+        4.282499313354492,
+        4.299612760543823
+      ],
+      "resumed_payload_segments": 318,
+      "segments_after_daemon_verified": 316
+    }
+  }
+}

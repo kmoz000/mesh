@@ -1,0 +1,27 @@
+binary_sha256=d86c92bee8a5f9f4389b592ae3f15b32119cf1e7ff869dd1a3f1d3ba42c97068
+vendor_ie_before=sentinel_present,mesh_absent
+forming backhaul: wmbhsta0 (phy40) -> SSID "wmesh-bh" [4addr]
+associated: wmbhsta0 <-> 42:00:00:00:00:00
+  peer: signal=-14dBm rx=6.0Mbit/s tx=6.0Mbit/s
+upstream_sta_flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+agent_standby=adopted phy=phy40 bssid=42:00:00:00:00:00 station=42:00:00:00:02:00 fouraddr=on
+phase=baseline active=a-wire other_master=none upstream_fdb=c-wire client_replies=3/3
+carrier_down_to_membership_s=0.51
+phase=carrier_down active=wmbhsta0 other_master=none upstream_fdb=wmbh0.sta1 client_replies=3/3
+carrier_return_to_membership_s=2.11
+phase=carrier_return active=a-wire other_master=none upstream_fdb=c-wire client_replies=3/3
+carrier_up_blackhole_to_membership_s=1.48
+phase=carrier_up_blackhole active=wmbhsta0 other_master=none upstream_fdb=wmbh0.sta1 client_replies=3/3
+health_return_to_membership_s=2.13
+phase=health_return active=a-wire other_master=none upstream_fdb=c-wire client_replies=3/3
+237 packets transmitted, 205 received, 13.5021% packet loss, time 14447ms
+longest_reply_gap_s=1.502
+vendor_ie_during=sentinel_absent,mesh_present
+mesh_control_inside=39 mesh_control_outside=15 outside_icmp=2
+agent uplink: bridge br-mesh now forwards via a-wire
+agent uplink: bridge br-mesh now forwards via wmbhsta0
+agent uplink: bridge br-mesh now forwards via a-wire
+agent uplink: bridge br-mesh now forwards via wmbhsta0
+agent uplink: bridge br-mesh now forwards via a-wire
+phase=stopped active=a-wire other_master=none upstream_fdb=c-wire client_replies=3/3
+agent_exit=observed standby_still_associated=yes

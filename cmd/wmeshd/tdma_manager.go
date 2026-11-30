@@ -18,21 +18,35 @@ import (
 // timing remains in the kernel/firmware scheduler; this manager measures,
 // computes, applies, verifies and rolls back relative station weights.
 type tdmaManager struct {
-	enabled    bool
-	interfaces []string
-	interval   time.Duration
-	planCfg    ptmp.Config
+	enabled      bool
+	applyEnabled bool
+	interfaces   []string
+	interval     time.Duration
+	planCfg      ptmp.Config
 
 	mu        sync.Mutex
 	previous  []ptmp.Sample
 	running   bool
 	stopped   bool
-	applied   bool
 	announced bool
 	verified  bool
-	baseline  map[string]uint16
+	owned     map[tdmaReceipt]ptmp.Allocation
+	collect   func(string, []string) ([]ptmp.Sample, []ptmp.Interface, error)
+	apply     func([]ptmp.Allocation) ([]ptmp.Allocation, error)
+	restore   func([]ptmp.Allocation) error
 	nextTry   time.Time
 	wg        sync.WaitGroup
+}
+
+type tdmaStation struct {
+	iface string
+	index int
+	mac   [6]byte
+}
+
+type tdmaReceipt struct {
+	station tdmaStation
+	weight  uint16
 }
 
 func envEnabled(name string) bool {
@@ -84,6 +98,9 @@ func newTDMAManagerFromEnv() (*tdmaManager, error) {
 		m.interval = time.Duration(ms) * time.Millisecond
 	}
 	m.enabled = true
+	m.applyEnabled = envEnabled("WMESH_TDMA_APPLY_EXPERIMENTAL")
+	m.collect, m.apply, m.restore = ptmp.Collect, ptmp.ApplyTracked, ptmp.RestoreOwned
+	m.owned = make(map[tdmaReceipt]ptmp.Allocation)
 	m.interfaces = splitInterfaces(os.Getenv("WMESH_TDMA_INTERFACES"))
 	m.planCfg = ptmp.Config{BaseWeight: base, MinWeight: minWeight, MaxWeight: maxWeight,
 		IdleAfterMs: 5000, HysteresisPct: 8, MaxStepPct: 25}
@@ -114,7 +131,7 @@ func (m *tdmaManager) work() {
 		m.running = false
 		m.mu.Unlock()
 	}()
-	curr, ifaces, err := ptmp.Collect("/", m.interfaces)
+	curr, ifaces, err := m.collect("/", m.interfaces)
 	if err != nil {
 		m.fail(err)
 		return
@@ -123,54 +140,65 @@ func (m *tdmaManager) work() {
 	prev := append([]ptmp.Sample(nil), m.previous...)
 	m.mu.Unlock()
 	plan := ptmp.Plan(prev, curr, m.planCfg)
-	m.mu.Lock()
-	if m.baseline == nil {
-		m.baseline = make(map[string]uint16, len(plan))
+	// One worker runs at a time. Keep only ownership confirmed by the
+	// complete collection, including the last weight we actually wrote.
+	live := make(map[tdmaStation]ptmp.Sample, len(curr))
+	for _, s := range curr {
+		live[tdmaStation{s.Interface, s.IfIndex, s.MAC}] = s
 	}
-	for i := range plan {
-		key := plan[i].Interface + "/" + ptmp.FormatMAC(plan[i].MAC)
-		if weight, ok := m.baseline[key]; ok {
-			plan[i].OldWeight = weight
-			plan[i].HaveOldWeight = true
+	for key := range m.owned {
+		s, exists := live[key.station]
+		if !exists || (s.HaveWeight && s.CurrentWeight != 0 && s.CurrentWeight != key.weight) {
+			delete(m.owned, key)
 		}
 	}
+	m.mu.Lock()
+	stopped := m.stopped
 	m.mu.Unlock()
-	writes := 0
-	if len(plan) > 0 {
-		var applyErr error
-		writes, applyErr = ptmp.Apply(plan)
-		if applyErr != nil {
-			m.fail(applyErr)
-			m.mu.Lock()
-			m.previous = append(m.previous[:0], curr...)
-			m.mu.Unlock()
-			return
-		}
-	}
-	m.mu.Lock()
-	if m.stopped {
-		m.mu.Unlock()
+	if stopped {
 		return
 	}
-	m.previous = append(m.previous[:0], curr...)
-	if writes > 0 {
-		m.applied = true
-		for _, allocation := range plan {
-			key := allocation.Interface + "/" + ptmp.FormatMAC(allocation.MAC)
-			if _, exists := m.baseline[key]; !exists {
-				m.baseline[key] = allocation.OldWeight
+	var changed []ptmp.Allocation
+	if m.applyEnabled && len(plan) > 0 {
+		changed, err = m.apply(plan)
+	}
+	// close waits for this worker. Account for an in-flight write even if
+	// shutdown began while the driver was applying it.
+	for _, a := range changed {
+		station := tdmaStation{a.Interface, a.IfIndex, a.MAC}
+		previous := tdmaReceipt{station, a.OldWeight}
+		if old, ok := m.owned[previous]; ok {
+			a.OldWeight = old.OldWeight
+			// A failed epoch with unreadable rollback can have left either
+			// the previous value or the attempted value in the driver.
+			if err == nil {
+				delete(m.owned, previous)
 			}
 		}
+		if a.Weight != a.OldWeight {
+			m.owned[tdmaReceipt{station, a.Weight}] = a
+		}
+	}
+	m.mu.Lock()
+	m.previous = append(m.previous[:0], curr...)
+	if err != nil || m.stopped {
+		m.mu.Unlock()
+		if err != nil {
+			m.fail(err)
+		}
+		return
 	}
 	first := !m.announced
-	becameVerified := len(plan) > 0 && !m.verified
-	if len(plan) > 0 {
+	becameVerified := m.applyEnabled && len(changed) > 0 && !m.verified
+	if becameVerified {
 		m.verified = true
 	}
 	m.announced = true
 	m.mu.Unlock()
 	if becameVerified {
 		fmt.Printf("enhanced PTMP scheduler active: interfaces=%d stations=%d enforcement=nl80211-readback\n", len(ifaces), len(plan))
+	} else if first && !m.applyEnabled {
+		fmt.Printf("PTMP scheduler planning only: interfaces=%d; weight writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1\n", len(ifaces))
 	} else if first {
 		fmt.Printf("enhanced PTMP scheduler armed: interfaces=%d; waiting for an associated station to verify enforcement\n", len(ifaces))
 	}
@@ -193,11 +221,15 @@ func (m *tdmaManager) close() {
 	m.mu.Unlock()
 	m.wg.Wait()
 	m.mu.Lock()
-	applied := m.applied
-	baseline := m.baseline
-	names := append([]string(nil), m.interfaces...)
+	var changes []ptmp.Allocation
+	for _, a := range m.owned {
+		changes = append(changes, a)
+	}
+	clear(m.owned)
 	m.mu.Unlock()
-	if applied {
-		_ = ptmp.Restore("/", names, baseline)
+	if len(changes) > 0 {
+		if err := m.restore(changes); err != nil {
+			fmt.Fprintln(os.Stderr, "PTMP shutdown:", err)
+		}
 	}
 }

@@ -1,0 +1,10 @@
+cold_start station_absent=1 route_absent=1 source_option_absent=1
+cameshd: capable source discovery failed: wmeshd parent-capable: intended interface is not a live managed station; continuing without parent switching
+instance_command=/usr/sbin/cameshd agent -net 574d534801020304 -controller-id c0000000000000000000000000000001 -key-file /etc/wmeshd/control.key -key-id 1 -status /tmp/wmesh-status.json -id b0000000000000000000000000000003
+0.15
+10.77.0.1 dev br-mesh  src 10.77.0.3
+address_added_after_association pid=27211 start_ticks=1639635
+1.08
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+negative_control same_process=27211 parent=42:00:00:00:03:00 reachable=1 parent_worker_absent=1

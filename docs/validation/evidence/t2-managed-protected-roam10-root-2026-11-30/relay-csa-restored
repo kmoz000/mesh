@@ -1,0 +1,21 @@
+watchdog=13909 deadline=330013
+aligned freq=2417 width=20
+restored freq=2462 width=20
+330013
+330014.10 1293013.15
+Interface ath0
+	ifindex 22
+	wdev 0x2
+	addr 00:03:7f:12:83:83
+	mld_addr 00:00:00:00:00:00
+	ssid SkyNet-Free
+	type AP
+	wiphy 0
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+	txpower 29.00 dBm
+1
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0
+    cache
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+relay_guard_stage_absent

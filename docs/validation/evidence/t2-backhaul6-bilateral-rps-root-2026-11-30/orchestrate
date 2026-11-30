@@ -1,0 +1,32 @@
+set -eu
+d=build/backhaul6-rps-both
+root_s=$(cat "$d/stage"); relay_s=/tmp/ca-bh6-rps39.bBcjid
+rt(){ ssh -S /tmp/ca-roam10-38 root@10.255.255.38 "cd '$root_s' && $1"; }
+ag(){ ssh -S /tmp/ca-bh6-two-ether root@192.168.24.252 "cd '$relay_s' && $1"; }
+both(){
+    op=$1
+    rt "sh ./guard $op" > "$d/root-$op" & p=$!
+    ag "sh ./guard $op" > "$d/relay-$op" & q=$!
+    r=0; wait "$p" || r=1; wait "$q" || r=1
+    [ "$r" = 0 ]
+}
+check(){
+    expected=$1
+    rt "for c in /sys/class/net/wmbh0/queues/rx-*/rps_cpus; do cat \$c; done" > "$d/root-$phase.masks"
+    ag "for c in /sys/class/net/wmbhsta0/queues/rx-*/rps_cpus; do cat \$c; done" > "$d/relay-$phase.masks"
+    for side in root relay; do
+        [ "$(grep -cx "$expected" "$d/$side-$phase.masks")" = 4 ]
+    done
+}
+trap 'rt "sh ./guard restore" >"$d/root-final" || :; ag "sh ./guard restore" >"$d/relay-final" || :' EXIT
+both start
+for phase in A1 B A2; do
+    expected=0
+    if [ "$phase" = B ]; then both apply; expected=b; fi
+    if [ "$phase" = A2 ]; then both restore; fi
+    check "$expected"
+    rt "sh run $phase" | tee "$d/$phase.log"
+    grep -q "^$phase-down rc=0" "$d/$phase.log"
+done
+rt 'tar czf - bench original ident' > "$d/bench.tgz"
+test -s "$d/bench.tgz"; tar xzf "$d/bench.tgz" -C "$d"

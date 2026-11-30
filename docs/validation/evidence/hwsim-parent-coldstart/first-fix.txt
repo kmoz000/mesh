@@ -1,0 +1,14 @@
+cold_start station_absent=1 route_absent=1 source_option_absent=1
+instance_command=/usr/sbin/cameshd agent -net 574d534801020304 -controller-id c0000000000000000000000000000001 -key-file /etc/wmeshd/control.key -key-id 1 -status /tmp/wmesh-status.json -id b0000000000000000000000000000003 -protocol-v3-experimental -parent-trial-experimental -parent-trial-discovered-target-experimental -parent-trial-root-ip 10.77.0.1 -parent-trial-discover-source
+0.15
+10.77.0.1 dev br-mesh  src 10.77.0.3
+address_added_after_association pid=28470 start_ticks=1643888
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+7.55
+0.00
+sent=127 received=121 max_reply_gap_ms=436.9
+cold_shortcut same_process=28470 start_ticks=1643888
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00

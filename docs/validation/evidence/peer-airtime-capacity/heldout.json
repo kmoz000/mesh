@@ -1,0 +1,34 @@
+{
+  "seed": 261202,
+  "epochs_per_episode": 40,
+  "profiles": {
+    "airtime_available": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2100.66,
+        "mean_slowest_client_mbps": 257.21,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2346.55,
+        "mean_slowest_client_mbps": 245.6,
+        "minimum_client_airtime_fraction": 0.0588628762541806
+      }
+    },
+    "phy_only": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2100.66,
+        "mean_slowest_client_mbps": 257.21,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2343.51,
+        "mean_slowest_client_mbps": 245.84,
+        "minimum_client_airtime_fraction": 0.05906040268456376
+      }
+    }
+  }
+}

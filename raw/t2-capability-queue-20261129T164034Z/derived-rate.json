@@ -1,0 +1,5 @@
+{
+  "separate_min_mbps": 1242.7909789532766,
+  "formula": "floor_to_25M(0.65 * min / 4)",
+  "per_stream_mbps": 200
+}

@@ -1,0 +1,11 @@
+Mon Nov 30 06:27:52 UTC 2026
+908.49 3625.05
+hwsim_absent
+absent:/tmp/ca-rx-link-remove-control
+absent:/tmp/ca-rx-link-remove-remove
+absent:/tmp/ca-rx-drop-2412
+absent:/tmp/ca-rx-drop-5180
+absent:/tmp/ca-rx-medium-fixed
+absent:/tmp/ca-t2-probe
+absent:/tmp/ca-hostapd-upstream
+absent:/tmp/ca-hwsim-link-remove.sh

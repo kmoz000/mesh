@@ -1,0 +1,12 @@
+capndhb1: AP-STA-CONNECTED 06:03:7f:12:46:46
+capndhb1: STA 06:03:7f:12:46:46 WPA: pairwise key handshake completed (RSN)
+Enable 4-address WDS mode for STA 06:03:7f:12:46:46 (aid 1)
+nl80211: Set WDS STA addr=06:03:7f:12:46:46 aid=1 val=1 name=capndhb1.sta1
+nl80211: Create interface iftype 4 (AP_VLAN)
+Failed to create interface capndhb1.sta1: -22 (Invalid argument)
+nl80211: Set WDS STA addr=06:03:7f:12:46:46 aid=1 val=0 name=capndhb1.sta1
+[306161.402481] wlan: [10258:E:ANY] osif_create_wds_ext_netdev_alloc: Invalid AP VLAN number capndhb1.sta1:-1
+HOST MANAGED WDS nodes: 0
+       22 capndhb1.fixture
+       22 crb000935b5.fixture
+       44 total

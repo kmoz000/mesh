@@ -1,0 +1,11 @@
+bench: OK
+goos: linux
+goarch: arm64
+pkg: wantasticmesh/internal/predict
+BenchmarkRuleStudent/predict         	   34236	      7001 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRuleStudent/predict         	   34741	      6941 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRuleStudent/predict         	   66289	      3062 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRuleStudent/observe         	   77541	      3092 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRuleStudent/observe         	   76245	      3101 ns/op	       0 B/op	       0 allocs/op
+BenchmarkRuleStudent/observe         	   77080	      3094 ns/op	       0 B/op	       0 allocs/op
+PASS

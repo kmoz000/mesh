@@ -1,0 +1,137 @@
+{
+  "abrupt-heavy-5202.json": {
+    "received_bytes": 477903712,
+    "receiver_mbps": 347.384,
+    "duration_s": 11.005759,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "abrupt-heavy-5203.json": {
+    "received_bytes": 473306312,
+    "receiver_mbps": 343.992,
+    "duration_s": 11.007377,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "abrupt-heavy-5204.json": {
+    "received_bytes": 570467112,
+    "receiver_mbps": 414.76,
+    "duration_s": 11.003331,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "abrupt-heavy-5205.json": {
+    "received_bytes": 584773352,
+    "receiver_mbps": 425.162,
+    "duration_s": 11.003295,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "reverse-heavy-5202.json": {
+    "received_bytes": 530803496,
+    "receiver_mbps": 386.036,
+    "duration_s": 11.00007,
+    "reverse": true,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "reverse-heavy-5203.json": {
+    "received_bytes": 481743808,
+    "receiver_mbps": 350.356,
+    "duration_s": 11.000088,
+    "reverse": true,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "reverse-heavy-5204.json": {
+    "received_bytes": 522758392,
+    "receiver_mbps": 380.184,
+    "duration_s": 11.000109,
+    "reverse": true,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "reverse-heavy-5205.json": {
+    "received_bytes": 352725560,
+    "receiver_mbps": 256.526,
+    "duration_s": 11.000086,
+    "reverse": true,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "reverse-moderate-5202.json": {
+    "received_bytes": 720352080,
+    "receiver_mbps": 480.232,
+    "duration_s": 12.000078,
+    "reverse": true,
+    "streams": 4,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "rise-heavy-5202.json": {
+    "received_bytes": 603655272,
+    "receiver_mbps": 438.815,
+    "duration_s": 11.005186,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "rise-heavy-5203.json": {
+    "received_bytes": 603223768,
+    "receiver_mbps": 438.602,
+    "duration_s": 11.002651,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "rise-heavy-5204.json": {
+    "received_bytes": 442310424,
+    "receiver_mbps": 321.619,
+    "duration_s": 11.002081,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "rise-heavy-5205.json": {
+    "received_bytes": 594157840,
+    "receiver_mbps": 432.009,
+    "duration_s": 11.002693,
+    "reverse": false,
+    "streams": 2,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "rise-moderate-5202.json": {
+    "received_bytes": 600309760,
+    "receiver_mbps": 480.147,
+    "duration_s": 10.002101,
+    "reverse": false,
+    "streams": 4,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  },
+  "steady-moderate-5202.json": {
+    "received_bytes": 2127560704,
+    "receiver_mbps": 739.934,
+    "duration_s": 23.002715,
+    "reverse": false,
+    "streams": 4,
+    "source": "10.98.98.1",
+    "destination": "10.98.98.2"
+  }
+}

@@ -1,0 +1,14 @@
+Mon Nov 30 06:27:36 UTC 2026
+892.43 3560.99
+NAME="OpenWrt"
+VERSION="24.10.4"
+ID="openwrt"
+ID_LIKE="lede openwrt"
+hostapd v2.11
+2eae2328c2445c96d139118bf4e719a2c7b94ff36e0cbe40daf6b873816c40fc  /tmp/ca-rx-medium-fixed
+7e5549d18db4241a4aa2f2fe6cae77a5fb4a65ff05d905a7aa6fc1579cd0481f  /tmp/ca-hostapd-upstream
+aa788b3f9bb6bfc95dc4a6a6f31f08588731a4b85d690fbf398e3461b527ad21  /tmp/ca-t2-probe
+75dbdf790a89705015c5803b46e82afd83d35528a723c2ba29b2f85324e9e820  /tmp/ca-hwsim-link-remove.sh
+hwsim_absent
+marker_absent:/tmp/ca-rx-drop-2412
+marker_absent:/tmp/ca-rx-drop-5180

@@ -1,0 +1,8 @@
+Mon Nov 30 21:02:00 UTC 2026
+supervisor=32351
+create ca24wa: invalid argument
+holder_exit=1
+protected_baseline_restored
+protected_baseline_ok
+da6605b646a71097e1f107c80194f1bf3040b2ac23e8f9c8e4879beaf0da4ff7  /tmp/camesh-dual-wds24-sta/run/before
+Mon Nov 30 21:02:07 UTC 2026

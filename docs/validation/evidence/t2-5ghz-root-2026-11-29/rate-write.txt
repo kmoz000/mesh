@@ -1,0 +1,10 @@
+guard: OK
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+    cache
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.651/2.651/2.651 ms
+setter_reported_error
+readback=1 0 5000 64 0 1000
+applied watchdog=31954 deadline=303753

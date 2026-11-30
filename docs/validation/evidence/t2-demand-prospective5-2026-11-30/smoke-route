@@ -1,0 +1,52 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+336455.32 1317971.31
+28c3fb1ac3856f861f874659b9ff18dbf44712f574d84df2f34f6c50199dbe05  cameshd
+e3653e7740297efc677619630c36a069e1bdab278cf5a553c65ecfda25deb44d  probe
+94da6032a0fae6d07c622d55ec8993eb5de76917b0c05467b273901636fd5a2e  plan
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+198.18.88.2 from 198.18.88.1 dev capkfbfffnk1 uid 0
+Interface capkfbfffnk1
+	ifindex 256
+	wdev 0x20000003a
+	addr 0e:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	ssid camesh-trial-local
+	type AP
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	txpower 28.00 dBm
+256
+Station 06:03:7f:12:46:46 (on capkfbfffnk1)
+	inactive time:	29000 ms
+	rx bytes:	2554
+	rx packets:	28
+	tx bytes:	336
+	tx packets:	2
+	tx retries:	0
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-32 dBm
+	signal avg:	-31 [-122, -120, -123, -126] dBm
+	tx bitrate:	(unknown)
+	rx bitrate:	4270.4 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	29 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1796022870355 ms
+06:03:7f:12:46:46    1  149   6M   2402M  -31     -31     -20    0      0   65535   EPs  ETWt NULL    0          b        2882400           AWPSM           gGTRs 00:00:29     RSN WME IEEE80211_MODE_11BEA_EHT80  4 4   0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+1

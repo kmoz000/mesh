@@ -17,7 +17,16 @@ type qsdkStatusView struct {
 	Available  bool   `json:"available"`
 	ReadErrors int    `json:"read_errors"`
 	Radios     []struct {
-		Radio                string `json:"radio"`
+		Radio  string `json:"radio"`
+		Groups []struct {
+			ID    int     `json:"group_id"`
+			Limit *uint32 `json:"limit_mbps"`
+		} `json:"groups"`
+		Stations []struct {
+			MAC   string  `json:"mac"`
+			Limit *uint32 `json:"limit_mbps"`
+			Quota *uint64 `json:"quota_bytes"`
+		} `json:"stations"`
 		Enabled              bool   `json:"enabled"`
 		LimitMbps            int    `json:"limit_mbps"`
 		SlotMS               int    `json:"slot_ms"`
@@ -76,12 +85,61 @@ func TestQSDKTDMAStatusPresentAndAbsent(t *testing.T) {
 	if r.Radio != "wifi2" || !r.Enabled || r.LimitMbps != 5000 || r.SlotMS != 10 || r.VAPCount != 2 || r.StationCount != 1 || r.ActiveStationCount != 1 || r.TXDroppedPackets != 0 || r.RXDroppedPackets != 3 || !r.DropCountersComplete {
 		t.Fatalf("radio summary: %+v", r)
 	}
+	if len(r.Groups) != 1 || r.Groups[0].Limit != nil || len(r.Stations) != 1 || r.Stations[0].Limit != nil || r.Stations[0].Quota != nil {
+		t.Fatalf("absent group/station fields confused with observed zero: %+v", r)
+	}
 	if err := os.WriteFile(filepath.Join(base, "stats"), []byte("broken"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	bad := testQSDKStatusAt(t, root)
 	if !bad.Available || bad.ReadErrors != 1 || len(bad.Radios) != 0 {
 		t.Fatalf("malformed driver status: %+v", bad)
+	}
+}
+
+func TestT2NativeWDSCapacityReadbacks(t *testing.T) {
+	fixtures := filepath.Join("..", "..", "docs", "validation", "evidence", "t2-native-wds-capacity-root-2026-11-29")
+	for _, test := range []struct {
+		phase              string
+		radio, peer, quota int
+	}{
+		{"live-raise", 5000, 30, 251658},
+		{"fresh-raise", 5000, 5000, 41943040},
+		{"restored-empty", 30, 0, 0},
+	} {
+		t.Run(test.phase, func(t *testing.T) {
+			root := t.TempDir()
+			radio := filepath.Join(root, "wifi1")
+			if err := os.Mkdir(radio, 0700); err != nil {
+				t.Fatal(err)
+			}
+			for _, file := range []string{"cfg", "stats"} {
+				raw, err := os.ReadFile(filepath.Join(fixtures, test.phase+"-"+file+".txt"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(radio, file), raw, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			status := testQSDKStatusAt(t, root)
+			if status.ReadErrors != 0 || len(status.Radios) != 1 || status.Radios[0].LimitMbps != test.radio {
+				t.Fatalf("radio readback: %+v", status)
+			}
+			r := status.Radios[0]
+			if test.peer == 0 {
+				if len(r.Stations) != 0 || len(r.Groups) != 0 {
+					t.Fatalf("stale driver entries: %+v", r)
+				}
+				return
+			}
+			if len(r.Groups) != 1 || r.Groups[0].Limit == nil || int(*r.Groups[0].Limit) != test.peer ||
+				len(r.Stations) != 1 || r.Stations[0].MAC != "06:03:7f:12:46:46" ||
+				r.Stations[0].Limit == nil || int(*r.Stations[0].Limit) != test.peer ||
+				r.Stations[0].Quota == nil || int(*r.Stations[0].Quota) != test.quota {
+				t.Fatalf("station and group readback: %+v", r)
+			}
+		})
 	}
 }
 

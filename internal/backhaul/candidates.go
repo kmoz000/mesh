@@ -87,6 +87,8 @@ func candidateFromDetail(row candidateRow, detail string, now time.Time, maxAge 
 		Age:        time.Duration(seconds) * time.Second,
 	}
 	switch {
+	case strings.Contains(flags, "FT/SAE"):
+		a.AKMAdvertised = "FT-SAE"
 	case strings.Contains(flags, "PSK+SAE") || strings.Contains(flags, "SAE+PSK"):
 		a.AKMAdvertised = "PSK+SAE"
 	case strings.Contains(flags, "-SAE-"):
@@ -95,8 +97,21 @@ func candidateFromDetail(row candidateRow, detail string, now time.Time, maxAge 
 		a.AKMAdvertised = "PSK"
 	}
 	if v := statusField(detail, "ieee80211w"); v != "" {
-		if n, err := strconv.ParseUint(v, 10, 8); err == nil && n <= 2 {
-			a.PMF, a.PMFKnown = uint8(n), true
+		n, err := strconv.ParseUint(v, 10, 8)
+		if err != nil || n > 2 {
+			return Candidate{}, false
+		}
+		a.PMF, a.PMFKnown = uint8(n), true
+	}
+	for _, key := range []string{"ie", "beacon_ie"} {
+		if raw := statusField(detail, key); raw != "" {
+			akm, pmf, ok := cachedRSN(raw)
+			if !ok || a.AKMAdvertised != akm || (a.PMFKnown && a.PMF != pmf) {
+				// Retain the BSS as telemetry but withhold trial security proof.
+				a.PMF, a.PMFKnown = 0, false
+				break
+			}
+			a.PMF, a.PMFKnown = pmf, true
 		}
 	}
 	return a, true
@@ -124,4 +139,52 @@ func sortCandidates(c []Candidate) {
 		}
 		return false
 	})
+}
+
+// ProtectedSAENeighbor checks the advertised identity and RSN parameters of
+// one exact BSS before reconnecting a managed WPA3 station to its own ESS.
+func ProtectedSAENeighbor(detail string, bssid [6]byte, ssid string, maxAge time.Duration) bool {
+	freq, err := strconv.Atoi(statusField(detail, "freq"))
+	if err != nil || freq <= 0 || ssid == "" {
+		return false
+	}
+	c, ok := candidateFromDetail(candidateRow{bssid: bssid, ssid: ssid, freq: freq}, detail, time.Now(), maxAge)
+	return ok && c.AKMAdvertised == "SAE" && c.PMFKnown && c.PMF == 2
+}
+
+// ProtectedFTSAENeighbor requires exact FT-SAE, mandatory PMF, and a matching
+// mobility domain. The caller must still verify target authorization.
+func ProtectedFTSAENeighbor(detail string, bssid [6]byte, ssid, mobilityDomain string, maxAge time.Duration) bool {
+	freq, err := strconv.Atoi(statusField(detail, "freq"))
+	if err != nil || freq <= 0 || ssid == "" || len(mobilityDomain) != 4 {
+		return false
+	}
+	c, ok := candidateFromDetail(candidateRow{bssid: bssid, ssid: ssid, freq: freq}, detail, time.Now(), maxAge)
+	if !ok || c.AKMAdvertised != "FT-SAE" || !c.PMFKnown || c.PMF != 2 {
+		return false
+	}
+	found := false
+	for _, key := range []string{"ie", "beacon_ie"} {
+		if raw := statusField(detail, key); raw != "" {
+			md, ok := cachedMobilityDomain(raw)
+			if !ok || md != strings.ToLower(mobilityDomain) {
+				return false
+			}
+			found = true
+		}
+	}
+	return found
+}
+
+// ProtectedFTSAEPair ties the target's mobility domain to the currently
+// associated source BSS rather than trusting a free-form caller value.
+func ProtectedFTSAEPair(sourceDetail, targetDetail string, source, target [6]byte, ssid string, maxAge time.Duration) bool {
+	for _, key := range []string{"ie", "beacon_ie"} {
+		if raw := statusField(sourceDetail, key); raw != "" {
+			md, ok := cachedMobilityDomain(raw)
+			return ok && ProtectedFTSAENeighbor(sourceDetail, source, ssid, md, maxAge) &&
+				ProtectedFTSAENeighbor(targetDetail, target, ssid, md, maxAge)
+		}
+	}
+	return false
 }

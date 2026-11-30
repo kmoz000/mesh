@@ -1,0 +1,94 @@
+#!/bin/sh
+set -eu
+umask 077
+D=$(pwd -P)
+case "$D" in /tmp/ca-tagshape.??????) ;; *) exit 2;; esac
+test "$(stat -c '%u:%a' "$D")" = 0:700
+side=$(cat side); ns=caqclient; vh=caqveth; vn=caqpeer
+tag=4090; rootip=198.18.97.1; nodeip=198.18.97.6
+case "$side" in root) orig=br-lan; vlan=cavlr4090; radio=wmbh0; peer=00:03:7f:12:1b:1b; eth=192.168.24.252;; relay) orig=wmbhsta0; vlan=cavls4090; radio=wmbhsta0; peer=02:03:7f:12:dd:df; eth=192.168.24.250;; *) exit 2;; esac
+up(){ cut -d. -f1 /proc/uptime; }
+healthy(){ [ "$(cat /sys/class/net/eth0/carrier)" = 1 ] && ip route get "$eth" | grep -q ' dev eth0 ' && iw dev "$radio" station get "$peer" | grep -q 'Station '; }
+identity(){ cat /proc/sys/kernel/random/boot_id "/sys/class/net/$orig/ifindex" "/sys/class/net/$radio/ifindex"; }
+pre(){
+ healthy
+ [ "$(cat /sys/class/net/br-lan/bridge/vlan_filtering)" = 0 ]
+ if ip -4 route show table all | grep -q '198\.18\.97\.'; then return 1; fi
+ if ip -4 addr show | grep -q '198\.18\.97\.'; then return 1; fi
+ if awk -F'|' '$2+0==4090{x=1} END{exit !x}' /proc/net/vlan/config; then return 1; fi
+ if bridge vlan show | grep -wq 4090; then return 1; fi
+ for x in "$vlan" "$vh" "$vn"; do test ! -e "/sys/class/net/$x"; done
+ test ! -e "/var/run/netns/$ns"
+ test "$(cat /proc/sys/net/ipv4/ip_forward)" = 1
+ case "$side" in root) test "$(pidof cameshd)" = 19472;; relay) test "$(pidof wmeshd)" = 23267;; esac
+}
+rule(){
+ action=$1; table=$2; shift 2
+ case "$action" in add) iptables -I "$table" 1 "$@" -m comment --comment "${D##*/}" -j ACCEPT;;
+ del) if iptables -C "$table" "$@" -m comment --comment "${D##*/}" -j ACCEPT >/dev/null 2>&1; then iptables -D "$table" "$@" -m comment --comment "${D##*/}" -j ACCEPT; fi;; esac
+}
+firewall(){
+ a=$1
+ if [ "$side" = root ]; then
+ rule "$a" INPUT -i "$vlan" -s "$nodeip/32" -d "$rootip/32" -p tcp --dport 5202:5206
+ rule "$a" INPUT -i "$vlan" -s "$nodeip/32" -d "$rootip/32" -p icmp --icmp-type echo-request
+ else
+ rule "$a" FORWARD -i "$vh" -o "$vlan" -s "$nodeip/32" -d "$rootip/32" -p tcp --dport 5202:5206
+ rule "$a" FORWARD -i "$vlan" -o "$vh" -s "$rootip/32" -d "$nodeip/32" -p tcp --sport 5202:5206
+ rule "$a" FORWARD -i "$vh" -o "$vlan" -s "$nodeip/32" -d "$rootip/32" -p icmp --icmp-type echo-request
+ rule "$a" FORWARD -i "$vlan" -o "$vh" -s "$rootip/32" -d "$nodeip/32" -p icmp --icmp-type echo-reply
+ fi
+}
+ownlink(){ [ -e "/sys/class/net/$1" ] && [ "$(cat "/sys/class/net/$1/ifindex")" = "$(cat "$1.idx")" ]; }
+pidrecord(){ echo "$1 $(awk '{print $22}' "/proc/$1/stat")" >>pids; }
+clean(){
+ [ "$(identity)" = "$(cat ident)" ]; firewall del
+ if [ -e pids ]; then while read -r p t; do if [ -e "/proc/$p/stat" ] && [ "$(awk '{print $22}' "/proc/$p/stat")" = "$t" ]; then kill "$p" || :; fi; done <pids; fi
+ if [ "$side" = relay ] && [ -e nsid ] && [ -e "/var/run/netns/$ns" ]; then
+ [ "$(stat -Lc '%d:%i' "/var/run/netns/$ns")" = "$(cat nsid)" ]
+ ip netns del "$ns"
+ fi
+ for x in "$vh" "$vlan"; do if [ -e "$x.idx" ] && [ -e "/sys/class/net/$x" ]; then ownlink "$x"; ip link del dev "$x"; fi; done
+ test ! -e "/sys/class/net/$vlan"; test ! -e "/sys/class/net/$vh"; test ! -e "/var/run/netns/$ns"
+ : >restored; echo restored
+}
+case "$1" in preflight) pre; echo "vacant vid=$tag test_prefix=198.18.97.0/29";;
+watch)
+ echo "$$" >ready
+ while [ "$(up)" -lt "$(cat due)" ] && [ ! -e restored ]; do sleep 1; done
+ [ -e restored ] || (exec 9>lock; flock -x 9; clean);;
+start)
+ pre; [ ! -e ident ]; identity >ident; echo $(( $(up)+195 )) >due
+ nohup sh ./guard watch </dev/null >watch.log 2>&1 & watcher=$!
+ sleep 1; test "$(cat ready)" = "$watcher"; kill -0 "$watcher"
+ exec 9>lock; flock -x 9
+ ip link add link "$orig" name "$vlan" type vlan id "$tag"
+ cat "/sys/class/net/$vlan/ifindex" > "$vlan.idx"
+ test "$(cat /sys/class/net/$vlan/iflink)" = "$(cat /sys/class/net/$orig/ifindex)"
+ ip link set dev "$vlan" up
+ if [ "$side" = root ]; then
+ ip addr add "$rootip/30" dev "$vlan"; ip route add "$nodeip/32" via 198.18.97.2 dev "$vlan" src "$rootip"
+ firewall add
+ mkdir www; echo "${D##*/}-control" >www/test; chmod 644 www/test
+ uhttpd -f -c /dev/null -S -D -p "$rootip:5206" -h "$D/www" 9>&- >http.log 2>&1 </dev/null & pidrecord "$!"
+ for p in 5202 5203 5204 5205; do iperf3 -s -B "$rootip" -p "$p" 9>&- >"srv.$p" 2>&1 </dev/null & pidrecord "$!"; done
+ sleep 1; wget -Y off -T 2 -O - http://198.18.97.1:5206/test >self-control; cmp www/test self-control; [ "$(netstat -lnt | grep -c '198.18.97.1:520[2-6] ')" = 5 ]
+ else
+ ip addr add 198.18.97.2/30 dev "$vlan"
+ ip netns add "$ns"; stat -Lc '%d:%i' "/var/run/netns/$ns" >nsid
+ ip link add "$vh" type veth peer name "$vn"; cat "/sys/class/net/$vh/ifindex" >"$vh.idx"
+ ip link set "$vn" netns "$ns"; ip addr add 198.18.97.5/30 dev "$vh"; ip link set "$vh" up
+ ip netns exec "$ns" ip addr add "$nodeip/30" dev "$vn"; ip netns exec "$ns" ip link set "$vn" up
+ ip netns exec "$ns" ip link set lo up; ip netns exec "$ns" ip route add "$rootip/32" via 198.18.97.5 dev "$vn" src "$nodeip"
+ firewall add
+ fi
+ echo "side=$side due=$(cat due)"; ip -d -o link show "$vlan";;
+stop) exec 9>lock; flock -x 9; clean;;
+shape|unshape)
+ exec 9>lock; flock -x 9; test "$side" = relay; [ ! -e restored ]; ownlink "$vlan"; [ "$(identity)" = "$(cat ident)" ]; healthy; [ "$(up)" -lt "$(( $(cat due)-12 ))" ]
+ if [ "$1" = shape ]; then tc qdisc show dev "$vlan" | grep -q '^qdisc noqueue 0: root'; tc qdisc add dev "$vlan" root handle 97: tbf rate 2100mbit burst 512kb latency 5ms
+ else tc qdisc show dev "$vlan" | grep -q '^qdisc tbf 97: root'; tc qdisc del dev "$vlan" root handle 97:; fi
+ tc -s qdisc show dev "$vlan";;
+snap) echo "up=$(cut -d' ' -f1 /proc/uptime)"; iw dev "$radio" station get "$peer" | awk '/rx bytes:|tx bytes:|bitrate:|signal:/'; tc -s qdisc show dev "$orig"; if ownlink "$vlan"; then ip -s link show "$vlan"; tc -s qdisc show dev "$vlan"; fi; for q in /sys/class/net/"$radio"/queues/rx-*/rps_cpus; do cat "$q"; done;;
+*) exit 2;;
+esac

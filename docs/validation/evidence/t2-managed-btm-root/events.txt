@@ -1,0 +1,77 @@
+0a:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=0a037f121515af49000051020706030002000301ff
+06:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=06037f121515af49000051020706030002000301ff
+interface=capkcbcabma1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+interface=caphbgdfnnk1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+a capkcbcabma1 06:03:7f:12:15:15
+b caphbgdfnnk1 0a:03:7f:12:15:15
+Mon Nov 30 00:11:15 UTC 2026
+pre_counter capkcbcabma1 100 100
+pre_counter caphbgdfnnk1 0 0
+uptime=311140.10 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+target_authorized uptime=311140.81 invite_checked=311140.12
+a capkcbcabma1 06:03:7f:12:15:15
+b caphbgdfnnk1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+post_counter capkcbcabma1 102 102
+post_counter caphbgdfnnk1 0 0
+311106.17 capkcbcabma1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311140.18 capkcbcabma1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311140.75 caphbgdfnnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a capkcbcabma1
+source_bound_client_syn=102 service_synack=102
+b caphbgdfnnk1
+source_bound_client_syn=79 service_synack=79
+pre_counter caphbgdfnnk1 370 370
+pre_counter capkcbcabma1 102 102
+uptime=311177.57 source=0a:03:7f:12:15:15 target=06:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=0a:03:7f:12:15:15 station=06:03:7f:12:83:83 target=06:03:7f:12:15:15
+target_authorized uptime=311178.13 invite_checked=311177.59
+a capkcbcabma1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+b caphbgdfnnk1 0a:03:7f:12:15:15
+post_counter caphbgdfnnk1 372 372
+post_counter capkcbcabma1 102 102
+311106.17 capkcbcabma1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311140.18 capkcbcabma1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311140.75 caphbgdfnnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311177.70 caphbgdfnnk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311178.08 capkcbcabma1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a capkcbcabma1
+source_bound_client_syn=182 service_synack=182
+b caphbgdfnnk1
+source_bound_client_syn=372 service_synack=372
+matched_syn_synack_samples 554
+a->b previous_synack=1795997554.787041 previous_port=52715 next_synack=1795997556.197882 next_port=33229 gap_s=1.410841
+b->a previous_synack=1795997592.301482 previous_port=40143 next_synack=1795997593.529587 next_port=40433 gap_s=1.228105
+a capkcbcabma1 06:03:7f:12:15:15
+b caphbgdfnnk1 0a:03:7f:12:15:15
+311106.17 capkcbcabma1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311140.18 capkcbcabma1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311140.75 caphbgdfnnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311177.70 caphbgdfnnk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311178.08 capkcbcabma1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311200.60 capkcbcabma1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+Mon Nov 30 00:13:35 UTC 2026
+test_stage_bridge_vifs_absent=yes
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+    cache
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 00:14:06 UTC 2026

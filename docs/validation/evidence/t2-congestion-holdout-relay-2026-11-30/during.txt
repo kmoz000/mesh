@@ -1,0 +1,25 @@
+Mon Nov 30 06:26:39 UTC 2026
+342506.36 1340827.65
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+3763fee66e36c90c2345a6f36ec241a0faeea0c46258a25df84adef1a9b61f1b  /tmp/ca-congestion-holdout-39/fieldprobe
+508faaec6191d8fb180f7a6e1a3b5fb432d4a1487b4be7dcbc93fd0561785a45  /tmp/ca-congestion-holdout-39/stage
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 2615835847 bytes (79933303 packets)
+	TX: 4272763550 bytes (78466237 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 2467.5 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	1
+	beacon int:	100
+3482K 5154M ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           tcp dpts:5202:5206
+tcp        0      0 10.98.98.2:5202         0.0.0.0:*               LISTEN      
+tcp        0      0 10.98.98.2:5203         0.0.0.0:*               LISTEN      
+tcp        0      0 10.98.98.2:5204         0.0.0.0:*               LISTEN      
+tcp        0      0 10.98.98.2:5205         0.0.0.0:*               LISTEN      
+tcp        0      0 10.98.98.2:5206         0.0.0.0:*               LISTEN      

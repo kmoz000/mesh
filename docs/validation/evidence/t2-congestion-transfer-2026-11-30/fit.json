@@ -1,0 +1,12 @@
+{
+  "base_weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+  "rf_sha256": "ddbc451d6e449536f7e73b886173198e196a4ce3b7c794e2086a400c7ba321e1",
+  "service_sha256": "20ff2cc4f6f74b5e58f55d776fb819f120cf9bf2e01448dec9687c8f7b59ab89",
+  "development_windows": {
+    "censored": 35,
+    "negative": 40,
+    "positive": 12
+  },
+  "development_episodes": 3,
+  "bundle_sha256": "be28803442a2e3a0db11c023719cfc6d7d9f5fb2ff3f694911f09d5350c4ff4e"
+}

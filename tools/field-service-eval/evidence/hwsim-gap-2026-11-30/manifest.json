@@ -1,0 +1,48 @@
+{
+  "boot": "65664c18-68ed-46e5-ab0d-e7229d710d36",
+  "gaps": [
+    {
+      "ifindex": 2,
+      "interface": "ap0",
+      "kernel_boot_id": "65664c18-68ed-46e5-ab0d-e7229d710d36",
+      "kind": "missing_peer",
+      "reason": "interface_mode_unavailable",
+      "sample_index": 11,
+      "uptime_error_ms": 10,
+      "uptime_ms": 77276930
+    },
+    {
+      "ifindex": 2,
+      "interface": "ap0",
+      "kernel_boot_id": "65664c18-68ed-46e5-ab0d-e7229d710d36",
+      "kind": "missing_peer",
+      "reason": "interface_mode_unavailable",
+      "sample_index": 12,
+      "uptime_error_ms": 10,
+      "uptime_ms": 77278930
+    }
+  ],
+  "ifindex": 2,
+  "input_sha256": "63ed3898a5337efc8aada3ceeef4d6e7498fb63f25f986f5d97c049a592fd13e",
+  "interface": "ap0",
+  "peer": "02:00:00:00:02:00",
+  "sample_count": 24,
+  "sessions": [
+    {
+      "first_sample_index": 1,
+      "last_sample_index": 10,
+      "path": "rf-001.jsonl",
+      "replayable": true,
+      "rows": 10,
+      "sha256": "6bf35d46a93f877e3679235ecf6d11a6b5964319dea8f27055ff6bac1d87224a"
+    },
+    {
+      "first_sample_index": 13,
+      "last_sample_index": 24,
+      "path": "rf-002.jsonl",
+      "replayable": true,
+      "rows": 12,
+      "sha256": "6cdcd40f198856c21a155d6693a643d125a51098b1512b3525c00c8eed72d0f0"
+    }
+  ]
+}

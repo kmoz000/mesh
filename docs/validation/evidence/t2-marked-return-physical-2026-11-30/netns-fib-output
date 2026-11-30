@@ -1,0 +1,8 @@
+198.18.88.1 from 198.18.81.2 via 198.18.81.1 dev probe-oif table 1555667123 mark 0x6b0253fe uid 0 
+    cache 
+0:	from all lookup local 
+13187:	from 198.18.81.2 to 198.18.88.1 fwmark 0x6b0253fe oif probe-oif lookup 1555667123 
+32766:	from all lookup main 
+32767:	from all lookup default 
+198.18.88.1 via 198.18.81.1 dev probe-oif proto static metric 1400000000 onlink 
+disposable_lookup_removed

@@ -1,0 +1,34 @@
+Mon Nov 30 07:15:57 UTC 2026
+345464.24 1352359.89
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+	type AP
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	addr 06:03:7f:12:46:46
+	mld_addr 00:00:00:00:00:00
+	type managed
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+bssid=0e:03:7f:12:41:41
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+ip_address=198.18.88.2
+address=06:03:7f:12:46:46
+287: csta5    inet 198.18.88.2/30 scope global csta5\       valid_lft forever preferred_lft forever
+198.18.88.1 from 198.18.88.2 dev csta5 uid 0 
+    cache 
+ 4178 1032K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206
+47483   56M ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5202
+tcp        0      0 198.18.88.2:5202        0.0.0.0:*               LISTEN      
+tcp        0      0 198.18.88.2:5206        0.0.0.0:*               LISTEN      
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 579690685 bytes (82190832 packets)
+	TX: 2631301869 bytes (80742774 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+active=demand5v13
+restored=no
+quarantined=no
+channel=149

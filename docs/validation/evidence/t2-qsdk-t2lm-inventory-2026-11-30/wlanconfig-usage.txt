@@ -1,0 +1,5 @@
+wlanconfig athX t2lm_test_cmd request assoc_frm <1/0> peer_mld_mac <peer MLD macaddr> dir <direction> default_mapping <default mapping> link_mapping_size <size> num_tids <num_tids> <TID0> <TID0_link_map> <TID1> <TID1_link_map> [dir <direction> ...]
+wlanconfig athX t2lm_test_cmd response assoc_frm <1/0> peer_mld_mac <peer MLD macaddr> status <status> unsolicited_t2lm_resp <unsolicited T2LM response> [dir <direction> default_mapping <default mapping> link_mapping_size <size> num_tids <num_tids> <TID0> <TID0_link_map> <TID1> <TID1_link_map> [dir <direction> ...]
+wlanconfig athX t2lm_test_cmd teardown peer_mld_mac <peer MLD macaddr>
+wlanconfig athX link_map_config_test_cmd ieee_link_map <ieee_link_map_values> map_switch_time <map_switch_time> expected_dur <expected_dur> link_mapping_size <size>
+wlanconfig wifiX link_map_config_test_cmd ieee_link_map <ieee_link_map_values> map_switch_time <map_switch_time> expected_dur <expected_dur> link_mapping_size <size>

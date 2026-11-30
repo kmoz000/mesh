@@ -1,0 +1,7 @@
+2026-11-30T12:47:40.779+00:00 rc=0
+PING 198.18.211.1 (198.18.211.1) from 198.18.211.2: 56 data bytes
+
+--- 198.18.211.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.528/0.528/0.528 ms
+198.18.211.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE

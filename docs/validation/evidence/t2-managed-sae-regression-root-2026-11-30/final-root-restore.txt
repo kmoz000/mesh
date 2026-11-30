@@ -1,0 +1,13 @@
+1796017723
+331308.95 1297904.96
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.775/2.775/2.775 ms
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+restored=stock,backhaul,bridge,prefix

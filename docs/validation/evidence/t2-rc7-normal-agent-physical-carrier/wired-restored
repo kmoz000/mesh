@@ -1,0 +1,10 @@
+wired_session=192.168.24.250,192.168.24.252
+1
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+
+ SSDK Init OK![Status]:ENABLE
+operation done.
+
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+23267

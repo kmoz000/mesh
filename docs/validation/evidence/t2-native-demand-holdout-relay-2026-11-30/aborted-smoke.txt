@@ -1,0 +1,8 @@
+Mon Nov 30 07:45:54 UTC 2026
+347260.81 1359377.19
+wpa_state=DISCONNECTED
+   18  2984 ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206
+    0     0 ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5202
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595

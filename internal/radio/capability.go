@@ -42,9 +42,12 @@ type Channel struct {
 }
 
 // Radio is one physical radio's capability plus last-known operating state.
-// Capability fields (Band, Channels, Widths, TxPower range) describe what the
-// radio can do; the Cur* fields and Utilization are telemetry and are only
-// meaningful when the matching Known bit is set.
+// Channels, Widths and TxPower range describe what the radio can do. Band is
+// its observed operating band when GET_INTERFACE supplies a frequency; for an
+// idle single-band radio it is the sole advertised band. An idle multi-band
+// radio leaves Band unknown rather than picking whichever band was parsed
+// last. Cur* fields and Utilization are telemetry and are only meaningful
+// when the matching Known bit is set.
 type Radio struct {
 	Index    uint8  // phy index (from sysfs)
 	Phy      string // phy name, e.g. "phy0"
@@ -65,6 +68,10 @@ type Radio struct {
 	CurTxPower  int8
 	Utilization uint8
 	Known       uint32
+	// mixedBands records that GET_WIPHY advertised channels from more than
+	// one band. Until GET_INTERFACE identifies an operating frequency, a
+	// multi-band wiphy has no unambiguous band for channel-number lookup.
+	mixedBands bool
 }
 
 func newRadio() Radio { return Radio{MLDLink: MLDLinkNone} }
@@ -88,7 +95,7 @@ func (r *Radio) hasWidth(w uint16) bool {
 // channel returns the capability entry for channel num, or nil.
 func (r *Radio) channel(num uint16) *Channel {
 	for i := range r.Channels {
-		if r.Channels[i].Num == num {
+		if r.Channels[i].Num == num && bandForFreq(r.Channels[i].Freq) == r.Band {
 			return &r.Channels[i]
 		}
 	}

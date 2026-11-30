@@ -1,0 +1,15 @@
+{
+  "binary_sha256": "9d7966fe14a29113c94b2ddc8a63cccd3bcbd504cd832ea386bbb2c609d1d878",
+  "release_sha256": "2ee48820c9ad19ffa5c8ab478adb41c6fd4ea4319239f630b82dcd2fe5809a35",
+  "candidate_rc": 0,
+  "negative_rc": 1,
+  "negative_stdout_bytes": 0,
+  "negative_reason": "wmeshd parent-capable: owned AP [redacted MAC] did not confirm authorized station [redacted MAC]",
+  "release_preflight_rc": 0,
+  "emitted_mapping_equals_observations": true,
+  "root_directory_owner_mode": "0:0:700",
+  "persistent_binding_before_dry_run": "absent",
+  "persistent_binding_after_dry_run": "absent",
+  "host_helper_dry_run_rc": 0,
+  "host_helper_dry_run_mapping_entries": 1
+}

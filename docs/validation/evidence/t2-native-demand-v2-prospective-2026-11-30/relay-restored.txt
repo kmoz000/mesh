@@ -1,0 +1,26 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+365028.34 1428424.03
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+1
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 911766 bytes (7461 packets)
+	TX: 861873 bytes (7520 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+
+private_sta_absent=yes
+private_addr_absent=yes
+active=
+restored=yes
+quarantined=no
+channel=116

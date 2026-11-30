@@ -77,9 +77,9 @@ func (m *mloManager) configure(psk string) error {
 	if len(freqs) != 0 && len(freqs) != len(radios) {
 		return errors.New("WMESH_BACKHAUL_MLO_FREQS must give one frequency per radio")
 	}
-	mldPhy := backhaul.MLDPhy()
-	if mldPhy == "" {
-		fmt.Fprintln(os.Stderr, "agent backhaul: this driver has no multi-link wiphy; using the single link only")
+	mldPhy, err := backhaul.MLDPhyForRadios(radios)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "agent backhaul: %v; using the single link only\n", err)
 		return nil
 	}
 	cfg := backhaul.MLOConfig{MLDPhyName: mldPhy, MLDIfName: mloMLDName, SSID: ssid, SAEPassword: psk}
@@ -342,6 +342,10 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 		return true, true
 	}
 	fmt.Printf("agent backhaul multi-link down: %s; restarting it\n", m.mlo.cfg.MLDIfName)
+	if err := ml.CheckRecoveryMembers(); err != nil {
+		fmt.Fprintln(os.Stderr, "agent backhaul:", err)
+		return m.mloFailed(ml)
+	}
 	if rerr := ml.Rejoin(mloRecoveryJoinWait); rerr != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
 		return m.mloFailed(ml)
@@ -360,7 +364,7 @@ func (m *backhaulManager) maybeMaintainStandby(now time.Time) {
 		return
 	}
 	m.mu.Lock()
-	if m.standbyRepairing || now.Before(m.standbyRetryAt) || m.mlo.link == nil || m.mlo.state.Primary == "" {
+	if m.parentTrialActive || m.standbyRepairing || now.Before(m.standbyRetryAt) || m.mlo.link == nil || m.mlo.state.Primary == "" {
 		m.mu.Unlock()
 		return
 	}
@@ -436,7 +440,7 @@ func (m *backhaulManager) maintainStandby() {
 		}
 		m.mu.Lock()
 		if m.link == link {
-			m.link, m.owned = nil, false
+			m.link, m.owned, m.profileOwned = nil, false, false
 			m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
 		}
 		m.mu.Unlock()
@@ -455,7 +459,7 @@ func (m *backhaulManager) maintainStandby() {
 		}
 		m.mu.Lock()
 		if m.link == nil {
-			m.link, m.owned = attached, false
+			m.link, m.owned, m.profileOwned = attached, false, false
 			m.standbyDownAt = time.Time{}
 			m.standbyConfirmedLink, m.standbyConfirmedAt = attached, time.Now()
 			if m.mlo.link == nil {
@@ -505,7 +509,7 @@ func (m *backhaulManager) finishFormedStandby(formed *backhaul.Link, matched boo
 	defer m.mu.Unlock()
 	replaced = m.link
 	if matched {
-		m.link, m.owned = formed, true
+		m.link, m.owned, m.profileOwned = formed, true, true
 		m.standbyDownAt = time.Time{}
 		m.standbyConfirmedLink, m.standbyConfirmedAt = formed, now
 		if m.mlo.link == nil {
@@ -515,7 +519,7 @@ func (m *backhaulManager) finishFormedStandby(formed *backhaul.Link, matched boo
 		return replaced, false
 	}
 	if replaced != nil {
-		m.link, m.owned = nil, false
+		m.link, m.owned, m.profileOwned = nil, false, false
 		m.gen++
 	}
 	m.standbyConfirmedLink, m.standbyConfirmedAt = nil, time.Time{}
@@ -537,6 +541,11 @@ func (m *backhaulManager) adoptMLO() (handled, up bool) {
 	if st, serr := a.State(); serr == nil && st.Primary != "" {
 		m.mloJoinedVerified(a, "observed", st)
 		return true, true
+	}
+	if err := a.CheckRecoveryMembers(); err != nil {
+		a.Detach()
+		fmt.Fprintln(os.Stderr, "agent backhaul:", err)
+		return m.mloFailed(nil)
 	}
 	if rerr := a.Rejoin(mloJoinWait); rerr != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
@@ -624,10 +633,11 @@ func (m *backhaulManager) mloFailed(ml *backhaul.MLO) (handled, up bool) {
 	m.wait = backhaulCheck / 2
 	m.gen++
 	m.mu.Unlock()
+	// A failed fresh formation has already rolled back its own receipts.
 	if ml != nil {
-		_ = ml.Teardown()
-	} else {
-		_ = backhaul.RemoveMLOLinks(m.mlo.cfg)
+		if err := ml.ReleaseForFallback(); err != nil {
+			fmt.Fprintln(os.Stderr, "agent backhaul: MLO member release incomplete:", err)
+		}
 	}
 	fmt.Printf("agent backhaul: multi-link unavailable; using the single link %s and looking again in %s\n", m.cfg.IfName, mloRetry)
 	return false, false

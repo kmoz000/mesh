@@ -2,6 +2,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    if (url.hostname === "wmesh.wantastic.app") {
+      url.hostname = "aiwifimesh.wantastic.app";
+      return Response.redirect(url.toString(), 308);
+    }
+
     if (request.method === "POST" && url.pathname === "/api/inquiry") {
       return handleInquiry(request, env);
     }
@@ -13,7 +18,7 @@ export default {
 async function handleInquiry(request, env) {
   const cors = {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "https://wmesh.wantastic.app",
+    "Access-Control-Allow-Origin": "https://aiwifimesh.wantastic.app",
   };
 
   try {

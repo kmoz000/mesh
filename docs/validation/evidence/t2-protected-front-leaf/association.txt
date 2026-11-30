@@ -1,0 +1,57 @@
+=== .38 front APs and upstream stations ===
+holder_exit=1
+protected_baseline_restored
+pre_set {name=cawds24 ifindex=379 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=379 fouraddr=1 ack=success
+post_verify {name=cawds24 ifindex=379 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=on} admin=down unassociated=true
+pre_set {name=cawds25 ifindex=380 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=380 fouraddr=1 ack=success
+post_verify {name=cawds25 ifindex=380 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=on} admin=down unassociated=true
+held_pair=ready
+qsdk_multi_ap_verified station=cawds24 wds=1 map=1 map_bss_type=128
+qsdk_multi_ap_verified station=cawds25 wds=1 map=1 map_bss_type=128
+protected_association peer=06:03:7f:12:83:83 station=06:03:7f:12:15:15 bridge=br-a24w bridge_mac=02:8d:58:01:f3:aa forwarded_source=0a:8d:58:01:f3:aa service=198.18.54.2->198.18.54.1
+protected_association peer=06:03:7f:12:46:46 station=0e:03:7f:12:41:41 bridge=br-b24w bridge_mac=06:8d:58:01:f3:aa forwarded_source=0e:8d:58:01:f3:aa service=198.18.55.2->198.18.55.1
+cawds25 id=
+wmeshd root-ap: pair station lost its selected BSSID
+held_down_ap=ath4 index=383 mac=12:03:7f:12:41:41 upstream=0e:03:7f:12:41:41 bssid=06:03:7f:12:46:46
+held_down_ap=ath5 index=384 mac=16:03:7f:12:41:41 upstream=0e:03:7f:12:41:41 bssid=06:03:7f:12:46:46
+ath4: AP-ENABLED
+nl80211: socket(PF_PACKET, SOCK_DGRAM, 1905 ETH_P_PAE) failed: Address in use
+ath4: CTRL-EVENT-CHANNEL-SWITCH freq=5745 ht_enabled=1 ch_offset=1 ch_width=80 MHz cf1=5775 cf2=0 dfs=0
+ath4: AP-DISABLED
+ath5: AP-ENABLED
+nl80211: socket(PF_PACKET, SOCK_DGRAM, 1905 ETH_P_PAE) failed: Address in use
+ath5: CTRL-EVENT-CHANNEL-SWITCH freq=5745 ht_enabled=1 ch_offset=1 ch_width=80 MHz cf1=5775 cf2=0 dfs=0
+ath5: AP-DISABLED
+a_ifname=ath4
+a_bssid=12:03:7f:12:41:41
+b_ifname=ath5
+b_bssid=16:03:7f:12:41:41
+0a:03:7f:12:46:46 02:ea:d2:14:8c:d3
+
+=== .39 root APs and leaf ===
+ifname=ath5
+bssid=06:03:7f:12:83:83
+five_ifname=ath4
+five_bssid=06:03:7f:12:46:46
+0a:03:7f:12:46:46 02:ea:d2:14:8c:d3
+pre_set {name=cawds26 ifindex=524 phy=2 type=2 mac=0a:03:7f:12:46:46 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=524 fouraddr=1 ack=success
+post_verify {name=cawds26 ifindex=524 phy=2 type=2 mac=0a:03:7f:12:46:46 fouraddr=on} admin=down unassociated=true
+qsdk_multi_ap_verified station=cawds26 wds=1 map=1 map_bss_type=128
+leaf lease closed
+ath5: AP-ENABLED
+ath5: EAPOL-4WAY-HS-COMPLETED 06:03:7f:12:15:15
+ath5: WDS-STA-INTERFACE-ADDED ifname=ath5.sta1 sta_addr=06:03:7f:12:15:15
+ath5: AP-STA-DISCONNECTED 06:03:7f:12:15:15
+ath5: WDS-STA-INTERFACE-REMOVED ifname=ath5.sta1 sta_addr=06:03:7f:12:15:15
+ath4: AP-ENABLED
+ath4: EAPOL-4WAY-HS-COMPLETED 0e:03:7f:12:41:41
+ath4: WDS-STA-INTERFACE-ADDED ifname=ath4.sta1 sta_addr=0e:03:7f:12:41:41
+ath4: AP-STA-DISCONNECTED 0e:03:7f:12:41:41
+ath4: WDS-STA-INTERFACE-REMOVED ifname=ath4.sta1 sta_addr=0e:03:7f:12:41:41
+
+    leaf_paths(sta, ap, dict(line.split("=", 1) for line in pub.splitlines()), macs)
+    observed = wait_for(lambda: published(ap, AP, f"state/leaf/{side}-service"), 12)
+TimeoutError: fixture did not reach the required state

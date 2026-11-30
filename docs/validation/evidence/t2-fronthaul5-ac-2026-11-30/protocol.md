@@ -1,0 +1,7 @@
+# Private 5 GHz WMM traffic-class test
+
+Use the direct WPA3/required-PMF 5745 MHz/80 MHz T2 station-to-AP path, MTU 1500, a fresh association admitted with both native limits at 5000 Mbit/s, and private per-VAP RPS masks d. Four simultaneous TCP processes each carry two six-second streams. Take source-bound 10 Hz ICMP RTT and end-to-end common-window receiver payload. Keep the stock BSS vacant, independent wired management and both local rollback timers active.
+
+In A1 and A2 every stream requests IPv4 TOS 0. In B, ports 5202 and 5203 retain TOS 0, and ports 5204 and 5205 request TOS 128 (DSCP CS4, ECN zero). Apply this matrix for station-to-AP and AP-to-station. For every window independently bracket counters on the exact private peer at both endpoints. Score the sending peer's TX and receiving peer's RX AC counters in the data direction. A control requires at least 99% Best Effort. B requires at least 10% each Best Effort and Video, at least 99% combined, and at least 10,000 increasing packets at each peer. Preserve receiver and latency results even when the requested classification cannot be verified. Cross-AC contention parameters and any additional BA sessions are not independently varied. No peer BA size or TID value is assumed.
+
+Assess 2000 Mbit/s per direction, compare B with both ordinary bracketing rates and p95 RTT, and retain class-level receiver bytes and TCP retransmissions. This is one A/B/A bracket on one indoor link.

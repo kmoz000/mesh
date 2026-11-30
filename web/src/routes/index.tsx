@@ -4,14 +4,13 @@ import { Title, Meta } from "@solidjs/meta";
 export default function HomePage() {
   return (
     <div class="home-page">
-      <Title>WantasticMesh — Open-source Wi-Fi 7 mesh protocol for QSDK</Title>
-      <Meta name="description" content="Open-source Wi-Fi 7 mesh control plane for Qualcomm QSDK routers. A single 6 GHz backhaul is measured on T2 hardware; MLO, wired failover and AI prediction remain experimental." />
+      <Title>CyberAntennas | AI-Powered Wi-Fi Mesh Protocol</Title>
+      <Meta name="description" content="An open-source Wi-Fi mesh protocol for compatible OpenWrt routers. Explore on-device AI, link recovery, roaming simulations and measured throughput under load." />
 
       <section class="hero">
-        <h1 class="hero-title">WantasticMesh</h1>
+        <h1 class="hero-title">AI-powered Wi-Fi mesh</h1>
         <p class="hero-subtitle">
-          An open-source Wi-Fi 7 mesh control plane for Qualcomm QSDK routers.
-          The current T2 profile uses one measured 6 GHz WPA3-SAE backhaul.
+          An open-source mesh protocol for OpenWrt routers with compatible wireless drivers.
         </p>
         <div class="hero-actions">
           <A href="/docs/documentation" class="btn btn--primary">Documentation</A>

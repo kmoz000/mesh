@@ -1,0 +1,16 @@
+controller_pid=19472
+19472/37336094
+61126b90f08b6984c1bb1048bbe3360f9f4723afe2fa3623476eef8a13d3ea3b  /etc/config/wmesh
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+ap_ifindex=61
+0
+0
+0
+0
+qdisc noqueue 0: root refcnt 2 
+qdisc noqueue 0: root refcnt 2 
+	authorized:	yes
+1
+retained_mount_count=2
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.893/2.214/2.535 ms

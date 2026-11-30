@@ -1,0 +1,16 @@
+local=198.18.78.2:36821 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+OK
+supervisor_exit=99
+state=DISABLED
+num_links=0
+link_addr=02:00:00:aa:00:00
+state=DISABLED
+num_links=0
+link_addr=02:00:00:aa:00:01
+13053 1413049
+state=ENABLED
+num_links=2
+link_addr=02:00:00:aa:00:00
+state=ENABLED
+num_links=2
+link_addr=02:00:00:aa:00:01

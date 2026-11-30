@@ -19,8 +19,9 @@ func newUplinkManagerFromEnv(backhaul *backhaulManager) (*uplink.Manager, error)
 		return nil, errors.New("uplink failover requires single-link backhaul_ssid and backhaul_4addr=1; MLO is unsupported")
 	}
 	return uplink.New(uplink.Config{
-		Bridge: os.Getenv("WMESH_UPLINK_BRIDGE"),
-		Wired:  os.Getenv("WMESH_UPLINK_WIRED_IF"),
-		Mesh:   backhaul.cfg.IfName,
-	}, uplink.LinuxOps{})
+		Bridge:            os.Getenv("WMESH_UPLINK_BRIDGE"),
+		Wired:             os.Getenv("WMESH_UPLINK_WIRED_IF"),
+		Mesh:              backhaul.cfg.IfName,
+		WiredHealthTarget: os.Getenv("WMESH_UPLINK_HEALTH_TARGET"),
+	}, uplink.LinuxOps{NativeStationPHY: &backhaul.cfg.Phy})
 }

@@ -1,0 +1,17 @@
+ADDR               AID CHAN TXRATE RXRATE RSSI MINRSSI MAXRSSI IDLE  TXSEQ  RXSEQ  CAPS XCAPS ACAPS     ERP    STATE MAXRATE(DOT11) HTCAPS   VHTCAPS ASSOCTIME    IEs   MODE RXNSS TXNSS                   PSMODE
+00:03:7f:12:1b:1b    4  129 4323M   4804M  -43     -46     -42    1      0   65535   EPs  cETW NULL    0          3        5764800               Q              00 00:08:05     RSN WME IEEE80211_MODE_11BEA_EHT160  4 4   0  
+      
+ RSSI is combined over chains in dBm
+ Minimum Tx Power		: 0
+ Maximum Tx Power		: 75
+ HT Capability			: No
+ VHT Capability			: No
+ MU capable			: Yes
+ SNR				: 50
+ Operating band			: 6GHz
+ Current Operating class	: 131
+ Supported Operating classes	: 131  132  133  134  135  137 
+ Supported Rates(Mbps)		: 6  9  12  18  24  36  48  54 
+ Max STA phymode		: IEEE80211_MODE_11BEA_EHT160 
+ MLO				: No 
+

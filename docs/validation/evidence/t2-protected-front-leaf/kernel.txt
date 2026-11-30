@@ -1,0 +1,27 @@
+=== .39 local monotonic time ===
+[401163.135891] wlan: [0:I:CMN_MLME] Sending ucast disassoc to PMF associated stas
+[401163.140405] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath1) 00:03:7f:12:46:46 is down
+[401163.147352] wlan: [0:F:DP] dp_peer_clean_wds_entries: For peer [pointer redacted] (mac: 0e:03:7f:12:41:41)number of wds entries deleted by fw = 2 during peer delete is not same as the numbers deleted by host = 0
+[401163.150530] br-c24w: port 5(ath4.sta1) entered disabled state
+[401163.158360] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath4) 06:03:7f:12:46:46 is down
+[401163.398680] wlan: [17001:I:ANY] wlan_cfg80211_connect: DES BSSID SET=12:03:7f:12:41:41
+[401163.424788] wlan: [0:I:CMN_MLME] vdev 2 cm_id 0xc020001: Connecting to ca-split-wds 12:03:7f:12:41:41 rssi: -26 freq: 5745 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[401163.993494] br-c24w: port 4(ath5.sta1) entered disabled state
+[401163.997402] wlan: [0:F:DP] dp_peer_clean_wds_entries: For peer [pointer redacted] (mac: 06:03:7f:12:15:15)number of wds entries deleted by fw = 2 during peer delete is not same as the numbers deleted by host = 0
+[401166.567893] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (cawds26) 0a:03:7f:12:46:46 is down
+[401166.574830] wlan: [0:I:ANY] osif_cm_connect_complete: Resetting the IFF_Running on connect failure
+[401166.807684] wlan: [0:I:CMN_MLME] cm_connect_get_candidates: vdev 2 cm_id 0xc020002: no valid candidate found, num_bss 0 scan_id 0
+
+=== .38 local monotonic time ===
+[392235.574574] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (cawds25) 0e:03:7f:12:41:41 is up
+[392235.619148] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath1) 00:03:7f:12:41:41 is up
+[392235.631498] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (wmbh1) 06:03:7f:12:41:41 is up
+[392240.289793] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath4) 12:03:7f:12:41:41 is up
+[392240.423242] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath5) 16:03:7f:12:41:41 is up
+[392246.964487] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (cawds25) 0e:03:7f:12:41:41 is down
+[392246.974532] wlan: [0:I:ANY] osif_cm_disconnect_complete: Resetting the IFF_Running on disconnect complete
+[392246.980201] br-b24w: port 2(cawds25) entered disabled state
+[392246.982725] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath1) 00:03:7f:12:41:41 is down
+[392246.989365] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (wmbh1) 06:03:7f:12:41:41 is down
+[392247.008126] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath4) 12:03:7f:12:41:41 is down
+[392247.016372] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath5) 16:03:7f:12:41:41 is down

@@ -5,6 +5,7 @@ package nl80211
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"strings"
 	"syscall"
 	"time"
@@ -304,7 +305,103 @@ func (c *Client) newInterface(phy int, ifname string, iftype uint32, fourAddr bo
 
 // NewStationInterface creates a managed station vdev on phy.
 func (c *Client) NewStationInterface(phy int, ifname string, fourAddr bool) error {
-	return c.newInterface(phy, ifname, nl80211IftypeStation, fourAddr)
+	if fourAddr {
+		_, err := c.newPersistentFourAddrStation(phy, ifname)
+		return err
+	}
+	return c.newInterface(phy, ifname, nl80211IftypeStation, false)
+}
+
+// EnableStationFourAddr requests four-address operation on an existing VIF.
+// Callers own its lifetime and verify effective mode separately with GET_INTERFACE.
+func (c *Client) EnableStationFourAddr(ifindex int) error {
+	if ifindex <= 0 {
+		return ErrInvalid
+	}
+	return c.execute(c.family, nl80211CmdSetIf, 0, nlmFRequest|nlmFAck, false, true,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex)), u8attr(nl80211Attr4Addr, 1)}, nil)
+}
+
+// WiphyFeatures returns the standard 32-bit feature mask for one PHY.
+func (c *Client) WiphyFeatures(phy int) (uint32, error) {
+	const getWiphy, featureFlags = 1, 143
+	var flags uint32
+	var found bool
+	if phy < 0 {
+		return 0, ErrInvalid
+	}
+	err := c.execute(c.family, getWiphy, 0, nlmFRequest, false, false,
+		[]attribute{u32attr(nl80211AttrWiphy, uint32(phy))}, func(_ uint8, attrs []byte) error {
+			id, ok, err := findAttr(attrs, nl80211AttrWiphy)
+			if err != nil || !ok || len(id) != 4 || binary.NativeEndian.Uint32(id) != uint32(phy) {
+				return ErrMalformed
+			}
+			v, ok, err := findAttr(attrs, featureFlags)
+			if err != nil || !ok || len(v) != 4 {
+				return ErrMalformed
+			}
+			flags, found = binary.NativeEndian.Uint32(v), true
+			return nil
+		})
+	if err == nil && !found {
+		return 0, ErrMalformed
+	}
+	return flags, err
+}
+
+// NewOwnedInterface asks the driver to assign the MAC and binds the VIF
+// lifetime to this socket. The kernel's creation reply identifies the VIF.
+func (c *Client) NewOwnedInterface(phy int, name string, mode uint32) (Interface, [6]byte, error) {
+	return c.createInterfaceReceipt(phy, name, mode, false, true)
+}
+
+// NewOwnedFourAddrStation creates a socket-owned managed VIF with four-address mode enabled in the creation request.
+func (c *Client) NewOwnedFourAddrStation(phy int, name string) (Interface, [6]byte, error) {
+	return c.createInterfaceReceipt(phy, name, nl80211IftypeStation, true, true)
+}
+
+// NewOwnedQSDKMLDStation uses the QSDK iw NEW_INTERFACE attribute for
+// mld_iface. The caller must qualify the vendor ABI and verify master/lower
+// links independently. A socket-owned member vanishes if this client dies.
+func (c *Client) NewOwnedQSDKMLDStation(phy int, name, parent string) (Interface, [6]byte, error) {
+	if len(parent) == 0 || len(parent) > 15 || strings.IndexByte(parent, 0) >= 0 || parent == name {
+		return Interface{}, [6]byte{}, ErrInvalid
+	}
+	const qsdkMLDInterface = 352
+	return c.createInterfaceReceipt(phy, name, nl80211IftypeStation, false, true, stringAttr(qsdkMLDInterface, parent))
+}
+
+func (c *Client) createInterfaceReceipt(phy int, name string, mode uint32, fourAddr, socketOwned bool, extra ...attribute) (Interface, [6]byte, error) {
+	var it Interface
+	var mac [6]byte
+	if (mode != nl80211IftypeStation && mode != nl80211IftypeAP) || phy < 0 || len(name) == 0 || len(name) > 15 || strings.IndexByte(name, 0) >= 0 {
+		return it, mac, ErrInvalid
+	}
+	const socketOwner = 204
+	createAttrs := []attribute{
+		u32attr(nl80211AttrWiphy, uint32(phy)), stringAttr(nl80211AttrIfname, name), u32attr(nl80211AttrIftype, mode),
+	}
+	createAttrs = append(createAttrs, extra...)
+	if socketOwned {
+		createAttrs = append(createAttrs, attribute{typ: socketOwner})
+	}
+	if fourAddr {
+		createAttrs = append(createAttrs, u8attr(nl80211Attr4Addr, 1))
+	}
+	err := c.execute(c.family, nl80211CmdNewIf, 0, nlmFRequest|nlmFAck, false, true, createAttrs, func(cmd uint8, attrs []byte) error {
+		ev := parseEvent(cmd, attrs)
+		var ok bool
+		it, ok = ev.CreatedInterface(mode)
+		if !ok || it.Name != name || it.Wiphy != phy {
+			return fmt.Errorf("%w: requested %s phy%d, got cmd %d interface %+v MAC %x", ErrMalformed, name, phy, cmd, it, ev.MAC)
+		}
+		mac = ev.MAC
+		return nil
+	})
+	if err == nil && it.Ifindex <= 0 {
+		err = ErrMalformed
+	}
+	return it, mac, err
 }
 
 // NewMeshInterface creates an IEEE 802.11s mesh-point vdev on phy.

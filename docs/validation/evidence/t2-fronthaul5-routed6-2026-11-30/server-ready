@@ -1,0 +1,6 @@
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+tcp        0      0 10.98.98.1:5202         0.0.0.0:*               LISTEN
+12881:	from 10.98.98.1 to 198.18.88.5 lookup 2088
+198.18.88.5 from 10.98.98.1 via 10.98.98.2 dev br-lan table 2088 uid 0
+    cache
+server_ready

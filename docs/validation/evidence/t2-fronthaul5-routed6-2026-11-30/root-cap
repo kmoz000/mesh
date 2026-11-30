@@ -1,0 +1,4 @@
+setter_reported_error
+readback=1 0 5000 64 0 1000
+applied watchdog=6749 deadline=318906
+318807.25 1249936.80

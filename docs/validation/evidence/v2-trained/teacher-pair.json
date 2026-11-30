@@ -1,0 +1,196 @@
+{
+  "original_teacher": {
+    "executable_sha256": "c2d657421047257c35bbd21dccbac5bcbb7ee8aab8dac0562e7a595d195676b2",
+    "root": {
+      "radio_interface": "wmbh0",
+      "probe_interface": "br-lan",
+      "source": "10.98.98.1",
+      "target": "10.98.98.2",
+      "peer_mac": "00:03:7f:12:1b:1b",
+      "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "ifindex": 61,
+      "phy": 3,
+      "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+      "weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+      "rf_samples": 25,
+      "eligible_scored_windows": 18,
+      "classes": {
+        "0": 18
+      },
+      "rule_comparisons": [
+        {
+          "rule_severity": 2,
+          "triggered_bits": 16,
+          "model_class": 0,
+          "windows": 18
+        }
+      ],
+      "independent_received": 600,
+      "independent_sent": 600,
+      "trace_sha256": "5dda6fbe0c6feae16a148f6523523aebba4ead4d53b5890d7e424486a267cda2",
+      "probe_sha256": "888e90008e3ba0bba124bdc07391cae0907abaf925488019632d2f01c34389c7",
+      "path_before": [
+        "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+        "    cache ",
+        "10.98.98.2 lladdr 00:03:7f:12:1b:1b DELAY",
+        "00:03:7f:12:1b:1b dev wmbh0 master br-lan "
+      ],
+      "path_after": [
+        "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+        "    cache ",
+        "10.98.98.2 lladdr 00:03:7f:12:1b:1b REACHABLE",
+        "00:03:7f:12:1b:1b dev wmbh0 master br-lan "
+      ]
+    },
+    "relay": {
+      "radio_interface": "wmbhsta0",
+      "probe_interface": "wmbhsta0",
+      "source": "10.98.98.2",
+      "target": "10.98.98.1",
+      "peer_mac": "02:03:7f:12:dd:df",
+      "boot_id": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "ifindex": 121,
+      "phy": 3,
+      "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+      "weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+      "rf_samples": 25,
+      "eligible_scored_windows": 18,
+      "classes": {
+        "0": 14,
+        "1": 4
+      },
+      "rule_comparisons": [
+        {
+          "rule_severity": 0,
+          "triggered_bits": 0,
+          "model_class": 0,
+          "windows": 14
+        },
+        {
+          "rule_severity": 0,
+          "triggered_bits": 0,
+          "model_class": 1,
+          "windows": 4
+        }
+      ],
+      "independent_received": 600,
+      "independent_sent": 600,
+      "trace_sha256": "cbc7c3f643c812e589cd77c2b814e2060dcb1a9edfe312fe07b4cae6ded7d63f",
+      "probe_sha256": "802ee70bf05242460947f786a9ed1feeee4bd4240103c99cc5b9032460550440",
+      "path_before": [
+        "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+        "    cache ",
+        "10.98.98.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE"
+      ],
+      "path_after": [
+        "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+        "    cache ",
+        "10.98.98.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE"
+      ]
+    }
+  },
+  "corrected_teacher": {
+    "executable_sha256": "b4f8a457894f253713c98b39a625e8b035f1086ac81393981570a832c0827688",
+    "root": {
+      "radio_interface": "wmbh0",
+      "probe_interface": "br-lan",
+      "source": "10.98.98.1",
+      "target": "10.98.98.2",
+      "peer_mac": "00:03:7f:12:1b:1b",
+      "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "ifindex": 61,
+      "phy": 3,
+      "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+      "weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+      "rf_samples": 25,
+      "eligible_scored_windows": 18,
+      "classes": {
+        "0": 18
+      },
+      "rule_comparisons": [
+        {
+          "rule_severity": 0,
+          "triggered_bits": 0,
+          "model_class": 0,
+          "windows": 18
+        }
+      ],
+      "independent_received": 600,
+      "independent_sent": 600,
+      "trace_sha256": "3867329f32feea287cfb5826275b11939d19aea3397247820b3c8777cb0ec7ac",
+      "probe_sha256": "f938e4753af62a35af2b3d0d443de6c30fe6d49c6c861141686c1d2a13964fe5",
+      "inactive_ms_min": 300000,
+      "inactive_ms_max": 300000,
+      "rx_counter_widths": [
+        32
+      ],
+      "rx_progress_intervals": 24,
+      "rx_intervals": 24,
+      "path_before": [
+        "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+        "    cache ",
+        "10.98.98.2 lladdr 00:03:7f:12:1b:1b DELAY",
+        "00:03:7f:12:1b:1b dev wmbh0 master br-lan "
+      ],
+      "path_after": [
+        "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+        "    cache ",
+        "10.98.98.2 lladdr 00:03:7f:12:1b:1b REACHABLE",
+        "00:03:7f:12:1b:1b dev wmbh0 master br-lan "
+      ]
+    },
+    "relay": {
+      "radio_interface": "wmbhsta0",
+      "probe_interface": "wmbhsta0",
+      "source": "10.98.98.2",
+      "target": "10.98.98.1",
+      "peer_mac": "02:03:7f:12:dd:df",
+      "boot_id": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "ifindex": 121,
+      "phy": 3,
+      "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+      "weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+      "rf_samples": 25,
+      "eligible_scored_windows": 18,
+      "classes": {
+        "0": 4,
+        "1": 14
+      },
+      "rule_comparisons": [
+        {
+          "rule_severity": 0,
+          "triggered_bits": 0,
+          "model_class": 0,
+          "windows": 4
+        },
+        {
+          "rule_severity": 0,
+          "triggered_bits": 0,
+          "model_class": 1,
+          "windows": 14
+        }
+      ],
+      "independent_received": 600,
+      "independent_sent": 600,
+      "trace_sha256": "b38747fc71be1ed2e2f3f52176e9d2baeafff9ddd00bcd2b585de039748b9685",
+      "probe_sha256": "a713169922047e26011e18c747507b77899b634c7e6fd9f61d56182d7426e024",
+      "inactive_ms_min": 0,
+      "inactive_ms_max": 0,
+      "rx_counter_widths": [
+        32
+      ],
+      "rx_progress_intervals": 24,
+      "rx_intervals": 24,
+      "path_before": [
+        "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+        "    cache ",
+        "10.98.98.1 lladdr e0:5d:54:4b:e6:d1 DELAY"
+      ],
+      "path_after": [
+        "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+        "    cache ",
+        "10.98.98.1 lladdr e0:5d:54:4b:e6:d1 STALE"
+      ]
+    }
+  }
+}

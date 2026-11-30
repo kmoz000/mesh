@@ -1,0 +1,28 @@
+boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+uptime=353621.33
+wmeshd_pid=1768
+private_binary_sha=54d6e892298c8123ddf86a70df1fff1a2be2eb11187cf2b7bbb00969f3217e4e  /tmp/ca-client6-vif/private-join
+guard_sha=6049e8cfb35f2c81a15f3e78ddd50952c87a7a9dd0661fb3ec702732d6ec027c  /tmp/ca-client6-vif/guard
+guard_active=no
+guard_restored=yes
+watch=old_mac=00:03:7f:12:1b:1b
+old_phy=phy3
+old_info=	ifindex 321
+	addr 00:03:7f:12:1b:1b
+	mld_addr 00:00:00:00:00:00
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+old_link=Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	freq: 6595
+	signal: -42 dBm
+old_sae_pwe=2old_wpa=bssid=02:03:7f:12:dd:df
+freq=6595
+id=0
+key_mgmt=SAE
+wpa_state=COMPLETED
+private_vif=absent
+old_addr=321: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\       valid_lft forever preferred_lft forever
+route=10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0
+    cache
+source_ping=2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.813/2.201/2.590 ms
+eth_carrier=1

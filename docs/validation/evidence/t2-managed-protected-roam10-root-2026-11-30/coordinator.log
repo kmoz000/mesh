@@ -1,0 +1,10 @@
+{'attempt': 1, 'side': 'a', 'rc': 0, 'authorized': True, 'start': 1796007262.545161, 'end': 1796007264.612192}
+{'attempt': 2, 'side': 'b', 'rc': 0, 'authorized': True, 'start': 1796007276.328067, 'end': 1796007278.5166678}
+{'attempt': 3, 'side': 'a', 'rc': 0, 'authorized': True, 'start': 1796007290.072063, 'end': 1796007292.280504}
+{'attempt': 4, 'side': 'b', 'rc': 0, 'authorized': True, 'start': 1796007303.804909, 'end': 1796007306.5095081}
+{'attempt': 5, 'side': 'a', 'rc': 0, 'authorized': True, 'start': 1796007318.324592, 'end': 1796007321.03951}
+{'attempt': 6, 'side': 'b', 'rc': 0, 'authorized': True, 'start': 1796007332.916598, 'end': 1796007335.1824598}
+{'attempt': 7, 'side': 'a', 'rc': 0, 'authorized': True, 'start': 1796007346.624618, 'end': 1796007348.7975612}
+{'attempt': 8, 'side': 'b', 'rc': 0, 'authorized': True, 'start': 1796007360.412055, 'end': 1796007362.72238}
+{'attempt': 9, 'side': 'a', 'rc': 0, 'authorized': True, 'start': 1796007374.10248, 'end': 1796007376.516502}
+{'attempt': 10, 'side': 'b', 'rc': 0, 'authorized': True, 'start': 1796007387.863342, 'end': 1796007390.220673}

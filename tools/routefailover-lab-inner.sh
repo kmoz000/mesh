@@ -107,3 +107,5 @@ if ip -n agent -4 addr show dev sta1 | grep -q 'inet 10.98.98.2/'; then
     echo 'FAIL: changed configuration created duplicate address on sta1' >&2; exit 1
 fi
 echo 'PASS stale fallback retained its address; new fallback received no duplicate'
+
+sh /host-lab.sh /routefailover-lab

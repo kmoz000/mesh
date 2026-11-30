@@ -1,0 +1,19 @@
+198.18.97.1 via 198.18.97.5 dev caqpeer src 198.18.97.6 uid 0 
+    cache 
+198.18.97.1 from 198.18.97.6 dev cavls4090 
+    cache iif caqveth 
+PING 198.18.97.1 (198.18.97.1) from 198.18.97.6: 1472 data bytes
+1480 bytes from 198.18.97.1: seq=0 ttl=63 time=8.568 ms
+1480 bytes from 198.18.97.1: seq=1 ttl=63 time=6.456 ms
+1480 bytes from 198.18.97.1: seq=2 ttl=63 time=1.996 ms
+
+--- 198.18.97.1 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.996/5.673/8.568 ms
+198.18.97.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE
+Downloading 'http://198.18.97.1:5206/test'
+Connecting to 198.18.97.1:5206
+Writing to stdout
+ca-tagshape.eLdhPh-control
+-                    100% |*******************************|    27   0:00:00 ETA
+Download completed (27 bytes)

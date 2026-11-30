@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/controller"
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -74,6 +75,46 @@ func TestPathEdgesFailClosedOnUnresolvedAndAmbiguousMAC(t *testing.T) {
 	}
 }
 
+func TestPathEdgesUseOwnedAPBSSIDButNotCandidateCache(t *testing.T) {
+	now := time.Unix(1000, 0)
+	root, relay, leaf := pathTestID(1), pathTestID(2), pathTestID(3)
+	rootBSSID, relayBSSID := pathTestMAC(1), pathTestMAC(2)
+	relayNode := pathTestNode(relay, [6]byte{}, rootBSSID, now)
+	relayNode.HasPathTelemetry = true
+	relayNode.PathTelemetry.APBSS[0] = pathtelemetry.APBSS{BSSID: relayBSSID}
+	relayNode.PathTelemetry.NumAPBSS = 1
+	leafNode := pathTestNode(leaf, [6]byte{}, relayBSSID, now)
+	got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second)
+	if len(got) != 2 || got[1].From != leaf || got[1].To != relay {
+		t.Fatalf("owned AP BSSID did not resolve parent: %+v", got)
+	}
+	relayNode.PathTelemetry.NumAPBSS = 0
+	relayNode.PathTelemetry.Candidates[0] = pathtelemetry.Candidate{BSSID: relayBSSID}
+	relayNode.PathTelemetry.NumCandidates = 1
+	got = pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second)
+	if len(got) != 1 || got[0].From != relay {
+		t.Fatalf("candidate cache asserted ownership: %+v", got)
+	}
+}
+
+func TestPathEdgesV3PhysicalRadioMACDoesNotClaimAPOwnership(t *testing.T) {
+	now := time.Unix(1000, 0)
+	root, relay, leaf := pathTestID(1), pathTestID(2), pathTestID(3)
+	rootBSSID, relayRadio, relayBSSID := pathTestMAC(1), pathTestMAC(2), pathTestMAC(12)
+	relayNode := pathTestNode(relay, relayRadio, rootBSSID, now)
+	relayNode.HasPathTelemetry = true
+	relayNode.PathTelemetry.APBSS[0] = pathtelemetry.APBSS{BSSID: relayBSSID}
+	relayNode.PathTelemetry.NumAPBSS = 1
+	leafNode := pathTestNode(leaf, pathTestMAC(3), relayRadio, now)
+	if got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second); len(got) != 1 || got[0].From != relay {
+		t.Fatalf("v3 physical radio MAC asserted AP ownership: %+v", got)
+	}
+	leafNode.Links[0].Peer = relayBSSID
+	if got := pathEdgesFromReports(root, [][6]byte{rootBSSID}, []controller.Node{relayNode, leafNode}, now, time.Second); len(got) != 2 || got[1].From != leaf || got[1].To != relay {
+		t.Fatalf("v3 owned BSSID did not resolve: %+v", got)
+	}
+}
+
 func TestPathEdgesRejectUnusableObservations(t *testing.T) {
 	now := time.Unix(1000, 0)
 	root, relay := pathTestID(1), pathTestID(2)
@@ -83,17 +124,18 @@ func TestPathEdgesRejectUnusableObservations(t *testing.T) {
 		t.Fatalf("valid observation rejected: %+v", got)
 	}
 	tests := map[string]func(*controller.Node){
-		"silent":          func(n *controller.Node) { n.Stale = true },
-		"telemetry stale": func(n *controller.Node) { n.TelemetryStale = true },
-		"old report":      func(n *controller.Node) { n.LastReport = now.Add(-2 * time.Second) },
-		"future report":   func(n *controller.Node) { n.LastReport = now.Add(time.Second) },
-		"approximate":     func(n *controller.Node) { n.Links[0].Flags |= wmproto.LinkApprox },
-		"one-sided":       func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBidirectional },
-		"not backhaul":    func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBackhaul },
-		"low confidence":  func(n *controller.Node) { n.Links[0].Confidence = 199 },
-		"wrong radio":     func(n *controller.Node) { n.Links[0].LocalRadio = 4 },
-		"radio not BH":    func(n *controller.Node) { n.Radios[0].Flags = 0 },
-		"unknown peer":    func(n *controller.Node) { n.Links[0].Peer = pathTestMAC(99) },
+		"silent":                   func(n *controller.Node) { n.Stale = true },
+		"telemetry stale":          func(n *controller.Node) { n.TelemetryStale = true },
+		"old report":               func(n *controller.Node) { n.LastReport = now.Add(-2 * time.Second) },
+		"old link in fresh report": func(n *controller.Node) { n.LastReport = now.Add(-500 * time.Millisecond); n.Links[0].AgeMs = 501 },
+		"future report":            func(n *controller.Node) { n.LastReport = now.Add(time.Second) },
+		"approximate":              func(n *controller.Node) { n.Links[0].Flags |= wmproto.LinkApprox },
+		"one-sided":                func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBidirectional },
+		"not backhaul":             func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBackhaul },
+		"low confidence":           func(n *controller.Node) { n.Links[0].Confidence = 199 },
+		"wrong radio":              func(n *controller.Node) { n.Links[0].LocalRadio = 4 },
+		"radio not BH":             func(n *controller.Node) { n.Radios[0].Flags = 0 },
+		"unknown peer":             func(n *controller.Node) { n.Links[0].Peer = pathTestMAC(99) },
 	}
 	for name, edit := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -1,0 +1,27 @@
+production_ifindex=132 bssid=0e:03:7f:12:41:41
+131: cint88    inet 198.18.88.1/29 scope global cint88\       valid_lft forever preferred_lft forever
+ath4	get_map:1
+ath4	get_MapBSSType:64
+ath4	get_wds:1
+state=ENABLED
+freq=5745
+beacon_int=100
+bssid[0]=0e:03:7f:12:41:41
+Sun Nov 29 23:14:06 UTC 2026
+bssid=0e:03:7f:12:41:41
+ssid=camesh-trial-local
+wpa=2
+key_mgmt=SAE
+rsn_pairwise_cipher=CCMP
+bridge=cint88
+wds_sta=1
+wds_bridge=cint88
+multi_ap=1
+channel=149
+eht_oper_centr_freq_seg0_idx=155
+op_class=128
+sae_pwe=1
+ieee80211w=2
+132
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+Sun Nov 29 23:15:41 UTC 2026

@@ -1,0 +1,65 @@
+protected_baseline_ok
+Mon Nov 30 21:41:23 UTC 2026
+supervisor=17687
+Interface cawds24
+	ifindex 327
+	wdev 0x4a
+	addr 06:03:7f:12:15:15
+	mld_addr 00:00:00:00:00:00
+	type managed
+	4addr: on
+flags=0x1002
+Interface cawds25
+	ifindex 328
+	wdev 0x200000042
+	addr 0e:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	type managed
+	4addr: on
+flags=0x1002
+pre_set {name=cawds24 ifindex=327 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=327 fouraddr=1 ack=success
+post_verify {name=cawds24 ifindex=327 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=on} admin=down unassociated=true
+created=cawds24 ifindex=327 phy=0 mac=06:03:7f:12:15:15 fouraddr=on admin=down
+pre_set {name=cawds25 ifindex=328 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=328 fouraddr=1 ack=success
+post_verify {name=cawds25 ifindex=328 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=on} admin=down unassociated=true
+created=cawds25 ifindex=328 phy=2 mac=0e:03:7f:12:41:41 fouraddr=on admin=down
+simultaneous {name=cawds24 ifindex=327 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=on} admin=down unassociated=true
+simultaneous {name=cawds25 ifindex=328 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=on} admin=down unassociated=true
+held_pair=ready
+holder_exit=0
+protected_baseline_restored
+protected_baseline_ok
+[388471.286007] wlan: [17891:I:ANY] osifp_create_wlan_vap: VDEV Create 06:03:7f:12:15:15
+[388471.292477] wlan: [17891:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[388471.300615] wlan: [17891:I:ANY] wlan_vap_create: devhandle=0x00000000c4e20db4, opmode=IEEE80211_M_STA, flags=0x1
+[388471.310788] wlan: [17891:E:ANY] ol_ath_set_mec_timer: vdev is NULL
+[388471.322731] wlan: [17891:I:ANY] ol_ath_vap_set_param: VDEV params:EHT su_bfee:1|su_bfer:1|mu_bfee:0|mu_bfer:1|dl_ofdma:1|ul_ofdma:1|ulmumimo:1|dl_muofdma_bfer:1|dl_muofdma_mumimo:0|ul_muofdma_mumimo:0
+[388471.328648] wlan: [17891:I:ANY] ol_ath_vap_set_param: eht_mu_bf_mode=0xfb
+[388471.346961] wlan: [17891:E:ANY] wlan_create_attach_vdev_rawsim_ctxt: simulation module not registerd
+[388471.399608] wlan: [17891:I:ANY] osif_pltfrm_create_ppe_vp_802_3_redir_vap: 
+[388471.399608] dev:000000000f4c8e61, dev->name:cawds24 osnetdev:00000000824276bf, allocated VP # 73 
+[388471.412837] wlan: [17891:I:RPTR] RPTR vdev flags:0 pdev flags:0 vdev_id:1 pdev_id:0
+[388471.443766] wlan: [17887:I:ANY] osifp_create_wlan_vap: VDEV Create 0e:03:7f:12:41:41
+[388471.450241] wlan: [17887:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[388471.458452] wlan: [17887:I:ANY] wlan_vap_create: devhandle=0x000000000617051a, opmode=IEEE80211_M_STA, flags=0x1
+[388471.468733] wlan: [17887:E:ANY] ol_ath_set_mec_timer: vdev is NULL
+[388471.480514] wlan: [17887:I:ANY] ol_ath_vap_set_param: VDEV params:EHT su_bfee:1|su_bfer:1|mu_bfee:0|mu_bfer:1|dl_ofdma:1|ul_ofdma:1|ulmumimo:1|dl_muofdma_bfer:1|dl_muofdma_mumimo:0|ul_muofdma_mumimo:0
+[388471.486574] wlan: [17887:I:ANY] ol_ath_vap_set_param: eht_mu_bf_mode=0xfb
+[388471.504713] wlan: [17887:E:ANY] wlan_create_attach_vdev_rawsim_ctxt: simulation module not registerd
+[388471.559611] wlan: [17887:I:ANY] osif_pltfrm_create_ppe_vp_802_3_redir_vap: 
+[388471.559611] dev:00000000009a4f0a, dev->name:cawds25 osnetdev:00000000ad3ce71d, allocated VP # 74 
+[388471.572870] wlan: [17887:I:RPTR] RPTR vdev flags:0 pdev flags:0 vdev_id:3 pdev_id:0
+[388472.729597] wlan: [17891:I:ANY] osif_pltfrm_delete_vap: 
+[388472.729655] wlan: [0:I:CMN_MLME] cm_handle_discon_req_in_non_connected_state: vdev 3 dropping disconnect req from source 5 in INIT state
+[388472.753560] wlan: [17891:I:ANY] [UNSPECIFIED] vap-3(cawds25):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2 
+[388472.760450] wlan: [17891:I:ANY] [UNSPECIFIED] vap-3(cawds25):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated 
+[388472.772272] wlan: [17891:I:ANY] [UNSPECIFIED] vap-3(cawds25):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated 
+[388472.899552] wlan: [17891:I:ANY] osif_pltfrm_delete_vap: 
+[388472.899607] wlan: [0:I:CMN_MLME] cm_handle_discon_req_in_non_connected_state: vdev 1 dropping disconnect req from source 5 in INIT state
+[388472.923604] wlan: [17891:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2 
+[388472.930135] wlan: [17891:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated 
+[388472.942746] wlan: [17891:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated 
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 21:41:31 UTC 2026

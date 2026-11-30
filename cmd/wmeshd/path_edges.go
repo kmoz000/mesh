@@ -48,8 +48,20 @@ func pathEdgesFromReports(root wmproto.NodeID, rootBSSIDs [][6]byte, nodes []con
 		if !freshPathReport(n, now, maxAge) || n.ID == root {
 			continue
 		}
-		for i := 0; i < n.NumRadios && i < len(n.Radios); i++ {
-			add(n.Radios[i].MAC, n.ID)
+		// A v3 AP record is the actual locally owned BSSID read from
+		// hostapd. Physical radio MACs remain a fallback for v2 peers.
+		if n.HasPathTelemetry {
+			for i := 0; i < n.PathTelemetry.NumAPBSS && i < len(n.PathTelemetry.APBSS); i++ {
+				add(n.PathTelemetry.APBSS[i].BSSID, n.ID)
+			}
+		}
+		if !n.HasPathTelemetry {
+			// Older peers do not report AP ownership. A v3 peer that does
+			// report it must never gain an extra owner from its physical
+			// radio MAC: a QSDK BSSID can differ from that MAC.
+			for i := 0; i < n.NumRadios && i < len(n.Radios); i++ {
+				add(n.Radios[i].MAC, n.ID)
+			}
 		}
 	}
 
@@ -61,6 +73,10 @@ func pathEdgesFromReports(root wmproto.NodeID, rootBSSIDs [][6]byte, nodes []con
 		}
 		for i := 0; i < n.NumLinks && i < len(n.Links); i++ {
 			l := n.Links[i]
+			observed := n.LastReport.Add(-time.Duration(l.AgeMs) * time.Millisecond)
+			if !freshPathEvidenceAt(now, maxAge, observed) {
+				continue
+			}
 			if l.Flags&(wmproto.LinkBackhaul|wmproto.LinkBidirectional) !=
 				(wmproto.LinkBackhaul|wmproto.LinkBidirectional) ||
 				l.Flags&wmproto.LinkApprox != 0 || l.Confidence < 200 ||
@@ -78,7 +94,7 @@ func pathEdgesFromReports(root wmproto.NodeID, rootBSSIDs [][6]byte, nodes []con
 			seen[pair] = true
 			edges = append(edges, coord.PathEdge{
 				From: n.ID, To: peer.id, Cost: 1,
-				SeenAt: n.LastReport, Verified: true,
+				SeenAt: observed, Verified: true,
 			})
 		}
 	}

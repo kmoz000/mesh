@@ -1,0 +1,94 @@
+{
+  "operation": "disable",
+  "request_uptime_ms": 307250,
+  "hostapd_response": "OK",
+  "snapshots": {
+    "before": {
+      "wifi_generation": "7",
+      "key_mgmt": "OWE",
+      "pmf": "2",
+      "wpa_state": "COMPLETED",
+      "ap_mld_addr": "02:00:00:00:00:00",
+      "valid_links": "0x3",
+      "active_links": "0x3",
+      "uptime_ms": 305230,
+      "ap_links": {
+        "0": "ENABLED",
+        "1": "ENABLED"
+      }
+    },
+    "after1": {
+      "wifi_generation": "7",
+      "key_mgmt": "OWE",
+      "pmf": "2",
+      "wpa_state": "COMPLETED",
+      "ap_mld_addr": "02:00:00:00:00:00",
+      "valid_links": "0x3",
+      "active_links": "0x3",
+      "uptime_ms": 308350,
+      "ap_links": {
+        "0": "ENABLED",
+        "1": "DISABLED"
+      }
+    },
+    "after4": {
+      "wifi_generation": "7",
+      "key_mgmt": "OWE",
+      "pmf": "2",
+      "wpa_state": "COMPLETED",
+      "ap_mld_addr": "02:00:00:00:00:00",
+      "valid_links": "0x3",
+      "active_links": "0x3",
+      "uptime_ms": 311370,
+      "ap_links": {
+        "0": "ENABLED",
+        "1": "DISABLED"
+      }
+    },
+    "final": {
+      "wifi_generation": "7",
+      "key_mgmt": "OWE",
+      "pmf": "2",
+      "wpa_state": "COMPLETED",
+      "ap_mld_addr": "02:00:00:00:00:00",
+      "valid_links": "0x3",
+      "active_links": "0x3",
+      "uptime_ms": 318200,
+      "ap_links": {
+        "0": "ENABLED",
+        "1": "DISABLED"
+      }
+    }
+  },
+  "probes": {
+    "target": "198.18.78.1",
+    "source": "198.18.78.2",
+    "interface": "mld0",
+    "started_at": "2026-11-29T23:59:41.268578862Z",
+    "boot_id": "6c596f7f-58e8-4af0-af87-2f22b2873582",
+    "started_uptime_ms": 305240,
+    "uptime_anchor_error_ms": 10,
+    "interval_ms": 50,
+    "reply_wait_ms": 1000,
+    "sent": 240,
+    "transmitted": 240,
+    "received": 41,
+    "lost": 199,
+    "loss_percent": 82.91666666666667,
+    "longest_no_reply_run": 199,
+    "longest_no_reply_start_seq": 42,
+    "longest_no_reply_end_seq": 240,
+    "longest_no_reply_ms": 9950,
+    "max_send_lateness_ms": 41.114679,
+    "timing_valid": true,
+    "scheduler_misses": 0,
+    "late_replies": 0
+  },
+  "sent_slots_after_readback": 177,
+  "received_after_readback": 0,
+  "max_interval_between_received_ms": 88.446,
+  "last_reply_to_final_send_ms": 9947.307,
+  "single_link_data_survived": false,
+  "hostapd": "hostapd 2.11 with CONFIG_TESTING_OPTIONS",
+  "hostapd_source_sha256": "2b3facb632fd4f65e32f4bf82a76b4b72c501f995a4f62e330219fe7aed1747a"
+}

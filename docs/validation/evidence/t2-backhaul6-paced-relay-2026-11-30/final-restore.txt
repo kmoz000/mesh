@@ -1,0 +1,11 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+333107.01 1304679.89
+/sys/class/net/wmbhsta0/queues/rx-0/rps_cpus=0
+/sys/class/net/wmbhsta0/queues/rx-1/rps_cpus=0
+/sys/class/net/wmbhsta0/queues/rx-2/rps_cpus=0
+/sys/class/net/wmbhsta0/queues/rx-3/rps_cpus=0
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.890/1.890/1.890 ms

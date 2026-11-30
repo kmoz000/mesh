@@ -94,28 +94,31 @@ condition. No unmeasured throughput uplift or ten-hop capacity is claimed.
 On the device:
 
 ```sh
-curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
+curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh
 ```
 
 No `curl`? Most OpenWrt firmware ships `wget` or `uclient-fetch`:
 
 ```sh
-wget -qO- https://wmesh.wantastic.app/install/get.sh | sh
+wget -qO- https://aiwifimesh.wantastic.app/install/get.sh | sh
 ```
 
-The installer detects the platform, downloads the binary and optional kernel
-modules (`wmesh_ethertype`, `wmesh_genl`), writes a default config at
-`/etc/wmesh/wmesh.conf`, and registers the service (procd on OpenWrt, systemd
-elsewhere). It never edits `/etc/config/wireless`.
+The installer detects the platform, verifies the release archive and binary,
+and registers the service (procd on OpenWrt, systemd elsewhere). It writes a
+disabled default `/etc/config/wmesh` on OpenWrt or `/etc/wmesh/wmesh.conf` on
+other Linux hosts only when no config exists. It never edits
+`/etc/config/wireless` or installs kernel modules.
 
-Flags: `--uninstall` removes everything, `--no-service` skips service setup.
+Flags: `--uninstall` removes the installed `cameshd` binary and service after
+confirmation, while retaining any pre-existing legacy `wmeshd` binary;
+`--no-service` skips service setup.
 
 ### Manual install
 
 ```sh
-wget https://wmesh.wantastic.app/releases/latest/wmeshd-linux-arm64.tar.gz
-tar xzf wmeshd-linux-arm64.tar.gz
-cp bin/wmeshd /usr/bin/wmeshd && chmod 0755 /usr/bin/wmeshd
+wget https://github.com/kmoz000/mesh/releases/latest/download/cameshd-linux-arm64.tar.gz
+tar xzf cameshd-linux-arm64.tar.gz
+install -m 0755 bin/cameshd /usr/sbin/cameshd
 cp files/etc/init.d/wmeshd /etc/init.d/ && chmod 0755 /etc/init.d/wmeshd
 cp files/etc/config/wmesh /etc/config/wmesh
 ```
@@ -288,6 +291,19 @@ engine treats a node with a live backhaul as healthy and never retunes a
 backhaul radio.
 
 ---
+
+### Experimental client steering
+
+On qualified test APs, set `wmesh.global.steering=1` and put the exact
+client-facing AP netdev names in `wmesh.global.steering_interfaces`.
+Both daemon roles use these settings. Configure same-SSID peers in hostapd's
+neighbor database. The worker checks one client per 15-second pass. It
+requires a protected, authorized association at least 60 seconds old,
+advertised BSS transition support and fresh client measurements showing at
+least 6 dB gain. After hostapd accepts an invitation the worker waits five
+minutes before reconsidering that client. Read `kernel_stack.steering` in
+status JSON for evaluations, invitations and observed client responses.
+Confirm target authorization and traffic separately. [Qualification results](validation/openwrt-client-roaming-2026-11-29.md)
 
 ## GPS distance‑aware topology
 
@@ -490,3 +506,28 @@ not contain third-party demo binaries or code that bypasses their limits.
 Linux, the router firmware, Wi-Fi firmware/driver, hostapd, wpa_supplicant, and
 other separately distributed runtime components retain their own licenses.
 The WantasticMesh license does not grant rights to those components.
+
+### Recovering a managed WPA3 station after an accepted roaming invitation
+
+On a Linux station running cameshd, arm one bounded handoff with the current
+AP and trusted target BSSIDs. The station must already be on a single
+unpinned WPA3-SAE network with required PMF. The target must advertise the
+same SSID and matching security in the station's scan cache.
+
+```sh
+cameshd managed-roam -socket /var/run/wpa_supplicant/sta0 \
+  -source "$CURRENT_BSSID" -target "$TARGET_BSSID" -wait 30s
+```
+
+The command waits for the local supplicant to select that exact target and
+send an accepting BSS transition response to the source. It then reconnects
+the existing network to the target and restores the original unpinned policy.
+A detached local process restores the policy if the worker exits or its
+15-second recovery deadline expires. Check traffic separately from station
+authorization. The command is scoped to a station the operator manages.
+
+Some QSDK builds emit these selection messages only in the dedicated
+supplicant debug stream. On that fixture, pass `-selection-log PATH` for its
+already configured, root-owned 0600 debug file inside a root-owned 0700
+directory. Use a dedicated process for that station. cameshd reads newly
+appended records from the time it arms, without copying them to its output.

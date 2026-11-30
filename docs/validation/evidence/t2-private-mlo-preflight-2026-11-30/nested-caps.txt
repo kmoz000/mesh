@@ -1,0 +1,18 @@
+-rw-------    1 root     root             0 Nov 30 09:14 restored
+phy2
+	Band 2:
+		HE Iftypes: managed, AP
+			EHT MAC Capabilities (0x00178f32):
+			EHT PHY Capabilities: (0xe2ffdbe01877d83e00):
+				EHT MU PPDU With 4x EHT-LTF and 0.8us GI
+			* 5745 MHz [149] (30.0 dBm)
+phy4
+	Band 4:
+		HE Iftypes: managed, AP
+			EHT MAC Capabilities (0x0017882c):
+			EHT PHY Capabilities: (0xe2ffdbe01877d83e00):
+				EHT MU PPDU With 4x EHT-LTF and 0.8us GI
+			* 5955 MHz [1] (30.0 dBm)
+Mon Nov 30 01:14:41 UTC 2026
+manifest_removed
+master_restored

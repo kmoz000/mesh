@@ -1,0 +1,1 @@
+qdisc tbf 8002: root refcnt 5 rate 850Mbit burst 524237b/1 mpu 0b lat 20.0ms linklayer ethernet 

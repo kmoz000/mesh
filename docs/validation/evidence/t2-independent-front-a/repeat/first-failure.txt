@@ -1,0 +1,3 @@
+RuntimeError: proof-relay: rc=1, 2 packets transmitted, 1 packets received, 50% packet loss
+peer_proof_failed=reverse_ping_count upstream=ath5 station=06:03:7f:12:15:15 endpoint=02:6a:ba:2f:f6:82 src=198.18.56.1 dst=198.18.56.2
+leaf_proof_failed=upstream_peer

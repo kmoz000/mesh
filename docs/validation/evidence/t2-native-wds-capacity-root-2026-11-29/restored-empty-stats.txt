@@ -1,0 +1,3 @@
+vap count: 3
+round ms: 0
+group id map: 0x0

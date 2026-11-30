@@ -1,0 +1,15 @@
+# Eight-stream TCP capacity of a T2 Wi-Fi client
+
+A real T2 station sent **1.572 Gbit/s** to the other T2's private 5 GHz AP and received **1.411 Gbit/s** in the reverse test. These rates count TCP payload over the full common interval from launch of the first iperf process through completion of the last. The four receivers' individually timed intervals summed to 1.597 and 1.426 Gbit/s respectively. Neither direction reached 2 Gbit/s.
+
+The client namespace used 198.18.88.5, the remote server namespace used 198.18.88.4, and the source-bound path had one 5745 MHz EHT80 radio hop, MTU 1500, WPA3-SAE and required PMF. The station used a fresh association with the QSDK speed-limit field set to 5000 Mbps. The relay observed four transmit and receive spatial streams and an active 5000 Mbps peer limit. The root recorded signal around −31 dBm. The original 30 Mbps speed limits, guard parameters, channel and temporary interface ownership were checked after cleanup. [Radio and route](evidence/t2-fronthaul5-parallel-root-2026-11-30/admission) · [Root cleanup](evidence/t2-fronthaul5-parallel-root-2026-11-30/cleanup) · [Relay cleanup](evidence/t2-fronthaul5-parallel-root-2026-11-30/relay-cleanup)
+
+| Eight TCP streams, six seconds per direction | Upload / download (Gbit/s, common window) | Loaded RTT p95, up / down (ms) | Sender retransmits, up / down |
+| --- | ---: | ---: | ---: |
+| One iperf3 3.10.1 process, eight streams | 1.348 / 1.382 | 13.019 / 24.545 | 207 / 913 |
+| Four processes, two streams each | 1.572 / 1.411 | 35.579 / 20.103 | 333 / 2,994 |
+| Four processes, two streams each, sendfile | 1.480 / 1.383 | 18.215 / 21.862 | 738 / 1,845 |
+
+All runs used default MSS and unpaced TCP. No ICMP request timed out in 274 probes across the six loaded runs. With four regular processes, the root's busiest core spent 71.3% of its time in softirq processing during upload and 57.6% during download. The four iperf client processes reported 1.4–1.5% local CPU apiece on upload. No core averaged 100% over a full interval. This single ordered run provides a workload comparison and leaves the cause of the remaining gap to 2 Gbit/s unresolved. [Per-core, latency and receiver results](evidence/t2-fronthaul5-parallel-root-2026-11-30/results.csv) · [Original iperf JSON, latency, CPU and station readbacks](evidence/t2-fronthaul5-parallel-root-2026-11-30/bench.tgz)
+
+The first staging window expired before AP admission, producing no benchmark data. Both guards restored stock values. The AP was subsequently ready at the higher cap. A fresh higher-cap window covered the client admission and all six measured runs. The relay's channel switch restored the stock 5580 MHz/80 MHz configuration. No 160 MHz 5 GHz transmission was attempted. The radios advertise 160 MHz operation across the DFS block around channel 114, while the active interface combination advertises radar detection through 80 MHz. The native non-DFS upper-band channel table offers EHT80 on channels 149–161 and does not offer a complete 160 MHz block there. [Driver capability readback](evidence/t2-fronthaul5-parallel-root-2026-11-30/dfs-widths)

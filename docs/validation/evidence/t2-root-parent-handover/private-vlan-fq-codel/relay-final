@@ -1,0 +1,18 @@
+cameshd: OK
+init: OK
+staged_candidate_and_absent_proof_verified_removed
+stock_relay_pid=23267
+c35691bb8442673e24993cf094a201d13df31c2f8dac2ae2106518431fe37711  /etc/config/wmesh
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	freq: 6595
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+1
+qdisc noqueue 0: root refcnt 2 
+0
+0
+0
+0
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.828/2.154/2.480 ms

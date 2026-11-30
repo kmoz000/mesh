@@ -1,0 +1,14 @@
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on eth0.4091, link-type EN10MB (Ethernet), capture size 128 bytes
+1796003803.548424 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.56671 > 198.18.88.4.5202: Flags [S], seq 1911578837, win 64240, options [mss 1460,sackOK,TS val 3051093667 ecr 0,nop,wscale 7], length 0
+1796003803.548514 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.56671: Flags [S.], seq 3526563949, ack 1911578838, win 65160, options [mss 1460,sackOK,TS val 4225693634 ecr 3051093667,nop,wscale 7], length 0
+1796003803.568863 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.33697 > 198.18.88.4.5202: Flags [S], seq 3435329989, win 64240, options [mss 1460,sackOK,TS val 3051093701 ecr 0,nop,wscale 7], length 0
+1796003803.568930 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.33697: Flags [S.], seq 1322901089, ack 3435329990, win 65160, options [mss 1460,sackOK,TS val 4225693654 ecr 3051093701,nop,wscale 7], length 0
+1796003813.639921 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.39201 > 198.18.88.4.5202: Flags [S], seq 1163495746, win 64240, options [mss 1460,sackOK,TS val 3051103772 ecr 0,nop,wscale 7], length 0
+1796003813.640036 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.39201: Flags [S.], seq 1204096899, ack 1163495747, win 65160, options [mss 1460,sackOK,TS val 4225703725 ecr 3051103772,nop,wscale 7], length 0
+1796003813.644984 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.55655 > 198.18.88.4.5202: Flags [S], seq 1814951881, win 64240, options [mss 1460,sackOK,TS val 3051103779 ecr 0,nop,wscale 7], length 0
+1796003813.645043 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.55655: Flags [S.], seq 1237116204, ack 1814951882, win 65160, options [mss 1460,sackOK,TS val 4225703730 ecr 3051103779,nop,wscale 7], length 0
+
+8 packets captured
+8 packets received by filter
+0 packets dropped by kernel

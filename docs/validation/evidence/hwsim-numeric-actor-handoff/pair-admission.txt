@@ -1,0 +1,19 @@
+wpa_state=COMPLETED
+	4addr: on
+Connected to 02:ca:32:51:01:01 (on cawds25)
+wmeshd root-ap: pair station lost its selected BSSID
+	type AP
+allocated=ath4 ifindex=55 mac=02:00:00:00:00:00
+	type AP
+allocated=ath5 ifindex=56 mac=42:00:00:00:00:00
+Connected to 02:ca:32:51:01:01 (on cawds25)
+OK
+wmeshd root-ap: pair station lost its selected BSSID
+pair_released_after_incumbent_disconnect
+OK
+held_down_ap=ath4 index=58 mac=02:00:00:00:00:00 upstream=02:ca:32:51:02:02 bssid=02:ca:32:51:01:01
+held_down_ap=ath5 index=59 mac=42:00:00:00:00:00 upstream=02:ca:32:51:02:02 bssid=02:ca:32:51:01:01
+held_down_ap=ath4 index=58 mac=02:00:00:00:00:00 upstream=02:ca:32:51:02:02 bssid=02:ca:32:51:01:01
+held_down_ap=ath5 index=59 mac=42:00:00:00:00:00 upstream=02:ca:32:51:02:02 bssid=02:ca:32:51:01:01
+Connected to 02:ca:32:51:01:01 (on cawds25)
+stopped_worker_released_on_guard_stop_station_still_associated

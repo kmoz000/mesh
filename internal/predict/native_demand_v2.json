@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "features": [
+    "log1p_tx_mbps",
+    "log1p_rx_mbps",
+    "prior_log1p_total_mbps",
+    "change_log1p_total_mbps"
+  ],
+  "intercept": -0.41795814540539566,
+  "coefficients": [
+    0.2437800029666572,
+    0.8390876387805137,
+    -0.07563423372470947,
+    0.49048257460905814
+  ],
+  "threshold": 1.0,
+  "native_load_threshold_mbps": 9.122433116827096,
+  "operating_point": "ceil(maximum development quiet-window logit)",
+  "development_quiet_max_logit": 0.9188127044391753,
+  "development_counts": {
+    "quiet": 23,
+    "positive": 12
+  },
+  "development_rf_sha256": "ce617cacb1cccc681cd8e2753eb43b6831ca3649e974bfa19a6b8f1fb9365680",
+  "development_service_sha256": "a2463e07b58d896f936b5db7d3d737d513b26d9dd18208e89d0644aaf13c7ce0"
+}

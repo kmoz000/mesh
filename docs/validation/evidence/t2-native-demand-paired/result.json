@@ -1,0 +1,101 @@
+{
+  "model_sha256": "ec22bde8cb9c3c2e1a6feb057190df7c224e6139cafca92611a89cb418ed3a65",
+  "sessions": {
+    "development": {
+      "rf_sha256": "ce617cacb1cccc681cd8e2753eb43b6831ca3649e974bfa19a6b8f1fb9365680",
+      "service_sha256": "a2463e07b58d896f936b5db7d3d737d513b26d9dd18208e89d0644aaf13c7ce0",
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "capture_uptime_ms": [
+        337810010,
+        337959930.334458
+      ],
+      "echo_attempts_scored": 1321
+    },
+    "historical_first": {
+      "rf_sha256": "70760cb91759bdeda91b02d5dded850efdfed802cadf509c71c707e3a938f110",
+      "service_sha256": "b5ebb91b2d9fd127c60eb361d7e19947eaacc38727de298d850f9afbaac05445",
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "capture_uptime_ms": [
+        338725440,
+        338875460
+      ],
+      "echo_attempts_scored": 1500,
+      "eligible_episodes": {
+        "both": 1,
+        "model_only": 1,
+        "rule_only": 0,
+        "neither": 1
+      },
+      "quiet_windows": {
+        "both": 1,
+        "model_only": 1,
+        "rule_only": 6,
+        "neither": 24
+      },
+      "censored_forecast_windows": 25,
+      "warmed_forecasts": 69
+    },
+    "historical_rc": {
+      "rf_sha256": "4c0542ed7411008c0171a1aeefbe910dc03ea5b738c98455678c98c0e77bd84f",
+      "service_sha256": "c9154adb035d776b62c50f4f9d76976f926fc063c77fa565b054053c50157013",
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "capture_uptime_ms": [
+        347940660,
+        348090690
+      ],
+      "echo_attempts_scored": 1500,
+      "eligible_episodes": {
+        "both": 2,
+        "model_only": 0,
+        "rule_only": 0,
+        "neither": 1
+      },
+      "quiet_windows": {
+        "both": 1,
+        "model_only": 1,
+        "rule_only": 1,
+        "neither": 26
+      },
+      "censored_forecast_windows": 28,
+      "warmed_forecasts": 69
+    },
+    "prospective_v2": {
+      "rf_sha256": "775ef7cd1071815a07f4a1d765175dcf88fc9e576116a806f4a7b023a074517f",
+      "service_sha256": "e6c9e042d6c2e5d5cc3d800825a2b7781fc7fc1d9b1768a891d6f532b6636430",
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "capture_uptime_ms": [
+        355896320,
+        356046340
+      ],
+      "echo_attempts_scored": 1500,
+      "eligible_episodes": {
+        "both": 1,
+        "model_only": 1,
+        "rule_only": 0,
+        "neither": 1
+      },
+      "quiet_windows": {
+        "both": 0,
+        "model_only": 2,
+        "rule_only": 1,
+        "neither": 24
+      },
+      "censored_forecast_windows": 30,
+      "warmed_forecasts": 69
+    }
+  },
+  "combined_held_out": {
+    "eligible_episodes": {
+      "both": 4,
+      "model_only": 2,
+      "rule_only": 0,
+      "neither": 3
+    },
+    "quiet_windows": {
+      "both": 2,
+      "model_only": 4,
+      "rule_only": 8,
+      "neither": 74
+    }
+  }
+}

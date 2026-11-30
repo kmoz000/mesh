@@ -1,0 +1,10 @@
+{
+  "purpose": "service_congestion_advisory",
+  "weights_sha256": "3ded9079753455c7e222da1633049d53e1d1fd64964f2a4377adf9127251ad5c",
+  "interface_role": "ap",
+  "peer_mac": "00:03:7f:12:1b:1b",
+  "frequency_mhz": 6595,
+  "width_mhz": 160,
+  "feature_presence_mask": 995,
+  "interface_name": "wmbh0"
+}

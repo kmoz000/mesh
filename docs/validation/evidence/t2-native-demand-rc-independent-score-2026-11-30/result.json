@@ -1,0 +1,77 @@
+{
+  "results": {
+    "native": {
+      "positive_warnings": 4,
+      "positive_windows": 12,
+      "false_warnings": 6,
+      "quiet_windows": 29,
+      "eligible_episodes": 3,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "347984201.80239": 5521.8023899793625,
+        "348041802.392099": 5122.392099022865
+      }
+    },
+    "native_load": {
+      "positive_warnings": 3,
+      "positive_windows": 12,
+      "false_warnings": 2,
+      "quiet_windows": 29,
+      "eligible_episodes": 3,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "347984201.80239": 5521.8023899793625,
+        "348041802.392099": 3122.3920990228653
+      }
+    },
+    "seven_feature": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 29,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    },
+    "earlier_head": {
+      "positive_warnings": 4,
+      "positive_windows": 12,
+      "false_warnings": 9,
+      "quiet_windows": 29,
+      "eligible_episodes": 3,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "347984201.80239": 5521.8023899793625,
+        "348041802.392099": 5122.392099022865
+      }
+    },
+    "no_alarm": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 29,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    }
+  },
+  "role": "holdout",
+  "forecast_rows": 69,
+  "all_rf_rows": 76,
+  "independent_congestion_onsets": [
+    347984201.80239,
+    348009289.659644,
+    348041802.392099
+  ],
+  "outright_outages": [
+    348012070
+  ],
+  "windows": {
+    "censored": 28,
+    "negative": 29,
+    "positive": 12
+  },
+  "service_attempts": 1500,
+  "rf_sha256": "4c0542ed7411008c0171a1aeefbe910dc03ea5b738c98455678c98c0e77bd84f",
+  "service_sha256": "c9154adb035d776b62c50f4f9d76976f926fc063c77fa565b054053c50157013"
+}

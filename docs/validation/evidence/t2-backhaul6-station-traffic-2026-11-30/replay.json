@@ -1,0 +1,31 @@
+{
+  "censored": {},
+  "interval_ms_total": 14000,
+  "legacy_rx_bucket_mismatches": 0,
+  "rows": 8,
+  "rx_bytes_per_second_max": 2605391.0,
+  "rx_bytes_per_second_median": 17937.5,
+  "rx_bytes_per_second_min": 170.5,
+  "rx_bytes_total_delta": 15679388,
+  "rx_raw_positive_intervals": 7,
+  "rx_raw_positive_legacy_zero": 7,
+  "top_level_tx_available": false,
+  "top_level_tx_raw_rows": 0,
+  "trace_sha256": "2701b406a029de4e78c90d8f44c4e3d335c18b5992a5308fdebb329b0e2d6d77",
+  "traffic_validation": {
+    "arithmetic_checks": 40,
+    "current_rx_crosschecks": 7,
+    "mismatches": [],
+    "paired_deltas": {
+      "rx": 6,
+      "tx": 6
+    },
+    "rate_checks": {
+      "rx": 7,
+      "tx": 7
+    },
+    "traffic_rows": 7,
+    "unpaired_first_directions": 2
+  },
+  "valid_rx_intervals": 7
+}

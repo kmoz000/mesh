@@ -1,0 +1,22 @@
+334675.62 1310591.68
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+closing
+deadline
+identity
+lock
+ready
+restored
+sent
+watch.log
+1
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+private_bridge_and_namespace_absent
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.749/2.749/2.749 ms

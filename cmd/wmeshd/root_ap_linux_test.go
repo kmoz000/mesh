@@ -4,10 +4,14 @@ package main
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+
+	"wantasticmesh/internal/nl80211"
 )
 
 func TestRenderRootAPConfig(t *testing.T) {
@@ -271,5 +275,215 @@ func TestRootAPRenderPrivateAndNoSecretInError(t *testing.T) {
 	}
 	if _, err := readRootAPSAEFile(key); err == nil || strings.Contains(err.Error(), secret) {
 		t.Fatalf("unsafe secret file error: %v", err)
+	}
+}
+
+func TestNumericQSDKRootAPNamesAndProfile(t *testing.T) {
+	for _, name := range []string{"ath0", "ath4", "ath9", "ath10", "ath31"} {
+		if !isQSDKWDSAPName(name) {
+			t.Errorf("rejected %s", name)
+		}
+	}
+	for _, name := range []string{"ath", "ath04", "ath-1", "ath+5", "ath32", "ath5.sta1", "auto-ath", "ath9999999999999999999999"} {
+		if isQSDKWDSAPName(name) {
+			t.Errorf("accepted %s", name)
+		}
+	}
+	list := numericAPCandidates("ath15")
+	if len(list) != 28 || list[0] != "ath15" || list[1] != "ath4" || list[27] != "ath31" {
+		t.Fatalf("wrong retained-name order: %v", list)
+	}
+	seen := map[string]bool{}
+	for _, name := range list {
+		if seen[name] {
+			t.Fatalf("duplicate candidate %s", name)
+		}
+		seen[name] = true
+	}
+	c := rootAPConfig{"ath15", "br-lan", "wmesh-bh", "wifi1", "5g", 149, 155, 80, true, true}
+	config, err := renderRootAPConfig(c, strings.Repeat("a", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, expected := range []string{"op_class=128\n", "vht_oper_chwidth=1\n", "vht_oper_centr_freq_seg0_idx=155\n", "he_oper_chwidth=1\n", "he_oper_centr_freq_seg0_idx=155\n", "interface=ath15\n", "wds_sta=1\n", "wds_bridge=br-lan\n", "multi_ap=1\n", "sae_pwe=1\n", "rsn_pairwise=CCMP\n", "ieee80211w=2\n"} {
+		if !strings.Contains(config, expected) {
+			t.Errorf("missing %q", expected)
+		}
+	}
+	c.WDS = false
+	if _, err := renderRootAPConfig(c, strings.Repeat("a", 64)); err == nil {
+		t.Fatal("numeric AP without WDS accepted")
+	}
+}
+
+func TestNumericQSDKAPKernelReceiptRejectsReplacement(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "ath4")
+	if err := os.Mkdir(path, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../ieee80211/phy2", filepath.Join(path, "phy80211")); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, value string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(path, name), []byte(value), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ifindex", "77\n")
+	write("address", "02:12:34:56:78:90\n")
+	mac := [6]byte{2, 0x12, 0x34, 0x56, 0x78, 0x90}
+	iface := nl80211.Interface{Name: "ath4", Ifindex: 77, Wiphy: 2}
+	if !rootAPReceiptMatches(root, iface, mac) {
+		t.Fatal("exact device receipt refused")
+	}
+	write("ifindex", "78\n")
+	if rootAPReceiptMatches(root, iface, mac) {
+		t.Fatal("same name, MAC and phy with replacement ifindex accepted")
+	}
+	write("ifindex", "77\n")
+	write("address", "02:12:34:56:78:91\n")
+	if rootAPReceiptMatches(root, iface, mac) {
+		t.Fatal("replacement MAC accepted")
+	}
+}
+
+func TestNumericQSDKRootAPRejectsExistingPeerMAC(t *testing.T) {
+	mac := [6]byte{2, 1, 2, 3, 4, 5}
+	devices := []net.Interface{{Index: 31, HardwareAddr: mac[:]}, {Index: 14, HardwareAddr: net.HardwareAddr{2, 1, 2, 3, 4, 6}}}
+	if !uniqueRootAPMAC(31, mac, devices) {
+		t.Fatal("own AP MAC counted as duplicate")
+	}
+	devices[1].HardwareAddr = mac[:]
+	if uniqueRootAPMAC(31, mac, devices) {
+		t.Fatal("existing vendor MAC collision accepted")
+	}
+}
+
+func TestNumericAPShutdownRemovesOnlyExactGeneratedFiles(t *testing.T) {
+	const config = "interface=ath4\nsae_password=test-only\n"
+	iface := nl80211.Interface{Name: "ath4", Wiphy: 2, Ifindex: 77}
+	mac := [6]byte{2, 1, 2, 3, 4, 5}
+	for _, scenario := range []string{"owned", "foreign_config", "copied_config", "edited_config", "replaced_owner", "replaced_index", "foreign_extra", "other_lock", "foreign_ready"} {
+		t.Run(scenario, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "wmeshd-root-ap-ath4")
+			if err := os.Mkdir(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			held, err := os.Open(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer held.Close()
+			write := func(name, value string) {
+				t.Helper()
+				if err := writePrivateAtomic(filepath.Join(dir, name), []byte(value)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for name, value := range map[string]string{"owner": "phy2:ath4\n", "ifindex": "77\n", "mac": "02:01:02:03:04:05\n", "qsdk-ready": "77\n"} {
+				write(name, value)
+			}
+			path := filepath.Join(dir, "hostapd.conf")
+			if err := writeAPFile(path, []byte(config), "77"); err != nil {
+				t.Fatal(err)
+			}
+			switch scenario {
+			case "foreign_config":
+				write("hostapd.conf", "foreign\n")
+			case "copied_config":
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				write("hostapd.conf", string(raw))
+			case "edited_config":
+				f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.WriteString("beacon_int=101\n"); err != nil {
+					t.Fatal(err)
+				}
+				f.Close()
+			case "replaced_owner":
+				write("owner", "phy3:ath4\n")
+			case "replaced_index":
+				write("ifindex", "78\n")
+			case "foreign_extra":
+				write("operator-state", "kept\n")
+			case "foreign_ready":
+				write("qsdk-ready", "78\n")
+			case "other_lock":
+				other, err := os.Open(dir)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer other.Close()
+				if err := syscall.Flock(int(other.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+					t.Fatal(err)
+				}
+			}
+			cleanupNumericAPFiles(dir, held, iface, mac)
+			entries, err := os.ReadDir(dir)
+			if scenario == "owned" {
+				if !os.IsNotExist(err) {
+					t.Fatalf("owned directory was retained: %v %v", entries, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch scenario {
+			case "foreign_config", "copied_config", "edited_config":
+				if len(entries) != 1 || entries[0].Name() != "hostapd.conf" {
+					t.Fatalf("wrong residual files: %v", entries)
+				}
+			case "foreign_extra", "foreign_ready":
+				want := "operator-state"
+				if scenario == "foreign_ready" {
+					want = "qsdk-ready"
+				}
+				if len(entries) != 1 || entries[0].Name() != want {
+					t.Fatalf("wrong residual files: %v", entries)
+				}
+			default:
+				if len(entries) != 5 {
+					t.Fatalf("another owner's files were changed: %v", entries)
+				}
+			}
+		})
+	}
+}
+
+func TestRootAP2GHzNativeHT20(t *testing.T) {
+	base := rootAPConfig{Interface: "ath4", Radio: "wifi0", Band: "2g", Bridge: "br-c", SSID: "secure", Channel: 11, Center: 11, WidthMHz: 20, WDS: true}
+	for _, multi := range []bool{false, true} {
+		cfg := base
+		cfg.MultiAPBackhaul = multi
+		out, err := renderRootAPConfig(cfg, strings.Repeat("a", 64))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range []string{"hw_mode=g", "channel=11", "ieee80211n=1", "wds_sta=1", "wds_bridge=br-c", "wpa_key_mgmt=SAE", "sae_pwe=1", "ieee80211w=2", "rsn_pairwise=CCMP"} {
+			if !strings.Contains(out, "\n"+line+"\n") {
+				t.Fatalf("missing %s", line)
+			}
+		}
+		if strings.Contains(out, "HT40") || strings.Contains(out, "ieee80211ac") || strings.Contains(out, "eht_oper") || strings.Contains(out, "multi_ap=1") != multi {
+			t.Fatal("unexpected 2.4 GHz capability settings")
+		}
+	}
+	for _, change := range []func(*rootAPConfig){
+		func(c *rootAPConfig) { c.Center = 7 }, func(c *rootAPConfig) { c.Channel = 14; c.Center = 14 },
+		func(c *rootAPConfig) { c.WidthMHz = 40 }, func(c *rootAPConfig) { c.Interface = "wmbh0" }, func(c *rootAPConfig) { c.WDS = false },
+	} {
+		c := base
+		change(&c)
+		if _, err := renderRootAPConfig(c, strings.Repeat("b", 64)); err == nil {
+			t.Fatal(c)
+		}
 	}
 }

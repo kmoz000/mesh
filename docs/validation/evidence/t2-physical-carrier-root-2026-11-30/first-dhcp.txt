@@ -1,0 +1,4 @@
+Nov 30 08:57:52 dnsmasq-dhcp[1613]: 630830126 DHCPDISCOVER(cdpcint88) 02:ca:fe:88:00:03
+Nov 30 08:57:52 dnsmasq-dhcp[1613]: 630830126 DHCPOFFER(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 08:57:52 dnsmasq-dhcp[1613]: 630830126 DHCPREQUEST(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 08:57:52 dnsmasq-dhcp[1613]: 630830126 DHCPACK(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03

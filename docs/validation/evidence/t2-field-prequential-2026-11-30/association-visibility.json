@@ -1,0 +1,46 @@
+{
+  "inputs_sha256": {
+    "censor.json": "651cdf4b2c9ff316361a3c1454e3be3a3d847c01b52f2512986754eaa3dbcac4",
+    "raw/service.jsonl": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
+    "raw/link.log": "3a62e0b9be4932dbc7e852353ea9e10a0a553c8763dd2d12c9fb2eadacb7cab2",
+    "raw/rf.jsonl": "0f66c1899a3ad808d60487813d1e0a6718b858f3eb0f3cb5aee4b5beefd4fcd6",
+    "raw/identity": "8adee18481a21df596f50de5745711c1f151f6716e6aae01ce3d2bdaae26c21b"
+  },
+  "verified_service_attempts": 1824,
+  "distinct_disconnect_runs": 2,
+  "disconnect_runs_matched_after_onset": 2,
+  "episodes": [
+    {
+      "onset_ms": 319650560,
+      "first_echo_restored_ms": 319663360,
+      "failed_echoes": 128,
+      "eligible_preonset_rf": 4,
+      "frozen_warnings": 0,
+      "current_rule_warnings": 0,
+      "no_alarm_warnings": 0,
+      "association_loss_detection_delay_ms_bracket": [
+        [
+          750,
+          1800
+        ]
+      ],
+      "next_available_score_after_recovery_ms": 13970
+    },
+    {
+      "onset_ms": 319713660,
+      "first_echo_restored_ms": 319726560,
+      "failed_echoes": 129,
+      "eligible_preonset_rf": 4,
+      "frozen_warnings": 0,
+      "current_rule_warnings": 0,
+      "no_alarm_warnings": 0,
+      "association_loss_detection_delay_ms_bracket": [
+        [
+          510,
+          1560
+        ]
+      ],
+      "next_available_score_after_recovery_ms": null
+    }
+  ]
+}

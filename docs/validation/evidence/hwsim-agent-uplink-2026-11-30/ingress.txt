@@ -1,0 +1,13 @@
+binary_sha256=cc1ea92d29f3c01b82023908e08ad48255d3e28952e0976f7ea10d94a837057a
+vendor_ie_before=sentinel_present,mesh_absent
+forming backhaul: wmbhsta0 (phy16) -> SSID "wmesh-bh" [4addr]
+associated: wmbhsta0 <-> 42:00:00:00:00:00
+  peer: signal=-14dBm rx=6.0Mbit/s tx=6.0Mbit/s
+upstream_sta_flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+agent_standby=adopted phy=phy16 bssid=42:00:00:00:00:00 station=42:00:00:00:02:00 fouraddr=on
+phase=baseline active=a-wire other_master=none upstream_fdb=c-wire client_replies=3/3
+sent=live_signed_query,topology_discovery interface=b-outside peer_al=f221a1292a8d
+ingress=a-outside received_capture=mesh_query,topology_discovery rx_frames=0 queries_recv=0 topology_peer=no auth_failures=0 decode_errors=0
+sent=live_signed_query,topology_discovery interface=test-client peer_al=dedcc5fe1b34
+agent_echo=authenticated
+ingress=br-mesh received_capture=mesh_query,topology_discovery rx_frames=1 queries_recv=1 topology_peer=yes auth_failures=0 decode_errors=0

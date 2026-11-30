@@ -1,0 +1,18 @@
+preflight=ok
+armed=root:sb29d
+applied=root:sb29d
+preflight=ok
+udhcpc: started, v1.35.0
+udhcpc: broadcasting discover
+udhcpc: no lease, failing
+udhcpc: started, v1.35.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 192.168.201.10, server 192.168.201.1
+udhcpc: lease of 192.168.201.10 obtained from 192.168.201.1, lease time 3600
+ip=192.168.201.10 router=192.168.201.1 serverid=192.168.201.1 interface=cssb29d
+trial=sb29d lease=192.168.201.10 gateway=192.168.201.1 seconds=75
+trial=healthy
+trial=healthy
+verified=root:sb29d
+restored=verified
+trial_complete=sb29d evidence=build/t2-same-brlan-sb29d cleanup=verified

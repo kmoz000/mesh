@@ -1,0 +1,90 @@
+{
+  "seed": 261202,
+  "epochs_per_episode": 40,
+  "profiles": {
+    "ap_rx_only_airtime_available": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2109.42,
+        "mean_slowest_client_mbps": 251.18,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2359.6,
+        "mean_slowest_client_mbps": 241.47,
+        "minimum_client_airtime_fraction": 0.05830508474576271
+      }
+    },
+    "ap_rx_only_phy_only": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2109.42,
+        "mean_slowest_client_mbps": 251.18,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2355.6,
+        "mean_slowest_client_mbps": 242.11,
+        "minimum_client_airtime_fraction": 0.0559254327563249
+      }
+    },
+    "ap_tx_only_airtime_available": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2097.9,
+        "mean_slowest_client_mbps": 248.02,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2347.06,
+        "mean_slowest_client_mbps": 237.63,
+        "minimum_client_airtime_fraction": 0.05955497382198953
+      }
+    },
+    "ap_tx_only_phy_only": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2097.9,
+        "mean_slowest_client_mbps": 248.02,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 2343.16,
+        "mean_slowest_client_mbps": 237.97,
+        "minimum_client_airtime_fraction": 0.05800922874093606
+      }
+    },
+    "mixed_airtime_available": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 1516.13,
+        "mean_slowest_client_mbps": 192.95,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 1675.44,
+        "mean_slowest_client_mbps": 184.06,
+        "minimum_client_airtime_fraction": 0.060810810810810814
+      }
+    },
+    "mixed_phy_only": {
+      "equal_airtime": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 1516.13,
+        "mean_slowest_client_mbps": 192.95,
+        "minimum_client_airtime_fraction": 0.16666666666666666
+      },
+      "production_planner": {
+        "episodes": 2400,
+        "mean_aggregate_mbps": 1670,
+        "mean_slowest_client_mbps": 184.69,
+        "minimum_client_airtime_fraction": 0.06020066889632107
+      }
+    }
+  }
+}

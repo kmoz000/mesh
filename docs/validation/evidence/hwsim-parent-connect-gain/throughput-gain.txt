@@ -1,0 +1,10 @@
+1.06
+0.01
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.53
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26186126 download_bps=26426409 connect_us=8969 upload_connect_us=9213
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1575779684 download_bps=1693153679 connect_us=75 upload_connect_us=98
+0.00
+sent=105 received=98 max_reply_gap_ms=453.9
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000

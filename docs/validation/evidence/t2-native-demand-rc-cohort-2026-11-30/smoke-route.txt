@@ -1,0 +1,83 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+347938.03 1362546.31
+ea850862469a017c35068491759fe7d4e2728cdfd6a9aa3ec16f24a06f8050c8  cameshd
+e3653e7740297efc677619630c36a069e1bdab278cf5a553c65ecfda25deb44d  probe
+53a7b5321e63ccf3e439e04eb69d6a54e622de968ec945e2f73ee050b40e5e76  plan
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+198.18.88.2 from 198.18.88.1 dev caplpoaimel1 uid 0 
+Interface caplpoaimel1
+	ifindex 271
+	wdev 0x200000040
+	addr 0e:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	ssid camesh-trial-local
+	type AP
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	txpower 28.00 dBm
+271
+Station 06:03:7f:12:46:46 (on caplpoaimel1)
+	inactive time:	10000 ms
+	rx bytes:	1262
+	rx packets:	18
+	tx bytes:	1086
+	tx packets:	7
+	tx retries:	0
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-30 dBm
+	signal avg:	-29 [-126, 127, 127, 124] dBm
+	tx bitrate:	6494.4 MBit/s
+	rx bitrate:	2105.6 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	11 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1796034353061 ms
+06:03:7f:12:46:46    1  149 1441M   1921M  -29     -29     -20    0      0   65535   EPs  ETWt NULL    0          b        2882400           AWPSM           gGTRs 00:00:11     RSN WME IEEE80211_MODE_11BEA_EHT80  4 4   0  
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+vap count: 1
+round ms: 64
+group id map: 0x1
+--------------group 0----------------
+diaglogue token: 174
+limit_mbps: 30 Mbps
+slot ms: 64
+guard ms: 0
+slot cnt: 1000
+
+STA[06:03:7f:12:46:46] BSSID[0e:03:7f:12:41:41]:
+active: 1
+allocated slot time: 11136 ms
+quota bytes: 251658
+limit_mbps: 30 Mbps
+tx queue:
+	queue bytes: 0
+	inbound pkts: 5
+	inbound bytes: 750
+	outbound pkts: 5
+	outbound bytes: 750
+	drop pkts: 0
+	drop bytes: 0
+rx queue:
+	queue bytes: 0
+	inbound pkts: 16
+	inbound bytes: 1004
+	outbound pkts: 16
+	outbound bytes: 1004
+	drop pkts: 0
+	drop bytes: 0
+1

@@ -1,0 +1,8 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+331789.09 1299783.38
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.918/2.918/2.918 ms
+tcp        0      0 0.0.0.0:5201            0.0.0.0:*               LISTEN      

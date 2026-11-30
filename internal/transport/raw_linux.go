@@ -3,6 +3,7 @@
 package transport
 
 import (
+	"encoding/binary"
 	"fmt"
 	"syscall"
 	"time"
@@ -33,8 +34,7 @@ type Raw struct {
 	protocol uint16 // network byte order
 	feat     Features
 
-	// recvmsg scratch: iovec(16) + sockaddr_ll(20) + control(128) + msghdr(56)
-	iov  [2]uintptr // iovec: base, len
+	// Receive scratch stays with this socket between event-loop iterations.
 	sa   [sockaddrLLLen]byte
 	ctrl [128]byte
 }
@@ -42,6 +42,7 @@ type Raw struct {
 // RawOptions controls optional socket tuning. All fields are opt-in; zero
 // values leave the socket at its default.
 type RawOptions struct {
+	IfIndex int // zero for all interfaces, otherwise binds both reception and transmission
 	// BusyPollUS enables SO_BUSY_POLL with the given microsecond budget. The
 	// kernel busy-polls the NIC driver for this long before sleeping in poll,
 	// trading CPU for latency. Requires CONFIG_NET_RX_BUSY_POLL in the kernel
@@ -52,7 +53,7 @@ type RawOptions struct {
 // listenRaw is the shared socket setup for ListenRaw and ListenRawIface.
 func listenRaw(ethertype uint16, ifindex int, opts RawOptions) (*Raw, []string, error) {
 	proto := htons(ethertype)
-	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_DGRAM, int(proto))
+	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_DGRAM|syscall.SOCK_CLOEXEC, 0)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open AF_PACKET socket: %w", err)
 	}
@@ -130,7 +131,7 @@ func ListenRaw(ethertype uint16) (*Raw, error) {
 // ListenRawOpts opens a packet socket with explicit options. It returns any
 // non-fatal warnings about socket options that could not be applied.
 func ListenRawOpts(ethertype uint16, opts RawOptions) (*Raw, []string, error) {
-	return listenRaw(ethertype, 0, opts)
+	return listenRaw(ethertype, opts.IfIndex, opts)
 }
 
 // ListenRawIface opens a packet socket bound to a SPECIFIC interface (by
@@ -157,14 +158,12 @@ func (r *Raw) Close() error { return syscall.Close(r.fd) }
 func (r *Raw) JoinMulticast(group [6]byte, ifindex int) error {
 	// struct packet_mreq: ifindex(4) type(2) alen(2) address(8) = 16 bytes
 	var req [16]byte
-	req[0] = byte(ifindex)
-	req[1] = byte(ifindex >> 8)
-	req[2] = byte(ifindex >> 16)
-	req[3] = byte(ifindex >> 24)
-	req[4] = byte(syscall.PACKET_MR_MULTICAST)
-	req[5] = 0
-	req[6] = 6 // alen
-	req[7] = 0
+	if bound := r.feat.BoundIface; bound != 0 && bound != ifindex {
+		return fmt.Errorf("multicast interface %d outside bound interface %d", ifindex, bound)
+	}
+	binary.NativeEndian.PutUint32(req[:4], uint32(ifindex))
+	binary.NativeEndian.PutUint16(req[4:6], syscall.PACKET_MR_MULTICAST)
+	binary.NativeEndian.PutUint16(req[6:8], 6)
 	copy(req[8:14], group[:])
 	if err := syscall.SetsockoptString(r.fd, syscall.SOL_PACKET, syscall.PACKET_ADD_MEMBERSHIP, string(req[:])); err != nil {
 		return fmt.Errorf("join multicast on ifindex %d: %w", ifindex, err)
@@ -191,36 +190,18 @@ func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bo
 		return 0, Addr{}, time.Time{}, false, syscall.EINVAL
 	}
 
-	// Set up the iovec for the payload.
-	r.iov[0] = uintptr(unsafe.Pointer(&buf[0]))
-	r.iov[1] = uintptr(len(buf))
-
-	salen := uint32(sockaddrLLLen)
-
-	// struct msghdr on LP64 (arm64):
-	//   msg_name(8) msg_namelen(4) [pad4] msg_iov(8) msg_iovlen(8)
-	//   msg_control(8) msg_controllen(8) msg_flags(4) [pad4] = 56 bytes
-	var mh [56]byte
-	// msg_name = &r.sa
-	*(*uintptr)(unsafe.Pointer(&mh[0])) = uintptr(unsafe.Pointer(&r.sa[0]))
-	// msg_namelen
-	*(*uint32)(unsafe.Pointer(&mh[8])) = salen
-	// msg_iov = &r.iov
-	*(*uintptr)(unsafe.Pointer(&mh[16])) = uintptr(unsafe.Pointer(&r.iov[0]))
-	// msg_iovlen = 1
-	*(*uintptr)(unsafe.Pointer(&mh[24])) = 1
-
+	iov := syscall.Iovec{Base: &buf[0]}
+	iov.SetLen(len(buf))
+	mh := syscall.Msghdr{Name: &r.sa[0], Namelen: uint32(len(r.sa)), Iov: &iov, Iovlen: 1}
 	if r.feat.RxTimestamp {
-		// msg_control = &r.ctrl
-		*(*uintptr)(unsafe.Pointer(&mh[32])) = uintptr(unsafe.Pointer(&r.ctrl[0]))
-		// msg_controllen
-		*(*uintptr)(unsafe.Pointer(&mh[40])) = uintptr(len(r.ctrl))
+		mh.Control = &r.ctrl[0]
+		mh.SetControllen(len(r.ctrl))
 	}
 
 	r1, _, e := syscall.Syscall6(
 		syscall.SYS_RECVMSG,
 		uintptr(r.fd),
-		uintptr(unsafe.Pointer(&mh[0])),
+		uintptr(unsafe.Pointer(&mh)),
 		uintptr(syscall.MSG_TRUNC|syscall.MSG_DONTWAIT),
 		0, 0, 0,
 	)
@@ -233,10 +214,8 @@ func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bo
 	// Extract kernel timestamp from cmsg, if present.
 	rxTime = time.Time{}
 	if r.feat.RxTimestamp {
-		ctrlLen := *(*uintptr)(unsafe.Pointer(&mh[40]))
-		flags := *(*int32)(unsafe.Pointer(&mh[48]))
-		if flags&syscall.MSG_CTRUNC == 0 && ctrlLen > 0 {
-			rxTime, _ = ParseTimestampNS(r.ctrl[:ctrlLen], syscall.SOL_SOCKET, scmTimestampNS)
+		if mh.Flags&syscall.MSG_CTRUNC == 0 && uint64(mh.Controllen) <= uint64(len(r.ctrl)) {
+			rxTime, _ = ParseTimestampNS(r.ctrl[:mh.Controllen], syscall.SOL_SOCKET, scmTimestampNS)
 		}
 	}
 	if rxTime.IsZero() {
@@ -253,9 +232,26 @@ func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bo
 // SendTo sends b to dst. The kernel builds the Ethernet header from the
 // sockaddr_ll fields (dest MAC, ifindex, protocol).
 func (r *Raw) SendTo(dst Addr, b []byte) error {
+	ifindex := int(dst.Ifindex)
+	if bound := r.feat.BoundIface; bound != 0 {
+		if ifindex != 0 && ifindex != bound {
+			return fmt.Errorf("destination interface %d outside bound interface %d", ifindex, bound)
+		}
+		// AF_PACKET sendto requires an explicit device even on a bound
+		// socket. Refuse to send after the kernel loses that binding.
+		addr, err := syscall.Getsockname(r.fd)
+		if err != nil {
+			return err
+		}
+		link, ok := addr.(*syscall.SockaddrLinklayer)
+		if !ok || link.Ifindex != bound {
+			return fmt.Errorf("control interface %d detached", bound)
+		}
+		ifindex = bound
+	}
 	sa := &syscall.SockaddrLinklayer{
 		Protocol: r.protocol,
-		Ifindex:  int(dst.Ifindex),
+		Ifindex:  ifindex,
 		Halen:    6,
 	}
 	copy(sa.Addr[:6], dst.MAC[:])
@@ -314,4 +310,4 @@ func getCoalesce(fd int, ifname string) (EthtoolCoalesce, error) {
 	return c, nil
 }
 
-func htons(v uint16) uint16 { return v<<8 | v>>8 }
+func htons(v uint16) uint16 { return binary.NativeEndian.Uint16([]byte{byte(v >> 8), byte(v)}) }

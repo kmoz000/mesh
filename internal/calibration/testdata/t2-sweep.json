@@ -1,0 +1,131 @@
+{
+  "condition": "T2-two-stream-sweep-2026-11-30",
+  "limits": {
+    "max_p95_ms": 10,
+    "max_loss_pct": 0,
+    "min_probes": 80,
+    "min_repeats": 2,
+    "min_gain_pct": 0
+  },
+  "search": {
+    "profile": "tcp-4-processes-2-streams-mtu1500",
+    "min_offered_bps": 1000000000,
+    "max_offered_bps": 2000000000,
+    "resolution_bps": 50000000,
+    "max_runs_per_direction": 12
+  },
+  "directions": {
+    "up": {
+      "baseline": {
+        "profile": "tcp-4-processes-2-streams-mtu1500",
+        "offered_bps": 1532800000
+      },
+      "runs": [
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1532800000,
+          "run_id": "p80",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1525389660,
+          "loaded_p95_ms": 9.273,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1533016608,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1724400000,
+          "run_id": "p90",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1716159228,
+          "loaded_p95_ms": 10.029,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1724740024,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1820200000,
+          "run_id": "p95",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1811265592,
+          "loaded_p95_ms": 9.817,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1820321920,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1820200000,
+          "run_id": "repeat",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1813523463,
+          "loaded_p95_ms": 13.303,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1820324176,
+          "sender_tcp_retransmits": 0
+        }
+      ]
+    },
+    "down": {
+      "baseline": {
+        "profile": "tcp-4-processes-2-streams-mtu1500",
+        "offered_bps": 1499200000
+      },
+      "runs": [
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1499200000,
+          "run_id": "p80",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1492001417,
+          "loaded_p95_ms": 8.196,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1499461424,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1686600000,
+          "run_id": "p90",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1676591424,
+          "loaded_p95_ms": 10.389,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1687070120,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1780300000,
+          "run_id": "p95",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1768941110,
+          "loaded_p95_ms": 10.141,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1779996992,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "tcp-4-processes-2-streams-mtu1500",
+          "offered_bps": 1499200000,
+          "run_id": "repeat",
+          "condition": "T2-two-stream-sweep-2026-11-30",
+          "receiver_bps": 1491997676,
+          "loaded_p95_ms": 7.864,
+          "probes_sent": 81,
+          "probes_received": 81,
+          "receiver_bytes": 1499457664,
+          "sender_tcp_retransmits": 0
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,61 @@
+set -eu
+umask 077
+path=$(pwd -P)
+case "$path" in /tmp/camesh-bh6-rps.??????) ;; *) exit 2;; esac
+[ "$(stat -c '%u:%a' "$path")" = 0:700 ]
+src=10.98.98.1; dst=10.98.98.2; peer=00:03:7f:12:1b:1b
+snap(){
+    cut -d' ' -f1 /proc/uptime
+    grep '^cpu' /proc/stat
+    echo softnet_cpu_order; cat /proc/net/softnet_stat
+    grep -E 'NET_RX|NET_TX|TASKLET' /proc/softirqs
+    for q in /sys/class/net/wmbh0/queues/rx-*; do echo "$q mask=$(cat "$q/rps_cpus")"; done
+    ip route get "$dst" from "$src"
+    ip neigh show "$dst"
+    bridge fdb show br br-lan | grep -F "$peer dev wmbh0"
+    iw dev wmbh0 info | grep -E 'mld_addr|channel'
+    for n in wmbh0 eth0; do echo "$n tx=$(cat /sys/class/net/$n/statistics/tx_bytes) rx=$(cat /sys/class/net/$n/statistics/rx_bytes)"; done
+    wlanconfig wmbh0 list sta | grep -i "$peer"
+}
+latency(){
+    end=$(($(cut -d. -f1 /proc/uptime)+16))
+    while [ ! -f "$1" ] && [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ]; do
+        ts=$(cut -d' ' -f1 /proc/uptime)
+        rc=0; out=$(ping -I "$src" -c1 -W1 "$dst" 2>&1) || rc=$?
+        rtt=$(printf '%s\n' "$out" | sed -n 's/.*time=\([0-9.]*\) ms.*/\1/p'); echo "$ts $rc ${rtt:-timeout}"; usleep 100000
+    done
+}
+case "$1" in A1|B|A2) ;; *) exit 2;; esac
+if [ "$1" = A1 ]; then mkdir -m700 bench; else test -d bench; fi
+test "$(cat /sys/class/net/wmbh0/mtu)" = 1500
+ping -I "$src" -c3 -s1472 -W1 "$dst" > "bench/$1.setup"
+snap >> "bench/$1.setup"
+cat /proc/sys/kernel/random/boot_id >> "bench/$1.setup"
+for mode in "$1"; do
+    expected=0
+    [ "$mode" != B ] || expected=b
+    for q in /sys/class/net/wmbh0/queues/rx-*; do
+        [ "$(cat "$q/rps_cpus")" = "$expected" ]
+    done
+    for dir in up down; do
+        key=$mode-$dir; ports='5202 5203 5204 5205'; count=2
+        if [ "$mode" = multi ]; then ports='5202 5203 5204 5205'; count=2; fi
+        rev=; [ "$dir" = up ] || rev=-R
+        snap > "bench/$key.before"
+        latency "bench/$key.stop" > "bench/$key.latency" & delay=$!
+        procs=''
+        cut -d' ' -f1 /proc/uptime >"bench/$key.window"
+        for port in $ports; do
+            iperf3 -B "$src" -c "$dst" -p "$port" -P "$count" -t 6 $rev -J > "bench/$key-$port.json" 2>"bench/$key-$port.stderr" &
+            procs="$procs $!"
+        done
+        ( sleep 16; for pid in $procs; do [ "$(readlink /proc/$pid/exe || :)" = /usr/bin/iperf3 ] && [ "$(readlink /proc/$pid/cwd || :)" = "$path" ] && kill -TERM "$pid" 2>/dev/null || :; done ) & stop=$!
+        ( sleep 3; apstats -s -m "$peer" > "bench/$key.apstats" 2>&1 || : ) & stats=$!
+        rc=0; for pid in $procs; do wait "$pid" || rc=1; done
+        cut -d' ' -f1 /proc/uptime >> "bench/$key.window"
+        kill "$stop" 2>/dev/null || :; wait "$stop" 2>/dev/null || :; wait "$stats"
+        touch "bench/$key.stop"; wait "$delay"; snap > "bench/$key.after"
+        echo "$key rc=$rc end=$(cut -d' ' -f1 /proc/uptime)"
+        [ "$rc" = 0 ] || exit 1
+    done
+done

@@ -1,0 +1,69 @@
+{
+  "rf_sha256": "c48deab95f147aac29ef42601f7c1ac8baafe952446ab410f7b5779a7f743c4f",
+  "service_sha256": "68c5498bd7540b2d3961c4fad57a8a412ca8c39f695155b392d7422cb381c522",
+  "reference_bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "live_weights_sha256": "293ebaa571b75aa69e741f79cc7f53198d0ac4b9fa1bf9bd446ee0ae85bee421",
+  "windows": {
+    "censored": 31,
+    "negative": 71,
+    "positive": 12
+  },
+  "observed_episodes": 3,
+  "service_attempts": 2400,
+  "models": {
+    "live_congestion_head": {
+      "eligible_episodes": 3,
+      "episodes_warned": 2,
+      "unobservable_episodes": 0,
+      "earliest_warning_lead_ms": [
+        9310.67,
+        7910.87
+      ],
+      "positive_windows": 12,
+      "positive_warnings": 7,
+      "negative_windows": 71,
+      "false_warnings": 18,
+      "steady_negative_windows": 13,
+      "steady_false_warnings": 12
+    },
+    "previous_frozen_model": {
+      "eligible_episodes": 3,
+      "episodes_warned": 0,
+      "unobservable_episodes": 0,
+      "earliest_warning_lead_ms": [],
+      "positive_windows": 12,
+      "positive_warnings": 0,
+      "negative_windows": 71,
+      "false_warnings": 0,
+      "steady_negative_windows": 13,
+      "steady_false_warnings": 0
+    },
+    "traffic_present": {
+      "eligible_episodes": 3,
+      "episodes_warned": 2,
+      "unobservable_episodes": 0,
+      "earliest_warning_lead_ms": [
+        9310.67,
+        7910.87
+      ],
+      "positive_windows": 12,
+      "positive_warnings": 7,
+      "negative_windows": 71,
+      "false_warnings": 15,
+      "steady_negative_windows": 13,
+      "steady_false_warnings": 12
+    },
+    "always_healthy": {
+      "eligible_episodes": 3,
+      "episodes_warned": 0,
+      "unobservable_episodes": 0,
+      "earliest_warning_lead_ms": [],
+      "positive_windows": 12,
+      "positive_warnings": 0,
+      "negative_windows": 71,
+      "false_warnings": 0,
+      "steady_negative_windows": 13,
+      "steady_false_warnings": 0
+    }
+  }
+}

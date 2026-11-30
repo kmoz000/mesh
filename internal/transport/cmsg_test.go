@@ -7,41 +7,32 @@ import (
 )
 
 func putNativeU32(b []byte, v uint32) { binary.NativeEndian.PutUint32(b, v) }
-func putNativeU64(b []byte, v uint64) { binary.NativeEndian.PutUint64(b, v) }
-
-func TestParseTimestampNS(t *testing.T) {
-	// Build a single SCM_TIMESTAMPNS cmsg: hdr(16) + timespec(16) = 32 bytes.
-	const (
-		solSocket      int32 = 1
-		scmTimestampNS int32 = 35
-	)
-	var buf [32]byte
-	putNativeU64(buf[0:8], 32)                       // cmsg_len = header + data
-	putNativeU32(buf[8:12], uint32(solSocket))       // cmsg_level
-	putNativeU32(buf[12:16], uint32(scmTimestampNS)) // cmsg_type
-	putNativeU64(buf[16:24], 1700000000)             // tv_sec
-	putNativeU64(buf[24:32], 123456789)              // tv_nsec
-
-	got, ok := ParseTimestampNS(buf[:], solSocket, scmTimestampNS)
-	if !ok {
-		t.Fatal("ParseTimestampNS returned !ok on a valid cmsg")
-	}
-	want := time.Unix(1700000000, 123456789)
-	if !got.Equal(want) {
-		t.Fatalf("got %v, want %v", got, want)
+func putTestLong(b []byte, v uint64) {
+	if wordBytes == 4 {
+		binary.NativeEndian.PutUint32(b, uint32(v))
+	} else {
+		binary.NativeEndian.PutUint64(b, v)
 	}
 }
 
-func TestParseTimestampNSWrongType(t *testing.T) {
-	var buf [32]byte
-	putNativeU64(buf[0:8], 32)
-	putNativeU32(buf[8:12], 1)   // SOL_SOCKET
-	putNativeU32(buf[12:16], 99) // wrong type
-	putNativeU64(buf[16:24], 1700000000)
-	putNativeU64(buf[24:32], 0)
-
-	if _, ok := ParseTimestampNS(buf[:], 1, 35); ok {
-		t.Fatal("should not match wrong cmsg type")
+func TestParseTimestampNS(t *testing.T) {
+	var buf [cmsghdrLen + 2*wordBytes]byte
+	putTestLong(buf[:], uint64(len(buf)))
+	putNativeU32(buf[wordBytes:], 1)
+	putNativeU32(buf[wordBytes+4:], 35)
+	putTestLong(buf[cmsghdrLen:], 1700000000)
+	putTestLong(buf[cmsghdrLen+wordBytes:], 123456789)
+	got, ok := ParseTimestampNS(buf[:], 1, 35)
+	if !ok || !got.Equal(time.Unix(1700000000, 123456789)) {
+		t.Fatalf("timestamp %v, ok=%v", got, ok)
+	}
+	if _, ok := ParseTimestampNS(buf[:], 1, 36); ok {
+		t.Fatal("accepted other control message")
+	}
+	last := make([]byte, cmsghdrLen+1)
+	putTestLong(last, uint64(len(last)))
+	if _, ok := ParseTimestampNS(last, 1, 35); ok {
+		t.Fatal("accepted incomplete message")
 	}
 }
 

@@ -1,0 +1,30 @@
+{
+  "features": [
+    "log1p_busier_mbps",
+    "log1p_quieter_mbps",
+    "prior_log1p_total_mbps",
+    "positive_change_log1p_total_mbps"
+  ],
+  "coefficients": [
+    0.19449459303450023,
+    0.34888165576223656,
+    0.001559594097527417,
+    0.1990762584528967
+  ],
+  "intercept": -0.7299177960378647,
+  "threshold": 1.396887375612705,
+  "training": [
+    [
+      "ce617cacb1cccc681cd8e2753eb43b6831ca3649e974bfa19a6b8f1fb9365680",
+      "a2463e07b58d896f936b5db7d3d737d513b26d9dd18208e89d0644aaf13c7ce0"
+    ],
+    [
+      "136a9585d6f9332aa551ed04cd0df79c63bd9d571f32254cf25f95eb7a7745f7",
+      "bd54f847c698a4b69d3121e11b270da236e225d0943207d27c5aeeb4377f7085"
+    ],
+    [
+      "91edcf1cb54784a64c1b7a6ada37922843fd60864d46b993cbe673be574e4bc8",
+      "de301e389172f7ff499524b8aba28c15a56a5d0f31ddabe7f3097fd1166ff58f"
+    ]
+  ]
+}

@@ -19,13 +19,28 @@ jobs:
         with:
           go-version: '1.27.3'
       - run: go test ./...
+      - run: sudo "$(command -v go)" test ./cmd/wmeshd -run '^Test(ParentCapable|AdministrativeStationBinding|Commission|InstallCommissioned)' -count=1
       - run: go vet ./...
+      - run: sudo "$(command -v go)" test ./internal/mloap -count=1
+      - run: |
+          mkdir -p build
+          go build -o build/cameshd-guard-exec-test ./cmd/cameshd-guard-exec
+          CAMESHD_GUARD_HELPER_BIN="$PWD/build/cameshd-guard-exec-test" python3 tools/test_t2_cameshd_rollout_guard.py
+      - run: CAMESHD_DUMMY_TEST_HELPER="$PWD/build/cameshd-guard-exec-test" python3 tools/test_t2_procd_dummy_guard.py
+      - run: python3 tools/test_t2_procd_dummy_trial.py
+      - run: python3 tools/test-parent-capable-init.py
+      - run: python3 tools/test_commission_parent_bindings.py
+      - run: python3 tools/test_t2_mlo_parent_bridge_guard.py
       - run: python3 tools/t2-probe/test_analyze.py
+      - run: python3 -m unittest discover -s tools/client-throughput -p 'test_*.py'
+      - run: python3 -m unittest discover -s tools/client-roam -p 'test_*.py'
+      - run: python3 tools/test_t2_relay_netifd_maintenance_guard.py
       - run: python3 tools/mesh3-l2-validate.py --json build/mesh3-l2-results.json
       - run: tools/uplink-lab.sh build/uplink-lab-result.txt
       - run: tools/routefailover-lab.sh build/routefailover-lab-result.txt
+      - run: tools/routed-client-lab.sh build/routed-client-lab-result.txt
       - run: tools/installer-lab.sh build/installer-lab-result.txt
-      - run: tools/candidate-installer-rollback-lab.sh build/installer-lab/release/wmeshd-linux-arm64.tar.gz
+      - run: tools/candidate-installer-rollback-lab.sh build/installer-lab/release/cameshd-linux-arm64.tar.gz
       - run: tools/source-installer-lab.sh
       - run: tools/test_t2_activate_root_ap_ownership.sh
       - uses: actions/upload-artifact@v4
@@ -92,13 +107,56 @@ jobs:
             goarch: amd64
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A SHA-only shallow checkout omits the tag Go embeds in the binary.
+          # Preserve the exact PR or push commit for untagged builds.
+          ref: ${{ github.ref_type == 'tag' && github.ref || github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
       - run: tools/release-build.sh '${{ matrix.arch }}'
+      - env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          tar xOzf build/release/cameshd-linux-${{ matrix.arch }}.tar.gz ./BUILD.txt > build/release/BUILD-verified.txt
+          grep -Fx "source_commit=$EXPECTED_SHA" build/release/BUILD-verified.txt
+          grep -Fx 'source_dirty=false' build/release/BUILD-verified.txt
+      - name: Verify embedded release version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          tar xOzf build/release/cameshd-linux-${{ matrix.arch }}.tar.gz ./bin/cameshd > "$RUNNER_TEMP/cameshd-version"
+          go version -m "$RUNNER_TEMP/cameshd-version" | awk -v tag="$TAG" '$1 == "mod" && $2 == "wantasticmesh" && $3 == tag { ok=1 } END { exit !ok }'
+      - name: Exercise the target Linux packet ABI
+        env:
+          TARGET: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          GOMIPS: ${{ matrix.gomips }}
+          GOMIPS64: ${{ matrix.gomips64 }}
+        run: |
+          case "$TARGET" in
+            amd64) emulator= ;;
+            arm64) emulator=qemu-aarch64 ;;
+            mipsle) emulator=qemu-mipsel ;;
+            mips64le) emulator=qemu-mips64el ;;
+            *) emulator="qemu-$TARGET" ;;
+          esac
+          if [ -n "$emulator" ] && ! command -v "$emulator" >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq qemu-user
+          fi
+          if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+            chmod +x "$RUNNER_TEMP/cameshd-version"
+            actual=$(${emulator:+"$emulator"} "$RUNNER_TEMP/cameshd-version" version)
+            test "$actual" = "cameshd $GITHUB_REF_NAME"
+          fi
+          CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET" go test -c -o "$RUNNER_TEMP/transport.test" ./internal/transport
+          sudo env CAMESHD_REQUIRE_PACKET_SOCKET=1 ${emulator:+"$emulator"} "$RUNNER_TEMP/transport.test" \
+            -test.run '^Test(ScopedRawSocketUsesItsBoundDevice|ParseLL|ParseTimestampNS|Htons)$' -test.v
       - uses: actions/upload-artifact@v4
         with:
-          name: wmeshd-${{ matrix.arch }}
+          name: cameshd-${{ matrix.arch }}
           path: build/release/*.tar.gz
 
   publish:
@@ -122,4 +180,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" release/* --verify-tag --generate-notes --draft
+        run: |
+          set -eu
+          if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft); then
+            if [ "$draft" != true ]; then
+              echo "Release $RELEASE_TAG is already public" >&2
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" release/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release/* --verify-tag --generate-notes --draft
+          fi

@@ -1,0 +1,16 @@
+=== RUN   TestGuestSharedPHYAPOwner
+    controller_parent_root_readback_linux_test.go:211: owner=wmbh0 sibling=wmbh1 own_ap_authorized_station=true selected_ap=wmbh0
+--- PASS: TestGuestSharedPHYAPOwner (0.00s)
+PASS
+=== RUN   TestGuestSharedPHYAPOwner
+    controller_parent_root_readback_linux_test.go:211: owner=wmbh1 sibling=wmbh0 own_ap_authorized_station=false selected_ap=wmbh0
+--- PASS: TestGuestSharedPHYAPOwner (0.00s)
+PASS
+=== RUN   TestGuestSharedPHYAPOwner
+    controller_parent_root_readback_linux_test.go:211: owner=wmbh0 sibling=wmbh1 own_ap_authorized_station=false selected_ap=wmbh1
+--- PASS: TestGuestSharedPHYAPOwner (0.00s)
+PASS
+=== RUN   TestGuestSharedPHYAPOwner
+    controller_parent_root_readback_linux_test.go:211: owner=wmbh1 sibling=wmbh0 own_ap_authorized_station=true selected_ap=wmbh1
+--- PASS: TestGuestSharedPHYAPOwner (0.00s)
+PASS

@@ -1,0 +1,16 @@
+cameshd: OK
+installer: OK
+guard: OK
+runner: OK
+hook: OK
+lab: OK
+spec.template: OK
+expected.install: OK
+empty_private_bridge=verified index=194
+/usr/sbin/t2-mlo-parent-bridge-guard: OK
+/usr/sbin/t2-mlo-bridge-runner: OK
+/etc/init.d/mlo-parent-bridge-restore: OK
+/etc/aiwifimesh/mlo-parent-bridge-trial/receipt.json
+guarded_master=capmld87 ports=wmmld0
+{"boot_id":"f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35","mld_interface":"wmmld0","mld_ifindex":37,"mld_address":"02:03:7f:12:dd:d0","bridge":"capmld87","private_bridge_ifindex":194,"watchdog_pid":24241,"watchdog_start_ticks":31484737,"backup_watchdog_pid":24242,"backup_watchdog_start_ticks":31484737,"deadline_uptime":314922}
+wmeshd root-ap: mloap: live MLD ownership does not match manifest

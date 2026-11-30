@@ -1,0 +1,1 @@
+{"at":"2026-11-29T06:07:06.827853679Z","source":"10.98.98.2","destination":"10.98.98.1","interface":"wmbhsta0","port":42187,"bytes":33554432,"association":{"BSSID":[2,3,127,18,221,223],"SSID":"wmesh-bh","FrequencyMHz":6595},"upload_bps":654470457,"download_bps":594802622,"connect_rtt_ns":1872023}

@@ -1,0 +1,31 @@
+interface=capkjbnbikl1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+interface=capdjeoiccl1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+Mon Nov 30 00:18:24 UTC 2026
+pre_counter capkjbnbikl1 111 111
+pre_counter capdjeoiccl1 0 0
+uptime=311533.28 source=0a:03:7f:12:15:15 target=06:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=0a:03:7f:12:15:15 station=06:03:7f:12:83:83 target=06:03:7f:12:15:15
+target_authorized uptime=311533.85 invite_checked=311533.30
+a capdjeoiccl1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+b capkjbnbikl1 0a:03:7f:12:15:15
+post_counter capkjbnbikl1 117 117
+post_counter capdjeoiccl1 14 14
+311501.64 capkjbnbikl1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311533.35 capkjbnbikl1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311533.72 capdjeoiccl1 AP-STA-CONNECTED 06:03:7f:12:83:83
+matched_syn_synack_samples 477
+b->a previous_synack=1795997947.996263 previous_port=44987 next_synack=1795997949.111763 next_port=39391 gap_s=1.115500
+first_stage_and_test_bridge_absent=yes
+Mon Nov 30 00:20:35 UTC 2026

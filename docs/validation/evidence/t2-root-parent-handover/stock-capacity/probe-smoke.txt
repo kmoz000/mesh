@@ -1,0 +1,4 @@
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.646 ms
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=3.597 ms
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=1.917 ms
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=3.523 ms

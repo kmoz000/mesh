@@ -1,0 +1,21 @@
+eth0.4091 absent
+crb9939528c absent
+ath4 absent
+ath4.sta1 absent
+test_prefix_absent
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+1632
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.808/2.808/2.808 ms
+	ifindex 45
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+1
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+Sun Nov 29 23:07:00 UTC 2026

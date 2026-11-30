@@ -1,0 +1,87 @@
+{
+  "down": {
+    "application_probe": {
+      "kind": "tcp_echo",
+      "deadline_ms": 80
+    },
+    "qualification_basis": "scheduled_application_deadlines",
+    "selected": {
+      "profile": "stock",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "measured": [
+      {
+        "application_outcomes": {
+          "on_time": 320,
+          "p95_beyond_deadline_runs": 0,
+          "scheduled": 320,
+          "timeout_or_failure": 0,
+          "late": 0
+        },
+        "profile": "bilateral-rps",
+        "offered_bps": 2100000000,
+        "tcp_windows": [
+          {
+            "run_id": "b1",
+            "receiver_bytes": 4724877440,
+            "sender_tcp_retransmits": 844,
+            "sender_tcp_retransmits_per_gib": 191.8013982297073
+          },
+          {
+            "run_id": "b2",
+            "receiver_bytes": 4724895568,
+            "sender_tcp_retransmits": 362,
+            "sender_tcp_retransmits_per_gib": 82.26521299655528
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 0,
+        "failing_runs": 2,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2096451443,
+        "max_receiver_bps": 2096459486,
+        "qualified": false,
+        "worst_observed_p95_ms": 20.224486,
+        "worst_probe_loss_pct": 0
+      },
+      {
+        "application_outcomes": {
+          "on_time": 55,
+          "p95_beyond_deadline_runs": 2,
+          "scheduled": 320,
+          "timeout_or_failure": 264,
+          "late": 1
+        },
+        "profile": "stock",
+        "offered_bps": null,
+        "unpaced": true,
+        "tcp_windows": [
+          {
+            "run_id": "a1",
+            "receiver_bytes": 3059354672,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "a2",
+            "receiver_bytes": 3129850552,
+            "sender_tcp_retransmits": 15,
+            "sender_tcp_retransmits_per_gib": 5.145973295660412
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 0,
+        "failing_runs": 2,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 1346250680,
+        "max_receiver_bps": 1378029962,
+        "qualified": false,
+        "worst_observed_p95_ms": null,
+        "worst_probe_loss_pct": 83.125
+      }
+    ],
+    "capacity_ceiling": "unknown"
+  }
+}

@@ -23,19 +23,40 @@ func TestLinkTelemetryShowsModelCounterValidity(t *testing.T) {
 	w.close('}')
 	var doc struct {
 		Links []struct {
-			TxBytesBits         int  `json:"tx_bytes_bits"`
-			RxBytesBits         int  `json:"rx_bytes_bits"`
-			TxDurationAvailable bool `json:"tx_duration_available"`
-			RxDurationAvailable bool `json:"rx_duration_available"`
-			ModelSampleComplete bool `json:"model_sample_complete"`
+			TxBytesBits         int     `json:"tx_bytes_bits"`
+			RxBytesBits         int     `json:"rx_bytes_bits"`
+			SignalAvailable     bool    `json:"signal_available"`
+			TxDurationAvailable bool    `json:"tx_duration_available"`
+			RxDurationAvailable bool    `json:"rx_duration_available"`
+			TxDurationUS        *uint64 `json:"tx_duration_us"`
+			RxDurationUS        *uint64 `json:"rx_duration_us"`
+			ModelSampleComplete bool    `json:"model_sample_complete"`
 		} `json:"link_telemetry"`
 	}
 	if err := json.Unmarshal(w.b, &doc); err != nil {
 		t.Fatal(err)
 	}
 	if len(doc.Links) != 1 || doc.Links[0].TxBytesBits != 32 || doc.Links[0].RxBytesBits != 32 ||
-		doc.Links[0].TxDurationAvailable || doc.Links[0].RxDurationAvailable || doc.Links[0].ModelSampleComplete {
+		doc.Links[0].SignalAvailable || doc.Links[0].TxDurationAvailable || doc.Links[0].RxDurationAvailable ||
+		doc.Links[0].TxDurationUS != nil || doc.Links[0].RxDurationUS != nil || doc.Links[0].ModelSampleComplete {
 		t.Fatalf("counter validity not reported: %+v", doc.Links)
+	}
+	var complete jsonWriter
+	complete.open("", '{')
+	writeLinkTelemetry(&complete, []linkTelemetry{{HaveSignal: true, HaveTxDuration: true,
+		HaveRxDuration: true, TxDurationUs: 123, RxDurationUs: 456}})
+	complete.close('}')
+	var withDurations struct {
+		Links []struct {
+			SignalAvailable bool   `json:"signal_available"`
+			TxDurationUS    uint64 `json:"tx_duration_us"`
+			RxDurationUS    uint64 `json:"rx_duration_us"`
+		} `json:"link_telemetry"`
+	}
+	if err := json.Unmarshal(complete.b, &withDurations); err != nil ||
+		len(withDurations.Links) != 1 || !withDurations.Links[0].SignalAvailable ||
+		withDurations.Links[0].TxDurationUS != 123 || withDurations.Links[0].RxDurationUS != 456 {
+		t.Fatalf("duration readback lost: %+v, %v", withDurations, err)
 	}
 }
 
@@ -416,19 +437,22 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 	m.BTMAccepts.Store(2)
 	m.BTMRejects.Store(2)
 	m.VendorIEInjected.Store(2)
-	for _, enabled := range []bool{true, false} {
-		hub := &eventHubState{HostapdInterfaces: []string{"ath0"}, SteeringEnabled: enabled, VendorIECount: 2}
+	for _, requested := range []bool{true, false} {
+		hub := &eventHubState{HostapdInterfaces: []string{"ath0"}, SteeringRequested: requested, VendorIECount: 2}
 		now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
 		raw := agentStatusJSON(agentStatus{}, now, now, nil, m, hub)
 		var doc struct {
 			KernelStack *struct {
 				Steering *struct {
-					Available *bool   `json:"available"`
-					Enabled   *bool   `json:"enabled"`
-					Sent      *uint64 `json:"sent"`
-					Responses *uint64 `json:"responses_observed"`
-					Accepted  *uint64 `json:"accepted_observed"`
-					Rejected  *uint64 `json:"rejected_observed"`
+					Available          *bool   `json:"available"`
+					Enabled            *bool   `json:"enabled"`
+					OptInRequested     *bool   `json:"opt_in_requested"`
+					BackhaulRelocation string  `json:"backhaul_relocation"`
+					ClientRoaming      string  `json:"client_roaming"`
+					Sent               *uint64 `json:"sent"`
+					Responses          *uint64 `json:"responses_observed"`
+					Accepted           *uint64 `json:"accepted_observed"`
+					Rejected           *uint64 `json:"rejected_observed"`
 				} `json:"steering"`
 				VendorIE *struct {
 					Injected *uint64 `json:"injected"`
@@ -445,8 +469,19 @@ func TestKernelStackSummaryKeys(t *testing.T) {
 			t.Fatalf("kernel_stack sections missing: %s", raw)
 		}
 		s := ks.Steering
-		if s.Available == nil || !*s.Available || s.Enabled == nil || *s.Enabled != enabled || s.Sent == nil || *s.Sent != 3 {
+		if s.Available == nil || !*s.Available || s.Enabled == nil || *s.Enabled ||
+			s.OptInRequested == nil || *s.OptInRequested != requested || s.Sent == nil || *s.Sent != 3 {
 			t.Fatalf("kernel_stack.steering: %s", raw)
+		}
+		if s.BackhaulRelocation != "deferred_to_verified_parent_trial" {
+			t.Fatalf("kernel_stack.steering backhaul relocation contract: %s", raw)
+		}
+		wantMode := "disabled"
+		if requested {
+			wantMode = "waiting_for_fronthaul_interfaces"
+		}
+		if s.ClientRoaming != wantMode {
+			t.Fatalf("kernel_stack.steering client roaming contract: %s", raw)
 		}
 		if s.Responses == nil || *s.Responses != 4 || s.Accepted == nil || *s.Accepted != 2 || s.Rejected == nil || *s.Rejected != 2 {
 			t.Fatalf("kernel_stack.steering observed responses: %s", raw)

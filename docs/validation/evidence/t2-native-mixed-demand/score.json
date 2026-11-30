@@ -1,0 +1,126 @@
+{
+  "results": {
+    "native": {
+      "positive_warnings": 8,
+      "positive_windows": 16,
+      "false_warnings": 14,
+      "quiet_windows": 83,
+      "eligible_episodes": 4,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "390866470.188096": 9900.188095986843,
+        "390907370.594555": 8800.594555020332
+      }
+    },
+    "native_load": {
+      "positive_warnings": 8,
+      "positive_windows": 16,
+      "false_warnings": 16,
+      "quiet_windows": 83,
+      "eligible_episodes": 4,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "390866470.188096": 9900.188095986843,
+        "390907370.594555": 8800.594555020332
+      }
+    },
+    "seven_feature": {
+      "positive_warnings": 8,
+      "positive_windows": 16,
+      "false_warnings": 12,
+      "quiet_windows": 83,
+      "eligible_episodes": 4,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "390866470.188096": 9900.188095986843,
+        "390907370.594555": 8800.594555020332
+      }
+    },
+    "earlier_head": {
+      "positive_warnings": 8,
+      "positive_windows": 16,
+      "false_warnings": 15,
+      "quiet_windows": 83,
+      "eligible_episodes": 4,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "390866470.188096": 9900.188095986843,
+        "390907370.594555": 8800.594555020332
+      }
+    },
+    "no_alarm": {
+      "positive_warnings": 0,
+      "positive_windows": 16,
+      "false_warnings": 0,
+      "quiet_windows": 89,
+      "eligible_episodes": 4,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    },
+    "device_native_load": {
+      "positive_warnings": 0,
+      "positive_windows": 0,
+      "false_warnings": 0,
+      "quiet_windows": 0,
+      "eligible_episodes": 0,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    }
+  },
+  "role": "holdout",
+  "forecast_rows": 141,
+  "all_rf_rows": 148,
+  "model_coverage": {
+    "native": {
+      "available_rows": 141,
+      "available_without_oracle": 0,
+      "oracle_rows_without_prediction": 7
+    },
+    "native_load": {
+      "available_rows": 141,
+      "available_without_oracle": 0,
+      "oracle_rows_without_prediction": 7
+    },
+    "seven_feature": {
+      "available_rows": 141,
+      "available_without_oracle": 0,
+      "oracle_rows_without_prediction": 7
+    },
+    "earlier_head": {
+      "available_rows": 141,
+      "available_without_oracle": 0,
+      "oracle_rows_without_prediction": 7
+    },
+    "no_alarm": {
+      "available_rows": 148,
+      "available_without_oracle": 0,
+      "oracle_rows_without_prediction": 0
+    },
+    "device_native_load": {
+      "available_rows": 0,
+      "available_without_oracle": 0,
+      "oracle_rows_without_prediction": 148
+    }
+  },
+  "oracle_windows": {
+    "positive": 16,
+    "negative": 89,
+    "censored": 43
+  },
+  "context_source": "per_sample",
+  "independent_congestion_onsets": [
+    390825171.99589,
+    390866470.188096,
+    390907370.594555,
+    390948470.886014
+  ],
+  "outright_outages": [],
+  "windows": {
+    "censored": 42,
+    "negative": 83,
+    "positive": 16
+  },
+  "service_attempts": 2950,
+  "rf_sha256": "91edcf1cb54784a64c1b7a6ada37922843fd60864d46b993cbe673be574e4bc8",
+  "service_sha256": "de301e389172f7ff499524b8aba28c15a56a5d0f31ddabe7f3097fd1166ff58f"
+}

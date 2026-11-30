@@ -1,0 +1,86 @@
+0a:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=0a037f121515af49000051020706030002000301ff
+06:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=06037f121515af49000051020706030002000301ff
+interface=capjgalhldo1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+interface=capnmkfojnk1
+wpa_key_mgmt=SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+Mon Nov 30 00:21:49 UTC 2026
+pre_counter capnmkfojnk1 93 93
+pre_counter capjgalhldo1 0 0
+uptime=311724.08 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+target_authorized uptime=311724.63 invite_checked=311724.10
+a capnmkfojnk1 06:03:7f:12:15:15
+b capjgalhldo1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+post_counter capnmkfojnk1 98 98
+post_counter capjgalhldo1 0 0
+311704.47 capnmkfojnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311724.15 capnmkfojnk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311724.58 capjgalhldo1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a capnmkfojnk1
+source_bound_client_syn=98 service_synack=98
+b capjgalhldo1
+source_bound_client_syn=77 service_synack=77
+pre_counter capjgalhldo1 232 232
+pre_counter capnmkfojnk1 98 98
+uptime=311748.24 source=0a:03:7f:12:15:15 target=06:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=0a:03:7f:12:15:15 station=06:03:7f:12:83:83 target=06:03:7f:12:15:15
+target_authorized uptime=311748.93 invite_checked=311748.25
+a capnmkfojnk1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+b capjgalhldo1 0a:03:7f:12:15:15
+post_counter capjgalhldo1 240 240
+post_counter capnmkfojnk1 98 98
+311704.47 capnmkfojnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311724.15 capnmkfojnk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311724.58 capjgalhldo1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311748.32 capjgalhldo1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311748.79 capnmkfojnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a capnmkfojnk1
+source_bound_client_syn=164 service_synack=170
+b capjgalhldo1
+source_bound_client_syn=240 service_synack=240
+matched_syn_synack_samples 733
+a->b previous_synack=1795998138.783292 previous_port=56677 next_synack=1795998140.153486 next_port=57151 gap_s=1.370194
+b->a previous_synack=1795998162.907325 previous_port=39141 next_synack=1795998164.417343 next_port=34375 gap_s=1.510018
+a->b previous_synack=1795998171.775770 previous_port=39753 next_synack=1795998173.526234 next_port=53297 gap_s=1.750464
+311704.47 capnmkfojnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311724.15 capnmkfojnk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311724.58 capjgalhldo1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311748.32 capjgalhldo1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311748.79 capnmkfojnk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311758.13 capnmkfojnk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+311758.71 capjgalhldo1 AP-STA-CONNECTED 06:03:7f:12:83:83
+311803.87 capjgalhldo1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+Mon Nov 30 00:24:04 UTC 2026
+1008 capnmkfojnk1: AP-STA-CONNECTED 06:03:7f:12:83:83
+1022 nl80211: Drv Event 20 (NL80211_CMD_DEL_STATION) received for capnmkfojnk1
+1024 capnmkfojnk1: Event DISASSOC (1) received
+1025 capnmkfojnk1: STA 06:03:7f:12:83:83 IEEE 802.11: disassociated
+1026 capnmkfojnk1: AP-STA-DISCONNECTED 06:03:7f:12:83:83
+1029 capnmkfojnk1: STA 06:03:7f:12:83:83 WPA: event 2 notification
+1044 nl80211: sta_remove -> DEL_STATION capnmkfojnk1 06:03:7f:12:83:83 --> 0 (No error information)
+Mon Nov 30 00:23:44 UTC 2026
+a capnmkfojnk1 06:03:7f:12:15:15
+b capjgalhldo1 0a:03:7f:12:15:15
+test_stage_bridge_vifs_absent=yes
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+    cache
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 00:24:17 UTC 2026

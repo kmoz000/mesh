@@ -1,0 +1,159 @@
+--- a/tools/vlab/wired-service-agent.sh
++++ b/tools/vlab/wired-service-agent.sh
+@@ -12,7 +12,7 @@
+ kill_probe=${WMESH_LAB_MARKED_KILL:-0}
+ case "$kill_probe" in 0) ;; 1|2) test "$marked" = 1 ;; *) exit 2 ;; esac
+ case "$marked" in 0) ;; 1) test "$carrier" = 1 ;; *) exit 2 ;; esac
+-case "$carrier" in 0) ;; 1) test -z "$stream" ;; *) exit 2 ;; esac
++case "$carrier" in 0) ;; 1) test -x "$stream" ;; *) exit 2 ;; esac
+ if [ -n "$stream" ]; then test -x "$stream"; fi
+ d=$(mktemp -d /tmp/wired-service.XXXXXX)
+ chmod 700 "$d"
+@@ -76,7 +76,7 @@
+ c ip link set svc-wire up; p ip link set svc-port up
+ c ip link set lo up; p ip link set lo up
+ p ip link add br-svc type bridge; p ip link set br-svc up
+-p ip link set svc-port master br-svc
++# Distinct wired and wireless return gateways; no cross-port flooding.
+ cat > "$d/ap.conf" <<CONF
+ interface=ap-service
+ bridge=br-svc
+@@ -117,13 +117,40 @@
+ default=$(c ip -4 route show default)
+ for binding in 'svc-wire 81 211' 'sta-service 82 212'; do
+     set -- $binding
+-    p ip addr add "198.18.$2.1/30" dev br-svc
++    case "$2" in 81) gw=svc-port;; 82) gw=br-svc;; *) exit 1;; esac
++    p ip addr add "198.18.$2.1/30" dev "$gw"
+     c ip addr add "198.18.$2.2/30" dev "$1"
+     c ip rule add from "198.18.$2.2/32" priority "$3" table "$3"
+     c ip route add "198.18.$2.0/30" dev "$1" table "$3"
+     c ip route add 198.18.88.1/32 via "198.18.$2.1" dev "$1" table "$3"
+ done
+-p ip addr add 198.18.80.1/30 dev br-svc
++p ip addr add 198.18.80.1/32 dev svc-port
++p ip addr add 198.18.80.1/32 dev br-svc
++# This guest pins both isolated gateway neighbors, equivalent to the
++# two separate gateways sharing the service-hop address in the field fixture.
++c ip neigh replace 198.18.80.1 lladdr "$(p cat /sys/class/net/svc-port/address)" nud permanent dev svc-wire
++c ip neigh replace 198.18.80.1 lladdr "$(p cat /sys/class/net/br-svc/address)" nud permanent dev sta-service
++# Both isolated interfaces terminate a dedicated service gateway. Unmarked
++# initial route permits the socket; replies use the conntrack ingress path.
++p ip route add 198.18.80.2/32 dev svc-port
++for binding in "svc-port svc-wire 201" "br-svc sta-service 202"; do
++    set -- $binding
++    p ip route add table "$3" 198.18.80.2/32 dev "$1"
++    p ip rule add priority "$3" fwmark "$3" table "$3"
++    p ip neigh replace 198.18.80.2 lladdr "$(c cat "/sys/class/net/$2/address")" nud permanent dev "$1"
++done
++p nft -f - <<'NFT'
++table ip back {
++ chain incoming { type filter hook prerouting priority mangle; policy accept;
++    ip saddr 198.18.80.2 ip daddr 198.18.88.1 tcp dport { 8080, 8081 } iifname "svc-port" ct mark set 201
++    ip saddr 198.18.80.2 ip daddr 198.18.88.1 tcp dport { 8080, 8081 } iifname "br-svc" ct mark set 202
++ }
++ chain replies { type route hook output priority mangle; policy accept;
++    ip saddr 198.18.88.1 ip daddr 198.18.80.2 tcp sport { 8080, 8081 } meta mark set ct mark
++ }
++ chain proof { type route hook output priority -140; policy accept; }
++}
++NFT
+ p ip addr add 198.18.88.1/32 dev lo
+ c ip addr add 198.18.80.2/30 dev svc-wire
+ c ip route add 198.18.88.1/32 via 198.18.80.1 dev svc-wire metric 100
+@@ -158,30 +185,51 @@
+     if [ -n "$stream" ]; then printf '%s %s\n' "$1" "$("$stream" -clock)" >> "$d/marks"; fi
+ }
+ await_event baseline_verified
++c ip route get 198.18.88.1
++c ip -4 addr show dev svc-wire
++p ip route get 198.18.80.2 from 198.18.88.1 mark 201
++p ip neigh
++p tcpdump -nn -l -p -i svc-port 'arp or tcp port 8080' > "$d/port-diag" &
++c tcpdump -nn -l -p -i svc-wire 'arp or tcp port 8080' > "$d/client-diag" &
+ selected svc-wire
+ if [ "$carrier" = 1 ]; then
+     # The QEMU host toggles ONLY the spare client NIC at each marker.
+-    echo WAIT_FOR_HOST_CARRIER_DOWN
++    port=${WMESH_LAB_STREAM_PORT:?}
++    for iface in svc-port ap-service; do
++        p tcpdump -p -tt -nn -S -l -i "$iface" 'tcp port 8081' > "$d/$iface.frames" 2> "$d/$iface.stats" &
++    done
++    p "$stream" -listen -endpoint 198.18.88.1:8081 -count 220 > "$d/server.csv" 2> "$d/server.err" &
++    server_pid=$!
++    sleep .3
++    c "$stream" -endpoint 198.18.88.1:8081 -source "198.18.80.2:$port" -count 220 > "$d/client.csv" 2> "$d/client.err" &
++    client_pid=$!
+     n=0
+-    until [ "$(c cat /sys/class/net/svc-wire/carrier)" = 0 ]; do
+-        n=$((n+1)); [ "$n" -lt 100 ]; sleep .1
++    until grep -q '^rx,25,' "$d/server.csv" && grep -q '^rx,25,' "$d/client.csv"; do
++        n=$((n+1)); [ "$n" -lt 70 ]; sleep .1
+     done
+     c ip route add default via 198.18.82.1 dev sta-service metric 100
+     default=$(c ip -4 route show default)
+-    echo "$default"
+-    # Emulate the platform withdrawing only its test /32. Hold independent
+-    # standby probes briefly to exercise retry through another loop iteration.
+-    c nft add table inet carrier_gate
+-    c nft 'add chain inet carrier_gate out { type filter hook output priority 0; policy accept; }'
+-    c nft 'add rule inet carrier_gate out ip saddr 198.18.82.2 tcp dport 8080 counter reject'
++    # Same phase of the 250ms poll in every arm. The diagnostic reads
++    # the existing health probe and generates no probe or packet.
++    c tcpdump -p -nn -c 1 -i svc-wire 'tcp dst port 8080 and tcp[tcpflags] & tcp-syn != 0' > "$d/phase-anchor"
++    echo "pre_fault_ns=$("$stream" -clock)"
++    echo WAIT_FOR_HOST_CARRIER_DOWN
++    n=0
++    until [ "$(c cat /sys/class/net/svc-wire/carrier)" = 0 ]; do
++        n=$((n+1)); [ "$n" -lt 400 ]; sleep .005
++    done
++    echo "first_zero_ns=$("$stream" -clock)"
+     c ip route del 198.18.88.1/32 via 198.18.80.1 dev svc-wire metric 100 ||
+         test -z "$(c ip route show exact 198.18.88.1/32)"
+-    c ip -4 -o addr show dev svc-wire | grep '198.18.80.2/30'
++    echo "withdrawal_readback_ns=$("$stream" -clock)"
+     echo carrier_zero_and_platform_host_route_withdrawn
+-    sleep 3
+-    c nft list chain inet carrier_gate out
+-    c nft delete table inet carrier_gate
+     await_event service_verified_on_wireless_fallback
++    if [ "$PROOF_RETURN" = 1 ]; then
++        # Explicit trusted lab signal after the normal agent's post-move TCP
++        # proof. Only this stream and dedicated destination use the override.
++        p nft add rule ip back proof ip saddr 198.18.88.1 ip daddr 198.18.80.2 tcp sport 8081 counter meta mark set 202
++    fi
++    echo "return_treatment_readback_ns=$("$stream" -clock)"
+     selected sta-service
+     if [ "$marked" = 1 ]; then
+         c ip -4 route del table 211 198.18.88.1/32 via 198.18.81.1 dev svc-wire 2>/dev/null ||
+@@ -236,6 +284,8 @@
+         exit 0
+     fi
+     await_event primary_service_verified_after_return
++    p nft list chain ip back proof
++    p nft flush chain ip back proof
+     selected svc-wire
+     grep -E 'baseline_verified|wired_carrier_down|observation_error|verified_on_wireless|verified_after_return' "$d/agent.log"
+     if [ "$marked" = 1 ]; then
+@@ -246,6 +296,12 @@
+         if c ip -4 rule show | grep -q 'fwmark'; then exit 1; fi
+         if c ip -4 route show table all | grep -q 'onlink'; then exit 1; fi
+     fi
++    wait "$client_pid"; wait "$server_pid"
++    for f in client.csv server.csv; do
++        awk -F, '$1=="socket" && $2=="start"{starts++; id=$4; a=$5; b=$6} $1=="rx"{if($2!=++rx)bad=1} $1=="socket" && $2=="end"{ends++; if($4!=id||$5!=a||$6!=b)bad=1} END{exit (bad||rx!=220||starts!=1||ends!=1)}' "$d/$f"
++        grep '^socket,' "$d/$f"
++    done
++    echo 'PASS 220 ordered bidirectional frames on original sockets'
+     echo 'PASS carrier recovery with both independent defaults preserved'
+     exit 0
+ fi
+@@ -259,7 +315,7 @@
+     c "$stream" -endpoint 198.18.88.1:8081 -source 198.18.80.2:53118 > "$d/client.csv" 2> "$d/client.err" &
+     client_pid=$!
+     n=0
+-    until grep -q '^rx,12,' "$d/server.csv" && grep -q '^rx,12,' "$d/client.csv"; do
++    until grep -q '^rx,25,' "$d/server.csv" && grep -q '^rx,25,' "$d/client.csv"; do
+         n=$((n+1)); [ "$n" -lt 70 ] || exit 1; sleep .1
+     done
+     c nft add table netdev wired_reply

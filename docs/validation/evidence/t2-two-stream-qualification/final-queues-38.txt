@@ -1,0 +1,9 @@
+/sys/class/net/wmbh0/queues/rx-0/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-1/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-2/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-3/rps_cpus=0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms

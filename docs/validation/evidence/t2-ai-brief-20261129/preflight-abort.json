@@ -1,0 +1,9 @@
+{
+  "stamp": "20261129T172240Z",
+  "remote_tmpfs": "/tmp/wmesh-ai-brief-20261129T172240Z",
+  "read_only_to_network_configuration": true,
+  "capture_duration_s": 60,
+  "probe_interval_ms": 100,
+  "traffic_duration_s": 15,
+  "error": "RuntimeError: relay agent status identity or link drift"
+}

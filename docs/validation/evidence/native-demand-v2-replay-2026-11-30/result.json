@@ -1,0 +1,153 @@
+{
+  "model_sha256": "ec22bde8cb9c3c2e1a6feb057190df7c224e6139cafca92611a89cb418ed3a65",
+  "threshold": 1.0,
+  "development_quiet_max_logit": 0.9188127044391753,
+  "cohorts": {
+    "development": {
+      "role": "development",
+      "rf_sha256": "ce617cacb1cccc681cd8e2753eb43b6831ca3649e974bfa19a6b8f1fb9365680",
+      "service_sha256": "a2463e07b58d896f936b5db7d3d737d513b26d9dd18208e89d0644aaf13c7ce0",
+      "all_rf_rows": 67,
+      "forecast_rows": 60,
+      "windows": {
+        "censored": 25,
+        "negative": 23,
+        "positive": 12
+      },
+      "original": {
+        "episodes_warned": 3,
+        "eligible_episodes": 3,
+        "positive_warnings": 6,
+        "positive_windows": 12,
+        "false_warnings": 2,
+        "quiet_windows": 23,
+        "lead_ms": [
+          4218.033,
+          7416.75,
+          5113.938
+        ]
+      },
+      "conservative": {
+        "episodes_warned": 3,
+        "eligible_episodes": 3,
+        "positive_warnings": 3,
+        "positive_windows": 12,
+        "false_warnings": 0,
+        "quiet_windows": 23,
+        "lead_ms": [
+          4218.033,
+          7416.75,
+          3113.938
+        ]
+      },
+      "deterministic_total_rate": {
+        "episodes_warned": 3,
+        "eligible_episodes": 3,
+        "positive_warnings": 5,
+        "positive_windows": 12,
+        "false_warnings": 1,
+        "quiet_windows": 23,
+        "lead_ms": [
+          4218.033,
+          7416.75,
+          3113.938
+        ]
+      }
+    },
+    "first_holdout": {
+      "role": "holdout",
+      "rf_sha256": "70760cb91759bdeda91b02d5dded850efdfed802cadf509c71c707e3a938f110",
+      "service_sha256": "b5ebb91b2d9fd127c60eb361d7e19947eaacc38727de298d850f9afbaac05445",
+      "all_rf_rows": 76,
+      "forecast_rows": 69,
+      "windows": {
+        "censored": 25,
+        "negative": 32,
+        "positive": 12
+      },
+      "original": {
+        "episodes_warned": 2,
+        "eligible_episodes": 3,
+        "positive_warnings": 4,
+        "positive_windows": 12,
+        "false_warnings": 4,
+        "quiet_windows": 32,
+        "lead_ms": [
+          2380.747,
+          6132.136
+        ]
+      },
+      "conservative": {
+        "episodes_warned": 2,
+        "eligible_episodes": 3,
+        "positive_warnings": 2,
+        "positive_windows": 12,
+        "false_warnings": 2,
+        "quiet_windows": 32,
+        "lead_ms": [
+          2380.747,
+          4132.136
+        ]
+      },
+      "deterministic_total_rate": {
+        "episodes_warned": 1,
+        "eligible_episodes": 3,
+        "positive_warnings": 2,
+        "positive_windows": 12,
+        "false_warnings": 7,
+        "quiet_windows": 32,
+        "lead_ms": [
+          4132.136
+        ]
+      }
+    },
+    "later_rc_cohort": {
+      "role": "holdout",
+      "rf_sha256": "4c0542ed7411008c0171a1aeefbe910dc03ea5b738c98455678c98c0e77bd84f",
+      "service_sha256": "c9154adb035d776b62c50f4f9d76976f926fc063c77fa565b054053c50157013",
+      "all_rf_rows": 76,
+      "forecast_rows": 69,
+      "windows": {
+        "censored": 28,
+        "negative": 29,
+        "positive": 12
+      },
+      "original": {
+        "episodes_warned": 2,
+        "eligible_episodes": 3,
+        "positive_warnings": 4,
+        "positive_windows": 12,
+        "false_warnings": 6,
+        "quiet_windows": 29,
+        "lead_ms": [
+          5521.802,
+          5122.392
+        ]
+      },
+      "conservative": {
+        "episodes_warned": 2,
+        "eligible_episodes": 3,
+        "positive_warnings": 2,
+        "positive_windows": 12,
+        "false_warnings": 2,
+        "quiet_windows": 29,
+        "lead_ms": [
+          5521.802,
+          3122.392
+        ]
+      },
+      "deterministic_total_rate": {
+        "episodes_warned": 2,
+        "eligible_episodes": 3,
+        "positive_warnings": 3,
+        "positive_windows": 12,
+        "false_warnings": 2,
+        "quiet_windows": 29,
+        "lead_ms": [
+          5521.802,
+          3122.392
+        ]
+      }
+    }
+  }
+}

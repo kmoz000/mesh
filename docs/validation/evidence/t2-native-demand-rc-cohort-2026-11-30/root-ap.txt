@@ -1,0 +1,3 @@
+BSS_RADIO iface=caplpoaimel1 width_mhz=80 center_mhz=5775
+BSS_ENABLED iface=caplpoaimel1 bssid=0e:03:7f:12:41:41 frequency=5745 beacon=100 key_mgmt=SAE required_pmf_config=2 bridge=none
+ENDPOINT iface=caplpoaimel1 src=198.18.88.1 dst=198.18.88.2 bssid=0e:03:7f:12:41:41 device=caplpoaimel1

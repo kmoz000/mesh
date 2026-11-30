@@ -1,0 +1,10 @@
+330062.02 1293200.72
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+csta24_absent
+private_stage_absent
+credential_absent
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 3.817/3.817/3.817 ms

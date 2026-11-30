@@ -1,0 +1,41 @@
+326407.81 1279102.12
+vap count: 2
+round ms: 64
+group id map: 0x1
+--------------group 0----------------
+diaglogue token: 1565
+limit_mbps: 30 Mbps
+slot ms: 64
+guard ms: 0
+slot cnt: 1000
+
+STA[06:03:7f:12:15:15] BSSID[06:03:7f:12:83:83]:
+active: 1
+allocated slot time: 100160 ms
+quota bytes: 251658
+limit_mbps: 30 Mbps
+tx queue:
+	queue bytes: 0
+	inbound pkts: 75918
+	inbound bytes: 78814408
+	outbound pkts: 75877
+	outbound bytes: 78752334
+	drop pkts: 41
+	drop bytes: 62074
+rx queue:
+	queue bytes: 0
+	inbound pkts: 66200
+	inbound bytes: 79377514
+	outbound pkts: 66200
+	outbound bytes: 79377514
+	drop pkts: 0
+	drop bytes: 0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+capcfpemdfi1
+car88
+eth0.4091

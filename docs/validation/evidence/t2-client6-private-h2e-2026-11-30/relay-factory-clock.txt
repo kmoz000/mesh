@@ -1,0 +1,8 @@
+boot_id=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+proc_uptime_before=354609.81
+proc_uptime_after=354609.82
+kernel_marker=[354605.215222] camesh-client6-clockcheck-20261130-1
+proc_minus_kernel_seconds=4.60 approximately
+old_station_absent_proc_uptime=354493
+csta6_firmware_create_kernel_uptime=354492.051905
+csta6_create_estimated_proc_uptime=354496.65

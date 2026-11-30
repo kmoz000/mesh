@@ -1,0 +1,9 @@
+{
+  "unique_v3_reports": 49,
+  "independently_matched_fresh_sequences": 46,
+  "matched_span_seconds": 90.096,
+  "v3_report_ack_exchange_matches": 49,
+  "v3_acks": 49,
+  "queued_parent_trials": 0,
+  "ping_summary": "144 packets transmitted, 144 packets received, 0% packet loss"
+}

@@ -1,0 +1,31 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+Interface wmbhsta0
+	ifindex 121
+	wdev 0x300000036
+	addr 00:03:7f:12:1b:1b
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type managed
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+bssid=02:03:7f:12:dd:df
+freq=6595
+ssid=wmesh-bh
+id=0
+mode=station
+pairwise_cipher=CCMP
+group_cipher=CCMP
+key_mgmt=SAE
+pmf=2
+mgmt_group_cipher=BIP
+wpa_state=COMPLETED
+ip_address=10.98.98.2
+address=00:03:7f:12:1b:1b
+uuid=1e166b14-6881-5db8-9b5a-65ac89b0fdc0
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+10.255.255.38 from 10.255.255.39 dev wantastic0 uid 0 
+    cache 
+qdisc noqueue 0: root refcnt 2 

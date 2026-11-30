@@ -2,6 +2,39 @@ package predict
 
 import "testing"
 
+func TestCheckRulesWithTXRateFullWidthAndPresence(t *testing.T) {
+	cur, prev := Observation{RSSI: -50, TXRateKbps: 20000}, Observation{RSSI: -50}
+	if got := CheckRules(cur, prev, 65535); got.Triggered&RuleMCSCollapse != 0 {
+		t.Fatal("legacy clamped rate unexpectedly detected the high-rate collapse")
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 20000, true, 120000); got.Triggered&RuleMCSCollapse == 0 {
+		t.Fatalf("120000 -> 20000 collapse missed: %+v", got)
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 0, false, 120000); got.Triggered&RuleMCSCollapse != 0 {
+		t.Fatalf("missing rate treated as zero: %+v", got)
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 0, true, 120000); got.Triggered&RuleMCSCollapse == 0 {
+		t.Fatalf("measured zero rate did not collapse: %+v", got)
+	}
+	if got := CheckRulesWithTXRate(cur, prev, 0, true, ^uint32(0)); got.Triggered&RuleMCSCollapse == 0 {
+		t.Fatalf("full-width maximum overflowed: %+v", got)
+	}
+}
+
+func TestCheckRulesWithTXRateNormalRangeParity(t *testing.T) {
+	prev := Observation{RSSI: -50, TXPackets: 10}
+	for _, maximum := range []uint16{0, 1, 100, 12000, 65535} {
+		for _, current := range []uint16{0, 1, 25, 2000, 12000, 65535} {
+			cur := Observation{RSSI: -50, TXRateKbps: current, TXPackets: 20}
+			want := CheckRules(cur, prev, maximum)
+			got := CheckRulesWithTXRate(cur, prev, uint32(current), true, uint32(maximum))
+			if got != want {
+				t.Fatalf("rate=%d max=%d: measured=%+v legacy=%+v", current, maximum, got, want)
+			}
+		}
+	}
+}
+
 func TestRuleRSSIDrop(t *testing.T) {
 	prev := Observation{RSSI: -40}
 	cur := Observation{RSSI: -55} // dropped 15 dB
@@ -164,5 +197,30 @@ func TestRuleSeverityEscalation(t *testing.T) {
 	}
 	if r.Triggered&RuleWeakRSSI == 0 || r.Triggered&RuleSilence == 0 {
 		t.Errorf("both rules should fire, got triggered=%08b", r.Triggered)
+	}
+}
+
+func TestSilenceRejectsStaleTimerOnlyForFreshMeasuredPeerRX(t *testing.T) {
+	prev := Observation{RXBytes: 100, RXBytesBits: 64}
+	for _, tt := range []struct {
+		name   string
+		delta  uint32
+		width  uint8
+		rx     uint64
+		silent bool
+	}{
+		{"peer_received", 2000, 64, 101, false},
+		{"no_traffic", 2000, 64, 100, true},
+		{"counter_reset", 2000, 64, 99, true},
+		{"counter_missing", 2000, 0, 101, true},
+		{"counter_width_changed", 2000, 32, 101, true},
+		{"unmeasured_time", 0, 64, 101, true},
+		{"old_progress", 4500, 64, 101, true},
+	} {
+		current := Observation{InactiveMs: 12000, DeltaMs: tt.delta, RXBytesBits: tt.width, RXBytes: tt.rx}
+		got := CheckRules(current, prev, 0)
+		if (got.Triggered&RuleSilence != 0) != tt.silent {
+			t.Errorf("%s: %+v", tt.name, got)
+		}
 	}
 }

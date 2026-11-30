@@ -1,0 +1,13 @@
+1796016374.
+338880.96 1326766.55
+iface=cab88
+4000936708
+3855711109
+iface=car88
+866
+27585
+iface=capgpjlggpp1
+4048663232
+3927126074
+  396 46008 ACCEPT     icmp --  cab88  *       198.18.88.5          198.18.88.2          icmptype 8 /* ca-fr5-direct-ping */
+3567K 4001M ACCEPT     tcp  --  cab88  *       198.18.88.5          198.18.88.2          multiport dports 5202,5203,5204,5205 /* ca-fr5-direct */

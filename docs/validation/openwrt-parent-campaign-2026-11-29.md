@@ -1,0 +1,15 @@
+# Automatic parent switching in a three-node OpenWrt radio simulation
+
+Nine of ten independent starts moved the leaf from a relay to the root and passed every end-to-end assertion. Across those nine runs, the longest inter-reply gap ranged from 309.6 to 420.2 ms (median 379.8 ms). The source-bound ping stream received 1,833 of 1,875 packets. Trial 2 recorded controller reconciliation and then failed verification before recording the final association and traffic summary. Its forwarding gap is unknown. [All ten trials](evidence/openwrt-parent-2026-11-29/switch.txt)
+
+In three further trials the root accepted the candidate association but dropped the leaf's echo requests on the direct path. All three rolled back to the authorized relay and restored end-to-end forwarding. Their longest inter-reply gaps were 3.060, 2.880 and 3.040 seconds. Each trial independently verified the tagged original ingress, zero baseline drops, a positive direct-path drop counter, final relay station authorization, controller reconciliation and five successful end-to-end echo requests. [All three rollback trials](evidence/openwrt-parent-2026-11-29/rollback.txt)
+
+The subsequent binary with terminal-outcome logging (SHA-256 `b092299d20809e97d63b7e2386fa22d69236730744223eff2a8c2da86577e8ec`) also completed one fresh switch and one fresh fault rollback. The controller reported applied at the root BSSID and rolled back at the relay BSSID. Maximum observed inter-reply gaps were 359.2 ms and 3.060 s respectively. [Terminal outcome and traffic evidence](evidence/openwrt-parent-2026-11-29/outcome-smoke.txt)
+
+## What ran
+
+The ARM64 daemon was built from the parent logic at `484a1b3` with `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false`. The campaign executable's SHA-256 was `26de6238b66c7d522da146de0f7768451abdad18b837c46a5d9687acb92af3c2`. OpenWrt 24.10.4 ran under QEMU with six mac80211_hwsim radios, three network namespaces, WPA3-SAE, required protected management frames, four-address stations and no wired inter-node path. The root and relay offered the same SSID on 2412 MHz. The leaf began two hops from the root. Source-bound probes ran at a requested 50 ms interval before, during and after reassociation. Reported gaps use actual receive timestamps and include guest scheduling. Positive trials independently checked the final BSSID, the root AP's authorization of the exact leaf station and restored data delivery.
+
+An earlier rollback fixture detached a newly created bridge port after association. It produced one verified rollback in three attempts. The final fixture installs the fault before the controller starts, tags IP echo requests arriving through the established relay port, and drops unmarked leaf echo requests at the root. These are separate experiments.
+
+Run `python3 tools/vlab/vlab.py parent-switch` or `python3 tools/vlab/vlab.py parent-rollback` after setting up the project's OpenWrt virtual lab. Each command creates a fresh topology. The simulation exercises daemon, kernel and WPA transitions. Physical alternate-parent switching, client roaming, RF capacity and MLO survival have separate hardware gates.

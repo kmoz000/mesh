@@ -30,6 +30,7 @@ const (
 	ctrlAttrMcastGrpName    = 1
 	ctrlAttrMcastGrpID      = 2
 	nl80211CmdGetIf         = 5
+	nl80211CmdSetIf         = 6
 	nl80211CmdNewIf         = 7
 	nl80211CmdDelIf         = 8
 	nl80211CmdSetSta        = 18
@@ -54,6 +55,7 @@ const (
 	nl80211AttrPSState       = 93
 	nl80211AttrFrameType     = 101
 	nl80211AttrDontWaitAck   = 142 // NL80211_ATTR_DONT_WAIT_FOR_ACK
+	nl80211AttrChannelWidth  = 159
 	nl80211AttrAirtimeWeight = 274 // NL80211_ATTR_AIRTIME_WEIGHT (273 is PEER_MEASUREMENTS)
 
 	nl80211IftypeStation   = 2
@@ -71,21 +73,23 @@ const (
 	QCASubcmdGetSetParam = 0xc8 // frequency, channel width, ACS state
 	QCASubcmdSpecial     = 0xce // special-case generic
 
-	staInfoInactive      = 1
-	staInfoRXBytes32     = 2
-	staInfoTXBytes32     = 3
-	staInfoRXPackets     = 9
-	staInfoTXPackets     = 10
-	staInfoTXRetries     = 11
-	staInfoTXFailed      = 12
-	staInfoSignal        = 7
-	staInfoTxRate        = 8
-	staInfoRxRate        = 14
-	staInfoRXBytes64     = 23
-	staInfoTXBytes64     = 24
-	staInfoRXDuration    = 32
-	staInfoTXDuration    = 39
-	staInfoAirtimeWeight = 40
+	staInfoAssocAtBootTime = 42
+	staInfoConnectedTime   = 16
+	staInfoInactive        = 1
+	staInfoRXBytes32       = 2
+	staInfoTXBytes32       = 3
+	staInfoRXPackets       = 9
+	staInfoTXPackets       = 10
+	staInfoTXRetries       = 11
+	staInfoTXFailed        = 12
+	staInfoSignal          = 7
+	staInfoTxRate          = 8
+	staInfoRxRate          = 14
+	staInfoRXBytes64       = 23
+	staInfoTXBytes64       = 24
+	staInfoRXDuration      = 32
+	staInfoTXDuration      = 39
+	staInfoAirtimeWeight   = 40
 
 	rateInfoBitrate   = 1
 	rateInfoBitrate32 = 5
@@ -112,6 +116,7 @@ const (
 	StationHasRXDuration
 	StationHasTXDuration
 	StationHasAirtimeWeight
+	StationHasInactive
 )
 
 const (
@@ -146,6 +151,9 @@ var (
 // Station is the bounded subset of NL80211_ATTR_STA_INFO used by the control
 // plane. Bitrates are expressed in the kernel ABI's units of 100 kbit/s.
 type Station struct {
+	AssocBootNS      uint64
+	ConnectedSeconds uint32
+	RXPHY, TXPHY     RateDetails
 	MAC              [6]byte
 	SignalDBm        int8
 	Have             uint16
@@ -177,14 +185,21 @@ type Survey struct {
 // Interface is the channel and type snapshot returned by GET_INTERFACE.
 // HaveFreq distinguishes an unreported channel from a zero-MHz value.
 type Interface struct {
-	Ifindex  int
-	Name     string
-	Wiphy    int
-	Type     uint32
-	FreqMHz  uint32
-	HaveFreq bool
+	WidthMHz        uint16 // contiguous operating width from GET_INTERFACE, zero when unknown
+	FourAddr        bool   // true only when GET_INTERFACE reports four-address mode enabled
+	HaveFourAddr    bool   // attribute present even when disabled
+	InvalidFourAddr bool   // attribute present but not a single 0 or 1 byte
+	MAC             [6]byte
+	HaveMAC         bool
+	Ifindex         int
+	Name            string
+	Wiphy           int
+	Type            uint32
+	FreqMHz         uint32
+	HaveFreq        bool
 }
 
+const InterfaceTypeStation = nl80211IftypeStation
 const InterfaceTypeAP = nl80211IftypeAP
 
 // Event is a parsed nl80211 multicast notification. Attrs aliases the
@@ -373,6 +388,23 @@ func parseInterface(attrs []byte) (Interface, bool, error) {
 				iface.Type = binary.NativeEndian.Uint32(payload)
 				haveType = true
 			}
+		case nl80211AttrChannelWidth:
+			if len(payload) == 4 {
+				// nl80211_chan_width. 80+80 is distinct from contiguous 160.
+				widths := [...]uint16{20, 20, 40, 80, 0, 160, 5, 10, 1, 2, 4, 8, 16, 320}
+				if width := binary.NativeEndian.Uint32(payload); width < uint32(len(widths)) {
+					iface.WidthMHz = widths[width]
+				}
+			}
+		case nl80211Attr4Addr:
+			iface.HaveFourAddr = true
+			iface.InvalidFourAddr = len(payload) != 1 || payload[0] > 1
+			iface.FourAddr = len(payload) == 1 && payload[0] == 1
+		case nl80211AttrMAC:
+			if len(payload) == len(iface.MAC) {
+				copy(iface.MAC[:], payload)
+				iface.HaveMAC = true
+			}
 		case nl80211AttrWiphyFreq:
 			if len(payload) >= 4 {
 				iface.FreqMHz = binary.NativeEndian.Uint32(payload)
@@ -401,9 +433,18 @@ func parseStation(attrs []byte) (Station, bool, error) {
 	}
 	err = walkAttrs(info, func(typ uint16, payload []byte) error {
 		switch typ {
+		case staInfoAssocAtBootTime: // nanoseconds
+			if len(payload) == 8 {
+				s.AssocBootNS = binary.NativeEndian.Uint64(payload)
+			}
+		case staInfoConnectedTime: // seconds
+			if len(payload) == 4 {
+				s.ConnectedSeconds = binary.NativeEndian.Uint32(payload)
+			}
 		case staInfoInactive:
-			if len(payload) >= 4 {
+			if len(payload) == 4 {
 				s.InactiveMs = binary.NativeEndian.Uint32(payload)
+				s.Have |= StationHasInactive
 			}
 		case staInfoSignal:
 			if len(payload) >= 1 {
@@ -411,13 +452,13 @@ func parseStation(attrs []byte) (Station, bool, error) {
 				s.Have |= StationHasSignal
 			}
 		case staInfoRxRate:
-			if rate := parseBitrate(payload); rate != 0 {
-				s.RXBitrate100Kbps = rate
+			s.RXBitrate100Kbps, s.RXPHY = parseStationRate(payload)
+			if s.RXBitrate100Kbps != 0 {
 				s.Have |= StationHasRXBitrate
 			}
 		case staInfoTxRate:
-			if rate := parseBitrate(payload); rate != 0 {
-				s.TXBitrate100Kbps = rate
+			s.TXBitrate100Kbps, s.TXPHY = parseStationRate(payload)
+			if s.TXBitrate100Kbps != 0 {
 				s.Have |= StationHasTXBitrate
 			}
 		case staInfoRXPackets:
@@ -485,16 +526,6 @@ func parseStation(attrs []byte) (Station, bool, error) {
 		return nil
 	})
 	return s, true, err
-}
-
-func parseBitrate(attrs []byte) uint32 {
-	if p, ok, _ := findAttr(attrs, rateInfoBitrate32); ok && len(p) >= 4 {
-		return binary.NativeEndian.Uint32(p)
-	}
-	if p, ok, _ := findAttr(attrs, rateInfoBitrate); ok && len(p) >= 2 {
-		return uint32(binary.NativeEndian.Uint16(p))
-	}
-	return 0
 }
 
 func parseSurvey(attrs []byte) (Survey, bool, error) {
@@ -584,4 +615,13 @@ func parseEvent(cmd uint8, attrs []byte) Event {
 		return nil
 	})
 	return e
+}
+
+// CreatedInterface decodes the identity in a NEW_INTERFACE event/reply.
+func (e Event) CreatedInterface(mode uint32) (Interface, bool) {
+	if e.Cmd != nl80211CmdNewIf || e.MAC == ([6]byte{}) || e.MAC[0]&1 != 0 {
+		return Interface{}, false
+	}
+	it, ok, err := parseInterface(e.Attrs)
+	return it, ok && err == nil && it.Type == mode && it.Ifindex == e.Ifindex
 }

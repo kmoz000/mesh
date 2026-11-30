@@ -1,0 +1,70 @@
+Sun Nov 29 04:50:51 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+3946 /usr/sbin/wmeshd agent -net 0011223344556677 -controller-id 38000000000000000000000000000038 -key-file /etc/wmeshd/control.key -key-id 1 -status /tmp/wmesh-status.json -id 39000000000000000000000000000039
+10116 iperf3 -s -B 0.0.0.0 -D
+31638 /usr/bin/wantasticd connect --config /etc/wantastic/config.conf
+lo               UNKNOWN        127.0.0.1/8 
+eth0             UP             192.168.24.252/24 
+br-wired         DOWN           192.168.110.1/24 
+br-service       UP             192.168.100.1/24 
+br-lan           UP             192.168.200.1/24 
+wantastic0       UNKNOWN        10.255.255.39/32 
+wmbhsta0         UP             10.98.98.2/30 
+10.98.98.1 dev wmbhsta0 src 10.98.98.2 uid 0 
+    cache 
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+  gre0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth0: 1900676167 2321145    0 50073    0     0          0    143124 1044641556 2230764    0    0    0     0       0          0
+gretap0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+wmbhmld0: 1288470   19900    0    0    0     0          0         0 31667886   24115    0    0    0     0       0          0
+  eth1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ath3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ip6tnl0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  sit0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wifi3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ifb0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth2:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+wmbhsta0: 11970942809 15027987   25 1787    0     0          0         0 24660901460 18833658    0    0    0     0       0          0
+  soc1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wifi0:    5341      48    0    0    0     0          0         0    16848     110    4    0    0     0       0          0
+ bond0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+br-service:    4675      49    0    0    0     0          0        14 17053663  126882    0    0    0     0       0          0
+mld-wifi0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+    lo: 176306697 1672252    0    0    0     0          0         0 176306697 1672252    0    0    0     0       0          0
+ wifi2: 11970942809 15027987   25 1787    0     0          0         0 24660901460 18833658    0    0    0     0       0          0
+  ath0:    5341      48    0    0    0     0          0         0    16848     110    4    0    0     0       0          0
+  eth4:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc2:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ifb1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ath1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ teql0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth5:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+miireg:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+br-lan:       0       0    0    0    0     0          0         0 17238373  128282    0    0    0     0       0          0
+br-wired:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ip6gre0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wifi1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+wantastic0: 9071057   16185    0    0    0     0          0         0  9033165   12670    0    0    0     0       0          0
+erspan0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+bssid=02:03:7f:12:dd:df
+freq=6595
+ssid=wmesh-bh
+id=0
+mode=station
+pairwise_cipher=CCMP
+group_cipher=CCMP
+key_mgmt=SAE
+pmf=2
+mgmt_group_cipher=BIP
+wpa_state=COMPLETED
+ip_address=10.98.98.2
+address=00:03:7f:12:1b:1b
+uuid=1e166b14-6881-5db8-9b5a-65ac89b0fdc0

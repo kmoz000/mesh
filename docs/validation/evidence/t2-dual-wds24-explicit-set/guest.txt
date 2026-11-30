@@ -1,0 +1,10 @@
+=== RUN   TestSetOnFreshDownPair
+pre_set {name=cawds24 ifindex=76 phy=53 type=2 mac=02:00:00:00:00:00 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=76 fouraddr=1 ack=success
+post_verify {name=cawds24 ifindex=76 phy=53 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+pre_set {name=cawds25 ifindex=77 phy=53 type=2 mac=42:00:00:00:00:00 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=77 fouraddr=1 ack=success
+post_verify {name=cawds25 ifindex=77 phy=53 type=2 mac=42:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+--- PASS: TestSetOnFreshDownPair (0.00s)
+PASS
+both_vifs_released

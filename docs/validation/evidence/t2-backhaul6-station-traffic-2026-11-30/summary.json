@@ -1,0 +1,52 @@
+{
+  "directions": {
+    "rx": {
+      "bits_per_second_max": 20844682.73284314,
+      "bracketed_by_iw": true,
+      "delta_bytes_total": 15679388,
+      "first_counter": 2871814787,
+      "intervals": 7,
+      "last_counter": 2887493834,
+      "nonzero_intervals": 7
+    },
+    "tx": {
+      "bits_per_second_max": 21282564.95920993,
+      "bracketed_by_iw": true,
+      "delta_bytes_total": 15955523,
+      "first_counter": 401577919,
+      "intervals": 7,
+      "last_counter": 417533199,
+      "nonzero_intervals": 7
+    }
+  },
+  "iw_after": {
+    "rx": 2887631845,
+    "tx": 417535784
+  },
+  "iw_before": {
+    "rx": 2871814446,
+    "tx": 401577676
+  },
+  "iw_delta": {
+    "rx": 15817399,
+    "tx": 15958108
+  },
+  "matched_boots": true,
+  "matched_ifindexes": true,
+  "rows": 8,
+  "sampler_binary_sha256": "2afd497f9d14c98a12c7138937918b25d216edcd61b119e3fc98c275aece438a",
+  "sampler_commit": "efdba41",
+  "trace_sha256": "2701b406a029de4e78c90d8f44c4e3d335c18b5992a5308fdebb329b0e2d6d77",
+  "traffic": {
+    "down": {
+      "error": null,
+      "receiver_bits_per_second": 20097311.419542085,
+      "receiver_bytes": 15073280
+    },
+    "up": {
+      "error": null,
+      "receiver_bits_per_second": 20087539.023997355,
+      "receiver_bytes": 15073280
+    }
+  }
+}

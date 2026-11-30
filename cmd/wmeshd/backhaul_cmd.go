@@ -3,15 +3,20 @@
 package main
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
+	"net/netip"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/routefailover"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -28,9 +33,13 @@ import (
 // then prints the measured peer RSSI/rate read back over nl80211.
 func runBackhaul(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: backhaul <form|status|down> ...")
+		return errors.New("usage: backhaul <form|status|down|mlo-station-trial|service-fallback> ...")
 	}
 	switch args[0] {
+	case "mlo-station-trial":
+		return backhaulPrivateStationTrial(args[1:])
+	case "service-fallback":
+		return backhaulServiceFallback(args[1:])
 	case "form":
 		return backhaulForm(args[1:])
 	case "status":
@@ -38,7 +47,7 @@ func runBackhaul(args []string) error {
 	case "down":
 		return backhaulDown(args[1:])
 	default:
-		return fmt.Errorf("unknown backhaul action %q (want form|status|down)", args[0])
+		return fmt.Errorf("unknown backhaul action %q (want form|status|down|mlo-station-trial|service-fallback)", args[0])
 	}
 }
 
@@ -186,4 +195,59 @@ func printPeer(link *backhaul.Link) {
 		fmt.Printf("  peer: signal=%ddBm rx=%.1fMbit/s tx=%.1fMbit/s\n",
 			st.SignalDBm, st.RxMbps(), st.TxMbps())
 	}
+}
+
+func backhaulServiceFallback(args []string) error {
+	fs := flag.NewFlagSet("backhaul service-fallback", flag.ContinueOnError)
+	var cfg routefailover.Config
+	fs.StringVar(&cfg.MLO, "mlo", "", "established MLD netdev")
+	fs.StringVar(&cfg.Single, "single", "", "pre-associated disjoint standby netdev")
+	fs.StringVar(&cfg.Address, "address", "", "existing dedicated MLD IPv4 CIDR to migrate")
+	fs.StringVar(&cfg.Gateway, "gateway", "", "existing managed gateway")
+	fs.IntVar(&cfg.Metric, "metric", 100, "existing managed route metric")
+	hostRoute := fs.Bool("service-host-route", false, "move the pre-existing /32 route to the service endpoint")
+	source := fs.String("standby-source", "", "independent IPv4 address routed over standby")
+	target := fs.String("service", "", "same TCP endpoint IPv4:port for both paths")
+	samePHY := fs.Bool("same-phy", false, "explicit opt-in to a secured single-link BSS on the MLO station PHY")
+	standbyControl := fs.String("standby-control", "", "existing standby supplicant control socket")
+	standbySSID := fs.String("standby-ssid", "", "expected existing secured standby SSID")
+	standbyBSSID := fs.String("standby-bssid", "", "expected standby AP BSSID")
+	mldAddress := fs.String("mld-address", "", "expected existing primary AP MLD address")
+	duration := fs.Duration("duration", 30*time.Second, "maximum monitoring time (5s to 5m)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 || *duration < 5*time.Second || *duration > 5*time.Minute || os.Geteuid() != 0 {
+		return errors.New("service-fallback requires root and duration between 5s and 5m")
+	}
+	src, err := netip.ParseAddr(*source)
+	if err != nil {
+		return err
+	}
+	dst, err := netip.ParseAddrPort(*target)
+	if err != nil {
+		return err
+	}
+	if *hostRoute {
+		cfg.ServiceHost = dst.Addr().String()
+	}
+	m, err := routefailover.NewLinuxOwner(cfg)
+	if err != nil {
+		return err
+	}
+	defer m.Close()
+	sig, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	ctx, cancel := context.WithTimeout(sig, *duration)
+	defer cancel()
+	if *samePHY {
+		return m.RecoverSamePHYService(ctx, src, dst, routefailover.SamePHYProof{
+			ControlSocket: *standbyControl, SSID: *standbySSID,
+			BSSID: *standbyBSSID, MLDAddress: *mldAddress,
+		}, os.Stdout)
+	}
+	if *standbyControl != "" || *standbySSID != "" || *standbyBSSID != "" || *mldAddress != "" {
+		return errors.New("same-PHY profile identity flags require -same-phy")
+	}
+	return m.RecoverService(ctx, src, dst, os.Stdout)
 }

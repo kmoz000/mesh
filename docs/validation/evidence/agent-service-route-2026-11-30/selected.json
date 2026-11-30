@@ -1,0 +1,8 @@
+{
+  "managed": true,
+  "address": "198.18.78.2/30",
+  "gateway": "198.18.78.1",
+  "mlo_interface": "mld0",
+  "single_interface": "single0",
+  "selected": "mld0"
+}

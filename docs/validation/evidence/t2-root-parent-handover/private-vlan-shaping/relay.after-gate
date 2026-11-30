@@ -1,0 +1,22 @@
+up=391266.53
+	rx bytes:	3501677743
+	tx bytes:	2662579902
+	signal:  	-41 dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+424: cavls4090@wmbhsta0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 00:03:7f:12:1b:1b brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    5689       16       0       0       0       6       
+    TX: bytes  packets  errors  dropped carrier collsns 
+    5681       16       0       0       0       0       
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+0
+0
+0
+0

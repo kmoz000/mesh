@@ -1,0 +1,38 @@
+OpenWrt 24.10.4 ARM64 procd on two disposable QEMU VMs
+Root guard sources 309ce2793a8f2abc99f0521e60b966365a8af2fa
+Root guard ELF 7a97656218681c02b8a83e755fe14928688564fe4253336e00c1f141c0500e4a
+Candidate ELF e67382ffa64f37f72dc8eec2f749c7b5047b607cd1652a28a8e41d78ede51631
+The second guest sent authenticated reports over an isolated virtual Ethernet link.
+The root fixture replicated stock S99 linking and root:root 0775 rc.d permissions.
+Run 1 rebooted with an active candidate before commit.
+Run 2 committed after enrolled report progress, forced another procd respawn, then rebooted normally.
+Run 3 injected a post-decision/pre-publication interruption into the private journal before rebooting.
+This fixture measured startup and process supervision. The guests had no QSDK radios.
+drwxrwxr-x    2 root     root          4096 Nov 30 16:26 /etc/rc.d
+../init.d/wmeshd
+8
+procd_respawn=4144/53559
+active_uci=stock
+active_init=dispatcher
+4a0670ba-dac7-4b90-a114-5e0b512132ef
+newboot_stock=2688
+4832f86b-e79a-4fe8-81f4-6d967721f7e6
+5f9f6c8f34a061cef637cd49ab63c110f6af3c2bb16e79a7b6e5f41b50441d28  /etc/init.d/wmeshd
+d883dd0476be971fb3659c638d568add1ff1fcbdb5c52dbdbdcb2023b7286be4  /etc/config/wmesh
+verified=3174/5434
+reports_before=1
+reports_after=3
+252e2cf0e6fb79772bceaee9deec5f73cc7058d2f2e0ec0b2c7be95aae1c9e60  /etc/config/wmesh
+8f945fdfc6ce2f5e7f1adb6e2a7349367e7e0913ffb9e7eeafc023bf4b4d0375  /etc/init.d/wmeshd
+e67382ffa64f37f72dc8eec2f749c7b5047b607cd1652a28a8e41d78ede51631  /usr/sbin/cameshd
+postcommit_respawn=3262
+4832f86b-e79a-4fe8-81f4-6d967721f7e6
+legacy_mounts=0
+new_boot_candidate=2713
+/usr/sbin/cameshd controller -net 574d534801020304 -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json -id c0000000000000000000000000000001 -agents /etc/wmeshd/agents.txt -protocol-v3-experimental -parent-admin-stations-file /etc/wmeshd/admin-stations.json -auto-parent-experimental -remote-parent-proof-experimental
+442dd081-1b57-4c35-b311-99f73060f7e2
+retirement_verified
+injected_interruption=durable_decision_before_uci_or_init_publication
+442dd081-1b57-4c35-b311-99f73060f7e2
+interrupted_publication_recovered_pid=2715
+5a5ee5ed-660f-4f2b-af27-9114e23ba52d

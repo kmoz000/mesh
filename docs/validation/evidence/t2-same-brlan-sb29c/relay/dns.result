@@ -1,0 +1,9 @@
+Server:		192.168.200.2
+Address:	192.168.200.2:53
+
+Name:	localhost
+Address: 127.0.0.1
+
+Name:	localhost
+Address: ::1
+

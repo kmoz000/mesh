@@ -10,12 +10,14 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 	"unsafe"
 
+	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/ieee1905"
 	"wantasticmesh/internal/topology"
 	"wantasticmesh/internal/wmproto"
@@ -34,6 +36,13 @@ func main() {
 		os.Exit(2)
 	}
 	switch args[0] {
+	case "_parent-rollback-guard":
+		if os.Geteuid() != 0 || len(args) != 2 {
+			os.Exit(2)
+		}
+		if err := backhaul.RunParentRollbackGuard(args[1], os.Stdout); err != nil {
+			os.Exit(1)
+		}
 	case "daemon", "observe":
 		fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 		seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
@@ -53,7 +62,11 @@ func main() {
 			os.Exit(1)
 		}
 	case "version", "--version":
-		fmt.Println("wmeshd dev (authenticated controller/agent; pure-Go Linux radio and backhaul APIs)")
+		version := "dev"
+		if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+			version = info.Main.Version
+		}
+		fmt.Println("cameshd", version)
 	case "selftest":
 		if err := selftest(); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd selftest:", err)
@@ -65,9 +78,22 @@ func main() {
 			fmt.Fprintln(os.Stderr, "wmeshd check:", err)
 			os.Exit(1)
 		}
+	case "parent-capable":
+		if err := runParentCapable(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "wmeshd parent-capable:", err)
+			os.Exit(1)
+		}
 	case "controller":
 		if err := runController(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd controller:", err)
+			os.Exit(1)
+		}
+	case "_wired-probe-guard", "_wired-probe-watch":
+		if len(args) != 2 {
+			os.Exit(2)
+		}
+		if err := wiredProbeGuard(args[1], args[0] == "_wired-probe-watch"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 	case "agent":
@@ -83,6 +109,41 @@ func main() {
 	case "radio":
 		if err := runRadio(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd radio:", err)
+			os.Exit(1)
+		}
+	case "qsdk-limit":
+		if err := runQSDKLimit(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd qsdk-limit:", err)
+			os.Exit(1)
+		}
+	case "tdma":
+		if err := runTDMA(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "wmeshd tdma:", err)
+			os.Exit(1)
+		}
+	case "predict-feedback":
+		if err := runPredictFeedback(args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd predict-feedback:", err)
+			os.Exit(1)
+		}
+	case "predict-sample":
+		if err := runPredictSample(args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd predict-sample:", err)
+			os.Exit(1)
+		}
+	case "managed-roam":
+		if err := runManagedRoam(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd managed-roam:", err)
+			os.Exit(1)
+		}
+	case "client-roam":
+		if err := runClientRoam(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd client-roam:", err)
+			os.Exit(1)
+		}
+	case "client-station":
+		if err := runClientStation(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "wmeshd client-station:", err)
 			os.Exit(1)
 		}
 	case "backhaul":
@@ -115,7 +176,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|backhaul|root-ap|check|selftest|version|help>")
+	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|tdma|qsdk-limit|predict-sample|predict-feedback|client-station|client-roam|managed-roam|backhaul|root-ap|parent-capable|check|selftest|version|help>")
 	fmt.Fprintln(os.Stderr, "  run [role flags]             pick role from ap_mode env (root=controller, else relay)")
 	fmt.Fprintln(os.Stderr, "  daemon [-duration seconds]   run the read-only packet observer")
 	fmt.Fprintln(os.Stderr, "  observe [-duration seconds]  alias of daemon")
@@ -123,10 +184,20 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "                               run the controller role (query/report/ack exchange)")
 	fmt.Fprintln(os.Stderr, "  agent -net <hex> -controller-id <hex> [-id <hex>] [-key-file f] [-key-id n] [-port n] [-duration s]")
 	fmt.Fprintln(os.Stderr, "                               run the agent role (answers queries with observed links)")
-	fmt.Fprintln(os.Stderr, "  status -state <file>         print a controller's last written graph")
-	fmt.Fprintln(os.Stderr, "  radio <show|txpower|channel> show radios, or guardedly set tx power / switch channel (txpower & channel need root)")
+	fmt.Fprintln(os.Stderr, "  status -state <file> | -native-demand  print a controller graph or fresh native congestion advisory")
+	fmt.Fprintln(os.Stderr, "  radio <show|peer-rate|txpower|channel|rps-plan|rps-trial|calibrate> inspect radios and calibrate service operating points")
+	fmt.Fprintln(os.Stderr, "  qsdk-limit -radio wifiN [-apply|-restore] inspect or reconcile a delegated native pre-association rate ceiling")
+	fmt.Fprintln(os.Stderr, "  tdma <status|plan|apply|reset> inspect or plan station weights; writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
+	fmt.Fprintln(os.Stderr, "  predict-feedback              validate paired local RF and independent traffic against a frozen model")
+	fmt.Fprintln(os.Stderr, "  predict-sample -interface IF -peer MAC [-model FILE] [-learn-rules] [-service-demand] [-native-service-demand] -samples N  sample RF and optional scoped congestion advice")
+	fmt.Fprintln(os.Stderr, "  managed-roam -socket PATH -source BSSID -target BSSID  observe or recover a managed SAE/FT-SAE station after a protected BTM invitation")
+	fmt.Fprintln(os.Stderr, "  client-roam -socket PATH -station MAC -target BSSID  invite a protected client to a configured neighbor")
+	fmt.Fprintln(os.Stderr, "  client-station -interface IF -socket PATH -station MAC  read exact local AP/client association only")
+	fmt.Fprintln(os.Stderr, "  backhaul service-fallback  monitor dedicated routed MLO; opt in to a verified disjoint or same-PHY secured standby")
 	fmt.Fprintln(os.Stderr, "  backhaul <form|status|down>  form/inspect/remove wmeshd's own WPA3-SAE wireless backhaul STA (form/down need root)")
 	fmt.Fprintln(os.Stderr, "  root-ap render              write a private hostapd SAE config from a pre-derived SAE file")
+	fmt.Fprintln(os.Stderr, "  root-ap mlo-preflight -spec PATH  read-only check of exact MLO VIF receipt, radio capabilities and fallback forwarding")
+	fmt.Fprintln(os.Stderr, "  parent-capable <root|relay|source|commission>  validate parent capabilities or enroll directly associated relays")
 	fmt.Fprintln(os.Stderr, "  check <ethernet-frame-hex>   validate one IEEE 1905 frame")
 	fmt.Fprintln(os.Stderr, "  selftest                     verify the WantasticMesh v1 codec in-process")
 }
@@ -301,12 +372,7 @@ func join1905Multicast(fd int) (joined, failed int) {
 			failed++
 			continue
 		}
-		var req [16]byte // struct packet_mreq: ifindex, type, alen, address[8]
-		binary.LittleEndian.PutUint32(req[0:4], uint32(index))
-		binary.LittleEndian.PutUint16(req[4:6], uint16(syscall.PACKET_MR_MULTICAST))
-		binary.LittleEndian.PutUint16(req[6:8], uint16(len(p1905Group)))
-		copy(req[8:14], p1905Group[:])
-		if err := syscall.SetsockoptString(fd, syscall.SOL_PACKET, syscall.PACKET_ADD_MEMBERSHIP, string(req[:])); err != nil {
+		if err := join1905On(fd, index); err != nil {
 			failed++
 			fmt.Fprintf(os.Stderr, "multicast membership skipped iface=%s ifindex=%d: %v\n", name, index, err)
 			continue
@@ -314,6 +380,15 @@ func join1905Multicast(fd int) (joined, failed int) {
 		joined++
 	}
 	return joined, failed
+}
+
+func join1905On(fd, index int) error {
+	var req [16]byte // struct packet_mreq: native-endian ifindex, type, alen, address
+	binary.NativeEndian.PutUint32(req[:4], uint32(index))
+	binary.NativeEndian.PutUint16(req[4:6], syscall.PACKET_MR_MULTICAST)
+	binary.NativeEndian.PutUint16(req[6:8], uint16(len(p1905Group)))
+	copy(req[8:], p1905Group[:])
+	return syscall.SetsockoptString(fd, syscall.SOL_PACKET, syscall.PACKET_ADD_MEMBERSHIP, string(req[:]))
 }
 
 func stringTrimSpace(b []byte) string {
@@ -341,7 +416,7 @@ func validTopology(msg ieee1905.Message) bool {
 	}
 }
 
-func htons(v uint16) uint16 { return v<<8 | v>>8 }
+func htons(v uint16) uint16 { return binary.NativeEndian.Uint16([]byte{byte(v >> 8), byte(v)}) }
 
 // recvPacket avoids syscall.Recvmsg's Sockaddr allocation on every frame.
 // Linux returns the original datagram size when MSG_TRUNC is an input flag.

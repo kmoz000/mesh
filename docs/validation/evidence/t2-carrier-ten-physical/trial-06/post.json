@@ -1,0 +1,4 @@
+{
+  "38": "61\n2 packets transmitted, 2 packets received, 0% packet loss\n",
+  "39": "192.168.24.250 dev eth0 src 192.168.24.252 uid 0 \n SSDK Init OK![Status]:ENABLE\n2 packets transmitted, 2 packets received, 0% packet loss\n"
+}

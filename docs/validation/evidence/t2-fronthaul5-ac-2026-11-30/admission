@@ -1,0 +1,19 @@
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+198.18.88.2 from 198.18.88.5 dev csta5 uid 0
+verified_client_mtu_1500
+armed watchdog=22281 until=342050
+rx-0 d
+rx-1 d
+rx-2 d
+rx-3 d
+seq,sent_boottime_s,scheduler_late_ms,rtt_ms
+0,341876.903612,0.302,15.328
+1,341877.004167,0.859,2.895
+2,341877.104315,1.006,2.721
+vap count: 2
+round ms: 0
+group id map: 0x0

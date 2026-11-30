@@ -1,0 +1,46 @@
+SNAPSHOT suppressed_before_command 1195730
+wifi_generation=7
+key_mgmt=OWE
+pmf=2
+wpa_state=COMPLETED
+ap_mld_addr=02:00:00:00:00:00
+valid_links=0x3 active_links=0x3
+Connected to 02:00:00:00:00:00 (on mld0)
+	SSID: sim-mlo
+	Link 0 BSSID 02:00:00:c0:df:b1
+		freq: 2412.0
+	Link 1 BSSID 02:00:00:71:87:ed
+		freq: 5180.0
+MLD 02:00:00:00:00:00 stats:
+	RX: 21497 bytes (183 packets)
+	TX: 8633 bytes (113 packets)
+	signal: -61 dBm
+	bss flags:
+	dtim period: 0
+	beacon int: 0
+Interface mld0
+	ifindex 2
+	wdev 0x600000001
+	addr 02:00:00:00:00:00
+	ssid sim-mlo
+	type AP
+	wiphy 6
+	multicast TXQ:
+		qsz-byt	qsz-pkt	flows	drops	marks	overlmt	hashcol	tx-bytes	tx-packets
+		0	0	22	0	0	0	0	2152		22
+	MLD with links:
+	 - link ID  0 link addr 02:00:00:c0:df:b1
+	   channel 1 (2412 MHz), width: 20 MHz, center1: 2412 MHz
+	 - link ID  1 link addr 02:00:00:71:87:ed
+	   channel 36 (5180 MHz), width: 20 MHz, center1: 5180 MHz
+	Radios: 0 1 2 3
+AP_LINK 0
+state=ENABLED
+freq=2412
+bssid[0]=02:00:00:c0:df:b1
+mld_addr[0]=02:00:00:00:00:00
+AP_LINK 1
+state=ENABLED
+freq=5180
+bssid[0]=02:00:00:71:87:ed
+mld_addr[0]=02:00:00:00:00:00

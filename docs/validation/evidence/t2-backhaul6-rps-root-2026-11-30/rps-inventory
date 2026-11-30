@@ -1,0 +1,119 @@
+           CPU0       CPU1       CPU2       CPU3
+  4:  104865077   30475254   34732815   28850046     GIC-0  20 Level     arch_timer
+ 20:          0          0          0          0     GIC-0 399 Level     edma_txcmpl_4
+ 21:          0          0          0          0     GIC-0 400 Level     edma_txcmpl_5
+ 22:          0          0          0          0     GIC-0 401 Level     edma_txcmpl_6
+ 23:          0          0          0          0     GIC-0 402 Level     edma_txcmpl_7
+ 24:     488469          0          0          0     GIC-0 403 Level     edma_txcmpl_8
+ 25:          0     408490          0          0     GIC-0 404 Level     edma_txcmpl_9
+ 26:          0          0     377330          0     GIC-0 405 Level     edma_txcmpl_10
+ 27:          0          0          0     227332     GIC-0 406 Level     edma_txcmpl_11
+ 28:          0          0          0          0     GIC-0 407 Level     edma_txcmpl_12
+ 29:          0          0          0          0     GIC-0 408 Level     edma_txcmpl_13
+ 30:          0          0          0          0     GIC-0 409 Level     edma_txcmpl_14
+ 31:          0          0          0          0     GIC-0 410 Level     edma_txcmpl_15
+ 32:          0          0          0          0     GIC-0 411 Level     edma_txcmpl_16
+ 33:          0          0          0          0     GIC-0 412 Level     edma_txcmpl_17
+ 34:          0          0          0          0     GIC-0 413 Level     edma_txcmpl_18
+ 35:          0          0          0          0     GIC-0 414 Level     edma_txcmpl_19
+ 36:          0          0          0          0     GIC-0 415 Level     edma_txcmpl_20
+ 37:          0          0          0          0     GIC-0 416 Level     edma_txcmpl_21
+ 38:          0          0          0          0     GIC-0 541 Level     edma_txcmpl_22
+ 39:          0          0          0          0     GIC-0 540 Level     edma_txcmpl_23
+ 40:          0          0          0          0     GIC-0 539 Level     edma_txcmpl_24
+ 41:          0          0          0          0     GIC-0 538 Level     edma_txcmpl_25
+ 42:          0          0          0          0     GIC-0 537 Level     edma_txcmpl_26
+ 43:          0          0          0          0     GIC-0 536 Level     edma_txcmpl_27
+ 44:        515          0          0          0     GIC-0 535 Level     edma_txcmpl_28
+ 45:          0        486          0          0     GIC-0 534 Level     edma_txcmpl_29
+ 46:          0          0        435          0     GIC-0 533 Level     edma_txcmpl_30
+ 47:          0          0          0        448     GIC-0 532 Level     edma_txcmpl_31
+ 48:    1782175          0          0          0     GIC-0 383 Level     edma_rxdesc_20
+ 49:          0     857789          0          0     GIC-0 384 Level     edma_rxdesc_21
+ 50:          0          0     560214          0     GIC-0 385 Level     edma_rxdesc_22
+ 51:          0          0          0          0     GIC-0 386 Level     edma_rxdesc_23
+ 52:          0          0          0          0     GIC-0 293 Level     edma_misc
+ 53:          0          0          0          0     GIC-0 396 Level     edma_ppeds_txcmpl_0
+ 54:          0          0          0          0     GIC-0 364 Level     edma_ppeds_rxdesc_0
+ 55:          0          0          0          0     GIC-0 388 Level     edma_ppeds_rxfill_0
+ 56:          0          0          0          0     GIC-0 397 Level     edma_ppeds_txcmpl_1
+ 57:          0          0          0          0     GIC-0 365 Level     edma_ppeds_rxdesc_1
+ 58:          0          0          0          0     GIC-0 389 Level     edma_ppeds_rxfill_1
+ 59:          0          0          0          0     GIC-0 398 Level     edma_ppeds_txcmpl_2
+ 60:          0          0          0          0     GIC-0 366 Level     edma_ppeds_rxdesc_2
+ 61:          0          0          0          0     GIC-0 390 Level     edma_ppeds_rxfill_2
+ 62:          0          0          0          0     GIC-0 395 Level     edma_ppeds_txcmpl_3
+ 63:          0          0          0          0     GIC-0 363 Level     edma_ppeds_rxdesc_3
+ 64:          0          0          0          0     GIC-0 387 Level     edma_ppeds_rxfill_3
+ 99:          1          0      15562          0       MSI 134742024 Edge      pci0_ppe_wbm_rel, pci0_wlan_grp_dp_0
+104:          0          0          0          0       MSI 134742029 Edge      pci0_reo2ppe, pci0_wlan_grp_dp_5
+105:          1          0          0          0       MSI 134742030 Edge      pci0_ppe2tcl
+115:          1      30607          0          0       MSI 268959752 Edge      pci1_ppe_wbm_rel, pci1_wlan_grp_dp_0
+120:          0     207412          0          0       MSI 268959757 Edge      pci1_reo2ppe, pci1_wlan_grp_dp_5
+121:          1          0          0          0       MSI 268959758 Edge      pci1_ppe2tcl
+143:          0          0          0          0       MSI 403177492 Edge      pci2_ppe_wbm_rel
+144:          0          0          0          0       MSI 403177493 Edge      pci2_reo2ppe
+145:          1          0          0          0       MSI 403177494 Edge      pci2_ppe2tcl
+175:          0          0          0          0       MSI 537395220 Edge      pci3_ppe_wbm_rel
+176:          0          0          0          0       MSI 537395221 Edge      pci3_reo2ppe
+177:          1          0          0          0       MSI 537395222 Edge      pci3_ppe2tcl
+wmbh0
+rx-0
+rx-1
+rx-2
+rx-3
+tx-0
+tx-1
+tx-2
+tx-3
+/sys/class/net/wmbh0/queues/rx-0 rps=0 flows=0
+/sys/class/net/wmbh0/queues/rx-1 rps=0 flows=0
+/sys/class/net/wmbh0/queues/rx-2 rps=0 flows=0
+/sys/class/net/wmbh0/queues/rx-3 rps=0 flows=0
+wifi2
+rx-0
+tx-0
+/sys/class/net/wifi2/queues/rx-0 rps=0 flows=0
+ath2
+rx-0
+rx-1
+rx-2
+rx-3
+tx-0
+tx-1
+tx-2
+tx-3
+/sys/class/net/ath2/queues/rx-0 rps=0 flows=0
+/sys/class/net/ath2/queues/rx-1 rps=0 flows=0
+/sys/class/net/ath2/queues/rx-2 rps=0 flows=0
+/sys/class/net/ath2/queues/rx-3 rps=0 flows=0
+br-lan
+rx-0
+tx-0
+/sys/class/net/br-lan/queues/rx-0 rps=0 flows=0
+eth0
+rx-0
+rx-1
+rx-2
+rx-3
+tx-0
+tx-1
+tx-2
+tx-3
+/sys/class/net/eth0/queues/rx-0 rps=0 flows=0
+/sys/class/net/eth0/queues/rx-1 rps=0 flows=0
+/sys/class/net/eth0/queues/rx-2 rps=0 flows=0
+/sys/class/net/eth0/queues/rx-3 rps=0 flows=0
+0-3
+003ca70a 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+01123786 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+0e82c011 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+000f0f0c 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+      NET_TX:      40883      67874      47523      61248
+      NET_RX:    4152985    5578530    9694083    1260525
+     TASKLET:  119013408     125074   10192537      53228
+cnss
+qca-nss-dp
+qca-nss-eip
+qca-nss-ppe
+qdf

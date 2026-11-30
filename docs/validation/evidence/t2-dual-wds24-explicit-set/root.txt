@@ -1,0 +1,38 @@
+protected_baseline_ok
+Mon Nov 30 21:33:57 UTC 2026
+supervisor=8716
+pre_set {name=cawds24 ifindex=326 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=326 fouraddr=1 ack=success
+post_verify {name=cawds24 ifindex=326 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=on} admin=down unassociated=true
+created=cawds24 ifindex=326 phy=0 mac=06:03:7f:12:15:15 fouraddr=on admin=down
+create cawds25: invalid argument
+holder_exit=1
+protected_baseline_restored
+protected_baseline_ok
+[388024.588579] wlan: [8827:I:ANY] osifp_create_wlan_vap: VDEV Create 06:03:7f:12:15:15
+[388024.595085] wlan: [8827:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[388024.602991] wlan: [8827:I:ANY] wlan_vap_create: devhandle=0x00000000c4e20db4, opmode=IEEE80211_M_STA, flags=0x1
+[388024.613324] wlan: [8827:E:ANY] ol_ath_set_mec_timer: vdev is NULL
+[388024.624982] wlan: [8827:I:ANY] ol_ath_vap_set_param: VDEV params:EHT su_bfee:1|su_bfer:1|mu_bfee:0|mu_bfer:1|dl_ofdma:1|ul_ofdma:1|ulmumimo:1|dl_muofdma_bfer:1|dl_muofdma_mumimo:0|ul_muofdma_mumimo:0
+[388024.630924] wlan: [8827:I:ANY] ol_ath_vap_set_param: eht_mu_bf_mode=0xfb
+[388024.649038] wlan: [8827:E:ANY] wlan_create_attach_vdev_rawsim_ctxt: simulation module not registerd
+[388024.700210] wlan: [8827:I:ANY] osif_pltfrm_create_ppe_vp_802_3_redir_vap: 
+[388024.700210] dev:00000000b9cfc9c4, dev->name:cawds24 osnetdev:0000000094c2aedc, allocated VP # 73 
+[388024.713052] wlan: [8827:I:RPTR] RPTR vdev flags:0 pdev flags:0 vdev_id:1 pdev_id:0
+[388024.745403] wlan: [8825:I:ANY] osifp_create_wlan_vap: VDEV Create 0a:03:7f:12:15:15
+[388024.751861] wlan: [8825:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[388024.759911] wlan: [8825:I:ANY] wlan_vap_create: devhandle=0x00000000c4e20db4, opmode=IEEE80211_M_STA, flags=0x1
+[388024.770119] wlan: [8825:E:CMN_MLME] mlme_ext_vap_create: failed to create a vap object
+[388024.782054] wlan: [8825:I:ANY] wlan_vap_create: failed to create a vap object
+[388024.789580] wlan: [8825:E:CMN_MLME] mlme_vdev_ext_obj_create:  VDEV MLME legacy obj creation failed
+[388024.798752] wlan: [8825:E:CMN_MLME] mlme_vdev_obj_create_handler: Legacy vdev object creation failed
+[388024.807730] wlan: [8825:I:ANY] osifp_create_wlan_vap: VDEV (creation) failed 
+[388024.816835] wlan: [8825:I:ANY] osif_create_vap: wlan vap failed
+[388024.823943] wlan: [8825:I:ANY] wlan_cfg80211_add_virtual_intf: Failed to create VAP. osif_create_vap returned NULL!
+[388024.970204] wlan: [8825:I:ANY] osif_pltfrm_delete_vap: 
+[388024.970267] wlan: [0:I:CMN_MLME] cm_handle_discon_req_in_non_connected_state: vdev 1 dropping disconnect req from source 5 in INIT state
+[388024.999105] wlan: [8825:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2 
+[388025.000817] wlan: [8825:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated 
+[388025.012475] wlan: [8825:I:ANY] [UNSPECIFIED] vap-1(cawds24):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated 
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 21:34:04 UTC 2026

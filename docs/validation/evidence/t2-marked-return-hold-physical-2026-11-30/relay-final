@@ -1,0 +1,18 @@
+stopped=holdba6
+private_waiver_removed
+wired_SSH=192.168.24.250->192.168.24.252
+1
+396696.25
+23267
+ SSDK Init OK![Status]:ENABLE
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.252 
+default via 10.98.98.1 dev wmbhsta0 metric 100 
+203.0.113.1 via 192.168.24.1 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+0:	from all lookup local 
+32766:	from all lookup main 
+32767:	from all lookup default 
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.808/2.347/2.887 ms

@@ -1,0 +1,42 @@
+[
+  {
+    "mode": "before-fix",
+    "seconds_to_fallback": null,
+    "all_received": 21,
+    "all_sent": 340,
+    "after_received": 0,
+    "after_sent": 319
+  },
+  {
+    "mode": "new-disconnect",
+    "seconds_to_fallback": 2.39,
+    "all_received": 294,
+    "all_sent": 340,
+    "after_received": 269,
+    "after_sent": 269
+  },
+  {
+    "mode": "new-cold",
+    "seconds_to_fallback": 2.28,
+    "all_received": 296,
+    "all_sent": 340,
+    "after_received": 294,
+    "after_sent": 294
+  },
+  {
+    "mode": "new-disable0",
+    "seconds_to_fallback": 2.4,
+    "all_received": 295,
+    "all_sent": 340,
+    "after_received": 269,
+    "after_sent": 269
+  },
+  {
+    "mode": "new-disable1",
+    "seconds_to_fallback": 2.43,
+    "all_received": 294,
+    "all_sent": 340,
+    "after_received": 268,
+    "after_sent": 268
+  }
+]

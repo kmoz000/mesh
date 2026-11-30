@@ -1,0 +1,8 @@
+epoch=1795976253 uptime=298759 pid=6688 cleaning=no event=watch_ready
+epoch=1795976263 uptime=298770 pid=6637 cleaning=no event=trial_applied
+epoch=1795976334 uptime=298840 pid=11027 cleaning=no event=cleanup_begin
+epoch=1795976334 uptime=298840 pid=11027 cleaning=yes event=cleanup_marked
+epoch=1795976337 uptime=298844 pid=6688 cleaning=yes event=watchdog_cleanup
+epoch=1795976338 uptime=298844 pid=11027 cleaning=yes event=cleanup_verified
+epoch=1795976338 uptime=298845 pid=11190 cleaning=yes event=cleanup_begin
+epoch=1795976338 uptime=298845 pid=11190 cleaning=yes event=cleanup_marked

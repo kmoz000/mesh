@@ -1,0 +1,4 @@
+tcpdump: listening on any, link-type LINUX_SLL (Linux cooked v1), capture size 80 bytes
+862 packets captured
+862 packets received by filter
+0 packets dropped by kernel

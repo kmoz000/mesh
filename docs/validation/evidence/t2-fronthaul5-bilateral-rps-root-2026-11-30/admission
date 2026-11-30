@@ -1,0 +1,33 @@
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+236: cawlan5@if235: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 0e:03:7f:12:41:41 brd ff:ff:ff:ff:ff:ff link-netnsid 0 promiscuity 0 minmtu 68 maxmtu 2290
+    macvlan mode passthru nopromisc addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535
+    inet 198.18.88.5/29 scope global cawlan5
+198.18.88.4 from 198.18.88.5 dev cawlan5 uid 0
+    cache
+verified_client_mtu_1500
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 336 bytes (2 packets)
+	TX: 388 bytes (4 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 5201.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+rx-0
+rx-1
+rx-2
+rx-3
+tx-0
+tx-1
+tx-2
+tx-3
+323336.06 1267340.18

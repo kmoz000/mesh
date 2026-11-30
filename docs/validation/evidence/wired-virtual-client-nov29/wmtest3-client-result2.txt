@@ -1,0 +1,30 @@
+Sun Nov 29 06:41:00 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+10.98.98.1 from 192.168.200.252 via 192.168.200.2 dev wmtest31 uid 0 
+    cache 
+10.98.98.1 from 192.168.200.252 dev wmbhsta0 
+    cache iif br-lan 
+PING 192.168.200.2 (192.168.200.2) from 192.168.200.252: 56 data bytes
+64 bytes from 192.168.200.2: seq=0 ttl=64 time=0.324 ms
+64 bytes from 192.168.200.2: seq=1 ttl=64 time=0.198 ms
+
+--- 192.168.200.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 0.198/0.261/0.324 ms
+PING 10.98.98.1 (10.98.98.1) from 192.168.200.252: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+5 packets transmitted, 0 packets received, 100% packet loss
+129: wmtest30@if128: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br-lan state UP mode DEFAULT group default qlen 1000
+    link/ether 9e:f2:85:f0:b2:5c brd ff:ff:ff:ff:ff:ff link-netns wmtest3
+    RX: bytes  packets  errors  dropped overrun mcast   
+    926        11       0       0       0       0       
+    TX: bytes  packets  errors  dropped carrier collsns 
+    1932       18       0       0       0       0       
+Chain zone_lan_forward (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    5   420 forwarding_lan_rule  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3: Custom lan forwarding rule chain */
+    5   420 zone_wan_dest_ACCEPT  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3: Zone lan to wan forwarding policy */
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate DNAT /* !fw3: Accept port forwards */
+    5   420 zone_lan_dest_ACCEPT  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+10.98.98.1 lladdr e0:5d:54:4b:e6:d1 DELAY
