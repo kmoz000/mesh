@@ -101,5 +101,91 @@ class ThroughputParsingTests(unittest.TestCase):
             measure.parse_probe(probe, "192.0.2.10", "192.0.2.20")
 
 
+class LoadedServiceTests(unittest.TestCase):
+    def setUp(self):
+        boot = "38ea2b48-9997-4634-93a9-aae6980d05af"
+        bookend = {"id": boot, "offset_low_ns": 0, "offset_high_ns": 500}
+        self.clock = {"before_probe": {**bookend, "boot_ns": 999000000},
+                      "after_probe": {**bookend, "boot_ns": 16000000000},
+                      "before_iperf_ns": 1500000000, "after_iperf_ns": 11700000000}
+        self.probe = {"boot_id": boot, "started_uptime_ms": 1000, "uptime_anchor_error_ms": 10,
+                      "interval_ms": 100, "reply_wait_ms": 1000, "samples": []}
+        for i in range(140):
+            sent = 1000 + i * 100
+            rtt = 1.0 if 1800 <= sent <= 10400 else 990.0
+            self.probe["samples"].append({"sequence": i + 1, "sent_uptime_ms": sent,
+                                          "reply_uptime_ms": sent + rtt, "rtt_ms": rtt})
+        self.tcp = {"start": {"test_start": {"duration": 10}},
+                    "end": {name: {"start": 0, "end": 10.0, "seconds": 10.0}
+                            for name in ("sum_sent", "sum_received")}}
+
+    def load(self):
+        return measure.loaded_probe(self.probe, self.tcp, self.clock)
+
+    def test_idle_and_boundary_excluded_independently_of_outcome(self):
+        for sent in (1700, 1800, 10400, 10500):
+            sample = self.probe["samples"][(sent - 1000) // 100]
+            del sample["reply_uptime_ms"], sample["rtt_ms"]
+        got = self.load()
+        self.assertEqual((got["first_send_ms"], got["last_send_ms"]), (1800, 10400))
+        self.assertEqual((got["probe_sent"], got["probe_lost"], got["rtt_p95_ms"]), (87, 2, 1))
+        self.assertGreater(measure.percentile([s["rtt_ms"] for s in self.probe["samples"]
+                                              if "rtt_ms" in s], .95), 900)
+
+    def test_joint_budgets_use_every_run_and_full_precision(self):
+        for sample in self.probe["samples"][8:18]:
+            sample["rtt_ms"] = 10.0001
+            sample["reply_uptime_ms"] = sample["sent_uptime_ms"] + 10.0001
+        loaded = self.load()
+        self.assertGreater(loaded["rtt_p95_ms"], 10)
+        runs = [{"receiver_gbps": 2, "loaded_probe": {**loaded, "rtt_p95_ms": 2}},
+                {"receiver_gbps": 2.5, "loaded_probe": loaded}]
+        for target, delay, loss, passed in [(2, 10, 0, False), (2, None, 0, True),
+                                            (2, 10.001, None, True), (2.01, None, 0, False)]:
+            with self.subTest(target=target, delay=delay):
+                self.assertEqual(measure.service_summary(runs, target, delay, loss)
+                                 ["all_runs_meet_service_budgets"], passed)
+        runs[1]["loaded_probe"] = {**loaded, "loss_pct": 100 / 87}
+        self.assertFalse(measure.service_summary(runs, 2, None, 1.149)
+                         ["all_runs_meet_service_budgets"])
+        legacy = [{"receiver_gbps": 2}]
+        self.assertEqual(measure.service_summary(legacy, 2, None, None), {})
+        self.assertEqual(legacy, [{"receiver_gbps": 2}])
+
+    def test_rejects_invalid_boot_anchor_and_sparse_overlap(self):
+        for key, value in (("boot_id", "abc"), ("boot_id_end", "different"),
+                           ("uptime_anchor_error_ms", float("nan")), ("uptime_anchor_error_ms", 0),
+                           ("uptime_anchor_error_ms", 51), ("started_uptime_ms", 30000)):
+            with self.subTest(key=key), patch.dict(self.probe, {key: value}), self.assertRaises(ValueError):
+                self.load()
+        with patch.dict(self.clock["after_probe"], {"offset_high_ns": 1_000_000_000}), self.assertRaisesRegex(
+                ValueError, "suspend"):
+            self.load()
+        with patch.dict(self.clock, {"after_iperf_ns": 14000000000}), self.assertRaisesRegex(
+                ValueError, "coverage"):
+            self.load()
+        with patch.dict(self.probe, {"samples": self.probe["samples"][:14]}), self.assertRaisesRegex(
+                ValueError, "coverage"):
+            self.load()
+        with patch.dict(self.probe["samples"][40], {"sent_uptime_ms": 5100}), self.assertRaisesRegex(
+                ValueError, "slot"):
+            self.load()
+        with patch.dict(self.probe["samples"][40], {"reply_uptime_ms": 20000}), self.assertRaisesRegex(
+                ValueError, "reply timing"):
+            self.load()
+        with patch.dict(self.tcp["end"]["sum_sent"], {"seconds": 30, "end": 30}), self.assertRaisesRegex(
+                ValueError, "transfer interval"):
+            self.load()
+
+    def test_too_few_replies_cannot_pass_p95(self):
+        for sample in self.probe["samples"][:100]:
+            del sample["reply_uptime_ms"], sample["rtt_ms"]
+        got = self.load()
+        self.assertIsNone(got["rtt_p95_ms"])
+        self.assertGreater(got["probe_lost"], 60)
+        runs = [{"receiver_gbps": 2, "loaded_probe": got}]
+        self.assertFalse(measure.service_summary(runs, 2, 1000, None)["all_runs_meet_service_budgets"])
+
+
 if __name__ == "__main__":
     unittest.main()

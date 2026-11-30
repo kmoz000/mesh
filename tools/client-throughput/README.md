@@ -39,3 +39,29 @@ The current T2 pair has no accessible 2×2 client plus independent wired test
 server in the captured evidence, so this runner has no qualifying field
 result yet. A client PHY rate or router-to-router backhaul result cannot fill
 that gap.
+
+## Qualifying loaded latency and loss
+
+Add `--max-loaded-p95-ms 10 --max-loaded-loss-pct 0` to the example to
+require each direction, stream count and repetition to meet both limits and
+the 2 Gbit/s receiver floor. Either latency budget can be specified separately.
+Choose budgets for the service being measured. Read
+`all_runs_meet_service_budgets` in `summary.json` for the joint result and
+`runs[].loaded_probe` for each measured interval. The existing
+`all_runs_meet_target` field checks goodput alone, and the top-level fields of
+each run still describe the entire probe including lead-in and tail.
+
+The Linux runner records kernel boot identity and boot-clock readings around
+iperf3. With process bounds A and B and the shorter observed TCP transfer
+duration D, the transfer must cover B−D through A+D. The calculation caps D
+at the requested duration and trims a millisecond for precision. Each eligible
+ICMP send and its full one-second reply deadline must fit inside this common
+window after accounting for the probe's uptime-anchor error and clock drift.
+A suspend, clock mismatch, or ambiguous capture invalidates qualification.
+
+At a 100 ms sampling interval at least 20 sends and 80% of the transfer's
+expected slots and duration must be covered. The p95 uses nearest rank and
+requires at least 20 replies. Loss counts all unanswered eligible sends.
+Comparisons use unrounded measurements. Invalid coverage stops the run and
+records the reason in `failure.json`. A completed measurement that misses a
+budget records a false verdict in the summary.

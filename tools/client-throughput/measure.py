@@ -8,6 +8,7 @@ import json
 import math
 import subprocess
 import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -87,6 +88,97 @@ def parse_probe(data, source, target, expected_interval_ms=100, expected_interfa
             "rtt_p99_ms": percentile(rtts, .99), "boot_id": data.get("boot_id")}
 
 
+def boot_clock():
+    """Bound BOOTTIME minus MONOTONIC, so a suspend cannot hide in a run."""
+    boot_id = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    first = time.monotonic_ns()
+    boot = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
+    last = time.monotonic_ns()
+    return {"id": boot_id, "boot_ns": boot, "offset_low_ns": boot - last,
+            "offset_high_ns": boot - first}
+
+
+def finite(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def loaded_probe(probe, tcp, clock):
+    """Caller has already validated the TCP profile and full probe accounting."""
+    before, after = clock["before_probe"], clock["after_probe"]
+    boot_id = before["id"]
+    try:
+        uid = uuid.UUID(boot_id)
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("invalid Linux boot ID") from None
+    if uid.int == 0 or str(uid) != boot_id or not (
+            boot_id == after["id"] == probe.get("boot_id") == probe.get("boot_id_end", boot_id)):
+        raise ValueError("load and probe clocks have different or invalid boot IDs")
+    drift = (after["offset_high_ns"] - before["offset_low_ns"]) / 1e6
+    if not 0 <= drift <= 2:
+        raise ValueError("suspend or ambiguous Linux boot clock during measurement")
+    a, b = clock["before_iperf_ns"] / 1e6, clock["after_iperf_ns"] / 1e6
+    if not before["boot_ns"] / 1e6 <= a < b <= after["boot_ns"] / 1e6:
+        raise ValueError("invalid iperf3 process time bounds")
+    durations = []
+    for name in ("sum_sent", "sum_received"):
+        summary = tcp["end"].get(name, {})
+        sec, end = summary.get("seconds"), summary.get("end")
+        if summary.get("start") != 0 or not finite(sec) or not finite(end) or sec <= 0 or (
+                abs(sec - end) > .001 or sec * 1000 > b - a + 1):
+            raise ValueError("invalid iperf3 transfer interval for loaded probes")
+        durations.append(min(sec, end))
+    # A transfer of length D anywhere within [a,b] always covers [b-D,a+D].
+    # Bound both endpoints inward by 1 ms for iperf's duration precision.
+    duration = min(*durations, tcp["start"]["test_start"]["duration"]) * 1000 - 1
+    start, stop = b - duration, a + duration
+    anchor, err = probe.get("started_uptime_ms"), probe.get("uptime_anchor_error_ms")
+    if not finite(anchor) or not finite(err) or not 10 <= err <= 50 or not (
+            before["boot_ns"] / 1e6 - err <= anchor <= after["boot_ns"] / 1e6 + err):
+        raise ValueError("invalid probe uptime anchor or uncertainty")
+    interval, wait = probe.get("interval_ms"), probe.get("reply_wait_ms")
+    if interval != 100 or wait != 1000:
+        raise ValueError("unexpected loaded probe interval or reply window")
+    margin = err + drift
+    eligible, rtts = [], []
+    for i, sample in enumerate(probe["samples"]):
+        sent = sample.get("sent_uptime_ms")
+        scheduled = anchor + i * interval
+        if not finite(sent) or not scheduled <= sent < scheduled + interval:
+            raise ValueError("probe send outside its Linux uptime slot")
+        # Select a fixed cohort by send time. Include the full reply timeout
+        # even for fast replies, avoiding outcome-dependent boundary selection.
+        if sent - margin < start or sent + wait + margin > stop:
+            continue
+        eligible.append(sent)
+        if "reply_uptime_ms" in sample:
+            reply, rtt = sample["reply_uptime_ms"], sample["rtt_ms"]
+            if not finite(reply) or not finite(rtt) or not 0 <= rtt <= wait or (
+                    abs(reply - sent - rtt) > .001):
+                raise ValueError("inconsistent loaded probe reply timing")
+            rtts.append(rtt)
+    if len(eligible) < max(20, math.ceil(.8 * duration / interval)) or (
+            eligible[-1] - eligible[0] + interval < .8 * duration):
+        raise ValueError("insufficient loaded probe coverage")
+    lost = len(eligible) - len(rtts)
+    return {"clock": clock, "overlap_start_ms": start, "overlap_end_ms": stop,
+            "send_margin_ms": margin, "first_send_ms": eligible[0], "last_send_ms": eligible[-1],
+            "probe_sent": len(eligible), "probe_lost": lost, "loss_pct": 100 * lost / len(eligible),
+            "rtt_p95_ms": sorted(rtts)[math.ceil(.95 * len(rtts)) - 1] if len(rtts) >= 20 else None}
+
+
+def service_summary(runs, target, max_p95, max_loss):
+    if max_p95 is None and max_loss is None:
+        return {}
+    for run in runs:
+        sample = run["loaded_probe"]
+        run["meets_service_budgets"] = (
+            run["receiver_gbps"] >= target and
+            (max_p95 is None or (sample["rtt_p95_ms"] is not None and sample["rtt_p95_ms"] <= max_p95)) and
+            (max_loss is None or sample["loss_pct"] <= max_loss))
+    return {"max_loaded_p95_ms": max_p95, "max_loaded_loss_pct": max_loss,
+            "all_runs_meet_service_budgets": bool(runs) and all(r["meets_service_budgets"] for r in runs)}
+
+
 def read_link(interface):
     result = subprocess.run(["iw", "dev", interface, "link"], capture_output=True,
                             text=True, timeout=5, check=False)
@@ -144,23 +236,36 @@ def run_one(args, output_dir, direction, streams, attempt):
     if direction == "server-to-client":
         iperf_cmd.append("-R")
     started = datetime.now(timezone.utc).isoformat()
+    joint = args.max_loaded_p95_ms is not None or args.max_loaded_loss_pct is not None
+    clock = {"before_probe": boot_clock()} if joint else {}
     probe = subprocess.Popen(probe_cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                              text=True)
     try:
         time.sleep(.5)
+        if joint:
+            clock["before_iperf_ns"] = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
         result = subprocess.run(iperf_cmd, capture_output=True, text=True,
                                 timeout=args.seconds + 20, check=False)
+        if joint:
+            clock["after_iperf_ns"] = time.clock_gettime_ns(time.CLOCK_BOOTTIME)
         iperf_path.write_text(result.stdout)
         if result.returncode != 0:
             raise ValueError(f"iperf3 failed: {result.stderr.strip()[:240]}")
-        iperf = parse_iperf(json.loads(result.stdout), server=args.server, port=args.port,
+        tcp = json.loads(result.stdout)
+        iperf = parse_iperf(tcp, server=args.server, port=args.port,
                             minimum_seconds=args.seconds, source=args.source, streams=streams,
                             reverse=(direction == "server-to-client"))
         stderr = probe.communicate(timeout=args.seconds + 10)[1]
         if probe.returncode != 0:
             raise ValueError(f"traffic probe failed: {stderr.strip()[:240]}")
-        latency = parse_probe(json.loads(probe_path.read_text()), args.source, args.probe_target,
+        if joint:
+            clock["after_probe"] = boot_clock()
+            (output_dir / f"{stem}-clock.json").write_text(json.dumps(clock, indent=2) + "\n")
+        trace = json.loads(probe_path.read_text())
+        latency = parse_probe(trace, args.source, args.probe_target,
                               expected_interface=args.interface, expected_slots=(args.seconds + 4) * 10)
+        if joint:
+            latency["loaded_probe"] = loaded_probe(trace, tcp, clock)
         after = read_link(args.interface)
         if before.splitlines()[0] != after.splitlines()[0]:
             raise ValueError("client BSSID changed during a throughput run")
@@ -211,11 +316,17 @@ def main():
     p.add_argument("--wired-baseline-json", required=True,
                    help="raw iperf3 JSON from the independent wired path")
     p.add_argument("--target-gbps", type=float, default=0, help="optional scenario-specific floor")
+    p.add_argument("--max-loaded-p95-ms", type=float, help="maximum loaded ICMP p95 RTT per run")
+    p.add_argument("--max-loaded-loss-pct", type=float, help="maximum loaded ICMP loss percent per run")
     p.add_argument("--output-dir", required=True)
     args = p.parse_args()
     if args.seconds < 10 or args.repeats < 1 or args.port < 1 or args.port > 65535 or \
             not math.isfinite(args.target_gbps) or args.target_gbps < 0:
         p.error("invalid duration, repeats, port or target")
+    if args.max_loaded_p95_ms is not None and (not finite(args.max_loaded_p95_ms) or args.max_loaded_p95_ms < 0):
+        p.error("loaded p95 must be a finite nonnegative value")
+    if args.max_loaded_loss_pct is not None and not 0 <= args.max_loaded_loss_pct <= 100:
+        p.error("loaded loss percent must be between 0 and 100")
     baseline_raw = Path(args.wired_baseline_json).read_bytes()
     baseline = parse_iperf(json.loads(baseline_raw), server=args.server, port=args.port,
                            minimum_seconds=args.seconds)
@@ -248,10 +359,12 @@ def main():
                "receiver_min_gbps": min(r["receiver_gbps"] for r in runs),
                "receiver_median_gbps": percentile([r["receiver_gbps"] for r in runs], .50),
                "limits": "Router-to-router and PHY rates do not substitute for this client goodput result."}
+    joint = service_summary(runs, args.target_gbps, args.max_loaded_p95_ms, args.max_loaded_loss_pct)
+    summary.update(joint)
     (output / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps({"output": str(output), "run_count": len(runs),
                       "receiver_min_gbps": summary["receiver_min_gbps"],
-                      "all_runs_meet_target": summary["all_runs_meet_target"]}))
+                      "all_runs_meet_target": summary["all_runs_meet_target"], **joint}))
 
 
 if __name__ == "__main__":
