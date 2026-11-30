@@ -1513,6 +1513,10 @@ func runController(args []string) error {
 					query(sender, addr, now)
 				}
 			case wmproto.VerdictRepeat:
+				// A verified copy of the newest Announce can arrive on another
+				// interface. Keep the legacy replay/error total and expose this
+				// verdict separately so operators can account for those copies.
+				met.RepeatedAnnounces++
 				if q := lastQ[sender]; q != nil && ctrl.Unanswered(sender) && q.allowRepeat(from) {
 					_ = raw.SendTo(from, q.buf[:q.n])
 					met.TxFrames++

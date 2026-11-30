@@ -963,14 +963,15 @@ type ctrlMetrics struct {
 	RxBytes  uint64
 
 	// Per-message-type counters
-	AnnouncesSent uint64
-	AnnouncesRecv uint64
-	QueriesSent   uint64
-	QueriesRecv   uint64
-	ReportsSent   uint64
-	ReportsRecv   uint64
-	AcksSent      uint64
-	AcksRecv      uint64
+	AnnouncesSent     uint64
+	AnnouncesRecv     uint64
+	RepeatedAnnounces uint64
+	QueriesSent       uint64
+	QueriesRecv       uint64
+	ReportsSent       uint64
+	ReportsRecv       uint64
+	AcksSent          uint64
+	AcksRecv          uint64
 
 	// Error counters
 	DecodeErrors uint64
@@ -1083,6 +1084,9 @@ func writeMetrics(w *jsonWriter, met *ctrlMetrics, role string, now time.Time, n
 	w.unum("rx_bytes", met.RxBytes)
 	w.unum("announces_sent", met.AnnouncesSent)
 	w.unum("announces_recv", met.AnnouncesRecv)
+	if role == "controller" {
+		w.unum("announces_repeated", met.RepeatedAnnounces)
+	}
 	w.unum("queries_sent", met.QueriesSent)
 	w.unum("queries_recv", met.QueriesRecv)
 	w.unum("reports_sent", met.ReportsSent)
