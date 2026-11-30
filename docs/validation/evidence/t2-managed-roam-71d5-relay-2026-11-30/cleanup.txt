@@ -1,0 +1,14 @@
+stock_restored
+358032.44 1401041.56
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	freq: 6595
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+private_vif_absent
+private_key_absent
+private_stage_absent
+guard_stage_absent
+candidate_stage_absent
