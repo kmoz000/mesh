@@ -11,17 +11,18 @@ import (
 )
 
 type RuleStudentReplay struct {
-	Boot        string                 `json:"boot"`
-	Interface   string                 `json:"interface"`
-	Peer        string                 `json:"peer"`
-	RawSHA      string                 `json:"raw_trace_sha256"`
-	ModelSHA    string                 `json:"weights_sha256"`
-	Unlabelled  int                    `json:"scored_without_a_teacher"`
-	Missing     int                    `json:"missing_rule_counters"`
-	Stats       RuleStudentStats       `json:"current_rules"`
-	Persistence [OutputSize]uint64     `json:"previous_teacher_errors_by_class_cold_start_frozen"`
-	Healthy     [OutputSize]uint64     `json:"always_healthy_errors_by_class"`
-	Rows        []RuleStudentReplayRow `json:"rows,omitempty"`
+	LiveVerified int                    `json:"live_student_windows_verified,omitempty"`
+	Boot         string                 `json:"boot"`
+	Interface    string                 `json:"interface"`
+	Peer         string                 `json:"peer"`
+	RawSHA       string                 `json:"raw_trace_sha256"`
+	ModelSHA     string                 `json:"weights_sha256"`
+	Unlabelled   int                    `json:"scored_without_a_teacher"`
+	Missing      int                    `json:"missing_rule_counters"`
+	Stats        RuleStudentStats       `json:"current_rules"`
+	Persistence  [OutputSize]uint64     `json:"previous_teacher_errors_by_class_cold_start_frozen"`
+	Healthy      [OutputSize]uint64     `json:"always_healthy_errors_by_class"`
+	Rows         []RuleStudentReplayRow `json:"rows,omitempty"`
 }
 
 type RuleStudentReplayRow struct {
@@ -58,7 +59,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 	}
 	var student RuleStudent
 	var previous feedbackSample
-	var seen, unlabelled, missing int
+	var seen, unlabelled, missing, liveVerified int
 	var prior uint8
 	havePrior := false
 	var persistenceErrors, alwaysHealthyErrors [OutputSize]uint64
@@ -76,7 +77,10 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			rf.Type != "predict_v2_shadow" || rf.Version != 3 || rf.Schema != fmt.Sprintf("%x", V2SchemaHash()) || rf.Weights != fmt.Sprintf("%x", base.WeightsSHA256) {
 			return nil, errors.New("invalid identity, sequence or frozen model binding")
 		}
-		if seen > 1 && (row.Boot != previous.Boot || row.Ifindex != previous.Ifindex || row.Interface != previous.Interface || rf.Peer != previous.RF.Peer || *rf.Radio != *previous.RF.Radio || row.Uptime-previous.Uptime < 1500 || row.Uptime-previous.Uptime > 2500) {
+		if row.LiveStudent != nil && (!row.LearnRules || !rf.Scored || row.Teacher == nil) {
+			return nil, errors.New("live student without a scored teacher window")
+		}
+		if seen > 1 && (row.LearnRules != previous.LearnRules || row.Boot != previous.Boot || row.Ifindex != previous.Ifindex || row.Interface != previous.Interface || rf.Peer != previous.RF.Peer || *rf.Radio != *previous.RF.Radio || row.Uptime-previous.Uptime < 1500 || row.Uptime-previous.Uptime > 2500) {
 			return nil, errors.New("session identity or cadence changed")
 		}
 		previous = row
@@ -109,6 +113,12 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 		detail.Persistence = &persist
 		if row.Teacher == nil {
 			unlabelled++
+			if row.LearnRules {
+				// Missing rule observations discard the live per-peer residual.
+				student = RuleStudent{}
+				havePrior = false
+				detail.Student, detail.Persistence = nil, nil
+			}
 			if includeRows {
 				rows = append(rows, detail)
 			}
@@ -118,6 +128,14 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			return nil, errors.New("invalid recorded deterministic assessment")
 		}
 		if err := validateAdaptFeatures(f); err != nil {
+			if row.LiveStudent != nil {
+				return nil, errors.New("live student without eligible counters")
+			}
+			if row.LearnRules {
+				student = RuleStudent{}
+				havePrior = false
+				detail.Student, detail.Persistence = nil, nil
+			}
 			missing++
 			detail.MissingCounters = true
 			if includeRows {
@@ -134,6 +152,12 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			alwaysHealthyErrors[label]++
 		}
 		student.Observe(base, f, label)
+		if row.LearnRules {
+			if row.LiveStudent == nil || *row.LiveStudent != student.Stats {
+				return nil, fmt.Errorf("live student disagrees with causal replay at sample %d", seen)
+			}
+			liveVerified++
+		}
 		prior, havePrior = label, true
 		if includeRows {
 			rows = append(rows, detail)
@@ -145,5 +169,10 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 	if seen < 8 {
 		return nil, errors.New("incomplete recording")
 	}
-	return &RuleStudentReplay{previous.Boot, previous.Interface, previous.RF.Peer, fmt.Sprintf("%x", hash.Sum(nil)), fmt.Sprintf("%x", base.WeightsSHA256), unlabelled, missing, student.Stats, persistenceErrors, alwaysHealthyErrors, rows}, nil
+	return &RuleStudentReplay{
+		Boot: previous.Boot, Interface: previous.Interface, Peer: previous.RF.Peer,
+		RawSHA: fmt.Sprintf("%x", hash.Sum(nil)), ModelSHA: fmt.Sprintf("%x", base.WeightsSHA256),
+		LiveVerified: liveVerified, Unlabelled: unlabelled, Missing: missing,
+		Stats: student.Stats, Persistence: persistenceErrors, Healthy: alwaysHealthyErrors, Rows: rows,
+	}, nil
 }

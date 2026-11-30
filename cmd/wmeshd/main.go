@@ -181,7 +181,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  qsdk-limit -radio wifiN [-apply|-restore] inspect or reconcile a delegated native pre-association rate ceiling")
 	fmt.Fprintln(os.Stderr, "  tdma <status|plan|apply|reset> inspect or plan station weights; writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
 	fmt.Fprintln(os.Stderr, "  predict-feedback              validate paired local RF and independent traffic against a frozen model")
-	fmt.Fprintln(os.Stderr, "  predict-sample -interface IF -peer MAC -model FILE -samples N  score measured RF in shadow mode")
+	fmt.Fprintln(os.Stderr, "  predict-sample -interface IF -peer MAC [-model FILE] [-learn-rules] -samples N  score measured RF with a model or learn current rules with the built-in base")
 	fmt.Fprintln(os.Stderr, "  managed-roam -socket PATH -source BSSID -target BSSID  recover a managed WPA3 station after it accepts a BTM invitation")
 	fmt.Fprintln(os.Stderr, "  client-roam -socket PATH -station MAC -target BSSID  invite a protected client to a configured neighbor")
 	fmt.Fprintln(os.Stderr, "  client-station -interface IF -socket PATH -station MAC  read exact local AP/client association only")

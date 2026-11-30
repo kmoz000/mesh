@@ -2023,8 +2023,9 @@ func runAgent(args []string) error {
 	}
 	if envEnabled("WMESH_PREDICT_RULE_STUDENT") {
 		health.ruleBase = health.shadowModel
-		if path := os.Getenv("WMESH_PREDICT_RULE_MODEL"); path != "" {
-			bundle, err := predict.LoadModelBundle(path)
+		path := os.Getenv("WMESH_PREDICT_RULE_MODEL")
+		if path != "" || health.ruleBase == nil {
+			bundle, err := ruleStudentBundle(path)
 			if err != nil {
 				return fmt.Errorf("current-rule shadow model: %w", err)
 			}
@@ -2032,9 +2033,6 @@ func runAgent(args []string) error {
 			if err != nil {
 				return fmt.Errorf("current-rule shadow model: %w", err)
 			}
-		}
-		if health.ruleBase == nil {
-			return errors.New("current-rule shadow learning requires a V2 predict_rule_model or predict_model")
 		}
 		health.learnCurrentRules = true
 	}

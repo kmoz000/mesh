@@ -39,12 +39,14 @@ type FeedbackCounts struct {
 }
 
 type feedbackSample struct {
-	Boot      string  `json:"kernel_boot_id"`
-	Interface string  `json:"interface"`
-	Ifindex   int     `json:"ifindex"`
-	Uptime    float64 `json:"uptime_ms"`
-	ErrorMS   float64 `json:"uptime_error_ms"`
-	Teacher   *struct {
+	LearnRules  bool              `json:"learn_rules"`
+	LiveStudent *RuleStudentStats `json:"current_rule_student"`
+	Boot        string            `json:"kernel_boot_id"`
+	Interface   string            `json:"interface"`
+	Ifindex     int               `json:"ifindex"`
+	Uptime      float64           `json:"uptime_ms"`
+	ErrorMS     float64           `json:"uptime_error_ms"`
+	Teacher     *struct {
 		Severity  *uint8 `json:"Severity"`
 		Triggered *uint8 `json:"Triggered"`
 	} `json:"local_rules"`

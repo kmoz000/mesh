@@ -26,17 +26,18 @@ func runPredictSample(args []string, out io.Writer) error {
 	name := fs.String("interface", "", "associated station or AP interface")
 	address := fs.String("peer", "", "exact peer MAC")
 	model := fs.String("model", "", "verified V2 model bundle")
+	learnRules := fs.Bool("learn-rules", false, "learn current local rule severity per peer and report the pre-update class")
 	samples := fs.Int("samples", 30, "number of two-second samples (8 to 1800)")
 	continueMissing := fs.Bool("continue-on-missing", false, "record missing peer intervals and resume with a cold history")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	mac, err := net.ParseMAC(*address)
-	if fs.NArg() != 0 || *name == "" || *model == "" || *samples < 8 || *samples > 1800 ||
+	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules) || *samples < 8 || *samples > 1800 ||
 		err != nil || len(mac) != 6 || mac[0]&1 != 0 || [6]byte(mac) == [6]byte{} {
 		return errors.New("need an interface, unicast peer MAC, V2 model and 8 to 1800 samples")
 	}
-	bundle, err := predict.LoadModelBundle(*model)
+	bundle, err := ruleStudentBundle(*model)
 	if err != nil {
 		return err
 	}
@@ -49,7 +50,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		return err
 	}
 	var trace bytes.Buffer
-	tracker := linkHealthTracker{shadow: bundle, shadowModel: network, shadowTrace: &trace}
+	tracker := linkHealthTracker{shadow: bundle, shadowModel: network, shadowTrace: &trace, learnCurrentRules: *learnRules, ruleBase: network}
 	var original nl80211.Interface
 	haveOriginal := false
 	encoder := json.NewEncoder(out)
@@ -162,24 +163,39 @@ func runPredictSample(args []string, out io.Writer) error {
 			rules := predict.CheckRules(window[len(window)-1], window[len(window)-2], state.model.MaxTXRate)
 			teacher = &rules
 		}
+		var student *predict.RuleStudentStats
+		if state != nil && state.student != nil {
+			student = &state.student.Stats
+		}
 		err = encoder.Encode(struct {
-			Boot       string              `json:"kernel_boot_id"`
-			Interface  string              `json:"interface"`
-			Ifindex    int                 `json:"ifindex"`
-			Index      int                 `json:"sample_index,omitempty"`
-			Uptime     float64             `json:"uptime_ms"`
-			ErrorMS    float64             `json:"uptime_error_ms"`
-			RF         json.RawMessage     `json:"rf"`
-			Rules      *predict.RuleResult `json:"local_rules,omitempty"`
-			InactiveMs uint32              `json:"inactive_ms"`
-			RXBytes    uint64              `json:"rx_bytes"`
-			RXWidth    uint8               `json:"rx_bytes_bits"`
-		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, i + 1, rfUptime, rfUncertainty, trace.Bytes(), teacher, station.InactiveMs, station.RxBytes, station.RxBytesBits})
+			Boot       string                    `json:"kernel_boot_id"`
+			Interface  string                    `json:"interface"`
+			Ifindex    int                       `json:"ifindex"`
+			Index      int                       `json:"sample_index,omitempty"`
+			Uptime     float64                   `json:"uptime_ms"`
+			ErrorMS    float64                   `json:"uptime_error_ms"`
+			RF         json.RawMessage           `json:"rf"`
+			Rules      *predict.RuleResult       `json:"local_rules,omitempty"`
+			LearnRules bool                      `json:"learn_rules,omitempty"`
+			Student    *predict.RuleStudentStats `json:"current_rule_student,omitempty"`
+			InactiveMs uint32                    `json:"inactive_ms"`
+			RXBytes    uint64                    `json:"rx_bytes"`
+			RXWidth    uint8                     `json:"rx_bytes_bits"`
+		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, i + 1, rfUptime, rfUncertainty, trace.Bytes(), teacher, *learnRules, student, station.InactiveMs, station.RxBytes, station.RxBytesBits})
 		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Only an omitted path selects the built-in base. Invalid operator-supplied
+// weights remain an error and never silently change the comparison model.
+func ruleStudentBundle(path string) (*predict.ModelBundle, error) {
+	if path == "" {
+		return predict.BuiltinRuleStudentBundle()
+	}
+	return predict.LoadModelBundle(path)
 }
 
 func samePredictSampleInterface(current, original nl80211.Interface) bool {
