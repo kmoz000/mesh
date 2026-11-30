@@ -147,13 +147,24 @@ parent_switch() {
 			expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
 		fi
 	fi
-	boot=$(cat /proc/sys/kernel/random/boot_id)
+	binding_args="-parent-stations-file /tmp/stations"
+	if [ "$case_name" = parent-partial-revocation ]; then
+		# The leaf is enrolled. A second, retired node still has an admin
+		# mapping, but no key. Its presence must not disable the leaf's actor.
+		in_ C chmod 700 /etc/wmeshd || return 1
+		printf '{"schema":"wmesh.admin-stations.v1","root_id":"%s","network_id":"%s","stations":[{"node_id":"%s","station_mac":"%s"},{"node_id":"d0000000000000000000000000000004","station_mac":"02:aa:00:00:00:04"}]}\n' "$CID" "$NET" "$BID" "$sta" |
+			in_ C sh -ec 'umask 077; cat > /etc/wmeshd/admin-stations.json' || return 1
+		binding_args="-parent-admin-stations-file /etc/wmeshd/admin-stations.json"
+	else
+		boot=$(cat /proc/sys/kernel/random/boot_id)
+		printf '{"boot_id":"%s","stations":[{"node_id":"%s","station_mac":"%s"}]}\n' "$boot" "$BID" "$sta" |
+			in_ C sh -ec 'umask 077; cat >/tmp/stations' || return 1
+	fi
 	in_ C sh -ec "umask 077
 		printf '%s\n' '$AID 1 $KEY_A' '$BID 1 $KEY_B' > /etc/wmeshd/agents.txt
-		printf '%s\n' '{\"boot_id\":\"$boot\",\"stations\":[{\"node_id\":\"$BID\",\"station_mac\":\"$sta\"}]}' >/tmp/stations
 		WMESH_AP_MODE=root /root/cameshd controller -net '$NET' -id '$CID' -agents /etc/wmeshd/agents.txt \
 		-state /tmp/state -status /tmp/status.json -protocol-v3-experimental -auto-parent-experimental \
-		$explore_flag -remote-parent-proof-experimental -parent-stations-file /tmp/stations </dev/null >/tmp/wmeshd.log 2>&1 &
+		$explore_flag -remote-parent-proof-experimental $binding_args </dev/null >/tmp/wmeshd.log 2>&1 &
 		echo \$! >/tmp/run/wmeshd.pid"
 	echo "initial_parent=$start target=$target_bss station=$sta"
 	if [ "$hide_readback" = 1 ]; then

@@ -43,6 +43,25 @@ func TestRootStationBindingRejectsStaleDuplicateAndInvalidIdentity(t *testing.T)
 	}
 }
 
+func TestAdministrativeStationBindingKeepsAuthorizedSiblings(t *testing.T) {
+	network := wmproto.NetworkID{1}
+	root, active, revoked := wmproto.NodeID{1}, wmproto.NodeID{2}, wmproto.NodeID{3}
+	authorized := map[wmproto.NodeID]bool{active: true}
+	build := func(second wmproto.NodeID, mac string) []byte {
+		return []byte(fmt.Sprintf(`{"schema":%q,"network_id":"%x","root_id":"%x","stations":[{"node_id":"%x","station_mac":"02:00:00:00:00:02"},{"node_id":"%x","station_mac":%q}]}`,
+			adminRootStationSchema, network, root, active, second, mac))
+	}
+	got, err := parseAdminRootStationBindings(build(revoked, "02:00:00:00:00:03"), network, root, authorized)
+	if err != nil || len(got) != 1 || got[active] != [6]byte{2, 0, 0, 0, 0, 2} {
+		t.Fatalf("active sibling lost: bindings=%v err=%v", got, err)
+	}
+	for _, invalid := range [][]byte{build(root, "02:00:00:00:00:03"), build(revoked, "02:00:00:00:00:02")} {
+		if _, err := parseAdminRootStationBindings(invalid, network, root, authorized); err == nil {
+			t.Fatal("malformed mapping survived partial revocation")
+		}
+	}
+}
+
 func TestAdministrativeStationBindingSurvivesControllerBootsButRequiresCurrentKeystore(t *testing.T) {
 	network := wmproto.NetworkID{1, 2, 3, 4, 5, 6, 7, 8}
 	root, node := wmproto.NodeID{0xc0, 1}, wmproto.NodeID{0xa0, 2}

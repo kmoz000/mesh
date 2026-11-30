@@ -100,10 +100,19 @@ func parseAdminRootStationBindings(data []byte, network wmproto.NetworkID, root 
 	if err != nil {
 		return nil, err
 	}
+	// Authorization is per relay. An old mapping may outlive its keystore
+	// entry; it cannot supply proof or disable a different enrolled relay.
+	// Validate the entire mapping for collisions before filtering it.
 	for id := range bindings {
-		if id == root || !authorized[id] {
-			return nil, errors.New("controller: administrative station binding names an unauthorized node")
+		if id == root {
+			return nil, errors.New("controller: administrative station binding names the root")
 		}
+		if !authorized[id] {
+			delete(bindings, id)
+		}
+	}
+	if len(bindings) == 0 {
+		return nil, errors.New("controller: no authorized administrative station bindings")
 	}
 	return bindings, nil
 }

@@ -318,7 +318,7 @@ def parent_journal_result(case, traffic, control, journal):
     if not all((opening, final, packets, terminal)):
         raise ValueError("missing reconciled parent, station proof or continuous probe result")
     before, target = opening.groups()
-    applied = case in ("parent-switch", "parent-service-gain", "parent-service-rotation", "parent-degraded-relay", "parent-proof-recovery")
+    applied = case in ("parent-switch", "parent-partial-revocation", "parent-service-gain", "parent-service-rotation", "parent-degraded-relay", "parent-proof-recovery")
     expected = target if applied else before
     outcome = 2 if applied else 3
     if final.group(1) != expected or terminal.group(2) != str(outcome) or terminal.group(3) != expected.replace(":", ""):
@@ -356,7 +356,7 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "agent-control-ingress", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "agent-control-ingress", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-partial-revocation", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -490,7 +490,7 @@ def main():
             subprocess.run(["go", "build", "-trimpath", "-o", endpoint, "./cmd/wmesh-measure-endpoint"], cwd=ROOT, env=env, check=True)
             with open(endpoint, "rb") as source:
                 vm("cat > /root/wmesh-measure-endpoint && chmod 755 /root/wmesh-measure-endpoint", stdin=source.read())
-        if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
+        if a.cmd in ("parent-switch", "parent-partial-revocation", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
             traffic = lab(a.cmd)
             print(traffic)
             if a.json or a.cmd in ("parent-proof-recovery", "parent-service-rotation"):

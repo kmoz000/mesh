@@ -24,3 +24,10 @@ Inside the guest, create `/etc/wmeshd` mode `0700`; create a root-owned mode `06
 Set `wmesh.global.role=root`, `id=c0000000000000000000000000000001`, `net=574d534801020304`, `parent_admin_station_bindings=/etc/wmeshd/admin-stations.json`, and `enabled=1` through `uci set`, then `uci commit wmesh` and run `/etc/init.d/wmeshd enable && /etc/init.d/wmeshd start`. On each boot, record `/proc/sys/kernel/random/boot_id`, `ubus call service list '{"name":"wmeshd"}'`, the process `/proc/PID/cmdline`, and SHA-256 values of the five installed files. Reboot and repeat. Then empty only `/etc/wmeshd/agents.txt`, run `/etc/init.d/wmeshd restart`, record the fallback, reboot again, and record it once more. Power off and delete **only the new guest's** writable image afterward.
 
 This verifies reboot-safe **startup gating** and revocation. No AP, station, alternate parent, or live packet switch was present in this guest; the existing exact AP proof, service and rollback gates remain separately tested.
+
+
+## Revoking one relay in a multi-node mesh
+
+On a three-node OpenWrt radio simulation, the root had a valid administrative station mapping for the active leaf and a stale mapping for a different node whose key was absent. The published v0.2.0-rc.1 root refused that complete file. The updated root checks the entire mapping for duplicate identities and MAC addresses, then keeps only currently authorized relays. If no authorized mapping remains, capability admission still fails.
+
+With the same mapping and keystore, the updated controller issued a parent switch to the enrolled leaf. The leaf joined the direct root AP and the controller reconciled the move against independent target authorization. Seventy-four of 80 source-bound probes returned across the transition, with a maximum 438.9 ms reply gap. This was a simulated Wi-Fi path on ARM64 OpenWrt. Reproduce with `python3 tools/vlab/vlab.py parent-partial-revocation --json result.json`. [Controller decision, kernel-boot identity, operation journal and probe result](evidence/openwrt-parent-partial-revocation/result.json)
