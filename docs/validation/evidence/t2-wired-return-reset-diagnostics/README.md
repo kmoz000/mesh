@@ -27,3 +27,18 @@ e=docs/validation/evidence/t2-wired-return-reset-diagnostics
 python3 "$e/diagnose.py" "$e/trial-01" 53124
 python3 tools/t2-carrier-ten/measure.py "$e/trial-01" 53124
 ```
+
+## Why reverse Wi-Fi payload missed the carrier-zero window twice
+
+The root application continued producing records. In D2 and D3 it timestamped 20 records each immediately before socket writes during the conservative carrier-zero interval. Those records were subsequently received in order. Both service-namespace veth captures use the same root clock. They show when the sender last tried wired, when the existing connection first arrived over Wi-Fi, and where the service then sent its ACK and its next payload. [Replay](reverse.py) · [Measurements](reverse.json)
+
+| Root observation | D1 | D2 | D3 |
+|---|---:|---:|---:|
+| Wired payload attempts during strict carrier zero | 1 | 2 | 1 |
+| Last such attempt before first Wi-Fi ingress | 6.049 ms | 13.350 ms | 13.621 ms |
+| First reverse ACK on Wi-Fi after first Wi-Fi ingress | 0.171 ms | 0.167 ms | 46.372 ms |
+| First reverse payload on Wi-Fi after first Wi-Fi ingress | 884.0 ms | 1,746.7 ms | 1,736.4 ms |
+
+Every listed wired attempt repeated the same outstanding 384-byte sequence range that TCP later retransmitted through Wi-Fi. The isolated service selects return egress according to the most recent ingress of that connection. Its last wired retry preceded the first Wi-Fi ingress in each trial. After Wi-Fi ingress the service sent ACKs along the new route and no more wired payload during strict zero. D1 then emitted reverse Wi-Fi payload within the window. D2 and D3 emitted their next payload 605 and 188 ms after the conservative window ended, respectively, and after the relay had sampled carrier up.
+
+The missed intervals include both a retry while the old gateway was selected and a subsequent quiet period in TCP data transmission. The observed retry spacing is consistent with TCP retransmission backoff. Kernel timer state and per-write completion times were not sampled. An earlier change in return egress could help if it happened before that last wired retry. These captures do not measure such a change or establish a generic mesh routing defect.

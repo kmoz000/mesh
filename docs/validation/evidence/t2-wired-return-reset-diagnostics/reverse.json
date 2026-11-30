@@ -1,0 +1,44 @@
+{
+  "D1": {
+    "root_strict_zero_seconds": 1.929,
+    "root_records_timestamped_before_write": [
+      50,
+      68,
+      19
+    ],
+    "wired_data_attempts_in_zero": 1,
+    "same_tcp_range": "seq 3724729409:3724729793",
+    "last_wired_data_before_first_wifi_ingress_ms": 6.049,
+    "wifi_ack_after_first_wifi_ingress_ms": 0.171,
+    "wifi_data_after_first_wifi_ingress_ms": 883.958,
+    "first_wifi_data_relative_to_strict_zero_end_ms": -932.812
+  },
+  "D2": {
+    "root_strict_zero_seconds": 2.033,
+    "root_records_timestamped_before_write": [
+      52,
+      71,
+      20
+    ],
+    "wired_data_attempts_in_zero": 2,
+    "same_tcp_range": "seq 808068640:808069024",
+    "last_wired_data_before_first_wifi_ingress_ms": 13.35,
+    "wifi_ack_after_first_wifi_ingress_ms": 0.167,
+    "wifi_data_after_first_wifi_ingress_ms": 1746.682,
+    "first_wifi_data_relative_to_strict_zero_end_ms": 604.923
+  },
+  "D3": {
+    "root_strict_zero_seconds": 2.034,
+    "root_records_timestamped_before_write": [
+      56,
+      75,
+      20
+    ],
+    "wired_data_attempts_in_zero": 1,
+    "same_tcp_range": "seq 1555219528:1555219912",
+    "last_wired_data_before_first_wifi_ingress_ms": 13.621,
+    "wifi_ack_after_first_wifi_ingress_ms": 46.372,
+    "wifi_data_after_first_wifi_ingress_ms": 1736.369,
+    "first_wifi_data_relative_to_strict_zero_end_ms": 187.522
+  }
+}
