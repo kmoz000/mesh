@@ -638,7 +638,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
     <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2072">2072<small>Mbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Root → relay · 2092 reverse · tuned and paced · p95 below 8 ms ↗</a></div></div>
+    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2077">2077<small>Mbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Root → relay · 2098 reverse · repeated 30 s TCP tests ↗</a></div></div>
     <div class="stat reveal"><div class="k">Wired failover cycles</div><div class="v num" data-count="10">10<small>/ 10</small></div><div class="note"><a href="validation/t2-production-air-client-root-2026-11-30.md">TCP connection survived each loss and restore ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
@@ -862,11 +862,11 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
       <p class="heal-note">With four iperf3 processes and eight TCP streams on the 160&nbsp;MHz link, the stock settings delivered 1.45–1.60&nbsp;Gbit/s from root to relay and 1.42–1.43&nbsp;Gbit/s in reverse.
-        Spreading receive work across CPUs and pacing traffic at the senders delivered 2.07 and 2.09&nbsp;Gbit/s in separate repeat eight-second tests.
-        Loaded p95 round-trip latency stayed below 8&nbsp;ms in all four runs. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
+        Spreading receive work across CPUs and pacing each sender delivered 2.077–2.078&nbsp;Gbit/s from root to relay and 2.098&nbsp;Gbit/s in reverse. Each direction ran twice for 30 seconds. All 560 latency probes returned, loaded p95 ranged from 6.62 to 8.84&nbsp;ms, and TCP recorded zero retransmissions. When cameshd explored a 2.12&nbsp;Gbit/s offer, both directions exceeded the 10&nbsp;ms p95 budget on repeat. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
         <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
         <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Directional pacing repeats</a>.</p>
+        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Eight-second pacing repeats</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Thirty-second calibration and receiver results</a>.</p>
       <p class="heal-note">An unpaced client in a network namespace on the relay sent TCP over an isolated VLAN across the physical Wi-Fi backhaul. The relay shaped the forwarded traffic.
         Two eight-second uploads delivered 2.12&nbsp;Gbit/s each at 8.92 and 9.75&nbsp;ms loaded p95. All 120 ping probes returned. TCP recorded 1,019 and 1,106 retransmissions.
         In reverse, the same queue delivered 1.993&nbsp;Gbit/s at 7.17&nbsp;ms. Doubling its burst delivered 2.058 and 1.970&nbsp;Gbit/s at 7.08 and 8.01&nbsp;ms. Reverse throughput has yet to clear 2&nbsp;Gbit/s twice.
