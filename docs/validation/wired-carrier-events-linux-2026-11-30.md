@@ -34,3 +34,7 @@ A second Linux namespace experiment assigned four IPv4 addresses to the relay br
 An independent capture on the far side of the mesh veth counted three outgoing requests for each of the four addresses in every run. Assigning the fourth address to the far side caused the manager to refuse the switch and preserve wired ownership. The isolated bridge suite also passed with that duplicate on its fourth address. These timings measure Linux bridge selection; the previous table independently measures the event-driven wakeup.
 
 The IPv4 gateway lookup and AF_PACKET protocol selection passed the uplink unit suite both on native Linux ARM64 and under big-endian Linux MIPS emulation. The MIPS run exercised address decoding and packet-protocol field encoding. It did not use physical MIPS radios.
+
+## Hardware harness parity
+
+The daemon and `tools/uplink-lab` both register `uplink.ListenWiredLoss` and run `Manager.CarrierLoss` on the same thread as their 500 ms policy tick. A separate run of the ARM64 harness in a disposable Linux network namespace observed three veth carrier events in 3.529, 0.845 and 1.449 ms after the peer-down invocation. The harness verified exclusive standby bridge membership in 327.075, 324.699 and 331.176 ms, respectively, with one LAN IPv4 address. Bringing the peer up and sending SIGTERM or SIGINT restored exclusive wired membership before the harness exited. These measurements used virtual Ethernet and a dummy standby netdev.

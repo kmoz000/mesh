@@ -1,6 +1,6 @@
 //go:build linux
 
-package main
+package uplink
 
 import (
 	"bytes"
@@ -45,9 +45,10 @@ func wiredLossIndex(packet []byte, wired string) int {
 	return 0
 }
 
-// The same agent ppoll thread owns both callbacks and regular reconciles.
+// ListenWiredLoss registers kernel carrier loss on the caller’s ppoll loop.
+// The same thread owns both callbacks and regular reconciles.
 // Losing this auxiliary descriptor leaves the periodic path active.
-func listenWiredLoss(loop *transport.Loop, wired string, onLoss func()) (func(), error) {
+func ListenWiredLoss(loop *transport.Loop, wired string, onLoss func()) (func(), error) {
 	fd, err := syscall.Socket(syscall.AF_NETLINK, syscall.SOCK_RAW|syscall.SOCK_NONBLOCK|syscall.SOCK_CLOEXEC, syscall.NETLINK_ROUTE)
 	if err != nil {
 		return nil, err

@@ -28,6 +28,7 @@ import (
 	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/transport"
+	"wantasticmesh/internal/uplink"
 	"wantasticmesh/internal/vendorie"
 	"wantasticmesh/internal/wmproto"
 )
@@ -2292,7 +2293,7 @@ func runAgent(args []string) error {
 		}
 	}
 	if uplinkMgr != nil {
-		closeEvents, err := listenWiredLoss(loop, uplinkMgr.Config().Wired, func() { reconcileUplink(time.Now(), true) })
+		closeEvents, err := uplink.ListenWiredLoss(loop, uplinkMgr.Config().Wired, func() { reconcileUplink(time.Now(), true) })
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "agent uplink carrier events unavailable, continuing with polling:", err)
 		} else {
