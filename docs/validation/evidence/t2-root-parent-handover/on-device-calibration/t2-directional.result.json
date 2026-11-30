@@ -1,0 +1,190 @@
+{
+  "down": {
+    "selected": {
+      "profile": "stock-rps",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "fastest_qualified": {
+      "profile": "rps-bilateral-b",
+      "offered_bps": 2100000000,
+      "tcp_windows": [
+        {
+          "run_id": "R262a-down",
+          "receiver_bytes": 2100290208,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "R262b-down",
+          "receiver_bytes": 2100032576,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        }
+      ],
+      "runs": 2,
+      "passing_runs": 2,
+      "failing_runs": 0,
+      "insufficient_runs": 0,
+      "min_receiver_bps": 2092186875,
+      "max_receiver_bps": 2092443545,
+      "qualified": true,
+      "worst_observed_p95_ms": 7.941,
+      "worst_probe_loss_pct": 0
+    },
+    "measured": [
+      {
+        "profile": "rps-bilateral-b",
+        "offered_bps": 2080000000,
+        "tcp_windows": [
+          {
+            "run_id": "R260a-down",
+            "receiver_bytes": 2079632096,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "R260b-down",
+            "receiver_bytes": 2080237696,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2071862611,
+        "max_receiver_bps": 2072465949,
+        "qualified": true,
+        "worst_observed_p95_ms": 8.314,
+        "worst_probe_loss_pct": 0
+      },
+      {
+        "profile": "rps-bilateral-b",
+        "offered_bps": 2100000000,
+        "tcp_windows": [
+          {
+            "run_id": "R262a-down",
+            "receiver_bytes": 2100290208,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "R262b-down",
+            "receiver_bytes": 2100032576,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2092186875,
+        "max_receiver_bps": 2092443545,
+        "qualified": true,
+        "worst_observed_p95_ms": 7.941,
+        "worst_probe_loss_pct": 0
+      }
+    ],
+    "next_probe": {
+      "action": "stop",
+      "reason": "run_budget_exhausted"
+    },
+    "capacity_ceiling": "unknown"
+  },
+  "up": {
+    "selected": {
+      "profile": "stock-rps",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "fastest_qualified": {
+      "profile": "rps-bilateral-b",
+      "offered_bps": 2080000000,
+      "tcp_windows": [
+        {
+          "run_id": "F260a-up",
+          "receiver_bytes": 2080236192,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "F260b-up",
+          "receiver_bytes": 2080174792,
+          "sender_tcp_retransmits": 1,
+          "sender_tcp_retransmits_per_gib": 0.516178653894581
+        }
+      ],
+      "runs": 2,
+      "passing_runs": 2,
+      "failing_runs": 0,
+      "insufficient_runs": 0,
+      "min_receiver_bps": 2072403280,
+      "max_receiver_bps": 2075048571,
+      "qualified": true,
+      "worst_observed_p95_ms": 7.494,
+      "worst_probe_loss_pct": 0
+    },
+    "measured": [
+      {
+        "profile": "rps-bilateral-b",
+        "offered_bps": 2080000000,
+        "tcp_windows": [
+          {
+            "run_id": "F260a-up",
+            "receiver_bytes": 2080236192,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "F260b-up",
+            "receiver_bytes": 2080174792,
+            "sender_tcp_retransmits": 1,
+            "sender_tcp_retransmits_per_gib": 0.516178653894581
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2072403280,
+        "max_receiver_bps": 2075048571,
+        "qualified": true,
+        "worst_observed_p95_ms": 7.494,
+        "worst_probe_loss_pct": 0
+      },
+      {
+        "profile": "rps-bilateral-b",
+        "offered_bps": 2120000000,
+        "tcp_windows": [
+          {
+            "run_id": "F265-up",
+            "receiver_bytes": 2112285376,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 1,
+        "passing_runs": 0,
+        "failing_runs": 1,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2099165591,
+        "max_receiver_bps": 2099165591,
+        "qualified": false,
+        "worst_observed_p95_ms": 10.606,
+        "worst_probe_loss_pct": 0
+      }
+    ],
+    "next_probe": {
+      "action": "measure",
+      "profile": "rps-bilateral-b",
+      "offered_bps": 2100000000,
+      "reason": "narrow_observed_service_boundary"
+    },
+    "capacity_ceiling": "unknown"
+  }
+}
