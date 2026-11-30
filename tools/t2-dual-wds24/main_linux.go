@@ -47,7 +47,7 @@ func confirm(socket *nl80211.Client, r receipt, requireDown bool) error {
 
 func hold() error {
 	if len(os.Args) != 4 {
-		return errors.New("use hold PARENT_PID PHY")
+		return errors.New("use hold PARENT_PID PHY pair")
 	}
 	parent, err := strconv.Atoi(os.Args[1])
 	if err != nil || parent <= 1 || os.Args[3] != "pair" {
@@ -114,7 +114,7 @@ func hold() error {
 			return errors.New("local deadline")
 		case <-tick.C:
 			for _, r := range owned {
-				if err := confirm(c, r, false); err != nil {
+				if err := confirm(c, r, true); err != nil {
 					return err
 				}
 			}

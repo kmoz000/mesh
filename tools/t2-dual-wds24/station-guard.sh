@@ -4,7 +4,7 @@
 set -eu
 umask 077
 s=/tmp/camesh-dual-wds24-sta
-[ "$0" = "$s/guard" ] && [ -d "$s" ] && [ ! -L "$s" ] && [ "$(stat -c '%u:%a' "$s")" = 0:700 ]
+[ "$0" = "$s/guard" ] && [ -d "$s" ] && [ ! -L "$s" ] && [ "$(stat -c '%u:%a' "$s")" = 0:700 ] || exit 1
 for f in "$s/guard" "$s/hold"; do
 	[ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c '%u:%a' "$f")" = 0:700 ] || exit 1
 done
