@@ -566,7 +566,7 @@ func RunEnableWatch(ctx context.Context, specPath, guardDir string) error {
 	}
 	foregroundPID, e1 := strconv.Atoi(parts[0])
 	foregroundStart, e2 := strconv.ParseUint(parts[1], 10, 64)
-	if e1 != nil || e2 != nil || foregroundPID <= 1 || foregroundPID == os.Getpid() {
+	if e1 != nil || e2 != nil || foregroundPID <= 1 || foregroundPID != os.Getppid() {
 		return ErrLinuxOwnership
 	}
 	owner, err := os.FindProcess(foregroundPID)
@@ -574,7 +574,14 @@ func RunEnableWatch(ctx context.Context, specPath, guardDir string) error {
 		return err
 	}
 	defer owner.Release()
-	if start, e := processStartTicks(foregroundPID); e == nil && start != foregroundStart {
+	// FindProcess can fall back to a numeric PID on older Linux kernels.
+	// Arm only with an actual process handle that cannot target a reused PID.
+	// The interface keeps earlier Go toolchains usable for the rest of cameshd.
+	handle, ok := any(owner).(interface{ WithHandle(func(uintptr)) error })
+	if !ok || handle.WithHandle(func(uintptr) {}) != nil {
+		return errors.New("AP recovery watchdog requires Linux process handle support")
+	}
+	if start, e := processStartTicks(foregroundPID); e != nil || start != foregroundStart {
 		return ErrLinuxOwnership
 	}
 	start, err := processStartTicks(os.Getpid())
