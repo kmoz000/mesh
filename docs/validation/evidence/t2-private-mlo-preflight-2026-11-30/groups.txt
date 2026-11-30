@@ -1,0 +1,52 @@
+wifi0
+mldphy_name=
+hwcaps=802.11bgn/ax/be
+mldphy_name
+netdev_group
+phy80211
+wifi1
+mldphy_name=mld-phy0
+hwcaps=802.11an/ac/ax/be
+mldphy_name
+netdev_group
+phy80211
+wifi2
+mldphy_name=mld-phy0
+hwcaps=802.11/ax/be
+mldphy_name
+netdev_group
+phy80211
+wifi3
+mldphy_name=mld-phy0
+hwcaps=802.11/ax/be
+mldphy_name
+netdev_group
+phy80211
+mld-wifi0
+netdev_group
+phy80211
+Interface wmml1
+	ifindex 52
+	wdev 0x200000008
+	addr 0a:03:7f:12:41:41
+	mld_addr 02:03:7f:12:dd:d0
+	type AP
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	txpower 28.00 dBm
+Interface wmml3
+	ifindex 53
+	wdev 0x400000005
+	addr 02:03:7f:12:43:44
+	mld_addr 02:03:7f:12:dd:d0
+	type AP
+	wiphy 4
+	channel 1 (5955 MHz), width: 160 MHz, center1: 6025 MHz
+	txpower 22.00 dBm
+Wiphy mld-phy0
+mld-phy0
+phy0
+phy2
+phy3
+phy4
+Linux G1TK7EY000506 5.4.213 #0 SMP PREEMPT Thu Oct 5 06:08:10 2023 aarch64 GNU/Linux
