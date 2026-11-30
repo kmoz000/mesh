@@ -15,7 +15,9 @@ import (
 	"time"
 )
 
-const probeProtocol = 186
+// Use the ordinary static-route origin. Ownership comes from the private
+// netlink ACK and full selector receipt, not a reserved routing protocol.
+const probeProtocol = syscall.RTPROT_STATIC
 const probeSequence = 1
 
 type probeLease struct {
