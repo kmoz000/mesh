@@ -1,0 +1,4 @@
+bssid=02:00:00:00:00:00
+key_mgmt=SAE
+pmf=2
+wpa_state=COMPLETED

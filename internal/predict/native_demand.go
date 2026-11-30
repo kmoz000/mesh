@@ -80,8 +80,8 @@ func (d *NativeDemandForecaster) Observe(link NativeDemandLink, step int, warm b
 		sum += value * d.model.Coefficients[i]
 	}
 	score := d.model.Intercept + sum
-	// The sampler does not read the effective native TDMA peer limit. A
-	// matching frequency and width alone cannot establish the tested profile.
+	// The scorer only has counter samples. The Linux sampler can annotate
+	// this result after verifying the current peer scheduler allocation.
 	return &NativeDemandAdvice{Model: d.digest, Score: score, Threshold: d.model.Threshold, Warning: score >= d.model.Threshold,
 		Profile: "unvalidated_shadow", Validation: "T2 AP, 5745 MHz/80 MHz, native 30 Mbit/s scheduler, 2 s cadence"}
 }
