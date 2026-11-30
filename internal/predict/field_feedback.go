@@ -54,6 +54,8 @@ type feedbackSample struct {
 		Schema    string  `json:"schema_hash"`
 		Weights   string  `json:"model_sha256"`
 		Sequence  int     `json:"trace_sequence"`
+		UnixMS    int64   `json:"unix_ms"`
+		Presence  uint16  `json:"presence_mask"`
 		Radio     *uint8  `json:"radio"`
 		Peer      string  `json:"peer"`
 		Features  []int16 `json:"features_q8_8"`

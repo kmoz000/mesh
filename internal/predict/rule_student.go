@@ -17,6 +17,32 @@ type RuleStudentStats struct {
 	LastTeacher   uint8              `json:"last_teacher_class"`
 }
 
+// Predict returns the current student class without changing its weights.
+// Callers must record this before Observe to obtain a causal replay.
+func (s *RuleStudent) Predict(base *MLPV2, features FeaturesV2) uint8 {
+	if base == nil {
+		return SeverityHealthy
+	}
+	h := base.hidden2(features)
+	logits := base.output(h)
+	scale := int16(256)
+	for _, v := range h {
+		if v > scale {
+			scale = v
+		}
+	}
+	for j, v := range h {
+		x := int64(v) * 256 / int64(scale)
+		for k := range logits {
+			logits[k] += int32(int64(s.delta[k][j]) * x / 256)
+		}
+	}
+	for k := range logits {
+		logits[k] += int32(s.delta[k][Hidden2Size])
+	}
+	return Argmax(logits)
+}
+
 // Observe predicts before the supplied label is used. The bounded multiclass
 // passive-aggressive update enforces a 0.25 logit margin against the strongest
 // competing class. All features, steps and residual coefficients are Q8.8.

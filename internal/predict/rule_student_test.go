@@ -7,12 +7,19 @@ func TestRuleStudentScoresBeforeUsingTeacher(t *testing.T) {
 	base.B3[0] = 64
 	var s RuleStudent
 	var f FeaturesV2
+	if got := s.Predict(&base, f); got != 0 {
+		t.Fatalf("cold prediction %d", got)
+	}
 	s.Observe(&base, f, 2)
 	if s.Stats.LastStudent != 0 || s.Stats.StudentErrors[2] != 1 || s.Stats.Updates != 1 {
 		t.Fatalf("label leaked into prequential output: %+v", s.Stats)
 	}
 	for i := 0; i < 128; i++ {
+		pre := s.Predict(&base, f)
 		s.Observe(&base, f, 2)
+		if s.Stats.LastStudent != pre {
+			t.Fatalf("prediction mismatch at iteration %d: %d != %d", i, s.Stats.LastStudent, pre)
+		}
 	}
 	if s.Stats.LastStudent != 2 || base.B3[0] != 64 || Argmax(base.Forward(f)) != 0 {
 		t.Fatal("separate frozen head not preserved")

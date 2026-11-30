@@ -11,21 +11,48 @@ import (
 )
 
 type RuleStudentReplay struct {
-	Boot        string             `json:"boot"`
-	Interface   string             `json:"interface"`
-	Peer        string             `json:"peer"`
-	RawSHA      string             `json:"raw_trace_sha256"`
-	ModelSHA    string             `json:"weights_sha256"`
-	Unlabelled  int                `json:"scored_without_a_teacher"`
-	Missing     int                `json:"missing_rule_counters"`
-	Stats       RuleStudentStats   `json:"current_rules"`
-	Persistence [OutputSize]uint64 `json:"previous_teacher_errors_by_class_cold_start_frozen"`
-	Healthy     [OutputSize]uint64 `json:"always_healthy_errors_by_class"`
+	Boot        string                 `json:"boot"`
+	Interface   string                 `json:"interface"`
+	Peer        string                 `json:"peer"`
+	RawSHA      string                 `json:"raw_trace_sha256"`
+	ModelSHA    string                 `json:"weights_sha256"`
+	Unlabelled  int                    `json:"scored_without_a_teacher"`
+	Missing     int                    `json:"missing_rule_counters"`
+	Stats       RuleStudentStats       `json:"current_rules"`
+	Persistence [OutputSize]uint64     `json:"previous_teacher_errors_by_class_cold_start_frozen"`
+	Healthy     [OutputSize]uint64     `json:"always_healthy_errors_by_class"`
+	Rows        []RuleStudentReplayRow `json:"rows,omitempty"`
+}
+
+type RuleStudentReplayRow struct {
+	Sequence        int     `json:"sequence"`
+	UnixMS          int64   `json:"unix_ms"`
+	UptimeMS        float64 `json:"uptime_ms"`
+	UptimeErrorMS   float64 `json:"uptime_error_ms"`
+	PresenceMask    uint16  `json:"presence_mask"`
+	Scored          bool    `json:"scored"`
+	Teacher         *uint8  `json:"teacher,omitempty"`
+	Frozen          *uint8  `json:"frozen,omitempty"`
+	Student         *uint8  `json:"preupdate_student,omitempty"`
+	Persistence     *uint8  `json:"previous_teacher,omitempty"`
+	Baseline        uint8   `json:"always_healthy"`
+	MissingCounters bool    `json:"missing_rule_counters"`
 }
 
 // ReplayRuleStudent starts cold for one recorded predict-sample session.
 // Traffic outcomes never supply labels for current-rule imitation.
 func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error) {
+	return replayRuleStudent(base, input, false)
+}
+
+// ReplayRuleStudentRows adds causal per-window scores for independently
+// labelled service evaluation. Teacher imitation still updates only after
+// each prediction; service outcomes are never fed to the student.
+func ReplayRuleStudentRows(base *MLPV2, input io.Reader) (*RuleStudentReplay, error) {
+	return replayRuleStudent(base, input, true)
+}
+
+func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStudentReplay, error) {
 	if base == nil {
 		return nil, errors.New("cannot replay without a V2 model")
 	}
@@ -35,6 +62,7 @@ func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error)
 	var prior uint8
 	havePrior := false
 	var persistenceErrors, alwaysHealthyErrors [OutputSize]uint64
+	var rows []RuleStudentReplayRow
 	hash := sha256.New()
 	scan := bufio.NewScanner(io.TeeReader(input, hash))
 	for scan.Scan() {
@@ -52,9 +80,13 @@ func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error)
 			return nil, errors.New("session identity or cadence changed")
 		}
 		previous = row
+		detail := RuleStudentReplayRow{Sequence: seen, UnixMS: rf.UnixMS, UptimeMS: row.Uptime, UptimeErrorMS: row.ErrorMS, PresenceMask: rf.Presence, Scored: rf.Scored}
 		if !rf.Scored {
 			if seen > 7 {
 				return nil, errors.New("window break inside recorded session")
+			}
+			if includeRows {
+				rows = append(rows, detail)
 			}
 			continue
 		}
@@ -67,8 +99,19 @@ func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error)
 		if !slices.Equal(rf.Logits, logits[:]) || rf.Predicted == nil || *rf.Predicted != frozen {
 			return nil, errors.New("frozen score mismatches recorded integer inference")
 		}
+		detail.Frozen = &frozen
+		studentClass := student.Predict(base, f)
+		detail.Student = &studentClass
+		persist := frozen
+		if havePrior {
+			persist = prior
+		}
+		detail.Persistence = &persist
 		if row.Teacher == nil {
 			unlabelled++
+			if includeRows {
+				rows = append(rows, detail)
+			}
 			continue
 		}
 		if row.Teacher.Severity == nil || row.Teacher.Triggered == nil || *row.Teacher.Severity > SeverityFailing {
@@ -76,13 +119,14 @@ func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error)
 		}
 		if err := validateAdaptFeatures(f); err != nil {
 			missing++
+			detail.MissingCounters = true
+			if includeRows {
+				rows = append(rows, detail)
+			}
 			continue
 		}
 		label := *row.Teacher.Severity
-		persist := frozen
-		if havePrior {
-			persist = prior
-		}
+		detail.Teacher = &label
 		if persist != label {
 			persistenceErrors[label]++
 		}
@@ -91,6 +135,9 @@ func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error)
 		}
 		student.Observe(base, f, label)
 		prior, havePrior = label, true
+		if includeRows {
+			rows = append(rows, detail)
+		}
 	}
 	if err := scan.Err(); err != nil {
 		return nil, err
@@ -98,5 +145,5 @@ func ReplayRuleStudent(base *MLPV2, input io.Reader) (*RuleStudentReplay, error)
 	if seen < 8 {
 		return nil, errors.New("incomplete recording")
 	}
-	return &RuleStudentReplay{previous.Boot, previous.Interface, previous.RF.Peer, fmt.Sprintf("%x", hash.Sum(nil)), fmt.Sprintf("%x", base.WeightsSHA256), unlabelled, missing, student.Stats, persistenceErrors, alwaysHealthyErrors}, nil
+	return &RuleStudentReplay{previous.Boot, previous.Interface, previous.RF.Peer, fmt.Sprintf("%x", hash.Sum(nil)), fmt.Sprintf("%x", base.WeightsSHA256), unlabelled, missing, student.Stats, persistenceErrors, alwaysHealthyErrors, rows}, nil
 }
