@@ -116,6 +116,11 @@ func (LinuxOps) HostRoutes(host string) ([]Route, error) {
 		if len(fields) == 0 || fields[0] != host && fields[0] != host+"/32" {
 			return nil, fmt.Errorf("routefailover: unexpected service host route %q", line)
 		}
+		for _, field := range fields {
+			if field == "src" || field == "prefsrc" || field == "nexthop" || field == "encap" || field == "nhid" {
+				return nil, fmt.Errorf("routefailover: service host route has unsupported ownership attributes %q", line)
+			}
+		}
 		var route Route
 		for i := 1; i+1 < len(fields); i++ {
 			switch fields[i] {
@@ -173,6 +178,11 @@ func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) erro
 		if len(fields) == 0 {
 			continue
 		}
+		for _, field := range fields {
+			if field == "nexthop" || field == "encap" || field == "nhid" {
+				return fmt.Errorf("routefailover: complex route on %s may depend on moved address: %q", ifname, line)
+			}
+		}
 		contains := func(key, value string) bool {
 			for i := 0; i+1 < len(fields); i++ {
 				if fields[i] == key && fields[i+1] == value {
@@ -199,7 +209,8 @@ func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) erro
 		// The exact dedicated main-table route is explicitly moved.
 		if (fields[0] == host || fields[0] == host+"/32") &&
 			!contains("table", "local") && !hasNonMainTable(fields) &&
-			contains("via", gateway) && contains("metric", strconv.Itoa(metric)) {
+			contains("via", gateway) && contains("metric", strconv.Itoa(metric)) &&
+			!hasRouteSource(fields) {
 			continue
 		}
 		if fields[0] == "default" || contains("src", address) || contains("prefsrc", address) {
@@ -209,6 +220,10 @@ func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) erro
 			source := p.Addr().String()
 			if fields[0] == p.Masked().String() && contains("proto", "kernel") &&
 				contains("scope", "link") && contains("src", source) {
+				goto safeRoute
+			}
+			if fields[0] == p.Masked().String() && contains("scope", "link") &&
+				!containsField(fields, "via") && (!hasRouteSource(fields) || contains("src", source)) {
 				goto safeRoute
 			}
 			if len(fields) > 1 && (fields[0] == "local" || fields[0] == "broadcast") &&
@@ -236,6 +251,15 @@ func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) erro
 func hasRouteSource(fields []string) bool {
 	for _, field := range fields {
 		if field == "src" || field == "prefsrc" {
+			return true
+		}
+	}
+	return false
+}
+
+func containsField(fields []string, want string) bool {
+	for _, field := range fields {
+		if field == want {
 			return true
 		}
 	}
