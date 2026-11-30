@@ -77,6 +77,24 @@ func (m managedStation) complete(status, bssid string) bool {
 		roamField(status, "bssid") == bssid
 }
 
+func nativeHandoffPending(akm, status, source string) bool {
+	// Preserve the existing immediate guarded SAE recovery after an accepted
+	// selection. A separate passive check already recognizes a completed
+	// native target before this path can issue a disconnect.
+	if akm != "FT-SAE" {
+		return false
+	}
+	state := roamField(status, "wpa_state")
+	if state == "COMPLETED" && roamField(status, "bssid") == source {
+		return true
+	}
+	switch state {
+	case "SCANNING", "AUTHENTICATING", "ASSOCIATING", "ASSOCIATED", "4WAY_HANDSHAKE", "GROUP_HANDSHAKE":
+		return true
+	}
+	return false
+}
+
 func (m managedStation) restore(target string) error {
 	if !m.sameProfile() {
 		return errors.New("station profile changed during handoff")
@@ -190,9 +208,15 @@ func waitManagedSelection(socket, logPath string, target *managedSelection, dura
 		fmt.Println("managed-roam: armed private supplicant monitor")
 		reader := bufio.NewReaderSize(f, 8192)
 		var partial string
+		var nextNativePoll time.Time
 		for time.Now().Before(end) {
-			if nativeReached() {
-				return true, nil
+			// DEBUG output can be dense. Parse every event, but bound control
+			// requests so monitoring does not compete with the handoff.
+			if now := time.Now(); !now.Before(nextNativePoll) {
+				nextNativePoll = now.Add(100 * time.Millisecond)
+				if nativeReached() {
+					return true, nil
+				}
 			}
 			part, err := reader.ReadSlice('\n')
 			if len(part)+len(partial) > 8192 {
@@ -376,7 +400,7 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 		if id := roamField(s, "id"); id != "" && id != m.id {
 			return errors.New("another profile is active")
 		}
-		if roamField(s, "wpa_state") == "DISCONNECTED" || !time.Now().Before(untilNative) {
+		if !nativeHandoffPending(m.akm, s, source) || !time.Now().Before(untilNative) {
 			break
 		}
 		time.Sleep(30 * time.Millisecond)

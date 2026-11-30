@@ -251,3 +251,26 @@ func TestManagedRecoveryLetsNativeFTSAEComplete(t *testing.T) {
 		t.Fatalf("native handoff reads=%d mutations=%d", reads, writes)
 	}
 }
+
+func TestManagedNativeGraceFollowsSuiteAndProgress(t *testing.T) {
+	const source = "02:00:00:00:00:00"
+	for _, tc := range []struct {
+		name, akm, state, bssid string
+		pending                 bool
+	}{
+		{"healthy SAE source", "SAE", "COMPLETED", source, false},
+		{"healthy FT source", "FT-SAE", "COMPLETED", source, true},
+		{"SAE authenticating", "SAE", "AUTHENTICATING", source, false},
+		{"SAE target associating", "SAE", "ASSOCIATING", "02:00:00:00:01:00", false},
+		{"FT target associating", "FT-SAE", "ASSOCIATING", "02:00:00:00:01:00", true},
+		{"disconnected", "FT-SAE", "DISCONNECTED", source, false},
+		{"unknown state", "SAE", "", source, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status := "wpa_state=" + tc.state + "\nbssid=" + tc.bssid
+			if got := nativeHandoffPending(tc.akm, status, source); got != tc.pending {
+				t.Fatalf("pending=%v want %v", got, tc.pending)
+			}
+		})
+	}
+}
