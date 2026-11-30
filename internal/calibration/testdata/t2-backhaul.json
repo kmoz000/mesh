@@ -31,7 +31,9 @@
           "receiver_bps": 1448103480,
           "loaded_p95_ms": 4.62,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 1458964256,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "rps-bilateral-b",
@@ -42,7 +44,9 @@
           "receiver_bps": 2410155528,
           "loaded_p95_ms": 21.234,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2425219000,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "rps-bilateral-b",
@@ -52,7 +56,9 @@
           "receiver_bps": 2111608739,
           "loaded_p95_ms": 9.258,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2119527272,
+          "sender_tcp_retransmits": 116
         },
         {
           "profile": "rps-bilateral-b",
@@ -62,7 +68,9 @@
           "receiver_bps": 2032765179,
           "loaded_p95_ms": 7.279,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2040388048,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "rps-bilateral-b",
@@ -72,7 +80,9 @@
           "receiver_bps": 2032769674,
           "loaded_p95_ms": 7.56,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2040392560,
+          "sender_tcp_retransmits": 288
         },
         {
           "profile": "stock-rps",
@@ -83,7 +93,9 @@
           "receiver_bps": 1601205974,
           "loaded_p95_ms": 5.029,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 1607210496,
+          "sender_tcp_retransmits": 0
         }
       ]
     },
@@ -103,7 +115,9 @@
           "receiver_bps": 1427260949,
           "loaded_p95_ms": 4.233,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 1455806168,
+          "sender_tcp_retransmits": 23
         },
         {
           "profile": "rps-bilateral-b",
@@ -114,7 +128,9 @@
           "receiver_bps": 2557309988,
           "loaded_p95_ms": 23.978,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2582883088,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "rps-bilateral-b",
@@ -124,7 +140,9 @@
           "receiver_bps": 2111922833,
           "loaded_p95_ms": 10.142,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2119842544,
+          "sender_tcp_retransmits": 271
         },
         {
           "profile": "rps-bilateral-b",
@@ -134,7 +152,9 @@
           "receiver_bps": 2032745205,
           "loaded_p95_ms": 6.117,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2040368000,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "rps-bilateral-b",
@@ -144,7 +164,9 @@
           "receiver_bps": 2029971120,
           "loaded_p95_ms": 8.063,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 2040120976,
+          "sender_tcp_retransmits": 284
         },
         {
           "profile": "stock-rps",
@@ -155,7 +177,9 @@
           "receiver_bps": 1420909624,
           "loaded_p95_ms": 4.633,
           "probes_sent": 60,
-          "probes_received": 60
+          "probes_received": 60,
+          "receiver_bytes": 1449327816,
+          "sender_tcp_retransmits": 0
         }
       ]
     }

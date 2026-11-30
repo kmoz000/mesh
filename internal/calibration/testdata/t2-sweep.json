@@ -29,7 +29,9 @@
           "receiver_bps": 1525389660,
           "loaded_p95_ms": 9.273,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1533016608,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "tcp-4-processes-2-streams-mtu1500",
@@ -39,7 +41,9 @@
           "receiver_bps": 1716159228,
           "loaded_p95_ms": 10.029,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1724740024,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "tcp-4-processes-2-streams-mtu1500",
@@ -49,7 +53,9 @@
           "receiver_bps": 1811265592,
           "loaded_p95_ms": 9.817,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1820321920,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "tcp-4-processes-2-streams-mtu1500",
@@ -59,7 +65,9 @@
           "receiver_bps": 1813523463,
           "loaded_p95_ms": 13.303,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1820324176,
+          "sender_tcp_retransmits": 0
         }
       ]
     },
@@ -77,7 +85,9 @@
           "receiver_bps": 1492001417,
           "loaded_p95_ms": 8.196,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1499461424,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "tcp-4-processes-2-streams-mtu1500",
@@ -87,7 +97,9 @@
           "receiver_bps": 1676591424,
           "loaded_p95_ms": 10.389,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1687070120,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "tcp-4-processes-2-streams-mtu1500",
@@ -97,7 +109,9 @@
           "receiver_bps": 1768941110,
           "loaded_p95_ms": 10.141,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1779996992,
+          "sender_tcp_retransmits": 0
         },
         {
           "profile": "tcp-4-processes-2-streams-mtu1500",
@@ -107,7 +121,9 @@
           "receiver_bps": 1491997676,
           "loaded_p95_ms": 7.864,
           "probes_sent": 81,
-          "probes_received": 81
+          "probes_received": 81,
+          "receiver_bytes": 1499457664,
+          "sender_tcp_retransmits": 0
         }
       ]
     }

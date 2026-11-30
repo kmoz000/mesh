@@ -46,7 +46,7 @@ func nextProbe(s Search, l Limits, points []*Measured, runs int) Probe {
 		}
 	}
 	if pending > 0 {
-		return probe("repeat", "confirm_latency_and_loss", pending)
+		return probe("repeat", "confirm_service_budget", pending)
 	}
 	if safe != nil && low == s.Max {
 		return stop("maximum_requested_offer_tested")
@@ -69,7 +69,7 @@ func nextProbe(s Search, l Limits, points []*Measured, runs int) Probe {
 		} else {
 			next = low + (high-low)/2
 		}
-		reason = "narrow_observed_latency_or_loss_boundary"
+		reason = "narrow_observed_service_boundary"
 	case safe != nil:
 		// Stop spending runs if the higher qualified offer's best transfer
 		// cannot match a lower offer's worst transfer under the same budget.

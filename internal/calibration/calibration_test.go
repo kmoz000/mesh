@@ -119,3 +119,67 @@ func TestCampaignIntegrity(t *testing.T) {
 		t.Fatal("accepted unknown fields")
 	}
 }
+
+func TestFieldTCPQualityBudget(t *testing.T) {
+	c := fixture(t, "t2-backhaul")
+	limit := 100.0
+	c.Limits.RetransPerGiB = &limit
+	out := evaluate(t, c)
+	for _, name := range []string{"up", "down"} {
+		r := out[name]
+		if r.Decision != "retain_baseline" || !r.Selected.Unpaced {
+			t.Fatal(r)
+		}
+		var measured *Measured
+		for _, p := range r.Points {
+			if p.OfferedBPS != nil && *p.OfferedBPS == 2040000000 {
+				measured = p
+			}
+		}
+		if measured == nil || measured.Qualified || measured.Pass != 1 || measured.Fail != 1 || len(measured.TCP) != 2 {
+			t.Fatal(measured)
+		}
+		first, repeat := measured.TCP[0], measured.TCP[1]
+		if *first.Retransmits != 0 || *first.PerGiB != 0 || *repeat.PerGiB <= limit {
+			t.Fatal(measured.TCP)
+		}
+		want := uint64(288)
+		if name == "down" {
+			want = 284
+		}
+		if *repeat.Retransmits != want {
+			t.Fatal(repeat)
+		}
+	}
+	// A missing sender count must not be interpreted as a measured zero.
+	limit = 200
+	rs := c.Directions["up"].Runs
+	rs[4].Retransmits = nil
+	if r := evaluate(t, c)["up"]; r.Decision != "retain_baseline" {
+		t.Fatal(r)
+	}
+	zero := uint64(0)
+	rs[4].Retransmits = &zero
+	rs[4].ReceiverBytes = nil
+	if r := evaluate(t, c)["up"]; r.Decision != "retain_baseline" {
+		t.Fatal(r)
+	}
+	c.Limits.RetransPerGiB = nil
+	if r := evaluate(t, c)["up"]; r.Decision != "repeatable_receiver_gain" {
+		t.Fatal(r)
+	}
+}
+
+func TestDirectionalPhysicalFollowup(t *testing.T) {
+	c := fixture(t, "t2-directional")
+	r := evaluate(t, c)
+	if up, down := r["up"], r["down"]; *up.Fastest.OfferedBPS != 2080000000 || *down.Fastest.OfferedBPS != 2100000000 || up.Decision != "retain_baseline" || down.Decision != "retain_baseline" {
+		t.Fatal(r)
+	}
+	zero := 0.0
+	c.Limits.RetransPerGiB = &zero
+	r = evaluate(t, c)
+	if r["up"].Fastest != nil || *r["down"].Fastest.OfferedBPS != 2100000000 {
+		t.Fatal(r)
+	}
+}

@@ -15,8 +15,20 @@ type Point struct {
 	Unpaced    bool    `json:"unpaced,omitempty"`
 }
 
+type TCPCounters struct {
+	ReceiverBytes *uint64 `json:"receiver_bytes,omitempty"`
+	Retransmits   *uint64 `json:"sender_tcp_retransmits,omitempty"`
+}
+
+type TCPObservation struct {
+	RunID string `json:"run_id"`
+	TCPCounters
+	PerGiB *float64 `json:"sender_tcp_retransmits_per_gib"`
+}
+
 type Window struct {
 	Point
+	TCPCounters
 	ID        string   `json:"run_id"`
 	Condition string   `json:"condition"`
 	Receiver  *uint64  `json:"receiver_bps"`
@@ -26,12 +38,13 @@ type Window struct {
 }
 
 type Limits struct {
-	P95     float64  `json:"max_p95_ms"`
-	Loss    *float64 `json:"max_loss_pct"`
-	Samples int      `json:"min_probes"`
-	Repeats int      `json:"min_repeats"`
-	Floor   uint64   `json:"min_receiver_bps"`
-	Gain    float64  `json:"min_gain_pct"`
+	RetransPerGiB *float64 `json:"max_tcp_retransmits_per_gib,omitempty"`
+	P95           float64  `json:"max_p95_ms"`
+	Loss          *float64 `json:"max_loss_pct"`
+	Samples       int      `json:"min_probes"`
+	Repeats       int      `json:"min_repeats"`
+	Floor         uint64   `json:"min_receiver_bps"`
+	Gain          float64  `json:"min_gain_pct"`
 }
 
 type Search struct {
@@ -56,15 +69,16 @@ type Campaign struct {
 
 type Measured struct {
 	Point
-	Runs       int      `json:"runs"`
-	Pass       int      `json:"passing_runs"`
-	Fail       int      `json:"failing_runs"`
-	Incomplete int      `json:"insufficient_runs"`
-	MinGoodput uint64   `json:"min_receiver_bps"`
-	MaxGoodput uint64   `json:"max_receiver_bps"`
-	Qualified  bool     `json:"qualified"`
-	WorstP95   *float64 `json:"worst_observed_p95_ms"`
-	WorstLoss  float64  `json:"worst_probe_loss_pct"`
+	TCP        []TCPObservation `json:"tcp_windows,omitempty"`
+	Runs       int              `json:"runs"`
+	Pass       int              `json:"passing_runs"`
+	Fail       int              `json:"failing_runs"`
+	Incomplete int              `json:"insufficient_runs"`
+	MinGoodput uint64           `json:"min_receiver_bps"`
+	MaxGoodput uint64           `json:"max_receiver_bps"`
+	Qualified  bool             `json:"qualified"`
+	WorstP95   *float64         `json:"worst_observed_p95_ms"`
+	WorstLoss  float64          `json:"worst_probe_loss_pct"`
 
 	safe       int
 	overBudget int
@@ -103,6 +117,14 @@ func (p Point) key() key {
 	return k
 }
 
+func (c TCPCounters) perGiB() *float64 {
+	if c.ReceiverBytes == nil || *c.ReceiverBytes == 0 || c.Retransmits == nil {
+		return nil
+	}
+	value := float64(*c.Retransmits) * (1 << 30) / float64(*c.ReceiverBytes)
+	return &value
+}
+
 // Every submitted window participates. A missing or undersampled window cannot make a point qualify.
 func (m *Measured) observe(r Window, l Limits) error {
 	if r.Receiver == nil || r.Received == nil || r.Sent <= 0 || *r.Received < 0 || *r.Received > r.Sent ||
@@ -120,13 +142,18 @@ func (m *Measured) observe(r Window, l Limits) error {
 	if r.P95 != nil && (m.WorstP95 == nil || *r.P95 > *m.WorstP95) {
 		m.WorstP95 = r.P95
 	}
+	tcpRate := r.TCPCounters.perGiB()
+	if r.ReceiverBytes != nil || r.Retransmits != nil {
+		m.TCP = append(m.TCP, TCPObservation{RunID: r.ID, TCPCounters: r.TCPCounters, PerGiB: tcpRate})
+	}
+	overTCP := l.RetransPerGiB != nil && tcpRate != nil && *tcpRate > *l.RetransPerGiB
 	switch {
 	case r.Sent < l.Samples:
 		m.Incomplete++
-	case loss > *l.Loss || (r.P95 != nil && *r.Received >= l.Samples && *r.P95 > l.P95):
+	case overTCP || loss > *l.Loss || (r.P95 != nil && *r.Received >= l.Samples && *r.P95 > l.P95):
 		m.overBudget++
 		m.Fail++
-	case r.P95 == nil || *r.Received < l.Samples:
+	case r.P95 == nil || *r.Received < l.Samples || (l.RetransPerGiB != nil && tcpRate == nil):
 		m.Incomplete++
 	default:
 		m.safe++
@@ -142,6 +169,9 @@ func (m *Measured) observe(r Window, l Limits) error {
 
 func Evaluate(c Campaign) (map[string]Result, error) {
 	l := c.Limits
+	if l.RetransPerGiB != nil && (*l.RetransPerGiB < 0 || math.IsNaN(*l.RetransPerGiB) || math.IsInf(*l.RetransPerGiB, 0)) {
+		return nil, errors.New("TCP retransmission budget must be finite and nonnegative")
+	}
 	if strings.TrimSpace(c.Condition) == "" || len(c.Directions) == 0 || l.P95 <= 0 || l.Loss == nil || *l.Loss < 0 || *l.Loss > 100 || l.Samples < 20 || l.Repeats < 2 || l.Gain < 0 {
 		return nil, errors.New("require a matched condition, directions, positive p95 budget, loss budget 0..100, at least 20 probes and 2 repeats, and nonnegative gain margin")
 	}
