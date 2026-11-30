@@ -23,6 +23,27 @@ type receipt struct {
 	mac   net.HardwareAddr
 }
 
+func fourAddrState(it nl80211.Interface) string {
+	switch {
+	case !it.HaveFourAddr:
+		return "omitted"
+	case it.InvalidFourAddr:
+		return "malformed"
+	case it.FourAddr:
+		return "on"
+	default:
+		return "off"
+	}
+}
+
+func identity(it nl80211.Interface) string {
+	mac := "unreported"
+	if it.HaveMAC {
+		mac = net.HardwareAddr(it.MAC[:]).String()
+	}
+	return fmt.Sprintf("name=%s ifindex=%d phy=%d type=%d mac=%s fouraddr=%s", it.Name, it.Ifindex, it.Wiphy, it.Type, mac, fourAddrState(it))
+}
+
 func confirm(socket *nl80211.Client, r receipt, requireDown bool) error {
 	all, err := socket.Interfaces()
 	if err != nil {
@@ -37,12 +58,24 @@ func confirm(socket *nl80211.Client, r receipt, requireDown bool) error {
 			return err
 		}
 		if it.Name != r.iface.Name || it.Wiphy != r.iface.Wiphy || it.Type != nl80211.InterfaceTypeStation ||
+			dev.Name != it.Name || (it.HaveMAC && net.HardwareAddr(it.MAC[:]).String() != r.mac.String()) ||
 			!it.FourAddr || dev.HardwareAddr.String() != r.mac.String() || (requireDown && dev.Flags&net.FlagUp != 0) {
-			return errors.New("station receipt differs from live VIF")
+			base := filepath.Join("/sys/class/net", dev.Name)
+			flags, e := os.ReadFile(filepath.Join(base, "flags"))
+			rawFlags := "unavailable"
+			if e == nil {
+				rawFlags = strings.TrimSpace(string(flags))
+			}
+			phy, e := os.Readlink(filepath.Join(base, "phy80211"))
+			kernelPHY := "unavailable"
+			if e == nil {
+				kernelPHY = filepath.Base(phy)
+			}
+			return fmt.Errorf("station readback mismatch: requested fouraddr=on require_down=%t; creation {%s} receipt_mac=%s; nl80211 {%s}; netdev {name=%s ifindex=%d phy=%s mac=%s flags=%s admin_up=%t}", requireDown, identity(r.iface), r.mac, identity(it), dev.Name, dev.Index, kernelPHY, dev.HardwareAddr, rawFlags, dev.Flags&net.FlagUp != 0)
 		}
 		return nil
 	}
-	return errors.New("station disappeared")
+	return fmt.Errorf("station absent from nl80211 dump: creation {%s} receipt_mac=%s", identity(r.iface), r.mac)
 }
 
 func hold() error {

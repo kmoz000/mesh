@@ -36,15 +36,23 @@ func TestParseInterfaceChannelAndType(t *testing.T) {
 		u32attr(nl80211AttrWiphyFreq, 5580), u32attr(nl80211AttrChannelWidth, 3), u8attr(nl80211Attr4Addr, 1))
 	iface, ok, err := parseInterface(attrs)
 	if err != nil || !ok || iface.Ifindex != 27 || iface.Name != "ath1" ||
-		!iface.FourAddr || iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 || iface.WidthMHz != 80 {
+		!iface.HaveFourAddr || iface.InvalidFourAddr || !iface.FourAddr || iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 || iface.WidthMHz != 80 {
 		t.Fatalf("AP interface parse: %+v ok=%t err=%v", iface, ok, err)
 	}
 	noFreq := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
 		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP))
 	iface, ok, err = parseInterface(noFreq)
-	if err != nil || !ok || iface.HaveFreq || iface.FourAddr || iface.WidthMHz != 0 {
+	if err != nil || !ok || iface.HaveFreq || iface.HaveFourAddr || iface.FourAddr || iface.WidthMHz != 0 {
 		t.Fatalf("unknown AP channel not preserved: %+v ok=%t err=%v", iface, ok, err)
+	}
+	mac := [6]byte{2, 3, 4, 5, 6, 7}
+	for _, raw := range [][]byte{{0}, {2}, {0, 0}} {
+		extra := encodedAttrs(t, attribute{nl80211Attr4Addr, raw}, attribute{nl80211AttrMAC, mac[:]})
+		got, ok, err := parseInterface(append(append([]byte(nil), noFreq...), extra...))
+		if err != nil || !ok || !got.HaveFourAddr || got.FourAddr || got.InvalidFourAddr != (len(raw) != 1 || raw[0] != 0) || !got.HaveMAC || got.MAC != mac {
+			t.Fatalf("four-address attribute %x: %+v ok=%t err=%v", raw, got, ok, err)
+		}
 	}
 	missingPhy := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),

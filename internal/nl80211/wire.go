@@ -184,14 +184,18 @@ type Survey struct {
 // Interface is the channel and type snapshot returned by GET_INTERFACE.
 // HaveFreq distinguishes an unreported channel from a zero-MHz value.
 type Interface struct {
-	WidthMHz uint16 // contiguous operating width from GET_INTERFACE, zero when unknown
-	FourAddr bool   // true only when GET_INTERFACE reports four-address mode enabled
-	Ifindex  int
-	Name     string
-	Wiphy    int
-	Type     uint32
-	FreqMHz  uint32
-	HaveFreq bool
+	WidthMHz        uint16 // contiguous operating width from GET_INTERFACE, zero when unknown
+	FourAddr        bool   // true only when GET_INTERFACE reports four-address mode enabled
+	HaveFourAddr    bool   // attribute present even when disabled
+	InvalidFourAddr bool   // attribute present but not a single 0 or 1 byte
+	MAC             [6]byte
+	HaveMAC         bool
+	Ifindex         int
+	Name            string
+	Wiphy           int
+	Type            uint32
+	FreqMHz         uint32
+	HaveFreq        bool
 }
 
 const InterfaceTypeStation = nl80211IftypeStation
@@ -392,7 +396,14 @@ func parseInterface(attrs []byte) (Interface, bool, error) {
 				}
 			}
 		case nl80211Attr4Addr:
+			iface.HaveFourAddr = true
+			iface.InvalidFourAddr = len(payload) != 1 || payload[0] > 1
 			iface.FourAddr = len(payload) == 1 && payload[0] == 1
+		case nl80211AttrMAC:
+			if len(payload) == len(iface.MAC) {
+				copy(iface.MAC[:], payload)
+				iface.HaveMAC = true
+			}
 		case nl80211AttrWiphyFreq:
 			if len(payload) >= 4 {
 				iface.FreqMHz = binary.NativeEndian.Uint32(payload)
