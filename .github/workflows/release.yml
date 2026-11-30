@@ -143,6 +143,11 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y -qq qemu-user
           fi
+          if [ "${GITHUB_REF_TYPE:-}" = tag ]; then
+            chmod +x "$RUNNER_TEMP/cameshd-version"
+            actual=$(${emulator:+"$emulator"} "$RUNNER_TEMP/cameshd-version" version)
+            test "$actual" = "cameshd $GITHUB_REF_NAME"
+          fi
           CGO_ENABLED=0 GOOS=linux GOARCH="$TARGET" go test -c -o "$RUNNER_TEMP/transport.test" ./internal/transport
           sudo env CAMESHD_REQUIRE_PACKET_SOCKET=1 ${emulator:+"$emulator"} "$RUNNER_TEMP/transport.test" \
             -test.run '^Test(ScopedRawSocketUsesItsBoundDevice|ParseLL|ParseTimestampNS|Htons)$' -test.v

@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"syscall"
@@ -61,7 +62,11 @@ func main() {
 			os.Exit(1)
 		}
 	case "version", "--version":
-		fmt.Println("wmeshd dev (authenticated controller/agent; pure-Go Linux radio and backhaul APIs)")
+		version := "dev"
+		if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" && info.Main.Version != "(devel)" {
+			version = info.Main.Version
+		}
+		fmt.Println("cameshd", version)
 	case "selftest":
 		if err := selftest(); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd selftest:", err)
