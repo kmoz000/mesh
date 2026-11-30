@@ -19,12 +19,15 @@ type parentSideReadback interface {
 }
 
 type pathIssueDecision struct {
-	Node      wmproto.NodeID
-	Boot      wmproto.BootID
-	ReportSeq uint64
-	FromBSSID [6]byte
-	Directive wmproto.PathDirective
-	Scheduled coord.PendingParentSwitch
+	Node        wmproto.NodeID
+	Boot        wmproto.BootID
+	ReportSeq   uint64
+	FromBSSID   [6]byte
+	Directive   wmproto.PathDirective
+	Scheduled   coord.PendingParentSwitch
+	Admission   string
+	CurrentLink wmproto.LinkRecord
+	SlowService pathtelemetry.SlowServiceEvidence
 }
 
 // pathTrialControl is implemented by Controller. Keeping this boundary small
@@ -308,11 +311,12 @@ func qualifyPathDirective(child controller.Node, intent coord.PendingParentSwitc
 		policy.TrialTimeout <= 0 || policy.TrialTimeout > time.Duration(wmproto.MaxPathTrialSeconds)*time.Second {
 		return pathIssueDecision{}, false
 	}
+	var current wmproto.LinkRecord
+	var admission string
 	if policy.ExploreDegraded {
 		if !readiness.ServiceMeasureReady {
 			return pathIssueDecision{}, false
 		}
-		var current wmproto.LinkRecord
 		matches := 0
 		for i := 0; i < child.NumLinks; i++ {
 			if child.Links[i].Peer == from && child.Links[i].Flags&wmproto.LinkBackhaul != 0 {
@@ -320,8 +324,8 @@ func qualifyPathDirective(child controller.Node, intent coord.PendingParentSwitc
 				matches++
 			}
 		}
-		if matches != 1 || !coord.AdmitMeasuredTrial(now, child.LastReport,
-			policy.MaxAge, current, target, readiness.SlowService) {
+		admission = coord.MeasuredTrialReason(now, child.LastReport, policy.MaxAge, current, target, readiness.SlowService)
+		if matches != 1 || admission == "" {
 			return pathIssueDecision{}, false
 		}
 	}
@@ -332,7 +336,7 @@ func qualifyPathDirective(child controller.Node, intent coord.PendingParentSwitc
 		return pathIssueDecision{}, false
 	}
 	return pathIssueDecision{Node: intent.Node, Boot: child.Boot, ReportSeq: child.Sequence,
-		FromBSSID: from, Scheduled: intent, Directive: directive}, true
+		FromBSSID: from, Scheduled: intent, Directive: directive, Admission: admission, CurrentLink: current, SlowService: readiness.SlowService.Aged(now.Sub(child.LastReport))}, true
 }
 
 func currentChildLink(n controller.Node, parent wmproto.NodeID,

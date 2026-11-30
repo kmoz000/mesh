@@ -1698,6 +1698,9 @@ func runController(args []string) error {
 				fmt.Fprintf(os.Stderr, "parent-trial: queued id=%d node=%x target=%x\n",
 					pathActor.pending.Directive.ID, pathActor.pending.Node,
 					pathActor.pending.Directive.TargetNode)
+				if d := pathActor.pending; d.Admission != "" {
+					fmt.Fprintf(os.Stderr, "parent-trial: admission id=%d reason=%s current_rssi_dbm=%d current_noise_dbm=%d retry_permil=%d service_samples=%d min_connect_ms=%d budget_ms=%d oldest_ms=%d\n", d.Directive.ID, d.Admission, d.CurrentLink.RSSI, d.CurrentLink.NoiseDBm, d.CurrentLink.RetryPermil, d.SlowService.Samples, d.SlowService.MinConnectMS, d.SlowService.BudgetMS, d.SlowService.OldestAgeMS)
+				}
 			} else if before != nil && pathActor.pending == nil && status == coord.ScheduleReady {
 				fmt.Fprintf(os.Stderr, "parent-trial: reconciled id=%d node=%x outcome=%d bssid=%x\n",
 					before.Directive.ID, before.Node, previous.Outcome.Status, previous.Outcome.ObservedBSSID)
