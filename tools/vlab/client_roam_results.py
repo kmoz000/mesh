@@ -25,7 +25,19 @@ def summarize(dispatch, events, ap_events, probe):
         responses = [line for line in ap_events.splitlines()
                      if "BSS-TM-RESP " in line and f"target_bssid={target}" in line
                      and start-10 <= int(line.split()[0]) <= finish+10]
-        rows.append(dict(attempt=int(idx), source_bssid=source, target_bssid=target,
+        # The target authenticator reports the method used for this association.
+        # A station can negotiate FT-SAE and still use full SAE during a move.
+        ft = False
+        if len(extra) == 3 and result == "authorized":
+            _, target_ap, station = extra
+            for event in ap_events.splitlines():
+                fields = event.split()
+                if (len(fields) >= 6 and fields[1] == target_ap
+                        and fields[3:5] == ["AP-STA-CONNECTED", station]
+                        and "auth_alg=ft" in fields[5:]
+                        and start <= int(fields[0]) <= (service or finish) + 10):
+                    ft = True
+        rows.append(dict(ft_authentication=ft, attempt=int(idx), source_bssid=source, target_bssid=target,
                          request_uptime_ms=start, final_observation_uptime_ms=finish,
                          control_reply=ack, target_authorized=result == "authorized",
                          accepted_response=any("status_code=0 " in line for line in responses),

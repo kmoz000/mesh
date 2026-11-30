@@ -16,7 +16,7 @@ hostapd and wpa_supplicant, not radio range or throughput.
 Usage:
   tools/vlab/vlab.py setup          download OpenWrt, boot the VM, install packages
   tools/vlab/vlab.py test [--json OUT] [--only W4,W7] [--bin wmeshd]
-  tools/vlab/vlab.py client-roam [--dispatch hostapd|cameshd] [--json result.json]
+  tools/vlab/vlab.py client-roam [--dispatch hostapd|cameshd] [--akm SAE|FT-SAE] [--prune-source] [--json result.json]
   tools/vlab/vlab.py parent-switch       test automatic two-hop to one-hop reelection
   tools/vlab/vlab.py parent-rollback     reject an associated parent that drops traffic
   tools/vlab/vlab.py parent-service-gain  verify a measured move toward a root service
@@ -361,9 +361,13 @@ def main():
     ap.add_argument("--loss", choices=("disable","remove"), default="disable", help="MLO abrupt disable or announced removal")
     ap.add_argument("--hostapd", help="optional Linux arm64 lab hostapd with LINK_REMOVE for announced removal")
     ap.add_argument("--dispatch", choices=("hostapd", "cameshd"), default="hostapd")
+    ap.add_argument("--akm", choices=("SAE", "FT-SAE"), default="SAE", help="client roaming security profile")
+    ap.add_argument("--prune-source", action="store_true", help="FT lab contrast: clear a stale source AP record after target service verification")
     ap.add_argument("--only", default="")
     ap.add_argument("--keep", action="store_true", help="leave the mesh running after the tests")
     a = ap.parse_args()
+    if a.prune_source and (a.cmd != "client-roam" or a.akm != "FT-SAE"):
+        ap.error("--prune-source requires client-roam --akm FT-SAE")
     os.makedirs(DIR, exist_ok=True)
     if a.cmd == "setup":
         return setup()
@@ -441,12 +445,15 @@ def main():
                     vm(guest + " down", check=False)
             return
         try:
-            print(lab("client-roam up"))
-            print(lab("client-roam run " + a.dispatch))
+            print(lab("client-roam up " + a.akm))
+            print(lab("client-roam run " + a.dispatch + (" prune" if a.prune_source else "")))
             directory = "/tmp/vlab-client-roam"
             raw = vm("cat " + directory + "/traffic.json")
             result = summarize_roam(a.dispatch, vm("cat " + directory + "/events"),
                                     vm("cat " + directory + "/ap-events"), json.loads(raw))
+            result["old_ap_cleanup"] = a.prune_source
+            result["akm"] = a.akm
+            result["ft_authorizations"] = sum(row["ft_authentication"] for row in result["attempts"])
             result["dispatcher_output"] = vm("cat " + directory + "/dispatch.log").splitlines()
             if a.json:
                 with open(a.json, "w") as out:
@@ -457,6 +464,7 @@ def main():
             print(f"{result['authorized']}/10 authorized, {result['accepted_responses']}/10 BTM accepted, "
                   f"{result['verified_service']}/10 service verified")
             if (not all(result[k] == 10 for k in ("authorized", "accepted_responses", "verified_service"))
+                    or (a.akm == "FT-SAE" and result["ft_authorizations"] != 10)
                     or any(row["max_bracketing_reply_gap_ms"] is None or row["control_reply"] != "OK"
                            for row in result["attempts"])):
                 raise SystemExit(1)

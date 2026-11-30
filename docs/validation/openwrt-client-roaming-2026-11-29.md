@@ -68,3 +68,16 @@ The agent ran the final capability-checked build `247a6a8357882da48fba8a59c7fc53
 [Controller probes](evidence/openwrt-client-roam/controller-auto-probe.json.gz) ·
 [Agent observations](evidence/openwrt-client-roam/agent-auto.txt) ·
 [Agent probes](evidence/openwrt-client-roam/agent-auto-probe.json.gz)
+
+## Over-the-air FT-SAE and stale peer state
+
+The published alpha.5 ARM64 binary (SHA-256 `9ecb9e41c4730d2d803de84ccf311f7fb929376e10685371cfca9480bff16c84`) sent protected transition suggestions on two bridged OpenWrt APs in separate namespaces. Each used FT-SAE, required PMF, one mobility domain and reciprocal R0KH/R1KH configuration. FT over the distribution system was disabled. The station's negotiated key management, the destination AP's authorized/MFP flags, its fresh `auth_alg=ft` event for that station and a separate source-bound service probe established each completed move.
+
+| Ten rapid requests | Confirmed FT moves with service | Request to confirmed authorization, successful moves | Longest reply gap | Replies within one second |
+| --- | ---: | ---: | ---: | ---: |
+| Leave both APs' station tables untouched | 4/10 | 270–450 ms | 3.063 s | 1,117/1,200 |
+| Remove the old AP's stale local peer after confirming service at the target | 10/10 | 240–350 ms | 1.352 s | 1,155/1,200 |
+
+With the original behavior, both APs still reported the client authorized after a verified handoff. In the comparison, the lab checked the client's current BSSID, the destination's protected authorization and the source-bound reply. It then removed the stale record on the old AP using hostapd's local-only `tx=0` control. Each subsequent invitation followed the same 300 ms dwell. These back-to-back handoffs stress return to a recently visited AP. The fixture can see both APs and the independent client. The daemon does not enable cross-node peer removal on physical networks.
+
+Reproduce with `python3 tools/vlab/vlab.py client-roam --dispatch cameshd --akm FT-SAE --json baseline.json`, then repeat with `--prune-source --json prune.json`. The runner returns failure when any request lacks a matching successful FT event, authorization or service. [Baseline events and metrics](evidence/openwrt-client-roam/ft-sae.json) · [Local cleanup events and metrics](evidence/openwrt-client-roam/ft-sae-prune.json)

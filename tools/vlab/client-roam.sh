@@ -19,6 +19,8 @@ down_roam() {
 }
 setup_roam() {
 	down_roam
+	akm=${1:-SAE}
+	case "$akm" in SAE|FT-SAE) ;; *) return 2 ;; esac
 	mkdir -p "$D"; chmod 700 "$D"; umask 077
 	rmmod mac80211_hwsim 2>/dev/null || true
 	insmod mac80211_hwsim radios=3
@@ -44,13 +46,18 @@ esac
 SCRIPT
 	chmod 700 "$D/observe"
 	: > "$D/ap-events"
+	echo "$akm" > "$D/akm"
+	for name in "$A" "$B"; do ns "$name" ip link set radio0 name ap0; done
+	if [ "$akm" = FT-SAE ]; then
+		rrb_key=$(head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1)
+		[ "${#rrb_key}" -eq 64 ]
+	fi
 	for name in "$A" "$B"; do
 		[ "$name" = "$A" ] && port=wroot || port=wrelay
 		ns "$name" ip link add br-mesh type bridge
 		ns "$name" ip link set br-mesh up
 		ns "$name" ip link set "$port" master br-mesh
 		ns "$name" ip link set "$port" up
-		ns "$name" ip link set radio0 name ap0
 		cat > "$D/$name.conf" <<CONFIG
 interface=ap0
 driver=nl80211
@@ -62,7 +69,7 @@ channel=1
 ieee80211n=1
 wmm_enabled=1
 wpa=2
-wpa_key_mgmt=SAE
+wpa_key_mgmt=$akm
 sae_password=vlab-local-sim-only
 sae_pwe=1
 rsn_pairwise=CCMP
@@ -70,6 +77,20 @@ ieee80211w=2
 bss_transition=1
 rrm_neighbor_report=1
 CONFIG
+		if [ "$akm" = FT-SAE ]; then
+			[ "$name" = "$A" ] && peer=$B || peer=$A
+			local_id=$(bssid "$name" | tr -d :)
+			remote_mac=$(bssid "$peer")
+			cat >> "$D/$name.conf" <<CONFIG
+mobility_domain=4d53
+nas_identifier=$name
+r1_key_holder=$local_id
+r0kh=$remote_mac $peer $rrb_key
+r1kh=$remote_mac $remote_mac $rrb_key
+pmk_r1_push=1
+ft_over_ds=0
+CONFIG
+		fi
 		ns "$name" hostapd -B -P "$D/$name.pid" "$D/$name.conf"
 		ns "$name" env VLAB_ROAM_AP="$name" hostapd_cli -p "$D/$name.ctrl" -i ap0 -a "$D/observe" -B
 	done
@@ -90,7 +111,7 @@ ctrl_interface=$D/sta.ctrl
 sae_pwe=1
 network={
 	ssid="vlab-roam"
-	key_mgmt=SAE
+	key_mgmt=$akm
 	psk="vlab-local-sim-only"
 	ieee80211w=2
 	scan_freq=2412
@@ -114,7 +135,7 @@ auth() {
 	status=$(wpa status)
 	printf '%s\n' "$status" | grep -qx "bssid=$expected" &&
 	printf '%s\n' "$status" | grep -qx 'wpa_state=COMPLETED' &&
-	printf '%s\n' "$status" | grep -qx 'key_mgmt=SAE' &&
+	printf '%s\n' "$status" | grep -qx "key_mgmt=$(cat "$D/akm")" &&
 	printf '%s\n' "$status" | grep -qx 'pmf=2' &&
 	hap "$name" sta "$station" | awk '/^flags=/{if (index($0,"[AUTHORIZED]") && index($0,"[MFP]")) ok=1} END{exit !ok}'
 }
@@ -125,6 +146,8 @@ service_reply() {
 
 trials() {
 	dispatch=${1:-hostapd}
+	prune=${2:-keep}
+	case "$prune" in keep) ;; prune) [ "$(cat "$D/akm")" = FT-SAE ] || return 2 ;; *) return 2 ;; esac
 	case "$dispatch" in hostapd|cameshd) ;; *) exit 2 ;; esac
 	orig=$(bssid "$A"); peer=$(bssid "$B"); sta=$(ns "$S" cat /sys/class/net/sta0/address)
 	printf 'IDENTITY %s %s %s\n' "$orig" "$peer" "$sta"
@@ -160,8 +183,17 @@ trials() {
 				if service_reply; then reachable=$(marker); break; fi
 			done
 		fi
-		printf '%s %s %s %s %s %s %s %s\n' "$count" "$source" "$target" "$start" "$finish" "$ack" "$result" "$reachable" >> "$D/events"
+		printf '%s %s %s %s %s %s %s %s %s %s\n' "$count" "$source" "$target" "$start" "$finish" "$ack" "$result" "$reachable" "$to" "$sta" >> "$D/events"
 		[ "$result" = authorized ] || continue
+
+		# This lab has independent access to the client and both APs. Only
+		# forget the old local peer after the target has authorized the
+		# client and its source-bound traffic crossed the new link.
+		if [ "$prune" = prune ] && [ "$reachable" -gt 0 ] && auth "$to" "$target" "$sta" &&
+			hap "$from" sta "$sta" | grep '^flags=' | grep -Fq '[AUTHORIZED]'; then
+			hap "$from" deauthenticate "$sta" tx=0 | grep -qx OK || return 1
+			printf '%s %s released_old_peer\n' "$(marker)" "$from" >> "$D/dispatch.log"
+		fi
 		next=$from; from=$to; to=$next
 		next=$source; source=$target; target=$next
 		sleep .3
@@ -200,9 +232,9 @@ quality() {
 }
 
 case "${1:-}" in
-	up) setup_roam ;;
+	up) setup_roam "${2:-SAE}" ;;
 	down) down_roam ;;
-	run) trials "${2:-hostapd}" ;;
+	run) trials "${2:-hostapd}" "${3:-keep}" ;;
  quality) quality ;;
 	*) exit 2 ;;
 esac
