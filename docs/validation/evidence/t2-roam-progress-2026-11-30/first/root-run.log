@@ -1,0 +1,69 @@
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+ENDPOINT iface=capddkghopk1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crbb39bf2c4
+ENDPOINT iface=capfjphlpfm1 src=198.18.88.1 dst=198.18.88.2 bssid=0a:03:7f:12:15:15 device=crbb39bf2c4
+ROAM_READY bridge=crbb39bf2c4 mac=02:af:b3:9b:f2:c4
+BSS_ENABLED iface=capddkghopk1 bssid=06:03:7f:12:15:15 frequency=2417 beacon=100 key_mgmt=SAE required_pmf_config=2 bridge=none
+ENDPOINT iface=capddkghopk1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crbb39bf2c4
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=1 status_code=126
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=1 status_code=126
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=2 status_code=0
+AP_EVENT association request
+AP_EVENT IEEE 802.11: associated
+AP_EVENT WPA: sending 1/4 msg of 4-Way Handshake
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT authentication: STA auth_alg=0 auth_transaction=1 status_code=0
+AP_EVENT IEEE 802.11: authenticated
+AP_EVENT association request
+AP_EVENT IEEE 802.11: associated
+AP_EVENT WPA: sending 1/4 msg of 4-Way Handshake
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED
+BSS_ENABLED iface=capfjphlpfm1 bssid=0a:03:7f:12:15:15 frequency=2417 beacon=100 key_mgmt=SAE required_pmf_config=2 bridge=none
+ENDPOINT iface=capfjphlpfm1 src=198.18.88.1 dst=198.18.88.2 bssid=0a:03:7f:12:15:15 device=crbb39bf2c4
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=1 status_code=126
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=1 status_code=126
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=2 status_code=0
+AP_EVENT association request
+AP_EVENT IEEE 802.11: associated
+AP_EVENT WPA: sending 1/4 msg of 4-Way Handshake
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT authentication: STA auth_alg=0 auth_transaction=1 status_code=0
+AP_EVENT IEEE 802.11: authenticated
+AP_EVENT association request
+AP_EVENT IEEE 802.11: associated
+AP_EVENT WPA: sending 1/4 msg of 4-Way Handshake
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT authentication: STA auth_alg=0 auth_transaction=1 status_code=0
+AP_EVENT IEEE 802.11: authenticated
+AP_EVENT association request
+AP_EVENT IEEE 802.11: associated
+AP_EVENT WPA: sending 1/4 msg of 4-Way Handshake
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT AP-STA-DISCONNECTED
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+restored=stock,backhaul,bridge,prefix
