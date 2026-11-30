@@ -1,0 +1,5 @@
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+ENDPOINT iface=capbemkjgho1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crbe2717f52
+ENDPOINT iface=caplijjdjpc1 src=198.18.88.1 dst=198.18.88.2 bssid=0a:03:7f:12:15:15 device=crbe2717f52
+ROAM_READY bridge=crbe2717f52 mac=02:af:e2:71:7f:52
+320792.92 1257660.14

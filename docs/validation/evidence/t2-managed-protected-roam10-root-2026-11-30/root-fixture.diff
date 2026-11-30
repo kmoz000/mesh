@@ -1,0 +1,47 @@
+diff --git a/tools/t2-roam-ap.sh b/build/roam10/roam.sh
+old mode 100755
+new mode 100644
+index cb3b290..bf0bf38
+--- a/tools/t2-roam-ap.sh
++++ b/build/roam10/roam.sh
+@@ -30,15 +30,15 @@ if [ "${1:-}" = watchdog ]; then
+     rm -rf "$stage"
+     exit
+ fi
+-case "${1:-}" in ""|ft|ft-ds|native4|btm|ft-btm) ;; *) exit 2;; esac
++case "${1:-}" in ""|ft|ft-ds|native4|btm) ;; *) exit 2;; esac
+ mode=${1:-sae}
+ preflight=bss-preflight-2g
+ seconds=125
+ prefix=198.18.88.1/30
+ roam=bss-roam-2g
+-if [ "$mode" = btm ] || [ "$mode" = ft-btm ]; then
++if [ "$mode" = btm ]; then
+     roam=bss-btm-2g
+-    seconds=245
++    seconds=370
+ fi
+ if [ "$mode" = native4 ]; then
+     preflight=bss-preflight-5g
+@@ -85,18 +85,13 @@ if [ "$mode" = native4 ]; then
+     echo "restored=stock,backhaul,bridge,prefix"
+     exit
+ fi
+-if [ "$mode" = ft ] || [ "$mode" = ft-ds ] || [ "$mode" = ft-btm ]; then
+-    ft=bss-ft-2g
+-    if [ "$mode" = ft-btm ]; then
+-        ft=bss-ft-btm-2g
+-        echo FT-SAE > btm-akm
+-    fi
++if [ "$mode" = ft ] || [ "$mode" = ft-ds ]; then
+     suffix=""
+     if [ "$mode" = ft-ds ]; then suffix=-ds; fi
+-    ./trial "$ft" "$stage/test-only.sae" "$br" "a$suffix" > a.log 2>&1 &
++    ./trial bss-ft-2g "$stage/test-only.sae" "$br" "a$suffix" > a.log 2>&1 &
+     a=$!
+     ready a.log "$a" FT_VIF_READY
+-    ./trial "$ft" "$stage/test-only.sae" "$br" "b$suffix" > b.log 2>&1 &
++    ./trial bss-ft-2g "$stage/test-only.sae" "$br" "b$suffix" > b.log 2>&1 &
+     b=$!
+     ready a.log "$a"
+ else
