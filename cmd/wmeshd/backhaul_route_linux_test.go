@@ -97,3 +97,36 @@ func TestServiceHostRouteUsesConfiguredProbeEndpoint(t *testing.T) {
 		t.Fatal("invalid scope selected a route")
 	}
 }
+
+func TestDedicatedServicePrimaryRepairFromEnv(t *testing.T) {
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE", "1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SCOPE", "service")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_ADDR", "198.18.78.2/30")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_GW", "198.18.78.1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_MLO_IF", "mld0")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SINGLE_IF", "single0")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE", "198.18.79.2")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "198.18.80.2")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "198.18.87.1:8080")
+	m, err := newBackhaulRouteManagerFromEnv(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	p, err := backhaulRouteServiceFromEnv(m)
+	if err != nil || p.PrimaryRepair != nil {
+		t.Fatalf("unexpected default repair policy: %+v, %v", p, err)
+	}
+	const socket = "/run/wpa_supplicant/mld0"
+	t.Setenv("WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL", socket)
+	if _, err := backhaulRouteServiceFromEnv(m); err == nil {
+		t.Fatal("accepted partial primary repair identity")
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_PRIMARY_SSID", "sim-mlo")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS", "02:00:00:00:00:00")
+	p, err = backhaulRouteServiceFromEnv(m)
+	if err != nil || p.PrimaryRepair == nil || p.PrimaryRepair.ControlSocket != socket ||
+		p.PrimaryRepair.SSID != "sim-mlo" || p.PrimaryRepair.MLDAddress != "02:00:00:00:00:00" {
+		t.Fatalf("primary repair policy: %+v, %v", p, err)
+	}
+}

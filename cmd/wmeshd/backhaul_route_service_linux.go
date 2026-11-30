@@ -20,7 +20,8 @@ func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.Servi
 		for _, key := range []string{"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE",
 			"WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "WMESH_BACKHAUL_ROUTE_MLO_IF", "WMESH_BACKHAUL_ROUTE_SINGLE_IF",
 			"WMESH_BACKHAUL_ROUTE_SAME_PHY", "WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL", "WMESH_BACKHAUL_ROUTE_STANDBY_SSID",
-			"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID", "WMESH_BACKHAUL_ROUTE_MLD_ADDRESS"} {
+			"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID", "WMESH_BACKHAUL_ROUTE_MLD_ADDRESS",
+			"WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL", "WMESH_BACKHAUL_ROUTE_PRIMARY_SSID", "WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS"} {
 			if os.Getenv(key) != "" {
 				return nil, fmt.Errorf("%s requires service route opt-in", key)
 			}
@@ -44,6 +45,14 @@ func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.Servi
 		if err != nil {
 			return nil, fmt.Errorf("service route primary return source: %w", err)
 		}
+	}
+	repair := routefailover.PrimaryRepairProof{
+		ControlSocket: os.Getenv("WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL"),
+		SSID:          os.Getenv("WMESH_BACKHAUL_ROUTE_PRIMARY_SSID"),
+		MLDAddress:    os.Getenv("WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS"),
+	}
+	if repair != (routefailover.PrimaryRepairProof{}) {
+		p.PrimaryRepair = &repair
 	}
 	samePHY := os.Getenv("WMESH_BACKHAUL_ROUTE_SAME_PHY")
 	if samePHY != "" && samePHY != "0" && samePHY != "1" {

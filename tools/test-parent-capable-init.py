@@ -245,6 +245,24 @@ procd_set_param() {
         result, argv = self.run_service(**dict(service, backhaul_route_scope='service'))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('WMESH_BACKHAUL_ROUTE_SCOPE=service', self.env_file.read_text().splitlines())
+        repair = dict(service, backhaul_route_scope='service',
+                      backhaul_route_primary_source='198.18.82.2',
+                      backhaul_route_primary_control='/var/run/private/private-mld',
+                      backhaul_route_primary_ssid='my mesh',
+                      backhaul_route_primary_mld_address='02:00:00:00:01:00')
+        result, argv = self.run_service(**repair)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = {'WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL=/var/run/private/private-mld',
+                    'WMESH_BACKHAUL_ROUTE_PRIMARY_SSID=my mesh',
+                    'WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS=02:00:00:00:01:00'}
+        self.assertTrue(expected.issubset(self.env_file.read_text().splitlines()))
+        for invalid in (dict(backhaul_route_primary_ssid=''),
+                        dict(backhaul_route_primary_source=''),
+                        dict(backhaul_route_same_phy='1'),
+                        dict(backhaul_route_service='0')):
+            result, argv = self.run_service(**dict(repair, **invalid))
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(argv, [])
         result, argv = self.run_service(**dict(service, backhaul_route_scope='typo'))
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(argv, [])

@@ -21,6 +21,7 @@ start_service() {
 	local mlo_ssid mlo_radios mlo_freqs gps_file steering steering_ifaces busy_poll_us predict_model predict_rule_student predict_rule_model
 	local bh_route_addr bh_route_gw bh_route_metric
 	local bh_route_service bh_route_scope bh_route_mlo_if bh_route_single_if bh_route_target bh_route_standby_source bh_route_primary_source
+	local bh_route_primary_control bh_route_primary_ssid bh_route_primary_mld
 	local bh_route_same_phy bh_route_standby_control bh_route_standby_ssid bh_route_standby_bssid bh_route_mld_address
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
 	local uplink_failover uplink_bridge uplink_wired_if uplink_health_target
@@ -59,6 +60,9 @@ start_service() {
 	config_get bh_route_target global backhaul_route_service_target ''
 	config_get bh_route_standby_source global backhaul_route_standby_source ''
 	config_get bh_route_primary_source global backhaul_route_primary_source ''
+	config_get bh_route_primary_control global backhaul_route_primary_control ''
+	config_get bh_route_primary_ssid global backhaul_route_primary_ssid ''
+	config_get bh_route_primary_mld global backhaul_route_primary_mld_address ''
 	config_get_bool bh_route_same_phy global backhaul_route_same_phy 0
 	config_get bh_route_standby_control global backhaul_route_standby_control ''
 	config_get bh_route_standby_ssid global backhaul_route_standby_ssid ''
@@ -103,6 +107,13 @@ start_service() {
 	if [ "$uplink_failover" = "1" ]; then
 		[ "$role" != "root" ] && [ -n "$bh_ssid" ] && [ "$bh_4addr" = "1" ] && [ -z "$mlo_ssid" ] && [ -n "$uplink_bridge" ] && [ -n "$uplink_wired_if" ] || {
 			echo 'wmeshd: uplink_failover requires relay role, single-link backhaul_ssid, backhaul_4addr=1, uplink_bridge and uplink_wired_if; MLO is unsupported'
+			return 1
+		}
+	fi
+	if [ -n "$bh_route_primary_control$bh_route_primary_ssid$bh_route_primary_mld" ]; then
+		[ "$bh_route_service" = 1 ] && [ "$bh_route_same_phy" != 1 ] && [ -n "$bh_route_primary_source" ] &&
+			[ -n "$bh_route_primary_control" ] && [ -n "$bh_route_primary_ssid" ] && [ -n "$bh_route_primary_mld" ] || {
+			echo 'cameshd: primary repair requires disjoint service mode, a primary source, control socket, SSID and AP MLD address' >&2
 			return 1
 		}
 	fi
@@ -294,6 +305,11 @@ start_service() {
 			"WMESH_BACKHAUL_ROUTE_MLO_IF=$bh_route_mlo_if" "WMESH_BACKHAUL_ROUTE_SINGLE_IF=$bh_route_single_if" \
 			"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET=$bh_route_target" "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=$bh_route_standby_source"
 		[ -n "$bh_route_primary_source" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=$bh_route_primary_source"
+		if [ -n "$bh_route_primary_control" ]; then
+			procd_append_param env "WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL=$bh_route_primary_control" \
+				"WMESH_BACKHAUL_ROUTE_PRIMARY_SSID=$bh_route_primary_ssid" \
+				"WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS=$bh_route_primary_mld"
+		fi
 		if [ "$bh_route_same_phy" = 1 ]; then
 			procd_append_param env WMESH_BACKHAUL_ROUTE_SAME_PHY=1 \
 				"WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL=$bh_route_standby_control" \

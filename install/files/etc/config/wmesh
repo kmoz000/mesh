@@ -101,6 +101,11 @@ config wmesh 'global'
 	option backhaul_route_service_target ''
 	option backhaul_route_standby_source ''
 	option backhaul_route_primary_source ''
+	# Optional repair of a stalled MLD while a disjoint standby carries service.
+	# Configure all three fields to authorize a rejoin of the existing AP.
+	option backhaul_route_primary_control ''
+	option backhaul_route_primary_ssid ''
+	option backhaul_route_primary_mld_address ''
 	option backhaul_route_same_phy '0'
 	option backhaul_route_standby_control ''
 	option backhaul_route_standby_ssid ''
