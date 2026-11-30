@@ -228,6 +228,47 @@ func TestRotatedReadinessExposesVerifiedDirectRootPath(t *testing.T) {
 	}
 }
 
+// A leaf currently reaches root via two relays. It hears the root AP as
+// well, but its station can only arm one exact BSSID in this report.
+func TestChooseReadyShorterPathOnAppliedTree(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	leaf := &nodes[1]
+	original := nodes[0].ID
+	alternate := nodes[0]
+	alternate.ID, alternate.Boot = pathTestID(4), wmproto.BootID{4}
+	alternate.PathTelemetry.APBSS[0].BSSID = pathTestMAC(4)
+	alternateAP := alternate.PathTelemetry.APBSS[0].BSSID
+	// Original relay forwards through the alternate. The leaf can skip it.
+	nodes[0].Links[0].Peer = alternateAP
+	applied[original] = coord.AppliedParent{Parent: alternate.ID, SeenAt: now, Verified: true}
+	applied[alternate.ID] = coord.AppliedParent{Parent: root, SeenAt: now, Verified: true}
+	leaf.PathTelemetry.Candidates[1] = leaf.PathTelemetry.Candidates[0]
+	leaf.PathTelemetry.Candidates[1].BSSID = alternateAP
+	leaf.PathTelemetry.NumCandidates = 2
+	leaf.PathTelemetry.TrialReadiness.TargetBSSID = alternateAP
+	proof.target = alternateAP
+	nodes = append(nodes, alternate)
+	d, status := choosePathDirective(root, local, nodes, applied, proof, now, 8, policy, nil)
+	if status != coord.ScheduleReady || d.Directive.TargetNode != alternate.ID || d.Directive.TargetBSSID != alternateAP {
+		t.Fatalf("unarmed direct scan masked ready three-to-two-hop move: %s %+v", status, d)
+	}
+
+	// Both relays now reach the root directly. A scan cannot justify a
+	// sideways move between equal-length healthy paths.
+	nodes[0].Links[0].Peer = local.APBSS[0].BSSID
+	applied[original] = coord.AppliedParent{Parent: root, SeenAt: now, Verified: true}
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 9, policy, nil); status == coord.ScheduleReady {
+		t.Fatalf("equal-length move admitted: %+v", d)
+	}
+	// The alternate still sees the root, but its actual next hop is the
+	// original relay. Moving would increase the leaf's path length.
+	nodes[2].Links[0].Peer = nodes[0].PathTelemetry.APBSS[0].BSSID
+	applied[alternate.ID] = coord.AppliedParent{Parent: original, SeenAt: now, Verified: true}
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 10, policy, nil); status == coord.ScheduleReady {
+		t.Fatalf("unapplied upstream shortcut authorized a longer path: %+v", d)
+	}
+}
+
 func TestChoosePathDirectiveFailsClosedOnStaleAmbiguousOrUnsupportedEvidence(t *testing.T) {
 	cases := map[string]func(*trustedRootPathAPs, []controller.Node, *fixedParentProof, time.Time){
 		"stale root AP": func(l *trustedRootPathAPs, _ []controller.Node, _ *fixedParentProof, now time.Time) {

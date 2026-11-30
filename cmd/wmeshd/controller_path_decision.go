@@ -201,10 +201,6 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		!freshPathEvidenceAt(now, policy.MaxAge, local.ObservedAt) {
 		return pathIssueDecision{}, coord.ScheduleInvalidInput
 	}
-	rootBSSIDs := make([][6]byte, 0, len(local.APBSS))
-	for _, ap := range local.APBSS {
-		rootBSSIDs = append(rootBSSIDs, ap.BSSID)
-	}
 	reports := make([]pathReportExtras, 0, len(nodes))
 	byID := make(map[wmproto.NodeID]controller.Node, len(nodes))
 	duplicate := make(map[wmproto.NodeID]bool)
@@ -224,25 +220,19 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 		delete(byID, id)
 	}
 	candidates := pathCandidateEdgesFromReports(root, local, nodes, reports, now, policy.MaxAge)
-	currentEdges := pathEdgesFromReports(root, rootBSSIDs, nodes, now, policy.MaxAge)
-	all := append(append([]coord.PathEdge(nil), candidates...), currentEdges...)
-	current := make(map[wmproto.NodeID]coord.ParentState, len(applied))
-	for id, a := range applied {
-		if a.Verified && freshPathEvidenceAt(now, policy.MaxAge, a.SeenAt) {
-			current[id] = coord.ParentState{Parent: a.Parent, SwitchedAt: a.SwitchedAt}
+	owners := collectPathOwners(root, local, byID)
+	// Each station advertises one actionable BSSID per report. Score this
+	// move against the paths in use now. Other stations' scan results
+	// cannot shorten the path until those stations actually switch.
+	var choices []coord.ParentChoice
+	for id, child := range byID {
+		ready := child.PathTelemetry.TrialReadiness
+		owner, ok := owners[ready.TargetBSSID]
+		if ready.Present && ok && !owner.ambiguous {
+			choices = append(choices, coord.ParentChoice{Node: id, Parent: owner.node})
 		}
 	}
-	choices := coord.PlanParents(root, now, all, current,
-		coord.ParentPolicy{MaxAge: policy.MaxAge, MinGain: 1, HoldDown: policy.HoldDown})
-	owners := collectPathOwners(root, local, byID)
-	if policy.ExploreDegraded {
-		// Scan observations have no measured capacity. A degraded current
-		// link may justify one guarded experiment even when the alternate
-		// adds a hop. The exact target is still checked below, and the
-		// scheduler verifies its current rootward path and loop safety.
-		choices = degradedExplorationChoices(choices, byID, applied, owners,
-			candidates, now, policy.MaxAge)
-	}
+	policy.RequireFewerHops = !policy.ExploreDegraded
 	var decision pathIssueDecision
 	_, status := coord.NextEligibleParentSwitch(root, now, now, choices, candidates,
 		applied, nil, nextID, policy, func(intent coord.PendingParentSwitch) bool {

@@ -124,17 +124,18 @@ func TestPathEdgesRejectUnusableObservations(t *testing.T) {
 		t.Fatalf("valid observation rejected: %+v", got)
 	}
 	tests := map[string]func(*controller.Node){
-		"silent":          func(n *controller.Node) { n.Stale = true },
-		"telemetry stale": func(n *controller.Node) { n.TelemetryStale = true },
-		"old report":      func(n *controller.Node) { n.LastReport = now.Add(-2 * time.Second) },
-		"future report":   func(n *controller.Node) { n.LastReport = now.Add(time.Second) },
-		"approximate":     func(n *controller.Node) { n.Links[0].Flags |= wmproto.LinkApprox },
-		"one-sided":       func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBidirectional },
-		"not backhaul":    func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBackhaul },
-		"low confidence":  func(n *controller.Node) { n.Links[0].Confidence = 199 },
-		"wrong radio":     func(n *controller.Node) { n.Links[0].LocalRadio = 4 },
-		"radio not BH":    func(n *controller.Node) { n.Radios[0].Flags = 0 },
-		"unknown peer":    func(n *controller.Node) { n.Links[0].Peer = pathTestMAC(99) },
+		"silent":                   func(n *controller.Node) { n.Stale = true },
+		"telemetry stale":          func(n *controller.Node) { n.TelemetryStale = true },
+		"old report":               func(n *controller.Node) { n.LastReport = now.Add(-2 * time.Second) },
+		"old link in fresh report": func(n *controller.Node) { n.LastReport = now.Add(-500 * time.Millisecond); n.Links[0].AgeMs = 501 },
+		"future report":            func(n *controller.Node) { n.LastReport = now.Add(time.Second) },
+		"approximate":              func(n *controller.Node) { n.Links[0].Flags |= wmproto.LinkApprox },
+		"one-sided":                func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBidirectional },
+		"not backhaul":             func(n *controller.Node) { n.Links[0].Flags &^= wmproto.LinkBackhaul },
+		"low confidence":           func(n *controller.Node) { n.Links[0].Confidence = 199 },
+		"wrong radio":              func(n *controller.Node) { n.Links[0].LocalRadio = 4 },
+		"radio not BH":             func(n *controller.Node) { n.Radios[0].Flags = 0 },
+		"unknown peer":             func(n *controller.Node) { n.Links[0].Peer = pathTestMAC(99) },
 	}
 	for name, edit := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -387,13 +387,16 @@ func eligibleRuntimeParentCandidates(candidates []backhaul.Candidate, radio uint
 
 func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,
 	forward backhaul.LinuxParentForwardVerifier, expectedCurrent [6]byte, d wmproto.PathDirective) wmproto.PathOutcome {
-	rejected := wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+	reject := func(stage string) wmproto.PathOutcome {
+		fmt.Printf("parent-trial: rejected id=%d stage=%s\n", d.ID, stage)
+		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+	}
 	if d.ID == 0 || expectedCurrent == ([6]byte{}) || expectedCurrent == d.TargetBSSID ||
 		d.TargetNode == (wmproto.NodeID{}) || d.TargetBSSID == ([6]byte{}) || d.TargetBSSID[0]&1 != 0 ||
 		(!cfg.DynamicTargets && (d.TargetNode != cfg.TargetNode || d.TargetBSSID != cfg.TargetBSSID)) ||
 		int(d.Radio) != manager.cfg.Phy || d.FrequencyMHz < 2400 || d.FrequencyMHz > 7125 ||
 		d.TrialSeconds == 0 || d.TrialSeconds > wmproto.MaxPathTrialSeconds {
-		return rejected
+		return reject("directive")
 	}
 	link, err := manager.beginParentTrial()
 	if err != nil && cfg.OwnerMarker != "" {
@@ -404,7 +407,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		}
 	}
 	if err != nil {
-		return rejected
+		return reject("station_ownership")
 	}
 	release := true
 	defer func() {
@@ -412,13 +415,18 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			manager.endParentTrial()
 		}
 	}()
-	if backhaul.CheckAPChannel(manager.cfg.Phy, int(d.FrequencyMHz)) != nil || !freshExactParentCandidate(link, manager.cfg, d) {
-		return rejected
+	if backhaul.CheckAPChannel(manager.cfg.Phy, int(d.FrequencyMHz)) != nil {
+		return reject("radio_channel")
+	}
+	// A valid scan from the readiness report can expire in transit.
+	// Refresh only the instructed channel before any association change.
+	if !confirmTrialCandidate(context.Background(), link, manager.cfg, d) {
+		return reject("target_readback")
 	}
 	guard := backhaul.LinuxParentNetworkGuard{}
 	state, err := guard.Capture(manager.cfg.IfName)
 	if err != nil || !parentSourcePresent(state, forward.Source) {
-		return rejected
+		return reject("source_interface")
 	}
 	forward.BridgeMaster = state.BridgeMaster
 	priorBSSID, priorFreq := manager.cfg.BSSID, manager.cfg.ScanFreqMHz
@@ -433,14 +441,14 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			return manager.promoteParentTrial(from, to, priorBSSID, priorFreq)
 		})
 	if err != nil {
-		return rejected
+		return reject("trial_setup")
 	}
 	var improvement backhaul.ParentTrialImprovement
 	if cfg.Measure.Enabled {
 		sampler, err := backhaul.NewLinuxParentServiceSampler(cfg.SourceIP, cfg.Measure.Destination,
 			manager.cfg.IfName, cfg.Measure.Port, cfg.Measure.Resource, cfg.Measure.Bytes, trial.ObserveForSample)
 		if err != nil {
-			return rejected
+			return reject("service_sampler")
 		}
 		improvement = &measuredRuntimeImprovement{inner: &backhaul.MeasuredParentImprovement{
 			Sampler: parentTrialServiceSampler{sampler: sampler, id: d.ID, target: d.TargetBSSID}},
@@ -451,7 +459,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	snap, err := trial.Snapshot()
 	if err != nil || snap.Association.BSSID != expectedCurrent || snap.Association.SSID != manager.cfg.SSID ||
 		snap.Association.BSSID == d.TargetBSSID || !parentSourcePresent(snap.Network, forward.Source) {
-		return rejected
+		return reject("source_association")
 	}
 	// Probe the existing routed path before altering association. The trial
 	// then probes the same root from the same source after target association.
@@ -459,7 +467,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	err = forward.Verify(preCtx, manager.cfg.IfName, snap.Association)
 	cancel()
 	if err != nil {
-		return rejected
+		return reject("source_forwarding")
 	}
 	ops := cfg.Journal.ObserveOps(trial, d.ID, d.Radio, manager.cfg.IfName)
 	result := backhaul.RunParentTrial(ops, backhaul.ParentTrialTarget{
@@ -484,11 +492,11 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 		// detached process remains armed to retry at its own deadline.
 		release = false
 	}
-	return rejected
+	return reject("transaction")
 }
 
-// A measured baseline can legitimately outlast a scan observation. Refresh
-// this single instructed frequency and await fresh matching security evidence.
+// Refresh the instructed frequency when an earlier scan has expired. The
+// directive handoff and the service baseline can each outlast that scan.
 func confirmTrialCandidate(ctx context.Context, link *backhaul.Link, cfg backhaul.Config, target wmproto.PathDirective) bool {
 	if freshExactParentCandidate(link, cfg, target) {
 		return true

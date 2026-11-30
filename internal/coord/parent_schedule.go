@@ -40,10 +40,11 @@ type ParentSwitchOutcome struct {
 }
 
 type SwitchSchedulePolicy struct {
-	MaxAge          time.Duration
-	HoldDown        time.Duration
-	TrialTimeout    time.Duration
-	ExploreDegraded bool // opt-in: admit only a freshly observed degraded current link
+	MaxAge           time.Duration
+	HoldDown         time.Duration
+	TrialTimeout     time.Duration
+	RequireFewerHops bool // when the current path works, require an immediate hop-count gain
+	ExploreDegraded  bool // opt-in: admit only a freshly observed degraded current link
 }
 
 type ScheduleStatus string
@@ -114,13 +115,14 @@ func NextEligibleParentSwitch(root wmproto.NodeID, now, proposalAt time.Time, pr
 		}
 		// A healthy current path must respect hold-down. If it is broken,
 		// an eligible alternate can be tried immediately.
-		currentHealthy := appliedRootward(p.Node, root, wmproto.NodeID{}, applied, now, policy.MaxAge)
+		currentHops, currentHealthy := appliedRootwardHops(p.Node, root, wmproto.NodeID{}, applied, now, policy.MaxAge)
 		if currentHealthy && policy.HoldDown > 0 && !cur.SwitchedAt.IsZero() {
 			if cur.SwitchedAt.After(now) || now.Sub(cur.SwitchedAt) < policy.HoldDown {
 				continue
 			}
 		}
-		if !appliedRootward(p.Parent, root, p.Node, applied, now, policy.MaxAge) {
+		parentHops, reachable := appliedRootwardHops(p.Parent, root, p.Node, applied, now, policy.MaxAge)
+		if !reachable || (policy.RequireFewerHops && currentHealthy && parentHops+1 >= currentHops) {
 			continue
 		}
 		intent := PendingParentSwitch{
@@ -178,25 +180,25 @@ func knownApplied(a AppliedParent, now time.Time, maxAge time.Duration) bool {
 		!a.SeenAt.After(now) && now.Sub(a.SeenAt) <= maxAge
 }
 
-// appliedRootward follows only current verified parent state. Reaching the
+// appliedRootwardHops counts verified hops in the current tree. Reaching the
 // switching node is equivalent to discovering a descendant target and fails.
 // Cycles, missing parents and stale observations fail as well.
-func appliedRootward(start, root, forbidden wmproto.NodeID,
-	applied map[wmproto.NodeID]AppliedParent, now time.Time, maxAge time.Duration) bool {
+func appliedRootwardHops(start, root, forbidden wmproto.NodeID,
+	applied map[wmproto.NodeID]AppliedParent, now time.Time, maxAge time.Duration) (int, bool) {
 	if start == (wmproto.NodeID{}) {
-		return false
+		return 0, false
 	}
 	seen := make(map[wmproto.NodeID]bool)
 	for at := start; at != root; {
 		if at == forbidden || seen[at] {
-			return false
+			return 0, false
 		}
 		seen[at] = true
 		state, ok := applied[at]
 		if !ok || !freshApplied(state, now, maxAge) {
-			return false
+			return 0, false
 		}
 		at = state.Parent
 	}
-	return true
+	return len(seen), true
 }
