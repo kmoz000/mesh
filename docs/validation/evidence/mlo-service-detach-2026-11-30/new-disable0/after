@@ -1,0 +1,13 @@
+Connected to 02:00:00:00:00:00 (on mld0)
+	SSID: sim-mlo
+	Link 0 BSSID 02:00:00:fe:32:40
+		freq: 2412.0
+	Link 1 BSSID 02:00:00:32:26:01
+		freq: 2437.0
+MLD 02:00:00:00:00:00 stats:
+	RX: 12688 bytes (137 packets)
+	TX: 8614 bytes (106 packets)
+	signal: -50 dBm
+	bss flags:
+	dtim period: 0
+	beacon int: 0
