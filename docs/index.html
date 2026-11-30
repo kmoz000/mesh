@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Open-source Wi-Fi 7 mesh for QSDK T2 | AI-ready wmeshd</title>
-<meta name="description" content="Run an open-source Wi-Fi 7 mesh control plane on Qualcomm QSDK T2. v0.1.0 validates a two-node 6 GHz link, 1+ Gbit/s TCP and deterministic recovery rules. The on-device AI model is experimental.">
+<title>CyberAntennas | AI-Powered Wi-Fi Mesh Protocol</title>
+<meta name="description" content="Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.">
 <link rel="canonical" href="https://aiwifimesh.wantastic.app/">
 <meta name="author" content="kmoz000">
 <meta name="keywords" content="AI-powered Wi-Fi mesh research, AI-ready Wi-Fi 7 mesh, open-source Wi-Fi mesh protocol, Qualcomm QSDK T2, OpenWrt mesh, 6 GHz backhaul, WPA3-SAE, wmeshd">
@@ -14,9 +14,9 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="wmeshd">
-<meta property="og:title" content="wmeshd — open-source, AI-ready Wi-Fi 7 mesh for QSDK T2">
-<meta property="og:description" content="A measured two-node 6 GHz release with deterministic link rules and over 1 Gbit/s TCP in each direction. AI prediction and multi-link failover remain experimental.">
+<meta property="og:site_name" content="CyberAntennas">
+<meta property="og:title" content="CyberAntennas | AI-Powered Wi-Fi Mesh Protocol">
+<meta property="og:description" content="Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.">
 <meta property="og:url" content="https://aiwifimesh.wantastic.app/">
 <meta property="og:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta property="og:image:type" content="image/png">
@@ -24,12 +24,12 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="wmeshd — AI-ready, open-source Wi-Fi 7 mesh">
-<meta name="twitter:description" content="Measured 6 GHz T2 single-link release, over 1 Gbit/s TCP each way. Deterministic rules run live; the 902-byte AI model remains experimental.">
+<meta name="twitter:title" content="CyberAntennas | AI-Powered Wi-Fi Mesh Protocol">
+<meta name="twitter:description" content="Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.">
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"wmeshd","description":"Open-source Wi-Fi 7 mesh control plane for QSDK T2 routers. v0.1.0 validates a two-node single-link 6 GHz profile with deterministic link rules. An on-device AI predictor is experimental and disabled on T2.","softwareVersion":"0.1.0","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.1.0","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.1","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.1","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -614,21 +614,21 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <div class="hero-grad"></div>
   <div class="hero-in">
     <div class="readout-strip reveal">
-      <span>OPEN-SOURCE WI-FI 7 MESH · v0.1.0</span>
+      <span>OPEN-SOURCE WI-FI MESH · cameshd</span>
       <span>SPAN 5900-7100 MHz</span>
       <span>REF 02:03:7F:12:CD:CE</span>
     </div>
-    <h1 class="hero-rise">Wi-Fi 7 mesh you can <em>measure.</em></h1>
-    <p class="hero-sub reveal">Open-source mesh control for Qualcomm QSDK T2 routers. The v0.1.0 two-node 6&nbsp;GHz backhaul
-      delivered over 1&nbsp;Gbit/s TCP in each direction, with deterministic link rules on device. Exploring an AI-powered
-      Wi-Fi mesh? Our 902-byte neural predictor is benchmarked, but remains disabled on T2 until its RF inputs are valid.
-      Install the verified package, configure your nodes, or request a deployment demo.</p>
+    <h1 class="hero-rise">CyberAntennas <em>AI-Powered Wi-Fi Mesh</em></h1>
+    <p class="hero-sub reveal">An adaptive Wi-Fi mesh protocol built for secure wireless networking. On Qualcomm QSDK routers,
+      cameshd uses deterministic rules to recover links and learns from their decisions on device. AI predictions are advisory.
+      On a 160&nbsp;MHz Wi-Fi&nbsp;7 link, a dedicated 4×4 T2 client sustained 2.11&nbsp;Gbit/s each way in separate eight-second paced TCP runs,
+      with loaded p95 round-trip latency under 8.3&nbsp;ms in both directions. <a href="validation/evidence/t2-client6-parked-station-2026-11-30/paced/README.md">Client measurements</a>.</p>
     <div class="lock-chip mono reveal">
       LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
     </div>
     <div class="cta reveal">
-      <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Get v0.1.0</a>
-      <a class="btn ghost" href="#backhaul"><span class="fill" aria-hidden="true"></span>See the measurements</a>
+      <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.1"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.1</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
@@ -638,8 +638,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
     <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">Live T2 throughput</div><div class="v num" data-count="1613">1613<small>Mbit/s</small></div><div class="note"><a href="validation/t2-live-multistream-2026-11-28.md">Root → relay; 1406 reverse · 8 TCP streams ↗</a></div></div>
-    <div class="stat reveal"><div class="k">Release traffic proof</div><div class="v num" data-count="1200">1200<small>/ 1200</small></div><div class="note"><a href="validation/t2-v0.1.0-canonical-tag-rollout-2026-11-28.md">100 ms probes, each direction · T2 pair ↗</a></div></div>
+    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2445">2445<small>Mbit/s</small></div><div class="note"><a href="validation/t2-backhaul6-bilateral-rps-root-2026-11-30.md">AP → relay · 2458 reverse · tuned receive queues ↗</a></div></div>
+    <div class="stat reveal"><div class="k">Wired failover cycles</div><div class="v num" data-count="10">10<small>/ 10</small></div><div class="note"><a href="validation/t2-production-air-client-root-2026-11-30.md">TCP connection survived each loss and restore ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
 </section>
@@ -663,7 +663,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="perf-target reveal">
       <span><i class="dot"></i>Zero heap allocation on all hot paths</span>
       <span><i class="dot"></i>No floating point — deterministic across all 8 architectures</span>
-      <span><i class="dot"></i>Rules + NN benchmark: 1.27 µs; NN is disabled in the T2 release</span>
+      <span><i class="dot"></i>1.27 µs for rules and the original 902-byte predictor on T2</span>
     </div>
   </div>
 </section>
@@ -742,7 +742,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <span class="status proven"><i></i>15 ns · 0 alloc</span></a>
     <a class="card reveal" href="#healing"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">02 · PREDICT</span><h3>NN link predictor</h3>
-      <p>A 17-feature MLP was benchmarked at 1.07 µs with a 902-byte model. Field decisions use deterministic rules; T2 NN decisions await driver duration counters.</p>
+      <p>The original 902-byte predictor took 1.07 µs on T2. In the release candidate, a separate 1,302-byte model learns from each peer’s deterministic link-health decisions.</p>
       <span class="status"><i></i>Experimental on T2</span></a>
     <a class="card reveal" href="#onair"><span class="corner tl"></span><span class="corner br"></span>
       <span class="no">03 · REACT</span><h3>Urgent announce</h3>

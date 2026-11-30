@@ -113,13 +113,28 @@ download_archive() {
         TMP=/tmp/wmeshd-install.$$; mkdir -p "$TMP"; }
     trap 'rm -rf "$TMP"' EXIT INT TERM
     info "downloading cameshd ARM64 release..."
-    archive=cameshd-linux-arm64.tar.gz
-    dl "$RELEASE_URL/$archive" "$TMP/$archive" \
-        || die "download failed from $RELEASE_URL/$archive"
     dl "$RELEASE_URL/SHA256SUMS" "$TMP/SHA256SUMS" \
         || die "release SHA256SUMS is missing; refusing an unverified install"
-    expected=$(awk -v name="$archive" '$2 == name { n++; if (length($1) == 64 && $1 !~ /[^[:xdigit:]]/) hash=$1 } END { if (n == 1) print hash }' "$TMP/SHA256SUMS")
-    [ -n "$expected" ] || die "release SHA256SUMS has no unique valid hash for $archive"
+    # Select from the authenticated manifest, never by a failed download. A
+    # manifest that names a new archive must not silently fall back to old code.
+    manifest_hash() {
+        awk -v name="$1" '$2 == name { n++; hash=$1; if (length($1) != 64 || $1 ~ /[^[:xdigit:]]/) bad=1 } END { if (n > 1 || bad) print "invalid"; else if (n == 1) print hash; else print "absent" }' "$TMP/SHA256SUMS"
+    }
+    current_hash=$(manifest_hash cameshd-linux-arm64.tar.gz)
+    legacy_hash=$(manifest_hash wmeshd-linux-arm64.tar.gz)
+    [ "$current_hash" != invalid ] && [ "$legacy_hash" != invalid ] \
+        || die "release SHA256SUMS has duplicate or invalid ARM64 archive hashes"
+    legacy_release=false
+    if [ "$current_hash" != absent ]; then
+        archive=cameshd-linux-arm64.tar.gz; expected=$current_hash; release_bin="$TMP/bin/cameshd"
+    elif [ "$legacy_hash" != absent ]; then
+        archive=wmeshd-linux-arm64.tar.gz; expected=$legacy_hash; release_bin="$TMP/bin/wmeshd"
+        legacy_release=true
+    else
+        die "release SHA256SUMS has no recognized ARM64 archive hash"
+    fi
+    dl "$RELEASE_URL/$archive" "$TMP/$archive" \
+        || die "download failed from $RELEASE_URL/$archive"
     if command -v sha256sum >/dev/null 2>&1; then
         actual=$(sha256sum "$TMP/$archive" | awk '{print $1}')
     elif command -v shasum >/dev/null 2>&1; then
@@ -128,17 +143,26 @@ download_archive() {
         die "need sha256sum or shasum to verify the release"
     fi
     [ "$actual" = "$expected" ] || die "release checksum mismatch"
+    if $legacy_release; then
+        # Only the published v0.1.0 stable package is recognized as legacy.
+        [ "$actual" = 1d2e14a44ed304b3c5d8842cb119c4abf9dfb52c57ee291be1d80b1a8ae1978b ] \
+            || die "unrecognized legacy release archive"
+    fi
     info "release checksum verified"
-    tar -xzf "$TMP/$archive" -C "$TMP" ./bin/cameshd ./files/etc/init.d/wmeshd ./files/etc/init.d/wmeshd-root-ap ./files/usr/libexec/wmeshd-root-ap ./files/etc/config/wmesh ./BUILD.txt \
+    if $legacy_release; then archive_binary=./bin/wmeshd; else archive_binary=./bin/cameshd; fi
+    tar -xzf "$TMP/$archive" -C "$TMP" "$archive_binary" ./files/etc/init.d/wmeshd ./files/etc/init.d/wmeshd-root-ap ./files/usr/libexec/wmeshd-root-ap ./files/etc/config/wmesh ./BUILD.txt \
         || die "release archive is missing required files"
+    for extracted in "$release_bin" "$TMP/BUILD.txt" "$TMP/files/etc/init.d/wmeshd" "$TMP/files/etc/init.d/wmeshd-root-ap" "$TMP/files/usr/libexec/wmeshd-root-ap" "$TMP/files/etc/config/wmesh"; do
+        [ -f "$extracted" ] && [ ! -L "$extracted" ] || die "release archive contains a missing or linked required file"
+    done
     # OpenWrt BusyBox images may include hexdump without od. Read exact ELF
     # header bytes and fail closed if neither tool can do so.
     elf_hex() {
         offset=$1; count=$2
         if command -v hexdump >/dev/null 2>&1; then
-            hexdump -s "$offset" -n "$count" -v -e '1/1 "%02x"' "$TMP/bin/cameshd" 2>/dev/null
+            hexdump -s "$offset" -n "$count" -v -e '1/1 "%02x"' "$release_bin" 2>/dev/null
         elif command -v od >/dev/null 2>&1; then
-            od -An -tx1 -j "$offset" -N "$count" "$TMP/bin/cameshd" 2>/dev/null | tr -d ' \n'
+            od -An -tx1 -j "$offset" -N "$count" "$release_bin" 2>/dev/null | tr -d ' \n'
         else
             die "need hexdump or od to verify release ELF header"
         fi
@@ -151,19 +175,35 @@ download_archive() {
     [ "$elf_class_data" = "0201" ] && [ "$elf_machine" = "b700" ] \
         || die "release binary is not little-endian ARM64 ELF"
     declared_name=$(sed -n 's/^binary_name=//p' "$TMP/BUILD.txt")
-    [ "$declared_name" = cameshd ] || die "release build manifest has the wrong binary name"
+    if $legacy_release; then
+        [ -z "$declared_name" ] || die "legacy release build manifest has an unexpected binary name"
+        [ "$(sed -n 's/^source_commit=//p' "$TMP/BUILD.txt")" = 11741e147c62f36acddaa4aeb7bec3da3505d92e ] \
+            || die "legacy release build manifest has the wrong source commit"
+    else
+        [ "$declared_name" = cameshd ] || die "release build manifest has the wrong binary name"
+    fi
     declared=$(sed -n 's/^binary_sha256=//p' "$TMP/BUILD.txt")
     [ -n "$declared" ] || die "release build manifest has no binary hash"
     if command -v sha256sum >/dev/null 2>&1; then
-        binary_actual=$(sha256sum "$TMP/bin/cameshd" | awk '{print $1}')
+        binary_actual=$(sha256sum "$release_bin" | awk '{print $1}')
     else
-        binary_actual=$(shasum -a 256 "$TMP/bin/cameshd" | awk '{print $1}')
+        binary_actual=$(shasum -a 256 "$release_bin" | awk '{print $1}')
     fi
     [ "$binary_actual" = "$declared" ] || die "release binary does not match its build manifest"
+    if $legacy_release; then
+        # The checked stable init scripts refer to the old binary path. Change
+        # only that exact path after verifying the archive and embedded hash.
+        for init_file in "$TMP/files/etc/init.d/wmeshd" "$TMP/files/etc/init.d/wmeshd-root-ap" "$TMP/files/usr/libexec/wmeshd-root-ap"; do
+            [ "$(grep -Fc /usr/sbin/wmeshd "$init_file")" = 1 ] \
+                || die "legacy init script has an unexpected binary path contract"
+            sed 's|/usr/sbin/wmeshd|/usr/sbin/cameshd|g' "$init_file" > "$init_file.new"
+            mv -f "$init_file.new" "$init_file"
+        done
+    fi
 }
 install_binary() {
     info "installing $BIN_DST..."
-    cp "$TMP/bin/cameshd" "${BIN_DST}.new"; chmod 0755 "${BIN_DST}.new"
+    cp "$release_bin" "${BIN_DST}.new"; chmod 0755 "${BIN_DST}.new"
     mv -f "${BIN_DST}.new" "$BIN_DST"   # atomic to avoid ETXTBSY
 }
 install_config() {
@@ -239,7 +279,7 @@ install_openwrt_transaction() (
     }
     trap rollback EXIT
     trap 'exit 1' HUP INT TERM
-    cp "$TMP/bin/cameshd" "$BIN_DST$suffix.new"; chmod 0755 "$BIN_DST$suffix.new"
+    cp "$release_bin" "$BIN_DST$suffix.new"; chmod 0755 "$BIN_DST$suffix.new"
     if [ -f "$CONF_FILE" ]; then
         info "config $CONF_FILE exists, not overwriting"
         if command -v uci >/dev/null 2>&1; then
@@ -317,7 +357,11 @@ done_msg() {
     printf '\n'; info "$(green 'WantasticMesh installed successfully!')"; printf '\n'
     info "Binary:  $BIN_DST"; info "Config:  $CONF_FILE"; info "Service: $svc_line"; printf '\n'
     if $IS_OPENWRT && [ -x /usr/sbin/wmeshd ]; then
-        info "Legacy /usr/sbin/wmeshd retained for rollback (set wmesh.global.daemon_bin)."
+        if $legacy_release; then
+            info "Legacy /usr/sbin/wmeshd retained for manual rollback; this archive's init script does not support daemon_bin."
+        else
+            info "Legacy /usr/sbin/wmeshd retained for rollback (set wmesh.global.daemon_bin)."
+        fi
     fi
     if $is_upgrade; then
         info "$(bold 'Upgrade detected.') Restart the service to use the new binary:"
