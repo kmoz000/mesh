@@ -1,0 +1,13 @@
+61
+2 packets transmitted, 2 packets received, 0% packet loss
+61
+02:03:7f:12:dd:df
+19472
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+3
+e0:5d:54:4b:e6:d1
+1
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+829b9841156e2b263bb5fb5c5369eeef0598c73174396d61f73ac8bf4d60927a  /etc/config/network
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.250 

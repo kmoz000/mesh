@@ -1,0 +1,96 @@
+[
+  {
+    "trial": 1,
+    "source_port": 53118,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=810",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  },
+  {
+    "trial": 2,
+    "source_port": 53119,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=733",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  },
+  {
+    "trial": 3,
+    "source_port": 53120,
+    "status": "pass",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=656",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": true,
+    "upper_bound_within_5s": true,
+    "all_gates": true
+  },
+  {
+    "trial": 4,
+    "source_port": 53121,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=580",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  },
+  {
+    "trial": 5,
+    "source_port": 53122,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=504",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  },
+  {
+    "trial": 6,
+    "source_port": 53123,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=428",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  },
+  {
+    "trial": 7,
+    "source_port": 53124,
+    "status": "incomplete",
+    "lease": "active=carrier10 pid=15671 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=351",
+    "error": "fixture failed; see fixture.log"
+  },
+  {
+    "trial": 8,
+    "source_port": 53125,
+    "status": "not_run"
+  },
+  {
+    "trial": 9,
+    "source_port": 53126,
+    "status": "not_run"
+  },
+  {
+    "trial": 10,
+    "source_port": 53127,
+    "status": "not_run"
+  }
+]
