@@ -525,6 +525,12 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
   .nn-section .strip-head .note{margin-left:0;text-align:left}
 }
 
+.figure-index{scroll-margin-top:64px;border-block-end:1px solid var(--line);background:var(--ground)}
+.figure-index .wrap{display:flex;align-items:baseline;gap:.65rem 1.6rem;flex-wrap:wrap;padding-block:1rem;font-family:var(--f-mono);font-size:.875rem}
+.figure-index strong{color:var(--ink);margin-right:auto}
+.figure-index a{padding:.3rem 0;color:var(--ink);text-underline-offset:.28em}
+.figure-index a:hover,.figure-index a:focus-visible{color:var(--signal)}
+@media(max-width:600px){.figure-index strong{flex-basis:100%}.figure-index .wrap{column-gap:1rem}}
 /* reveal — only hidden once JS confirms it will animate (keeps content visible if JS fails,
    and keeps the hero LCP text painting immediately). Hero items never opacity-hide. */
 html.anim .reveal{opacity:0;transform:translateY(22px)}
@@ -597,6 +603,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
   <span class="spacer"></span>
   <nav class="nav" aria-label="Primary">
     <a href="#backhaul" class="hide-sm"><span>Backhaul</span><span aria-hidden="true">Backhaul</span></a>
+    <a href="#figure-index" class="hide-sm"><span>Figures</span><span aria-hidden="true">Figures</span></a>
     <a href="#proof" class="hide-sm"><span>Proof</span><span aria-hidden="true">Proof</span></a>
     <a href="#healing" class="hide-sm"><span>Healing</span><span aria-hidden="true">Healing</span></a>
     <a href="#architecture" class="hide-sm"><span>System</span><span aria-hidden="true">System</span></a>
@@ -667,6 +674,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
   </div>
 </section>
+
+<nav class="figure-index" id="figure-index" aria-label="Interactive protocol figures">
+  <div class="wrap"><strong>Interactive figures</strong><a href="#nn-viz">Neural network</a><a href="#roaming-sim">Packet roaming</a><a href="#feature-atlas">Protocol features</a></div>
+</nav>
 
 <!-- 01c NN figure -->
 <section class="nn-section" id="nn-viz" aria-labelledby="nn-viz-t">
@@ -1153,7 +1164,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <p class="lbl">Sections</p>
         <a class="site" href="#backhaul">Backhaul</a>
         <a class="site" href="#proof">Proof</a>
-        <a class="site" href="#roaming-sim">Roaming simulation</a>
+        <a class="site" href="#nn-viz">Neural network</a>
+        <a class="site" href="#roaming-sim">Packet roaming</a>
+        <a class="site" href="#feature-atlas">Protocol features</a>
         <a class="site" href="#healing">Healing</a>
         <a class="site" href="#onair">On the real link</a>
         <a class="site" href="#architecture">System</a>
@@ -1172,7 +1185,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <div class="foot-row">
       <a href="papers/WantasticMesh-T2-Technical-Paper.pdf">Technical paper ↓</a>
       <a href="#backhaul">Measurements</a>
-      <a href="#roaming-sim">Roaming simulation</a>
+      <a href="#figure-index">Interactive figures</a>
       <a href="#device">Hardware</a>
       <a href="#contact">Contact</a>
       <a href="#content">Documentation</a>
