@@ -121,6 +121,24 @@ start_service() {
 	local parent_mode bindings root_ip source_ip owner_marker degraded
 	local measure_ip measure_port measure_path measure_bytes
 	config_get parent_mode global parent_mode 'off'
+	if [ "$parent_mode" = capable ]; then
+		# The fresh-install template opts into capability detection. A legacy
+		# config without this option remains off, and explicit auto keeps its
+		# strict validation below. Missing proof material must not stop a node.
+		parent_mode=off
+		if [ "$role" = root ]; then
+			config_get bindings global parent_station_bindings ''
+			[ -n "$bindings" ] && [ -f "$bindings" ] && [ -r "$bindings" ] && [ -s "$bindings" ] &&
+				parent_mode=auto
+		else
+			config_get root_ip global parent_root_ip ''
+			config_get source_ip global parent_source_ip ''
+			[ -n "$root_ip" ] && [ -n "$source_ip" ] && [ -n "$bh_ssid" ] &&
+				[ -n "$bh_radio" ] && [ -n "$bh_key_file" ] &&
+				[ -f "$bh_key_file" ] && [ -r "$bh_key_file" ] && [ -s "$bh_key_file" ] &&
+				[ -z "$mlo_ssid" ] && parent_mode=auto
+		fi
+	fi
 	case "$parent_mode" in
 	off) ;;
 	observe) set -- "$@" -protocol-v3-experimental ;;
@@ -154,7 +172,7 @@ start_service() {
 			fi
 		fi
 		;;
-	*) echo 'cameshd: parent_mode must be off, observe or auto' >&2; return 1 ;;
+	*) echo 'cameshd: parent_mode must be off, observe, capable or auto' >&2; return 1 ;;
 	esac
 
 	# Existing groups/peers may retain the old rate; never reconnect them.

@@ -109,5 +109,10 @@ Next steps:
   4) Verify (on the root): cat /tmp/wmesh-state.txt
 
 The root AP 'wmesh-bh' is stood up once per network (see README, "Root AP").
+Fresh configs use parent_mode=capable: guarded parent switching activates only
+after the root has a private boot-scoped parent_station_bindings file and each
+relay has parent_root_ip, parent_source_ip and a single-link backhaul key/radio.
+Existing configs remain unchanged on upgrade. Set parent_mode=off to disable,
+or parent_mode=observe to report v3 topology without switching.
 Documentation: https://aiwifimesh.wantastic.app/
 NEXT
