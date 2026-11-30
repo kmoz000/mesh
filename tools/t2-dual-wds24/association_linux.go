@@ -140,8 +140,11 @@ func startEndpoint(ctx context.Context, b *band, slot int) (*exec.Cmd, error) {
 	b.nsPID = strconv.Itoa(ns.Process.Pid)
 	leaf := "ca-behind"
 	port := "cawdsva"
-	if slot == 1 {
+	switch slot {
+	case 1:
 		port = "cawdsvb"
+	case 2:
+		port = "ca-l-port"
 	}
 	inNS := func(args ...string) error {
 		out, e := run(ctx, "nsenter", append([]string{"-t", b.nsPID, "-n", "ip"}, args...)...)
@@ -211,6 +214,55 @@ func secureStation(ctx context.Context, c *nl80211.Client, b band) error {
 	}
 	return nil
 }
+func stationSupplicant(ctx context.Context, c *nl80211.Client, b *band, key string) (*exec.Cmd, string, error) {
+	if e := verifyIdle(b.r); e != nil {
+		return nil, "", e
+	}
+	it, e := readback(c, b.r, true)
+	if e != nil {
+		return nil, "", e
+	}
+	if !it.FourAddr {
+		return nil, "", errors.New("station not in four-address mode")
+	}
+	if e := ctx.Err(); e != nil {
+		return nil, "", e
+	}
+	if e := nl80211.SetInterfaceUp(it.Name); e != nil {
+		return nil, "", e
+	}
+	it, e = readback(c, b.r, false)
+	if e != nil {
+		return nil, "", e
+	}
+	if !it.FourAddr {
+		return nil, "", fmt.Errorf("%s: four-address mode lost on link up", it.Name)
+	}
+	link, e := run(ctx, "iw", "dev", it.Name, "link")
+	if e != nil || strings.TrimSpace(link) != "Not connected." {
+		return nil, "", fmt.Errorf("%s: cannot verify unassociated station after link up", it.Name)
+	}
+	phyPath, e := filepath.EvalSymlinks("/sys/class/ieee80211/phy" + strconv.Itoa(it.Wiphy) + "/device/driver")
+	if e != nil || filepath.Base(phyPath) != "mac80211_hwsim" {
+		if e := backhaul.ConfigureQSDKMultiAPStation(it.Name); e != nil {
+			return nil, "", e
+		}
+		fmt.Printf("qsdk_multi_ap_verified station=%s wds=1 map=1 map_bss_type=128\n", it.Name)
+	}
+	conf := "ctrl_interface=" + b.ctrl + "\nupdate_config=0\nsae_pwe=1\npmf=2\nnetwork={\n ssid=\"ca-split-wds\"\n bssid=" + b.bssid + "\n scan_freq=" + b.freq + "\n freq_list=" + b.freq + "\n key_mgmt=SAE\n ieee80211w=2\n pairwise=CCMP\n group=CCMP\n proto=RSN\n multi_ap_backhaul_sta=1\n sae_password=\"" + key + "\"\n}\n"
+	path := b.ctrl + "/profile"
+	if e := os.WriteFile(path, []byte(conf), 0600); e != nil {
+		return nil, "", e
+	}
+	cmd := exec.Command("wpa_supplicant", "-Dnl80211", "-i", it.Name, "-c", path)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
+	if e := cmd.Start(); e != nil {
+		os.Remove(path)
+		return nil, "", e
+	}
+	return cmd, path, nil
+}
+
 func joinPair(ctx context.Context, c *nl80211.Client, owned []receipt, targets []string) error {
 	key, e := privateValue(joinStage + "/sae")
 	raw, de := hex.DecodeString(key)
@@ -282,51 +334,11 @@ func joinPair(ctx context.Context, c *nl80211.Client, owned []receipt, targets [
 		if e := os.Mkdir(b.ctrl, 0700); e != nil {
 			return e
 		}
-		if e := verifyIdle(b.r); e != nil {
-			return e
-		}
-		it, e := readback(c, b.r, true)
+		cmd, profile, e := stationSupplicant(ctx, c, b, key)
 		if e != nil {
 			return e
 		}
-		if !it.FourAddr {
-			return errors.New("station not in four-address mode")
-		}
-		if e := ctx.Err(); e != nil {
-			return e
-		}
-		if e := nl80211.SetInterfaceUp(it.Name); e != nil {
-			return e
-		}
-		it, e = readback(c, b.r, false)
-		if e != nil {
-			return e
-		}
-		if !it.FourAddr {
-			return fmt.Errorf("%s: four-address mode lost on link up", it.Name)
-		}
-		link, e := run(ctx, "iw", "dev", it.Name, "link")
-		if e != nil || strings.TrimSpace(link) != "Not connected." {
-			return fmt.Errorf("%s: cannot verify unassociated station after link up", it.Name)
-		}
-		phyPath, e := filepath.EvalSymlinks("/sys/class/ieee80211/phy" + strconv.Itoa(it.Wiphy) + "/device/driver")
-		if e != nil || filepath.Base(phyPath) != "mac80211_hwsim" {
-			if e := backhaul.ConfigureQSDKMultiAPStation(it.Name); e != nil {
-				return e
-			}
-			fmt.Printf("qsdk_multi_ap_verified station=%s wds=1 map=1 map_bss_type=128\n", it.Name)
-		}
-		conf := "ctrl_interface=" + b.ctrl + "\nupdate_config=0\nsae_pwe=1\npmf=2\nnetwork={\n ssid=\"ca-split-wds\"\n bssid=" + b.bssid + "\n scan_freq=" + b.freq + "\n freq_list=" + b.freq + "\n key_mgmt=SAE\n ieee80211w=2\n pairwise=CCMP\n group=CCMP\n proto=RSN\n multi_ap_backhaul_sta=1\n sae_password=\"" + key + "\"\n}\n"
-		path := b.ctrl + "/profile"
-		if e := os.WriteFile(path, []byte(conf), 0600); e != nil {
-			return e
-		}
-		defer os.Remove(path)
-		cmd := exec.Command("wpa_supplicant", "-Dnl80211", "-i", it.Name, "-c", path)
-		cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
-		if e := cmd.Start(); e != nil {
-			return e
-		}
+		defer os.Remove(profile)
 		defer stopChild(cmd)
 	}
 	for _, b := range bands {

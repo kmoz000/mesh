@@ -97,7 +97,14 @@ watch)
     exit 1;;
 start)
     seconds=${2:-8}
-    case "$seconds" in 8|75) ;; *) exit 2;; esac
+    case "$seconds" in
+        8|75) ;;
+        125) marker=/tmp/camesh-split-wds-ap/front-service
+             [ ! -L "${marker%/*}" ] && [ "$(stat -c '%u:%a' "${marker%/*}")" = 0:700 ] &&
+             [ ! -L "$marker" ] && [ -f "$marker" ] && [ "$(stat -c '%u:%a' "$marker")" = 0:600 ] &&
+             [ "$(cat "$marker")" = 1 ] && [ "$(wc -c <"$marker")" -eq 2 ] || exit 2;;
+        *) exit 2;;
+    esac
     [ "$(id -u)" = 0 ] && [ "$0" = "$dir/guard" ] || exit 2
     set -- ${SSH_CONNECTION:-}
     [ "$#" = 4 ] && [ "$1" = 192.168.24.250 ] && [ "$3" = 192.168.24.252 ] && [ "$4" = 22 ] || { echo ethernet_ssh_required; exit 2; }

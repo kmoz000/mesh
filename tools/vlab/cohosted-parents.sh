@@ -19,6 +19,7 @@ BID=b0000000000000000000000000000003
 LID=d0000000000000000000000000000004
 net=574d534801020504
 front_ssid=ca-parent-front
+if [ -n "${CA_PARENT_BOUNDED_LEAF:-}" ]; then [ "$layout" = split-upstream ] || exit 2; front_ssid=ca-split-wds; fi
 # Each logical parent advertises compatibility using its actual configured
 # backhaul SSID. All fixture APs use SAE and mandatory PMF; stations pin BSSIDs.
 key=$(printf '5c%.0s' $(seq 32))
@@ -75,6 +76,8 @@ ap(){
 	fi
 	ctrl=$phy
 	[ -z "$view" ] || ctrl=$(role_ap_socket "$vif" "$phy")
+	multi=0
+	if [ -n "${CA_PARENT_BOUNDED_LEAF:-}" ] && [ "$r" != C ]; then multi=1; fi
 	rolecmd "$r" sh -ec '
 		vif=$1 phy=$2 br=$3 band=$4 channel=$5 ssid=$6
 		umask 077
@@ -102,10 +105,11 @@ ieee80211w=2
 sae_pwe=2
 sae_password=$(cat /root/bhpsk)
 wds_sta=1
+${8:+$8}
 wds_bridge=$br
 CONF
 		hostapd -B "$dir/hostapd.conf"
-	' sh "$vif" "$phy" "$br" "$band" "$channel" "$front_ssid" "$ctrl" >"$stage/$r/ap.log" 2>&1
+	' sh "$vif" "$phy" "$br" "$band" "$channel" "$front_ssid" "$ctrl" "$( [ "$multi" = 0 ] || echo multi_ap=1 )" >"$stage/$r/ap.log" 2>&1
 }
 agent_(){
 	r=$1 id=$2 octet=$3 dev=$4 sta=$5 br=$6 bssid=$7 freq=$8; shift 8
@@ -194,6 +198,7 @@ b_sta=$(rolecmd B cat /sys/class/net/cubsta/address)
 [ "$a_sta" != "$b_sta" ]
 waitcmd 40 authorized C "$q_up" "$root_low" "$a_sta"; authorized C "$q_up" "$root_low" "$a_sta"
 waitcmd 40 authorized C "$b_up_phy" "$b_up_vif" "$b_sta"; authorized C "$b_up_phy" "$b_up_vif" "$b_sta"
+if [ -n "${CA_PARENT_BOUNDED_LEAF:-}" ]; then . "$CA_PARENT_BOUNDED_LEAF"; exit; fi
 agent_ L "$LID" 6c "$leaf_radio" cleafsta br-l "$a_bss" 5745 -parent-trial-experimental \
 	-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1 \
 	-parent-trial-measure-experimental -parent-trial-measure-ip 10.77.0.1 -parent-trial-measure-port 8191 \

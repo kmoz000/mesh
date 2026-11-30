@@ -17,6 +17,18 @@ import (
 const singleStage = "/tmp/camesh-dual-wds24-ap"
 const splitStage = "/tmp/camesh-split-wds-ap"
 
+func leafTrial(stage string) bool {
+	if stage != splitStage {
+		return false
+	}
+	st, err := os.Lstat(stage + "/front-service")
+	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm() != 0600 || st.Sys().(*syscall.Stat_t).Uid != 0 {
+		return false
+	}
+	b, err := os.ReadFile(stage + "/front-service")
+	return err == nil && string(b) == "1\n"
+}
+
 func allowed(stage string) bool {
 	for _, f := range []string{stage + "/stop", stage + "/state/closing"} {
 		if _, err := os.Lstat(f); !os.IsNotExist(err) {
@@ -40,7 +52,11 @@ func allowed(stage string) bool {
 		return false
 	}
 	now, e := strconv.ParseFloat(fields[0], 64)
-	return e == nil && now < float64(limit) && float64(limit)-now <= 55
+	bound := 55.0
+	if leafTrial(stage) {
+		bound = 103
+	}
+	return e == nil && now < float64(limit) && float64(limit)-now <= bound
 }
 
 func run() error {

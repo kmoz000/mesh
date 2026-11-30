@@ -264,7 +264,14 @@ func hold() error {
 }
 
 func main() {
-	if err := hold(); err != nil {
+	entry := hold
+	if len(os.Args) > 1 && os.Args[1] == "leaf" {
+		entry = holdLeaf
+	}
+	if len(os.Args) > 1 && os.Args[1] == "stop-leaf" {
+		entry = stopLeafProcess
+	}
+	if err := entry(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

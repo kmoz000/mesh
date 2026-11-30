@@ -1,0 +1,48 @@
+# Sourced after real A/B -> C associations by cohosted-parents.sh on a
+# dedicated hwsim guest. Only the QSDK CSA checks are replaced here.
+apd=/tmp/camesh-split-wds-ap
+[ -d "$apd" ] && [ -x "$apd/leaf-hold" ] && [ -x "$apd/leaf-guard" ] && [ ! -e "$apd/state" ]
+umask 077; mkdir -m 700 "$apd/state"
+printf '1\n' >"$apd/front-service"; cp /root/bhpsk "$apd/sae"; chmod 600 "$apd/sae"
+cat /proc/sys/kernel/random/boot_id >"$apd/state/boot"
+echo "$(( $(cut -d. -f1 /proc/uptime)+90 ))" >"$apd/state/deadline"
+echo "five_ifname=$root_high" >"$apd/ready"
+cat >"$apd/guard" <<CHECK
+DUAL_WDS_TEST_SOURCE_ONLY=1
+. "$apd/guard.source"
+pair_live(){
+	hostapd_cli -p /var/run/hostapd-$q_up -i $root_low sta $a_sta | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[WDS]' | grep -F '[MFP]' >/dev/null &&
+	hostapd_cli -p /var/run/hostapd-$b_up_phy -i $root_high sta $b_sta | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[WDS]' | grep -F '[MFP]' >/dev/null
+}
+CHECK
+chmod 700 "$apd/guard"
+host E ip addr add 198.18.56.1/30 dev endp
+leafcmd(){ rolecmd C "$apd/leaf-guard" "$@"; }
+leafcmd start "$a_bss" "$b_bss" 38
+await_leaf(){
+	for i in $(seq 100); do [ ! -e "$apd/state/leaf/stop" ] || { cat "$apd/state/leaf/holder.log"; return 1; }; [ ! -f "$apd/state/leaf/$1" ] || return 0; sleep .1; done
+	cat "$apd/state/leaf/holder.log" "$apd/state/leaf/watch.log"; return 1
+}
+await_leaf identity
+read -r lm em <"$apd/state/leaf/identity"
+rolecmd C iw dev cawds26 link | grep -Fx 'Not connected.'
+leafcmd join
+for row in "a A $a_vif $root_low" "b B $b_vif $root_high"; do
+	set -- $row; phase=$1 parent=$2 front=$3 upstream=$4
+	[ "$phase" = a ] || leafcmd move
+	await_leaf "$phase-service"
+	authorized "$parent" "$p_front" "$front" "$lm"
+	host E ip route get 198.18.56.2 from 198.18.56.1 | grep -F 'dev endp'
+	host E ping -I 198.18.56.1 -c2 -i .2 -W1 198.18.56.2 | grep '0% packet loss'
+	host E ip -4 neigh show 198.18.56.2 | grep -F "$em"
+	host Q bridge fdb show br br-c | awk -v mac="$em" -v p="$upstream.sta" '$1==mac && index($3,p)==1 && /master br-c/ {n++; print} END{exit n!=1}'
+done
+cat "$apd/state/leaf/holder.log"
+# Freeze the foreground worker; only the independent watchdog can restore.
+read -r lp ticks <"$apd/state/leaf/worker"
+[ "$(awk '{print $22}' "/proc/$lp/stat")" = "$ticks" ]
+kill -STOP "$lp"; leafcmd stop
+waitcmd 80 test -f "$apd/state/leaf/restored"
+for n in cawds26 br-l24w ca-l-port; do rolecmd C test ! -e "/sys/class/net/$n"; done
+authorized C "$q_up" "$root_low" "$a_sta"; authorized C "$b_up_phy" "$root_high" "$b_sta"
+echo leaf_stopped_with_foreground_frozen_both_upstreams_still_authorized

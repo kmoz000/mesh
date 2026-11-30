@@ -3,7 +3,7 @@
 set -eu
 umask 077
 case "$0" in
-/tmp/camesh-split-wds-ap/guard) stage=/tmp/camesh-split-wds-ap; split=1; ssid=ca-split-wds;;
+/tmp/camesh-split-wds-ap/guard|/tmp/camesh-split-wds-ap/leaf-guard) stage=/tmp/camesh-split-wds-ap; split=1; ssid=ca-split-wds;;
 *) stage=/tmp/camesh-dual-wds24-ap; split=0; ssid=ca-wds24-up;;
 esac
 s=$stage/state
@@ -16,6 +16,7 @@ private(){
 	[ ! -L "$1" ] || return 1
 	ls -ldn "$1" 2>/dev/null | awk -v m="$2" 'NR==1 && $3=="0" && ((m==700 && ($1=="drwx------" || $1=="-rwx------")) || (m==600 && $1=="-rw-------")){ok=1} END{exit !ok}'
 }
+leaf_mode(){ [ "$split" = 1 ] && private "$stage/front-service" 600 && [ "$(cat "$stage/front-service")" = 1 ] && [ "$(wc -c <"$stage/front-service")" -eq 2 ]; }
 stockid(){
 	cat /proc/sys/kernel/random/boot_id "/sys/class/net/$1/ifindex" "/sys/class/net/$1/address"
 	readlink "/sys/class/net/$1/phy80211"
@@ -140,7 +141,8 @@ publish_ready(){
 	bridge_owned || return 1
 	ap_receipt phy0 wifi0 2417 '' >"$s/new-ready" || return 1
 	if [ "$split" = 1 ]; then
-		peer_net ip -4 -o addr show dev ca-c-end | awk '$4=="198.18.54.1/30"{a++} $4=="198.18.55.1/30"{b++} END{exit !(a==1 && b==1 && NR==2)}' || return 1
+		extra=0; if leaf_mode; then extra=1; fi
+		peer_net ip -4 -o addr show dev ca-c-end | awk -v extra="$extra" '$4=="198.18.54.1/30"{a++} $4=="198.18.55.1/30"{b++} $4=="198.18.56.1/30"{c++} END{exit !(a==1 && b==1 && c==extra && NR==2+extra)}'  || return 1
 		ap_receipt phy2 wifi1 5745 'five_' >>"$s/new-ready" || return 1
 		awk -F= '$1=="ifname"{a=$2} $1=="five_ifname"{b=$2} $1=="bssid"{x=$2} $1=="five_bssid"{y=$2}
 			END{exit !(a && b && x && y && a!=b && x!=y)}' "$s/new-ready" || return 1
@@ -196,8 +198,22 @@ verify_pair()(
 	done
 	printf '%s\n%s\nsplit_upstream_forwarding=verified\n' "$a" "$b"
 )
+verify_leaf()(
+	[ "$#" = 3 ] && leaf_mode && pair_live || exit 1
+	case "$1" in a) key=ifname; radio=wifi0;; b) key=five_ifname; radio=wifi1;; *) exit 1;; esac
+	for mac in "$2" "$3"; do
+		printf '%s\n' "$mac" | grep -Eq '^([[:xdigit:]][02468ace]:)([[:xdigit:]]{2}:){4}[[:xdigit:]]{2}$' && [ "$mac" != 00:00:00:00:00:00 ] || exit 1
+	done
+	[ "$2" != "$3" ] && [ -s "$s/leaf/$1-service" ] && [ "$(awk '{print $2}' "$s/leaf/$1-service")" = "$3" ] || exit 1
+	vif=$(sed -n "s/^$key=//p" "$stage/ready")
+	proof=$(verify_peer "$vif" "$radio" "$2" "$3" 56) && pair_live || exit 1
+	printf '%s\n' "$proof"
+)
 restore(){
 	: >"$s/closing"
+	if leaf_mode && [ -d "$s/leaf" ] && [ ! -e "$s/leaf/restored" ]; then
+		private "$stage/leaf-guard" 700 && sh "$stage/leaf-guard" restore || return 1
+	fi
 	(
 	exec 9>"$s/lock"; lock_fd 9 8 || exit 1
 	exec 8>"$s/hold.lock"; lock_fd 8 9 || exit 1
@@ -240,19 +256,21 @@ start(){
 	[ ! -e "$stage/ready" ] && [ ! -e "$stage/stop" ] && [ ! -e "$stage/restored" ] && [ ! -e "/sys/class/net/$br" ] || return 1
 	mkdir -m 700 "$s" || return 1
 	cat "$csa/deadline" >"$s/csa-deadline" || return 1
+	cap=83; if leaf_mode; then cap=133; fi
 	due=$(cat "$s/csa-deadline"); case "$due" in ''|0*|*[!0-9]*) return 1;; esac
 	now=$(uptime_s)
 	if [ "$split" = 1 ]; then
 		cat "$csa5/deadline" >"$s/csa5-deadline" || return 1
 		due5=$(cat "$s/csa5-deadline"); case "$due5" in ''|0*|*[!0-9]*) return 1;; esac
-		[ "$due" -le "$((now+83))" ] && [ "$due5" -le "$((now+83))" ] || return 1
+		[ "$due" -le "$((now+cap))" ] && [ "$due5" -le "$((now+cap))" ] || return 1
 		[ "$due5" -ge "$due" ] || due=$due5
 	fi
-	[ "$due" -ge "$((now+36))" ] && [ "$due" -le "$((now+83))" ] || return 1
+	[ "$due" -ge "$((now+36))" ] && [ "$due" -le "$((now+cap))" ] || return 1
 	echo "$((due-30))" >"$s/deadline"
 	csa_live || return 1
 	addresses=$(ip -4 -o addr show) && routes=$(ip -4 route show table all) || return 1
 	if printf '%s\n' "$addresses" "$routes" | grep -Eq '198\.18\.(54|55)\.'; then return 1; fi
+	if leaf_mode && printf '%s\n' "$addresses" "$routes" | grep -Eq '198\.18\.56\.'; then return 1; fi
 	private_inventory >"$s/initial-inventory" || return 1
 	cat /proc/sys/kernel/random/boot_id >"$s/boot"
 	{ printf '02'; head -c 5 /dev/urandom | hexdump -ve '1/1 ":%02x"'; echo; } >"$s/mac"
@@ -276,4 +294,4 @@ start(){
 }
 [ "${DUAL_WDS_TEST_SOURCE_ONLY:-0}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 [ "$0" = "$stage/guard" ] || exit 2
-case "${1:-}" in start) start;; watch|backup) watch "$1";; verify) shift; verify_pair "$@";; stop) : >"$stage/stop";; *) exit 2;; esac
+case "${1:-}" in start) start;; watch|backup) watch "$1";; verify) shift; verify_pair "$@";; leaf-verify) shift; verify_leaf "$@";; stop) : >"$stage/stop";; *) exit 2;; esac
