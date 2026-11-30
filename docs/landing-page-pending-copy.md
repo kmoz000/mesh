@@ -32,3 +32,11 @@ A separate full-size TCP run used the native links’ 1,500-byte MTU. A real Wi-
 **Measured client handoff copy**
 
 A managed T2 station completed all ten requested WPA3-protected handoffs between two network identities on the same AP radio. The access point measured a median TCP reply gap of 1.267 seconds. The longest gap measured by the client was 1.801 seconds. Roaming between physically separate access points still requires a field result. [AP packet captures](validation/t2-managed-protected-roam10-root-2026-11-30.md) · [Client measurements](validation/t2-protected-roam-ten-relay-2026-11-30.md)
+
+**On-device learning**
+
+Each relay learns from its own deterministic link-health rules. On a T2 relay, the adaptive model agreed with 16 of 17 healthy readings, up from zero for the frozen model. A local learning update took a median of 3.1 microseconds on that relay. In a separate congestion trial, a traffic counter gave the same two early warnings as the congestion model and fewer false alarms. The mesh uses deterministic rules for recovery. [On-device measurements](validation/t2-live-rule-prior-2026-11-30.md) · [Congestion forecasts](validation/t2-congestion-transfer-2026-11-30.md)
+
+**Wi-Fi client throughput**
+
+A T2 station on a single 5 GHz, 80 MHz Wi-Fi 7 hop delivered 1.672 Gbit/s upload and 1.658 Gbit/s download in separate TCP runs. Both used a standard 1,500-byte MTU. [Measured client goodput](validation/t2-fronthaul5-mtu-root-2026-11-30.md)
