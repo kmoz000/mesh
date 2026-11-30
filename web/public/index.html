@@ -888,9 +888,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
         fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
         <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
-      <p class="heal-note">When a wired TCP service stopped responding on a T2, the relay moved its dedicated route to Wi-Fi.
-        The service delivered the expected HTTP response on Ethernet, on Wi-Fi during the fault, and again on Ethernet after recovery.
-        <a href="validation/evidence/t2-wired-tcp-service-2026-11-30/README.md">Physical wired failover results</a>.</p>
+      <p class="heal-note">On two physical T2 routers, the published RC4 relay recovered a dedicated TCP service on Wi-Fi
+        within 2.52 seconds of a wired TCP fault. After the fault cleared, it verified Ethernet again within 4.95 seconds.
+        The same source received the expected HTTP response on all three legs of this trial.
+        <a href="validation/evidence/t2-wired-tcp-service-2026-11-30/rc4/README.md">Published binary and measured timing bounds</a>.</p>
       <p class="heal-note">In four OpenWrt Wi-Fi 7 simulation runs, RC3’s longest gaps between ping replies were 2.24 and 2.30 seconds.
         With revised probe timing, the gaps fell to 1.74 and 1.70 seconds. All four runs returned the TCP service to the primary radio.
         <a href="validation/evidence/hwsim-service-cadence-2026-11-30/README.md">Simulation and packet traces</a>.</p>
