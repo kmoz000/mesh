@@ -12,3 +12,5 @@ With eight bulk TCP streams traveling from relay to root, the highest tested off
 The steps were 20% apart. Rates between the last two tested offers remain unresolved. All 44 independent Ethernet management checks succeeded. Both routers retained their original boot, channel, network and wireless configuration hashes, restored all eight receive queue masks to zero and passed their post-test Wi-Fi probes. The comparison at [2.10 Gbit/s offered](../README.md) used the same application and path. It exceeded 10 ms on both repeats.
 
 Run `PYTHONDONTWRITEBYTECODE=1 python3 replay.py` here to reproduce the [complete search](results.json) from the four archived iperf3 and application captures.
+
+The candidate Linux ARM64 `cameshd radio calibrate` command reproduced the application-qualified point across all eight stock, paced and descending windows. [Command inputs and outputs](../../t2-application-calibration-replay/README.md)
