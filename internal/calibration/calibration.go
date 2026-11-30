@@ -13,6 +13,7 @@ type Point struct {
 	Profile    string  `json:"profile"`
 	OfferedBPS *uint64 `json:"offered_bps"`
 	Unpaced    bool    `json:"unpaced,omitempty"`
+	QdiscBPS   uint64  `json:"qdisc_bps,omitempty"`
 }
 
 type TCPCounters struct {
@@ -29,12 +30,13 @@ type TCPObservation struct {
 type Window struct {
 	Point
 	TCPCounters
-	ID        string   `json:"run_id"`
-	Condition string   `json:"condition"`
-	Receiver  *uint64  `json:"receiver_bps"`
-	P95       *float64 `json:"loaded_p95_ms"`
-	Sent      int      `json:"probes_sent"`
-	Received  *int     `json:"probes_received"`
+	QdiscSentBytes *uint64  `json:"qdisc_sent_bytes,omitempty"`
+	ID             string   `json:"run_id"`
+	Condition      string   `json:"condition"`
+	Receiver       *uint64  `json:"receiver_bps"`
+	P95            *float64 `json:"loaded_p95_ms"`
+	Sent           int      `json:"probes_sent"`
+	Received       *int     `json:"probes_received"`
 }
 
 type Limits struct {
@@ -55,16 +57,25 @@ type Search struct {
 	MaxRuns    int    `json:"max_runs_per_direction"`
 }
 
+type QueueSearch struct {
+	Profile    string `json:"profile"`
+	Min        uint64 `json:"min_qdisc_bps"`
+	Max        uint64 `json:"max_qdisc_bps"`
+	Resolution uint64 `json:"resolution_bps"`
+	MaxRuns    int    `json:"max_runs_per_direction"`
+}
+
 type Direction struct {
 	Baseline Point    `json:"baseline"`
 	Runs     []Window `json:"runs"`
 }
 
 type Campaign struct {
-	Condition  string               `json:"condition"`
-	Limits     Limits               `json:"limits"`
-	Search     *Search              `json:"search,omitempty"`
-	Directions map[string]Direction `json:"directions"`
+	Condition   string               `json:"condition"`
+	Limits      Limits               `json:"limits"`
+	QueueSearch *QueueSearch         `json:"queue_search,omitempty"`
+	Search      *Search              `json:"search,omitempty"`
+	Directions  map[string]Direction `json:"directions"`
 }
 
 type Measured struct {
@@ -88,6 +99,7 @@ type Probe struct {
 	Action     string `json:"action"`
 	Profile    string `json:"profile,omitempty"`
 	OfferedBPS uint64 `json:"offered_bps,omitempty"`
+	QdiscBPS   uint64 `json:"qdisc_bps,omitempty"`
 	Reason     string `json:"reason"`
 }
 
@@ -101,16 +113,17 @@ type Result struct {
 }
 
 func validPoint(p Point) bool {
-	return strings.TrimSpace(p.Profile) != "" && ((p.Unpaced && p.OfferedBPS == nil) || (!p.Unpaced && p.OfferedBPS != nil && *p.OfferedBPS > 0))
+	return strings.TrimSpace(p.Profile) != "" && ((p.Unpaced && p.OfferedBPS == nil) || (!p.Unpaced && p.QdiscBPS == 0 && p.OfferedBPS != nil && *p.OfferedBPS > 0))
 }
 
 type key struct {
 	profile string
 	offer   uint64
+	queue   uint64
 }
 
 func (p Point) key() key {
-	k := key{profile: p.Profile}
+	k := key{profile: p.Profile, queue: p.QdiscBPS}
 	if p.OfferedBPS != nil {
 		k.offer = *p.OfferedBPS
 	}
@@ -148,6 +161,8 @@ func (m *Measured) observe(r Window, l Limits) error {
 	}
 	overTCP := l.RetransPerGiB != nil && tcpRate != nil && *tcpRate > *l.RetransPerGiB
 	switch {
+	case r.QdiscBPS > 0 && (r.QdiscSentBytes == nil || r.ReceiverBytes == nil || *r.QdiscSentBytes < *r.ReceiverBytes || *r.QdiscSentBytes == 0):
+		m.Incomplete++
 	case r.Sent < l.Samples:
 		m.Incomplete++
 	case overTCP || loss > *l.Loss || (r.P95 != nil && *r.Received >= l.Samples && *r.P95 > l.P95):
@@ -178,6 +193,9 @@ func Evaluate(c Campaign) (map[string]Result, error) {
 	if s := c.Search; s != nil && (strings.TrimSpace(s.Profile) == "" || s.Min == 0 || s.Max < s.Min || s.Resolution == 0 || s.MaxRuns <= 0) {
 		return nil, errors.New("invalid search profile, offer bounds, resolution or run budget")
 	}
+	if s := c.QueueSearch; s != nil && (c.Search != nil || strings.TrimSpace(s.Profile) == "" || s.Min == 0 || s.Max < s.Min || s.Resolution == 0 || s.MaxRuns <= 0) {
+		return nil, errors.New("queue search needs an exclusive profile, positive bounds, resolution and run budget")
+	}
 	results := map[string]Result{}
 	for name, d := range c.Directions {
 		if name != "up" && name != "down" {
@@ -193,13 +211,19 @@ func Evaluate(c Campaign) (map[string]Result, error) {
 }
 
 func direction(c Campaign, d Direction) (Result, error) {
-	if !validPoint(d.Baseline) {
+	if !validPoint(d.Baseline) || (c.QueueSearch != nil && !d.Baseline.Unpaced) {
 		return Result{}, errors.New("invalid baseline")
 	}
 	r := Result{Selected: d.Baseline, Decision: "retain_baseline", Ceiling: "unknown", Points: []*Measured{}}
 	seen := map[string]bool{}
 	points := map[key]*Measured{}
 	for _, run := range d.Runs {
+		if c.QueueSearch != nil && !run.Unpaced {
+			return Result{}, errors.New("queue search requires unpaced traffic in every window")
+		}
+		if run.QdiscBPS == 0 && run.QdiscSentBytes != nil {
+			return Result{}, errors.New("queue counter supplied without a queue ceiling")
+		}
 		if run.Condition != c.Condition || strings.TrimSpace(run.ID) == "" || seen[run.ID] || !validPoint(run.Point) {
 			return Result{}, errors.New("unmatched condition, repeated or missing run ID, or invalid operating point")
 		}
@@ -220,7 +244,10 @@ func direction(c Campaign, d Direction) (Result, error) {
 		if a.profile != b.profile {
 			return a.profile < b.profile
 		}
-		return a.offer < b.offer
+		if a.offer != b.offer {
+			return a.offer < b.offer
+		}
+		return a.queue < b.queue
 	})
 	base := points[d.Baseline.key()]
 	for _, p := range r.Points {
@@ -245,6 +272,10 @@ func direction(c Campaign, d Direction) (Result, error) {
 	if c.Search != nil {
 		v := nextProbe(*c.Search, c.Limits, r.Points, len(d.Runs))
 		r.Next = &v
+	}
+	if c.QueueSearch != nil {
+		next := nextQueueProbe(*c.QueueSearch, c.Limits, r.Points, len(d.Runs))
+		r.Next = &next
 	}
 	return r, nil
 }

@@ -13,7 +13,7 @@ func nextProbe(s Search, l Limits, points []*Measured, runs int) Probe {
 	inRange := map[uint64]*Measured{}
 	var safe, unpaced *Measured
 	for _, p := range points {
-		if p.Profile != s.Profile {
+		if p.Profile != s.Profile || p.QdiscBPS != 0 {
 			continue
 		}
 		if p.Unpaced {
