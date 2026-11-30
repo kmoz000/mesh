@@ -1,0 +1,13 @@
+1.09
+0.00
+0.11
+initial_signal_dbm=-85
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+7.53
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=14897255 download_bps=14858932 connect_us=13308
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=15161050 download_bps=15145067 connect_us=624
+packet_capture_connect_ms baseline_upload=12.319 baseline_download=12.836 candidate_upload=0.103 candidate_download=0.297
+0.01
+sent=139 received=127 max_reply_gap_ms=487.2
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=3 bssid=420000000000

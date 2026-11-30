@@ -180,7 +180,7 @@ case "${1:-}" in
 	parent-unpinned-fault) . /root/parent-switch.sh; parent_unpinned fault ;;
 	parent-unpinned-strong-fault) . /root/parent-switch.sh; parent_unpinned strong-fault ;;
 	parent-proof-return) . /root/parent-switch.sh; parent_proof_return ;;
-	parent-cold-rc5|parent-cold-next|parent-switch|parent-partial-revocation|parent-rollback|parent-service-gain|parent-service-rotation|parent-service-loss|parent-degraded-relay|parent-proof-recovery) . /root/parent-switch.sh; parent_switch "$1" ;;
+	parent-handshake-negative|parent-handshake-gain|parent-cold-rc5|parent-cold-next|parent-switch|parent-partial-revocation|parent-rollback|parent-service-gain|parent-service-rotation|parent-service-loss|parent-degraded-relay|parent-proof-recovery) . /root/parent-switch.sh; parent_switch "$1" ;;
 	up|down|view) "$1" ;;
 	in) shift; in_ "$@" ;;
 	wait) shift; wait_ "$@" ;;

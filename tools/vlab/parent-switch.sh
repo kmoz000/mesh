@@ -57,13 +57,19 @@ parent_switch() {
 	fi
 	measure_ip=
 	case "$case_name" in
-		parent-service-gain|parent-service-rotation|parent-degraded-relay) measure_node=C; measure_ip=10.77.0.1 ;;
+		parent-service-gain|parent-service-rotation|parent-degraded-relay|parent-handshake-negative|parent-handshake-gain) measure_node=C; measure_ip=10.77.0.1 ;;
 		parent-service-loss) measure_node=A; measure_ip=10.77.0.2 ;;
 	esac
 	down; mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB" || return 1
 	radios
 	set -- $(cat "$LAB/phys")
 	node C "$1" "$2"; node A "$3" "$4"; node B "$5" "$6"
+	case "$case_name" in
+		parent-handshake-*)
+			for space in A B C; do
+				in_ "$space" sh -c 'cat >/root/cameshd && chmod 700 /root/cameshd' < /tmp/ca-handshake-binary || return 1
+			done ;;
+	esac
 	in_ C ip addr add 10.77.0.1/24 dev br-mesh
 	in_ A ip addr add 10.77.0.2/24 dev br-mesh
 	case "$case_name" in
@@ -87,7 +93,7 @@ parent_switch() {
 	supplicant A; supplicant B; bridge_sta A; bridge_sta B
 	parent_agent A "$AID" "$KEY_A" wl-low "$root_bss"
 	initial_bss=$relay_bss target_bss=$root_bss
-	if [ "$case_name" = parent-degraded-relay ]; then
+	if [ "$case_name" = parent-degraded-relay ] || [ "${case_name#parent-handshake-}" != "$case_name" ]; then
 		initial_bss=$root_bss target_bss=$relay_bss
 	fi
 	case "$case_name" in
@@ -149,8 +155,24 @@ parent_switch() {
 		# hosted on its old relay now crosses the impaired hop.
 		port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
 		case "$port" in wmbh0.sta[0-9]*) ;; *) return 1 ;; esac
-		in_ C tc qdisc add dev "$port" root netem delay 4ms rate 30mbit || return 1
-		if [ "$case_name" = parent-degraded-relay ]; then
+		case "$case_name" in
+			parent-handshake-*)
+				# Both paths share the same bidirectional payload pacing. Only
+				# SYN+ACK from the service on B's old direct WDS egress is delayed.
+				for space in B C; do
+					in_ "$space" tc qdisc add dev br-mesh root netem rate 16mbit || return 1
+				done
+				in_ C tc qdisc add dev "$port" root handle 1: htb default 10 || return 1
+				for band in 10 20; do
+					in_ C tc class add dev "$port" parent 1: classid "1:$band" htb rate 1gbit quantum 1514 || return 1
+				done
+				in_ C tc qdisc add dev "$port" parent 1:20 handle 30: netem delay 12ms || return 1
+				in_ C tc filter add dev "$port" protocol ip parent 1: prio 1 u32 match ip protocol 6 0xff match ip sport 8191 0xffff match u8 0x12 0x12 at 33 flowid 1:20 || return 1
+				in_ B sh -c 'tcpdump -s 100 -U -n -i br-mesh -w /tmp/handshakes.pcap "tcp port 8191 and tcp[tcpflags] & tcp-syn != 0" >/tmp/capture.log 2>&1 </dev/null & echo $! >/tmp/capture.pid'
+				wait_ 3 in_ B grep -q listening /tmp/capture.log || return 1 ;;
+			*) in_ C tc qdisc add dev "$port" root netem delay 4ms rate 30mbit || return 1 ;;
+		esac
+		if [ "$case_name" = parent-degraded-relay ] || [ "${case_name#parent-handshake-}" != "$case_name" ]; then
 			# In this case only the leaf's direct WDS port is rate limited.
 			# The hwsim debugfs write interprets the unsigned input as s32.
 			in_ C iw dev wmbh0 set txpower fixed 0 || return 1
@@ -163,6 +185,9 @@ parent_switch() {
 			in_ A tc qdisc add dev wmbhsta0 root netem delay 4ms rate 30mbit || return 1
 		fi
 		in_ "$measure_node" sh -c "/root/wmesh-measure-endpoint -listen '$measure_ip:8191' -path /probe.bin -bytes 1048576 </dev/null >/tmp/service.log 2>&1 &"
+		if [ "$case_name" = parent-handshake-negative ]; then
+			expected_bss=$root_bss proof_node=C proof_sock=$root_ctrl proof_iface=wmbh0
+		fi
 		if [ "$case_name" = parent-service-loss ]; then
 			expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
 		fi
@@ -221,24 +246,48 @@ parent_switch() {
 		# Tie both complete measurements to the reconciled directive.
 		trial_id=$(in_ C sed -n 's/.*parent-trial: reconciled id=\([0-9]*\) .*/\1/p' /tmp/wmeshd.log | tail -1)
 		for stage in baseline candidate; do
-			in_ B grep -Eq "parent-service: id=$trial_id stage=$stage .* upload_bps=[1-9][0-9]* download_bps=[1-9][0-9]* connect_us=[1-9][0-9]*$" /tmp/wmeshd.log || return 1
+			in_ B grep -Eq "parent-service: id=$trial_id stage=$stage .* upload_bps=[1-9][0-9]* download_bps=[1-9][0-9]* connect_us=[1-9][0-9]*( upload_connect_us=[1-9][0-9]*)?$" /tmp/wmeshd.log || return 1
 		done
 		in_ B awk -v id="id=$trial_id" -v mode="$case_name" '
 			$1=="parent-service:" && $2==id {
-				split($5,u,"="); split($6,d,"="); split($7,l,"=")
-				if ($3=="stage=baseline") {up=u[2]+0; down=d[2]+0; latency=l[2]+0}
-				if ($3=="stage=candidate") {u2=u[2]+0; d2=d[2]+0; l2=l[2]+0}
+				split($5,u,"="); split($6,d,"="); split($7,l,"="); split($8,h,"=")
+				if ($3=="stage=baseline") {up=u[2]+0; down=d[2]+0; latency=l[2]+0; upload_latency=h[2]+0}
+				if ($3=="stage=candidate") {u2=u[2]+0; d2=d[2]+0; l2=l[2]+0; h2=h[2]+0}
 			}
 			END {
 				if (!up || !down || !latency || !u2 || !d2 || !l2) exit 1
 				gain=(u2<d2?u2:d2)>1.10*(up<down?up:down)
-				accept=gain && u2>=0.9*up && d2>=0.9*down && l2<=1.10*latency
-				exit accept!=(mode!="parent-service-loss")
+				rates_ok=u2>=0.9*up && d2>=0.9*down
+				latencies_ok=l2<=1.10*latency && (!upload_latency || !h2 || h2<=1.10*upload_latency)
+				baseline_min=(latency<upload_latency?latency:upload_latency)
+				target_max=(l2>h2?l2:h2)
+				latency_gain=upload_latency>0 && h2>0 && target_max<0.90*baseline_min
+				accept=rates_ok && ((gain && latencies_ok) || latency_gain)
+				if (mode ~ /^parent-handshake-/ && (gain || !rates_ok || u2>1.10*up || d2>1.10*down)) exit 1
+				if (mode=="parent-handshake-gain" && !latency_gain) exit 1
+				if (mode !~ /^parent-handshake-/ && mode!="parent-service-loss" && !gain) exit 1
+				exit accept!=(mode!="parent-service-loss" && mode!="parent-handshake-negative")
 			}' /tmp/wmeshd.log || return 1
 		outcome=2
-		[ "$case_name" != parent-service-loss ] || outcome=3
+		case "$case_name" in parent-service-loss|parent-handshake-negative) outcome=3 ;; esac
 		in_ C grep -q "reconciled id=$trial_id node=$BID outcome=$outcome bssid=$(echo "$expected_bss" | tr -d :)" /tmp/wmeshd.log || return 1
 	fi
+	case "$case_name" in
+		parent-handshake-*)
+			in_ B sh -c 'kill -INT "$(cat /tmp/capture.pid)"'
+			in_ B tcpdump -tt -nn -r /tmp/handshakes.pcap 2>/dev/null | awk '
+				$7=="[S]," {start[$3]=$1}
+				$7=="[S.]," {
+					port=$5; sub(/:$/, "", port)
+					if (!(port in start)) exit 1
+					rtt[++n]=1000*($1-start[port]); delete start[port]
+				}
+				END {
+					if (n!=4) exit 1
+					printf "packet_capture_connect_ms baseline_upload=%.3f baseline_download=%.3f candidate_upload=%.3f candidate_download=%.3f\n",rtt[1],rtt[2],rtt[3],rtt[4]
+					if (rtt[1]<11 || rtt[2]<11 || (rtt[3]>rtt[4]?rtt[3]:rtt[4])>=0.9*(rtt[1]<rtt[2]?rtt[1]:rtt[2])) exit 1
+				}' || return 1 ;;
+	esac
 	if [ "$final" != "$expected_bss" ]; then
 		echo "expected_parent=$expected_bss actual_parent=$final" >&2
 		in_ C grep 'parent-trial:' /tmp/wmeshd.log >&2
