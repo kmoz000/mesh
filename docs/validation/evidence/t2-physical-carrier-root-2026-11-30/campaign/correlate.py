@@ -1,6 +1,7 @@
 """Print per-cycle root-clock witnesses from tcpdump text (optionally gzip-compressed)."""
 import csv
 import gzip
+import math
 import re
 import sys
 from collections import Counter
@@ -42,12 +43,14 @@ if offset_lo > offset_hi:
 # samples, allowing for clock drift between the carrier run and calibration.
 padding = 0.1
 carrier = []
+last_up_before_loss = []
 for n in range(1, 11):
     rows = [tuple(r.split(",")) for r in lines(f"carrier-{n}.csv")[1:]]
     drops = [float(t) for t, c in rows if c == "0"]
     if not drops or rows[-1][1] != "1":
         raise ValueError(f"Missing physical carrier receipts for cycle {n}")
     first_restored = next(float(t) for t, c in rows if c == "1" and float(t) > drops[-1])
+    last_up_before_loss.append(max((float(t) for t, c in rows if c == "1" and float(t) < drops[0]), default=None))
     carrier.append((float(rows[0][0]), drops[0], drops[-1], first_restored, len(drops)))
 spans = []
 for i, (begin, down, last_down, restored, samples) in enumerate(carrier):
@@ -107,6 +110,23 @@ def counts(port, first, last):
 
 
 writer = csv.writer(sys.stdout, lineterminator="\n")
+if sys.argv[2:] == ["--latency"]:
+    writer.writerow(["cycle", "wifi_tcp_upper_ms", "wired_tcp_upper_ms"])
+    for i, row in enumerate(carrier):
+        bounds = []
+        # Physical transitions occur after the last old-state reading.
+        # Use the earliest plausible time for that reading and require both
+        # packets of each new-path handshake inside the strict new-state window.
+        for phase, (port, old) in enumerate(((ports[1], last_up_before_loss[i]), (ports[0], row[2]))):
+            if old is None:
+                bounds.append("")
+                continue
+            _, _, first, last, _ = spans[2 * i + phase]
+            confirmed = min(b for a, b in pairs[port] if first <= a <= b <= last)
+            bounds.append(math.ceil(1000 * (confirmed - (old + offset_lo - padding))))
+        writer.writerow([i + 1, *bounds])
+    sys.exit(0)
+
 writer.writerow(["cycle", "carrier", "first_utc_epoch", "last_utc_epoch", "state_samples", "vlan_syn_pairs", "wds_syn_pairs", "flow_client_port", "vlan_data_packets", "wds_data_packets", "vlan_ack_progress_bytes", "wds_ack_progress_bytes"])
 for cycle, up, start, end, sample_count in spans:
     v, w = (counts(port, start, end) for port in ports)

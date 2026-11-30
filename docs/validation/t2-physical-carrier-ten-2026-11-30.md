@@ -2,6 +2,8 @@
 
 On 2026-11-30, an isolated client on relay T2 `.39` maintained a DHCP lease `198.18.88.3/29` while the actual SSDK port-1 PHY powering `eth0` was turned off and on ten times. Root T2 `.38` offered the same destination on an isolated tagged Ethernet port and an independently authenticated native four-address WDS path. A local relay watcher restored the PHY and removed a narrowly scoped 6 GHz management SSH rule; the root had independent fixture and firewall timers. The production routes and stock wireless service were untouched.
 
+The relay ran the event-driven uplink hardware harness from `5b3933c`, SHA-256 `a55f7e32b7f251cc2785341344403a5435ea2312aa331435dd48b2611edbc562`. The harness uses the same Linux carrier listener and bridge manager that ship in `cameshd`; the station and AP came from alpha.6.
+
 The relay Manager selected native `csta88` and then `eth0.4091` in **all ten cycles**. Each raw 100 ms carrier log contains a sampled 0 and ends at 1. Root independently matched source-bound client TCP SYN/SYN-ACK traffic on WDS during all ten strict carrier-down windows, no VLAN response in those windows, and wired responses during every restored window. Its independent per-port data and cleanup evidence are in [the root hardware report](t2-physical-carrier-root-2026-11-30.md). The relay's 1500 source-bound connection attempts at 100 ms intervals yielded 1378 successes and 122 failures; the worst last-good to next-good interval was **1.600 s**. This meets the 5 s target for this isolated client and fault schedule. The maximum is an observed sample gap, not a bound on all network conditions.
 
 | Cycle | First sampled carrier 0, relay uptime s | Last sampled carrier 0, relay uptime s | Manager Wi-Fi → wired selections, UTC |
