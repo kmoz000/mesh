@@ -12,6 +12,14 @@ import (
 // checks. A scan cache has no usable estimate of target capacity.
 func AdmitDegradedTrial(now, reportAt time.Time, maxAge time.Duration,
 	current wmproto.LinkRecord, candidate pathtelemetry.Candidate) bool {
+	return AdmitMeasuredTrial(now, reportAt, maxAge, current, candidate, pathtelemetry.SlowServiceEvidence{})
+}
+
+// AdmitMeasuredTrial retains the RF qualification of the candidate and the
+// fresh, bidirectional incumbent. Independently observed service latency may
+// justify measuring an alternative even on a strong incumbent radio link.
+func AdmitMeasuredTrial(now, reportAt time.Time, maxAge time.Duration,
+	current wmproto.LinkRecord, candidate pathtelemetry.Candidate, service pathtelemetry.SlowServiceEvidence) bool {
 	if now.IsZero() || reportAt.IsZero() || reportAt.After(now) || maxAge <= 0 ||
 		now.Sub(reportAt)+time.Duration(current.AgeMs)*time.Millisecond > maxAge ||
 		now.Sub(reportAt)+time.Duration(candidate.AgeMS)*time.Millisecond > maxAge ||
@@ -26,6 +34,8 @@ func AdmitDegradedTrial(now, reportAt time.Time, maxAge time.Duration,
 	// retry counter saturates at 255; zero on an old report may mean unknown.
 	lowSNR := current.RSSI < 0 && current.NoiseDBm < 0 &&
 		int(current.RSSI)-int(current.NoiseDBm) < 18
-	return current.RetryPermil >= 160 || lowSNR ||
+	slow := service.Aged(now.Sub(reportAt))
+	return (slow.Valid() && time.Duration(slow.OldestAgeMS)*time.Millisecond <= maxAge) ||
+		current.RetryPermil >= 160 || lowSNR ||
 		(current.RSSI <= -75 && current.RSSI >= -120)
 }

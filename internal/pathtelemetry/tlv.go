@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"regexp"
 	"sort"
+	"time"
 )
 
 const (
@@ -29,6 +30,7 @@ const (
 	typeParentProof    = 8  // challenged fresh AP station readback; never cached visibility
 	typeClientRoute    = 9  // opt-in routed client prefix readback, not actuation proof
 	typeRouteOutcome   = 10 // acknowledgment of route prepare/commit/withdraw
+	typeSlowService    = 12 // optional current-BSSID service evidence
 	typeServiceMeasure = 11 // optional exact-target measurement gate; older v3 decoders skip it
 	flagKnown          = 0x80
 	knownAKMs          = AKMSAE | AKMPSK | AKMOWE | AKMEAP
@@ -229,7 +231,17 @@ type SlowServiceEvidence struct {
 }
 
 func (s SlowServiceEvidence) Valid() bool {
-	return s.Samples >= 3 && s.BudgetMS > 0 && s.MinConnectMS > s.BudgetMS && s.OldestAgeMS <= 10000
+	return s.Samples >= 3 && s.BudgetMS > 0 && s.MinConnectMS > s.BudgetMS &&
+		s.OldestAgeMS <= 10000 && int(s.OldestAgeMS) >= (int(s.Samples)-1)*1000
+}
+
+// Aged advances the oldest observation to the report or decision time.
+func (s SlowServiceEvidence) Aged(elapsed time.Duration) SlowServiceEvidence {
+	if !s.Valid() || elapsed < 0 || elapsed > time.Duration(10000-s.OldestAgeMS)*time.Millisecond {
+		return SlowServiceEvidence{}
+	}
+	s.OldestAgeMS += uint16((elapsed + time.Millisecond - 1) / time.Millisecond)
+	return s
 }
 
 // DirectiveState is an agent-boot scoped gate snapshot. Present distinguishes
@@ -415,6 +427,17 @@ func Append(dst []byte, e Extras) ([]byte, error) {
 			dst = append(dst, typeServiceMeasure, 0, 6)
 			dst = append(dst, r.TargetBSSID[:]...)
 		}
+		if v := r.SlowService; v != (SlowServiceEvidence{}) {
+			if !r.ServiceMeasureReady || !v.Valid() {
+				return dst[:start], ErrInvalid
+			}
+			dst = append(dst, typeSlowService, 0, 13)
+			dst = append(dst, r.CurrentBSSID[:]...)
+			dst = append(dst, v.Samples)
+			dst = binary.BigEndian.AppendUint16(dst, v.BudgetMS)
+			dst = binary.BigEndian.AppendUint16(dst, v.MinConnectMS)
+			dst = binary.BigEndian.AppendUint16(dst, v.OldestAgeMS)
+		}
 	} else if r != (TrialReadiness{}) {
 		return dst[:start], ErrInvalid
 	}
@@ -473,6 +496,8 @@ func Parse(raw []byte, out *Extras) error {
 	var result Extras
 	var serviceBSSID [6]byte
 	serviceSeen := false
+	var slow SlowServiceEvidence
+	var slowBSSID [6]byte
 	for len(raw) > 0 {
 		if len(raw) < 3 {
 			return ErrInvalid
@@ -576,6 +601,15 @@ func Parse(raw []byte, out *Extras) error {
 				return ErrInvalid
 			}
 			result.TrialReadiness = r
+		case typeSlowService:
+			if slow.Samples != 0 || len(value) != 13 {
+				return ErrInvalid
+			}
+			copy(slowBSSID[:], value[:6])
+			slow = SlowServiceEvidence{Samples: value[6], BudgetMS: binary.BigEndian.Uint16(value[7:9]), MinConnectMS: binary.BigEndian.Uint16(value[9:11]), OldestAgeMS: binary.BigEndian.Uint16(value[11:13])}
+			if !slow.Valid() || !validMAC(slowBSSID) {
+				return ErrInvalid
+			}
 		case typeServiceMeasure:
 			if serviceSeen || len(value) != 6 {
 				return ErrInvalid
@@ -647,6 +681,12 @@ func Parse(raw []byte, out *Extras) error {
 			return ErrInvalid
 		}
 		result.TrialReadiness.ServiceMeasureReady = true
+	}
+	if slow.Samples != 0 {
+		if !serviceSeen || slowBSSID != result.TrialReadiness.CurrentBSSID {
+			return ErrInvalid
+		}
+		result.TrialReadiness.SlowService = slow
 	}
 	for i := 0; i < result.NumParentStations; i++ {
 		owned := false

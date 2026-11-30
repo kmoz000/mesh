@@ -156,6 +156,21 @@ func TestDegradedDirectLinkCanTrialLongerRootwardAlternate(t *testing.T) {
 	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
 		t.Fatalf("healthy direct link explored: %+v", d)
 	}
+	readiness := &nodes[1].PathTelemetry.TrialReadiness
+	readiness.SlowService = pathtelemetry.SlowServiceEvidence{Samples: 3, BudgetMS: 5, MinConnectMS: 12, OldestAgeMS: 2000}
+	if d, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status != coord.ScheduleReady || d.Directive.TargetBSSID != relayAP.BSSID {
+		t.Fatalf("eligible measured alternative missing: %v %+v", status, d)
+	}
+	readiness.SlowService.OldestAgeMS = 10000
+	nodes[1].LastReport = now.Add(-time.Second)
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
+		t.Fatal("stale source-path evidence admitted")
+	}
+	readiness.SlowService.OldestAgeMS = 2000
+	nodes[1].PathTelemetry.Candidates[0].SignalDBm = -82
+	if _, status := choosePathDirective(root, local, nodes, applied, proof, now, 7, policy, nil); status == coord.ScheduleReady {
+		t.Fatal("weak target admitted from slow source service")
+	}
 }
 
 func TestAdaptiveParentRetryCooldown(t *testing.T) {

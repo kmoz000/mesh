@@ -3,6 +3,7 @@ package pathtelemetry
 import (
 	"reflect"
 	"testing"
+	"time"
 )
 
 func TestTrialReadinessTLVRoundTripAndNoncriticalExtension(t *testing.T) {
@@ -65,5 +66,45 @@ func TestTrialReadinessServiceMeasurementProofRoundTrip(t *testing.T) {
 	// ignore type 11. Its view remains a valid non-measured readiness record.
 	if err := Parse(wire[:18], &got); err != nil || got.TrialReadiness.ServiceMeasureReady {
 		t.Fatalf("base readiness changed: %+v %v", got.TrialReadiness, err)
+	}
+}
+
+func TestSlowServiceNeedsExactCurrentAndMeasuredTarget(t *testing.T) {
+	r := TrialReadiness{Present: true, Radio: 2, CurrentBSSID: [6]byte{2, 1, 2, 3, 4, 5},
+		TargetBSSID: [6]byte{2, 1, 2, 3, 4, 6}, FrequencyMHz: 5180, ServiceMeasureReady: true,
+		SlowService: SlowServiceEvidence{Samples: 3, BudgetMS: 6, MinConnectMS: 10, OldestAgeMS: 4800}}
+	wire, err := Append(nil, Extras{TrialReadiness: r})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const offset = 27 // 18-byte readiness and 9-byte measurement capability
+	extension := wire[offset:]
+	var got Extras
+	if len(extension) != 16 || extension[0] != typeSlowService || Parse(wire, &got) != nil || got.TrialReadiness != r {
+		t.Fatal(got, wire)
+	}
+	if Parse(append(append([]byte{}, extension...), wire[:offset]...), &got) != nil || got.TrialReadiness != r {
+		t.Fatal("TLV order changed semantics")
+	}
+	for _, bad := range [][]byte{
+		extension,
+		append(append([]byte{}, wire[:18]...), extension...),
+		append(append([]byte{}, wire...), extension...),
+		func() []byte { b := append([]byte{}, wire...); b[offset+8]++; return b }(),
+		func() []byte { b := append([]byte{}, wire...); b[offset+9] = 2; return b }(),
+		func() []byte { b := append([]byte{}, wire...); b[offset+13] = 6; return b }(),
+	} {
+		if Parse(bad, &got) == nil || got.TrialReadiness != r {
+			t.Fatal("invalid extension accepted or mutated parsed state")
+		}
+	}
+	if got := r.SlowService.Aged(5200 * time.Millisecond); got.OldestAgeMS != 10000 {
+		t.Fatal(got)
+	}
+	if got := r.SlowService.Aged(5200*time.Millisecond + 1); got.Valid() {
+		t.Fatal(got)
+	}
+	if got := r.SlowService.Aged(time.Nanosecond); got.OldestAgeMS != 4801 {
+		t.Fatal(got)
 	}
 }

@@ -109,8 +109,9 @@ func (w *PathTrialWorker) Snapshot() PathTrialSnapshot {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s := w.state
-	if !s.Active && w.readiness.Present && time.Since(w.readinessAt) <= 4*time.Second {
+	if age := time.Since(w.readinessAt); !s.Active && w.readiness.Present && age >= 0 && age <= 4*time.Second {
 		s.Readiness = w.readiness
+		s.Readiness.SlowService = w.readiness.SlowService.Aged(age)
 	}
 	return s
 }

@@ -320,8 +320,8 @@ func qualifyPathDirective(child controller.Node, intent coord.PendingParentSwitc
 				matches++
 			}
 		}
-		if matches != 1 || !coord.AdmitDegradedTrial(now, child.LastReport,
-			policy.MaxAge, current, target) {
+		if matches != 1 || !coord.AdmitMeasuredTrial(now, child.LastReport,
+			policy.MaxAge, current, target, readiness.SlowService) {
 			return pathIssueDecision{}, false
 		}
 	}
