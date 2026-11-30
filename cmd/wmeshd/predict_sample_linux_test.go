@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/predict"
 )
 
@@ -22,6 +23,24 @@ func TestPredictSampleRejectsInvalidArgsBeforeRadioAccess(t *testing.T) {
 		if err := runPredictSample(args, io.Discard); err == nil || !strings.Contains(err.Error(), "need an interface") {
 			t.Fatalf("invalid arguments %v reached system access: %v", args, err)
 		}
+	}
+}
+
+func TestPredictSampleStableVIFAllowsChannelLoss(t *testing.T) {
+	original := nl80211.Interface{Name: "ap0", Ifindex: 12, Wiphy: 1, Type: nl80211.InterfaceTypeAP, HaveFreq: true, FreqMHz: 2412}
+	current := original
+	current.HaveFreq, current.FreqMHz = false, 0
+	if !samePredictSampleInterface(current, original) {
+		t.Fatal("AP channel loss was treated as a new VIF")
+	}
+	current.Ifindex++
+	if samePredictSampleInterface(current, original) {
+		t.Fatal("VIF replacement retained predictor identity")
+	}
+	current = original
+	current.Type = nl80211.InterfaceTypeStation
+	if !samePredictSampleDevice(current, original) || samePredictSampleInterface(current, original) {
+		t.Fatal("temporary AP mode change was not distinguished from VIF replacement")
 	}
 }
 

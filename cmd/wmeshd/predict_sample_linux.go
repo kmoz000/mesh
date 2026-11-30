@@ -87,7 +87,17 @@ func runPredictSample(args []string, out io.Writer) error {
 				break
 			}
 		}
-		if haveOriginal && current.Ifindex > 0 && current != original {
+		// Channel and four-address mode are snapshots, not interface identity.
+		// Hostapd DISABLE can also temporarily flip AP to managed on the
+		// same ifindex and PHY. Such a mode gap cannot produce a forecast.
+		if haveOriginal && current.Ifindex > 0 && !samePredictSampleInterface(current, original) {
+			if *continueMissing && samePredictSampleDevice(current, original) && current.Type != original.Type {
+				resetPredictSampleHistory(&tracker)
+				if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, current.Ifindex, i+1, uptime, uncertainty, "interface_mode_unavailable"); err != nil {
+					return err
+				}
+				continue
+			}
 			return errors.New("AP/station interface changed during sampling")
 		}
 		if current.Ifindex <= 0 || current.Wiphy < 0 || current.Wiphy > 255 ||
@@ -170,6 +180,14 @@ func runPredictSample(args []string, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+func samePredictSampleInterface(current, original nl80211.Interface) bool {
+	return samePredictSampleDevice(current, original) && current.Type == original.Type
+}
+
+func samePredictSampleDevice(current, original nl80211.Interface) bool {
+	return current.Ifindex == original.Ifindex && current.Name == original.Name && current.Wiphy == original.Wiphy
 }
 
 // Missing telemetry is a censored interval, never an RF observation or a

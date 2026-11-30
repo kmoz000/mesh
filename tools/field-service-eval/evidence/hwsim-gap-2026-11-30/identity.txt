@@ -1,0 +1,3 @@
+boot=65664c18-68ed-46e5-ab0d-e7229d710d36 sta=02:00:00:00:02:00 root_bssid=02:00:00:00:00:00 pinned=true
+disable_uptime_ms=77274930
+enable_uptime_ms=77280230

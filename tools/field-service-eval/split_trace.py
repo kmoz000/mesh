@@ -35,7 +35,8 @@ def split(raw):
         previous_time = now
         if row.get("kind") == "missing_peer":
             if row.get("rf") is not None or row.get("reason") not in (
-                "interface_read_error", "interface_unavailable", "station_read_error", "peer_rssi_unavailable"
+                "interface_read_error", "interface_unavailable", "interface_mode_unavailable",
+                "station_read_error", "peer_rssi_unavailable"
             ):
                 raise ValueError("invalid gap row")
             gap_ifindex = row.get("ifindex")

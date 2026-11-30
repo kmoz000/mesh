@@ -41,6 +41,12 @@ class SplitTraceTest(unittest.TestCase):
         self.assertEqual(len(result["gaps"]), 3)
         self.assertEqual(result["sessions"][0][0]["rf"]["trace_sequence"], 1)
 
+    def test_ap_mode_transition_is_a_censored_gap(self):
+        rows = trace()
+        rows[8]["reason"] = "interface_mode_unavailable"
+        self.assertEqual(split_trace.split(encoded(rows))["gaps"][0]["reason"],
+                         "interface_mode_unavailable")
+
     def test_preserves_gaps_and_cold_rewarm(self):
         with TemporaryDirectory() as directory:
             output = Path(directory) / "split"
