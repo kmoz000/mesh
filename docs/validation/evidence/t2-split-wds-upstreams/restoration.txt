@@ -1,0 +1,24 @@
+Mon Nov 30 22:04:36 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+protected_baseline_ok
+baseline_verified
+Mon Nov 30 22:04:36 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+ath1	get_cac_state:0
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=2.789 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=2.550 ms
+
+--- 10.98.98.1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 2.550/2.669/2.789 ms
+baseline_verified
+stage_removed_camesh-split-wds-join
+stage_removed_camesh-split-wds-ap
+stage_removed_camesh-relay-24ghz-csa
+stage_removed_camesh-relay-5ghz-csa
