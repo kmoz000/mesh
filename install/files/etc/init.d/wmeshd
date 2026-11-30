@@ -157,6 +157,15 @@ start_service() {
 	*) echo 'cameshd: parent_mode must be off, observe or auto' >&2; return 1 ;;
 	esac
 
+	# Existing groups/peers may retain the old rate; never reconnect them.
+	local quota_radios quota_radio
+	config_get quota_radios global qsdk_tdma_radios ''
+	for quota_radio in $quota_radios; do
+		quota_radio=${quota_radio%%:*}
+		"$BIN" qsdk-limit -radio "$quota_radio" -apply ||
+			echo "cameshd: retaining native TDMA profile on $quota_radio" >&2
+	done
+
 	procd_open_instance
 	procd_set_param command "$BIN" "$@"
 	procd_set_param env "WMESH_AP_MODE=$apmode"

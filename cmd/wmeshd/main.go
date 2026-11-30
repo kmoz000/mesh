@@ -93,6 +93,11 @@ func main() {
 			fmt.Fprintln(os.Stderr, "wmeshd radio:", err)
 			os.Exit(1)
 		}
+	case "qsdk-limit":
+		if err := runQSDKLimit(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, "cameshd qsdk-limit:", err)
+			os.Exit(1)
+		}
 	case "tdma":
 		if err := runTDMA(args[1:]); err != nil {
 			fmt.Fprintln(os.Stderr, "wmeshd tdma:", err)
@@ -153,7 +158,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|tdma|predict-sample|predict-feedback|client-station|client-roam|managed-roam|backhaul|root-ap|check|selftest|version|help>")
+	fmt.Fprintln(os.Stderr, "usage: wmeshd <run|daemon|observe|controller|agent|status|radio|tdma|qsdk-limit|predict-sample|predict-feedback|client-station|client-roam|managed-roam|backhaul|root-ap|check|selftest|version|help>")
 	fmt.Fprintln(os.Stderr, "  run [role flags]             pick role from ap_mode env (root=controller, else relay)")
 	fmt.Fprintln(os.Stderr, "  daemon [-duration seconds]   run the read-only packet observer")
 	fmt.Fprintln(os.Stderr, "  observe [-duration seconds]  alias of daemon")
@@ -163,6 +168,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "                               run the agent role (answers queries with observed links)")
 	fmt.Fprintln(os.Stderr, "  status -state <file>         print a controller's last written graph")
 	fmt.Fprintln(os.Stderr, "  radio <show|txpower|channel> show radios, or guardedly set tx power / switch channel (txpower & channel need root)")
+	fmt.Fprintln(os.Stderr, "  qsdk-limit -radio wifiN [-apply|-restore] inspect or reconcile a delegated native pre-association rate ceiling")
 	fmt.Fprintln(os.Stderr, "  tdma <status|plan|apply|reset> inspect or plan station weights; writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
 	fmt.Fprintln(os.Stderr, "  predict-feedback              validate paired local RF and independent traffic against a frozen model")
 	fmt.Fprintln(os.Stderr, "  predict-sample -interface IF -peer MAC -model FILE -samples N  score measured RF in shadow mode")

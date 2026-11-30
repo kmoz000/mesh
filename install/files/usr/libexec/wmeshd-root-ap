@@ -27,6 +27,7 @@ keeper=
 holder=
 ready_dir=
 auto_ath=0
+quota_pending=${WMESH_ROOT_AP_QSDK_QUOTA:-0}
 
 safe_name() {
 	case "$1" in ''|*[!A-Za-z0-9_.-]*) return 1;; esac
@@ -175,6 +176,11 @@ while :; do
 	phy=${phy_path##*/}
 	case "$phy" in phy[0-9]*) :;; *) sleep 2; continue;; esac
 	[ -d "$net_root/$bridge/bridge" ] && [ -r "$sae_file" ] || { sleep 2; continue; }
+	if [ "$quota_pending" = 1 ]; then
+		"$bin" qsdk-limit -radio "$radio" -apply ||
+			echo "cameshd: retaining native TDMA profile before starting $ifname" >&2
+		quota_pending=0
+	fi
 	set --
 	if [ "$auto_ath" = 1 ]; then
 		if [ -z "$holder" ]; then

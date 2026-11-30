@@ -112,6 +112,11 @@ config wmesh 'global'
 	option tdma_apply_experimental '0'
 	option tdma_interfaces ''
 	option tdma_interval_ms ''
+	# Native QSDK radio quota reconciliation before new associations.
+	# Space-separated wifiN:expected-live-Mbps entries, e.g. wifi1:30.
+	# The committed wireless.wifiN.tdma limit is the operator ceiling.
+	# Empty preserves the driver settings.
+	option qsdk_tdma_radios ''
 
 	# --- socket busy-poll in microseconds (empty or 0 = off) ---
 	option busy_poll_us ''

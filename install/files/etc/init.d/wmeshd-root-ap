@@ -7,10 +7,15 @@ STOP=11
 start_ap_instance() {
 	local name="$1" radio="$2" ifname="$3" bridge="$4" ssid="$5"
 	local band="$6" channel="$7" center="$8" sae_file="$9" ap_wds="${10}" ap_multi_ap="${11}" width="${12}" daemon_bin="${13:-/usr/sbin/cameshd}" manage_address="${14:-1}"
+	local quota_radios candidate quota_managed=0
+	config_get quota_radios global qsdk_tdma_radios ''
+	for candidate in $quota_radios; do
+		[ "${candidate%%:*}" = "$radio" ] && quota_managed=1
+	done
 	procd_open_instance "$name"
 	procd_set_param command /bin/sh /usr/libexec/wmeshd-root-ap
 	procd_set_param env "WMESH_ROOT_AP_RADIO=$radio" "WMESH_ROOT_AP_IF=$ifname" \
-		"WMESH_ROOT_AP_BIN=$daemon_bin" "WMESH_ROOT_AP_MANAGE_ADDRESS=$manage_address" \
+		"WMESH_ROOT_AP_QSDK_QUOTA=$quota_managed" "WMESH_ROOT_AP_BIN=$daemon_bin" "WMESH_ROOT_AP_MANAGE_ADDRESS=$manage_address" \
 		"WMESH_ROOT_AP_BAND=$band" "WMESH_ROOT_AP_BRIDGE=$bridge" \
 		"WMESH_ROOT_AP_SSID=$ssid" "WMESH_ROOT_AP_CHANNEL=$channel" \
 		"WMESH_ROOT_AP_CENTER=$center" "WMESH_ROOT_AP_WIDTH_MHZ=$width" "WMESH_ROOT_AP_SAE_FILE=$sae_file" \

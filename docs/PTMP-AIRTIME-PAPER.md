@@ -136,3 +136,13 @@ T2 driver support, socket layout and counter freshness remain unconfirmed. The h
 2. Linux kernel, [cfg80211 station parameters](https://docs.kernel.org/7.3/driver-api/80211/cfg80211.html).
 3. Linux kernel, [mac80211 airtime statistics and weight](https://docs.kernel.org/6.18/driver-api/80211/mac80211-advanced.html).
 4. Project records: `research/DEVICE-BASELINE.md`, `research/DEPLOYMENT.md`.
+
+## Native QSDK radio throughput ceilings
+
+`cameshd qsdk-limit -radio wifi1` reads the committed wireless policy, the live native six-field tuple, the supported quota range advertised by that driver, and current group/peer allocations. Its target is the smaller of the driver's supported maximum and the operator's configured Mbps ceiling. A stored 30 Mbps policy yields a 30 Mbps target even on faster hardware. This is a scheduler ceiling. Measured application throughput depends on the link and endpoints.
+
+To delegate an idle radio for an upcoming association, set `wmesh.global.qsdk_tdma_radios` to a space-separated list of `radio:expected-live-Mbps` entries. For example, `wifi1:30` authorizes reconciliation only if the old live quota is 30 and the separately committed `wireless.wifi1.tdma` policy already permits the higher rate. The delegated radio must use ungrouped TDMA, with no allocated group or station, and all five other tuple fields must agree. Uncommitted edits or unexpected live caps prevent the change. An empty list is the default.
+
+The root AP supervisor performs this check before creating its AP. The main procd service also checks delegated radios before starting the controller or relay agent. A failed check leaves provisioning available. Existing associations stay connected. QSDK can cache the original quota on already-created groups and peers, so hardware verification uses a fresh association and the per-group and per-station limits in status. [T2 native WDS measurements](validation/t2-native-wds-capacity-root-2026-11-29.md)
+
+For manual application, use `cameshd qsdk-limit -radio wifi1 -apply`. The command records the complete original tuple and boot/radio identity in private tmpfs before changing only the live speed limit. It independently reads back the result even if QSDK reports a setter error. To roll back after releasing the allocation, run `cameshd qsdk-limit -radio wifi1 -restore`. It verifies the original tuple and refuses to overwrite an unrelated change or replacement device. Remove the delegation before a subsequent service start if the previous quota should remain active. Neither the command nor the service edits the wireless configuration.
