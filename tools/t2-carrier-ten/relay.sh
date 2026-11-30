@@ -30,6 +30,17 @@ pre() {
 }
 clean() {
     [ ! -e "$d/clean" ] || return 0
+    # Diagnostics use a tuple-filtered "any" socket to survive VLAN link-down.
+    for side in in out; do
+        pidfile="$d/diag-$side.pid"
+        if [ -s "$pidfile" ]; then
+            p=$(cat "$pidfile")
+            if [ "$(cat /proc/"$p"/comm 2>/dev/null || true)" = tcpdump ] &&
+               [ "$(readlink /proc/"$p"/fd/1 2>/dev/null || true)" = "$d/diag-$side.frames" ]; then
+                kill "$p" 2>/dev/null || true
+            fi
+        fi
+    done
     for dev in "$wire" "$sta"; do
         if [ -s "$d/$dev.pid" ]; then
             pid=$(cat "$d/$dev.pid")

@@ -30,10 +30,10 @@ def baseline(n):
         checks='test ! -e /tmp/ca-eth-rc7-flow-guard; test ! -e /sys/class/net/wr3v; test ! -e /sys/class/net/wr3ctrl; ip -4 route get 192.168.24.250 | grep "dev eth0"; ssdk_sh port linkstatus get 1 | grep -F "[Status]:ENABLE"; ping -I 10.98.98.2 -c2 -W2 10.98.98.1 | grep "2 packets received"'
     return bundle.remote(n,guard+'test "$(cat /sys/class/net/eth0/carrier)" = 1; '+checks)
 
-def trial_run(root,index):
+def trial_run(root,index,diagnostic=False):
     trial=root/f"trial-{index:02}"
     trial.mkdir()
-    port=53117+index
+    port=(53123 if diagnostic else 53117)+index
     verified_identity={}
     for n in bundle.HOSTS:
         verified_identity[n]=bundle.identity(n)
@@ -50,7 +50,7 @@ def trial_run(root,index):
             time.sleep(.25)
         else:raise RuntimeError("management witness did not start")
         with (trial/"fixture.log").open("x") as log:
-            result=subprocess.run([sys.executable,str(bundle.TOOLS/"trial.py"),str(trial),str(port)],
+            result=subprocess.run([sys.executable,str(bundle.TOOLS/"trial.py"),str(trial),str(port)]+(["--diagnostic"] if diagnostic else []),
                                   stdout=log,stderr=subprocess.STDOUT,timeout=230)
     finally:
         (trial/"mgmt").mkdir(exist_ok=True)
@@ -72,6 +72,7 @@ def trial_run(root,index):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("output",type=Path)
+    p.add_argument("--reset-diagnostic",action="store_true",help="New three-slot series with passive wired reset witnesses")
     p.add_argument("--lease",type=Path,required=True)
     p.add_argument("--candidate",type=Path,required=True)
     p.add_argument("--stream",type=Path,required=True)
@@ -82,7 +83,7 @@ def main():
     os.umask(0o077)
     root=args.output.resolve()
     root.mkdir(mode=0o700,exist_ok=False)
-    rows=[dict(trial=i,source_port=53117+i,status="not_run") for i in range(1,11)]
+    rows=[dict(trial=i,source_port=(53123 if args.reset_diagnostic else 53117)+i,status="not_run") for i in range(1,4 if args.reset_diagnostic else 11)]
     def ledger():save(root/"ledger.json",rows)
     ledger()
     try:
@@ -95,7 +96,7 @@ def main():
             row["status"]="started"; ledger()
             try:
                 row["lease"]=lease.check(receipt).strip()
-                verdict=trial_run(root,row["trial"]);row.update(verdict)
+                verdict=trial_run(root,row["trial"],args.reset_diagnostic);row.update(verdict)
                 row["status"]="pass" if verdict["all_gates"] else "measured_failure"
                 ledger()
                 if not verdict["verified"]:

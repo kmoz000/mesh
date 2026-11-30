@@ -2,6 +2,8 @@ import subprocess, pathlib, sys, time, concurrent.futures, shlex
 from datetime import datetime, timezone
 import json
 import bundle
+import reset_witness
+diagnostic = "--diagnostic" in sys.argv[3:]
 lab=pathlib.Path(sys.argv[1]).resolve()
 port=int(sys.argv[2])
 if not 53118 <= port <= 53127:
@@ -52,10 +54,18 @@ try:
     guard('39','wired','test')
     run('39','arm-phy','sh '+pd+'/guard start');phyarmed=True
     run('39','approve-phy','sh '+pd+'/guard approve; test -s '+pd+'/ready && kill -0 "$(cat '+pd+'/ready)" && echo local_watchdog_live')
+    if diagnostic:
+        for n in hosts:
+            run(n,'diag-arm',reset_witness.start(n,port))
+            run(n,'diag-before',reset_witness.counters(n,port))
     guard('38','start-stream','flow')
     guard('39','start-stream',f'flow {port}')
     run('39','pre-flow','for i in $(seq 1 35); do grep -q "^rx,12," '+d('39')+'/client.csv && exit 0; usleep 100000; done; exit 1')
     run('38','established','grep -q "^rx,12," '+d('38')+'/server.csv && grep "^socket,start" '+d('38')+'/server.csv')
+    if diagnostic:
+        for n in hosts:
+            run(n,'diag-admitted',reset_witness.admission(n,port))
+            run(n,'diag-established',reset_witness.counters(n,port))
     root_clock('sync-first'); relay_clock('clock-before-fault')
     with concurrent.futures.ThreadPoolExecutor() as pool:
         fault=pool.submit(run,'39','physical-fault','sh '+pd+'/guard fault',timeout=27)
@@ -87,6 +97,9 @@ finally:
         cleaned=n not in active
         if n in active:
             selected=['client.csv','client.err','wr3v.frames','wmbhsta0.frames','wr3v.capture','wmbhsta0.capture'] if n=='39' else ['server.csv','server.err','wr3air.frames','wr3gw.frames','wr3air.capture','wr3gw.capture']
+            if diagnostic:
+                run(n,'diag-final',reset_witness.counters(n,port))
+                selected += [f for f in reset_witness.paths(n) if not f.endswith('.pid')]
             for filename in selected:
                 run(n,filename,'if test -f '+name+'/'+filename+'; then cat '+name+'/'+filename+'; fi')
 
@@ -101,6 +114,7 @@ finally:
             run(n,'rf-witness','test ! -e '+name+'/air.packets || { wc -l '+name+'/air.packets; tail -8 '+name+'/air.packets; }; test ! -f '+name+'/edge.packets || { wc -l '+name+'/edge.packets; tail -8 '+name+'/edge.packets; }')
         if cleaned:
             files={'38':'stream server.csv server.err wr3air.frames wr3gw.frames wr3air.capture wr3gw.capture edge.capture edge.packets guard after before clean watch.log watch.pid wr3v.owned wr3a.owned wr3svc.owned wr3gw.owned wr3air.owned observer.pid air.packets air.capture http.log www/index.html','39':'wr3v.frames wmbhsta0.frames wr3v.pid wmbhsta0.pid wr3v.capture wmbhsta0.capture stream client.csv client.err stream.pid guard cameshd SHA256SUMS key before after clean agent.log agent.pid status.json watch.log watch.pid vlan.owned ctrl.owned'}[n].split()
+            if diagnostic: files += reset_witness.paths(n)
             cmd='cd '+name+' && '
             if n in active:cmd+='if [ -s watch.pid ]; then for i in 1 2 3 4; do [ ! -e /proc/$(cat watch.pid)/cmdline ] && break; usleep 400000; done; fi; '
             cmd+='rm -f '+' '.join(files)
