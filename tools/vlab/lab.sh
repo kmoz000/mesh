@@ -167,7 +167,7 @@ case "${1:-}" in
 	agent-wired|agent-wired-bounded|agent-control-ingress) . /root/parent-switch.sh; . /root/agent-wired.sh; agent_wired "$1" ;;
 	client-roam) shift; exec sh /root/client-roam.sh "$@" ;;
 	parent-proof-return) . /root/parent-switch.sh; parent_proof_return ;;
-	parent-switch|parent-rollback|parent-service-gain|parent-service-loss|parent-degraded-relay|parent-proof-recovery) . /root/parent-switch.sh; parent_switch "$1" ;;
+	parent-switch|parent-rollback|parent-service-gain|parent-service-rotation|parent-service-loss|parent-degraded-relay|parent-proof-recovery) . /root/parent-switch.sh; parent_switch "$1" ;;
 	up|down|view) "$1" ;;
 	in) shift; in_ "$@" ;;
 	wait) shift; wait_ "$@" ;;

@@ -57,7 +57,7 @@ parent_switch() {
 	fi
 	measure_ip=
 	case "$case_name" in
-		parent-service-gain|parent-degraded-relay) measure_node=C; measure_ip=10.77.0.1 ;;
+		parent-service-gain|parent-service-rotation|parent-degraded-relay) measure_node=C; measure_ip=10.77.0.1 ;;
 		parent-service-loss) measure_node=A; measure_ip=10.77.0.2 ;;
 	esac
 	down; mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB" || return 1
@@ -70,6 +70,15 @@ parent_switch() {
 	parent_ap C "$1" wmbh0 && parent_ap A "$4" wmbh1 || return 1
 	root_bss=$(in_ C cat /sys/class/net/wmbh0/address)
 	relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
+	if [ "$case_name" = parent-service-rotation ]; then
+		# A same-SSID, same-security AP on C's spare PHY is deliberately absent
+		# from the root's station/parent ownership bindings. It must stay on air
+		# during the decision, with greater measured signal than the real root.
+		parent_ap C "$2" wmbh-rogue || return 1
+		rogue_bss=$(in_ C cat /sys/class/net/wmbh-rogue/address)
+		in_ C iw dev wmbh0 set txpower fixed 0 || return 1
+		in_ A iw dev wmbh1 set txpower fixed 0 || return 1
+	fi
 	supplicant A; supplicant B; bridge_sta A; bridge_sta B
 	parent_agent A "$AID" "$KEY_A" wl-low "$root_bss"
 	initial_bss=$relay_bss target_bss=$root_bss
@@ -79,6 +88,15 @@ parent_switch() {
 	parent_agent B "$BID" "$KEY_B" wl-high "$initial_bss" -parent-trial-experimental \
 		-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1
 	wait_ 25 reach B 10.77.0.1 || return 1
+	if [ "$case_name" = parent-service-rotation ]; then
+		in_ B wpa_cli -i wmbhsta0 scan >/dev/null || return 1
+		sleep 2
+		in_ B wpa_cli -i wmbhsta0 scan_results > /tmp/rotation-scan || return 1
+		awk -v rogue="$rogue_bss" -v root="$root_bss" '
+			$1==rogue {r=$3; seenr=1} $1==root {v=$3; seenv=1}
+			END {if (!seenr || !seenv || r<=v) exit 1;
+				printf "unowned_bssid=%s signal=%s verified_root=%s signal=%s\n",rogue,r,root,v}' /tmp/rotation-scan || return 1
+	fi
 	start=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
 	[ "$start" = "$initial_bss" ] || return 1
 	in_ B sh -ec '/usr/bin/ping -n -D -i 0.05 -I 10.77.0.3 -w 120 10.77.0.1 > /tmp/parent-pings 2>&1 &
@@ -148,6 +166,12 @@ parent_switch() {
 		echo "relay_readback_unavailable_seconds=18"
 	fi
 	wait_ 90 parent_reconciled || return 1
+	if [ "$case_name" = parent-service-rotation ]; then
+		in_ C hostapd_cli -p "/var/run/hostapd-$2" -i wmbh-rogue status | grep -q '^state=ENABLED' || return 1
+		in_ B wpa_cli -i wmbhsta0 scan_results | grep -qi "$rogue_bss" || return 1
+		in_ C grep -q "parent-trial: reconciled id=1 node=$BID outcome=2 bssid=$(echo "$root_bss" | tr -d :)" /tmp/wmeshd.log || return 1
+		echo "unowned_bssid_still_observed=$rogue_bss"
+	fi
 	if [ "$hide_readback" = 1 ]; then
 		in_ C grep "parent-trial: rechecking id=.* node=$BID " /tmp/wmeshd.log || return 1
 	fi

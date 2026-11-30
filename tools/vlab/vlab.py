@@ -21,6 +21,7 @@ Usage:
   tools/vlab/vlab.py parent-proof-recovery  reconcile after the relay AP control socket returns
   tools/vlab/vlab.py parent-rollback     reject an associated parent that drops traffic
   tools/vlab/vlab.py parent-service-gain  verify a measured move toward a root service
+  tools/vlab/vlab.py parent-service-rotation  verify weaker owned root beats stronger unowned BSSID
   tools/vlab/vlab.py parent-service-loss  verify rollback for a slower candidate service path
   tools/vlab/vlab.py sh CMD...      run a command in the VM
   tools/vlab/vlab.py stop           shut the VM down
@@ -317,7 +318,7 @@ def parent_journal_result(case, traffic, control, journal):
     if not all((opening, final, packets, terminal)):
         raise ValueError("missing reconciled parent, station proof or continuous probe result")
     before, target = opening.groups()
-    applied = case in ("parent-switch", "parent-service-gain", "parent-degraded-relay", "parent-proof-recovery")
+    applied = case in ("parent-switch", "parent-service-gain", "parent-service-rotation", "parent-degraded-relay", "parent-proof-recovery")
     expected = target if applied else before
     outcome = 2 if applied else 3
     if final.group(1) != expected or terminal.group(2) != str(outcome) or terminal.group(3) != expected.replace(":", ""):
@@ -355,7 +356,7 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "agent-control-ingress", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "agent-control-ingress", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -483,18 +484,38 @@ def main():
         if a.cmd in ("agent-wired", "agent-wired-bounded", "agent-control-ingress"):
             print(lab(a.cmd))
             return
-        if a.cmd in ("parent-service-gain", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
+        if a.cmd in ("parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
             endpoint = os.path.join(DIR, "wmesh-measure-endpoint")
             env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
             subprocess.run(["go", "build", "-trimpath", "-o", endpoint, "./cmd/wmesh-measure-endpoint"], cwd=ROOT, env=env, check=True)
             with open(endpoint, "rb") as source:
                 vm("cat > /root/wmesh-measure-endpoint && chmod 755 /root/wmesh-measure-endpoint", stdin=source.read())
-        if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
+        if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
             traffic = lab(a.cmd)
             print(traffic)
-            if a.json or a.cmd == "parent-proof-recovery":
+            if a.json or a.cmd in ("parent-proof-recovery", "parent-service-rotation"):
                 receipt = parent_journal_result(a.cmd, traffic, lab("in C cat /tmp/wmeshd.log"),
                                                 lab("in B cat /tmp/wmeshd.log"))
+            if a.cmd == "parent-service-rotation":
+                stronger = re.search(r"unowned_bssid=([0-9a-f:]+) signal=(-?\d+) verified_root=([0-9a-f:]+) signal=(-?\d+)", traffic)
+                if not stronger or int(stronger[2]) <= int(stronger[4]) or (
+                    f"unowned_bssid_still_observed={stronger[1]}" not in traffic
+                    or stronger[3] != receipt["final_authorized_parent"]):
+                    raise ValueError("stronger unowned BSSID or final verified root proof missing")
+                receipt["unowned_bssid"] = stronger[1]
+                receipt["unowned_signal_dbm"] = int(stronger[2])
+                receipt["verified_root_signal_dbm"] = int(stronger[4])
+                if a.json:
+                    raw = {"fixture_stdout": traffic, "scan_before": vm("cat /tmp/rotation-scan"),
+                           "scan_after": lab("in B wpa_cli -i wmbhsta0 scan_results"),
+                           "controller_log": lab("in C cat /tmp/wmeshd.log"),
+                           "relay_log": lab("in A cat /tmp/wmeshd.log"),
+                           "leaf_log": lab("in B cat /tmp/wmeshd.log"),
+                           "leaf_ping": lab("in B cat /tmp/parent-pings"),
+                           "final_association": lab("in B iw dev wmbhsta0 link"),
+                           "rogue_ap_status": lab("in C hostapd_cli -p /var/run/hostapd-$(sed -n '2p' /lab/phys) -i wmbh-rogue status")}
+                    with open(a.json + ".raw.json.gz", "wb") as stream:
+                        stream.write(gzip.compress(json.dumps(raw, sort_keys=True).encode(), mtime=0))
             if a.cmd == "parent-proof-recovery":
                 reverse = lab("parent-proof-return")
                 print(reverse)
