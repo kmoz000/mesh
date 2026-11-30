@@ -22,10 +22,11 @@ def hist(data, key):
     assert m, key
     return {int(k): int(v) for k, v in re.findall(r"(\d+):(\d+)", m.group(1))}
 
-def score(data, phase, direction):
+def score(data, phase, direction, expected_pace=None, client_mac="00:03:7f:12:1b:1b"):
     prefix = phase + "-" + direction
     reverse = direction == "down"
-    expected_pace = 265_000_000 if phase == "paced" else 0
+    if expected_pace is None:
+        expected_pace = 265_000_000 if phase == "paced" else 0
     expected_interface = "wmbh0" if reverse else "csta6"
     sender_ip, destination = ("198.18.96.1", "198.18.96.2") if reverse else ("198.18.96.2", "198.18.96.1")
     start, end = map(float, data.text("39-" + prefix + "-window").split())
@@ -51,7 +52,7 @@ def score(data, phase, direction):
     modes = {}
     for node, nic in [("38", "wmbh0"), ("39", "csta6")]:
         raw = data.text(node + "-" + prefix + "-during-htt")
-        wanted = "00:03:7f:12:1b:1b" if node == "38" else "02:03:7f:12:dd:df"
+        wanted = client_mac if node == "38" else "02:03:7f:12:dd:df"
         assert "mac_addr = " + wanted in raw
         mask = "0" if phase == "baseline" else "b"
         for marker in ["before", "after"]:
