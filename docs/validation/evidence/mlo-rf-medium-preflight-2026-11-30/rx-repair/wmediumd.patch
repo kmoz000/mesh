@@ -1,0 +1,71 @@
+--- a/wmediumd/wmediumd.c
++++ b/wmediumd/wmediumd.c
+@@ -408,6 +408,7 @@
+ 		}
+ 	}
+ 	frame->signal = snr + NOISE_LEVEL;
++        fprintf(stderr, "TX rf=%u radio=" MAC_FMT " src=" MAC_FMT " dst=" MAC_FMT " resolved=%d fc=%02x rates=%d/%d\n",frame->freq, MAC_ARGS(station->hwaddr),MAC_ARGS(hdr->addr2),MAC_ARGS(dest),deststa!=NULL,frame->data[0],frame->tx_rates[0].idx,frame->tx_rates[0].count);
+ 
+ 	noack = is_multicast_ether_addr(dest);
+ 
+@@ -467,6 +468,21 @@
+ 		frame->flags |= HWSIM_TX_STAT_ACK;
+ 	}
+ 
++	/* Disposable test hook: isolate only channel 6 at the RF medium.
++	 * The marker is absent at baseline and removed at the end of the trial.
++	 */
++	bool rf_drop = ((frame->freq == 5180 && access("/tmp/ca-rx-drop-5180", F_OK) == 0) ||
++                        (frame->freq == 2412 && access("/tmp/ca-rx-drop-2412", F_OK) == 0));
++	if (frame_is_data(frame))
++		fprintf(stderr, "CA_RF_DATA freq=%u drop=%d cookie=%llu\n",
++			frame->freq, rf_drop, (unsigned long long)frame->cookie);
++	if (rf_drop) {
++		frame->flags &= ~HWSIM_TX_STAT_ACK;
++		fprintf(stderr, "CA_RF_DROP freq=%u type=%s cookie=%llu\n",
++			frame->freq, frame_is_data(frame) ? "data" : "other",
++			(unsigned long long)frame->cookie);
++	}
++
+ 	/*
+ 	 * delivery time starts after any equal or higher prio frame
+ 	 * (or now, if none).
+@@ -889,6 +905,22 @@
+ 				tx_rates_len / sizeof(struct hwsim_tx_rate);
+ 			memcpy(frame->tx_rates, tx_rates,
+ 			       min(tx_rates_len, sizeof(frame->tx_rates)));
++                        /* Two hwsim MLD radios in this fixture use hardware rate
++                         * control. An empty retry budget is not a channel loss.
++                         * Model one basic-rate attempt; the usual PER and receiver
++                         * checks still apply. Leave real retry chains untouched. */
++                        bool empty_plan = frame->tx_rates_count > 0;
++                        for (unsigned int r = 0; r < frame->tx_rates_count; r++) {
++                                if (frame->tx_rates[r].idx >= 0 &&
++                                    frame->tx_rates[r].count > 0)
++                                        empty_plan = false;
++                        }
++                        if (empty_plan) {
++                                frame->tx_rates[0].idx = 0;
++                                frame->tx_rates[0].count = 1;
++                                for (unsigned int r = 1; r < frame->tx_rates_count; r++)
++                                        frame->tx_rates[r].idx = -1;
++                        }
+ 			queue_frame(ctx, sender, frame);
+ 		}
+ 		break;
+@@ -898,6 +930,7 @@
+ 			break;
+ 		hwaddr = (u8 *)nla_data(attrs[HWSIM_ATTR_ADDR_TRANSMITTER]);
+ 		addr = (u8 *)nla_data(attrs[HWSIM_ATTR_ADDR_RECEIVER]);
++		fprintf(stderr, "ADDR cmd=%u radio=" MAC_FMT " vif=" MAC_FMT "\n",gnlh->cmd,MAC_ARGS(hwaddr),MAC_ARGS(addr));
+ 		sender = get_station_by_addr(ctx, hwaddr);
+ 		if (!sender)
+ 			break;
+@@ -918,6 +951,7 @@
+ 			break;
+ 		hwaddr = (u8 *)nla_data(attrs[HWSIM_ATTR_ADDR_TRANSMITTER]);
+ 		addr = (u8 *)nla_data(attrs[HWSIM_ATTR_ADDR_RECEIVER]);
++		fprintf(stderr, "ADDR cmd=%u radio=" MAC_FMT " vif=" MAC_FMT "\n",gnlh->cmd,MAC_ARGS(hwaddr),MAC_ARGS(addr));
+ 		sender = get_station_by_addr(ctx, hwaddr);
+ 		if (!sender)
+ 			break;
