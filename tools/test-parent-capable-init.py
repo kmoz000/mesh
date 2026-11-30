@@ -86,6 +86,8 @@ sys.exit(0)
 
     def run_service(self, **changes):
         self.argv.unlink(missing_ok=True)
+        companion = self.base / 'argv.native_demand'
+        companion.unlink(missing_ok=True)
         test_boot = changes.pop('_test_boot', 'fixture')
         cfg = shipped_config()
         cfg.update(enabled='1', daemon_bin=str(self.binary),
@@ -111,11 +113,11 @@ config_get() {
     eval "$1=\\$value"
 }
 config_get_bool() { config_get "$@"; }
-procd_open_instance() { :; }
+procd_open_instance() { test_instance=$1; }
 procd_close_instance() { :; }
 procd_append_param() { :; }
 procd_set_param() {
-    if [ "$1" = command ]; then shift; printf '%s\\0' "$@" > "$TEST_ARGV"; fi
+    if [ "$1" = command ]; then shift; printf '%s\\0' "$@" > "$TEST_ARGV${test_instance:+.$test_instance}"; fi
 }
 '''
         script = self.base / 'startup.sh'
@@ -125,6 +127,29 @@ procd_set_param() {
         result = subprocess.run(['/bin/sh', str(script)], env=env, capture_output=True, text=True)
         argv = self.argv.read_bytes().rstrip(b'\0').decode().split('\0') if self.argv.exists() else []
         return result, argv
+
+    def test_native_demand_companion_is_scoped_and_optional_on_both_roles(self):
+        companion = self.base / 'argv.native_demand'
+        opts = dict(native_demand_enabled='1', native_demand_interface='private0',
+                    native_demand_peer='02:11:22:33:44:55')
+        for role, primary in [('root', 'controller'), ('relay', 'agent')]:
+            result, argv = self.run_service(role=role)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(argv[1], primary)
+            self.assertFalse(companion.exists())
+            result, argv = self.run_service(role=role, **opts)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(argv[1], primary)
+            self.assertEqual(companion.read_bytes().rstrip(b'\0').decode().split('\0'),
+                             [str(self.binary), 'predict-sample', '-native-service-demand',
+                              '-publish-native-status', '-continue-on-missing', '-interface',
+                              'private0', '-peer', opts['native_demand_peer'], '-samples', '0'])
+            for bad in [dict(native_demand_interface='private0 wifi0'),
+                        dict(native_demand_peer='ff:ff:ff:ff:ff:ff')]:
+                result, argv = self.run_service(role=role, **dict(opts, **bad))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(argv[1], primary)
+                self.assertFalse(companion.exists())
 
     def test_template_capable_is_inert_until_provisioned_relay(self):
         self.assertEqual(shipped_config()['parent_mode'], 'capable')

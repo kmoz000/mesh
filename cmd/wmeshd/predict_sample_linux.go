@@ -49,14 +49,19 @@ func runPredictSample(args []string, out io.Writer) error {
 	model := fs.String("model", "", "verified V2 model bundle")
 	serviceDemand := fs.Bool("service-demand", false, "emit station-counter traffic rates and the bundled v1 congestion advisory on compatible AP telemetry")
 	nativeDemand := fs.Bool("native-service-demand", false, "emit native directional traffic and the opt-in congestion shadow forecast on APs (evaluated on T2 at 5745/80, 30 Mbit/s)")
+	publishNative := fs.Bool("publish-native-status", false, "publish the native AP advisory to the daemon runtime status file (0 samples runs continuously)")
 	learnRules := fs.Bool("learn-rules", false, "report pre-update local rule learning and advisory estimates for up to 3 missing TX-failure samples within 6 seconds")
 	samples := fs.Int("samples", 30, "number of two-second samples (8 to 1800)")
 	continueMissing := fs.Bool("continue-on-missing", false, "record missing peer intervals and resume with a cold history")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if *publishNative && (!*nativeDemand || *learnRules || *serviceDemand || *model != "") {
+		return errors.New("-publish-native-status requires -native-service-demand alone")
+	}
+	continuous := *publishNative && *samples == 0
 	mac, err := net.ParseMAC(*address)
-	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules && !*serviceDemand && !*nativeDemand) || *samples < 8 || *samples > 1800 ||
+	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules && !*serviceDemand && !*nativeDemand) || (!continuous && *samples < 8) || *samples > 1800 ||
 		err != nil || len(mac) != 6 || mac[0]&1 != 0 || [6]byte(mac) == [6]byte{} {
 		return errors.New("need an interface, unicast peer MAC, -model, -learn-rules, -service-demand or -native-service-demand, and 8 to 1800 samples")
 	}
@@ -101,11 +106,22 @@ func runPredictSample(args []string, out io.Writer) error {
 	}
 	var original nl80211.Interface
 	haveOriginal := false
-	encoder := json.NewEncoder(out)
+	var encoder interface{ Encode(any) error } = json.NewEncoder(out)
+	if *publishNative {
+		publisher, err := openNativeStatus(nativeStatusPath, mac.String())
+		if err != nil {
+			return err
+		}
+		defer publisher.close()
+		encoder = publisher
+		// No rolling evidence log in service mode. Keep the same bounded V2
+		// observation window and native model, including peer scope checks.
+		tracker.shadowTrace = nil
+	}
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
 	var previous time.Time
-	for i := 0; i < *samples; i++ {
+	for i := 0; continuous || i < *samples; i++ {
 		if i > 0 {
 			<-ticker.C
 		}
@@ -198,7 +214,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		}
 		trace.Reset()
 		tracker.observeStationOnChannel(uint8(current.Wiphy), station, sv, now, *name, current.Ifindex, current)
-		if !json.Valid(trace.Bytes()) {
+		if !*publishNative && !json.Valid(trace.Bytes()) {
 			return fmt.Errorf("missing RF trace at sample %d", i+1)
 		}
 		var teacher *predict.RuleResult
@@ -280,7 +296,7 @@ func resetPredictSampleHistory(tracker *linkHealthTracker) {
 	tracker.shadowRows = 0
 }
 
-func emitPredictSampleGap(encoder *json.Encoder, boot, iface, peer string, ifindex, index int, uptime, uncertainty float64, reason string) error {
+func emitPredictSampleGap(encoder interface{ Encode(any) error }, boot, iface, peer string, ifindex, index int, uptime, uncertainty float64, reason string) error {
 	return encoder.Encode(predict.SampleGap{
 		Kind: "missing_peer", Boot: boot, Interface: iface, Peer: peer, Ifindex: ifindex,
 		Index: index, Uptime: uptime, ErrorMS: uncertainty, Reason: reason,

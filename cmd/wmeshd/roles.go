@@ -2540,9 +2540,16 @@ func runAgent(args []string) error {
 
 func runStatus(args []string) error {
 	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	native := fs.Bool("native-demand", false, "read the fresh native service-congestion advisory from the procd companion")
 	statePath := fs.String("state", "", "graph file written by a controller's -state")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *native {
+		if *statePath != "" || fs.NArg() != 0 {
+			return errors.New("use status -native-demand on its own")
+		}
+		return readNativeStatus(nativeStatusPath, os.Stdout)
 	}
 	if *statePath == "" {
 		return errors.New("-state path is required")

@@ -146,3 +146,9 @@ config wmesh 'global'
 	option predict_rule_student '1'
 	# Optional separate V2 bundle when predict_model is a V1 model.
 	option predict_rule_model ''
+
+	# Optional read-only AP congestion advisory for one associated station on either role.
+	# Read the latest observation with cameshd status -native-demand.
+	option native_demand_enabled '0'
+	option native_demand_interface ''
+	option native_demand_peer ''
