@@ -663,6 +663,7 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
   });
 })();
 </script>
+<link rel="stylesheet" href="layout-details.css">
 <link rel="stylesheet" href="feature-atlas/atlas.css">
 <script src="feature-atlas/atlas.js" defer></script>
 </head>
@@ -1212,10 +1213,12 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
     <figure class="plate reveal">
       <div class="cap"><span>FIG. A · <b>Earlier pilot throughput</b></span><span>0 failed · 0 dropped · 0 TCP retransmits</span></div>
       <div class="img"><svg class="fig" viewBox="0 0 640 328" role="img" aria-label="Throughput of seven iperf3 runs across the 6 GHz backhaul, between 1,273 and 1,568 megabits per second, with no failed or dropped frames"><line class="gl" x1="150" y1="40" x2="150" y2="278"/><text class="m" x="150" y="298" text-anchor="middle" font-size="12">0</text><line class="gl" x1="255" y1="40" x2="255" y2="278"/><text class="m" x="255" y="298" text-anchor="middle" font-size="12">500</text><line class="gl" x1="360" y1="40" x2="360" y2="278"/><text class="m" x="360" y="298" text-anchor="middle" font-size="12">1000</text><line class="gl" x1="465" y1="40" x2="465" y2="278"/><text class="m" x="465" y="298" text-anchor="middle" font-size="12">1500</text><line class="gl" x1="570" y1="40" x2="570" y2="278"/><text class="m" x="570" y="298" text-anchor="middle" font-size="12">2000</text><text class="m" x="140" y="61" text-anchor="end" font-size="12">leaf → root · TCP×1</text><rect class="bar" x="150" y="48" width="280" height="18" rx="2"><title>leaf -> root, TCP 1 stream(s): 1,334 Mbit/s, 2.06% of frames retried, 0 failed or dropped</title></rect><text class="b" x="438" y="61" font-size="13">1,334</text><text class="m" x="140" y="95" text-anchor="end" font-size="12">root → leaf · TCP×1</text><rect class="bar2" x="150" y="82" width="267" height="18" rx="2"><title>root -> leaf, TCP 1 stream(s): 1,273 Mbit/s, 4.0% of frames retried, 0 failed or dropped</title></rect><text class="b" x="425" y="95" font-size="13">1,273</text><text class="m" x="140" y="129" text-anchor="end" font-size="12">leaf → root · TCP×4</text><rect class="bar" x="150" y="116" width="279" height="18" rx="2"><title>leaf -> root, TCP 4 stream(s): 1,329 Mbit/s, 2.68% of frames retried, 0 failed or dropped</title></rect><text class="b" x="437" y="129" font-size="13">1,329</text><text class="m" x="140" y="163" text-anchor="end" font-size="12">root → leaf · TCP×4</text><rect class="bar2" x="150" y="150" width="311" height="18" rx="2"><title>root -> leaf, TCP 4 stream(s): 1,483 Mbit/s, 4.51% of frames retried, 0 failed or dropped</title></rect><text class="b" x="469" y="163" font-size="13">1,483</text><text class="m" x="140" y="197" text-anchor="end" font-size="12">leaf → root · TCP×8</text><rect class="bar" x="150" y="184" width="297" height="18" rx="2"><title>leaf -> root, TCP 8 stream(s): 1,416 Mbit/s, 2.12% of frames retried, 0 failed or dropped</title></rect><text class="b" x="455" y="197" font-size="13">1,416</text><text class="m" x="140" y="231" text-anchor="end" font-size="12">root → leaf · TCP×8</text><rect class="bar2" x="150" y="218" width="329" height="18" rx="2"><title>root -> leaf, TCP 8 stream(s): 1,568 Mbit/s, 4.71% of frames retried, 0 failed or dropped</title></rect><text class="b" x="487" y="231" font-size="13">1,568</text><text class="m" x="140" y="265" text-anchor="end" font-size="12">leaf → root · UDP×4</text><rect class="bar" x="150" y="252" width="270" height="18" rx="2"><title>leaf -> root, UDP 4 stream(s): 1,286 Mbit/s, 2.07% of frames retried, 0 failed or dropped</title></rect><text class="b" x="428" y="265" font-size="13">1,286</text><rect class="bar" x="150" y="10" width="14" height="12" rx="2"/><text class="m" x="170" y="20" font-size="12">leaf → root</text><rect class="bar2" x="280" y="10" width="14" height="12" rx="2"/><text class="m" x="300" y="20" font-size="12">root → leaf</text><text class="m" x="360" y="318" text-anchor="middle" font-size="12">Mbit/s · 20 s per run · iperf3 on the routers themselves</text></svg></div>
+    <div class="figure-readings"><table><caption>Throughput on the routers, Mbit/s</caption><thead><tr><th scope="col">Workload</th><th scope="col">Leaf → root</th><th scope="col">Root → leaf</th></tr></thead><tbody><tr><th scope="row">TCP × 1</th><td>1,334</td><td>1,273</td></tr><tr><th scope="row">TCP × 4</th><td>1,329</td><td>1,483</td></tr><tr><th scope="row">TCP × 8</th><td>1,416</td><td>1,568</td></tr><tr><th scope="row">UDP × 4</th><td>1,286</td><td>—</td></tr></tbody></table><p>20 seconds per run. The dash marks an unreported direction.</p></div>
     </figure>
     <figure class="plate reveal">
       <div class="cap"><span>FIG. B · <b>Recovery comparison</b></span><span>wmeshd measured vs. specification targets</span></div>
       <div class="img"><svg class="fig" viewBox="0 0 640 290" role="img" aria-label="Recovery time comparison: wmeshd measured recovery is 0.4 to 2.4 seconds versus EasyMesh specification targets of 10 to 15 seconds and Cisco enterprise mesh convergence of 4 to 21 seconds"><line class="gl" x1="160" y1="30" x2="160" y2="240"/><text class="m" x="160" y="258" text-anchor="middle" font-size="12">0</text><line class="gl" x1="250" y1="30" x2="250" y2="240"/><text class="m" x="250" y="258" text-anchor="middle" font-size="12">5</text><line class="gl" x1="340" y1="30" x2="340" y2="240"/><text class="m" x="340" y="258" text-anchor="middle" font-size="12">10</text><line class="gl" x1="430" y1="30" x2="430" y2="240"/><text class="m" x="430" y="258" text-anchor="middle" font-size="12">15</text><line class="gl" x1="520" y1="30" x2="520" y2="240"/><text class="m" x="520" y="258" text-anchor="middle" font-size="12">20</text><line class="gl" x1="610" y1="30" x2="610" y2="240"/><text class="m" x="610" y="258" text-anchor="middle" font-size="12">25</text><text class="m" x="150" y="52" text-anchor="end" font-size="11">EasyMesh spec (Wi-Fi)</text><rect class="bar2" x="160" y="40" width="180" height="17" rx="2"><title>EasyMesh specification target: &lt;10 s Wi-Fi backhaul switchover</title></rect><text class="b" x="348" y="53" font-size="13">&lt; 10 s</text><text class="m" x="150" y="84" text-anchor="end" font-size="11">EasyMesh spec (multi-hop)</text><rect class="bar2" x="160" y="72" width="270" height="17" rx="2"><title>EasyMesh specification target: &lt;15 s multi-hop switchover</title></rect><text class="b" x="438" y="85" font-size="13">&lt; 15 s</text><text class="m" x="150" y="116" text-anchor="end" font-size="11">Cisco enterprise (Std)</text><rect class="bar2" x="160" y="104" width="378" height="17" rx="2"><title>Cisco Catalyst 9800 Standard convergence: 21 s</title></rect><text class="b" x="546" y="117" font-size="13">21 s</text><text class="m" x="150" y="148" text-anchor="end" font-size="11">Cisco enterprise (Fast)</text><rect class="bar2" x="160" y="136" width="72" height="17" rx="2"><title>Cisco Catalyst 9800 Very Fast convergence: 4 s</title></rect><text class="b" x="240" y="149" font-size="13">4 s</text><text class="m" x="150" y="184" text-anchor="end" font-size="11">wmeshd link recovery</text><rect class="bar" x="160" y="172" width="7" height="17" rx="2"><title>WantasticMesh measured: link back in 0.4 s after deauthentication</title></rect><text class="b" x="175" y="185" font-size="13">0.4 s</text><text class="m" x="150" y="216" text-anchor="end" font-size="11">wmeshd traffic recovery</text><rect class="bar" x="160" y="204" width="29" height="17" rx="2"><title>WantasticMesh measured: traffic flowing in 1.6 s after deauthentication</title></rect><text class="b" x="197" y="217" font-size="13">1.6 s</text><rect class="bar" x="160" y="6" width="14" height="12" rx="2"/><text class="m" x="180" y="16" font-size="11">wmeshd (measured on hardware)</text><rect class="bar2" x="340" y="6" width="14" height="12" rx="2"/><text class="m" x="360" y="16" font-size="11">specification target or vendor documentation</text><text class="m" x="385" y="280" text-anchor="middle" font-size="11">seconds · lower is better · sources: Wi-Fi EasyMesh Specification v6.1, Cisco IOS XE 17.12</text></svg></div>
+    <div class="figure-readings"><table><caption>Recovery time, seconds</caption><thead><tr><th scope="col">Profile</th><th scope="col">Seconds</th></tr></thead><tbody><tr><th scope="row">EasyMesh Wi-Fi target</th><td>&lt; 10</td></tr><tr><th scope="row">EasyMesh multi-hop target</th><td>&lt; 15</td></tr><tr><th scope="row">Cisco enterprise standard</th><td>21</td></tr><tr><th scope="row">Cisco enterprise fast</th><td>4</td></tr><tr><th scope="row">T2 measured link recovery</th><td>0.4</td></tr><tr><th scope="row">T2 measured traffic recovery</th><td>1.6</td></tr></tbody></table><p>Reference figures from Wi-Fi EasyMesh Specification v6.1 and Cisco IOS XE 17.12.</p></div>
     </figure>
   </div>
   <div class="proof-grid">
@@ -1237,32 +1240,38 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
         <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
-      <p class="heal-note">With four iperf3 processes and eight TCP streams on the 160&nbsp;MHz link, the stock settings delivered 1.45–1.60&nbsp;Gbit/s from root to relay and 1.42–1.43&nbsp;Gbit/s in reverse.
-        Spreading receive work across CPUs and pacing each sender delivered 2.077–2.078&nbsp;Gbit/s from root to relay and 2.098&nbsp;Gbit/s in reverse. Each direction ran twice for 30 seconds. All 560 latency probes returned, loaded p95 ranged from 6.62 to 8.84&nbsp;ms, and TCP recorded zero retransmissions. When cameshd explored a 2.12&nbsp;Gbit/s offer, both directions exceeded the 10&nbsp;ms p95 budget on repeat. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
-        <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Eight-second pacing repeats</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Thirty-second calibration and receiver results</a>.</p>
-      <p class="heal-note">During relay-to-root transfers, receive steering and pacing raised measured throughput from 1.35–1.38 to 2.096&nbsp;Gbit/s. The root AP reported −43 to −44&nbsp;dBm across all four runs. A separate application opened a TCP connection and exchanged 1&nbsp;KiB every 100&nbsp;ms. The tuned runs returned all 320 echoes within 80&nbsp;ms, versus 55 of 320 at stock settings. Application p95 was 17.8 and 20.2&nbsp;ms at that rate. A descending rate search delivered <strong>1.073&nbsp;Gbit/s</strong> twice with application p95 of 9.58 and 9.28&nbsp;ms, all 320 echoes on time and zero bulk TCP retransmissions. <a href="validation/evidence/t2-reverse-application-service/search/README.md">Measured 10&nbsp;ms operating point</a>. <a href="validation/evidence/t2-reverse-application-service/README.md">Application latency under load</a>.</p>
-      <p class="heal-note">With both T2 routers sending at once, the 160&nbsp;MHz backhaul sustained <strong>1.197&nbsp;Gbit/s each way simultaneously</strong>, or 2.394&nbsp;Gbit/s combined, in two 18-second runs. Loaded p95 RTT was 9.07 and 8.76&nbsp;ms. All 320 probes returned with zero TCP retransmissions. At the same offered rate, smaller application writes raised p95 to 14.14 and 10.38&nbsp;ms. In a fresh session, the same 1.20&nbsp;Gbit/s offer reached 10.91&nbsp;ms p95. The on-router calibrator backed off and qualified 1.135&nbsp;Gbit/s each way on repeat. <a href="validation/evidence/t2-balanced-boundary/README.md">Adaptive rate search</a> · <a href="validation/evidence/t2-balanced-write-size/README.md">Four matched throughput runs</a> · <a href="validation/evidence/t2-balanced-goodput/refinement/README.md">Earlier simultaneous measurements</a>.</p>
-      <p class="heal-note">The candidate airtime planner accounts for how many bytes each direction carries. With the T2 root mostly receiving, the traffic-weighted PHY estimate was 2.004&nbsp;Gbit/s. The simple average of the two reported rates was 4.182&nbsp;Gbit/s. In 4,800 simulated peer groups, directional weighting raised aggregate throughput by 2.5–3.8% and reduced the slowest client's mean throughput by 0.8–1.3%. <a href="validation/evidence/t2-asymmetric-airtime-game/README.md">On-router estimates and multi-peer simulation</a>.</p>
-      <p class="heal-note">An unpaced client in a network namespace on the relay sent TCP over an isolated VLAN across the physical Wi-Fi backhaul. The relay shaped the forwarded traffic.
-        Two eight-second uploads delivered 2.12&nbsp;Gbit/s each at 8.92 and 9.75&nbsp;ms loaded p95. All 120 ping probes returned. TCP recorded 1,019 and 1,106 retransmissions.
-        In reverse, the same queue delivered 1.993&nbsp;Gbit/s at 7.17&nbsp;ms. Doubling its burst delivered 2.058 and 1.970&nbsp;Gbit/s at 7.08 and 8.01&nbsp;ms. Reverse throughput has yet to clear 2&nbsp;Gbit/s twice.
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300/README.md">Forwarded uploads and controls</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-root/README.md">Reverse measurements</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2370-root/README.md">Higher reverse ceiling</a> ·
-        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-burst512-root/README.md">Doubled-burst repeat</a>.</p>
-      <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
-        from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
-        <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>. With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
-        at 8.20 and 7.86&nbsp;ms loaded p95. At 1.81&nbsp;Gbit/s up, p95 rose from 9.82 to 13.30&nbsp;ms on repeat.
-        <a href="validation/evidence/t2-two-stream-qualification/sweep/README.md">All eight pacing runs</a>.</p>
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
         <a class="btn ghost" href="validation/t2-hardware-2026-11-16.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
       </div>
     </div>
+  </div>
+  <div class="field-evidence">
+    <h3>Throughput trials</h3>
+    <details><summary><span>Eight-stream capacity and pacing</span><small>30 s paced repeats</small></summary>
+      <p>With four iperf3 processes and eight TCP streams on the 160&nbsp;MHz link, the stock settings delivered 1.45–1.60&nbsp;Gbit/s from root to relay and 1.42–1.43&nbsp;Gbit/s in reverse. Spreading receive work across CPUs and pacing each sender delivered 2.077–2.078&nbsp;Gbit/s from root to relay and 2.098&nbsp;Gbit/s in reverse.</p><p>Each direction ran twice for 30 seconds. All 560 latency probes returned, loaded p95 ranged from 6.62 to 8.84&nbsp;ms, and TCP recorded zero retransmissions.</p><p>When cameshd explored a 2.12&nbsp;Gbit/s offer, both directions exceeded the 10&nbsp;ms p95 budget on repeat. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
+        <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Eight-second pacing repeats</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Thirty-second calibration and receiver results</a>.</p></details>
+    <details><summary><span>Relay-to-root pacing and CPU load</span><small>1.073 Gbit/s at ≤10 ms application p95</small></summary>
+      <p>During relay-to-root transfers, receive steering and pacing raised measured throughput from 1.35–1.38 to 2.096&nbsp;Gbit/s. The root AP reported −43 to −44&nbsp;dBm across all four runs. A separate application opened a TCP connection and exchanged 1&nbsp;KiB every 100&nbsp;ms.</p><p>The tuned runs returned all 320 echoes within 80&nbsp;ms, versus 55 of 320 at stock settings. Application p95 was 17.8 and 20.2&nbsp;ms at that rate. A descending rate search delivered <strong>1.073&nbsp;Gbit/s</strong> twice with application p95 of 9.58 and 9.28&nbsp;ms, all 320 echoes on time and zero bulk TCP retransmissions. <a href="validation/evidence/t2-reverse-application-service/search/README.md">Measured 10&nbsp;ms operating point</a>. <a href="validation/evidence/t2-reverse-application-service/README.md">Application latency under load</a>.</p></details>
+    <details><summary><span>Simultaneous two-way traffic</span><small>1.197 Gbit/s each way</small></summary>
+      <p>With both T2 routers sending at once, the 160&nbsp;MHz backhaul sustained <strong>1.197&nbsp;Gbit/s each way simultaneously</strong>, or 2.394&nbsp;Gbit/s combined, in two 18-second runs. Loaded p95 RTT was 9.07 and 8.76&nbsp;ms.</p><p>All 320 probes returned with zero TCP retransmissions. At the same offered rate, smaller application writes raised p95 to 14.14 and 10.38&nbsp;ms.</p><p>In a fresh session, the same 1.20&nbsp;Gbit/s offer reached 10.91&nbsp;ms p95. The on-router calibrator backed off and qualified 1.135&nbsp;Gbit/s each way on repeat. <a href="validation/evidence/t2-balanced-boundary/README.md">Adaptive rate search</a> · <a href="validation/evidence/t2-balanced-write-size/README.md">Four matched throughput runs</a> · <a href="validation/evidence/t2-balanced-goodput/refinement/README.md">Earlier simultaneous measurements</a>.</p></details>
+    <details><summary><span>Directional airtime estimates</span><small>4,800 simulated peer groups</small></summary>
+      <p>The candidate airtime planner accounts for how many bytes each direction carries. With the T2 root mostly receiving, the traffic-weighted PHY estimate was 2.004&nbsp;Gbit/s.</p><p>The simple average of the two reported rates was 4.182&nbsp;Gbit/s. In 4,800 simulated peer groups, directional weighting raised aggregate throughput by 2.5–3.8% and reduced the slowest client's mean throughput by 0.8–1.3%. <a href="validation/evidence/t2-asymmetric-airtime-game/README.md">On-router estimates and multi-peer simulation</a>.</p></details>
+    <details><summary><span>Forwarded traffic over a private VLAN</span><small>2.12 Gbit/s upload</small></summary>
+      <p>An unpaced client in a network namespace on the relay sent TCP over an isolated VLAN across the physical Wi-Fi backhaul. The relay shaped the forwarded traffic.</p><p>Two eight-second uploads delivered 2.12&nbsp;Gbit/s each at 8.92 and 9.75&nbsp;ms loaded p95. All 120 ping probes returned.</p><p>TCP recorded 1,019 and 1,106 retransmissions. In reverse, the same queue delivered 1.993&nbsp;Gbit/s at 7.17&nbsp;ms.</p><p>Doubling its burst delivered 2.058 and 1.970&nbsp;Gbit/s at 7.08 and 8.01&nbsp;ms. Reverse throughput has yet to clear 2&nbsp;Gbit/s twice.
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300/README.md">Forwarded uploads and controls</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-root/README.md">Reverse measurements</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2370-root/README.md">Higher reverse ceiling</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel-2300-burst512-root/README.md">Doubled-burst repeat</a>.</p></details>
+    <details><summary><span>Two-spatial-stream station</span><small>1.492 Gbit/s paced download</small></summary>
+      <p>With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
+        from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
+        <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>.</p><p>With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
+        at 8.20 and 7.86&nbsp;ms loaded p95. At 1.81&nbsp;Gbit/s up, p95 rose from 9.82 to 13.30&nbsp;ms on repeat.
+        <a href="validation/evidence/t2-two-stream-qualification/sweep/README.md">All eight pacing runs</a>.</p></details>
   </div>
   <div class="proof-grid">
     <div class="measure reveal" role="img" aria-label="Both 6 GHz radios joined into one multi-link association: up to 2,872 megabits per second against 1,568 on one link, traffic split 49 to 51 across the links, no failed or dropped frames, traffic back 1.4 seconds after being knocked off">
@@ -1282,25 +1291,27 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
         <li><span class="tick">✓</span><span>Each link scans only its own channel: rejoin fell from 1.75&nbsp;s to <span class="em">0.53&nbsp;s</span>.</span></li>
         <li><span class="tick">✓</span><span>The controller sees <span class="em">both</span> backhaul radios and measures both links.</span></li>
       </ul>
-      <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
-        fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
-        <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
-      <p class="heal-note">On two T2 routers, an established TCP connection stayed open when a filter interrupted wired TCP and traffic moved to Wi-Fi.
-        In two runs per build, the RC7 source cut the relay-to-root delivery gap from 3.43 seconds to 1.61–1.70 seconds.
-        In the reverse direction, the gap fell from 6.85 seconds to 1.68–3.45 seconds. All 420 records arrived each way in every run.
-        The published RC7 binary repeated the trial with gaps of 1.69 and 3.42 seconds. The server routed replies along the incoming path.
-        In seven physical Ethernet faults, the candidate returned TCP payload to wired in both directions within 4.47&nbsp;s every time. Six original sockets delivered all 420 records each way. The seventh reset after record 96. One trial passed every criterion, including two-way payload on Wi-Fi while Ethernet carrier was down. The campaign stopped at the reset with three scheduled trials unrun. Three fresh diagnostic trials then delivered all 420 records in both directions and returned payload to Ethernet within five seconds. Five packet capture points recorded zero resets on those connections. The cause of the earlier reset remains open. <a href="validation/evidence/t2-wired-return-reset-diagnostics/README.md">Three diagnostic trials</a> · <a href="validation/evidence/t2-carrier-ten-physical/README.md">Seven original faults and the reset captures</a> · <a href="validation/evidence/t2-marked-return-hold-physical-2026-11-30/README.md">Initial timed return</a>. In a subsequent four-fault comparison, all four original sockets delivered all 420 records each way. Polling verified Wi-Fi service in 157–455&nbsp;ms across two runs. The candidate that also listens for kernel events verified it in 263–608&nbsp;ms. <a href="validation/evidence/t2-carrier-wake-abba/README.md">Four carrier-fault measurements</a>.
-        <a href="validation/evidence/t2-wired-cadence-abba/README.md">Four matched hardware runs</a> · <a href="validation/evidence/rc7-wired-stream-2026-11-30/physical/README.md">Release binary and packet captures</a> · <a href="validation/evidence/t2-rc7-normal-agent-physical-carrier/README.md">Original carrier fault</a> · <a href="validation/evidence/t2-wired-carrier-integrated-confirmation/README.md">Fixed-agent hardware result</a>.</p>
-      <p class="heal-note">In OpenWrt simulation, the recovery code shipped in RC5 handled the loss of either Wi-Fi 7 AP member.
-        Service moved to a separate wireless standby in 1.74–1.80 seconds. Both original links and primary HTTP service returned in 16.01–16.11 seconds.
-        In a matched OpenWrt test, the earlier supervisor reset a pair that had already rejoined and delivered 5 of 80 probes. The candidate verified the protected stations against the kernel and hostapd, kept both links active and delivered all 80 probes in two recovery timings. Physical single-member survival remains open. <a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Rejoin measurements</a> · <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Standby recovery</a>.</p>
-      <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
-        associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">
         <a class="btn ghost" href="validation/t2-mlo-2026-11-17.json"><span class="fill" aria-hidden="true"></span>Raw multi-link results</a>
       </div>
     </div>
   </div>
+  <div class="field-evidence">
+    <h3>Recovery trials</h3>
+    <details><summary><span>Multi-link fallback and return</span><small>10 four-address wired cycles</small></summary>
+      <p>The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
+        fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
+        <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p></details>
+    <details><summary><span>One TCP connection across wired loss</span><small>6 of 7 physical-fault sockets survived</small></summary>
+      <p>On two T2 routers, an established TCP connection stayed open when a filter interrupted wired TCP and traffic moved to Wi-Fi. In two runs per build, the RC7 source cut the relay-to-root delivery gap from 3.43 seconds to 1.61–1.70 seconds.</p><p>In the reverse direction, the gap fell from 6.85 seconds to 1.68–3.45 seconds. All 420 records arrived each way in every run.</p><p>The published RC7 binary repeated the trial with gaps of 1.69 and 3.42 seconds. The server routed replies along the incoming path.</p><p>In seven physical Ethernet faults, the candidate returned TCP payload to wired in both directions within 4.47&nbsp;s every time. Six original sockets delivered all 420 records each way.</p><p>The seventh reset after record 96. One trial passed every criterion, including two-way payload on Wi-Fi while Ethernet carrier was down.</p><p>The campaign stopped at the reset with three scheduled trials unrun. Three fresh diagnostic trials then delivered all 420 records in both directions and returned payload to Ethernet within five seconds.</p><p>Five packet capture points recorded zero resets on those connections. The cause of the earlier reset remains open. <a href="validation/evidence/t2-wired-return-reset-diagnostics/README.md">Three diagnostic trials</a> · <a href="validation/evidence/t2-carrier-ten-physical/README.md">Seven original faults and the reset captures</a> · <a href="validation/evidence/t2-marked-return-hold-physical-2026-11-30/README.md">Initial timed return</a>.</p><p>In a subsequent four-fault comparison, all four original sockets delivered all 420 records each way. Polling verified Wi-Fi service in 157–455&nbsp;ms across two runs.</p><p>The candidate that also listens for kernel events verified it in 263–608&nbsp;ms. <a href="validation/evidence/t2-carrier-wake-abba/README.md">Four carrier-fault measurements</a>.
+        <a href="validation/evidence/t2-wired-cadence-abba/README.md">Four matched hardware runs</a> · <a href="validation/evidence/rc7-wired-stream-2026-11-30/physical/README.md">Release binary and packet captures</a> · <a href="validation/evidence/t2-rc7-normal-agent-physical-carrier/README.md">Original carrier fault</a> · <a href="validation/evidence/t2-wired-carrier-integrated-confirmation/README.md">Fixed-agent hardware result</a>.</p></details>
+    <details><summary><span>OpenWrt member-loss simulation</span><small>1.74–1.80 s to standby</small></summary>
+      <p>In OpenWrt simulation, the recovery code shipped in RC5 handled the loss of either Wi-Fi 7 AP member. Service moved to a separate wireless standby in 1.74–1.80 seconds.</p><p>Both original links and primary HTTP service returned in 16.01–16.11 seconds. In a matched OpenWrt test, the earlier supervisor reset a pair that had already rejoined and delivered 5 of 80 probes.</p><p>The candidate verified the protected stations against the kernel and hostapd, kept both links active and delivered all 80 probes in two recovery timings. Physical single-member survival remains open. <a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Rejoin measurements</a> · <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Standby recovery</a>.</p></details>
+    <details><summary><span>320 MHz station trial</span><small>Station lost after association</small></summary>
+      <p>A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
+        associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p></details>
+  </div>
+
   </div>
 </section>
 
@@ -1374,12 +1385,12 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
   <div class="sec-head">
     <span class="sec-no">/ 06</span>
     <h2 id="arch-t">System plates</h2>
-    <p class="lede">A T2 root now runs cameshd with automatic parent selection enabled. After a supervised restart,
-      it acknowledged 49 reports from its enrolled relay. Across the deployment, all 125 Wi-Fi pings returned in each direction.
-      In a three-node OpenWrt simulation, the relay saw a strong −14&nbsp;dBm signal while service connections exceeded its 5&nbsp;ms budget. It switched parents after three slow connections. TCP setup fell from 14–15&nbsp;ms to 0.10–0.12&nbsp;ms. The longest gap between ping replies was 422&nbsp;ms.
-      <a href="validation/evidence/t2-root-parent-handover/durable/README.md">Two-router hardware deployment</a> ·
-      <a href="validation/evidence/hwsim-parent-service-budget/README.md">Three-node simulation and disabled control</a> ·
-      <a href="validation/evidence/hwsim-split-uplink-parents/README.md">Four-role handoff across two bands</a> · <a href="validation/evidence/t2-split-wds-upstreams/README.md">Simultaneous protected forwarding on the two T2s at 2.4 and 5 GHz</a>. In a physical follow-up both new protected 5&nbsp;GHz APs transmitted. When a leaf tried to join at −26&nbsp;dBm, its QSDK radio disconnected the existing 5&nbsp;GHz upstream. With the QSDK independent-repeater setting enabled for a follow-up trial, the upstream stayed up and the leaf received both replies through parent A over two Wi-Fi hops. On repeat, two leaf-initiated probes succeeded and only one of two root-initiated probes returned. The coordinator held the current parent. Physical handoff latency remains unmeasured. <a href="validation/evidence/t2-independent-front-a/repeat/README.md">Directional forwarding check</a>. <a href="validation/evidence/t2-independent-front-a/README.md">Protected forwarding through A</a> · <a href="validation/evidence/t2-protected-front-leaf/README.md">Earlier radio readbacks</a>.</p>
+    <p class="lede">A T2 root now runs cameshd with automatic parent selection enabled.</p>
+  </div>
+  <div class="architecture-evidence">
+    <details><summary><span>Two-router deployment</span><small>49 acknowledged relay reports</small></summary><p>After a supervised restart, it acknowledged 49 reports from its enrolled relay. Across the deployment, all 125 Wi-Fi pings returned in each direction.</p><p class="evidence-sources"><a href="validation/evidence/t2-root-parent-handover/durable/README.md">Two-router hardware deployment</a></p></details>
+    <details><summary><span>Three-node OpenWrt simulation</span><small>422 ms longest ping gap</small></summary><p>In a three-node OpenWrt simulation, the relay saw a strong −14&nbsp;dBm signal while service connections exceeded its 5&nbsp;ms budget. It switched parents after three slow connections. TCP setup fell from 14–15&nbsp;ms to 0.10–0.12&nbsp;ms. The longest gap between ping replies was 422&nbsp;ms.</p><p class="evidence-sources"><a href="validation/evidence/hwsim-parent-service-budget/README.md">Three-node simulation and disabled control</a> · <a href="validation/evidence/hwsim-split-uplink-parents/README.md">Four-role handoff across two bands</a></p></details>
+    <details><summary><span>Protected forwarding on T2</span><small>Physical handoff time unmeasured</small></summary><p>In a physical follow-up both new protected 5&nbsp;GHz APs transmitted. When a leaf tried to join at −26&nbsp;dBm, its QSDK radio disconnected the existing 5&nbsp;GHz upstream. With the QSDK independent-repeater setting enabled for a follow-up trial, the upstream stayed up and the leaf received both replies through parent A over two Wi-Fi hops. On repeat, two leaf-initiated probes succeeded and only one of two root-initiated probes returned. The coordinator held the current parent. Physical handoff latency remains unmeasured.</p><p class="evidence-sources"><a href="validation/evidence/t2-split-wds-upstreams/README.md">Simultaneous protected forwarding on the two T2s at 2.4 and 5 GHz</a> · <a href="validation/evidence/t2-independent-front-a/repeat/README.md">Directional forwarding check</a> · <a href="validation/evidence/t2-independent-front-a/README.md">Protected forwarding through A</a> · <a href="validation/evidence/t2-protected-front-leaf/README.md">Earlier radio readbacks</a></p></details>
   </div>
   <figure class="plate reveal" style="margin-bottom:20px">
     <div class="cap"><span>PLATE A · <b>Mesh topology</b></span><span>controller · agents · 6 GHz backhaul</span></div>
@@ -1810,32 +1821,36 @@ header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad
         const btn=document.createElement('button'); btn.className='copy'; btn.textContent='copy';
         btn.onclick=()=>{ navigator.clipboard.writeText(c.textContent); btn.textContent='copied'; setTimeout(()=>btn.textContent='copy',1200); }; wrap.appendChild(btn); });
       if (content.querySelector('pre.mermaid')){
-        const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs')).default;
-        // Diagrams render as a dark technical plate in both themes (matching code blocks),
-        // so they are always legible regardless of the site theme toggle.
-        mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'base',
-          themeVariables:{
-            fontFamily:'Space Mono, monospace', fontSize:'14px',
-            background:'#13181f', mainBkg:'#1b212b',
-            primaryColor:'#1b212b', primaryTextColor:'#e9eef2', primaryBorderColor:'#2b3542',
-            secondaryColor:'#1b212b', tertiaryColor:'#13181f',
-            lineColor:'#6a7686', textColor:'#c7cdd4',
-            actorBkg:'#1b212b', actorBorder:'#2b3542', actorTextColor:'#e9eef2', actorLineColor:'#3a4452',
-            signalColor:'#c7cdd4', signalTextColor:'#c7cdd4',
-            labelBoxBkgColor:'#1b212b', labelBoxBorderColor:'#2b3542', labelTextColor:'#e9eef2',
-            loopTextColor:'#c7cdd4', noteBkgColor:'#223022', noteTextColor:'#e9eef2', noteBorderColor:'#37d79a',
-            activationBkgColor:'#2b3542', activationBorderColor:'#3a4452',
-            nodeBorder:'#2b3542', clusterBkg:'#13181f', clusterBorder:'#2b3542',
-            edgeLabelBackground:'#13181f'
-          }, flowchart:{ htmlLabels:true, curve:'basis' } });
-        await mermaid.run({ querySelector:'pre.mermaid' });
+        try {
+          const mermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.esm.min.mjs')).default;
+          // Diagrams render as a dark technical plate in both themes (matching code blocks),
+          // so they are always legible regardless of the site theme toggle.
+          mermaid.initialize({ startOnLoad:false, securityLevel:'strict', theme:'base',
+            themeVariables:{
+              fontFamily:'Space Mono, monospace', fontSize:'14px',
+              background:'#13181f', mainBkg:'#1b212b',
+              primaryColor:'#1b212b', primaryTextColor:'#e9eef2', primaryBorderColor:'#2b3542',
+              secondaryColor:'#1b212b', tertiaryColor:'#13181f',
+              lineColor:'#6a7686', textColor:'#c7cdd4',
+              actorBkg:'#1b212b', actorBorder:'#2b3542', actorTextColor:'#e9eef2', actorLineColor:'#3a4452',
+              signalColor:'#c7cdd4', signalTextColor:'#c7cdd4',
+              labelBoxBkgColor:'#1b212b', labelBoxBorderColor:'#2b3542', labelTextColor:'#e9eef2',
+              loopTextColor:'#c7cdd4', noteBkgColor:'#223022', noteTextColor:'#e9eef2', noteBorderColor:'#37d79a',
+              activationBkgColor:'#2b3542', activationBorderColor:'#3a4452',
+              nodeBorder:'#2b3542', clusterBkg:'#13181f', clusterBorder:'#2b3542',
+              edgeLabelBackground:'#13181f'
+            }, flowchart:{ htmlLabels:true, curve:'basis' } });
+          await mermaid.run({ querySelector:'pre.mermaid' });
+        } catch {
+          // The readable diagram source remains in the document when the renderer is unavailable.
+        }
       }
       if (window.ScrollTrigger) ScrollTrigger.refresh();
       const links=[...toc.querySelectorAll('a:not(.site)')]; const byId=Object.fromEntries(links.map(a=>[a.getAttribute('href').slice(1),a]));
       const spy=new IntersectionObserver(es=>{ es.forEach(e=>{ if(e.isIntersecting){ links.forEach(a=>a.classList.remove('active')); (byId[e.target.id]||{}).classList?.add('active'); } }); }, {rootMargin:'-80px 0px -72% 0px'});
       heads.forEach(h=>spy.observe(h));
     } catch(e){
-      content.innerHTML = '<p>Could not load the documentation. Please try refreshing the page.</p>';
+      content.innerHTML = '<p><a href="DOCUMENTATION.md">Read the documentation in Markdown</a>.</p>';
     }
   }
   // Load when the docs section is approached, when the index is opened, or on a deep link.
