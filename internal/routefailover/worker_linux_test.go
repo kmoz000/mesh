@@ -24,6 +24,73 @@ func fallbackOps() *fakeOps {
 		routes: []Route{{Gateway: "10.98.98.1", Device: "wmbhsta0", Metric: 100}}}
 }
 
+type announcingOps struct {
+	*fakeOps
+	announced []string
+}
+
+func (a *announcingOps) AnnounceAddress(iface, address string) error {
+	a.announced = append(a.announced, iface+" "+address)
+	return nil
+}
+
+func testAnnouncingManager(t *testing.T, f *fakeOps) (*Manager, *announcingOps) {
+	t.Helper()
+	a := &announcingOps{fakeOps: f}
+	m, err := New(Config{MLO: "wmbhmld0", Single: "wmbhsta0", Address: "10.98.98.2/30", Gateway: "10.98.98.1", Metric: 100}, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m, a
+}
+
+func TestServiceMoveAnnouncesBeforeForwardingCheck(t *testing.T) {
+	f := initialOps()
+	m, a := testAnnouncingManager(t, f)
+	p := testServicePolicy()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	err := m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, &bytes.Buffer{},
+		func(_ context.Context, dev string, src netip.Addr, _ netip.AddrPort) (bool, error) {
+			if dev == m.cfg.MLO {
+				return false, nil
+			}
+			if src == p.StandbySource {
+				return true, nil
+			}
+			if len(a.announced) != 1 || a.announced[0] != "wmbhsta0 10.98.98.2/30" {
+				t.Fatal("post-move forwarding checked before fallback address announcement")
+			}
+			return true, nil
+		}, func(context.Context, Config) error { return nil }, time.Millisecond, "fallback", false)
+	if err != nil || len(a.announced) != 1 {
+		t.Fatalf("fallback move did not announce once: err=%v announcements=%v", err, a.announced)
+	}
+}
+
+func TestServiceReturnAnnouncesAndRollbackAnnounces(t *testing.T) {
+	f := fallbackOps()
+	f.ownersByHost = map[string][]string{"10.98.99.3": {"wmbhmld0"}}
+	m, a := testAnnouncingManager(t, f)
+	source := netip.MustParseAddr("10.98.99.3")
+	err := m.returnService(context.Background(), source, netip.MustParseAddrPort("10.98.98.1:8080"),
+		func(_ context.Context, dev string, src netip.Addr, _ netip.AddrPort) (bool, error) {
+			if src == source {
+				return true, nil
+			}
+			if dev == m.cfg.MLO {
+				if len(a.announced) != 1 || a.announced[0] != "wmbhmld0 10.98.98.2/30" {
+					t.Fatal("primary forwarding checked before address announcement")
+				}
+				return false, nil
+			}
+			return true, nil
+		}, func(context.Context, Config) error { return nil }, &bytes.Buffer{})
+	if err == nil || m.owned(m.cfg.Single) != nil || len(a.announced) != 2 || a.announced[1] != "wmbhsta0 10.98.98.2/30" {
+		t.Fatalf("return rollback did not announce both owners: err=%v announcements=%v", err, a.announced)
+	}
+}
+
 func TestInspectOwnerAdoptsOnlyCompleteRoute(t *testing.T) {
 	f := fallbackOps()
 	m := testManager(t, f)
