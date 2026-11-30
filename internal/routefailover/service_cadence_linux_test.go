@@ -52,3 +52,51 @@ func TestServiceProbesUseStartToStartCadence(t *testing.T) {
 		}
 	})
 }
+
+func TestSelectedFallbackOutageNeedsThreeCleanMissesAndVerifiedPrimary(t *testing.T) {
+	for _, primaryOK := range []bool{true, false} {
+		synctest.Test(t, func(t *testing.T) {
+			p := testServicePolicy()
+			p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+			f := fallbackOps()
+			f.ownersByHost = map[string][]string{p.PrimarySource.String(): {"wmbhmld0"}}
+			m := testManager(t, f)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			standbyChecks, primaryChecks := 0, 0
+			check := func(_ context.Context, dev string, src netip.Addr, _ netip.AddrPort) (bool, error) {
+				if dev == m.cfg.Single {
+					standbyChecks++
+					if standbyChecks == 3 {
+						return false, errors.New("invalid route")
+					}
+					return false, nil
+				}
+				if standbyChecks < 6 {
+					t.Fatalf("route error counted as clean forwarding loss after %d checks", standbyChecks)
+				}
+				if src == p.PrimarySource {
+					primaryChecks++
+				} else if primaryChecks < 3 {
+					t.Fatal("service moved without three independent primary successes")
+				} else {
+					cancel()
+				}
+				return primaryOK, nil
+			}
+			verify := func(context.Context, Config) error { return nil }
+			err := m.runServiceWithRepair(ctx, p, io.Discard, check, verify, verify,
+				func(context.Context) (bool, string, error) {
+					t.Fatal("radio repair attempted with unavailable standby")
+					return false, "", nil
+				}, "fallback", time.Millisecond, 100*time.Millisecond, time.Minute)
+			want := m.cfg.Single
+			if primaryOK {
+				want = m.cfg.MLO
+			}
+			if err == nil || primaryChecks == 0 || m.owned(want) != nil {
+				t.Fatalf("primary available=%v probes=%d err=%v wanted owner=%s", primaryOK, primaryChecks, err, want)
+			}
+		})
+	}
+}

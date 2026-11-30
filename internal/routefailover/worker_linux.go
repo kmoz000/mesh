@@ -178,6 +178,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 	var lastError time.Time
 	var lastRepair time.Time
 	primaryFailures := 0
+	standbyFailures := 0
 	repairAttempts := 0
 	for ctx.Err() == nil {
 		owner, err := m.InspectOwner()
@@ -190,6 +191,7 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 		if owner == m.cfg.MLO {
 			fallbackAt = time.Time{}
 			primaryFailures = 0
+			standbyFailures = 0
 			repairAttempts = 0
 			err = standby(ctx, m.cfg)
 			if err == nil {
@@ -208,14 +210,34 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			if fallbackAt.IsZero() {
 				fallbackAt = time.Now()
 			}
-			if err = standby(ctx, m.cfg); err == nil {
-				var ok bool
-				ok, err = check(ctx, m.cfg.Single, netip.MustParsePrefix(m.cfg.Address).Addr(), p.Endpoint)
-				if err == nil && !ok {
-					err = errors.New("selected fallback service unavailable; retaining its route")
-				}
+			var standbyOK bool
+			err = standby(ctx, m.cfg)
+			if err == nil {
+				standbyOK, err = check(ctx, m.cfg.Single, netip.MustParsePrefix(m.cfg.Address).Addr(), p.Endpoint)
 			}
-			if err == nil && p.PrimarySource.IsValid() && time.Since(fallbackAt) >= returnHold {
+			if err != nil {
+				standbyFailures = 0
+				primaryFailures = 0
+				goto retry
+			}
+			if !standbyOK {
+				primaryFailures = 0
+				standbyFailures++
+				err = errors.New("selected fallback service unavailable")
+				if standbyFailures >= 3 && p.PrimarySource.IsValid() {
+					// A second forwarding outage may leave the primary as the
+					// only path. Use its independent probes and existing ownership
+					// checks. Reassociation requires a working fallback.
+					err = m.returnService(ctx, p.PrimarySource, p.Endpoint, check, associated, out)
+					if err == nil {
+						log("primary_service_restored_after_fallback_loss")
+						continue
+					}
+				}
+				goto retry
+			}
+			standbyFailures = 0
+			if p.PrimarySource.IsValid() && time.Since(fallbackAt) >= returnHold {
 				if repair != nil {
 					var primaryOK bool
 					primaryOK, err = check(ctx, m.cfg.MLO, p.PrimarySource, p.Endpoint)
