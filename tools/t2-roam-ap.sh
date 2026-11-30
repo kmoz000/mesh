@@ -30,13 +30,13 @@ if [ "${1:-}" = watchdog ]; then
     rm -rf "$stage"
     exit
 fi
-case "${1:-}" in ""|ft|ft-ds|native4|btm) ;; *) exit 2;; esac
+case "${1:-}" in ""|ft|ft-ds|native4|btm|ft-btm) ;; *) exit 2;; esac
 mode=${1:-sae}
 preflight=bss-preflight-2g
 seconds=125
 prefix=198.18.88.1/30
 roam=bss-roam-2g
-if [ "$mode" = btm ]; then
+if [ "$mode" = btm ] || [ "$mode" = ft-btm ]; then
     roam=bss-btm-2g
     seconds=210
 fi
@@ -85,13 +85,18 @@ if [ "$mode" = native4 ]; then
     echo "restored=stock,backhaul,bridge,prefix"
     exit
 fi
-if [ "$mode" = ft ] || [ "$mode" = ft-ds ]; then
+if [ "$mode" = ft ] || [ "$mode" = ft-ds ] || [ "$mode" = ft-btm ]; then
+    ft=bss-ft-2g
+    if [ "$mode" = ft-btm ]; then
+        ft=bss-ft-btm-2g
+        echo FT-SAE > btm-akm
+    fi
     suffix=""
     if [ "$mode" = ft-ds ]; then suffix=-ds; fi
-    ./trial bss-ft-2g "$stage/test-only.sae" "$br" "a$suffix" > a.log 2>&1 &
+    ./trial "$ft" "$stage/test-only.sae" "$br" "a$suffix" > a.log 2>&1 &
     a=$!
     ready a.log "$a" FT_VIF_READY
-    ./trial bss-ft-2g "$stage/test-only.sae" "$br" "b$suffix" > b.log 2>&1 &
+    ./trial "$ft" "$stage/test-only.sae" "$br" "b$suffix" > b.log 2>&1 &
     b=$!
     ready a.log "$a"
 else

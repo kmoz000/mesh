@@ -1,0 +1,102 @@
+0a:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=0a037f121515af49000051020706030002000301ff
+06:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=06037f121515af49000051020706030002000301ff
+a capdldmpjee1
+source_bound_client_syn=67 service_synack=67
+b capkodihfci1
+source_bound_client_syn=0 service_synack=0
+a capdldmpjee1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=22
+ext_capab=05000f00000000400040000000
+b capkodihfci1 0a:03:7f:12:15:15
+uptime=310607.65 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+Mon Nov 30 00:03:55 UTC 2026
+a capdldmpjee1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=8
+ext_capab=05000f00000000400040000000
+b capkodihfci1 0a:03:7f:12:15:15
+310584.62 capdldmpjee1 AP-STA-CONNECTED 06:03:7f:12:83:83
+310607.71 capdldmpjee1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+310613.19 capdldmpjee1 AP-STA-CONNECTED 06:03:7f:12:83:83
+interface=capkodihfci1
+wpa_key_mgmt=FT-SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+mobility_domain=fd6d
+ft_over_ds=0
+pmk_r1_push=1
+r0kh entry_installed
+r1kh entry_installed
+interface=capdldmpjee1
+wpa_key_mgmt=FT-SAE
+ieee80211w=2
+bss_transition=1
+rrm_neighbor_report=1
+mobility_domain=fd6d
+ft_over_ds=0
+pmk_r1_push=1
+r0kh entry_installed
+r1kh entry_installed
+pmk_r1_push_events=0
+pmk_r1_push_events=2
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x20
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x50
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x50 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x60
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x90
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x90 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0xa0
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0xd0
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0xd0 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0xe0
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x20
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (2/4 Pairwise)
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: sending 3/4 msg of 4-Way Handshake
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (4/4 Pairwise)
+WNM: Send BSS Transition Management Request to 06:03:7f:12:83:83 req_mode=0x3 disassoc_timer=0 valid_int=0x1 dialog_token=1
+mgmt::action cb ok=1
+mgmt::action cb ok=1
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x20
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=1 authorized=0 ft_tk=0 fils_tk=0)
+capkodihfci1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+capkodihfci1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+capkodihfci1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+capkodihfci1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+capkodihfci1: ap_sta_disconnect addr 06:03:7f:12:83:83 reason=15
+authentication: STA=06:03:7f:12:83:83 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0x40
+authentication: STA=06:03:7f:12:83:83 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0x70
+authentication: STA=06:03:7f:12:83:83 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0xa0
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x20
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (2/4 Pairwise)
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: sending 3/4 msg of 4-Way Handshake
+capdldmpjee1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (4/4 Pairwise)
+a capdldmpjee1
+source_bound_client_syn=212 service_synack=212
+b capkodihfci1
+source_bound_client_syn=0 service_synack=0
+test_stage_bridge_vifs_absent=yes
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+    cache
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 00:04:27 UTC 2026

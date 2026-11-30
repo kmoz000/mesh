@@ -287,7 +287,7 @@ func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "station-trial" || os.Args[1] == "station-trial24" || os.Args[1] == "station-trial5") {
 		deadline = 60 * time.Second
 	}
-	if len(os.Args) > 1 && (os.Args[1] == "bss-native4-5g" || os.Args[1] == "btm-ap-holder" || os.Args[1] == "bss-btm-2g" || os.Args[1] == "ap-holder" && len(os.Args) > 2 && nativeAPName.MatchString(os.Args[2])) {
+	if len(os.Args) > 1 && (os.Args[1] == "bss-native4-5g" || os.Args[1] == "btm-ap-holder" || os.Args[1] == "bss-btm-2g" || os.Args[1] == "bss-ft-btm-2g" || os.Args[1] == "ap-holder" && len(os.Args) > 2 && nativeAPName.MatchString(os.Args[2])) {
 		deadline = 260 * time.Second
 	}
 	timer := time.AfterFunc(deadline, func() { os.Exit(2) })
@@ -304,6 +304,8 @@ func main() {
 		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], "", true)
 	case len(os.Args) == 4 && os.Args[1] == "bss-roam-2g":
 		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], "", false)
+	case len(os.Args) == 5 && os.Args[1] == "bss-ft-btm-2g":
+		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], os.Args[4], true)
 	case len(os.Args) == 5 && os.Args[1] == "bss-ft-2g":
 		err = runAPTrial("ath0", true, os.Args[2], os.Args[3], os.Args[4], false)
 	case len(os.Args) == 2 && os.Args[1] == "bss-preflight":

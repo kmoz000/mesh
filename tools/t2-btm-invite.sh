@@ -8,6 +8,11 @@ read -r br mac < bridge
 [ "$(cat /sys/class/net/$br/ifindex)" = "$(cat bridge-index)" ]
 [ "$(cat /sys/class/net/$br/address)" = "$mac" ]
 station=06:03:7f:12:83:83
+akm=SAE
+if [ -e btm-akm ]; then
+    [ "$(cat btm-akm)" = FT-SAE ]
+    akm=FT-SAE
+fi
 load_ap(){
     case "$1" in a|b) ;; *) return 1;; esac
     iface=$(sed -n 's/^ENDPOINT iface=\([^ ]*\).*/\1/p' "$1.log")
@@ -16,7 +21,7 @@ load_ap(){
     [ "$(basename "$(readlink /sys/class/net/$iface/master)")" = "$br" ]
     cfg=$(grep -lxF "interface=$iface" wmesh-bss-*/hostapd.conf)
     grep -qx 'bss_transition=1' "$cfg" && grep -qx 'rrm_neighbor_report=1' "$cfg"
-    grep -qx 'ieee80211w=2' "$cfg" && grep -qx 'wpa_key_mgmt=SAE' "$cfg"
+    grep -qx 'ieee80211w=2' "$cfg" && grep -qx "wpa_key_mgmt=$akm" "$cfg"
     ctrl="$here/${cfg%/*}/ctrl"
     sock="$ctrl/$iface"
     [ -S "$sock" ]
