@@ -1,0 +1,4 @@
+future_command_verified=true
+future_environment_verified=true
+private_mapping_preflight=passed
+future_config_sha256=61126b90f08b6984c1bb1048bbe3360f9f4723afe2fa3623476eef8a13d3ea3b
