@@ -67,8 +67,9 @@ func TestNativeDemandPublishedStatus(t *testing.T) {
 	if err = writer.Encode(row); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = freshNativeStatus(path, "boot", 1001); err == nil {
-		t.Fatal("matched profile accepted missing native rule")
+	// The released v0.2.0-rc.1 publisher has no rule field.
+	if previous := status("boot", 1001); previous.LoadRule != nil || previous.Advisory == nil || *previous.Advisory != matched {
+		t.Fatal("lost the older publisher's matched advisory")
 	}
 	row.NativeLoadRule = &predict.NativeLoadRuleAdvice{SourceModelSHA256: advice.Model,
 		ObservedMbps: 12, ThresholdMbps: 9.122433116827096, Warning: true,

@@ -133,7 +133,7 @@ func freshNativeStatus(path, boot string, uptime float64) (nativeStatus, error) 
 	}
 	if s.State == "available" {
 		matched := s.Advisory.Profile == "matched_local_scheduler_profile_shadow"
-		if matched != (s.LoadRule != nil) {
+		if s.LoadRule != nil && !matched {
 			return nativeStatus{}, errors.New("native rule/profile mismatch")
 		}
 		if s.LoadRule != nil && (s.LoadRule.Profile != s.Advisory.Profile ||
