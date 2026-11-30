@@ -13,6 +13,8 @@ Update the page description, Open Graph and social titles, and structured data t
 
 In a 5 GHz, 80 MHz test with two Cyber Antennas T2 routers, the station sent 1.35 Gbit/s and received 1.42 Gbit/s over WPA3 Wi-Fi. Raising the native QSDK TDMA speed limit on both radios produced the increase. Restoring the original limit brought both directions back to 30 Mbit/s. Each direction used four TCP streams for ten seconds. [Hardware measurements](validation/t2-5ghz-secure-throughput-2026-11-29.md)
 
+On a separate single-hop 5 GHz test, a T2 acting as a WPA3 client reached 1.445 Gbit/s upload and 1.263 Gbit/s download at 80 MHz. The test used four TCP streams and a server on the peer AP’s private bridge. Loaded p95 round-trip latency was 16.96 ms on upload and 9.28 ms on download. [Client measurements](validation/t2-fronthaul5-real-station-2026-11-30.md)
+
 **Measured wired failover copy for the results section**
 
 On two CyberAntennas T2 routers, a WPA3 Wi-Fi client stayed on the same TCP connection through ten physical Ethernet outages and ten recoveries. With the published alpha.8 release, new connections received replies over the wireless backhaul within 0.777 seconds of every loss and over Ethernet within 4.847 seconds of every restore. The longest gap between replies on the established connection was 1.948 seconds. These measurements cover the tested two-node profile. [Hardware measurements and packet captures](validation/t2-production-air-client-root-2026-11-30.md)
