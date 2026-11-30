@@ -54,7 +54,6 @@
   --grid:#dfe2da; --trace:#1f44ff; --shadow:16px 18px 0 rgba(21,24,28,.05);
   --f-sans:"Space Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   --f-mono:"Space Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --t-mega:clamp(3rem,1.1rem + 11vw,9rem);
   --t-xl:clamp(2.2rem,1.3rem + 4vw,5rem);
   --t-l:clamp(1.6rem,1.2rem + 1.8vw,2.6rem);
   --t-m:clamp(1.2rem,1.05rem + .6vw,1.55rem);
@@ -125,29 +124,12 @@ header.bar.hide{transform:translateY(-100%)}
 .theme-btn:hover,.menu-btn:hover{border-color:var(--signal)}
 .menu-btn{display:none}
 
-/* ---- hero: full-bleed spectrum ---- */
-.hero{position:relative;min-height:100svh;display:flex;flex-direction:column;
-  justify-content:flex-end;padding:120px var(--pad) 0;overflow:hidden;
-  border-bottom:1px solid var(--line)}
-.spectrum{position:absolute;inset:0;width:100%;height:100%;z-index:0}
-.hero-grad{position:absolute;inset:0;z-index:1;pointer-events:none;
-  background:linear-gradient(180deg,color-mix(in srgb,var(--ground) 70%,transparent) 0%,transparent 26%,transparent 60%,var(--ground) 100%)}
-.hero-in{position:relative;z-index:2;max-width:var(--maxw);width:100%;margin:0 auto;
-  padding-bottom:clamp(40px,7vh,96px)}
-.readout-strip{display:flex;flex-wrap:wrap;gap:8px 22px;font-family:var(--f-mono);
-  font-size:var(--t-xs);color:var(--muted);letter-spacing:.02em;margin-bottom:26px}
-.readout-strip .live{display:inline-flex;align-items:center;gap:8px;color:var(--lock)}
-.live-dot{width:8px;height:8px;border-radius:50%;background:var(--lock);
-  box-shadow:0 0 0 4px color-mix(in srgb,var(--lock) 22%,transparent)}
-.hero h1{font-size:var(--t-mega);line-height:.9;letter-spacing:-.045em;
-  max-width:15ch;margin:0 0 .4em;text-wrap:balance}
-.hero h1 em{font-style:normal;color:var(--signal)}
-.hero-sub{max-width:54ch;font-size:var(--t-m);color:var(--muted);line-height:1.5;margin:0 0 30px}
-.lock-chip{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-family:var(--f-mono);
-  font-size:var(--t-s);background:var(--panel);border:1px solid var(--line);
-  border-left:3px solid var(--signal);border-radius:4px;padding:11px 16px;margin-bottom:30px;max-width:100%}
-.lock-chip b{color:var(--signal);font-weight:700}
-.lock-chip .sep{color:var(--line)}
+/* ---- hero ---- */
+.hero{border-bottom:1px solid var(--line);background:var(--ground)}
+.hero-in{max-width:var(--maxw);margin:0 auto;padding:clamp(98px,11vw,148px) var(--pad) clamp(44px,5.5vw,76px)}
+.hero-brand{margin:0 0 1rem;font:700 .84rem/1.4 var(--f-mono);color:var(--signal)}
+.hero h1{margin:0;max-width:26ch;font-size:clamp(2.15rem,1.25rem + 3.1vw,3.8rem);line-height:1.06;letter-spacing:-.045em;text-wrap:balance}
+.hero-sub{max-width:59ch;margin:1.05rem 0 1.5rem;font-size:clamp(1rem,.94rem + .28vw,1.18rem);line-height:1.55;color:var(--muted)}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
 .btn{position:relative;isolation:isolate;overflow:clip;font-family:var(--f-mono);
   font-size:var(--t-s);font-weight:700;padding:13px 20px;border-radius:4px;
@@ -168,12 +150,6 @@ header.bar.hide{transform:translateY(-100%)}
 .btn.ghost:active .fill{clip-path:circle(140% at 50% 50%)}
 .btn.ghost:active{color:var(--panel)}
 .btn:active{transform:translateY(1px)}
-.scroll-cue{position:absolute;left:var(--pad);bottom:20px;z-index:2;
-  font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted);
-  display:flex;align-items:center;gap:9px;letter-spacing:.08em}
-.scroll-cue .ln{width:40px;height:1px;background:var(--muted);transform-origin:left;position:relative;overflow:hidden}
-.scroll-cue .ln::after{content:"";position:absolute;inset:0;background:var(--signal);transform:translateX(-100%)}
-
 /* ---- section scaffold ---- */
 section{position:relative}
 .wrap{max-width:var(--maxw);margin:0 auto;padding:clamp(72px,11vh,150px) var(--pad)}
@@ -562,7 +538,6 @@ html.anim .hero .reveal{opacity:1;transform:none}
   main.doc{padding-top:40px}
 }
 @media (max-width:560px){
-  .hero{padding-top:100px}
   .readband .grid4{grid-template-columns:1fr}
   .stat,.stat:nth-child(even){border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:26px;padding-bottom:26px}
   .stat:first-child{border-top:none}
@@ -617,28 +592,15 @@ html.anim .hero .reveal{opacity:1;transform:none}
 </header>
 
 <section class="hero" id="top">
-  <svg class="spectrum" id="spectrum" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
-  <div class="hero-grad"></div>
   <div class="hero-in">
-    <div class="readout-strip reveal">
-      <span>OPEN-SOURCE WI-FI MESH · cameshd</span>
-      <span>SPAN 5900-7100 MHz</span>
-      <span>REF 02:03:7F:12:CD:CE</span>
-    </div>
-    <h1 class="hero-rise">Cyber<wbr>Antennas <em>AI-Powered Wi-Fi Mesh</em></h1>
-    <p class="hero-sub reveal">An adaptive Wi-Fi mesh protocol built for secure wireless networking. On Qualcomm QSDK routers,
-      cameshd uses deterministic rules to recover links and learns from their decisions on device. AI predictions are advisory.
-      On a 160&nbsp;MHz Wi-Fi&nbsp;7 link, a dedicated 4×4 T2 client with temporary receive-queue tuning sustained 2.11&nbsp;Gbit/s each way in separate eight-second paced TCP runs,
-      with loaded p95 round-trip latency under 8.3&nbsp;ms in both directions. <a href="validation/evidence/t2-client6-parked-station-2026-11-30/paced/README.md">Client measurements</a>.</p>
-    <div class="lock-chip mono reveal">
-      LOCK <b>6595&nbsp;MHz</b><span class="sep">·</span>160&nbsp;MHz<span class="sep">·</span>802.11be&nbsp;/&nbsp;EHT<span class="sep">·</span><span style="color:var(--lock)">WPA3-SAE</span>
-    </div>
-    <div class="cta reveal">
+    <p class="hero-brand">CyberAntennas / cameshd</p>
+    <h1>AI-powered Wi-Fi mesh</h1>
+    <p class="hero-sub">An open-source mesh protocol for Qualcomm QSDK routers. Deterministic rules recover links. The release candidate adds on-device AI for link-health advice.</p>
+    <div class="cta">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
       <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.7</a>
     </div>
   </div>
-  <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
 </section>
 
 <!-- 01 Readout band -->
@@ -1212,77 +1174,6 @@ html.anim .hero .reveal{opacity:1;transform:none}
     if (window.ScrollTrigger) ScrollTrigger.refresh();
   });
 
-  /* ---------- spectrum trace (the signature) ---------- */
-  // Hand-authored analyzer: a noise floor that breathes, a carrier peak that LOCKS on the
-  // 6 GHz backhaul band. One clock (gsap.ticker). Scroll tunes the cursor across the span.
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.getElementById('spectrum');
-  const W = 1200, H = 700, floorY = H * 0.9, N = 120;
-  const el = (n, a) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
-  // graticule
-  const g = el('g', {}); svg.appendChild(g);
-  for (let i = 0; i <= 10; i++){ const x = (i/10)*W; g.appendChild(el('line',{x1:x,y1:0,x2:x,y2:H,stroke:'var(--grid)','stroke-width':1})); }
-  for (let i = 0; i <= 8; i++){ const y = (i/8)*H; g.appendChild(el('line',{x1:0,y1:y,x2:W,y2:y,stroke:'var(--grid)','stroke-width':1})); }
-  // locked band (160 MHz around 6595 MHz within the 5900-7100 span)
-  const span0 = 5900, span1 = 7100, mhz = f => ((f - span0)/(span1 - span0))*W;
-  const bandX = mhz(6595 - 80), bandW = mhz(6595 + 80) - bandX;
-  const band = el('rect',{x:bandX,y:0,width:bandW,height:H,fill:'var(--signal)',opacity:.06}); svg.appendChild(band);
-  const bandLine = el('line',{x1:mhz(6595),y1:0,x2:mhz(6595),y2:H,stroke:'var(--signal)','stroke-width':1.5,'stroke-dasharray':'3 6',opacity:.5}); svg.appendChild(bandLine);
-  // cursor (scroll tunes it)
-  const cursor = el('line',{x1:0,y1:0,x2:0,y2:H,stroke:'var(--signal)','stroke-width':1,opacity:.25}); svg.appendChild(cursor);
-  // trace
-  const trace = el('path',{fill:'none',stroke:'var(--trace)','stroke-width':2,'stroke-linejoin':'round'}); svg.appendChild(trace);
-  const fillTrace = el('path',{fill:'var(--trace)',opacity:.05}); svg.appendChild(fillTrace);
-  // peak glow dot
-  const glow = el('circle',{cx:mhz(6595),cy:floorY,r:5,fill:'var(--signal)'}); svg.appendChild(glow);
-
-  const rng = (s => () => (s = Math.sin(s)*43758.5453, s - Math.floor(s)))(12.9898);
-  // Pre-smoothed noise floor: a moving average of the random seed so the baseline
-  // reads as a gentle instrument trace rather than a jagged sawtooth.
-  const base = (() => {
-    const raw = Array.from({length:N+1}, () => rng());
-    const s = raw.slice();
-    for (let pass = 0; pass < 3; pass++){
-      const prev = s.slice();
-      for (let i = 1; i < N; i++) s[i] = (prev[i-1] + prev[i]*2 + prev[i+1]) / 4;
-    }
-    return s;
-  })();
-  // Catmull-Rom spline through the points -> cubic beziers, for a smooth line.
-  function smoothPath(p){
-    if (p.length < 2) return '';
-    let d = `M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
-    for (let i = 0; i < p.length - 1; i++){
-      const p0 = p[i-1] || p[i], p1 = p[i], p2 = p[i+1], p3 = p[i+2] || p[i+1];
-      const c1x = p1[0] + (p2[0]-p0[0])/6, c1y = p1[1] + (p2[1]-p0[1])/6;
-      const c2x = p2[0] - (p3[0]-p1[0])/6, c2y = p2[1] - (p3[1]-p1[1])/6;
-      d += `C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-    }
-    return d;
-  }
-  function buildTrace(t, lock){
-    const fx = mhz(6595), pts = [];
-    for (let i = 0; i <= N; i++){
-      const x = (i/N)*W;
-      // gentle noise floor that breathes slowly (low amplitude, low frequency)
-      let y = floorY - (base[i]*6 + Math.sin(t*0.0006 + i*0.18)*3);
-      const d2 = Math.abs(x - fx);
-      const peak = Math.exp(-(d2*d2)/(2*40*40)) * (H*0.56) * lock;
-      y -= peak;
-      pts.push([x,y]);
-    }
-    const d = smoothPath(pts);
-    trace.setAttribute('d', d);
-    fillTrace.setAttribute('d', d + ` L ${W} ${floorY} L 0 ${floorY} Z`);
-    glow.setAttribute('cy', (floorY - (H*0.56)*lock).toFixed(1));
-  }
-
-  let lock = 0, lockTarget = reduce ? 1 : 0, mouseX = 0.5, scrollP = 0;
-  if (!reduce){
-    addEventListener('pointermove', e => { mouseX = e.clientX/innerWidth; }, {passive:true});
-  }
-  buildTrace(0, reduce ? 1 : 0);
-
   /* ---------- after libs load ---------- */
   function startMotion(){
     if (!window.gsap) return;
@@ -1299,20 +1190,6 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
     // Mark motion live so the pre-paint failsafe stands down.
     window.__motion = true;
-    if (!reduce){
-      // Hero text is already painted (LCP-safe). Only slide it up — transform-only, no
-      // opacity — and only if the engine arrived promptly, so there is never a late flash.
-      if (performance.now() < 1600){
-        g.from('.hero-rise, .hero .reveal', {y:26, duration:1, stagger:.08, ease:'expo.out'});
-      }
-      // lock the carrier as the hero settles
-      g.to({v:0}, {v:1, duration:2.2, ease:'expo.out', delay:.2, onUpdate(){ lockTarget = this.targets()[0].v; }});
-      // scroll cue pulse
-      g.to('.scroll-cue .ln', {opacity:.4, repeat:-1, yoyo:true, duration:1.2, ease:'sine.inOut'});
-    } else {
-      lockTarget = 1;
-    }
-
     // scroll-reveal for content sections
     if (window.ScrollTrigger && !reduce){
       document.querySelectorAll('section:not(.hero) .reveal, .plate.reveal').forEach(elm => {
@@ -1328,24 +1205,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
           scrollTrigger:{trigger:elm, start:'top 88%', once:true},
           onUpdate(){ elm.innerHTML = Math.round(o.v).toLocaleString() + suffix + unit; }});
       });
-      // tune the cursor as the hero scrolls past
-      ScrollTrigger.create({ trigger:'.hero', start:'top top', end:'bottom top', scrub:true,
-        onUpdate(self){ scrollP = self.progress; } });
-    } else if (reduce){
-      document.querySelectorAll('[data-count]').forEach(e => {}); // leave static
     }
-
-    // one clock: breathe + ease the lock + tune cursor
-    let last = 0;
-    g.ticker.add((t)=>{
-      lock += (lockTarget - lock) * 0.06;
-      const ms = t*1000;
-      buildTrace(ms, Math.max(0.001, lock));
-      const cx = (reduce ? 0.5 : (0.15 + mouseX*0.7)) * W * (1 - scrollP*0) ;
-      cursor.setAttribute('x1', cx.toFixed(1)); cursor.setAttribute('x2', cx.toFixed(1));
-      cursor.setAttribute('opacity', (0.25*(1-scrollP)).toFixed(2));
-      band.setAttribute('opacity', (0.05 + lock*0.05 + Math.sin(ms*0.001)*0.015*lock).toFixed(3));
-    });
 
     initShowcase(g);
   }
