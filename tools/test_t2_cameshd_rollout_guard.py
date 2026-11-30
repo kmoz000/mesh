@@ -2,6 +2,7 @@
 """Mock fault tests for the router-local cameshd trial guard."""
 import hashlib
 import os
+import secrets
 from pathlib import Path
 import subprocess
 import sys
@@ -11,7 +12,7 @@ import unittest
 
 
 GUARD = Path(__file__).with_name("t2-cameshd-rollout-guard.sh")
-TOKEN = "a1b2c3d4e5f60708"
+TOKEN = secrets.token_hex(8)
 
 
 def sha(data: bytes) -> str:

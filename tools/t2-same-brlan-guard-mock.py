@@ -6,6 +6,7 @@ watchdog, restore, and boot actions are executed from the supplied guard source.
 """
 import hashlib
 import os
+import secrets
 from pathlib import Path
 import shutil
 import subprocess
@@ -265,7 +266,7 @@ def test_postboot_delay():
 def test_root_deadline_gate():
     now = str(int(time.time()))
     env = {'WMESH_SAME_APPLY': 'YES',
-           'WMESH_SAME_OWNER_TOKEN': '0123456789abcdef',
+           'WMESH_SAME_OWNER_TOKEN': secrets.token_hex(8),
            'WMESH_ROOT_GUARD_CHECKED_EPOCH': now}
     for remaining in ('109', '0'):
         p = run('/bin/sh', str(GUARD), 'start', 't1', '75', ok=False,

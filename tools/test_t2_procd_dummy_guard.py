@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Disposable fake-ubus tests for the unique-service T2 procd trial guard."""
 import os
+import secrets
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,7 +12,7 @@ import unittest
 
 HERE = Path(__file__).resolve().parent
 GUARD = HERE / "t2-procd-dummy-guard.sh"
-TOKEN = "0123456789abcdef"
+TOKEN = secrets.token_hex(8)
 SERVICE = f"cameshd-procd-trial-{TOKEN}"
 
 
