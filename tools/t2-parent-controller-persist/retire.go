@@ -13,12 +13,17 @@ import (
 )
 
 func (p plan) bootHook() []byte {
-	return []byte("#!/bin/sh\ncase \"$1\" in boot|start) exec " + p.path("persist") + " boot " + p.Token + ";; esac\n")
+	return []byte("#!/bin/sh\nexec " + p.path("persist") + " service-entry " + p.Token + " \"$@\"\n")
 }
 
 // Cleanup is an explicit, verified operation. Never unlink a current boot's
 // active bridge. Leave a small manifest with the measured file identities.
 func (p plan) retire() error {
+	if exists(p.path("decision")) && !exists(p.path("committed")) {
+		if err := p.complete(); err != nil {
+			return err
+		}
+	}
 	committed := exists(p.path("committed"))
 	if committed == exists(p.path("rolled-back")) {
 		return errors.New("transaction needs a unique terminal decision")
@@ -31,7 +36,7 @@ func (p plan) retire() error {
 		if err != nil {
 			return err
 		}
-		if err = p.verifyDurable(); err != nil {
+		if err = p.verifyFiles(true); err != nil {
 			return err
 		}
 		actual, err := readInstance()
@@ -81,28 +86,11 @@ func (p plan) retire() error {
 		return err
 	}
 	name := "/etc/wmeshd/parent-controller-receipt-" + p.Token + ".json"
-	body, hookErr := os.ReadFile(hook)
-	if hookErr == nil {
-		if !bytes.Equal(body, p.bootHook()) {
-			return errors.New("rollback hook mismatch")
-		}
-	} else {
-		previous, e := os.ReadFile(name)
-		if !os.IsNotExist(hookErr) || e != nil || !bytes.Equal(previous, raw) {
-			return errors.New("missing hook without a durable retirement receipt")
-		}
-	}
 	if err = writeOnce(name, raw, 0600); err != nil {
 		b, e := os.ReadFile(name)
 		if !os.IsExist(err) || e != nil || !bytes.Equal(b, raw) {
 			return err
 		}
-	}
-	if err = os.Remove(hook); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if err = syncDir(filepath.Dir(hook)); err != nil {
-		return err
 	}
 	// An exclusively-created root-only transaction directory contains all
 	// durable scratch. The live binary has its own hard link.

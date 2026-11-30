@@ -406,7 +406,7 @@ func (p plan) activate(oldSHA string) error {
 	if err != nil {
 		return err
 	}
-	if err = p.publishDurable(); err != nil {
+	if err = p.verifyFiles(false); err != nil {
 		return err
 	}
 	return writeOnce(p.path("respawn.verified"), []byte(again), 0600)

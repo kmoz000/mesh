@@ -17,21 +17,21 @@ import (
 )
 
 const (
-	base    = "/etc/wmeshd/parent-controller-transition"
-	service = "/etc/init.d/wmeshd"
-	config  = "/etc/config/wmesh"
-	binary  = "/usr/sbin/cameshd"
-	mapping = "/etc/wmeshd/admin-stations.json"
-	hook    = "/etc/rc.d/S14camesh-parent-rollback"
+	base     = "/etc/wmeshd/parent-controller-transition"
+	service  = "/etc/init.d/wmeshd"
+	config   = "/etc/config/wmesh"
+	binary   = "/usr/sbin/cameshd"
+	mapping  = "/etc/wmeshd/admin-stations.json"
+	bootLink = "/etc/rc.d/S99wmeshd"
 )
 
 var tokenPattern = regexp.MustCompile("^[a-f0-9]{16}$")
 var hashPattern = regexp.MustCompile("^[a-f0-9]{64}$")
 
 type plan struct {
-	Token, Boot                                                string
-	Deadline                                                   int64 // seconds since boot, CLOCK_BOOTTIME
-	OldInit, NewInit, OldConfig, NewConfig, Candidate, Mapping fileID
+	Token, Boot                                                            string
+	Deadline                                                               int64 // seconds since boot, CLOCK_BOOTTIME
+	OldInit, NewInit, OldConfig, NewConfig, Candidate, Mapping, Dispatcher fileID
 }
 
 func (p plan) path(name string) string { return filepath.Join(base, name) }
@@ -154,29 +154,55 @@ func (p plan) stageUCI() error {
 	return nil
 }
 
-func (p plan) publishDurable() error {
+func verifyBootLink() error {
+	st, err := os.Lstat(bootLink)
+	if err != nil || st.Mode()&os.ModeSymlink == 0 || st.Sys().(*syscall.Stat_t).Uid != 0 {
+		return errors.New("stock S99 service link unavailable")
+	}
+	target, err := os.Readlink(bootLink)
+	if err != nil || (target != "../init.d/wmeshd" && target != service) || !sameFile(bootLink, service) {
+		return errors.New("stock S99 link target changed")
+	}
+	return nil
+}
+
+// The durable decision precedes UCI exposure. Until it exists even S98 reads
+// the original configuration. Install the final init last; an interrupted
+// earlier step still enters our dispatcher on the next ordinary boot.
+func (p plan) complete() error {
+	decision, err := os.ReadFile(p.path("decision"))
+	if err != nil {
+		return err
+	}
 	for _, k := range []struct {
 		src, dst string
-		new, old fileID
-	}{
-		{"candidate.init", service, p.NewInit, p.OldInit}, {"final/wmesh", config, p.NewConfig, p.OldConfig},
-	} {
-		if err := p.checkWindow(); err != nil {
+		old, new fileID
+	}{{"final/wmesh", config, p.OldConfig, p.NewConfig}, {"candidate.init", service, p.Dispatcher, p.NewInit}} {
+		have, err := identify(k.dst)
+		if err != nil {
 			return err
 		}
-		if err := publish(p.path(k.src), k.dst, k.new, &k.old); err != nil {
+		if have == k.new {
+			continue
+		}
+		if err = publish(p.path(k.src), k.dst, k.new, &k.old); err != nil {
 			return err
 		}
 	}
-	return check(mapping, p.Mapping)
+	if err := p.verifyFiles(true); err != nil {
+		return err
+	}
+	if exists(p.path("committed")) {
+		return nil
+	}
+	return writeOnce(p.path("committed"), decision, 0600)
 }
-
 func (p plan) restoreStartup() error {
 	for _, k := range []struct {
 		src, dst string
 		old, new fileID
 	}{
-		{"original.config", config, p.OldConfig, p.NewConfig}, {"original.init", service, p.OldInit, p.NewInit},
+		{"original.config", config, p.OldConfig, p.NewConfig}, {"original.init", service, p.OldInit, p.Dispatcher},
 	} {
 		have, err := identify(k.dst)
 		if err != nil {
@@ -195,11 +221,18 @@ func (p plan) restoreStartup() error {
 	return nil
 }
 
-func (p plan) verifyDurable() error {
+func (p plan) verifyFiles(published bool) error {
+	if err := verifyBootLink(); err != nil {
+		return err
+	}
+	initID, configID := p.Dispatcher, p.OldConfig
+	if published {
+		initID, configID = p.NewInit, p.NewConfig
+	}
 	for _, v := range []struct {
 		path string
 		id   fileID
-	}{{service, p.NewInit}, {config, p.NewConfig}, {binary, p.Candidate}, {mapping, p.Mapping}, {p.path("original.config"), p.OldConfig}, {p.path("original.init"), p.OldInit}} {
+	}{{service, initID}, {config, configID}, {p.path("candidate.init"), p.NewInit}, {p.path("final/wmesh"), p.NewConfig}, {binary, p.Candidate}, {mapping, p.Mapping}, {p.path("original.config"), p.OldConfig}, {p.path("original.init"), p.OldInit}} {
 		if err := check(v.path, v.id); err != nil {
 			return err
 		}
@@ -227,6 +260,11 @@ func readPlan(token string) (plan, error) {
 
 func exists(path string) bool { _, err := os.Lstat(path); return err == nil }
 
+func sameDispatcher(token string) bool {
+	p := plan{Token: token}
+	b, e := os.ReadFile(service)
+	return e == nil && bytes.Equal(b, p.bootHook())
+}
 func prepare(args []string) (retErr error) {
 	// token, staged ELF, staged init, candidate SHA, new init SHA, stock init
 	// SHA, stock UCI SHA, commissioned mapping SHA.
@@ -238,15 +276,18 @@ func prepare(args []string) (retErr error) {
 			return errors.New("invalid expected SHA-256")
 		}
 	}
-	for _, dir := range []string{"/etc/wmeshd", "/etc/init.d", "/etc/config", "/etc/rc.d", "/usr/sbin"} {
+	for _, dir := range []string{"/etc/wmeshd", "/etc/init.d", "/etc/config", "/usr/sbin"} {
 		if err := assertDir(dir); err != nil {
 			return err
 		}
 	}
-	for _, name := range []string{binary, hook, base} {
+	for _, name := range []string{binary, base} {
 		if _, err := os.Lstat(name); !os.IsNotExist(err) {
 			return errors.New("transaction path already present")
 		}
+	}
+	if err := verifyBootLink(); err != nil {
+		return err
 	}
 	shared, err := trialLock()
 	if err != nil {
@@ -278,7 +319,7 @@ func prepare(args []string) (retErr error) {
 	// Until S14 is visible this private directory was created exclusively by this
 	// process, and no live files or mounts can have been changed.
 	defer func() {
-		if retErr != nil && !exists(hook) {
+		if retErr != nil && !exists(filepath.Join(base, "watch.ready")) && !sameDispatcher(args[0]) {
 			_ = os.RemoveAll(base)
 			_ = syncDir(filepath.Dir(base))
 		}
@@ -342,6 +383,13 @@ func prepare(args []string) (retErr error) {
 	if err := publish(self, p.path("persist"), own, nil); err != nil {
 		return err
 	}
+	if err = writeOnce(p.path("dispatcher"), p.bootHook(), 0755); err != nil {
+		return err
+	}
+	p.Dispatcher, err = identify(p.path("dispatcher"))
+	if err != nil {
+		return err
+	}
 	buf, err := json.Marshal(p)
 	if err != nil {
 		return err
@@ -349,14 +397,8 @@ func prepare(args []string) (retErr error) {
 	if err = writeOnce(p.path("plan.json"), buf, 0600); err != nil {
 		return err
 	}
-	// The S14 rcS entry is independent of the daemon and exists before any
-	// writes to the live executable, init or UCI.
-	if err = syncDir(filepath.Dir(base)); err != nil {
-		return err
-	}
-	if err = writeOnce(hook, p.bootHook(), 0700); err != nil {
-		return err
-	}
+	// All rollback inputs and the parent directory entry must be durable
+	// before the trusted service entry point changes.
 	if err = syncDir(filepath.Dir(base)); err != nil {
 		return err
 	}
@@ -376,5 +418,5 @@ func prepare(args []string) (retErr error) {
 	if !exists(p.path("watch.ready")) {
 		return errors.New("independent watchdog unavailable")
 	}
-	return nil
+	return publish(p.path("dispatcher"), service, p.Dispatcher, &p.OldInit)
 }

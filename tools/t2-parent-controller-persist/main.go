@@ -36,10 +36,10 @@ func (p plan) removeCandidate() error {
 	return syncDir(filepath.Dir(binary))
 }
 func (p plan) rollback(boot bool) error {
-	if exists(p.path("committed")) {
-		return nil
+	if exists(p.path("decision")) {
+		return p.complete()
 	}
-	if err := p.restoreStartup(); err != nil {
+	if err := check(config, p.OldConfig); err != nil {
 		return err
 	}
 	if !boot && exists(p.path("registration")) {
@@ -103,6 +103,9 @@ func (p plan) rollback(boot bool) error {
 		}
 	}
 	if err := p.removeCandidate(); err != nil {
+		return err
+	}
+	if err := p.restoreStartup(); err != nil {
 		return err
 	}
 	if !exists(p.path("rolled-back")) {
@@ -228,6 +231,9 @@ func run(args []string) error {
 		}
 		return writeOnce(p.path("request"), []byte(args[2]), 0600)
 	case "abort":
+		if exists(p.path("decision")) || exists(p.path("rolled-back")) {
+			return errors.New("transaction already decided")
+		}
 		return writeOnce(p.path("abort"), []byte("requested\n"), 0600)
 	case "commit":
 		if err = p.checkWindow(); err != nil {
@@ -246,7 +252,7 @@ func run(args []string) error {
 			time.Sleep(150 * time.Millisecond)
 		}
 		return errors.New("commit was not recorded")
-	case "apply", "finalize", "boot", "retire":
+	case "apply", "finalize", "service-entry", "retire":
 	default:
 		return errors.New("unknown action")
 	}
@@ -258,11 +264,22 @@ func run(args []string) error {
 	if args[0] == "retire" {
 		return p.retire()
 	}
-	if args[0] == "boot" {
-		if p.Boot == bootID() {
-			return errors.New("early boot rollback is only valid on a different boot")
+	if args[0] == "service-entry" {
+		if len(args) < 3 {
+			return errors.New("missing service action")
 		}
-		return p.rollback(true)
+		if exists(p.path("decision")) {
+			err = p.complete()
+		} else if p.Boot != bootID() {
+			err = p.rollback(true)
+		} else {
+			return errors.New("controller rollout owns service startup until its decision")
+		}
+		if err != nil {
+			return err
+		}
+		lock.Close()
+		return syscall.Exec(service, append([]string{service}, args[2:]...), os.Environ())
 	}
 	if err = p.checkWindow(); err != nil {
 		return err
@@ -283,7 +300,7 @@ func run(args []string) error {
 		}
 		return p.activate(strings.TrimSpace(string(raw)))
 	}
-	if err = p.verifyDurable(); err != nil {
+	if err = p.verifyFiles(false); err != nil {
 		return err
 	}
 	r, err := p.loadReg()
@@ -322,7 +339,10 @@ func run(args []string) error {
 	if p.timedOut() {
 		return errors.New("abort or expiry before commit")
 	}
-	return writeOnce(p.path("committed"), []byte(observed+"\n"), 0600)
+	if err = writeOnce(p.path("decision"), []byte(observed+"\n"), 0600); err != nil {
+		return err
+	}
+	return p.complete()
 }
 
 func main() {
