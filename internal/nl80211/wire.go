@@ -71,21 +71,23 @@ const (
 	QCASubcmdGetSetParam = 0xc8 // frequency, channel width, ACS state
 	QCASubcmdSpecial     = 0xce // special-case generic
 
-	staInfoInactive      = 1
-	staInfoRXBytes32     = 2
-	staInfoTXBytes32     = 3
-	staInfoRXPackets     = 9
-	staInfoTXPackets     = 10
-	staInfoTXRetries     = 11
-	staInfoTXFailed      = 12
-	staInfoSignal        = 7
-	staInfoTxRate        = 8
-	staInfoRxRate        = 14
-	staInfoRXBytes64     = 23
-	staInfoTXBytes64     = 24
-	staInfoRXDuration    = 32
-	staInfoTXDuration    = 39
-	staInfoAirtimeWeight = 40
+	staInfoAssocAtBootTime = 42
+	staInfoConnectedTime   = 16
+	staInfoInactive        = 1
+	staInfoRXBytes32       = 2
+	staInfoTXBytes32       = 3
+	staInfoRXPackets       = 9
+	staInfoTXPackets       = 10
+	staInfoTXRetries       = 11
+	staInfoTXFailed        = 12
+	staInfoSignal          = 7
+	staInfoTxRate          = 8
+	staInfoRxRate          = 14
+	staInfoRXBytes64       = 23
+	staInfoTXBytes64       = 24
+	staInfoRXDuration      = 32
+	staInfoTXDuration      = 39
+	staInfoAirtimeWeight   = 40
 
 	rateInfoBitrate   = 1
 	rateInfoBitrate32 = 5
@@ -146,6 +148,8 @@ var (
 // Station is the bounded subset of NL80211_ATTR_STA_INFO used by the control
 // plane. Bitrates are expressed in the kernel ABI's units of 100 kbit/s.
 type Station struct {
+	AssocBootNS      uint64
+	ConnectedSeconds uint32
 	RXPHY, TXPHY     RateDetails
 	MAC              [6]byte
 	SignalDBm        int8
@@ -406,6 +410,14 @@ func parseStation(attrs []byte) (Station, bool, error) {
 	}
 	err = walkAttrs(info, func(typ uint16, payload []byte) error {
 		switch typ {
+		case staInfoAssocAtBootTime: // nanoseconds
+			if len(payload) == 8 {
+				s.AssocBootNS = binary.NativeEndian.Uint64(payload)
+			}
+		case staInfoConnectedTime: // seconds
+			if len(payload) == 4 {
+				s.ConnectedSeconds = binary.NativeEndian.Uint32(payload)
+			}
 		case staInfoInactive:
 			if len(payload) >= 4 {
 				s.InactiveMs = binary.NativeEndian.Uint32(payload)

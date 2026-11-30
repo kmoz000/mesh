@@ -1,0 +1,193 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"wantasticmesh/internal/nlwifi"
+	"wantasticmesh/internal/predict"
+)
+
+func trainedAdvisory(t *testing.T, boot uint64, seconds uint32) (*linkHealthTracker, nlwifi.Station, time.Time) {
+	t.Helper()
+	base := &predict.MLPV2{}
+	base.B3[2] = 200
+	h := &linkHealthTracker{learnCurrentRules: true, ruleBase: base}
+	s := nlwifi.Station{MAC: [6]byte{2, 1, 2, 3, 4, 5}, SignalDBm: -46, TxBitrate100kbps: 24020, HaveSignal: true, HaveTx: true, HaveTxRetries: true, HaveTxPackets: true, HaveTxFailed: true, AssocBootNS: boot, ConnectedSeconds: seconds}
+	now := time.Unix(10000, 0)
+	for i := 0; i < 12; i++ {
+		now = now.Add(2 * time.Second)
+		s.TxPackets += 20
+		if seconds != 0 {
+			s.ConnectedSeconds += 2
+		}
+		h.observeStationGeneration(1, s, nil, now, "sta0", 11)
+	}
+	return h, s, now
+}
+
+func TestMissingCounterAdvisoryIsBoundedAndReadOnly(t *testing.T) {
+	h, s, now := trainedAdvisory(t, 1000000, 0)
+	state := h.links[linkHealthKey{1, s.MAC}]
+	head := state.student
+	if head == nil || state.advisory.head != head {
+		t.Fatal("missing trained head")
+	}
+	weights := *head
+	frozen := *h.ruleBase
+	trained := now
+	s.HaveTxFailed = false
+	s.TxFailed = 999999 // hidden getter value must never escape into features
+	for rank := 1; rank <= 3; rank++ {
+		now = now.Add(2 * time.Second)
+		s.TxPackets += 20
+		flags := h.observeStationGeneration(1, s, nil, now, "sta0", 11)
+		out := state.advisory.result
+		if flags != 0 || out == nil || state.student != nil || out.MissingSamples != uint8(rank) || out.AgeMS != int64(rank*2000) || state.v2Features[24] != 0 || state.v2Features[5] != 128 || state.v2Samples[7].TXFailed != 0 {
+			t.Fatalf("rank %d: flags=%d snapshot=%+v", rank, flags, out)
+		}
+		if *head != weights || *h.ruleBase != frozen || out.Class != head.Predict(h.ruleBase, state.v2Features) {
+			t.Fatal("advisory trained during missing counter or used different features")
+		}
+		status := agentStatusJSON(agentStatus{CurrentRuleShadow: h.currentRuleStatus(now)}, now, now, nil, nil, nil)
+		if !json.Valid(status) || !bytes.Contains(status, []byte(`"advisory_missing_counter_fallback"`)) || bytes.Contains(status, []byte(`"teacher_class"`)) {
+			t.Fatalf("advisory status %s", status)
+		}
+	}
+	if len(h.currentRuleStatus(trained.Add(6*time.Second+time.Nanosecond))) != 0 {
+		t.Fatal("expired status")
+	}
+	h.observeStationGeneration(1, s, nil, now.Add(time.Second), "sta0", 11)
+	if state.advisory.result != nil || state.advisory.head != nil {
+		t.Fatal("stale head survived fourth sample")
+	}
+	s.HaveTxFailed = true
+	s.TxFailed = 0
+	for i := 0; i < 8; i++ {
+		now = now.Add(2 * time.Second)
+		s.TxPackets += 20
+		h.observeStationGeneration(1, s, nil, now, "sta0", 11)
+		if i < 7 && state.student != nil {
+			t.Fatal("teacher resumed before complete window")
+		}
+	}
+	if state.student == head || state.student == nil || state.student.Stats.Examples != [3]uint64{1, 0, 0} {
+		t.Fatal("teacher failed to restart cold")
+	}
+}
+
+func TestMissingCounterAdvisoryRefusals(t *testing.T) {
+	for _, name := range []string{"ifindex", "iface", "peer", "rejoined", "age", "counter_reset", "retry_absent", "no_signal", "other_rate_absent", "no_association_proof", "gaps_exhausted", "explicit_missing_peer", "clock_reversed", "peer_idle", "duplicate_tick", "ifindex_zero", "disabled"} {
+		t.Run(name, func(t *testing.T) {
+			h, s, now := trainedAdvisory(t, 1234, 0)
+			key := linkHealthKey{1, s.MAC}
+			s.HaveTxFailed = false
+			nameIF, idx := "sta0", 11
+			delta := 2 * time.Second
+			switch name {
+			case "ifindex":
+				idx++
+			case "iface":
+				nameIF = "sta1"
+			case "peer":
+				s.MAC[5]++
+			case "rejoined":
+				s.AssocBootNS++
+			case "age":
+				delta = 6*time.Second + time.Nanosecond
+			case "counter_reset":
+				s.TxPackets = 1
+			case "retry_absent":
+				s.HaveTxRetries = false
+			case "no_signal":
+				s.HaveSignal = false
+			case "other_rate_absent":
+				s.HaveTx = false
+			case "no_association_proof":
+				s.AssocBootNS = 0
+			case "explicit_missing_peer":
+				resetPredictSampleHistory(h)
+			case "ifindex_zero":
+				idx = 0
+			case "peer_idle":
+				s.InactiveMs = 6001
+			case "duplicate_tick":
+				h.observeStationGeneration(1, s, nil, now.Add(time.Second), nameIF, idx)
+				delta = 1500 * time.Millisecond
+			case "clock_reversed":
+				delta = -time.Millisecond
+			case "disabled":
+				h.learnCurrentRules = false
+			case "gaps_exhausted":
+				for i := 0; i < 3; i++ {
+					now = now.Add(time.Second)
+					h.observeStationGeneration(1, s, nil, now, nameIF, idx)
+				}
+				delta = time.Second
+			}
+			if flags := h.observeStationGeneration(1, s, nil, now.Add(delta), nameIF, idx); flags != 0 {
+				t.Fatalf("unexpected mesh flags %d", flags)
+			}
+			if st := h.links[linkHealthKey{1, s.MAC}]; st != nil && st.advisory.result != nil {
+				t.Fatal("unexpected advisory", key)
+			}
+		})
+	}
+}
+
+func TestMissingCounterAdvisoryConnectionAgeFallback(t *testing.T) {
+	h, s, now := trainedAdvisory(t, 0, 100)
+	state := h.links[linkHealthKey{1, s.MAC}]
+	s.HaveTxFailed = false
+	s.ConnectedSeconds += 2
+	h.observeStationGeneration(1, s, nil, now.Add(2*time.Second), "sta0", 11)
+	if state.advisory.result == nil {
+		t.Fatal("continuous connected-time unavailable")
+	}
+	s.ConnectedSeconds = 1
+	h.observeStationGeneration(1, s, nil, now.Add(4*time.Second), "sta0", 11)
+	if state.advisory.result != nil {
+		t.Fatal("association age rollback inherited head")
+	}
+}
+
+func TestMissingCounterAdvisoryLeavesLiveFlagsUnchanged(t *testing.T) {
+	// Both collectors emit V2 samples. Only one enables rule learning.
+	enabled := &linkHealthTracker{learnCurrentRules: true, ruleBase: &predict.MLPV2{}}
+	control := &linkHealthTracker{shadow: &predict.ModelBundle{Version: 2}}
+	s := nlwifi.Station{MAC: [6]byte{2, 3}, AssocBootNS: 12000, SignalDBm: -82,
+		TxBitrate100kbps: 10000, HaveSignal: true, HaveTx: true, HaveTxPackets: true,
+		HaveTxRetries: true}
+	now := time.Unix(3000, 0)
+	var sawLiveAlarm, sawAdvice bool
+	for n := 0; n < 40; n++ {
+		s.HaveTxFailed = n < 15 || n > 17
+		s.TxPackets += 80
+		s.TxFailed += 40
+		s.TxRetries += 150
+		now = now.Add(2 * time.Second)
+		flags := enabled.observeStationGeneration(0, s, nil, now, "sta0", 22)
+		if plain := control.observeStationGeneration(0, s, nil, now, "sta0", 22); flags != plain {
+			t.Fatalf("sample %d: shadow changed live flags from %d to %d", n, plain, flags)
+		}
+		sawLiveAlarm = sawLiveAlarm || flags != 0
+		advice := enabled.links[linkHealthKey{0, s.MAC}].advisory.result
+		raw, err := json.Marshal(predictSampleRow{Advisory: advice})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var sample map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &sample); err != nil {
+			t.Fatal(err)
+		}
+		if got := sample["advisory_missing_counter_fallback"] != nil; got != !s.HaveTxFailed {
+			t.Fatalf("sample %d: unexpected sampler advisory %s", n, raw)
+		}
+		sawAdvice = sawAdvice || advice != nil
+	}
+	if !sawLiveAlarm || !sawAdvice {
+		t.Fatalf("live alarm=%v advisory=%v", sawLiveAlarm, sawAdvice)
+	}
+}

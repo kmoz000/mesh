@@ -14,6 +14,8 @@ import (
 )
 
 type Station struct {
+	AssocBootNS       uint64
+	ConnectedSeconds  uint32
 	RXPHY, TXPHY      nl80211.RateDetails
 	MAC               [6]byte
 	SignalDBm         int8
@@ -96,6 +98,7 @@ func convert(s nl80211.Station) Station {
 		RXPHY: s.RXPHY, TXPHY: s.TXPHY,
 		MAC: s.MAC, SignalDBm: signal, RxBitrate100kbps: s.RXBitrate100Kbps,
 		TxBitrate100kbps: s.TXBitrate100Kbps, InactiveMs: s.InactiveMs,
+		AssocBootNS: s.AssocBootNS, ConnectedSeconds: s.ConnectedSeconds,
 		HaveSignal: s.Have&nl80211.StationHasSignal != 0,
 		HaveRx:     s.Have&nl80211.StationHasRXBitrate != 0,
 		HaveTx:     s.Have&nl80211.StationHasTXBitrate != 0,

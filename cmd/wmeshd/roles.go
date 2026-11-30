@@ -214,6 +214,10 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 	// A crowded fronthaul may fill every report slot. Reserve the measured
 	// backhaul peers first, then add clients from the station dump.
 	reported := make(map[stationCounterKey]bool)
+	var seenRulePeers map[linkHealthKey]bool
+	if m.health != nil && m.health.learnCurrentRules {
+		seenRulePeers = make(map[linkHealthKey]bool)
+	}
 	// Known peers read by MAC: on QCA the station dump can return nothing for
 	// an AP/STA vap, but a doit GET_STATION by MAC succeeds. This is how the
 	// backhaul uplink (peer = AP BSSID) becomes a measured link in the report.
@@ -231,13 +235,16 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 				continue
 			}
 			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
-			if err != nil || !ok {
+			if err != nil || !ok || st.MAC != pr.MAC {
 				continue
 			}
 			reported[key] = true
 			survey := measuredInUseSurvey(idx)
 			flags := wmproto.LinkBidirectional
 			if pr.Backhaul {
+				if seenRulePeers != nil {
+					seenRulePeers[linkHealthKey{pr.LocalRadio, pr.MAC}] = true
+				}
 				flags |= wmproto.LinkBackhaul
 				if m.health != nil {
 					flags |= m.health.observeStationGeneration(pr.LocalRadio, st, survey, now, pr.StaIfName, idx)
@@ -245,6 +252,13 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			}
 			dst[n] = m.stationRecord(idx, pr.LocalRadio, st, survey, flags, now)
 			n++
+		}
+	}
+	if seenRulePeers != nil {
+		for key, state := range m.health.links {
+			if !seenRulePeers[key] {
+				state.forgetRuleStudent()
+			}
 		}
 	}
 	for _, r := range caps.Radios {

@@ -64,6 +64,8 @@ func TestParseStation(t *testing.T) {
 		attribute{typ: nl80211AttrMAC, data: mac},
 		nestedAttr(nl80211AttrStaInfo,
 			attribute{typ: staInfoInactive, data: inactive[:]},
+			attribute{typ: staInfoAssocAtBootTime, data: binary.NativeEndian.AppendUint64(nil, 88888888)},
+			attribute{typ: staInfoConnectedTime, data: binary.NativeEndian.AppendUint32(nil, 30)},
 			attribute{typ: staInfoSignal, data: []byte{0xd4}}, // int8(-44)
 			nestedAttr(staInfoRxRate, attribute{typ: rateInfoBitrate32, data: rx[:]}),
 			nestedAttr(staInfoTxRate, attribute{typ: rateInfoBitrate32, data: tx[:]}),
@@ -73,7 +75,7 @@ func TestParseStation(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("parseStation ok=%v err=%v", ok, err)
 	}
-	if s.MAC != ([6]byte{2, 1, 2, 3, 4, 5}) || s.SignalDBm != -44 || s.InactiveMs != 1234 {
+	if s.MAC != ([6]byte{2, 1, 2, 3, 4, 5}) || s.SignalDBm != -44 || s.InactiveMs != 1234 || s.AssocBootNS != 88888888 || s.ConnectedSeconds != 30 {
 		t.Fatalf("station identity/metrics: %+v", s)
 	}
 	if s.RXBitrate100Kbps != 64350 || s.TXBitrate100Kbps != 38100 {

@@ -39,6 +39,7 @@ type linkHealthKey struct {
 }
 
 type linkHealthState struct {
+	advisory       advisoryState
 	samples        []predict.Observation
 	v2Samples      []predict.ObservationV2
 	v2Features     predict.FeaturesV2
@@ -80,8 +81,7 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
 		if h.learnCurrentRules {
 			if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
-				st.student = nil
-				st.studentSamples = 0
+				st.forgetRuleStudent()
 			}
 		}
 		return 0
@@ -103,14 +103,27 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 		state = &linkHealthState{model: predict.Predictor{Model: h.model}}
 		h.links[key] = state
 	}
-	if now.Sub(state.last) < time.Second {
+	stamp := associationStamp{s.AssocBootNS, s.ConnectedSeconds}
+	elapsed := now.Sub(state.last)
+	associationChanged := (stamp.available() || state.advisory.association.available()) && !stamp.continues(state.advisory.association, elapsed)
+	if h.learnCurrentRules && (state.studentIface != ifname || state.studentIfindex != ifindex ||
+		elapsed < 0 || elapsed > 10*time.Second || associationChanged) {
+		state.forgetRuleStudent()
+	}
+	if elapsed < time.Second {
+		// A skipped sample cannot justify reusing the previous advisory.
+		if h.learnCurrentRules && (!rulesReady || state.advisory.rank > 0) {
+			state.forgetRuleStudent()
+		}
 		if !rulesReady {
 			return 0
 		}
 		return healthFlags(state.class)
 	}
 	if h.learnCurrentRules {
-		if !rulesReady || state.studentIface != ifname || state.studentIfindex != ifindex || now.Sub(state.last) > 10*time.Second {
+		state.advisory.result = nil
+		state.advisory.association = stamp
+		if !rulesReady {
 			state.student = nil
 			state.studentSamples = 0
 		}
@@ -124,7 +137,7 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	if rulesReady && len(state.samples) != 0 && s.TxPackets < state.samples[len(state.samples)-1].TXPackets &&
 		state.samples[len(state.samples)-1].TXPackets-s.TxPackets <= 1<<31 {
 		state.samples = state.samples[:0]
-		state.student = nil
+		state.forgetRuleStudent()
 		state.v2Samples = state.v2Samples[:0]
 		state.model.MaxTXRate = 0
 		state.bad, state.good, state.candidate, state.class, state.full = 0, 0, 0, 0, 0
@@ -166,14 +179,27 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 			HasTXPackets: s.HaveTxPackets, HasTXRetries: s.HaveTxRetries,
 			HasTXFailed: s.HaveTxFailed, HasTXBytes: s.HaveTxBytes, HasRXBytes: s.HaveRxBytes,
 		}
+		if !s.HaveTxFailed {
+			v2.TXFailed = 0
+		}
 		state.v2Samples = append(state.v2Samples, v2)
 		if len(state.v2Samples) > linkHealthWindow {
 			copy(state.v2Samples, state.v2Samples[1:])
 			state.v2Samples = state.v2Samples[:linkHealthWindow]
 		}
 		state.v2Features = predict.ExtractV2(state.v2Samples)
-		if h.learnCurrentRules && (!rulesReady || !predict.V2WindowReady(state.v2Samples)) {
-			state.student = nil
+		if h.learnCurrentRules {
+			if !rulesReady {
+				state.advisory.missing(s, h.ruleBase, state.v2Samples, state.v2Features, now)
+			} else {
+				// Returning telemetry always rewarms the supervised path.
+				state.advisory.head = nil
+				state.advisory.rank = 0
+			}
+			if !predict.V2WindowReady(state.v2Samples) {
+				state.student = nil
+				state.advisory.head = nil
+			}
 		}
 		if h.shadowTrace != nil && h.shadowRows < maxV2ShadowRows {
 			h.shadowRows++
@@ -252,6 +278,12 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 			state.student = new(predict.RuleStudent)
 		}
 		state.student.Observe(h.ruleBase, state.v2Features, assessment.Rules.Severity)
+		if s.SignalDBm < 0 && s.TxBitrate100kbps > 0 && ifindex > 0 && ifname != "" && s.MAC != ([6]byte{}) && s.MAC[0]&1 == 0 && stamp.available() {
+			// The supervised pointer is detached on the first missing row.
+			// Its retained head is used exclusively through Predict there.
+			state.advisory.head = state.student
+			state.advisory.trained = now
+		}
 	}
 	if h.evidenceTrace != nil && len(state.samples) == linkHealthWindow &&
 		predict.V2WindowReady(state.v2Samples) {
@@ -312,7 +344,9 @@ func (h *linkHealthTracker) currentRuleStatus(now time.Time) []currentRuleLinkSt
 	}
 	links := make([]currentRuleLinkStatus, 0, len(h.links))
 	for key, s := range h.links {
-		if s.student != nil && now.Sub(s.last) <= 10*time.Second {
+		if a := s.advisory.result; a != nil && !now.Before(s.last) && now.Sub(s.advisory.trained) <= advisoryMaxAge {
+			links = append(links, currentRuleLinkStatus{radio: key.radio, peer: key.peer, iface: s.studentIface, at: s.last, advisory: a})
+		} else if s.student != nil && now.Sub(s.last) <= 10*time.Second {
 			links = append(links, currentRuleLinkStatus{radio: key.radio, peer: key.peer, iface: s.studentIface, at: s.last, stats: s.student.Stats})
 		}
 	}

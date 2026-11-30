@@ -19,6 +19,24 @@ import (
 	"wantasticmesh/internal/predict"
 )
 
+type predictSampleRow struct {
+	Boot       string                    `json:"kernel_boot_id"`
+	Interface  string                    `json:"interface"`
+	Ifindex    int                       `json:"ifindex"`
+	Index      int                       `json:"sample_index,omitempty"`
+	Uptime     float64                   `json:"uptime_ms"`
+	ErrorMS    float64                   `json:"uptime_error_ms"`
+	RF         json.RawMessage           `json:"rf"`
+	Rules      *predict.RuleResult       `json:"local_rules,omitempty"`
+	Version    int                       `json:"rule_student_version,omitempty"`
+	LearnRules bool                      `json:"learn_rules,omitempty"`
+	Student    *predict.RuleStudentStats `json:"current_rule_student,omitempty"`
+	Advisory   *missingCounterAdvisory   `json:"advisory_missing_counter_fallback,omitempty"`
+	InactiveMs uint32                    `json:"inactive_ms"`
+	RXBytes    uint64                    `json:"rx_bytes"`
+	RXWidth    uint8                     `json:"rx_bytes_bits"`
+}
+
 // Sample the local radio at either end of a link without starting an agent,
 // opening a control socket, or feeding a classification back into the network.
 func runPredictSample(args []string, out io.Writer) error {
@@ -26,7 +44,7 @@ func runPredictSample(args []string, out io.Writer) error {
 	name := fs.String("interface", "", "associated station or AP interface")
 	address := fs.String("peer", "", "exact peer MAC")
 	model := fs.String("model", "", "verified V2 model bundle")
-	learnRules := fs.Bool("learn-rules", false, "learn current local rule severity per peer and report the pre-update class")
+	learnRules := fs.Bool("learn-rules", false, "report pre-update local rule learning and advisory estimates for up to 3 missing TX-failure samples within 6 seconds")
 	samples := fs.Int("samples", 30, "number of two-second samples (8 to 1800)")
 	continueMissing := fs.Bool("continue-on-missing", false, "record missing peer intervals and resume with a cold history")
 	if err := fs.Parse(args); err != nil {
@@ -167,26 +185,20 @@ func runPredictSample(args []string, out io.Writer) error {
 			rules := predict.CheckRules(window[len(window)-1], window[len(window)-2], state.model.MaxTXRate)
 			teacher = &rules
 		}
+		var advisory *missingCounterAdvisory
+		if state != nil {
+			advisory = state.advisory.result
+		}
 		var student *predict.RuleStudentStats
 		if state != nil && state.student != nil {
 			student = &state.student.Stats
 		}
-		err = encoder.Encode(struct {
-			Boot       string                    `json:"kernel_boot_id"`
-			Interface  string                    `json:"interface"`
-			Ifindex    int                       `json:"ifindex"`
-			Index      int                       `json:"sample_index,omitempty"`
-			Uptime     float64                   `json:"uptime_ms"`
-			ErrorMS    float64                   `json:"uptime_error_ms"`
-			RF         json.RawMessage           `json:"rf"`
-			Rules      *predict.RuleResult       `json:"local_rules,omitempty"`
-			Version    int                       `json:"rule_student_version,omitempty"`
-			LearnRules bool                      `json:"learn_rules,omitempty"`
-			Student    *predict.RuleStudentStats `json:"current_rule_student,omitempty"`
-			InactiveMs uint32                    `json:"inactive_ms"`
-			RXBytes    uint64                    `json:"rx_bytes"`
-			RXWidth    uint8                     `json:"rx_bytes_bits"`
-		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, i + 1, rfUptime, rfUncertainty, trace.Bytes(), teacher, version, *learnRules, student, station.InactiveMs, station.RxBytes, station.RxBytesBits})
+		err = encoder.Encode(predictSampleRow{
+			Boot: strings.TrimSpace(string(boot)), Interface: *name, Ifindex: current.Ifindex,
+			Index: i + 1, Uptime: rfUptime, ErrorMS: rfUncertainty, RF: trace.Bytes(), Rules: teacher,
+			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory,
+			InactiveMs: station.InactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
+		})
 		if err != nil {
 			return err
 		}
