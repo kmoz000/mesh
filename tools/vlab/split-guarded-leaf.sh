@@ -28,7 +28,15 @@ if [ "\${1:-}" = leaf-verify ]; then shift; verify_leaf "\$@"; fi
 CHECK
 chmod 700 "$apd/guard"
 host E ip addr add 198.18.56.1/30 dev ca-c-end
-leafcmd(){ rolecmd C "$apd/leaf-guard" "$@"; }
+# The newer guest has fractional sleep but its BusyBox omits QSDK's usleep.
+if ! command -v usleep >/dev/null; then
+	cat >"$apd/usleep" <<'TIMER'
+#!/bin/sh
+case "$1" in 1) :;; 100000) sleep .1;; 300000) sleep .3;; *) exit 2;; esac
+TIMER
+	chmod 700 "$apd/usleep"
+fi
+leafcmd(){ rolecmd C env PATH="$apd:$PATH" "$apd/leaf-guard" "$@"; }
 leafcmd start "$a_bss" "$b_bss" 38
 await_leaf(){
 	for i in $(seq 100); do [ ! -e "$apd/state/leaf/stop" ] || { cat "$apd/state/leaf/holder.log"; return 1; }; [ ! -f "$apd/state/leaf/$1" ] || return 0; sleep .1; done

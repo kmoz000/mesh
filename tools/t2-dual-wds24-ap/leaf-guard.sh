@@ -22,6 +22,7 @@ leaf_empty_routes(){
 	if printf '%s\n' "$addr" "$rt" | grep -Eq '198[.]18[.]56[.]'; then return 1; fi
 }
 start_leaf(){
+	command -v usleep >/dev/null && usleep 1 || return 1
 	[ "$#" = 3 ] && private "$stage" 700 && private "$stage/leaf-hold" 700 && private "$0" 700 &&
 	current && absent && leaf_empty_routes || return 1
 	case "$3" in ''|0*|*[!0-9]*) return 1;; esac
