@@ -15,11 +15,16 @@ def summarize(reports):
         raise ValueError('identity, model, service, or holdout role mismatch')
     if len(set(r['rf_sha256'] for r in reports)) != len(reports):
         raise ValueError('duplicate RF trace')
+    if any(r.get('outcome', 'outage') != first.get('outcome', 'outage') for r in reports):
+        raise ValueError('different service outcome definitions')
     if any(r['provenance']['service_stop_uptime_ms'] != first['provenance']['service_stop_uptime_ms'] for r in reports):
         raise ValueError('different service cutoffs')
     events = first['service_onset_uptime_ms']
     if any(r['service_onset_uptime_ms'] != events for r in reports):
         raise ValueError('different service onsets')
+    outages = first.get('service_outage_onset_uptime_ms', [])
+    if any(r.get('service_outage_onset_uptime_ms', []) != outages for r in reports):
+        raise ValueError('different service outage onsets')
     rows = [w for r in reports for w in r['window_rows']]
     times = [w['uptime_ms'] for w in rows]
     if len(times) != len(set(times)):
@@ -27,12 +32,13 @@ def summarize(reports):
     masks = Counter()
     for r in reports:
         masks.update(r['rf_presence_masks'])
-    result = dict(boot=first['boot'], interface=first['interface'], peer=first['peer'],
+    result = dict(outcome=first.get('outcome', 'outage'), boot=first['boot'], interface=first['interface'], peer=first['peer'],
                   model_sha256=first['model_sha256'], service_sha256=first['service_sha256'],
                   role=first['role'], provenance=first['provenance']['kind'],
                   service_stop_uptime_ms=first['provenance']['service_stop_uptime_ms'],
                   excluded_fixture_teardown_attempts=first['provenance']['excluded_fixture_teardown_attempts'],
-                  service_onset_uptime_ms=events, rf_sessions=len(reports),
+                  service_onset_uptime_ms=events, service_outage_onset_uptime_ms=outages,
+                  rf_sessions=len(reports), rf_warmup_rows=sum(r.get('rf_warmup_rows', 0) for r in reports),
                   scored_rf=sum(r['scored_rf'] for r in reports),
                   missing_rule_counters=sum(r['missing_counters'] for r in reports),
                   rf_presence_masks=dict(masks),

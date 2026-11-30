@@ -21,6 +21,81 @@ def probes(fail_start=None, late=None):
 
 
 class FieldEvaluationTest(unittest.TestCase):
+    def test_rolling_congestion_completion_rearm_and_gap_censor(self):
+        rows = probes() + [dict(p, seq=p['seq']+250, uptime_ms=p['uptime_ms']+25000)
+                           for p in probes()]
+        for i in (50, 51, 52, 170, 171, 172, 270, 271, 272):
+            rows[i]['elapsed_ms'] = 15
+        for i, p in enumerate(rows):
+            p.setdefault('elapsed_ms', 5)
+        events, states = e.congestion_events(rows)
+        self.assertEqual(events[:2], [5215, 17215])
+        self.assertFalse(states[160])
+        self.assertTrue(states[172])
+        # A censored attempt breaks the full ten seconds of quiet needed to
+        # re-arm, so the second burst cannot become another onset.
+        rows[120]['scheduler_late_ms'] = 21
+        events, states = e.congestion_events(rows)
+        self.assertEqual(events[0], 5215)
+        self.assertNotIn(17215, events)
+        self.assertIsNone(states[120])
+        self.assertIsNone(states[128])
+        self.assertFalse(e.congestion_coverage(rows, 9000, 18000))
+        for i in (300, 301, 302, 303):
+            rows[i]['echo_ok'] = False
+        self.assertEqual(e.congestion_outages(rows), [30000])
+
+    def test_congestion_forecast_denominators_and_rf_warmup(self):
+        service = probes() + [dict(p, seq=p['seq']+250, uptime_ms=p['uptime_ms']+25000)
+                              for p in probes()]
+        for p in service:
+            p['elapsed_ms'] = 5
+        for i in (50, 51, 52, 170, 171, 172):
+            service[i]['elapsed_ms'] = 15
+        rows = [dict(sequence=i+1, uptime_ms=i*2000, uptime_error_ms=0,
+                     scored=False, presence_mask=3, missing_rule_counters=False)
+                for i in range(7)]
+        rows += [dict(sequence=8, uptime_ms=14000, uptime_error_ms=0, scored=True,
+                      presence_mask=3, missing_rule_counters=False,
+                      frozen=1, preupdate_student=0, previous_teacher=0, always_healthy=0),
+                 dict(sequence=9, uptime_ms=25000, uptime_error_ms=0, scored=True,
+                      presence_mask=3, missing_rule_counters=False,
+                      frozen=0, preupdate_student=0, previous_teacher=0, always_healthy=0)]
+        replay = dict(boot='boot', interface='csta5', peer='02:00:00:00:00:01',
+                      raw_trace_sha256='rf', weights_sha256='model', rows=rows)
+        result = e.evaluate_congestion(replay, service, 'holdout',
+                                       dict(service_sha256='service', kind='controlled'))
+        self.assertEqual(result['rf_warmup_rows'], 7)
+        self.assertEqual(result['windows'], dict(positive=1, negative=1, censored=0))
+        self.assertEqual(result['service_onset_uptime_ms'], [5215, 17215])
+        self.assertEqual(result['service_outage_onset_uptime_ms'], [])
+        self.assertEqual(result['models']['frozen']['onsets_warned'], 1)
+        self.assertEqual(result['models']['frozen']['onsets_unobservable'], 1)
+        self.assertEqual(result['models']['always_healthy']['onsets_missed'], 1)
+        # One uncertain service clock censors a would-be negative window.
+        service[300]['uptime_error_ms'] = 11
+        result = e.evaluate_congestion(replay, service, 'holdout',
+                                       dict(service_sha256='service', kind='controlled'))
+        self.assertEqual(result['windows']['negative'], 0)
+        self.assertEqual(result['windows']['censored'], 1)
+
+    def test_congestion_service_validation_keeps_uncertain_rows_for_censoring(self):
+        import json
+        rows = probes()[:3]
+        for p in rows:
+            p['elapsed_ms'] = 5
+        rows[1]['uptime_error_ms'] = 11
+        raw = b'\n'.join(json.dumps(p).encode() for p in rows)
+        self.assertEqual(len(e.validate_service(raw, 'boot', 'csta5', '192.0.2.5',
+                                                '192.0.2.4', congestion=True)), 3)
+        rows[2]['seq'] = 5
+        gap = b'\n'.join(json.dumps(p).encode() for p in rows)
+        self.assertEqual(len(e.validate_service(gap, 'boot', 'csta5', '192.0.2.5',
+                                                '192.0.2.4', congestion=True)), 3)
+        self.assertIsNone(e.congestion_events(rows)[1][2])
+        with self.assertRaises(ValueError):
+            e.validate_service(raw, 'boot', 'csta5', '192.0.2.5', '192.0.2.4')
+
     def test_summary_refuses_duplicate_session(self):
         base = dict(boot='b', interface='i', peer='p', model_sha256='m', service_sha256='s',
                     role='holdout', rf_sha256='r', service_onset_uptime_ms=[],
@@ -30,6 +105,9 @@ class FieldEvaluationTest(unittest.TestCase):
                     models=dict(frozen={}))
         with self.assertRaises(ValueError):
             s.summarize([base, base])
+        other = dict(base, rf_sha256='other', outcome='rolling_congestion')
+        with self.assertRaises(ValueError):
+            s.summarize([base, other])
 
     def test_qualified_onset_and_scheduler_censor(self):
         self.assertEqual(e.onsets(probes(60)), [6000])

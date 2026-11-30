@@ -27,3 +27,35 @@ service outage from missing RF data. Record probe fixture teardown time via
 `--service-stop-uptime-ms` when applicable. A real gradual degradation and
 subsequent independent service onset are still needed before claiming field
 prediction accuracy.
+
+## Prespecified rolling congestion outcome
+
+Pass `--outcome congestion` to `evaluate.py` for the independent 100 ms
+TCP exact-echo assay. The service JSONL needs the usual exact boot, interface,
+source and destination identity plus `uptime_ms` (attempt start), `elapsed_ms`
+(fresh connect plus exact echo), `scheduler_late_ms`, `uptime_error_ms`,
+`echo_ok`, and an increasing scheduled `seq`. The legacy `--outcome outage`
+default retains the original three-failed-echo label and input contract.
+
+An attempt is slow when its echo fails or elapsed time exceeds 10 ms. Three
+slow attempts in ten consecutive, fully observed scheduled attempts close a
+congested window. Its onset is the closing attempt's **completion** time.
+After an onset, ten continuous seconds of fully observed below-threshold
+windows are needed before another incident can count. A missing sequence,
+spacing outside 80–120 ms, scheduler delay over 20 ms, or uptime error over
+10 ms breaks coverage and quiet-period continuity. The first seven unscored
+RF rows are reported as warm-up and never treated as forecasts; the verified
+RF splitter records separate missing-peer gaps.
+
+A scored nonhealthy class is a warning. Positive RF windows need a fully
+observed service path to an onset completed 2–10 seconds later. Negative RF
+windows need a healthy rolling state at the RF sample and a fully observed,
+below-threshold 12-second future. Other windows are censored. Reports give
+both window counts and unique incident denominators; overlapping RF windows
+do not create additional incidents. The option scores induced service
+congestion, not attribution of its cause to RF or performance on naturally
+occurring faults.
+
+The report separately lists outages of three consecutive failed exact echoes,
+dated at the first failed attempt in each observed run. They do not replace
+the rolling congestion outcome or its forecast denominator.
