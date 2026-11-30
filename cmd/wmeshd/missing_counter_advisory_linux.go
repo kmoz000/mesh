@@ -64,8 +64,14 @@ func (a *advisoryState) missing(s nlwifi.Station, base *predict.MLPV2, window []
 		}
 	}
 	a.rank++
+	raw := a.head.Predict(base, f)
+	floor := predict.VisibleSeverityFloor(window, true) // every retained sample passed HaveSignal
+	class := max(raw, floor.Severity)
 	a.result = &missingCounterAdvisory{
-		Source: "retained_rule_student_missing_tx_failed", Class: a.head.Predict(base, f),
-		MissingSamples: a.rank, AgeMS: age.Milliseconds(),
+		Source: "retained_rule_student_missing_tx_failed", Class: class,
+		FloorSource:     "current_visible_deterministic_rules",
+		RawStudentClass: raw, VisibleSeverityFloor: floor.Severity,
+		VisibleRuleBits: floor.Triggered,
+		MissingSamples:  a.rank, AgeMS: age.Milliseconds(),
 	}
 }

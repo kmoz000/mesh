@@ -78,6 +78,45 @@ func TestMissingCounterAdvisoryIsBoundedAndReadOnly(t *testing.T) {
 	}
 }
 
+func TestMissingCounterAdvisoryVisibleFloorAndProvenance(t *testing.T) {
+	raised := false
+	for _, tc := range []struct {
+		name   string
+		change func(*nlwifi.Station)
+		floor  uint8
+		bits   uint8
+	}{
+		{"retry", func(s *nlwifi.Station) { s.TxRetries += 15 }, predict.SeverityDegrading, predict.RuleRetrySpike},
+		{"signal_drop", func(s *nlwifi.Station) { s.SignalDBm = -62 }, predict.SeverityFailing, predict.RuleRSSIDrop},
+		{"rate_collapse", func(s *nlwifi.Station) { s.TxBitrate100kbps = 1000 }, predict.SeverityDegrading, predict.RuleMCSCollapse},
+		{"silence", func(s *nlwifi.Station) { s.InactiveMs = 5000 }, predict.SeverityFailing, predict.RuleSilence},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, s, now := trainedAdvisory(t, 123456, 0)
+			state := h.links[linkHealthKey{1, s.MAC}]
+			s.HaveTxFailed = false
+			s.TxFailed = ^uint32(0) // hidden getter must never justify an alarm
+			s.TxPackets += 20
+			tc.change(&s)
+			if flags := h.observeStationGeneration(1, s, nil, now.Add(2*time.Second), "sta0", 11); flags != 0 {
+				t.Fatalf("live flags %d", flags)
+			}
+			out := state.advisory.result
+			if out == nil || out.VisibleSeverityFloor != tc.floor || out.VisibleRuleBits != tc.bits || out.Class != max(out.RawStudentClass, tc.floor) || out.Class < tc.floor || state.v2Samples[7].TXFailed != 0 {
+				t.Fatalf("advice=%+v", out)
+			}
+			raised = raised || out.Class > out.RawStudentClass
+			status := agentStatusJSON(agentStatus{CurrentRuleShadow: h.currentRuleStatus(now.Add(2 * time.Second))}, now, now, nil, nil, nil)
+			if !bytes.Contains(status, []byte(`"visible_rule_bits"`)) || !bytes.Contains(status, []byte(`"raw_student_class"`)) {
+				t.Fatalf("missing provenance: %s", status)
+			}
+		})
+	}
+	if !raised {
+		t.Fatal("no visible condition raised the raw student class")
+	}
+}
+
 func TestMissingCounterAdvisoryRefusals(t *testing.T) {
 	for _, name := range []string{"ifindex", "iface", "peer", "rejoined", "age", "counter_reset", "retry_absent", "no_signal", "other_rate_absent", "no_association_proof", "gaps_exhausted", "explicit_missing_peer", "clock_reversed", "peer_idle", "duplicate_tick", "ifindex_zero", "disabled"} {
 		t.Run(name, func(t *testing.T) {

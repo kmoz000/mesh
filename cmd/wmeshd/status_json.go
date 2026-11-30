@@ -775,10 +775,14 @@ type ifaceCoalesce struct {
 // This record describes only the current masked sample. It is never an input
 // to healthFlags, path selection, or the ordinary student update.
 type missingCounterAdvisory struct {
-	Source         string `json:"source"`
-	Class          uint8  `json:"class"`
-	MissingSamples uint8  `json:"missing_samples"`
-	AgeMS          int64  `json:"age_since_training_ms"`
+	Source               string `json:"source"`
+	Class                uint8  `json:"class"`
+	FloorSource          string `json:"floor_source"`
+	RawStudentClass      uint8  `json:"raw_student_class"`
+	VisibleSeverityFloor uint8  `json:"visible_severity_floor"`
+	VisibleRuleBits      uint8  `json:"visible_rule_bits"`
+	MissingSamples       uint8  `json:"missing_samples"`
+	AgeMS                int64  `json:"age_since_training_ms"`
 }
 
 type currentRuleLinkStatus struct {
@@ -858,6 +862,10 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 				w.open("advisory_missing_counter_fallback", '{')
 				w.str("source", a.Source)
 				w.num("class", int64(a.Class))
+				w.str("floor_source", a.FloorSource)
+				w.num("raw_student_class", int64(a.RawStudentClass))
+				w.num("visible_severity_floor", int64(a.VisibleSeverityFloor))
+				w.num("visible_rule_bits", int64(a.VisibleRuleBits))
 				w.num("missing_samples", int64(a.MissingSamples))
 				w.num("age_since_training_ms", a.AgeMS)
 				w.close('}')

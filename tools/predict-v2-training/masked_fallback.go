@@ -51,14 +51,19 @@ type gapScore struct {
 	TeacherChanges          int `json:"oracle_differs_from_last_known"`
 	RetainedCorrectOnChange int `json:"retained_correct_when_teacher_changed"`
 	RetainedWrongOnStable   int `json:"retained_wrong_when_teacher_unchanged"`
+	FloorRaised             int `json:"visible_floor_raised_student"`
 	// Rows are ordered by true severity; columns by model prediction.
 	Frozen      [3][3]int `json:"frozen"`
 	LastTeacher [3][3]int `json:"last_known_teacher"`
 	Retained    [3][3]int `json:"retained_student"`
+	Constrained [3][3]int `json:"visible_floor_constrained_student"`
 }
 
-func (s *gapScore) record(oracle, frozen, previous, retained uint8) {
+func (s *gapScore) record(oracle, frozen, previous, retained, constrained uint8) {
 	s.Rows++
+	if constrained > retained {
+		s.FloorRaised++
+	}
 	s.ColdAbstentions++
 	if oracle != previous {
 		s.TeacherChanges++
@@ -71,6 +76,7 @@ func (s *gapScore) record(oracle, frozen, previous, retained uint8) {
 	s.Frozen[oracle][frozen]++
 	s.LastTeacher[oracle][previous]++
 	s.Retained[oracle][retained]++
+	s.Constrained[oracle][constrained]++
 }
 
 type maskedResult struct {
@@ -174,6 +180,8 @@ func evaluateMaskedFallback(in io.Reader, out io.Writer, cold predict.RuleStuden
 		}
 		frozen := predict.Argmax(model.Forward(f))
 		prediction := student.Predict(model, f)
+		floor := predict.VisibleSeverityFloor(input, true) // generated RSSI is present at every tick
+		constrained := max(prediction, floor.Severity)
 		oracle := currentSeverity(truth) // evaluation only, after both predictions
 		ageGroup := "4-12"
 		if age <= 3 {
@@ -182,8 +190,8 @@ func evaluateMaskedFallback(in io.Reader, out io.Writer, cold predict.RuleStuden
 		if result.ByAge[ageGroup] == nil {
 			result.ByAge[ageGroup] = new(gapScore)
 		}
-		result.ByAge[ageGroup].record(oracle, frozen, prior, prediction)
-		result.ByScenario[cause].record(oracle, frozen, prior, prediction)
+		result.ByAge[ageGroup].record(oracle, frozen, prior, prediction, constrained)
+		result.ByScenario[cause].record(oracle, frozen, prior, prediction, constrained)
 	}
 	if result.Masked == 0 {
 		return errors.New("no eligible masked observations")
