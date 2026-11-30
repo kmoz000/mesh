@@ -3,6 +3,7 @@
 package transport
 
 import (
+	"encoding/binary"
 	"fmt"
 	"syscall"
 	"time"
@@ -42,6 +43,7 @@ type Raw struct {
 // RawOptions controls optional socket tuning. All fields are opt-in; zero
 // values leave the socket at its default.
 type RawOptions struct {
+	IfIndex int // zero for all interfaces, otherwise binds both reception and transmission
 	// BusyPollUS enables SO_BUSY_POLL with the given microsecond budget. The
 	// kernel busy-polls the NIC driver for this long before sleeping in poll,
 	// trading CPU for latency. Requires CONFIG_NET_RX_BUSY_POLL in the kernel
@@ -52,7 +54,7 @@ type RawOptions struct {
 // listenRaw is the shared socket setup for ListenRaw and ListenRawIface.
 func listenRaw(ethertype uint16, ifindex int, opts RawOptions) (*Raw, []string, error) {
 	proto := htons(ethertype)
-	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_DGRAM, int(proto))
+	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_DGRAM|syscall.SOCK_CLOEXEC, 0)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open AF_PACKET socket: %w", err)
 	}
@@ -130,7 +132,7 @@ func ListenRaw(ethertype uint16) (*Raw, error) {
 // ListenRawOpts opens a packet socket with explicit options. It returns any
 // non-fatal warnings about socket options that could not be applied.
 func ListenRawOpts(ethertype uint16, opts RawOptions) (*Raw, []string, error) {
-	return listenRaw(ethertype, 0, opts)
+	return listenRaw(ethertype, opts.IfIndex, opts)
 }
 
 // ListenRawIface opens a packet socket bound to a SPECIFIC interface (by
@@ -157,14 +159,12 @@ func (r *Raw) Close() error { return syscall.Close(r.fd) }
 func (r *Raw) JoinMulticast(group [6]byte, ifindex int) error {
 	// struct packet_mreq: ifindex(4) type(2) alen(2) address(8) = 16 bytes
 	var req [16]byte
-	req[0] = byte(ifindex)
-	req[1] = byte(ifindex >> 8)
-	req[2] = byte(ifindex >> 16)
-	req[3] = byte(ifindex >> 24)
-	req[4] = byte(syscall.PACKET_MR_MULTICAST)
-	req[5] = 0
-	req[6] = 6 // alen
-	req[7] = 0
+	if bound := r.feat.BoundIface; bound != 0 && bound != ifindex {
+		return fmt.Errorf("multicast interface %d outside bound interface %d", ifindex, bound)
+	}
+	binary.NativeEndian.PutUint32(req[:4], uint32(ifindex))
+	binary.NativeEndian.PutUint16(req[4:6], syscall.PACKET_MR_MULTICAST)
+	binary.NativeEndian.PutUint16(req[6:8], 6)
 	copy(req[8:14], group[:])
 	if err := syscall.SetsockoptString(r.fd, syscall.SOL_PACKET, syscall.PACKET_ADD_MEMBERSHIP, string(req[:])); err != nil {
 		return fmt.Errorf("join multicast on ifindex %d: %w", ifindex, err)
@@ -253,9 +253,26 @@ func (r *Raw) Recv(buf []byte) (n int, from Addr, rxTime time.Time, truncated bo
 // SendTo sends b to dst. The kernel builds the Ethernet header from the
 // sockaddr_ll fields (dest MAC, ifindex, protocol).
 func (r *Raw) SendTo(dst Addr, b []byte) error {
+	ifindex := int(dst.Ifindex)
+	if bound := r.feat.BoundIface; bound != 0 {
+		if ifindex != 0 && ifindex != bound {
+			return fmt.Errorf("destination interface %d outside bound interface %d", ifindex, bound)
+		}
+		// AF_PACKET sendto requires an explicit device even on a bound
+		// socket. Refuse to send after the kernel loses that binding.
+		addr, err := syscall.Getsockname(r.fd)
+		if err != nil {
+			return err
+		}
+		link, ok := addr.(*syscall.SockaddrLinklayer)
+		if !ok || link.Ifindex != bound {
+			return fmt.Errorf("control interface %d detached", bound)
+		}
+		ifindex = bound
+	}
 	sa := &syscall.SockaddrLinklayer{
 		Protocol: r.protocol,
-		Ifindex:  int(dst.Ifindex),
+		Ifindex:  ifindex,
 		Halen:    6,
 	}
 	copy(sa.Addr[:6], dst.MAC[:])

@@ -347,12 +347,7 @@ func join1905Multicast(fd int) (joined, failed int) {
 			failed++
 			continue
 		}
-		var req [16]byte // struct packet_mreq: ifindex, type, alen, address[8]
-		binary.LittleEndian.PutUint32(req[0:4], uint32(index))
-		binary.LittleEndian.PutUint16(req[4:6], uint16(syscall.PACKET_MR_MULTICAST))
-		binary.LittleEndian.PutUint16(req[6:8], uint16(len(p1905Group)))
-		copy(req[8:14], p1905Group[:])
-		if err := syscall.SetsockoptString(fd, syscall.SOL_PACKET, syscall.PACKET_ADD_MEMBERSHIP, string(req[:])); err != nil {
+		if err := join1905On(fd, index); err != nil {
 			failed++
 			fmt.Fprintf(os.Stderr, "multicast membership skipped iface=%s ifindex=%d: %v\n", name, index, err)
 			continue
@@ -360,6 +355,15 @@ func join1905Multicast(fd int) (joined, failed int) {
 		joined++
 	}
 	return joined, failed
+}
+
+func join1905On(fd, index int) error {
+	var req [16]byte // struct packet_mreq: native-endian ifindex, type, alen, address
+	binary.NativeEndian.PutUint32(req[:4], uint32(index))
+	binary.NativeEndian.PutUint16(req[4:6], syscall.PACKET_MR_MULTICAST)
+	binary.NativeEndian.PutUint16(req[6:8], uint16(len(p1905Group)))
+	copy(req[8:], p1905Group[:])
+	return syscall.SetsockoptString(fd, syscall.SOL_PACKET, syscall.PACKET_ADD_MEMBERSHIP, string(req[:]))
 }
 
 func stringTrimSpace(b []byte) string {

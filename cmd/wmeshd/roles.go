@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -509,7 +510,12 @@ type multicastInterfaces struct {
 }
 
 func (m *multicastInterfaces) refresh(raw *transport.Raw) []uint32 {
-	current := usableIfindexes()
+	var current []uint32
+	if bound := raw.Features().BoundIface; bound > 0 {
+		current = []uint32{uint32(bound)}
+	} else {
+		current = usableIfindexes()
+	}
 	if m.joined == nil {
 		m.joined = make(map[uint32]bool)
 		m.attempted = make(map[uint32]bool)
@@ -592,17 +598,23 @@ func usableIfaces() []transport.IfaceInfo {
 	return out
 }
 
-func openPacketObserver() (int, int, error) {
+func openPacketObserver(ifindex int) (int, int, error) {
 	protocol := htons(ieee1905.EtherType)
-	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW, int(protocol))
+	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_RAW|syscall.SOCK_CLOEXEC, 0)
 	if err != nil {
 		return -1, 0, fmt.Errorf("open AF_PACKET socket: %w", err)
 	}
-	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: protocol}); err != nil {
+	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: protocol, Ifindex: ifindex}); err != nil {
 		syscall.Close(fd)
 		return -1, 0, fmt.Errorf("bind packet socket: %w", err)
 	}
-	joined, _ := join1905Multicast(fd)
+	joined := 1
+	if ifindex == 0 {
+		joined, _ = join1905Multicast(fd)
+	} else if err := join1905On(fd, ifindex); err != nil {
+		syscall.Close(fd)
+		return -1, 0, fmt.Errorf("join 1905 multicast on selected interface: %w", err)
+	}
 	if err := syscall.SetNonblock(fd, true); err != nil {
 		syscall.Close(fd)
 		return -1, 0, fmt.Errorf("set nonblocking: %w", err)
@@ -1296,7 +1308,7 @@ func runController(args []string) error {
 	}
 	var multicast multicastInterfaces
 	ifindexes := multicast.refresh(raw)
-	pktFd, joined, err := openPacketObserver()
+	pktFd, joined, err := openPacketObserver(0)
 	if err != nil {
 		return err
 	}
@@ -1839,6 +1851,8 @@ func completeReportExchange(met *ctrlMetrics, sentAt *time.Time, exchange [16]by
 
 func runAgent(args []string) error {
 	fs := flag.NewFlagSet("agent", flag.ContinueOnError)
+	controlInterface := fs.String("control-interface", "", "bind control traffic and the IEEE 1905 observer to this interface")
+	manageAPs := fs.Bool("manage-aps", true, "discover AP sockets, update mesh beacon elements, and run configured client steering")
 	netHex := fs.String("net", "", "network id, 16 hex chars (8 bytes)")
 	idHex := fs.String("id", "", "this agent's node id, 32 hex chars; derived from a MAC if empty")
 	ctrlHex := fs.String("controller-id", "", "controller node id, 32 hex chars (16 bytes)")
@@ -1861,6 +1875,17 @@ func runAgent(args []string) error {
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	controlIndex := 0
+	if *controlInterface != "" {
+		iface, err := net.InterfaceByName(*controlInterface)
+		if err != nil {
+			return fmt.Errorf("control interface: %w", err)
+		}
+		if iface.Flags&net.FlagLoopback != 0 || len(iface.HardwareAddr) != 6 {
+			return errors.New("control interface must be an Ethernet-type interface")
+		}
+		controlIndex = iface.Index
 	}
 	airtime, err := newTDMAManagerFromEnv()
 	if err != nil {
@@ -2055,7 +2080,7 @@ func runAgent(args []string) error {
 		defer stopParentReadiness()
 	}
 
-	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS()}
+	rawOpts := transport.RawOptions{BusyPollUS: busyPollUS(), IfIndex: controlIndex}
 	raw, rawWarnings, err := transport.ListenRawOpts(transport.EtherType, rawOpts)
 	if err != nil {
 		return err
@@ -2066,7 +2091,7 @@ func runAgent(args []string) error {
 	}
 	var multicast multicastInterfaces
 	ifindexes := multicast.refresh(raw)
-	pktFd, joined, err := openPacketObserver()
+	pktFd, joined, err := openPacketObserver(controlIndex)
 	if err != nil {
 		return err
 	}
@@ -2175,14 +2200,18 @@ func runAgent(args []string) error {
 	// Open event listeners for nl80211 multicast and hostapd events.
 	agentKmet := &kstackMetrics{}
 	agentHubState := &eventHubState{}
-	stopClientRoaming, err := startClientRoaming(agentKmet, agentHubState)
-	if err != nil {
-		return err
-	}
-	defer stopClientRoaming()
-	agentHub, agentHubErr := openEventHub()
-	if agentHubErr != nil {
-		fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", agentHubErr)
+	var agentHub *eventHub
+	if *manageAPs {
+		stopClientRoaming, err := startClientRoaming(agentKmet, agentHubState)
+		if err != nil {
+			return err
+		}
+		defer stopClientRoaming()
+		var hubErr error
+		agentHub, hubErr = openEventHub()
+		if hubErr != nil {
+			fmt.Fprintf(os.Stderr, "events: %v (continuing without)\n", hubErr)
+		}
 	}
 	if agentHub != nil {
 		defer agentHub.close()
@@ -2222,8 +2251,10 @@ func runAgent(args []string) error {
 	var netID [8]byte
 	copy(netID[:], network[:8])
 	vendorIEPaths := make(map[string]bool)
-	for _, path := range injectVendorIEPaths(hostapdSocketPaths(), vendorie.RoleAgent, netID, vendorie.Capabilities{}) {
-		vendorIEPaths[path] = true
+	if *manageAPs {
+		for _, path := range injectVendorIEPaths(hostapdSocketPaths(), vendorie.RoleAgent, netID, vendorie.Capabilities{}) {
+			vendorIEPaths[path] = true
+		}
 	}
 	if n := len(vendorIEPaths); n > 0 {
 		agentKmet.VendorIEInjected.Store(int64(n))
