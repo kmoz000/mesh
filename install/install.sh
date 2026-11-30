@@ -109,9 +109,14 @@ Next steps:
   4) Verify (on the root): cat /tmp/wmesh-state.txt
 
 The root AP 'wmesh-bh' is stood up once per network (see README, "Root AP").
-Fresh configs use parent_mode=capable: guarded parent switching activates only
-after the root has either a private boot-scoped parent_station_bindings receipt
-or a private durable parent_admin_station_bindings mapping, and each relay has parent_root_ip, parent_source_ip and a single-link backhaul key/radio.
+Fresh configs use parent_mode=capable. Once enrolled relays are directly
+associated with the root, run this from the source checkout on your admin host:
+       python3 tools/commission-parent-bindings.py --install ROOT_ALIAS RELAY_ALIAS
+Use your verified SSH aliases. The root checks its own AP and agent keystore,
+then loads the commissioned mapping on its next service start. You may also
+provide an explicit private boot-scoped or administrative mapping. A capable
+relay needs a root forwarding address, single-link backhaul key and radio.
+It can discover its own source address after association.
 Existing configs remain unchanged on upgrade. Set parent_mode=off to disable,
 or parent_mode=observe to report v3 topology without switching.
 Documentation: https://aiwifimesh.wantastic.app/

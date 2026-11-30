@@ -29,6 +29,7 @@ jobs:
       - run: CAMESHD_DUMMY_TEST_HELPER="$PWD/build/cameshd-guard-exec-test" python3 tools/test_t2_procd_dummy_guard.py
       - run: python3 tools/test_t2_procd_dummy_trial.py
       - run: python3 tools/test-parent-capable-init.py
+      - run: python3 tools/test_commission_parent_bindings.py
       - run: python3 tools/test_t2_mlo_parent_bridge_guard.py
       - run: python3 tools/t2-probe/test_analyze.py
       - run: python3 -m unittest discover -s tools/client-throughput -p 'test_*.py'
