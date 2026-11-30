@@ -1,0 +1,8 @@
+all attempts 2150 deadline_misses 294 longest_consecutive_misses 139
+first_loss_to_final_return_window attempts 1530 deadline_misses 127 longest_consecutive_misses 14
+single_tcp_client_port 58479
+verified_replies 1712
+largest_echo_rtt_s 1.84783
+largest_between_replies_s 1.947935
+packets distinct_wired_headers 2677 distinct_wds_headers 1112 identical_headers_seen_on_both 0
+air distinct_wired_headers 2482 distinct_wds_headers 944 identical_headers_seen_on_both 0

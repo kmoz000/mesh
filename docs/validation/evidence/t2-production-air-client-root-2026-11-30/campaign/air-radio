@@ -1,0 +1,23 @@
+Connected to 06:03:7f:12:83:83 (on csta24)
+	SSID: camesh-trial-local
+	freq: 2417
+	RX: 41183 bytes (565 packets)
+	TX: 61974 bytes (948 packets)
+	signal: -18 dBm
+	rx bitrate: 3304.0 MBit/s
+	tx bitrate: 3304.0 MBit/s
+
+	bss flags:	CTS-protection short-preamble short-slot-time
+	dtim period:	2
+	beacon int:	100
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1796003227.047532 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 66: 198.18.88.5.58479 > 198.18.88.4.5204: Flags [.], ack 631088226, win 502, options [nop,nop,TS val 3050517181 ecr 4225117131], length 0
+1796003227.148134 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 70: 198.18.88.5.58479 > 198.18.88.4.5204: Flags [P.], seq 806905828:806905832, ack 631088226, win 502, options [nop,nop,TS val 3050517281 ecr 4225117131], length 4
+1796003227.148237 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 70: 198.18.88.4.5204 > 198.18.88.5.58479: Flags [P.], seq 631088226:631088230, ack 806905832, win 510, options [nop,nop,TS val 4225117233 ecr 3050517281], length 4
+1796003227.149868 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 66: 198.18.88.5.58479 > 198.18.88.4.5204: Flags [.], ack 631088230, win 502, options [nop,nop,TS val 3050517283 ecr 4225117233], length 0
+1796003227.233090 06:03:7f:12:15:15 > 02:af:32:87:cb:88, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 35280, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.5.58697 > 198.18.88.1.5201: Flags [S], cksum 0x7cc9 (correct), seq 3080918085, win 64240, options [mss 1460,sackOK,TS val 2680630991 ecr 0,nop,wscale 7], length 0
+1796003227.233268 02:af:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: (tos 0x0, ttl 64, id 0, offset 0, flags [DF], proto TCP (6), length 60)
+    198.18.88.1.5201 > 198.18.88.5.58697: Flags [S.], cksum 0x3c5a (incorrect -> 0x55c6), seq 2306513053, ack 3080918086, win 65160, options [mss 1460,sackOK,TS val 2088338632 ecr 2680630991,nop,wscale 7], length 0
+132,1796003227407995633,13200.878,47.570,1,
+133,1796003227507785033,13300.667,2.326,1,

@@ -1,0 +1,20 @@
+tcp        0      0 198.18.88.4:5204        0.0.0.0:*               LISTEN
+bssid=06:03:7f:12:83:83
+freq=2417
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=06:03:7f:12:15:15
+211: cawlan24@if210: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 06:03:7f:12:15:15 brd ff:ff:ff:ff:ff:ff link-netnsid 0 promiscuity 0 minmtu 68 maxmtu 2290
+    macvlan mode passthru nopromisc addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535
+    inet 198.18.88.5/29 scope global cawlan24
+198.18.88.4 from 198.18.88.5 dev cawlan24 uid 0
+    cache
+seq,unix_ns,elapsed_ms,connect_ms,ok,error
+0,1796003214207118986,0.001,80.777,0,dial tcp4 198.18.88.5:0->198.18.88.1:5201: i/o timeout
+1,1796003214308093886,100.976,63.180,1,
+2,1796003214407445327,200.327,3.183,1,
+single_tcp_client_port 58479
+1 316799.577074 316799.680689
+2 316799.780795 316799.782613
+3 316799.882718 316799.884514
