@@ -23,7 +23,7 @@ stock(){
 	ip -4 route get 192.168.24.252 from 192.168.24.250 | grep -q 'dev eth0' &&
 		ip -4 route get 10.98.98.2 from 10.98.98.1 | grep -q 'dev br-lan' &&
 		hostapd_cli -p /var/run/hostapd-wifi2 -i wmbh0 sta 00:03:7f:12:1b:1b | grep '^flags=' | grep -F '[MFP]' | grep -Fq '[AUTHORIZED]' &&
-		ping -I 192.168.24.250 -c1 -W1 192.168.24.252 >/dev/null &&
+		arping -I eth0 -c1 -w2 192.168.24.252 | grep -Fiq 'reply from 192.168.24.252 [e0:5d:54:4b:e5:de]' &&
 		ping -I 10.98.98.1 -c1 -W1 10.98.98.2 >/dev/null
 }
 identity(){
