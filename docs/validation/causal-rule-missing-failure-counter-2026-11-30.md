@@ -35,3 +35,7 @@ To reproduce the compact result from the repository root, run the same generator
 python3 tools/predict-v2-training/current_rules.py --masked-fallback > /tmp/masked-fallback.json
 cmp /tmp/masked-fallback.json docs/validation/evidence/causal-rule-simulation/masked-fallback.json
 ```
+
+## Source implementation after alpha.15
+
+When only the TX-failure counter disappears, the sampler and relay status can publish `advisory_missing_counter_fallback` with the predicted class, observation count, and elapsed time since training. The learner must belong to the same station association and interface generation. The diagnostic expires after three samples or six seconds, whichever comes first. Missing peer identity, a counter reset, or stale reception suppresses it. A high QSDK inactivity counter can be contradicted by fresh RX-byte progress on the same peer. During the gap the retained weights receive no updates. This output is available for observation and does not authorize routing changes. The simulated oracle comparison above quantifies this specific missing-counter case.
