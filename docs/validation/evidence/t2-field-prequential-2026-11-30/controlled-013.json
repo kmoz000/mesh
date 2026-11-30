@@ -74,7 +74,7 @@
   "service_sha256": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
   "window_rows": [
     {
-      "outcome": "censored_service_or_lead",
+      "outcome": "censored_fixture_teardown",
       "presence_mask": 995,
       "scores": {
         "always_healthy": 0,
@@ -87,7 +87,7 @@
       "uptime_ms": 319740560
     },
     {
-      "outcome": "censored_service_or_lead",
+      "outcome": "censored_fixture_teardown",
       "presence_mask": 995,
       "scores": {
         "always_healthy": 0,
@@ -100,7 +100,7 @@
       "uptime_ms": 319742560
     },
     {
-      "outcome": "censored_service_or_lead",
+      "outcome": "censored_fixture_teardown",
       "presence_mask": 995,
       "scores": {
         "always_healthy": 0,

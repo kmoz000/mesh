@@ -117,6 +117,12 @@ def evaluate(replay, probes, role, provenance):
                   'presence_mask': rf['presence_mask'],
                   'teacher': rf.get('teacher'),
                   'scores': {name: rf.get(name) for name in result['models']}}
+        cutoff = provenance.get('service_stop_uptime_ms')
+        if cutoff is not None and t >= cutoff:
+            result['windows']['censored'] += 1
+            detail['outcome'] = 'censored_fixture_teardown'
+            result['window_rows'].append(detail)
+            continue
         if rf['uptime_error_ms'] > 10:
             result['windows']['censored'] += 1
             detail['outcome'] = 'censored_clock'

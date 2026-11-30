@@ -77,6 +77,9 @@ class FieldEvaluationTest(unittest.TestCase):
         self.assertEqual(result['models']['always_healthy']['onsets_unobservable'], 0)
         self.assertEqual(result['windows']['negative'], 1)
         self.assertEqual(result['models']['frozen']['negative_warnings'], 0)
+        result = e.evaluate(replay, probes(60), 'holdout',
+                            dict(service_sha256='service', kind='controlled', service_stop_uptime_ms=9000))
+        self.assertEqual(result['window_rows'][-1]['outcome'], 'censored_fixture_teardown')
 
 
 if __name__ == '__main__':
