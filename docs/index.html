@@ -514,21 +514,66 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
   #nn-viz .wrap{padding-inline:4px}
   #nn-svg .unit-label{letter-spacing:-.025em}
 }
-.sim-fig svg{min-height:270px}
-.sim-fig .sim-backhaul{stroke:var(--line);stroke-width:3;stroke-dasharray:8 7}
-.sim-fig .sim-assoc{stroke:var(--signal);stroke-width:2.5}
-.sim-fig .sim-node{fill:var(--panel);stroke:var(--ink);stroke-width:2}
-.sim-fig .sim-client{fill:var(--signal);stroke:var(--panel);stroke-width:3}
-.sim-fig .sim-packet{fill:var(--lock)}
-.sim-fig .sim-label{fill:var(--ink);font-family:var(--f-mono);font-size:13px}
-.sim-fig .sim-muted{fill:var(--muted);font-family:var(--f-mono);font-size:11px}
-.sim-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:16px;border-top:1px solid var(--line);font-family:var(--f-mono);font-size:var(--t-xs)}
-.sim-controls label{display:flex;align-items:center;gap:9px;color:var(--muted)}
-.sim-controls input{width:115px;accent-color:var(--signal)}
-.sim-controls output{min-width:46px;color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
-.sim-controls button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:3px;padding:6px 12px;font:inherit;cursor:pointer}
-.sim-controls button:focus-visible,.sim-controls input:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
-.sim-summary{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+#roaming-sim .roam-panel{border:1px solid var(--line-2);border-radius:6px;overflow:hidden;background:var(--panel);margin:0}
+#roaming-sim [hidden]{display:none!important}
+#roaming-sim .roam-cap,#roaming-sim .roam-foot,#roaming-sim .roam-buttons,#roaming-sim .roam-legend{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+#roaming-sim .roam-cap{padding:14px 20px;border-bottom:1px solid var(--line);justify-content:space-between}
+#roaming-sim .roam-cap strong,#roaming-sim .roam-rail strong{font-family:var(--f-sans);color:var(--ink);font-size:1.12rem}
+#roaming-sim .roam-kicker,#roaming-sim .roam-clock,#roaming-sim .roam-legend,#roaming-sim .roam-foot,#roaming-sim .roam-rail small,#roaming-sim .roam-axes{font:500 .76rem/1.5 var(--f-mono);color:var(--muted)}
+#roaming-sim .roam-clock{color:var(--ink);font-variant-numeric:tabular-nums}
+#roaming-sim .roam-layout{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(210px,1fr)}
+#roaming-sim .roam-network{position:relative;min-width:0;width:100%;isolation:isolate;min-height:320px;aspect-ratio:1.76;background-color:var(--ground);background-image:radial-gradient(var(--line) .85px,transparent .95px);background-size:16px 16px}
+#roaming-sim .roam-network svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#roaming-sim .roam-edge{fill:none;stroke:var(--muted);opacity:.48;stroke-width:1.8;vector-effect:non-scaling-stroke}
+#roaming-sim .roam-route{fill:none;stroke:var(--signal);stroke-width:3;vector-effect:non-scaling-stroke}
+#roaming-sim .roam-site,#roaming-sim .roam-device,#roaming-sim .roam-pkt{position:absolute;transform:translate(-50%,-50%)}
+#roaming-sim .roam-site{color:var(--muted);font:600 .76rem var(--f-mono);text-align:center;z-index:1}
+#roaming-sim .roam-site span{display:block;padding:4px 6px;border:1px solid var(--line-2);border-radius:4px;background:var(--panel);white-space:nowrap}
+#roaming-sim .roam-site[data-active]{color:var(--signal)}
+#roaming-sim .roam-site[data-active] span{border-color:var(--signal)}
+#roaming-sim .roam-site[data-serving] span{color:var(--panel);background:var(--signal)}
+#roaming-sim .roam-device{z-index:3;width:15px;height:15px;border-radius:50%;box-shadow:0 0 0 4px var(--panel);background:var(--ink)}
+#roaming-sim .roam-device::after{content:"Client";position:absolute;top:19px;left:50%;transform:translateX(-50%);color:var(--ink);font:600 .76rem var(--f-mono)}
+#roaming-sim .roam-pkt{z-index:4;width:9px;height:9px;background:var(--lock);border:1px solid var(--ink);pointer-events:none}
+#roaming-sim .roam-rail{border-left:1px solid var(--line);padding:20px;display:flex;flex-direction:column;justify-content:center;gap:16px}
+#roaming-sim .roam-rail small,#roaming-sim .roam-rail strong{display:block}
+#roaming-sim .roam-rail strong{line-height:1.35;margin-top:2px;font-variant-numeric:tabular-nums}
+#roaming-sim .roam-legend{border-top:1px solid var(--line);padding:10px 20px}
+#roaming-sim .roam-legend span::before{display:inline-block;content:"";vertical-align:middle;width:18px;height:2px;background:var(--signal);margin-right:6px}
+#roaming-sim .roam-legend span:nth-child(2)::before{width:8px;height:8px;background:var(--lock);border:1px solid var(--ink)}
+#roaming-sim .roam-legend span:nth-child(3)::before{width:9px;height:9px;border-radius:50%;background:var(--ink)}
+#roaming-sim .roam-buttons{padding:12px 20px;border-top:1px solid var(--line);gap:8px}
+#roaming-sim .roam-buttons button,#roaming-sim .roam-buttons select{font:600 .82rem var(--f-mono);min-height:40px;padding:6px 12px;border:1px solid var(--line-2);border-radius:3px;background:var(--panel);color:var(--ink);cursor:pointer}
+#roaming-sim .roam-buttons button:first-child{border-color:var(--signal);color:var(--signal)}
+#roaming-sim .roam-buttons label{font:500 .8rem var(--f-mono);color:var(--ink)}
+#roaming-sim .roam-buttons .roam-scrub{display:flex;align-items:center;gap:12px;flex:1 0 100%}
+#roaming-sim input[type=range]{flex:1;min-width:0;accent-color:var(--signal);height:32px}
+#roaming-sim :is(button,input,select,a):focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+#roaming-sim .roam-foot{border-top:1px solid var(--line);padding:12px 20px;display:block}
+#roaming-sim .roam-timeline{padding:12px 20px;border-top:1px solid var(--line)}
+#roaming-sim .roam-timeline svg{display:block;width:100%;height:65px;background:var(--ground);border-bottom:1px solid var(--line)}
+#roaming-sim .roam-timeline .roam-xticks{margin:0}
+#roaming-sim .roam-field{margin:24px 0 0;border-top:2px solid var(--ink);padding:18px 0;display:grid;grid-template-columns:minmax(210px,1fr) minmax(0,2fr);gap:20px 30px}
+#roaming-sim .roam-field h3{margin:6px 0;color:var(--ink);font:600 clamp(1.2rem,2vw,1.7rem)/1.15 var(--f-sans)}
+#roaming-sim .roam-field p,#roaming-sim .roam-notes{margin:.45rem 0;font-size:.91rem;line-height:1.55;color:var(--muted)}
+#roaming-sim .roam-field a,#roaming-sim .roam-notes a{color:var(--signal);text-decoration:underline;text-underline-offset:2px}
+#roaming-sim .roam-chart{position:relative;margin:3px 5px 0 28px;height:120px;border-left:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+#roaming-sim .roam-chart svg{height:100%;width:100%;overflow:visible}
+#roaming-sim .roam-y{position:absolute;right:calc(100% + 5px);transform:translateY(-50%)}
+#roaming-sim .roam-xticks{margin:2px 0 0 26px;display:flex;justify-content:space-between}
+#roaming-sim .roam-field figcaption{margin:6px 0 0 26px}
+#roaming-sim .roam-notes{max-width:100ch}
+@media(max-width:700px){
+  #roaming-sim .roam-layout,#roaming-sim .roam-field{grid-template-columns:minmax(0,1fr)}
+  #roaming-sim .roam-network{min-height:260px;aspect-ratio:1.55}
+  #roaming-sim .roam-rail{border-left:0;border-top:1px solid var(--line);padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #roaming-sim .roam-rail strong{font-size:.96rem}
+  #roaming-sim .roam-rail div:first-child{grid-column:1/-1}
+  #roaming-sim .roam-site{font-size:.68rem}
+  #roaming-sim .roam-site span{padding:3px}
+  #roaming-sim .roam-cap,#roaming-sim .roam-buttons,#roaming-sim .roam-foot,#roaming-sim .roam-legend{padding:10px 12px}
+  #roaming-sim .roam-buttons button,#roaming-sim .roam-buttons select{padding:5px 8px;font-size:.75rem}
+}
 @media (max-width:900px){
   .nn-section .strip-head{flex-direction:column;gap:8px}
   .nn-section .strip-head .note{margin-left:0;text-align:left}
@@ -842,44 +887,203 @@ html.anim .hero .reveal{opacity:1;transform:none}
   </div>
 </section>
 
-<!-- Synthetic, deterministic roaming and hop-latency model; not field data. -->
-<section class="nn-section sim-section" id="roaming-sim" aria-labelledby="roaming-sim-t">
+<!-- Deterministic teaching model and independently measured TCP trace. -->
+<section class="nn-section" id="roaming-sim" aria-labelledby="roaming-sim-t">
   <div class="wrap">
-    <div class="strip-head">
-      <span class="tag">/ SIMULATION</span>
-      <h2 id="roaming-sim-t">Roaming and hop latency</h2>
-      <span class="note">Illustrative model · adjustable inputs · no field roaming claim</span>
-    </div>
-    <figure class="nn-fig sim-fig reveal">
-      <div class="cap"><span>FIG. · <b>Client moves from root to relay</b></span><span>Deterministic model · motion slowed for visibility</span></div>
-      <svg id="roam-svg" viewBox="0 0 760 400" role="img" aria-label="Animated simulation of a client roaming from a root access point to a relay, changing from one wireless hop to two. Latency values are adjustable model assumptions, not measured results.">
-        <line class="sim-backhaul" x1="170" y1="135" x2="590" y2="135"/>
-        <text class="sim-muted" x="380" y="116" text-anchor="middle">6 GHz backhaul · model link</text>
-        <line id="sim-assoc" class="sim-assoc" x1="170" y1="135" x2="120" y2="270"/>
-        <circle class="sim-node" cx="170" cy="135" r="31"/><circle class="sim-node" cx="590" cy="135" r="31"/>
-        <text class="sim-label" x="170" y="140" text-anchor="middle">ROOT</text>
-        <text class="sim-label" x="590" y="140" text-anchor="middle">RELAY</text>
-        <text class="sim-muted" x="170" y="185" text-anchor="middle">access point A</text>
-        <text class="sim-muted" x="590" y="185" text-anchor="middle">access point B</text>
-        <line x1="80" y1="270" x2="680" y2="270" stroke="var(--line)" stroke-width="1"/>
-        <circle id="sim-client" class="sim-client" cx="120" cy="270" r="13"/>
-        <circle id="sim-packet" class="sim-packet" cx="120" cy="270" r="5"/>
-        <text class="sim-muted" x="380" y="314" text-anchor="middle">CLIENT PATH →</text>
-        <text id="sim-state" class="sim-label" x="380" y="356" text-anchor="middle">Root path · 1 wireless hop</text>
-      </svg>
-      <div class="fig-footer"><span>Model: 0.4 ms processing + N × per-hop delay</span><span id="sim-latency" class="sim-summary">2.4 ms modeled path</span></div>
-      <div class="sim-controls">
-        <label for="sim-hop">Per-hop delay <input id="sim-hop" type="range" min="0.5" max="8" step="0.5" value="2"><output id="sim-hop-value" for="sim-hop">2.0 ms</output></label>
-        <label for="sim-pause">Handoff pause <input id="sim-pause" type="range" min="0" max="2500" step="10" value="1230"><output id="sim-pause-value" for="sim-pause">1230 ms</output></label>
-        <button id="sim-toggle" type="button" aria-pressed="false">Pause animation</button>
+    <div class="strip-head"><span class="tag">/ SIMULATION</span><h2 id="roaming-sim-t">Follow a packet through a roaming mesh</h2></div>
+    <figure class="roam-panel">
+      <figcaption class="roam-cap"><strong>Five access points, five relays, one moving client</strong><span class="roam-clock" id="roam-clock">Model time 0.000 s / 8.000 s</span></figcaption>
+      <div class="roam-layout">
+        <div class="roam-network" role="img" aria-label="Simulated network with five access points, five relays and one root. The client crosses the coverage of APs A through E. The highlighted route and packet positions follow the model clock.">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="roam-edge" d="M29 26L50 9 M64 28L50 9 M80 47L64 28 M40 46L29 26 M14 45L29 26 M10 66L14 45 M30 67L40 46 M50 66L64 28 M70 67L64 28 M90 66L80 47"/><path class="roam-route" id="roam-route" d="M10 84L10 66L14 45L29 26L50 9"/></svg>
+          <span aria-hidden="true" class="roam-site" data-active data-node="Root" data-parent="" style="left:50%;top:9%"><span>Root</span></span>
+          <span aria-hidden="true" class="roam-site" data-active data-node="R1" data-parent="Root" style="left:29%;top:26%"><span>R1</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="R2" data-parent="Root" style="left:64%;top:28%"><span>R2</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="R3" data-parent="R2" style="left:80%;top:47%"><span>R3</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="R4" data-parent="R1" style="left:40%;top:46%"><span>R4</span></span>
+          <span aria-hidden="true" class="roam-site" data-active data-node="R5" data-parent="R1" style="left:14%;top:45%"><span>R5</span></span>
+          <span aria-hidden="true" class="roam-site" data-active data-serving data-node="AP A" data-parent="R5" style="left:10%;top:66%"><span>AP A</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP B" data-parent="R4" style="left:30%;top:67%"><span>AP B</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP C" data-parent="R2" style="left:50%;top:66%"><span>AP C</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP D" data-parent="R2" style="left:70%;top:67%"><span>AP D</span></span>
+          <span aria-hidden="true" class="roam-site" data-node="AP E" data-parent="R3" style="left:90%;top:66%"><span>AP E</span></span>
+          <i class="roam-device" id="roam-device" style="left:10%;top:84%"></i><i class="roam-pkt" hidden></i>
+        </div>
+        <div class="roam-rail"><div><small>Selected route</small><strong id="roam-path">Client → AP A → R5 → R1 → Root</strong></div><div><small>Packet in focus</small><strong id="roam-focus">#1 · transmitting</strong></div><div><small>One-way latency at arrival</small><strong id="roam-delay">Awaiting delivery</strong></div></div>
       </div>
+      <div class="roam-legend"><span>Selected route</span><span>Packet in flight</span><span>Moving client</span></div>
+      <div class="roam-timeline" id="roam-timeline" hidden>
+        <div class="roam-kicker">One-way packet latency · 0 to 90 ms</div>
+        <svg viewBox="0 0 800 90" preserveAspectRatio="none" role="img" aria-label="Simulated latency stays near three or four milliseconds outside four handoffs. Packets buffered at each handoff take just over 80 milliseconds. The vertical cursor shows playback time.">
+          <path d="M100 0V90 M300 0V90 M500 0V90 M700 0V90" stroke="var(--muted)" opacity=".45" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>
+          <path id="roam-series" fill="none" stroke="var(--signal)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+          <path id="roam-cursor" d="M0 0V90" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+        </svg><div class="roam-xticks roam-axes"><span>0 s</span><span>2 s</span><span>4 s</span><span>6 s</span><span>8 s</span></div>
+      </div>
+      <div class="roam-buttons" id="roam-controls" hidden>
+        <button type="button" id="roam-play">Play</button>
+        <button type="button" id="roam-step">Step 1 ms</button>
+        <button type="button" id="roam-next">Next handoff</button>
+        <button type="button" id="roam-follow">Follow one packet</button>
+        <label>Speed <select id="roam-speed"><option value="1">1× real time</option><option value=".25">¼× slow</option><option value=".05">1/20× slow</option><option value=".005">1/200× slow</option></select></label>
+        <label class="roam-scrub">Model time <input id="roam-scrub" type="range" min="0" max="8000" value="0" step="1" aria-valuetext="0 milliseconds"></label>
+      </div>
+      <div class="roam-foot">R1–R5 forward traffic toward the root. The client sends a 1,500-byte packet every 20 ms. Four scheduled handoffs each buffer traffic for 80 ms. Every wireless hop adds 1 ms with ±0.1 ms seeded jitter, plus serialization at 1 Gbit/s. “Follow one packet” slows the clock 200× until that packet arrives.</div>
     </figure>
-    <p class="nn-desc reveal"><b>How to read this:</b> the client uses a one-hop path to the root, then a two-hop path through the relay.
-      The 1,230 ms starting pause approximates the shorter TCP reply gap in a T2 handoff between two BSSIDs on one AP radio.
-      Move the sliders to explore other pauses and per-hop delays. Roaming between two physical APs is still a simulation here.
-      <a href="validation/evidence/t2-managed-roam-71d5a136-2026-11-30/README.md">Measured T2 handoffs</a>.
-      A separate <a href="validation/client-path-synthetic-simulation.md">reproducible packet-path model</a> explores finite queues and a buffered handoff.</p>
+    <div class="roam-field">
+      <div><span class="roam-kicker">T2 HARDWARE · CLIENT HANDOFF</span><h3>1.300 s median service gap</h3><p>All ten requested WPA3 client moves between two BSSIDs on one 2.4 GHz AP radio were authorized. Successful TCP connections bracketed gaps of 1.200–1.801 s.</p><p><a href="validation/t2-protected-roam-ten-relay-2026-11-30.md">Ten-handoff field report</a> · <a href="validation/evidence/t2-roam10-alpha8-relay/traffic.csv">Raw TCP attempts</a></p></div>
+      <figure style="margin:0"><div class="roam-kicker">First handoff · successful TCP connect time (ms)</div>
+        <div class="roam-chart"><span class="roam-y roam-axes" style="top:9%">6</span><span class="roam-y roam-axes" style="top:45%">3</span><span class="roam-y roam-axes" style="top:81%">0</span>
+          <svg viewBox="0 0 500 100" preserveAspectRatio="none" role="img" aria-label="First measured TCP handoff. Twelve consecutive attempts timed out between successful connections at 14.201 and 15.501 seconds."><rect x="150.08" width="162.48" height="94" fill="var(--signal)" opacity=".08"/><path d="M0 9H500" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="M0 45H500" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="M0 81H500" fill="none" stroke="var(--line)" vector-effect="non-scaling-stroke"/><path d="M0.07 57.14h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M12.60 52.68h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M25.05 56.04h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M37.59 55.22h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M50.00 55.90h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M62.56 55.40h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M75.11 56.41h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M87.51 53.83h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M100.07 56.77h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M112.60 56.45h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M125.01 55.74h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M137.55 56.72h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M150.08 55.54h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M162.54 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M175.01 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M187.61 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M200.08 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M212.55 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M225.02 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M237.62 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M250.08 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M262.54 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M275.13 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M287.59 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M300.06 89v7" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M312.56 34.87h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M325.07 29.23h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M337.51 9.77h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M350.04 55.38h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M362.59 44.76h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M375.12 57.94h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M387.51 56.86h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M400.04 57.05h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M412.57 55.02h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M425.12 54.74h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M437.56 53.66h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M450.12 41.57h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M462.57 55.50h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M475.11 55.82h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M487.53 56.77h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/><path d="M500.07 56.06h.01" fill="none" stroke="var(--signal)" stroke-linecap="round" stroke-width="5" vector-effect="non-scaling-stroke"/></svg>
+        </div><div class="roam-xticks roam-axes"><span>13 s</span><span>14 s</span><span>15 s</span><span>16 s</span><span>17 s</span></div>
+        <figcaption class="roam-axes">Elapsed time from probe start. Dots show successful connects. The shaded interval spans their 1.300 s gap. Bars below zero mark missed attempts at 100 ms cadence.</figcaption>
+      </figure>
+    </div>
+    <p class="roam-notes"><b>Physical mesh-parent trial.</b> Through parent A, the leaf received 2/2 replies from the root. The reverse probe received 1/2. The trial withheld the move to B, so this trial produced no physical A→B handoff time. <a href="validation/evidence/t2-independent-front-a/repeat/README.md">Parent trial evidence</a></p>
+    <p class="roam-notes"><b>Reproducible packet experiment.</b> A separate seeded one-to-two-hop model delivered 200/200 packets. Median one-way latency was 1.014 ms on one hop and 2.032 ms on two. <a href="validation/client-path-synthetic-simulation.md">Model method</a> · <a href="validation/client-path-synthetic-default.json">Packet timestamps</a></p>
   </div>
+  <script>
+(() => {
+  const section = document.getElementById('roaming-sim');
+  const el = id => section.querySelector('#roam-' + id);
+  const sites = new Map(Array.from(section.querySelectorAll('[data-node]'), site => [
+    site.dataset.node, {site, x: parseFloat(site.style.left), y: parseFloat(site.style.top), parent: site.dataset.parent}
+  ]));
+  const aps = ['AP A', 'AP B', 'AP C', 'AP D', 'AP E'];
+  const switches = [1000, 3000, 5000, 7000];
+  const end = 8000;
+  const pause = 80;
+  const packetPeriod = 20;
+  const serialization = .012;
+  const clock = el('clock'), play = el('play'), speed = el('speed'), scrub = el('scrub');
+  const field = section.querySelector('.roam-network');
+  const dot = field.querySelector('.roam-pkt');
+  const dots = [dot];
+  const route = el('route');
+  function clientAt(ms) { return {x: 10 + 80 * ms / end, y: 84}; }
+  function attachment(ms) {
+    const count = switches.filter(at => at <= ms).length;
+    const resumed = count ? switches[count - 1] + pause : 0;
+    return {ap: aps[count], resumed, waiting: ms < resumed};
+  }
+  function pathToRoot(ap) {
+    const path = [];
+    for (let name = ap; name; name = sites.get(name).parent) path.push(name);
+    return path;
+  }
+  // The time unit is ms. Each directed link serializes its own FIFO before propagation.
+  let seed = 20261128;
+  function jitter() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed / 4294967296 * 2 - 1) * .1;
+  }
+  const packets = [], available = new Map();
+  for (let sent = 0; sent < end; sent += packetPeriod) {
+    const a = attachment(sent), names = pathToRoot(a.ap);
+    let current = Math.max(sent, a.resumed);
+    const points = [clientAt(current), ...names.map(name => sites.get(name))];
+    const edges = [];
+    names.forEach((name, i) => {
+      const key = (i ? names[i - 1] : 'Client') + '>' + name;
+      const start = Math.max(current, available.get(key) || 0);
+      available.set(key, start + serialization);
+      current = start + serialization + 1 + jitter();
+      edges.push({start, stop: current, from: points[i], to: points[i + 1], name});
+    });
+    packets.push({n: packets.length + 1, sent, arrival: current, edges});
+  }
+  function place(node, x, y) { node.style.left = x + '%'; node.style.top = y + '%'; }
+  el('series').setAttribute('d', packets.map((p, i) =>
+    (i ? 'L' : 'M') + p.sent / 10 + ' ' + (90 - (p.arrival - p.sent)).toFixed(3)).join(' '));
+  let time = 0, playing = false, frame = 0, last = 0, tracking = null;
+  function paint() {
+    const a = attachment(time), client = clientAt(time), path = pathToRoot(a.ap);
+    const focused = tracking || packets[Math.min(packets.length - 1, Math.floor(time / packetPeriod))];
+    const points = [client, ...path.map(name => sites.get(name))];
+    const edge = focused.edges.find(hop => time >= hop.start && time < hop.stop);
+    const arrived = time >= focused.arrival;
+    el('path').textContent = a.waiting ? 'Handoff to ' + a.ap + ' · buffering' : ['Client', ...path].join(' → ');
+    route.setAttribute('d', a.waiting ? '' : points.map((p, i) => (i ? 'L' : 'M') + p.x + ' ' + p.y).join(' '));
+    sites.forEach(({site}, name) => {
+      site.toggleAttribute('data-active', !a.waiting && path.includes(name));
+      site.toggleAttribute('data-serving', !a.waiting && name === a.ap);
+    });
+    place(el('device'), client.x, client.y);
+    let shown = 0;
+    // At most one 80 ms buffer can be outstanding. Check its packet train individually.
+    const first = Math.max(0, Math.floor((time - pause - 20) / packetPeriod));
+    for (let i = first; i < packets.length && packets[i].sent <= time; i++) {
+      const hop = packets[i].edges.find(h => time >= h.start && time < h.stop);
+      if (!hop) continue;
+      if (shown === dots.length) { const copy = dot.cloneNode(); field.appendChild(copy); dots.push(copy); }
+      const p = (time - hop.start) / (hop.stop - hop.start);
+      dots[shown].hidden = false;
+      place(dots[shown++], hop.from.x + p * (hop.to.x - hop.from.x), hop.from.y + p * (hop.to.y - hop.from.y));
+    }
+    dots.slice(shown).forEach(item => item.hidden = true);
+    el('focus').textContent = '#' + focused.n + ' · ' + (arrived ? 'delivered' :
+      edge ? 'to ' + edge.name + ' · ' + (edge.stop - edge.start).toFixed(3) + ' ms' : 'queued');
+    el('cursor').setAttribute('transform', 'translate(' + time / 10 + ' 0)');
+    el('delay').textContent = arrived ? (focused.arrival - focused.sent).toFixed(3) + ' ms' : 'Awaiting delivery';
+    clock.textContent = 'Model time ' + (time / 1000).toFixed(3) + ' s / 8.000 s';
+    scrub.value = Math.round(time);
+    scrub.setAttribute('aria-valuetext', (time / 1000).toFixed(3) + ' seconds');
+  }
+  function stop() {
+    playing = false;
+    cancelAnimationFrame(frame);
+    play.textContent = time >= end ? 'Replay' : 'Play';
+  }
+  function tick(timestamp) {
+    if (!playing) return;
+    time = Math.min(tracking ? tracking.arrival : end, time + (timestamp - last) * Number(speed.value));
+    last = timestamp;
+    paint();
+    if (time >= (tracking ? tracking.arrival : end)) stop();
+    else frame = requestAnimationFrame(tick);
+  }
+  function run() {
+    stop();
+    playing = true;
+    play.textContent = 'Pause';
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+  function seek(value) { tracking = null; time = Math.min(end, Math.max(0, value)); stop(); paint(); }
+  play.addEventListener('click', () => {
+    if (playing) { stop(); return; }
+    tracking = null;
+    if (time >= end) seek(0);
+    run();
+  });
+  el('step').addEventListener('click', () => seek(Math.floor(time) + 1));
+  el('next').addEventListener('click', () => seek(switches.find(at => at > time) ?? switches[0]));
+  el('follow').addEventListener('click', () => {
+    stop();
+    tracking = packets.find(p => p.sent >= time && p !== tracking) || packets[0];
+    time = tracking.sent;
+    speed.value = '.005';
+    paint();
+    run();
+  });
+  scrub.addEventListener('input', () => seek(Number(scrub.value)));
+  speed.addEventListener('change', () => { last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduced.addEventListener) reduced.addEventListener('change', () => { if (reduced.matches) stop(); });
+  if ('IntersectionObserver' in window) {
+    let started = false;
+    section.addEventListener('focusin', () => { started = true; }, {once:true});
+    new IntersectionObserver(entries => {
+      if (!entries[0].isIntersecting) stop();
+      else if (!started && !reduced.matches && !document.hidden) { started = true; run(); }
+    }, {threshold: .15}).observe(field);
+  }
+  paint();
+  el('timeline').hidden = false;
+  el('controls').hidden = false;
+})();
+</script>
 </section>
 
 <!-- 02 Protocol features -->
@@ -1683,84 +1887,6 @@ html.anim .hero .reveal{opacity:1;transform:none}
       go(el);
     });
     addEventListener('popstate',()=>{ const el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1))); if(el) go(el); });
-  })();
-
-  /* ---------- deterministic roaming + hop-latency illustration ---------- */
-  (function(){
-    const svg=document.getElementById('roam-svg');
-    if(!svg) return;
-    const client=document.getElementById('sim-client');
-    const packet=document.getElementById('sim-packet');
-    const assoc=document.getElementById('sim-assoc');
-    const state=document.getElementById('sim-state');
-    const latency=document.getElementById('sim-latency');
-    const hopInput=document.getElementById('sim-hop');
-    const pauseInput=document.getElementById('sim-pause');
-    const hopValue=document.getElementById('sim-hop-value');
-    const pauseValue=document.getElementById('sim-pause-value');
-    const toggle=document.getElementById('sim-toggle');
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let elapsed=0,last=0,frame=0,visible=false,paused=false;
-    const cycle=9000;
-    const point=(a,b,t)=>a+(b-a)*t;
-
-    function draw(phase){
-      const hop=Number(hopInput.value),pause=Number(pauseInput.value);
-      const handoffStart=0.48;
-      const handoffEnd=handoffStart+pause/cycle;
-      const roaming=phase>=handoffStart&&phase<handoffEnd;
-      const onRelay=phase>=handoffEnd;
-      const x=phase<handoffStart?point(120,380,phase/handoffStart):
-        roaming?380:point(380,640,(phase-handoffEnd)/(1-handoffEnd));
-      const apX=onRelay?590:170;
-      const hops=onRelay?2:1;
-      client.setAttribute('cx',x.toFixed(1));
-      assoc.setAttribute('x1',String(apX));
-      assoc.setAttribute('x2',x.toFixed(1));
-      assoc.setAttribute('stroke-dasharray',roaming?'5 6':'none');
-      assoc.setAttribute('opacity',roaming?'0.35':'1');
-      state.textContent=roaming?'Handoff pause · '+pause+' ms assumed':
-        (onRelay?'Relay path · 2 wireless hops':'Root path · 1 wireless hop');
-      latency.textContent=roaming?pause+' ms modeled pause':
-        (0.4+hops*hop).toFixed(1)+' ms modeled path';
-      hopValue.textContent=hop.toFixed(1)+' ms';
-      pauseValue.textContent=pause+' ms';
-      const travel=(elapsed%1400)/1400;
-      let px,py;
-      if(onRelay){
-        if(travel<0.5){px=point(x,590,travel*2);py=point(270,135,travel*2);}
-        else{px=point(590,170,(travel-0.5)*2);py=135;}
-      } else {px=point(x,170,travel);py=point(270,135,travel);}
-      packet.setAttribute('cx',px.toFixed(1));
-      packet.setAttribute('cy',py.toFixed(1));
-      packet.setAttribute('opacity',roaming?'0':'1');
-    }
-    function tick(now){
-      frame=0;
-      if(!visible||paused||document.hidden) return;
-      if(last) elapsed+=Math.min(now-last,50);
-      last=now;
-      draw((elapsed%cycle)/cycle);
-      frame=requestAnimationFrame(tick);
-    }
-    function sync(){
-      if(visible&&!paused&&!document.hidden&&!reduced){
-        if(!frame){last=0;frame=requestAnimationFrame(tick);}
-      } else if(frame){cancelAnimationFrame(frame);frame=0;last=0;}
-    }
-    for(const input of [hopInput,pauseInput]) input.addEventListener('input',()=>draw(reduced?0.78:(elapsed%cycle)/cycle));
-    toggle.addEventListener('click',()=>{
-      paused=!paused;
-      toggle.textContent=paused?'Resume animation':'Pause animation';
-      toggle.setAttribute('aria-pressed',String(paused));
-      sync();
-    });
-    document.addEventListener('visibilitychange',sync);
-    if(reduced){paused=true;toggle.disabled=true;toggle.textContent='Animation off';draw(0.78);}
-    else if('IntersectionObserver' in window){
-      new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;sync();},{threshold:0.1}).observe(svg);
-      draw(0);
-    } else {visible=true;draw(0);sync();}
   })();
 
   /* ---------- header: mark the section in view ---------- */
