@@ -109,20 +109,20 @@ func TestEpochTrafficWrapResetAndExtremeRates(t *testing.T) {
 	before.TXBytesBits, after.TXBytesBits = 32, 32
 	before.TXBytes, after.TXBytes = (1<<32)-1000, 1000
 	after.TXDurationUS = 1000
-	if b, _, r, _ := epochTraffic(before, after); b != 2000 || r != 160 {
-		t.Fatalf("32-bit rollover: bytes=%d rate=%d", b, r)
+	if e := epochTraffic(before, after); e.txBytes != 2000 || e.airRate != 160 {
+		t.Fatalf("32-bit rollover: %+v", e)
 	}
 	before.TXBytes = 1100
-	if b, _, r, _ := epochTraffic(before, after); b != 0 || r != 0 {
+	if e := epochTraffic(before, after); e.txBytes != 0 || e.airRate != 0 {
 		t.Fatal("small reset accepted")
 	}
 	before.TXBytesBits = 64
-	if b, _, r, _ := epochTraffic(before, after); b != 0 || r != 0 {
+	if e := epochTraffic(before, after); e.txBytes != 0 || e.airRate != 0 {
 		t.Fatal("counter-width change accepted")
 	}
 	before.TXBytes, after.TXBytesBits, after.TXBytes = 0, 64, ^uint64(0)
-	if _, _, r, _ := epochTraffic(before, after); r != ^uint32(0) {
-		t.Fatalf("overflow produced rate %d", r)
+	if e := epochTraffic(before, after); e.airRate != ^uint32(0) {
+		t.Fatalf("overflow produced rate %d", e.airRate)
 	}
 	after.RXRate100Kbps, after.TXRate100Kbps = ^uint32(0), ^uint32(0)-2
 	if got := phyRate(after); got != ^uint32(0)-1 {
@@ -146,7 +146,7 @@ func TestPHYSchedulerUsesTrafficDirection(t *testing.T) {
 			after[i].TXBytes, after[i].RXBytes = tc.tx, tc.rx
 		}
 		plan := Plan(before, after, Config{HysteresisPct: 1})
-		if plan[0].EfficiencyRate100Kbps != tc.want || (plan[0].Weight > plan[1].Weight) != (tc.want > 3000) {
+		if plan[0].TXBytes != tc.tx || plan[0].RXBytes != tc.rx || plan[0].EfficiencyRate100Kbps != tc.want || (plan[0].Weight > plan[1].Weight) != (tc.want > 3000) {
 			t.Fatalf("tx=%d rx=%d expected PHY %d: %+v", tc.tx, tc.rx, tc.want, plan)
 		}
 	}
