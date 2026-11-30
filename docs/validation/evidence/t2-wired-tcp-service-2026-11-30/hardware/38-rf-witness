@@ -1,0 +1,10 @@
+2026-11-30T12:47:54.929+00:00 rc=0
+0 /tmp/ca-service-wired-38/air.packets
+47 /tmp/ca-service-wired-38/edge.packets
+20:47:48.229030 IP 198.18.210.2.40151 > 198.18.213.1.54209: Flags [.], ack 642675198, win 502, options [nop,nop,TS val 3731803050 ecr 4195948654], length 0
+20:47:48.229079 IP 198.18.210.2.40151 > 198.18.213.1.54209: Flags [F.], seq 0, ack 1, win 502, options [nop,nop,TS val 3731803050 ecr 4195948654], length 0
+20:47:48.230978 IP 198.18.210.2.40151 > 198.18.213.1.54209: Flags [.], ack 2, win 502, options [nop,nop,TS val 3731803053 ecr 4195948657], length 0
+20:47:49.004374 IP 198.18.212.2.37113 > 198.18.213.1.54209: Flags [S], seq 4072297469, win 64240, options [mss 1460,sackOK,TS val 3536860864 ecr 0,nop,wscale 7], length 0
+20:47:49.006189 IP 198.18.212.2.37113 > 198.18.213.1.54209: Flags [.], ack 1211631542, win 502, options [nop,nop,TS val 3536860866 ecr 4195949432], length 0
+20:47:49.006232 IP 198.18.212.2.37113 > 198.18.213.1.54209: Flags [F.], seq 0, ack 1, win 502, options [nop,nop,TS val 3536860866 ecr 4195949432], length 0
+20:47:49.008494 IP 198.18.212.2.37113 > 198.18.213.1.54209: Flags [.], ack 2, win 502, options [nop,nop,TS val 3536860868 ecr 4195949434], length 0
