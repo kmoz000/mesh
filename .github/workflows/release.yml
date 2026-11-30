@@ -105,9 +105,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # PR test job checks the synthetic merge. Release artifacts must
-          # identify the exact source branch commit that will be deployed.
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # A SHA-only shallow checkout omits the tag Go embeds in the binary.
+          # Preserve the exact PR or push commit for untagged builds.
+          ref: ${{ github.ref_type == 'tag' && github.ref || github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
@@ -118,6 +118,13 @@ jobs:
           tar xOzf build/release/cameshd-linux-${{ matrix.arch }}.tar.gz ./BUILD.txt > build/release/BUILD-verified.txt
           grep -Fx "source_commit=$EXPECTED_SHA" build/release/BUILD-verified.txt
           grep -Fx 'source_dirty=false' build/release/BUILD-verified.txt
+      - name: Verify embedded release version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          tar xOzf build/release/cameshd-linux-${{ matrix.arch }}.tar.gz ./bin/cameshd > "$RUNNER_TEMP/cameshd-version"
+          go version -m "$RUNNER_TEMP/cameshd-version" | awk -v tag="$TAG" '$1 == "mod" && $2 == "wantasticmesh" && $3 == tag { ok=1 } END { exit !ok }'
       - name: Exercise the target Linux packet ABI
         env:
           TARGET: ${{ matrix.goarch }}
