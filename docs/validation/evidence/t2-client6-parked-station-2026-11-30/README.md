@@ -31,3 +31,16 @@ The relay then requested a distinct VIF using the vendor `wlanconfig` create-at-
 A further attempt parked the daemon and removed its existing station before creating ordinary three-address `csta6` without changing its MAC. The trial required the firmware VDEV's address to match the permanent radio MAC `00:03:7f:12:1b:1b`. The freshly allocated firmware VDEV instead had `06:03:7f:12:1b:1b`. The relay verified event ordering by measuring the approximate 4.60 s difference between kernel message timestamps and boot uptime. It restored immediately before supplying credentials, assigning the private route or running iperf.
 
 Root observations confirmed that the original station's authorization went away. Its later protected reconnection occurred during restoration. The runner required the relay daemon and original VIF to be absent, a new direct client VIF and source-bound `198.18.96.2/30`, plus a fresh AP authorization before it could transmit. Those conditions never coincided. The original protected service was restored and both verification pings succeeded; the temporary address, rules and listeners were removed.
+
+## Measured, separately authenticated T2 client role
+
+A final admission used the driver-assigned MAC, accepted only when firmware and Linux agreed. This time both reported the permanent MAC `00:03:7f:12:1b:1b` on the dedicated unbridged, three-address station `csta6` (ifindex 333). The daemon and incumbent station were absent. The root observer recorded the preceding deauthorization of the incumbent, followed by a new SAE/PMF authorization with connection age reset. The measured traffic used the new source `198.18.96.2` via csta6 to the root server at `198.18.96.1`. All three full-sized source-bound ICMP probes passed.
+
+| Direction | Receiver payload | Common elapsed | Goodput | Loaded ICMP p95 | Replies |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dedicated client to AP | 1,290,164,344 bytes | 8.22 s | 1.2556 Gbit/s | 4.390 ms | 82/82 |
+| AP to dedicated client | 1,797,092,528 bytes | 8.05 s | 1.7859 Gbit/s | 8.224 ms | 81/81 |
+
+Each direction used four source-bound iperf3 processes with two TCP streams apiece. The denominator spans all processes on the station's common boot clock. The AP vendor peer table reported EHT160 and 4×4 spatial streams. Frequency, width and stock RX steering stayed unchanged. This measures the relay T2 operating as an ordinary client, using its permanent MAC in a new association. It does not measure a third client device or simultaneous mesh-plus-client service.
+
+The original daemon and protected mesh association returned and the private endpoint and rules were removed. The root source-bound recovery ping succeeded twice (1.868 and 1.956 ms). To reproduce the table, unpack `dedicated-role/per-window.tar.gz` into a directory and run `python3 dedicated-role/score.py DIRECTORY`.
