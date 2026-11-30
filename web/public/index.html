@@ -685,7 +685,11 @@ html.anim .hero .reveal{opacity:1;transform:none}
       encodes the Q8.8 activation. Data flows from <b>17 RF features</b> through two hidden layers to
       <b>3 output classes</b>. The animation loops continuously — each pass is <b>1.07 µs</b> on the
       production hardware, with zero heap allocations and no floating point. The v0.1.0 T2 release uses
-      deterministic rules; NN decisions are disabled until the driver supplies the required duration counters.</p>
+      deterministic rules. The link-quality model needs driver duration counters that this profile does not expose.</p>
+    <p class="nn-desc reveal">On a separate 5 GHz T2 trial, the RC2 congestion advisory and a traffic-rate rule each
+      warned before two of three slowdowns. The advisory warned two seconds earlier on one slowdown and raised six
+      false warnings across 29 quiet windows. The rule raised two. Both predictions are available to operators.
+      <a href="validation/t2-native-demand-third-session-result-2026-11-30.md">Field measurements and model comparison</a>.</p>
   </div>
 </section>
 
