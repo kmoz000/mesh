@@ -2,6 +2,8 @@
 # Dedicated, disposable OpenWrt hwsim VM only. Namespaces P and Q model the
 # two physical hosts. E is a veth-only service endpoint attached to root C.
 set -eu
+layout=${CA_PARENT_LAYOUT:-shared-upstream}
+case "$layout" in shared-upstream|split-upstream) ;; *) exit 2;; esac
 stage=${CA_PARENT_STAGE:-/tmp/camesh-four-parent}
 roles="C A B L"
 CID=c0000000000000000000000000000001
@@ -11,7 +13,7 @@ LID=d0000000000000000000000000000004
 net=574d534801020504
 front_ssid=ca-parent-front
 # Each logical parent advertises compatibility using its actual configured
-# backhaul SSID. All three fixture APs share SAE/PMF; their bands separate them.
+# backhaul SSID. All fixture APs use SAE and mandatory PMF; stations pin BSSIDs.
 key=$(printf '5c%.0s' $(seq 32))
 rolecmd(){ r=$1; shift; nsenter -m -n -t "$(cat "$stage/$r/pid")" "$@"; }
 host(){ n=$1; shift; ip netns exec "cap4$n" "$@"; }
@@ -50,7 +52,14 @@ bridge_(){
 }
 ap(){
 	r=$1 phy=$2 vif=$3 br=$4 band=$5 channel=$6
-	rolecmd "$r" iw phy "$phy" interface add "$vif" type __ap
+	if [ "$layout" = split-upstream ]; then
+		# hwsim reuses its two default addresses when a third VIF is
+		# created. Reserve distinct BSSIDs so the daemon can form its STA.
+		case "$r.$vif" in A.wmbh0) suffix=0a;; B.wmbh1) suffix=0b;; C.wmbh0) suffix=0c;; C.wmbh1) suffix=1c;; *) return 1;; esac
+		rolecmd "$r" iw phy "$phy" interface add "$vif" type __ap addr "02:ca:77:42:00:$suffix"
+	else
+		rolecmd "$r" iw phy "$phy" interface add "$vif" type __ap
+	fi
 	rolecmd "$r" sh -ec '
 		vif=$1 phy=$2 br=$3 band=$4 channel=$5 ssid=$6
 		umask 077
@@ -95,7 +104,7 @@ agent_(){
 authorized(){
 	r=$1 phy=$2 vif=$3 mac=$4
 	rolecmd "$r" hostapd_cli -p "/var/run/hostapd-$phy" -i "$vif" sta "$mac" |
-		grep '^flags=' | grep -F '[MFP]' | grep -F '[AUTHORIZED]'
+		grep '^flags=' | grep -F '[MFP]' | grep -F '[AUTHORIZED]' | grep -F '[WDS]'
 }
 elf=${1:?absolute guest cameshd ELF path}
 [ -x "$elf" ] && [ -x /root/wmesh-measure-endpoint ]
@@ -130,7 +139,6 @@ host E ip addr add 10.77.0.1/24 dev endp
 host Q ip addr add 10.77.0.3/24 dev br-l
 host E /root/wmesh-measure-endpoint -listen 10.77.0.1:8191 -path /probe.bin -bytes 1048576 >"$stage/endpoint.log" 2>&1 </dev/null &
 host P iw phy "$p_up" interface add uplink type managed
-host Q iw phy "$q_leaf" interface add leafradio type managed
 ap C "$q_up" wmbh0 br-c g 1
 ap A "$p_front" wmbh0 br-a a 149
 ap B "$p_front" wmbh1 br-b a 149
@@ -138,13 +146,27 @@ root_bss=$(rolecmd C cat /sys/class/net/wmbh0/address)
 a_bss=$(rolecmd A cat /sys/class/net/wmbh0/address)
 b_bss=$(rolecmd B cat /sys/class/net/wmbh1/address)
 agent_ A "$AID" 6a uplink causta br-a "$root_bss" 2412
-agent_ B "$BID" 6b uplink cubsta br-b "$root_bss" 2412
+case "$layout" in
+split-upstream)
+	# B's uplink shares P's 5 GHz fronthaul PHY. C's matching AP shares
+	# Q's 5 GHz PHY with L. Use the existing AP netdev as each PHY anchor.
+	ap C "$q_leaf" wmbh1 br-c a 149
+	b_up_phy=$q_leaf b_up_vif=wmbh1 leaf_radio=wmbh1
+	b_up_bss=$(rolecmd C cat /sys/class/net/wmbh1/address)
+	agent_ B "$BID" 6b wmbh1 cubsta br-b "$b_up_bss" 5745
+	;;
+shared-upstream)
+	host Q iw phy "$q_leaf" interface add leafradio type managed
+	b_up_phy=$q_up b_up_vif=wmbh0 leaf_radio=leafradio
+	agent_ B "$BID" 6b uplink cubsta br-b "$root_bss" 2412
+	;;
+esac
 a_sta=$(rolecmd A cat /sys/class/net/causta/address)
 b_sta=$(rolecmd B cat /sys/class/net/cubsta/address)
 [ "$a_sta" != "$b_sta" ]
 waitcmd 40 authorized C "$q_up" wmbh0 "$a_sta"; authorized C "$q_up" wmbh0 "$a_sta"
-waitcmd 40 authorized C "$q_up" wmbh0 "$b_sta"; authorized C "$q_up" wmbh0 "$b_sta"
-agent_ L "$LID" 6c leafradio cleafsta br-l "$a_bss" 5745 -parent-trial-experimental \
+waitcmd 40 authorized C "$b_up_phy" "$b_up_vif" "$b_sta"; authorized C "$b_up_phy" "$b_up_vif" "$b_sta"
+agent_ L "$LID" 6c "$leaf_radio" cleafsta br-l "$a_bss" 5745 -parent-trial-experimental \
 	-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1 \
 	-parent-trial-measure-experimental -parent-trial-measure-ip 10.77.0.1 -parent-trial-measure-port 8191 \
 	-parent-trial-measure-path /probe.bin -parent-trial-measure-bytes 1048576 -parent-trial-service-budget-ms 5
@@ -171,7 +193,8 @@ port_for(){
 rolecmd C bridge fdb show br br-c >"$stage/fdb-before"
 a_port=$(port_for 02:ca:77:00:00:0a)
 b_port=$(port_for 02:ca:77:00:00:0b)
-for p in "$a_port" "$b_port"; do case "$p" in wmbh0.sta[0-9]*) ;; *) echo "unverified root WDS child: $p"; exit 1;; esac; done
+case "$a_port" in wmbh0.sta[0-9]*) ;; *) echo "unverified A WDS child: $a_port"; exit 1;; esac
+case "$b_port" in "$b_up_vif".sta[0-9]*) ;; *) echo "unverified B WDS child: $b_port"; exit 1;; esac
 [ "$a_port" != "$b_port" ]
 [ "$(port_for 02:ca:77:00:00:0d)" = "$a_port" ]
 echo "root authorized A=$a_sta dev=$a_port B=$b_sta dev=$b_port leaf_before=$a_port"
@@ -179,13 +202,33 @@ echo "root authorized A=$a_sta dev=$a_port B=$b_sta dev=$b_port leaf_before=$a_p
 # incumbent WDS child sees delay; the sibling's WDS egress is disjoint.
 port=$(rolecmd A bridge fdb show br br-a | awk '$1=="02:ca:77:00:00:0d" && /master br-a/ {print $3}')
 case "$port" in wmbh0.sta[0-9]*) ;; *) echo "unverified A egress: $port"; exit 1;; esac
+if [ "$layout" = split-upstream ]; then
+	# Record the actual PHY inventory and every protected link, then run a
+	# fixed-duration source/device-bound stream across the control transaction.
+	for spec in "A causta $p_up" "B cubsta $p_front" "A wmbh0 $p_front" "B wmbh1 $p_front" "C wmbh0 $q_up" "C wmbh1 $q_leaf" "L cleafsta $q_leaf"; do
+		set -- $spec
+		actual=$(rolecmd "$1" readlink "/sys/class/net/$2/phy80211")
+		[ "${actual##*/}" = "$3" ]
+		printf 'role=%s ifname=%s phy=%s\n' "$1" "$2" "$3" >>"$stage/radio-layout"
+	done
+	rolecmd L "${CA_PARENT_PROBE:-/root/t2-probe}" -source 10.77.0.3 -target 10.77.0.1 -interface br-l -interval 50ms -duration 45s -wait 1s -output "$stage/continuity.json" >"$stage/probe.log" 2>&1 &
+	probe=$!
+	sleep 1
+	kill -0 "$probe"
+	awk '{printf "fault_begin_ms %.0f\n", $1*1000}' /proc/uptime >"$stage/probe-phases"
+fi
 rolecmd A tc qdisc add dev "$port" root handle 1: htb default 10
 for band in 10 20; do rolecmd A tc class add dev "$port" parent 1: classid "1:$band" htb rate 1gbit quantum 1514; done
 rolecmd A tc qdisc add dev "$port" parent 1:20 handle 30: netem delay 12ms
 rolecmd A tc filter add dev "$port" protocol ip parent 1: prio 1 u32 match ip protocol 6 0xff match ip sport 8191 0xffff match u8 0x12 0x12 at 33 flowid 1:20
-rolecmd L tc qdisc add dev br-l root netem rate 16mbit
-host E tc qdisc add dev endp root netem rate 16mbit
-waitcmd 450 grep -E "parent-trial: reconciled .*node=$LID outcome=2" "$stage/C/daemon.log"
+# The split candidate forwards twice over the same 5 GHz channel.
+# Leave headroom for the common 1 MiB transfer and the continuous probe.
+service_rate=16mbit
+[ "$layout" != split-upstream ] || service_rate=8mbit
+rolecmd L tc qdisc add dev br-l root netem rate "$service_rate"
+host E tc qdisc add dev endp root netem rate "$service_rate"
+waitcmd 450 grep -E "parent-trial: reconciled .*node=$LID outcome=" "$stage/C/daemon.log"
+grep -Eq "parent-trial: reconciled .*node=$LID outcome=2" "$stage/C/daemon.log"
 grep 'parent-trial:' "$stage/C/daemon.log"
 grep 'parent-service:' "$stage/L/daemon.log"
 rolecmd L iw dev cleafsta link | grep -Fi "Connected to $b_bss"
@@ -196,3 +239,18 @@ rolecmd C bridge fdb show br br-c >"$stage/fdb-after"
 echo "root leaf_after=$b_port"
 waitcmd 50 rolecmd C sh -ec 'test "$(jsonfilter -i "$1" -e @.backhaul_links)" = 3 && jsonfilter -i "$1" -e "@.nodes[@.id=\"$2\"].links[*].peer_mac" | grep -Fx "$3"' sh "$stage/C/status" "$LID" "$(echo "$b_bss" | tr -d :)"
 cp "$stage/C/status" "$stage/C/after.json"
+if [ "$layout" = split-upstream ]; then
+	awk '{printf "reconciled_and_forwarding_ms %.0f\n", $1*1000}' /proc/uptime >>"$stage/probe-phases"
+	wait "$probe"
+	trace=$stage/continuity.json
+	[ "$(jsonfilter -i "$trace" -e @.timing_valid)" = true ] &&
+	[ "$(jsonfilter -i "$trace" -e @.transmitted)" = 900 ] &&
+	[ "$(jsonfilter -i "$trace" -e @.scheduler_misses)" = 0 ] || exit 1
+	first=$(jsonfilter -i "$trace" -e '@.samples[0].reply_uptime_ms')
+	last=$(jsonfilter -i "$trace" -e '@.samples[899].reply_uptime_ms')
+	awk -v first="$first" -v last="$last" '
+		$1=="fault_begin_ms"{pre=first>0 && first+50<$2}
+		$1=="reconciled_and_forwarding_ms"{post=last>$2+50}
+		END{exit !(pre && post)}' "$stage/probe-phases"
+	jsonfilter -i "$stage/continuity.json" -e 'sent=@.sent' -e 'received=@.received' -e 'lost=@.lost' -e 'longest_no_reply_ms=@.longest_no_reply_ms'
+fi
