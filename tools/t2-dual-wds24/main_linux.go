@@ -159,7 +159,7 @@ func hold() error {
 		return errors.New("use hold PARENT_PID PHY pair | split SECOND_PHY")
 	}
 	parent, err := strconv.Atoi(os.Args[1])
-	if err != nil || parent <= 1 || !((len(os.Args) == 4 && os.Args[3] == "pair") || (len(os.Args) == 5 && os.Args[3] == "split")) {
+	if err != nil || parent <= 1 || !((len(os.Args) == 4 && os.Args[3] == "pair") || (len(os.Args) == 5 && (os.Args[3] == "split" || os.Args[3] == "associate"))) {
 		return errors.New("invalid invocation")
 	}
 	if _, _, e := syscall.Syscall6(syscall.SYS_PRCTL, 1, uintptr(syscall.SIGKILL), 0, 0, 0, 0); e != 0 {
@@ -234,6 +234,9 @@ func hold() error {
 		fmt.Printf("simultaneous {%s} admin=down unassociated=true\n", identity(it))
 	}
 	fmt.Println("held_pair=ready")
+	if os.Args[3] == "associate" {
+		return waitForJoin(ctx, c, owned)
+	}
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	deadline := time.After(110 * time.Second)

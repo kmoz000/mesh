@@ -132,7 +132,7 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	if cfg.MultiAPBackhaul {
 		qsdkMesh = findTool("cfg80211tool_mesh")
 		if qsdkMesh != "" {
-			if err := configureQSDKBackhaulSTA(cfg.IfName, findTool("cfg80211tool"), qsdkMesh, vendorVIFCommand); err != nil {
+			if err := ConfigureQSDKMultiAPStation(cfg.IfName); err != nil {
 				return nil, err
 			}
 		}

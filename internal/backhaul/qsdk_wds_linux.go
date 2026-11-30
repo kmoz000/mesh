@@ -27,6 +27,12 @@ func vendorVIFCommand(tool string, args ...string) (string, error) {
 	return strings.TrimSpace(string(raw)), err
 }
 
+// ConfigureQSDKMultiAPStation sets and reads back the vendor four-address and
+// Multi-AP settings. The caller must have verified ownership of the station VIF.
+func ConfigureQSDKMultiAPStation(iface string) error {
+	return configureQSDKBackhaulSTA(iface, findTool("cfg80211tool"), findTool("cfg80211tool_mesh"), vendorVIFCommand)
+}
+
 func configureQSDKBackhaulSTA(iface, driver, mesh string, run func(string, ...string) (string, error)) error {
 	if driver == "" || mesh == "" {
 		return errors.New("backhaul: missing QSDK Multi-AP control utility")

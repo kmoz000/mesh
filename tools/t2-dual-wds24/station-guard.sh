@@ -3,8 +3,10 @@
 # association is explicitly started. This gate never retunes the stock AP.
 set -eu
 umask 077
+join=0
 case "$0" in
 /tmp/camesh-dual-wds24-sta/guard) split=0; extra=;;
+/tmp/camesh-split-wds-join/guard) split=1; join=1; extra="wifi1 ath1 wmbh1 wmml1";;
 /tmp/camesh-split-wds-sta/guard) split=1; extra="wifi1 ath1 wmbh1 wmml1";;
 *) exit 1;;
 esac
@@ -13,6 +15,10 @@ s=${0%/guard}
 for f in "$s/guard" "$s/hold"; do
 	[ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c '%u:%a' "$f")" = 0:700 ] || exit 1
 done
+if [ "$join" = 1 ]; then
+	[ ! -L "$s/bridges" ] && [ -f "$s/bridges" ] && [ "$(stat -c '%u:%a' "$s/bridges")" = 0:700 ] || exit 1
+	. "$s/bridges"
+fi
 tables_empty(){
 	rows=$(iw dev "$1" station dump) && [ -z "$rows" ] || return 1
 	rows=$(wlanconfig "$1" list sta) && printf '%s\n' "$rows" | awk 'NF{if (++n!=1 || $1!="ADDR" || $2!="AID") bad=1} END{exit n!=1 || bad}'
@@ -82,18 +88,40 @@ baseline(){
 	[ "$(inventory)" = "$expected" ]
 }
 case "${1:-}" in
-check) baseline && echo protected_baseline_ok;;
+check) baseline && { [ "$join" = 0 ] || join_empty; } && echo protected_baseline_ok;;
 start)
 	baseline && [ ! -e "$s/stop" ] || exit 1
 	mkdir -m700 "$s/run"
 	identity >"$s/run/before"
+	if [ "$join" = 1 ]; then
+		join_empty || exit 1
+		for f in sae; do [ ! -L "$s/$f" ] && [ -f "$s/$f" ] && [ "$(stat -c '%u:%a' "$s/$f")" = 0:600 ] || exit 1; done
+		[ ! -e "$s/join" ] || exit 1
+		head -c 5 /dev/urandom | hexdump -ve '1/1 ":%02x"' >"$s/run/mac-tail"
+		for br in br-a24w br-b24w; do
+			prefix=02; [ "$br" = br-a24w ] || prefix=06
+			printf '%s%s\n' "$prefix" "$(cat "$s/run/mac-tail")" >"$s/run/$br.mac"
+		done
+		cat /proc/sys/kernel/random/boot_id >"$s/run/boot"
+		nohup /bin/sh "$0" backup </dev/null >"$s/run/backup.log" 2>&1 &
+		backup=$!
+		for j in 1 2 3; do [ ! -f "$s/run/armed" ] || break; sleep 1; done
+		test -f "$s/run/armed" && kill -0 "$backup" || exit 1
+	fi
 	nohup sh "$0" supervise </dev/null >"$s/run/guard.log" 2>&1 &
 	echo "supervisor=$!"
 	;;
 supervise)
 	[ "$(identity)" = "$(cat "$s/run/before")" ] && baseline || exit 1
+	if [ "$join" = 1 ]; then
+		exec 9>"$s/run/bridge.lock"
+		bridge_lock 9 || exit 1
+		[ ! -e "$s/stop" ] && join_empty && make_bridges || { : >"$s/stop"; exit 1; }
+		flock -u 9
+	fi
 	set -- phy0 pair
 	[ "$split" = 0 ] || set -- phy0 split phy2
+	[ "$join" = 0 ] || set -- phy0 associate phy2
 	"$s/hold" "$$" "$@" >"$s/run/holder.log" 2>&1 & child=$!
 	trap 'touch "$s/stop"' HUP TERM INT
 	until ! kill -0 "$child" 2>/dev/null || [ -e "$s/stop" ]; do
@@ -107,10 +135,26 @@ supervise)
 	rc=0; wait "$child" || rc=$?
 	echo "holder_exit=$rc"
 	for attempt in 1 2 3 4 5; do empty && break; sleep 1; done
+	if [ "$join" = 1 ]; then
+		: >"$s/stop"
+		join_clean || { echo bridge_cleanup_failed; exit 1; }
+	fi
 	baseline && [ "$(identity)" = "$(cat "$s/run/before")" ] || { echo restoration_failed; exit 1; }
 	echo protected_baseline_restored
 	: >"$s/restored"
 	;;
+backup)
+	[ "$join" = 1 ] || exit 1
+	: >"$s/run/armed"
+	last=$(( $(cut -d. -f1 /proc/uptime) + 100 ))
+	while [ "$(cut -d. -f1 /proc/uptime)" -lt "$last" ] && [ ! -e "$s/stop" ] && [ ! -e "$s/restored" ]; do sleep 1; done
+	[ ! -e "$s/restored" ] || exit 0
+	: >"$s/stop"
+	for retry in $(seq 15); do
+		if empty && join_clean && baseline && [ "$(identity)" = "$(cat "$s/run/before")" ]; then : >"$s/restored"; exit 0; fi
+		sleep 1
+	done
+	exit 1;;
 stop) : >"$s/stop";;
 *) exit 2;;
 esac
