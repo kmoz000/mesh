@@ -638,7 +638,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
     <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2445">2445<small>Mbit/s</small></div><div class="note"><a href="validation/t2-backhaul6-bilateral-rps-root-2026-11-30.md">AP → relay · 2458 reverse · tuned receive queues ↗</a></div></div>
+    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2072">2072<small>Mbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Root → relay · 2092 reverse · tuned and paced · p95 below 8 ms ↗</a></div></div>
     <div class="stat reveal"><div class="k">Wired failover cycles</div><div class="v num" data-count="10">10<small>/ 10</small></div><div class="note"><a href="validation/t2-production-air-client-root-2026-11-30.md">TCP connection survived each loss and restore ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
@@ -861,6 +861,12 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
+      <p class="heal-note">With the installed controller and stock queues, TCP delivered 1.49&nbsp;Gbit/s from root to relay and 1.29&nbsp;Gbit/s in reverse.
+        Steering receive work across CPUs and pacing eight streams raised those figures to 2.07 and 2.09&nbsp;Gbit/s in repeat eight-second tests on the same 160&nbsp;MHz link.
+        Loaded p95 round-trip latency stayed below 8&nbsp;ms in all four runs. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
+        <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
+        <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Directional pacing repeats</a>.</p>
       <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
         from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
         <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>. With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
