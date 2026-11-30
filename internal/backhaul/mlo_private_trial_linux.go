@@ -320,7 +320,11 @@ func (r StationTrialReceipt) CheckStationTrial(ctx context.Context) error {
 
 // RunStationTrial runs a dedicated foreground supplicant on received member
 // identities. The timer and child lifetime are independent of the SSH client.
-func RunStationTrial(ctx context.Context, r StationTrialReceipt, key string, out io.Writer) (err error) {
+func RunStationTrial(ctx context.Context, r StationTrialReceipt, key, expectedSurvivor string, out io.Writer) (err error) {
+	observer, err := newStationSurvivor(r, expectedSurvivor)
+	if err != nil {
+		return err
+	}
 	if err = r.CheckStationTrial(ctx); err != nil {
 		return err
 	}
@@ -399,10 +403,8 @@ func RunStationTrial(ctx context.Context, r StationTrialReceipt, key string, out
 			}
 		}
 		ready := r.secured(cfg, rows)
-		if confirmed && !ready && ctx.Err() == nil {
-			return errors.New("two-link secured association lost")
-		}
-		if ready && !confirmed {
+
+		if ready && !confirmed && ctx.Err() == nil {
 			for _, l := range cfg.Links {
 				socket := filepath.Join(cfg.CtrlDir+"-"+l.IfName, l.IfName)
 				if value, e := trialRequest(socket, "GET_NETWORK 0 ieee80211w"); e != nil || value != "2" {
@@ -412,6 +414,11 @@ func RunStationTrial(ctx context.Context, r StationTrialReceipt, key string, out
 			confirmed = true
 			fmt.Fprintf(out, "mlo_station=both_members_reported primary_security=SAE_CCMP required_pmf=2 parent=%s %s=%s@%d %s=%s@%d\n", r.Parent.Name, r.Members[0].Name, r.Members[0].BSSID, r.Members[0].Frequency, r.Members[1].Name, r.Members[1].BSSID, r.Members[1].Frequency)
 		}
+		if confirmed && ctx.Err() == nil {
+			if err := observer.observe(r, cfg, rows, time.Now(), out); err != nil {
+				return err
+			}
+		}
 		if ctx.Err() == nil && time.Now().After(nextCheck) {
 			if e := r.check(ctx, false); e != nil && ctx.Err() == nil {
 				return e
@@ -420,13 +427,13 @@ func RunStationTrial(ctx context.Context, r StationTrialReceipt, key string, out
 		}
 		select {
 		case <-ctx.Done():
-			if confirmed && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return nil
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return observer.finish(confirmed)
 			}
 			return fmt.Errorf("two-link station trial ended: %w", ctx.Err())
 		case e := <-done:
-			if confirmed && errors.Is(ctx.Err(), context.DeadlineExceeded) {
-				return nil
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return observer.finish(confirmed)
 			}
 			return fmt.Errorf("private supplicant exited before trial completed: %v", e)
 		case <-time.After(150 * time.Millisecond):

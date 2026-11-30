@@ -24,9 +24,13 @@ func backhaulPrivateStationTrial(args []string) error {
 	fs := flag.NewFlagSet("backhaul mlo-station-trial", flag.ContinueOnError)
 	spec := fs.String("spec", "", "private root-owned station provisioner receipt")
 	check := fs.Bool("check", false, "verify retained identities, vacancy and fallback only")
+	survivor := fs.String("observe-survivor", "", "after full association, monitor this specific surviving member during a partner fault")
 	duration := fs.Duration("duration", 45*time.Second, "bounded station session (5s–120s)")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *check && *survivor != "" {
+		return errors.New("-observe-survivor applies only to the bounded live station trial")
 	}
 	if fs.NArg() != 0 || os.Geteuid() != 0 || !filepath.IsAbs(*spec) || *duration < 5*time.Second || *duration > 120*time.Second {
 		return errors.New("requires root, absolute -spec and 5s–120s duration")
@@ -73,5 +77,5 @@ func backhaulPrivateStationTrial(args []string) error {
 		fmt.Println("mlo_station_preflight=passed members=2")
 		return nil
 	}
-	return backhaul.RunStationTrial(ctx, receipt, strings.TrimSpace(string(secret)), os.Stdout)
+	return backhaul.RunStationTrial(ctx, receipt, strings.TrimSpace(string(secret)), *survivor, os.Stdout)
 }

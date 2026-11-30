@@ -4,6 +4,7 @@ package backhaul
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -120,5 +121,81 @@ func TestPrivateSupplicantUsesUnlinkedInputsAndBoundedChild(t *testing.T) {
 	cancel()
 	if e := cmd.Wait(); e == nil {
 		t.Fatal("unexpected successful exit after cancel")
+	}
+}
+
+func TestPrivateStationExpectedSurvivorLossReturn(t *testing.T) {
+	r := stationReceiptFixture()
+	cfg, _, err := r.configs("/tmp/private", strings.Repeat("c", 64))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const primary = "wpa_state=COMPLETED\nbssid=02:00:00:00:00:12\nssid=test-multiple\naddress=02:00:00:00:00:02\nfreq=5745\nkey_mgmt=SAE\npairwise_cipher=CCMP"
+	const second = "wpa_state=ASSOCIATED\nbssid=02:00:00:00:00:13\naddress=02:00:00:00:00:03\nfreq=5955"
+	now := time.Now()
+	s, err := newStationSurvivor(r, "s5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events strings.Builder
+	sample := func(a, b string, when time.Time) error {
+		return s.observe(r, cfg, map[string]string{"s5": a, "s6": b}, when, &events)
+	}
+	for i, p := range [][2]string{{primary, second}, {primary, "wpa_state=DISCONNECTED"}, {primary, "wpa_state=DISCONNECTED"}, {primary, ""}, {primary, strings.Replace(second, "5955", "0", 1)}, {primary, second}} {
+		if err := sample(p[0], p[1], now.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e := events.String()
+	for marker, count := range map[string]int{"mlo_observation=both_members_reported": 2, "partner_inactive": 1, "partner_status_unavailable": 1, "partner_zero_frequency": 1} {
+		if strings.Count(e, marker) != count {
+			t.Fatalf("expected %d %s in %s", count, marker, e)
+		}
+	}
+	if err := s.finish(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.finish(false); err == nil {
+		t.Fatal("partial state allowed without full baseline")
+	}
+	if _, err := newStationSurvivor(r, "prod"); err == nil {
+		t.Fatal("accepted fallback as survivor")
+	}
+	plain, _ := newStationSurvivor(r, "")
+	if plain.observe(r, cfg, map[string]string{"s5": primary}, now, io.Discard) == nil {
+		t.Fatal("ordinary trial tolerated loss")
+	}
+
+	for _, v := range []string{strings.Replace(second, "00:13", "00:15", 1), strings.Replace(second, "5955", "6595", 1), second + "\nssid=foreign", second + "\nid=2"} {
+		if err := sample(primary, v, now); err == nil {
+			t.Fatal("accepted foreign partner")
+		}
+	}
+	if err := sample(strings.Replace(primary, "SAE", "WPA-PSK", 1), "", now); err == nil {
+		t.Fatal("accepted survivor security downgrade")
+	}
+	// Losing both status sockets, or seeing only an associated partner, must
+	// not extend the previous authenticated sample beyond its grace period.
+	for _, state := range []string{"", strings.Replace(primary, "COMPLETED", "ASSOCIATED", 1)} {
+		s, _ = newStationSurvivor(r, "s5")
+		if err := sample(state, "", now); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.finish(true); err == nil {
+			t.Fatal("unconfirmed observation passed at deadline")
+		}
+		if err := sample(state, "", now.Add(survivorReadbackGrace)); err == nil {
+			t.Fatal("missing survivor readback kept trial alive")
+		}
+	}
+	s, _ = newStationSurvivor(r, "s5")
+	if err := sample("", "", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := sample(primary, "", now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.finish(true); err != nil {
+		t.Fatal("delayed survivor confirmation was ignored")
 	}
 }
