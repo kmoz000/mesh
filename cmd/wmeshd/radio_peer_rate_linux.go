@@ -8,7 +8,7 @@ import (
 	"net"
 	"os"
 	"time"
-	"wantasticmesh/internal/nl80211"
+
 	"wantasticmesh/internal/nlwifi"
 	"wantasticmesh/internal/qsdk/peerstats"
 )
@@ -17,7 +17,7 @@ import (
 // data sources so a consumer can compare like-for-like directions and times.
 func radioPeerRate(args []string) error {
 	if len(args) != 2 {
-		return errors.New("usage: cameshd radio peer-rate INTERFACE PEER_MAC")
+		return errors.New("usage: cameshd radio peer-rate INTERFACE PEER_MAC\nCompare local TX and RX PHY reads in kbit/s. Reads over 2s apart are uncomparable. Reads or station inactivity over 10s are stale. Timestamps record local reads; packet times are unavailable.")
 	}
 	mac, err := net.ParseMAC(args[1])
 	if err != nil || len(mac) != 6 || mac[0]&1 != 0 || [6]byte(mac) == [6]byte{} {
@@ -28,33 +28,37 @@ func radioPeerRate(args []string) error {
 		return err
 	}
 	peer := [6]byte(mac)
-	st, found, err := nlwifi.GetStation(iface.Index, peer)
-	if err != nil {
+	st, found, stationErr := nlwifi.GetStation(iface.Index, peer)
+	o := peerRateReport{LastRead: time.Now().UTC(), Interface: iface.Name, Ifindex: iface.Index, Peer: mac.String()}
+	if stationErr == nil && !found {
+		stationErr = fmt.Errorf("station absent on %s", iface.Name)
+	}
+	identityMismatch := stationErr == nil && st.MAC != peer
+	if identityMismatch {
+		stationErr = errors.New("nl80211 station identity mismatch")
+	}
+	if stationErr == nil {
+		o.TXPHY, o.RXPHY, o.InactiveMs = st.TXPHY, st.RXPHY, st.InactiveMs
+		if st.HaveTx {
+			o.TX = &st.TxBitrate100kbps
+		}
+		if st.HaveRx {
+			o.RX = &st.RxBitrate100kbps
+		}
+	}
+	if stationErr != nil {
+		o.NetlinkError = stationErr.Error()
+	}
+	r, nativeErr := peerstats.Read(context.Background(), iface.Name, iface.Index, peer)
+	o.NativeRead = time.Now().UTC()
+	if nativeErr == nil {
+		o.Native = &r
+	} else {
+		o.NativeError = nativeErr.Error()
+	}
+	o.compare(o.NativeRead, identityMismatch || errors.Is(nativeErr, peerstats.ErrIdentity))
+	if err := json.NewEncoder(os.Stdout).Encode(o); err != nil {
 		return err
 	}
-	if !found {
-		return fmt.Errorf("station absent on %s", iface.Name)
-	}
-	type observation struct {
-		LastRead  time.Time           `json:"nl80211_sampled_at"`
-		TXPHY     nl80211.RateDetails `json:"tx_phy,omitzero"`
-		RXPHY     nl80211.RateDetails `json:"rx_phy,omitzero"`
-		Interface string              `json:"interface"`
-		Ifindex   int                 `json:"ifindex"`
-		Peer      string              `json:"peer_mac"`
-		TX        *uint32             `json:"nl80211_tx_100kbps,omitempty"`
-		RX        *uint32             `json:"nl80211_rx_100kbps,omitempty"`
-		Native    *peerstats.Rates    `json:"qsdk_data_rate,omitempty"`
-	}
-	o := observation{LastRead: time.Now().UTC(), TXPHY: st.TXPHY, RXPHY: st.RXPHY, Interface: iface.Name, Ifindex: iface.Index, Peer: mac.String()}
-	if st.HaveTx {
-		o.TX = &st.TxBitrate100kbps
-	}
-	if st.HaveRx {
-		o.RX = &st.RxBitrate100kbps
-	}
-	if r, err := peerstats.Read(context.Background(), iface.Name, iface.Index, peer); err == nil {
-		o.Native = &r
-	}
-	return json.NewEncoder(os.Stdout).Encode(o)
+	return stationErr
 }

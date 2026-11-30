@@ -15,6 +15,9 @@ import (
 	"time"
 )
 
+// ErrIdentity indicates that the sampled interface or peer differs from the request.
+var ErrIdentity = errors.New("QSDK station identity mismatch")
+
 type Rates struct {
 	Interface  string    `json:"interface"`
 	Peer       string    `json:"peer_mac"`
@@ -31,7 +34,7 @@ func parse(data []byte, iface, peer string) (Rates, error) {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "Node Level Stats:") {
 			if seenHeader || line != header {
-				return Rates{}, errors.New("QSDK station identity mismatch")
+				return Rates{}, ErrIdentity
 			}
 			seenHeader = true
 			continue
@@ -74,7 +77,7 @@ func Read(ctx context.Context, iface string, idx int, mac [6]byte) (Rates, error
 	}
 	same := func() bool { i, e := net.InterfaceByName(iface); return e == nil && i.Index == idx }
 	if !same() {
-		return Rates{}, errors.New("station interface changed")
+		return Rates{}, fmt.Errorf("%w: interface changed", ErrIdentity)
 	}
 	peer := net.HardwareAddr(mac[:]).String()
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -104,7 +107,7 @@ func Read(ctx context.Context, iface string, idx int, mac [6]byte) (Rates, error
 		return Rates{}, err
 	}
 	if !same() {
-		return Rates{}, errors.New("station interface changed while sampling")
+		return Rates{}, fmt.Errorf("%w: interface changed while sampling", ErrIdentity)
 	}
 	r.SampledAt = time.Now().UTC()
 	return r, nil
