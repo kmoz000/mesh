@@ -71,9 +71,11 @@ class ThroughputParsingTests(unittest.TestCase):
             for mismatch in (dict(source="198.18.88.2"), dict(streams=1), dict(reverse=not reverse)):
                 with self.subTest(mismatch=mismatch), self.assertRaises(ValueError):
                     measure.parse_iperf(data, **{**opts, "reverse": reverse, **mismatch})
-            data["start"]["test_start"]["target_bitrate"] = 30000000
-            with self.assertRaisesRegex(ValueError, "paced"):
-                measure.parse_iperf(data, reverse=reverse, **opts)
+            for header in (data["start"], data["start"]["test_start"]):
+                header["target_bitrate"] = 30000000
+                with self.assertRaisesRegex(ValueError, "paced"):
+                    measure.parse_iperf(data, reverse=reverse, **opts)
+                del header["target_bitrate"]
 
     def test_probe_rejects_missing_timing_and_sequence(self):
         samples = [{"sequence": i, "sent_uptime_ms": 100 * i,

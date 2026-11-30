@@ -38,7 +38,7 @@ def parse_iperf(data, *, server=None, port=None, minimum_seconds=None,
         raise ValueError("iperf3 stream count differs from the requested profile")
     if reverse is not None and profile.get("reverse") != int(reverse):
         raise ValueError("iperf3 direction differs from the requested profile")
-    if server is not None and profile.get("target_bitrate", 0) != 0:
+    if server is not None and any(section.get("target_bitrate", 0) != 0 for section in (start, profile)):
         raise ValueError("paced iperf3 data cannot qualify peak TCP goodput")
     end = data["end"]
     received = end.get("sum_received", {})
