@@ -30,6 +30,8 @@ On 5 GHz the frozen congestion model warned before 6 of 9 eligible slowdowns acr
 
 On the root T2, the [durable controller deployment](evidence/t2-root-parent-handover/durable/README.md) installed the CI build from `ff749594` and enabled automatic parent selection. The supervised controller restarted, acknowledged 49 reports from the legacy relay, and retained the commissioned binding. Across the deployment, 125/125 Wi-Fi probes returned in each direction and 125/125 independent Ethernet management echoes returned. The new-boot path passed on [OpenWrt guests](https://github.com/kmoz000/mesh/blob/36f2f2e2/tools/t2-parent-controller-persist/openwrt-validation.txt). Both physical routers stayed on their existing boots. A three-node [OpenWrt RF simulation](evidence/openwrt-procd-capable-2026-11-30/commissioned-root.md) exercised an actual parent change. The two-radio-node hardware topology offers only one parent.
 
+Both T2s also forwarded two distinct endpoint MACs over simultaneous protected 2.4 and 5 GHz four-address associations. Each peer passed both forward and return probes on its assigned WDS port. The independent 6 GHz witness returned all 70 probes. A physical leaf handoff between these paths still needs a service continuity result. [Simultaneous forwarding and restore evidence](evidence/t2-split-wds-upstreams/README.md)
+
 The new `cameshd` [guarded rollout plan](t2-cameshd-guarded-rollout-plan-2026-11-29.md)
 and [procd fence lab](cameshd-procd-fence-2026-11-29.md) remain review-only.
 The staged helper cancels direct restart descendants and checks the old
