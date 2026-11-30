@@ -4,9 +4,14 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"wantasticmesh/internal/hostapd"
 )
 
 func TestManagedSelectionRequiresFreshLocalAgreement(t *testing.T) {
@@ -105,6 +110,107 @@ func TestManagedRollbackRestoresOnlyOwnedPin(t *testing.T) {
 			err := m.restore(target)
 			if (err == nil) != tc.success || len(c.writes) != tc.writes {
 				t.Fatalf("err=%v writes=%v", err, c.writes)
+			}
+		})
+	}
+}
+
+// Wait for a second real datagram before delivering the reply to the first.
+// This reproduces hostap's untagged-reply race without timing the producer.
+func TestManagedLateDisconnectReplyCannotAnswerStatus(t *testing.T) {
+	const mac = "02:00:00:00:00:01"
+	path := filepath.Join(t.TempDir(), "sta")
+	server, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	fi, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := managedStation{ctrl: &managedSocket{path, fi}, id: "0", networkName: "private", stationMAC: mac}
+	done := make(chan error, 1)
+	go func() {
+		server.SetDeadline(time.Now().Add(5 * time.Second))
+		var first *net.UnixAddr
+		var buf [128]byte
+		for _, row := range [][2]string{
+			{"DISCONNECT", ""},
+			{"STATUS", "address=" + mac + "\nwpa_state=DISCONNECTED"},
+			{"GET_NETWORK 0 ssid", "private"},
+			{"GET_NETWORK 0 key_mgmt", "SAE"},
+			{"GET_NETWORK 0 ieee80211w", "2"},
+			{"GET_NETWORK 0 bssid", "FAIL"},
+		} {
+			n, a, err := server.ReadFromUnix(buf[:])
+			if err != nil {
+				done <- err
+				return
+			}
+			if string(buf[:n]) != row[0] {
+				done <- fmt.Errorf("unexpected request %q", buf[:n])
+				return
+			}
+			if first == nil {
+				first = a
+				continue
+			}
+			if row[0] == "STATUS" {
+				if _, err := server.WriteToUnix([]byte("OK"), first); err == nil || a.Name == first.Name {
+					done <- errors.New("late acknowledgement reachable on current request")
+					return
+				}
+			}
+			if _, err := server.WriteToUnix([]byte(row[1]), a); err != nil {
+				done <- err
+				return
+			}
+		}
+		done <- nil
+	}()
+	err = m.disconnect()
+	if serveErr := <-done; serveErr != nil {
+		t.Fatal(serveErr)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+type managedCtrlFunc func(string, time.Duration) (string, error)
+
+func (f managedCtrlFunc) Request(cmd string, t time.Duration) (string, error) { return f(cmd, t) }
+
+func TestManagedDisconnectForeignOrRejected(t *testing.T) {
+	for _, c := range []struct {
+		name, reply, status, want string
+		err                       error
+	}{
+		{"explicit failure", "FAIL", "", "disconnect refused", nil},
+		{"transport error", "", "", "disconnect request", hostapd.ErrClosed},
+		{"wrong interface", "", "address=02:00:00:00:00:02\nwpa_state=DISCONNECTED", "station identity", hostapd.ErrTimeout},
+		{"wrong network", "", "address=02:00:00:00:00:01\nid=1\nwpa_state=DISCONNECTED", "another profile", hostapd.ErrTimeout},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m := managedStation{stationMAC: "02:00:00:00:00:01", id: "0", ctrl: managedCtrlFunc(func(cmd string, timeout time.Duration) (string, error) {
+				switch cmd {
+				case "DISCONNECT":
+					if timeout <= 590*time.Millisecond {
+						t.Fatal("too short for observed device")
+					}
+					return c.reply, c.err
+				case "STATUS":
+					if c.status != "" {
+						return c.status, nil
+					}
+				}
+				t.Fatalf("unexpected command %q", cmd)
+				return "", nil
+			})}
+			err := m.disconnect()
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("got %v", err)
 			}
 		})
 	}

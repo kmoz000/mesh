@@ -22,7 +22,10 @@ import (
 	"wantasticmesh/internal/hostapd"
 )
 
-const managedTimeout = 400 * time.Millisecond
+const (
+	managedTimeout       = 400 * time.Millisecond
+	managedActionTimeout = 1200 * time.Millisecond
+)
 
 type managedControl interface {
 	Request(string, time.Duration) (string, error)
@@ -193,7 +196,27 @@ func waitManagedSelection(socket, logPath string, target *managedSelection, dura
 	return errors.New("no fresh accepted transition to the selected target")
 }
 
-func openManagedStation(socket string) (*hostapd.Conn, *net.Interface, error) {
+// Supplicant replies are untagged. A private return address per command keeps a
+// late reply to a timed-out mutation out of subsequent ownership checks.
+type managedSocket struct {
+	path     string
+	identity os.FileInfo
+}
+
+func (s *managedSocket) Request(cmd string, timeout time.Duration) (string, error) {
+	c, err := hostapd.Open(s.path)
+	if err != nil {
+		return "", err
+	}
+	defer c.Close()
+	fi, err := os.Lstat(s.path)
+	if err != nil || !os.SameFile(s.identity, fi) {
+		return "", errors.New("station control socket replaced")
+	}
+	return c.Request(cmd, timeout)
+}
+
+func openManagedStation(socket string) (*managedSocket, *net.Interface, error) {
 	fi, err := os.Lstat(socket)
 	if os.Geteuid() != 0 || !filepath.IsAbs(socket) || err != nil || fi.Mode()&os.ModeSocket == 0 || fi.Sys().(*syscall.Stat_t).Uid != 0 {
 		return nil, nil, errors.New("requires root and a root-owned station control socket")
@@ -202,8 +225,7 @@ func openManagedStation(socket string) (*hostapd.Conn, *net.Interface, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	c, err := hostapd.Open(socket)
-	return c, iface, err
+	return &managedSocket{path: socket, identity: fi}, iface, nil
 }
 
 func managedRollbackChild(socket, id, network, mac, target string) error {
@@ -234,7 +256,6 @@ func managedRollbackChild(socket, id, network, mac, target string) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
 	m := managedStation{ctrl: c, id: id, networkName: network, stationMAC: mac}
 	if iface.HardwareAddr.String() != mac || !m.sameProfile() || m.read("GET_NETWORK "+id+" bssid") != "FAIL" {
 		return errors.New("rollback profile changed")
@@ -261,6 +282,49 @@ func managedRollbackChild(socket, id, network, mac, target string) error {
 		}
 	}
 	return m.restore(target)
+}
+
+// A delayed or missing DISCONNECT acknowledgement is indeterminate. Confirm
+// the outcome on fresh sockets without repeating the mutation.
+func (m managedStation) disconnect() error {
+	reply, err := m.ctrl.Request("DISCONNECT", managedActionTimeout)
+	timedOut := errors.Is(err, hostapd.ErrTimeout)
+	switch {
+	case err != nil && !timedOut:
+		return fmt.Errorf("disconnect request: %w", err)
+	case err == nil && strings.TrimSpace(reply) != "OK":
+		return fmt.Errorf("disconnect refused: %q", strings.TrimSpace(reply))
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			break
+		}
+		s, err := m.ctrl.Request("STATUS", min(managedTimeout, remaining))
+		if err == nil {
+			if roamField(s, "address") != m.stationMAC {
+				return errors.New("station identity changed during disconnect")
+			}
+			if id := roamField(s, "id"); id != "" && id != m.id {
+				return errors.New("another profile is active during disconnect")
+			}
+			if roamField(s, "wpa_state") == "DISCONNECTED" {
+				if !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
+					return errors.New("disconnected network ownership unconfirmed")
+				}
+				if timedOut {
+					fmt.Fprintln(os.Stderr, "managed-roam: disconnect acknowledgement timed out; disconnected state verified")
+				}
+				return nil
+			}
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	if timedOut {
+		return errors.New("disconnect acknowledgement timed out and disconnected state unconfirmed")
+	}
+	return errors.New("disconnect acknowledged but disconnected state unconfirmed")
 }
 
 func (m managedStation) recover(socket, source, target string, lock *os.File) (err error) {
@@ -324,27 +388,13 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 		w.Close()
 		err = errors.Join(err, restored, cmd.Wait())
 	}()
-	if m.read("DISCONNECT") != "OK" {
-		return errors.New("disconnect refused")
-	}
-	until := time.Now().Add(time.Second)
-	for {
-		state := roamField(m.read("STATUS"), "wpa_state")
-		if state == "DISCONNECTED" {
-			break
-		}
-		if time.Now().After(until) {
-			return errors.New("disconnect timed out")
-		}
-		time.Sleep(30 * time.Millisecond)
-	}
-	if roamField(m.read("STATUS"), "wpa_state") != "DISCONNECTED" || !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
-		return errors.New("station disconnect or ownership unconfirmed")
+	if err := m.disconnect(); err != nil {
+		return err
 	}
 	if m.read("SET_NETWORK "+m.id+" bssid "+target) != "OK" || m.read("GET_NETWORK "+m.id+" bssid") != target || m.read("RECONNECT") != "OK" {
 		return errors.New("target reconnect refused")
 	}
-	until = time.Now().Add(5 * time.Second)
+	until := time.Now().Add(5 * time.Second)
 	for time.Now().Before(until) {
 		if m.complete(m.read("STATUS"), target) {
 			return nil
@@ -377,7 +427,6 @@ func runManagedRoam(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer c.Close()
 	lock, err := os.Open(filepath.Dir(*socket))
 	if err != nil {
 		return err
