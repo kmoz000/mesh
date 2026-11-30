@@ -1,0 +1,29 @@
+1.06
+0.00
+initial_signal_dbm=-85
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+5.55
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=192693517 download_bps=27753449 connect_us=4294
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=976946069 download_bps=958062013 connect_us=102
+0.00
+sent=106 received=99 max_reply_gap_ms=483.2
+reconciled_parent=42:00:00:00:03:00 authorized_on=A station=42:00:00:00:05:00
+root parent-trial: queued id=1 node=b0000000000000000000000000000003 target=a0000000000000000000000000000002
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000300
+leaf parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=192693517 download_bps=27753449 connect_us=4294
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=976946069 download_bps=958062013 connect_us=102
+nft 
+assoc Connected to 42:00:00:00:03:00 (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 2412.0
+	RX: 1184044 bytes (1275 packets)
+	TX: 1162296 bytes (1221 packets)
+	signal: -14 dBm
+	rx bitrate: 54.0 MBit/s
+	tx bitrate: 54.0 MBit/s
+	bss flags: short-slot-time
+	dtim period: 2
+	beacon int: 100
+ping --- 10.77.0.1 ping statistics ---
+106 packets transmitted, 99 received, 6.60377% packet loss, time 5977ms
+rtt min/avg/max/mdev = 0.017/2.603/21.753/4.158 ms

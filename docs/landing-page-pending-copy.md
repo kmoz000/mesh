@@ -21,7 +21,7 @@ Apply these edits to the existing page when the advertised features meet their r
 
 ## On-device learning
 
-Each relay uses its deterministic link-health rules to teach a local model. On one physical T2, the adaptive model agreed with 16 of 17 healthy readings. A local learning update took a median of 3.1 microseconds on that relay in alpha.15. Field accuracy during outages remains unmeasured. [On-device measurements](validation/t2-live-rule-prior-2026-11-30.md) · [Congestion forecast comparison](validation/t2-congestion-transfer-2026-11-30.md)
+Each relay uses its deterministic link-health rules to teach a local model. On one physical T2, the adaptive model agreed with 16 of 17 healthy readings. A local learning update took a median of 3.1 microseconds on that relay in alpha.15. In two controlled AP outages, neither the frozen model nor the deterministic rules warned before payload loss. The station detected both disconnections after loss began. [Outage measurements](validation/t2-field-prequential-2026-11-30.md) [On-device measurements](validation/t2-live-rule-prior-2026-11-30.md) · [Congestion forecast comparison](validation/t2-congestion-transfer-2026-11-30.md)
 
 ## Simulation results
 
