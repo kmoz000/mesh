@@ -143,6 +143,16 @@ func startEndpoint(ctx context.Context, b *band, slot int) (*exec.Cmd, error) {
 		lifetime = "105"
 	}
 	ns := exec.Command("/bin/sleep", lifetime)
+	if slot == 2 {
+		enabled, err := recordingEnabled()
+		if err != nil {
+			return nil, err
+		}
+		if enabled {
+			ns = exec.Command(leafStage+"/leaf-hold", "record-endpoint", strconv.Itoa(os.Getpid()))
+			ns.Stderr = os.Stderr
+		}
+	}
 	ns.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWNET, Pdeathsig: syscall.SIGKILL}
 	if err := ns.Start(); err != nil {
 		return nil, err
@@ -224,7 +234,7 @@ func secureStation(ctx context.Context, c *nl80211.Client, b band) error {
 	}
 	return nil
 }
-func stationSupplicant(ctx context.Context, c *nl80211.Client, b *band, key string) (*exec.Cmd, string, error) {
+func stationSupplicant(ctx context.Context, c *nl80211.Client, b *band, key string, beforeScan func() error) (*exec.Cmd, string, error) {
 	if e := verifyIdle(b.r); e != nil {
 		return nil, "", e
 	}
@@ -263,6 +273,12 @@ func stationSupplicant(ctx context.Context, c *nl80211.Client, b *band, key stri
 	path := b.ctrl + "/profile"
 	if e := os.WriteFile(path, []byte(conf), 0600); e != nil {
 		return nil, "", e
+	}
+	if beforeScan != nil {
+		if err := beforeScan(); err != nil {
+			os.Remove(path)
+			return nil, "", err
+		}
 	}
 	cmd := exec.Command("wpa_supplicant", "-Dnl80211", "-i", it.Name, "-c", path)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
@@ -344,7 +360,7 @@ func joinPair(ctx context.Context, c *nl80211.Client, owned []receipt, targets [
 		if e := os.Mkdir(b.ctrl, 0700); e != nil {
 			return e
 		}
-		cmd, profile, e := stationSupplicant(ctx, c, b, key)
+		cmd, profile, e := stationSupplicant(ctx, c, b, key, nil)
 		if e != nil {
 			return e
 		}

@@ -6,7 +6,27 @@ umask 077; mkdir -m 700 "$apd/state"
 printf '1\n' >"$apd/front-service"; cp /root/bhpsk "$apd/sae"; chmod 600 "$apd/sae"
 cat /proc/sys/kernel/random/boot_id >"$apd/state/boot"
 echo "$(( $(cut -d. -f1 /proc/uptime)+90 ))" >"$apd/state/deadline"
-printf 'ifname=%s\nfive_ifname=%s\n' "$root_low" "$root_high" >"$apd/ready"
+printf 'ifname=%s\nfive_ifname=%s\nfive_bssid=%s\n' "$root_low" "$root_high" "$(rolecmd C cat "/sys/class/net/$root_high/address")" >"$apd/ready"
+if [ -n "${CA_LEAF_RADIO_POLICY:-}" ]; then
+	case "$CA_LEAF_RADIO_POLICY" in 1|0) ;; *) exit 2;; esac
+	policy="$apd/state/independent5"; mkdir -m 700 "$policy"
+	rolecmd C iw phy "$q_leaf" interface add ath1 type __ap addr 02:ca:77:42:00:2c
+	printf '%s %s %s %s %s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$(rolecmd C cat /sys/class/net/ath1/ifindex)" "$(rolecmd C cat /sys/class/net/ath1/address)" "${q_leaf#phy}" "$root_high" "$(rolecmd C cat "/sys/class/net/$root_high/ifindex")" >"$policy/identity"
+	ln "$policy/identity" "$policy/active"
+	# Only QSDK's private parameter is stubbed. Mounts stay inside role C.
+	mkdir "$policy/original" "$policy/view"
+	rolecmd C mount --bind /usr/sbin "$policy/original"
+	for bin in /usr/sbin/*; do ln -s "$policy/original/${bin##*/}" "$policy/view/${bin##*/}"; done
+	[ ! -e "$policy/view/cfg80211tool.1" ]
+	cat >"$policy/view/cfg80211tool.1" <<TOOL
+#!/bin/sh
+[ "\$#" = 11 ] && [ "\$1" = -i ] && [ "\$3 \$4 \$5 \$6 \$7 \$8 \$9 \${10} \${11}" = '-f /lib/wifi/qcacommands_vap.xml -h none --START_CMD --get_athnewind --RESPONSE --get_athnewind --END_CMD' ] || exit 2
+echo "\$2" >>"$policy/reads"
+printf '%s get_athnewind:%s\n' "\$2" "$CA_LEAF_RADIO_POLICY"
+TOOL
+	chmod 700 "$policy/view/cfg80211tool.1"
+	rolecmd C mount --bind "$policy/view" /usr/sbin
+fi
 root_endpoint=$(ip netns pids cap4E | head -1)
 [ -n "$root_endpoint" ]
 host E ip link set endp name ca-c-end
@@ -46,6 +66,11 @@ await_leaf identity
 read -r lm em <"$apd/state/leaf/identity"
 rolecmd C iw dev cawds26 link | grep -Fx 'Not connected.'
 leafcmd join
+if [ "${CA_LEAF_RADIO_POLICY:-}" = 0 ]; then
+	waitcmd 40 test -f "$apd/state/leaf/restored"
+	grep -F 'independent repeater mode unverified on ath1' "$apd/state/leaf/holder.log"
+	[ ! -e "$apd/state/leaf/a-service" ]; echo shared_policy_disabled_join_refused; return 0
+fi
 for row in "a A $a_vif $root_low" "b B $b_vif $root_high"; do
 	set -- $row; phase=$1 parent=$2 front=$3 upstream=$4
 	[ "$phase" = a ] || leafcmd move
@@ -61,6 +86,11 @@ done
 if rolecmd C /bin/sh "$apd/guard" leaf-verify a "$a_sta" "$em"; then echo wrong_parent_accepted; exit 1; fi
 echo stale_parent_path_rejected
 cat "$apd/state/leaf/holder.log"
+if [ -f "$apd/record-handoff" ]; then await_leaf handoff.json; fi
+if [ "${CA_LEAF_RADIO_POLICY:-}" = 1 ]; then
+	for n in ath1 "$root_high" cawds26; do [ "$(grep -Fxc "$n" "$policy/reads")" -eq 3 ]; done
+	echo shared_policy_read_on_all_three_vifs_before_each_transition
+fi
 # Freeze the foreground worker; only the independent watchdog can restore.
 read -r lp ticks <"$apd/state/leaf/worker"
 [ "$(awk '{print $22}' "/proc/$lp/stat")" = "$ticks" ]

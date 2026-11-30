@@ -189,7 +189,11 @@ func holdLeaf() error {
 	if e := waitGrant("join"); e != nil {
 		return e
 	}
-	cmd, profile, e := stationSupplicant(ctx, c, &leaf, key)
+	requirePolicy := func() error { return leafRadioPolicy(ctx, c, r) }
+	if e := requirePolicy(); e != nil {
+		return e
+	}
+	cmd, profile, e := stationSupplicant(ctx, c, &leaf, key, requirePolicy)
 	if e != nil {
 		return e
 	}
@@ -200,10 +204,42 @@ func holdLeaf() error {
 			if e := waitGrant("move"); e != nil {
 				return e
 			}
+			record, err := recordingEnabled()
+			if err != nil {
+				return err
+			}
+			if record {
+				if err := leafPublish("probe-request", "1"); err != nil {
+					return err
+				}
+				for {
+					if err := leafTick(ctx); err != nil {
+						return err
+					}
+					if _, err := privateValue(leafDir + "/probe-armed"); err == nil {
+						break
+					} else if !os.IsNotExist(err) {
+						return err
+					}
+				}
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(time.Second):
+				}
+			}
+			if err := requirePolicy(); err != nil {
+				return err
+			}
 			m, err := os.Readlink("/sys/class/net/cawds26/master")
 			currentBridge, berr := net.InterfaceByName(bridge)
 			if err != nil || berr != nil || filepath.Base(m) != bridge || currentBridge.Index != br.Index || currentBridge.HardwareAddr.String() != bridgeMAC {
 				return errors.New("leaf bridge changed before reassociation")
+			}
+			if record {
+				if err := markHandoff("handoff-move"); err != nil {
+					return err
+				}
 			}
 			if _, e := run(ctx, "ip", "link", "set", "cawds26", "nomaster"); e != nil {
 				return e
@@ -253,6 +289,13 @@ func holdLeaf() error {
 			return e
 		}
 		fmt.Printf("phase=%s bssid=%s station=%s forwarded=%s source=198.18.56.2 destination=198.18.56.1 replies=2/2\n", phase, leaf.bssid, r.mac, endpointMAC)
+		if phase == "b" {
+			if _, err := os.Stat(leafDir + "/handoff-move"); err == nil {
+				if err := markHandoff("handoff-b"); err != nil {
+					return err
+				}
+			}
+		}
 		if e := leafPublish(phase+"-service", values); e != nil {
 			return e
 		}

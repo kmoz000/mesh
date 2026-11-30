@@ -265,6 +265,9 @@ func hold() error {
 
 func main() {
 	entry := hold
+	if len(os.Args) > 1 && os.Args[1] == "record-endpoint" {
+		entry = recordEndpoint
+	}
 	if len(os.Args) > 1 && os.Args[1] == "leaf" {
 		entry = holdLeaf
 	}
