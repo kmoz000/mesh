@@ -65,11 +65,33 @@ func CompareRuleStudentPriors(base *MLPV2, input io.Reader) (*RuleStudentReplay,
 	return replayRuleStudent(base, input, false, true)
 }
 
+// Each live epoch resets its counters with the learned weights. Keep those
+// epochs separate for verification and sum them for the recording-wide report.
+func (total *RuleStudentStats) addEpoch(epoch RuleStudentStats) {
+	if epoch.Examples == [OutputSize]uint64{} {
+		return
+	}
+	for i := range total.Examples {
+		total.Examples[i] += epoch.Examples[i]
+		total.FrozenErrors[i] += epoch.FrozenErrors[i]
+		total.StudentErrors[i] += epoch.StudentErrors[i]
+	}
+	total.Updates += epoch.Updates
+	total.LastFrozen, total.LastStudent, total.LastTeacher = epoch.LastFrozen, epoch.LastStudent, epoch.LastTeacher
+}
+
 func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) (*RuleStudentReplay, error) {
 	if base == nil {
 		return nil, errors.New("cannot replay without a V2 model")
 	}
 	var student, alternate RuleStudent
+	var total, alternateTotal RuleStudentStats
+	finishEpoch := func() {
+		total.addEpoch(student.Stats)
+		alternateTotal.addEpoch(alternate.Stats)
+		student = RuleStudent{version: student.version}
+		alternate = RuleStudent{version: alternate.version}
+	}
 	var previous feedbackSample
 	var seen, unlabelled, missing, liveVerified int
 	var prior uint8
@@ -138,8 +160,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 			unlabelled++
 			if row.LearnRules {
 				// Missing rule observations discard the live per-peer residual.
-				student = RuleStudent{version: student.version}
-				alternate = RuleStudent{version: alternate.version}
+				finishEpoch()
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -156,8 +177,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 				return nil, errors.New("live student without eligible counters")
 			}
 			if row.LearnRules {
-				student = RuleStudent{version: student.version}
-				alternate = RuleStudent{version: alternate.version}
+				finishEpoch()
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -197,14 +217,15 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 	if seen < 8 {
 		return nil, errors.New("incomplete recording")
 	}
+	finishEpoch()
 	var comparison *RulePriorComparison
 	if compare {
-		comparison = &RulePriorComparison{Version: alternate.version, Stats: alternate.Stats}
+		comparison = &RulePriorComparison{Version: alternate.version, Stats: alternateTotal}
 	}
 	return &RuleStudentReplay{
 		Alternate: comparison, Boot: previous.Boot, Interface: previous.Interface, Peer: previous.RF.Peer,
 		RawSHA: fmt.Sprintf("%x", hash.Sum(nil)), ModelSHA: fmt.Sprintf("%x", base.WeightsSHA256),
 		LiveVerified: liveVerified, Unlabelled: unlabelled, Missing: missing,
-		Stats: student.Stats, Persistence: persistenceErrors, Healthy: alwaysHealthyErrors, Rows: rows,
+		Stats: total, Persistence: persistenceErrors, Healthy: alwaysHealthyErrors, Rows: rows,
 	}, nil
 }

@@ -849,6 +849,7 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 		w.open("current_rule_shadow", '[')
 		for _, link := range s.CurrentRuleShadow {
 			w.open("", '{')
+			w.num("rule_student_version", predict.RuleStudentVersion)
 			w.num("radio", int64(link.radio))
 			w.hex("peer", link.peer[:])
 			w.str("interface", link.iface)

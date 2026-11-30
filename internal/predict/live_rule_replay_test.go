@@ -70,4 +70,9 @@ func TestLiveRuleReplayRequiresExactPreupdateStats(t *testing.T) {
 	if _, err := replay(); err == nil {
 		t.Fatal("missing live prediction accepted")
 	}
+	rows[9].Teacher = nil
+	report, err = replay()
+	if err != nil || report.LiveVerified != 2 || report.Stats.Examples[2] != 2 || report.Unlabelled != 1 {
+		t.Fatalf("last missing teacher erased preceding verified windows: %+v, %v", report, err)
+	}
 }
