@@ -26,7 +26,36 @@ class ParentCapableInitTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.binary = self.base / 'cameshd'
-        self.binary.write_text('#!/bin/sh\nexit 0\n')
+        self.binary.write_text('''#!/usr/bin/env python3
+import ipaddress, json, os, stat, sys
+if len(sys.argv) > 1 and sys.argv[1] == 'parent-capable':
+    role, args = sys.argv[2], sys.argv[3:]
+    flags = dict(zip(args[::2], args[1::2]))
+    try:
+        if role == 'root':
+            path = flags['-bindings']
+            st = os.lstat(path)
+            if not stat.S_ISREG(st.st_mode) or stat.S_IMODE(st.st_mode) != 0o600:
+                raise ValueError('binding is not private regular file')
+            doc = json.load(open(path))
+            if doc['boot_id'] != 'fixture' or not doc['stations']:
+                raise ValueError('stale or empty binding')
+        elif role == 'relay':
+            source = ipaddress.ip_address(flags['-source-ip'])
+            root = ipaddress.ip_address(flags['-root-ip'])
+            if source == root or source.version != root.version:
+                raise ValueError('invalid source/root')
+            if flags['-measure-ip']:
+                measure = ipaddress.ip_address(flags['-measure-ip'])
+                if measure.version != source.version or measure == source or not 1 <= int(flags['-measure-port']) <= 65535 or not flags['-measure-path'].startswith('/') or not 1048576 <= int(flags['-measure-bytes']) <= 67108864:
+                    raise ValueError('invalid measurement')
+        else:
+            raise ValueError('invalid role')
+    except (KeyError, ValueError, OSError) as exc:
+        print('preflight:', exc, file=sys.stderr)
+        sys.exit(1)
+sys.exit(0)
+''')
         self.binary.chmod(0o755)
         self.agents = self.base / 'agents.txt'
         self.agents.write_text('a' * 32 + ' 1 ' + 'b' * 64 + '\n')
@@ -35,7 +64,8 @@ class ParentCapableInitTest(unittest.TestCase):
         self.wireless = self.base / 'net.key'
         self.wireless.write_text('d' * 64)
         self.bindings = self.base / 'stations.json'
-        self.bindings.write_text('{"boot_id":"fixture","stations":[]}\n')
+        self.bindings.write_text('{"boot_id":"fixture","stations":[{"node_id":"' +
+                                 'a' * 32 + '","station_mac":"02:00:00:00:00:01"}]}\n')
         self.bindings.chmod(0o600)
         self.argv = self.base / 'argv'
 
@@ -128,7 +158,9 @@ procd_set_param() {
         result, argv = self.run_service(**root)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('-auto-parent-experimental', argv)
-        self.bindings.write_text('{}')
+        self.bindings.write_text('{"boot_id":"fixture","stations":[{"node_id":"' +
+                                 'a' * 32 + '","station_mac":"02:00:00:00:00:01"}]}\n')
+        self.bindings.chmod(0o600)
         for mode, v3, auto in [('off', False, False), ('observe', True, False),
                                ('auto', True, True)]:
             result, argv = self.run_service(**dict(root, parent_mode=mode))
@@ -142,6 +174,29 @@ procd_set_param() {
         result, argv = self.run_service(**dict(root, parent_mode=None))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('-protocol-v3-experimental', argv)
+
+    def test_malformed_stale_and_insecure_root_binding_fall_back(self):
+        root = dict(role='root', parent_station_bindings=str(self.bindings))
+        for payload, mode in [('{', 0o600),
+                              ('{"boot_id":"previous-boot","stations":[{}]}', 0o600),
+                              (self.bindings.read_text(), 0o644)]:
+            self.bindings.write_text(payload)
+            self.bindings.chmod(mode)
+            result, argv = self.run_service(**root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('-auto-parent-experimental', argv)
+            self.assertIn('preflight failed', result.stderr)
+
+    def test_invalid_relay_witness_or_measurement_falls_back(self):
+        ready = dict(backhaul_ssid='wmesh-bh', backhaul_radio='wifi2',
+                     parent_root_ip='10.77.0.1', parent_source_ip='10.77.0.3')
+        for changed in (dict(parent_source_ip='not-an-ip'),
+                        dict(parent_source_ip='10.77.0.1'),
+                        dict(parent_measure_ip='10.77.0.2', parent_measure_bytes='8')):
+            result, argv = self.run_service(**dict(ready, **changed))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('-parent-trial-experimental', argv)
+            self.assertIn('preflight failed', result.stderr)
 
 
 if __name__ == '__main__':
