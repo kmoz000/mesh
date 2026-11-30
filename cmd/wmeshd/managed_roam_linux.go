@@ -77,22 +77,50 @@ func (m managedStation) complete(status, bssid string) bool {
 		roamField(status, "bssid") == bssid
 }
 
-func nativeHandoffPending(akm, status, source string) bool {
-	// Preserve the existing immediate guarded SAE recovery after an accepted
-	// selection. A separate passive check already recognizes a completed
-	// native target before this path can issue a disconnect.
-	if akm != "FT-SAE" {
-		return false
-	}
-	state := roamField(status, "wpa_state")
-	if state == "COMPLETED" && roamField(status, "bssid") == source {
-		return true
+func nativeHandoffPending(akm, status, source, target string) bool {
+	state, peer := roamField(status, "wpa_state"), roamField(status, "bssid")
+	if state == "COMPLETED" {
+		return akm == "FT-SAE" && peer == source
 	}
 	switch state {
 	case "SCANNING", "AUTHENTICATING", "ASSOCIATING", "ASSOCIATED", "4WAY_HANDSHAKE", "GROUP_HANDSHAKE":
-		return true
+		return akm == "FT-SAE" || peer == target
 	}
 	return false
+}
+
+// BTM acceptance and starting the rollback process can both race the native
+// handshake. Share one deadline across both observations so a stalled target
+// still gets one guarded recovery, without interrupting a healthy handoff.
+func (m managedStation) observeNative(source, target string, deadline time.Time) (bool, error) {
+	for {
+		s := m.read("STATUS")
+		if m.complete(s, target) {
+			return true, nil
+		}
+		if roamField(s, "address") != m.stationMAC {
+			return false, errors.New("station interface changed")
+		}
+		if id := roamField(s, "id"); id != "" && id != m.id {
+			return false, errors.New("another profile is active")
+		}
+		peer := roamField(s, "bssid")
+		if peer != "" && peer != source && peer != target {
+			return false, errors.New("station moved to another BSS")
+		}
+		pending := nativeHandoffPending(m.requiredAKM(), s, source, target)
+		if peer == target && !pending {
+			return false, errors.New("unexpected association state at target")
+		}
+		remaining := time.Until(deadline)
+		if !pending || remaining <= 0 {
+			if peer == target && (roamField(s, "id") != m.id || roamField(s, "ssid") != m.ssid) {
+				return false, errors.New("target profile identity unconfirmed")
+			}
+			return false, nil
+		}
+		time.Sleep(min(30*time.Millisecond, remaining))
+	}
 }
 
 func (m managedStation) restore(target string) error {
@@ -381,38 +409,12 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 	if !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
 		return errors.New("network changed before recovery")
 	}
-	// BTM acceptance can precede the supplicant's native reassociation. Let
-	// that protected handoff finish before any forced disconnect or BSSID pin.
 	untilNative := time.Now().Add(nativeHandoffGrace)
-	var s string
-	for {
-		s = m.read("STATUS")
-		if m.complete(s, target) {
+	if completed, err := m.observeNative(source, target, untilNative); err != nil || completed {
+		if completed {
 			fmt.Println("managed-roam: native target authorized")
-			return nil
 		}
-		if b := roamField(s, "bssid"); b != "" && b != target && b != source {
-			return errors.New("station moved to another BSS")
-		}
-		if roamField(s, "address") != m.stationMAC {
-			return errors.New("station interface changed")
-		}
-		if id := roamField(s, "id"); id != "" && id != m.id {
-			return errors.New("another profile is active")
-		}
-		if !nativeHandoffPending(m.akm, s, source) || !time.Now().Before(untilNative) {
-			break
-		}
-		time.Sleep(30 * time.Millisecond)
-	}
-	if b := roamField(s, "bssid"); b != "" && b != target && b != source {
-		return errors.New("station moved to another BSS")
-	}
-	if roamField(s, "address") != m.stationMAC {
-		return errors.New("station interface changed")
-	}
-	if id := roamField(s, "id"); id != "" && id != m.id {
-		return errors.New("another profile is active")
+		return err
 	}
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -449,8 +451,12 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 		cmd.Wait()
 		return errors.New("rollback guard did not arm")
 	}
+	var mutationStarted bool
 	defer func() {
-		restored := m.restore(target)
+		var restored error
+		if mutationStarted {
+			restored = m.restore(target)
+		}
 		if restored == nil {
 			_, _ = w.Write([]byte("D"))
 		}
@@ -459,19 +465,21 @@ func (m managedStation) recover(socket, source, target string, lock *os.File) (e
 	}()
 	// Arming the rollback child can itself take long enough for the native
 	// handoff to finish. Recheck before the first disruptive command.
-	s = m.read("STATUS")
-	if m.complete(s, target) {
-		fmt.Println("managed-roam: native target authorized")
-		return nil
+	if completed, err := m.observeNative(source, target, untilNative); err != nil || completed {
+		if completed {
+			fmt.Println("managed-roam: native target authorized")
+		}
+		return err
 	}
-	if roamField(s, "address") != m.stationMAC || (roamField(s, "id") != "" && roamField(s, "id") != m.id) {
-		return errors.New("station ownership changed before disconnect")
+	if !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
+		return errors.New("network changed before disconnect")
 	}
-	if b := roamField(s, "bssid"); b != "" && b != source {
-		return errors.New("station moved to another BSS before disconnect")
-	}
+	mutationStarted = true
 	if err := m.disconnect(); err != nil {
 		return err
+	}
+	if !m.sameProfile() || m.read("GET_NETWORK "+m.id+" bssid") != "FAIL" {
+		return errors.New("network changed after disconnect")
 	}
 	if m.read("SET_NETWORK "+m.id+" bssid "+target) != "OK" || m.read("GET_NETWORK "+m.id+" bssid") != target || m.read("RECONNECT") != "OK" {
 		return errors.New("target reconnect refused")

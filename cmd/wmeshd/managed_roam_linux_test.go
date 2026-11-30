@@ -261,15 +261,49 @@ func TestManagedNativeGraceFollowsSuiteAndProgress(t *testing.T) {
 		{"healthy SAE source", "SAE", "COMPLETED", source, false},
 		{"healthy FT source", "FT-SAE", "COMPLETED", source, true},
 		{"SAE authenticating", "SAE", "AUTHENTICATING", source, false},
-		{"SAE target associating", "SAE", "ASSOCIATING", "02:00:00:00:01:00", false},
+		{"SAE target associating", "SAE", "ASSOCIATING", "02:00:00:00:01:00", true},
 		{"FT target associating", "FT-SAE", "ASSOCIATING", "02:00:00:00:01:00", true},
 		{"disconnected", "FT-SAE", "DISCONNECTED", source, false},
 		{"unknown state", "SAE", "", source, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status := "wpa_state=" + tc.state + "\nbssid=" + tc.bssid
-			if got := nativeHandoffPending(tc.akm, status, source); got != tc.pending {
+			if got := nativeHandoffPending(tc.akm, status, source, "02:00:00:00:01:00"); got != tc.pending {
 				t.Fatalf("pending=%v want %v", got, tc.pending)
+			}
+		})
+	}
+}
+
+func TestManagedObservesSAETargetHandshake(t *testing.T) {
+	const source = "02:00:00:00:00:00"
+	const target = "02:00:00:00:01:00"
+	const station = "02:00:00:00:02:00"
+	status := "id=0\naddress=" + station + "\nssid=mesh\nkey_mgmt=SAE\npmf=2\nbssid=" + target
+	for _, tc := range []struct {
+		name               string
+		states             []string
+		grace              time.Duration
+		complete, rejected bool
+	}{
+		{"native success", []string{"4WAY_HANDSHAKE", "COMPLETED"}, 200 * time.Millisecond, true, false},
+		{"stalled target permits recovery", []string{"4WAY_HANDSHAKE"}, 0, false, false},
+		{"unexpected target state", []string{"UNKNOWN"}, 0, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := 0
+			m := managedStation{id: "0", ssid: "mesh", stationMAC: station}
+			m.ctrl = managedCtrlFunc(func(cmd string, _ time.Duration) (string, error) {
+				if cmd != "STATUS" || n >= len(tc.states) {
+					t.Fatalf("unexpected request %s at %d", cmd, n)
+				}
+				state := tc.states[n]
+				n++
+				return status + "\nwpa_state=" + state, nil
+			})
+			ok, err := m.observeNative(source, target, time.Now().Add(tc.grace))
+			if ok != tc.complete || (err != nil) != tc.rejected || n != len(tc.states) {
+				t.Fatalf("complete=%v err=%v reads=%d", ok, err, n)
 			}
 		})
 	}
