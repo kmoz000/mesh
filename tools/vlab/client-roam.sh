@@ -22,6 +22,8 @@ setup_roam() {
 	akm=${1:-SAE}
 	case "$akm" in SAE|FT-SAE) ;; *) return 2 ;; esac
 	mkdir -p "$D"; chmod 700 "$D"; umask 077
+	IFS= read -r sae_passphrase < /proc/sys/kernel/random/uuid
+	[ -n "$sae_passphrase" ]
 	rmmod mac80211_hwsim 2>/dev/null || true
 	insmod mac80211_hwsim radios=3
 	set -- $(ls /sys/class/ieee80211 | sort -V)
@@ -70,7 +72,7 @@ ieee80211n=1
 wmm_enabled=1
 wpa=2
 wpa_key_mgmt=$akm
-sae_password=vlab-local-sim-only
+sae_password=${sae_passphrase}
 sae_pwe=1
 rsn_pairwise=CCMP
 ieee80211w=2
@@ -112,7 +114,7 @@ sae_pwe=1
 network={
 	ssid="vlab-roam"
 	key_mgmt=$akm
-	psk="vlab-local-sim-only"
+	psk="${sae_passphrase}"
 	ieee80211w=2
 	scan_freq=2412
 	bssid=$(bssid "$A")
