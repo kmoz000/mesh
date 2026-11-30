@@ -80,23 +80,15 @@ func runParentCapable(args []string) error {
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
 			return errors.New("invalid relay preflight arguments")
 		}
-		if _, err := backhaul.NewLinuxParentForwardVerifier(*source, *root); err != nil {
-			return fmt.Errorf("invalid source/root forwarding witness: %w", err)
+		if *measure != "" && (*port < 1 || *port > 65535 || *bytes > uint(backhaul.MaxParentSampleBytes)) {
+			return errors.New("invalid measurement port or size")
 		}
-		if *measure != "" {
-			if *port < 1 || *port > 65535 || *bytes > uint(backhaul.MaxParentSampleBytes) {
-				return errors.New("invalid measurement port or size")
-			}
-			_, err := backhaul.NewLinuxParentServiceSampler(*source, *measure, *ifname,
-				uint16(*port), *path, uint32(*bytes),
-				func(context.Context) (backhaul.ParentAssociation, error) {
-					return backhaul.ParentAssociation{}, backhaul.ErrParentTrialInvalid
-				})
-			if err != nil {
-				return fmt.Errorf("invalid measurement endpoint: %w", err)
-			}
+		cfg := parentTrialRuntimeConfig{
+			RootIP: *root, SourceIP: *source, DiscoverSource: *source == "",
+			Measure: parentTrialMeasureConfig{Enabled: *measure != "", Destination: *measure, Port: uint16(*port),
+				Resource: *path, Bytes: uint32(*bytes)},
 		}
-		return nil
+		return cfg.validateProbeConfig(*ifname)
 	default:
 		return errors.New("parent-capable requires root or relay")
 	}

@@ -122,10 +122,14 @@ func parentSourceIsLocal(reply, source string) bool {
 	return found == 1
 }
 
+func validDiscoveryPath(rootIP netip.Addr, station string) bool {
+	return rootIP.Is4() && rootIP.IsGlobalUnicast() && station != "" &&
+		station == filepath.Base(station) && station != "." && station != ".."
+}
+
 func discoverParentSource(ctx context.Context, root, station string, p parentSourceProbe) (string, error) {
 	rootIP, err := netip.ParseAddr(root)
-	if err != nil || !rootIP.Is4() || !rootIP.IsGlobalUnicast() || station == "" ||
-		station != filepath.Base(station) || station == "." || station == ".." {
+	if err != nil || !validDiscoveryPath(rootIP, station) {
 		return "", errors.New("invalid explicit root or station")
 	}
 	if p.run == nil || p.station == nil || p.master == nil {

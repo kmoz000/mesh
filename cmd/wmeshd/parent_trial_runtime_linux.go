@@ -31,6 +31,7 @@ type parentTrialRuntimeConfig struct {
 	DynamicTargets bool
 	RootIP         string
 	SourceIP       string
+	DiscoverSource bool
 	OwnerMarker    string
 	Measure        parentTrialMeasureConfig
 }
@@ -115,28 +116,63 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 	if _, ok := configuredParentTrialSecurity(manager.cfg); !ok {
 		return nil, errors.New("parent trial: no executable configured security profile")
 	}
-	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
-	if err != nil {
-		return nil, fmt.Errorf("parent trial: source/root probe: %w", err)
-	}
-	if cfg.Measure.Enabled {
-		// Validate the measurement contract before installing any worker. The
-		// actual association readback is bound to the owned link at trial time.
-		_, err := backhaul.NewLinuxParentServiceSampler(cfg.SourceIP,
-			cfg.Measure.Destination, manager.cfg.IfName, cfg.Measure.Port,
-			cfg.Measure.Resource, cfg.Measure.Bytes,
-			func(context.Context) (backhaul.ParentAssociation, error) {
-				return backhaul.ParentAssociation{}, backhaul.ErrParentTrialInvalid
-			})
-		if err != nil {
-			return nil, fmt.Errorf("parent trial: invalid measurement endpoint: %w", err)
-		}
+	if err := cfg.validateProbeConfig(manager.cfg.IfName); err != nil {
+		return nil, err
 	}
 	run := func(d wmproto.PathDirective, current [6]byte) wmproto.PathOutcome {
-		return runRuntimeParentTrial(manager, cfg, forward, current, d)
+		return runRuntimeParentTrial(manager, cfg, current, d)
 	}
 	w := agent.NewQualifiedPathTrialWorker(run)
 	return w, nil
+}
+
+func (cfg parentTrialRuntimeConfig) validateProbeConfig(ifname string) error {
+	root, err := netip.ParseAddr(cfg.RootIP)
+	if err != nil {
+		return err
+	}
+	var source netip.Addr
+	if cfg.DiscoverSource {
+		if cfg.SourceIP != "" || !validDiscoveryPath(root, ifname) {
+			return errors.New("parent trial: source discovery needs an explicit IPv4 root, a station and no fixed source")
+		}
+	} else {
+		v, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
+		if err != nil {
+			return fmt.Errorf("parent trial: source/root probe: %w", err)
+		}
+		source = v.Source
+	}
+	m := cfg.Measure
+	if m.Enabled {
+		dst, err := netip.ParseAddr(m.Destination)
+		if err != nil || dst.Is4() != root.Is4() || dst == source ||
+			!backhaul.ValidParentSampleEndpoint(dst, ifname, m.Port, m.Resource, m.Bytes) {
+			return errors.New("parent trial: invalid measurement endpoint")
+		}
+	}
+	return nil
+}
+
+// Resolve again before a directive and pin the returned source for the whole
+// trial, including both forwarding checks and the optional service comparison.
+func (cfg parentTrialRuntimeConfig) forwardVerifier(ifname string) (backhaul.LinuxParentForwardVerifier, error) {
+	source := cfg.SourceIP
+	if cfg.DiscoverSource {
+		var err error
+		source, err = discoverParentSource(context.Background(), cfg.RootIP, ifname, liveParentSourceProbe())
+		if err != nil {
+			return backhaul.LinuxParentForwardVerifier{}, err
+		}
+	}
+	v, err := backhaul.NewLinuxParentForwardVerifier(source, cfg.RootIP)
+	if err == nil && cfg.Measure.Enabled {
+		dst, _ := netip.ParseAddr(cfg.Measure.Destination)
+		if v.Source == dst {
+			return backhaul.LinuxParentForwardVerifier{}, errors.New("parent trial: measurement endpoint is local")
+		}
+	}
+	return v, err
 }
 
 // startParentReadinessWorker keeps control-socket reads, route inspection and
@@ -193,7 +229,7 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 	if err != nil || (!cfg.DynamicTargets && current.BSSID == cfg.TargetBSSID) || current.SSID != linkCfg.SSID {
 		return absent, cachedCandidate{}
 	}
-	forward, err := backhaul.NewLinuxParentForwardVerifier(cfg.SourceIP, cfg.RootIP)
+	forward, err := cfg.forwardVerifier(linkCfg.IfName)
 	if err != nil {
 		return absent, cachedCandidate{}
 	}
@@ -386,7 +422,7 @@ func eligibleRuntimeParentCandidates(candidates []backhaul.Candidate, radio uint
 }
 
 func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfig,
-	forward backhaul.LinuxParentForwardVerifier, expectedCurrent [6]byte, d wmproto.PathDirective) wmproto.PathOutcome {
+	expectedCurrent [6]byte, d wmproto.PathDirective) wmproto.PathOutcome {
 	reject := func(stage string) wmproto.PathOutcome {
 		fmt.Printf("parent-trial: rejected id=%d stage=%s\n", d.ID, stage)
 		return wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
@@ -415,6 +451,10 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 			manager.endParentTrial()
 		}
 	}()
+	forward, err := cfg.forwardVerifier(manager.cfg.IfName)
+	if err != nil {
+		return reject("source_path")
+	}
 	if backhaul.CheckAPChannel(manager.cfg.Phy, int(d.FrequencyMHz)) != nil {
 		return reject("radio_channel")
 	}
@@ -445,7 +485,7 @@ func runRuntimeParentTrial(manager *backhaulManager, cfg parentTrialRuntimeConfi
 	}
 	var improvement backhaul.ParentTrialImprovement
 	if cfg.Measure.Enabled {
-		sampler, err := backhaul.NewLinuxParentServiceSampler(cfg.SourceIP, cfg.Measure.Destination,
+		sampler, err := backhaul.NewLinuxParentServiceSampler(forward.Source.String(), cfg.Measure.Destination,
 			manager.cfg.IfName, cfg.Measure.Port, cfg.Measure.Resource, cfg.Measure.Bytes, trial.ObserveForSample)
 		if err != nil {
 			return reject("service_sampler")

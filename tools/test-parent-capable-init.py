@@ -57,13 +57,13 @@ if len(sys.argv) > 1 and sys.argv[1] == 'parent-capable':
             if not flags['-station-if'] or root == source or root.version != 4 or source.version != 4:
                 raise ValueError('unowned root route')
         elif role == 'relay':
-            source = ipaddress.ip_address(flags['-source-ip'])
+            source = ipaddress.ip_address(flags['-source-ip']) if flags['-source-ip'] else None
             root = ipaddress.ip_address(flags['-root-ip'])
-            if source == root or source.version != root.version:
+            if (source and (source == root or source.version != root.version)) or (not source and (root.version != 4 or not flags['-station-if'])):
                 raise ValueError('invalid source/root')
             if flags['-measure-ip']:
                 measure = ipaddress.ip_address(flags['-measure-ip'])
-                if measure.version != source.version or measure == source or not 1 <= int(flags['-measure-port']) <= 65535 or not flags['-measure-path'].startswith('/') or not 1048576 <= int(flags['-measure-bytes']) <= 67108864:
+                if measure.version != root.version or measure == source or not 1 <= int(flags['-measure-port']) <= 65535 or not flags['-measure-path'].startswith('/') or not 1048576 <= int(flags['-measure-bytes']) <= 67108864:
                     raise ValueError('invalid measurement')
         else:
             raise ValueError('invalid role')
@@ -181,7 +181,7 @@ procd_set_param() {
                      '-parent-trial-source-ip'):
             self.assertIn(flag, argv)
         self.assertEqual(argv[argv.index('-parent-trial-root-ip')+1], '10.77.0.1')
-        for missing in ('backhaul_radio', 'parent_root_ip', 'parent_source_ip'):
+        for missing in ('backhaul_radio', 'parent_root_ip'):
             result, argv = self.run_service(**dict(ready, **{missing: ''}))
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('-parent-trial-experimental', argv)
@@ -210,14 +210,11 @@ procd_set_param() {
     def test_capable_discovers_only_omitted_source_for_explicit_root(self):
         ready = dict(backhaul_ssid='wmesh-bh', backhaul_radio='wifi2',
                      parent_root_ip='10.77.0.1', parent_source_ip='')
-        result, argv = self.run_service(**dict(ready, _discovered_source='10.77.0.3'))
+        result, argv = self.run_service(**ready)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('-parent-trial-experimental', argv)
-        self.assertEqual(argv[argv.index('-parent-trial-source-ip')+1], '10.77.0.3')
-        for selected in ('', '10.77.0.1', 'not-an-ip'):
-            result, argv = self.run_service(**dict(ready, _discovered_source=selected))
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertNotIn('-parent-trial-experimental', argv)
+        self.assertIn('-parent-trial-discover-source', argv)
+        self.assertNotIn('-parent-trial-source-ip', argv)
         # An explicit source bypasses discovery; explicit auto remains strict.
         result, argv = self.run_service(**dict(ready, parent_source_ip='10.77.0.4',
                                                _discovered_source='10.77.0.3'))

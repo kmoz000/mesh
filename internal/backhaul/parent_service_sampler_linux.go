@@ -56,15 +56,21 @@ func NewLinuxParentServiceSampler(source, destination, ifname string, port uint1
 		return nil, ErrParentTrialInvalid
 	}
 	dst, err := netip.ParseAddr(destination)
-	if err != nil || !src.IsGlobalUnicast() || !dst.IsGlobalUnicast() ||
-		src.Is4() != dst.Is4() || src == dst || ifname == "" || strings.ContainsAny(ifname, "/ \t\r\n") || port == 0 ||
-		!strings.HasPrefix(resource, "/") || strings.ContainsAny(resource, "?#\r\n") ||
-		sampleBytes < MinParentSampleBytes || sampleBytes > MaxParentSampleBytes || observe == nil {
+	if err != nil || !src.IsGlobalUnicast() || src.Is4() != dst.Is4() || src == dst || observe == nil ||
+		!ValidParentSampleEndpoint(dst, ifname, port, resource, sampleBytes) {
 		return nil, ErrParentTrialInvalid
 	}
 	return &LinuxParentServiceSampler{source: src, destination: dst, ifname: ifname,
 		port: port, resource: resource, bytes: sampleBytes, observe: observe,
 		networkState: sampleNetworkState}, nil
+}
+
+// ValidParentSampleEndpoint validates the operator's measurement contract before
+// a cold-start relay has a local address to bind.
+func ValidParentSampleEndpoint(dst netip.Addr, ifname string, port uint16, resource string, sampleBytes uint32) bool {
+	return dst.IsGlobalUnicast() && ifname != "" && !strings.ContainsAny(ifname, "/ \t\r\n") && port != 0 &&
+		strings.HasPrefix(resource, "/") && !strings.ContainsAny(resource, "?#\r\n") &&
+		sampleBytes >= MinParentSampleBytes && sampleBytes <= MaxParentSampleBytes
 }
 
 func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association ParentAssociation) (PathServiceSample, error) {

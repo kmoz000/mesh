@@ -54,7 +54,8 @@ config wmesh 'global'
 	# Use this OR the boot-scoped receipt above, never both.
 	option parent_admin_station_bindings ''
 	option parent_degraded_trials '0'
-	# Relay: existing backhaul source and reachable root forwarding witness.
+	# Relay: reachable root forwarding witness. In capable mode a blank source
+	# follows the owned station route once the station has an address.
 	option parent_source_ip ''
 	option parent_root_ip ''
 	option parent_owner_marker ''

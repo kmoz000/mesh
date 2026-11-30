@@ -1900,6 +1900,7 @@ func runAgent(args []string) error {
 	parentTargetNode := fs.String("parent-trial-target-node", "", "independently verified target node ID for parent trials")
 	parentTargetBSSID := fs.String("parent-trial-target-bssid", "", "independently verified exact target AP BSSID")
 	parentRootIP := fs.String("parent-trial-root-ip", "", "reachable root probe IP on the backhaul path")
+	parentDiscoverSource := fs.Bool("parent-trial-discover-source", false, "resolve the source from the owned station route to the configured IPv4 root")
 	parentSourceIP := fs.String("parent-trial-source-ip", "", "retained backhaul source IP for root probe")
 	parentOwnerMarker := fs.String("parent-trial-owner-marker", "", "optional short-lived root-owned proof for adopted STA profile")
 	parentMeasure := fs.Bool("parent-trial-measure-experimental", false, "require measured source-bound service improvement before committing a parent trial")
@@ -1931,6 +1932,9 @@ func runAgent(args []string) error {
 	if !*parentMeasure && (*parentMeasureIP != "" || *parentMeasurePort != 0 ||
 		*parentMeasurePath != "" || *parentMeasureBytes != 0) {
 		return errors.New("parent trial measurement endpoint requires -parent-trial-measure-experimental")
+	}
+	if *parentDiscoverSource && (!*parentTrial || *parentSourceIP != "") {
+		return errors.New("parent source discovery requires a parent trial and no fixed source IP")
 	}
 	if *parentDiscovered && (!*parentTrial || *parentTargetNode != "" || *parentTargetBSSID != "") {
 		return errors.New("discovered parent targets require a guarded trial and no fixed target flags")
@@ -2111,7 +2115,7 @@ func runAgent(args []string) error {
 		Enabled: *parentTrial, ProtocolV3: *protocolV3,
 		DynamicTargets: *parentDiscovered,
 		TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
-		RootIP: *parentRootIP, SourceIP: *parentSourceIP,
+		RootIP: *parentRootIP, SourceIP: *parentSourceIP, DiscoverSource: *parentDiscoverSource,
 		OwnerMarker: *parentOwnerMarker,
 		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure,
 			Destination: *parentMeasureIP, Port: uint16(*parentMeasurePort),

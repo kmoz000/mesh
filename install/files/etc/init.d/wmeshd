@@ -168,8 +168,7 @@ start_service() {
 
 	# Configure the supported v3 roles through normal procd startup.
 	# Only switching nodes need a local forwarding and rollback witness.
-	local parent_mode parent_reason bindings admin_bindings root_ip source_ip capable_source_ip owner_marker degraded capable_mode
-	capable_source_ip=''
+	local parent_mode parent_reason bindings admin_bindings root_ip source_ip owner_marker degraded capable_mode
 	local measure_ip measure_port measure_path measure_bytes
 	config_get parent_mode global parent_mode 'off'
 	capable_mode=0
@@ -202,19 +201,8 @@ start_service() {
 			if [ -n "$root_ip" ] && [ -n "$bh_ssid" ] &&
 				[ -n "$bh_radio" ] && [ -n "$bh_key_file" ] &&
 				[ -f "$bh_key_file" ] && [ -r "$bh_key_file" ] && [ -s "$bh_key_file" ]; then
-				# Capability mode may derive an omitted source only from the
-				# kernel-selected route to this explicit root, after cameshd
-				# proves the intended station or its bridge egress owns it.
-				# Explicit auto and an explicit source retain their strict path.
-				if [ -z "$source_ip" ]; then
-					if source_ip=$("$BIN" parent-capable source -root-ip "$root_ip" -station-if "$bh_sta_if" 2>&1); then
-						:
-					else
-						echo "cameshd: capable source discovery failed: $source_ip; continuing without parent switching" >&2
-						source_ip=''
-					fi
-				fi
-				if [ -n "$source_ip" ]; then
+				# The relay validates an omitted source against the owned path at
+				# runtime, once association and address assignment have completed.
 				config_get measure_ip global parent_measure_ip ''
 				config_get measure_port global parent_measure_port '8080'
 				config_get measure_path global parent_measure_path '/probe.bin'
@@ -222,11 +210,9 @@ start_service() {
 				if parent_reason=$("$BIN" parent-capable relay -source-ip "$source_ip" -root-ip "$root_ip" \
 					-station-if "$bh_sta_if" -measure-ip "$measure_ip" -measure-port "$measure_port" \
 					-measure-path "$measure_path" -measure-bytes "$measure_bytes" 2>&1); then
-					capable_source_ip="$source_ip"
 					parent_mode=auto
 				else
 					echo "cameshd: capable relay preflight failed: $parent_reason; continuing without parent switching" >&2
-				fi
 				fi
 			fi
 		fi
@@ -261,13 +247,17 @@ start_service() {
 		else
 			config_get root_ip global parent_root_ip ''
 			config_get source_ip global parent_source_ip ''
-			[ -z "$source_ip" ] && [ -n "$capable_source_ip" ] && source_ip="$capable_source_ip"
-			[ -n "$root_ip" ] && [ -n "$source_ip" ] && [ -n "$bh_ssid" ] && { [ "$capable_mode" = 1 ] || [ -z "$mlo_ssid" ]; } || {
+			[ -n "$root_ip" ] && { [ "$capable_mode" = 1 ] || [ -n "$source_ip" ]; } && [ -n "$bh_ssid" ] && { [ "$capable_mode" = 1 ] || [ -z "$mlo_ssid" ]; } || {
 				echo 'cameshd: parent_mode auto requires single-link backhaul, parent_root_ip and parent_source_ip on a relay' >&2
 				return 1
 			}
 			set -- "$@" -parent-trial-experimental -parent-trial-discovered-target-experimental \
-				-parent-trial-root-ip "$root_ip" -parent-trial-source-ip "$source_ip"
+				-parent-trial-root-ip "$root_ip"
+			if [ -n "$source_ip" ]; then
+				set -- "$@" -parent-trial-source-ip "$source_ip"
+			else
+				set -- "$@" -parent-trial-discover-source
+			fi
 			config_get owner_marker global parent_owner_marker ''
 			[ -n "$owner_marker" ] && set -- "$@" -parent-trial-owner-marker "$owner_marker"
 			config_get measure_ip global parent_measure_ip ''

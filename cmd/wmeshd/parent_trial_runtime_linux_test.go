@@ -71,6 +71,43 @@ func TestDiscoveredParentTrialRequiresSeparateOptInAndNoFixedTarget(t *testing.T
 	}
 }
 
+func TestParentCapableWaitsForLocalSource(t *testing.T) {
+	manager := &backhaulManager{cfg: backhaul.Config{SSID: "mesh", SAEPassword: "key", Phy: 2, IfName: "mesh0"}}
+	cfg := parentTrialRuntimeConfig{Enabled: true, ProtocolV3: true, DynamicTargets: true,
+		RootIP: "192.0.2.1", DiscoverSource: true,
+		Measure: parentTrialMeasureConfig{Enabled: true, Destination: "192.0.2.1",
+			Port: 8080, Resource: "/probe.bin", Bytes: backhaul.MinParentSampleBytes}}
+	worker, err := newRuntimeParentTrialWorker(cfg, manager)
+	if err != nil || worker == nil {
+		t.Fatalf("worker before association: %v", err)
+	}
+	ready, _ := runtimeParentReadiness(cfg, manager, &parentDiscovery{})
+	if ready.Present || worker.Queue(wmproto.PathDirective{ID: 1}) {
+		t.Fatal("worker armed without an owned association")
+	}
+	for _, change := range []func(*parentTrialRuntimeConfig){
+		func(c *parentTrialRuntimeConfig) { c.SourceIP = "192.0.2.3" },
+		func(c *parentTrialRuntimeConfig) { c.RootIP = "2001:db8::1" },
+		func(c *parentTrialRuntimeConfig) { c.RootIP = "127.0.0.1" },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Destination = "2001:db8::2" },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Port = 0 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Bytes = 8 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Resource = "other" },
+	} {
+		bad := cfg
+		change(&bad)
+		if err := bad.validateProbeConfig("mesh0"); err == nil {
+			t.Errorf("accepted invalid deferred source config %+v", bad)
+		}
+	}
+	cfg.DiscoverSource = false
+	cfg.SourceIP, cfg.RootIP = "2001:db8:0:0::a", "2001:db8::1"
+	cfg.Measure.Destination = "2001:db8::a"
+	if err := cfg.validateProbeConfig("mesh0"); err == nil {
+		t.Error("accepted equivalent source and measurement destination")
+	}
+}
+
 func TestDiscoveredParentCandidateIsFreshCompatibleUniqueAndDeterministic(t *testing.T) {
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
 	current := backhaul.ParentAssociation{BSSID: [6]byte{2, 1, 2, 3, 4, 5}, SSID: "mesh", FrequencyMHz: 5955}
