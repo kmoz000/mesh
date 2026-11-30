@@ -21,3 +21,16 @@ Run the regression on Linux inside a disposable network namespace with the ip co
 WMESH_TEST_WIRED_NETNS=1 go test ./cmd/wmeshd -run '^TestWiredCarrierLinuxHandoff$' -count=5 -v
 go test ./internal/uplink -run TestCarrierEventNoiseCannotAdvanceHealthyDebounce
 ```
+
+## Bridges with multiple IPv4 addresses
+
+A second Linux namespace experiment assigned four IPv4 addresses to the relay bridge. The same manager polled every 500 ms in both arms, starting with the wired carrier down and the mesh interface ready. Time runs from process launch through the first tick and ends when sysfs shows that the mesh port alone belongs to the relay bridge.
+
+| Duplicate-address probes | Three observed launch-to-handoff times | Median |
+| --- | --- | ---: |
+| Three rounds per address in sequence | 1,777 / 1,766 / 1,773 ms | 1,773 ms |
+| Probe all addresses in each of three rounds | 849 / 844 / 840 ms | 844 ms |
+
+An independent capture on the far side of the mesh veth counted three outgoing requests for each of the four addresses in every run. Assigning the fourth address to the far side caused the manager to refuse the switch and preserve wired ownership. The isolated bridge suite also passed with that duplicate on its fourth address. These timings measure Linux bridge selection; the previous table independently measures the event-driven wakeup.
+
+The IPv4 gateway lookup and AF_PACKET protocol selection passed the uplink unit suite both on native Linux ARM64 and under big-endian Linux MIPS emulation. The MIPS run exercised address decoding and packet-protocol field encoding. It did not use physical MIPS radios.
