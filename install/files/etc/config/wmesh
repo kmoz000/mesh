@@ -18,6 +18,7 @@ config wmesh 'global'
 	# On QSDK, choose 'auto-ath' with WDS and Multi-AP enabled for native
 	# four-address clients. The supervisor creates a free dedicated ath4..ath31.
 	option root_ap_if 'wmbh0'
+	# 2g requires auto-ath/WDS, matching control and center (1–13), width 20.
 	option root_ap_band '6g'
 	option root_ap_bridge 'br-lan'
 	# Set to 0 when the network service owns addressing on this bridge.

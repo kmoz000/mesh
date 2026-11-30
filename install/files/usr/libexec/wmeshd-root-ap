@@ -112,7 +112,68 @@ numeric_ap_ready() {
 	[ "${master##*/}" = "$bridge" ]
 }
 
+# Verify the target frequency on this PHY under its live regulatory domain.
+# The selected HT20 band and AP mode must both be advertised. Accept only
+# an unrestricted frequency entry with a numeric transmit power.
+check_2g_capability() {
+	case "$channel" in [1-9]|1[0-3]) :;; *) return 1;; esac
+	[ "$center" = "$channel" ] && [ "$width" = 20 ] || return 1
+	wiphy=$(iw phy "$phy" info 2>/dev/null) || return 1
+	printf '%s\n' "$wiphy" | awk -v freq="$((2407 + 5 * channel))" -v ch="[$channel]" '
+		/Supported interface modes:/ { modes=1; next }
+		modes && $1=="*" { if ($2=="AP" && NF==2) ap=1; next }
+		{ modes=0 }
+		$1=="Band" { ht=0; band=1; next }
+		band && ($1=="HT20" || $1=="HT20/HT40") { ht=1 }
+		$1=="*" && $2==freq && $3=="MHz" && $4==ch {
+			count++
+			if (ht && NF==6 && $5 ~ /^[(]-?[0-9]+([.][0-9]+)?$/ && $6=="dBm)") usable=1
+		}
+		END { exit !(ap && usable && count==1) }'
+}
+
+# All active siblings must already be on this exact channel and width. Match
+# the beacon interval on every active AP and refuse unobservable VIFs.
+check_2g_siblings() {
+	shared_beacon=
+	for nic in "$net_root"/*; do
+		name=${nic##*/}
+		[ "$name" != "$radio" ] && [ "$name" != "$ifname" ] || continue
+		link=$(readlink "$nic/phy80211" 2>/dev/null) || continue
+		[ "${link##*/}" = "$phy" ] || continue
+		flags=$(cat "$nic/flags" 2>/dev/null) || return 1
+		case "$flags" in 0x*) digits=${flags#0x};; *) return 1;; esac
+		case "$digits" in ''|*[!a-fA-F0-9]*) return 1;; esac
+		[ $((flags & 1)) != 0 ] || continue
+		info=$(iw dev "$name" info 2>/dev/null) || return 1
+		printf '%s\n' "$info" | awk -v ch="$channel" -v f="$freq" '
+			$1=="channel" { count++; if ($2==ch && $3=="(" f && $4=="MHz)," && $5=="width:" && $6==20 && $7=="MHz," && $8=="center1:" && $9==f && $10=="MHz" && NF==10) ok=1 }
+			END {exit !(ok && count==1)}' || return 1
+		kind=$(printf '%s\n' "$info" | awk '$1=="type" {print $2}') || return 1
+		case "$kind" in
+			AP)
+				st=$(hostapd_cli -p "/var/run/hostapd-$radio" -i "$name" status 2>/dev/null) || return 1
+				printf '%s\n' "$st" | grep -qx 'state=ENABLED' || return 1
+				printf '%s\n' "$st" | grep -Fqx "freq=$freq" || return 1
+				value=$(printf '%s\n' "$st" | sed -n 's/^beacon_int=//p')
+				case "$value" in ''|0*|*[!0-9]*) return 1;; esac
+				[ -z "$shared_beacon" ] || [ "$shared_beacon" = "$value" ] || return 1
+				shared_beacon=$value;;
+			managed) :;;
+			*) return 1;;
+		esac
+	done
+	beacon=${shared_beacon:-100}
+}
+
 numeric_ap_parameters() {
+	if [ "$band" = 2g ]; then
+		check_2g_capability || return 1
+		freq=$((2407 + 5 * channel))
+		center_freq=$freq
+		check_2g_siblings
+		return $?
+	fi
 	if [ "$band" = 6g ]; then base_mhz=5950; else base_mhz=5000; fi
 	case "$channel:$center" in *[!0-9:]*|:*|*:) return 1;; esac
 	freq=$((base_mhz + 5 * channel))
@@ -160,9 +221,13 @@ case "$ifname" in wmbh*) :;; auto-ath) [ "$wds" = 1 ] || exit 1; auto_ath=1;; *)
 [ "$wds" = 0 ] || [ "$wds" = 1 ] || exit 1
 [ "$multi_ap" = 0 ] || [ "$multi_ap" = 1 ] || exit 1
 [ "$multi_ap" = 0 ] || [ "$wds" = 1 ] || exit 1
-[ "$band" = 5g ] || [ "$band" = 6g ] || exit 1
-[ -n "$width" ] || { [ "$band" = 6g ] && width=160 || width=80; }
-case "$band:$width" in 6g:160|6g:320|5g:80) :;; *) exit 1;; esac
+case "$band" in
+2g) [ "$auto_ath" = 1 ] && [ "$wds" = 1 ] && [ "$quota_pending" = 0 ] || exit 1; width=${width:-20};;
+5g) width=${width:-80};;
+6g) width=${width:-160};;
+*) exit 1;;
+esac
+case "$band:$width" in 6g:160|6g:320|5g:80|2g:20) :;; *) exit 1;; esac
 if [ "$auto_ath" = 1 ]; then
 	ready_dir=$(mktemp -d /tmp/run/wmeshd-ap-ready.XXXXXX) || exit 1
 else
@@ -176,6 +241,9 @@ while :; do
 	phy=${phy_path##*/}
 	case "$phy" in phy[0-9]*) :;; *) sleep 2; continue;; esac
 	[ -d "$net_root/$bridge/bridge" ] && [ -r "$sae_file" ] || { sleep 2; continue; }
+	if [ "$band" = 2g ]; then
+		numeric_ap_parameters || { sleep 2; continue; }
+	fi
 	if [ "$quota_pending" = 1 ]; then
 		"$bin" qsdk-limit -radio "$radio" -apply ||
 			echo "cameshd: retaining native TDMA profile before starting $ifname" >&2
@@ -226,6 +294,12 @@ while :; do
 	# The address belongs to the existing root bridge, not a transient vdev.
 	ensure_bridge_address || { sleep 2; continue; }
 	[ "$auto_ath" = 0 ] || rm -f "$run_dir/qsdk-ready"
+	if [ "$band" = 2g ]; then
+		rendered_beacon=$beacon
+		if ! owns_ap || ! numeric_ap_parameters || [ "$beacon" != "$rendered_beacon" ]; then
+			sleep 2; continue
+		fi
+	fi
 	hostapd "$config" &
 	child=$!
 	if [ "$auto_ath" = 1 ]; then

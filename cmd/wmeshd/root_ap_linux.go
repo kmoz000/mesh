@@ -72,6 +72,7 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 		return "", errors.New("invalid root AP interface, bridge, SSID, radio, channel, center or key")
 	}
 	var radioProfile string
+	mode := "a"
 	switch c.Band {
 	case "6g":
 		width := c.WidthMHz
@@ -94,6 +95,13 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 		default:
 			return "", errors.New("6 GHz root AP width must be 160 or 320 MHz")
 		}
+	case "2g":
+		if !c.WDS || !isQSDKWDSAPName(c.Interface) || (c.WidthMHz != 0 && c.WidthMHz != 20) ||
+			c.Channel < 1 || c.Channel > 13 || c.Channel != c.Center {
+			return "", errors.New("2.4 GHz root AP requires a numeric QSDK WDS interface and HT20 channel 1–13 with matching center")
+		}
+		mode = "g"
+		radioProfile = "ieee80211n=1\n"
 	case "5g":
 		if c.WidthMHz != 0 && c.WidthMHz != 80 {
 			return "", errors.New("5 GHz root AP width must be 80 MHz")
@@ -109,7 +117,7 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 		}
 		radioProfile = fmt.Sprintf("ieee80211n=1\nieee80211ac=1\nieee80211ax=1\nieee80211be=1\nht_capab=%s\neht_oper_chwidth=1\neht_oper_centr_freq_seg0_idx=%d\n", secondaryOffset, c.Center)
 	default:
-		return "", errors.New("root AP band must be 5g or 6g")
+		return "", errors.New("root AP band must be 2g, 5g or 6g")
 	}
 	wds := ""
 	if c.WDS {
@@ -124,7 +132,7 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 	}
 	sae := "sae_pwe=2"
 	cipher := "wpa_pairwise=CCMP"
-	if isQSDKWDSAPName(c.Interface) && c.MultiAPBackhaul {
+	if c.Band == "2g" || isQSDKWDSAPName(c.Interface) && c.MultiAPBackhaul {
 		sae, cipher = "sae_pwe=1", "rsn_pairwise=CCMP"
 		if c.Band == "5g" {
 			// The qualified T2 hostapd advertised the 80 MHz layout to
@@ -132,8 +140,8 @@ func renderRootAPConfig(c rootAPConfig, password string) (string, error) {
 			radioProfile += fmt.Sprintf("op_class=128\nvht_oper_chwidth=1\nvht_oper_centr_freq_seg0_idx=%d\nhe_oper_chwidth=1\nhe_oper_centr_freq_seg0_idx=%d\n", c.Center, c.Center)
 		}
 	}
-	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%s%sssid=%s\nhw_mode=a\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\n%s\nieee80211w=2\n%s\n",
-		c.Interface, c.Radio, c.Bridge, wds, multiAP, c.SSID, c.Channel, radioProfile, password, sae, cipher), nil
+	return fmt.Sprintf("interface=%s\ndriver=nl80211\nctrl_interface=/var/run/hostapd-%s\nbridge=%s\n%s%sssid=%s\nhw_mode=%s\nchannel=%d\n%swmm_enabled=1\nwpa=2\nwpa_key_mgmt=SAE\nsae_password=%s\n%s\nieee80211w=2\n%s\n",
+		c.Interface, c.Radio, c.Bridge, wds, multiAP, c.SSID, mode, c.Channel, radioProfile, password, sae, cipher), nil
 }
 
 func writePrivateAtomic(path string, data []byte) error {
@@ -217,12 +225,12 @@ func rootAPRender(args []string) error {
 	output := fs.String("output", "", "private hostapd config output path")
 	iface := fs.String("if", "wmbh0", "dedicated AP interface")
 	radio := fs.String("radio", "wifi2", "QSDK radio interface")
-	band := fs.String("band", "6g", "5g or 6g radio profile")
+	band := fs.String("band", "6g", "2g, 5g or 6g radio profile")
 	bridge := fs.String("bridge", "br-lan", "root bridge")
 	ssid := fs.String("ssid", "wmesh-bh", "backhaul SSID")
-	channel := fs.Int("channel", 129, "6 GHz control channel")
+	channel := fs.Int("channel", 129, "control channel")
 	center := fs.Int("center", 143, "operating center channel (143 for 160 MHz; 159 for 320 MHz on channel 129)")
-	width := fs.Int("width", 0, "6 GHz width: 160 (default) or 320 MHz; 5 GHz width: 80 MHz")
+	width := fs.Int("width", 0, "2.4 GHz: 20 MHz; 5 GHz: 80 MHz; 6 GHz: 160 or 320 MHz")
 	beacon := fs.Int("beacon", 0, "same-PHY stock AP beacon interval for a numeric QSDK WDS VAP")
 	wds := fs.Bool("wds", false, "allow four-address station forwarding into the configured bridge")
 	multiAP := fs.Bool("multi-ap-backhaul", false, "advertise a Multi-AP backhaul BSS; requires -wds")

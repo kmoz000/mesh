@@ -457,3 +457,33 @@ func TestNumericAPShutdownRemovesOnlyExactGeneratedFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestRootAP2GHzNativeHT20(t *testing.T) {
+	base := rootAPConfig{Interface: "ath4", Radio: "wifi0", Band: "2g", Bridge: "br-c", SSID: "secure", Channel: 11, Center: 11, WidthMHz: 20, WDS: true}
+	for _, multi := range []bool{false, true} {
+		cfg := base
+		cfg.MultiAPBackhaul = multi
+		out, err := renderRootAPConfig(cfg, strings.Repeat("a", 64))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range []string{"hw_mode=g", "channel=11", "ieee80211n=1", "wds_sta=1", "wds_bridge=br-c", "wpa_key_mgmt=SAE", "sae_pwe=1", "ieee80211w=2", "rsn_pairwise=CCMP"} {
+			if !strings.Contains(out, "\n"+line+"\n") {
+				t.Fatalf("missing %s", line)
+			}
+		}
+		if strings.Contains(out, "HT40") || strings.Contains(out, "ieee80211ac") || strings.Contains(out, "eht_oper") || strings.Contains(out, "multi_ap=1") != multi {
+			t.Fatal("unexpected 2.4 GHz capability settings")
+		}
+	}
+	for _, change := range []func(*rootAPConfig){
+		func(c *rootAPConfig) { c.Center = 7 }, func(c *rootAPConfig) { c.Channel = 14; c.Center = 14 },
+		func(c *rootAPConfig) { c.WidthMHz = 40 }, func(c *rootAPConfig) { c.Interface = "wmbh0" }, func(c *rootAPConfig) { c.WDS = false },
+	} {
+		c := base
+		change(&c)
+		if _, err := renderRootAPConfig(c, strings.Repeat("b", 64)); err == nil {
+			t.Fatal(c)
+		}
+	}
+}
