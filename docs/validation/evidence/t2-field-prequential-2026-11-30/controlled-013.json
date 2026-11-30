@@ -1,0 +1,121 @@
+{
+  "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+  "interface": "csta5",
+  "missing_counters": 0,
+  "model_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+  "models": {
+    "always_healthy": {
+      "false_warnings_per_observed_hour": null,
+      "negative_hours": 0.0,
+      "negative_warnings": 0,
+      "onsets_missed": 0,
+      "onsets_unobservable": 2,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 0,
+      "positive_warnings": 0
+    },
+    "frozen": {
+      "false_warnings_per_observed_hour": null,
+      "negative_hours": 0.0,
+      "negative_warnings": 0,
+      "onsets_missed": 0,
+      "onsets_unobservable": 2,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 0,
+      "positive_warnings": 0
+    },
+    "preupdate_student": {
+      "false_warnings_per_observed_hour": null,
+      "negative_hours": 0.0,
+      "negative_warnings": 0,
+      "onsets_missed": 0,
+      "onsets_unobservable": 2,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 0,
+      "positive_warnings": 0
+    },
+    "previous_teacher": {
+      "false_warnings_per_observed_hour": null,
+      "negative_hours": 0.0,
+      "negative_warnings": 0,
+      "onsets_missed": 0,
+      "onsets_unobservable": 2,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 0,
+      "positive_warnings": 0
+    }
+  },
+  "peer": "06:03:7f:12:46:46",
+  "provenance": {
+    "excluded_fixture_teardown_attempts": 76,
+    "kind": "controlled",
+    "model_path": "docs/validation/evidence/v2-trained/synthetic.bundle",
+    "service_destination": "198.18.88.4:5202",
+    "service_interface": "cawlan5",
+    "service_path": "docs/validation/evidence/t2-ai5-controlled-root-2026-11-30/raw/service.jsonl",
+    "service_sha256": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
+    "service_source": "198.18.88.5",
+    "service_stop_uptime_ms": 319734280.0,
+    "source_commit": "d64c057",
+    "trace_path": "docs/validation/evidence/t2-ai5-controlled-root-2026-11-30/raw/predict-013.jsonl"
+  },
+  "rf_presence_masks": {
+    "995": 3
+  },
+  "rf_sha256": "7ef195108f82dd5a50326bcb4da9b830315fe1042748c62e22fe5b512d8cc461",
+  "role": "holdout",
+  "scored_rf": 3,
+  "service_attempts": 1824,
+  "service_onset_uptime_ms": [
+    319650560,
+    319713660
+  ],
+  "service_onsets": 2,
+  "service_sha256": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
+  "window_rows": [
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 1,
+        "preupdate_student": 1,
+        "previous_teacher": 1
+      },
+      "sequence": 8,
+      "teacher": null,
+      "uptime_ms": 319740560
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 1,
+        "preupdate_student": 1,
+        "previous_teacher": 1
+      },
+      "sequence": 9,
+      "teacher": 0,
+      "uptime_ms": 319742560
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 1,
+        "preupdate_student": 1,
+        "previous_teacher": 0
+      },
+      "sequence": 10,
+      "teacher": 0,
+      "uptime_ms": 319744560
+    }
+  ],
+  "windows": {
+    "censored": 3,
+    "negative": 0,
+    "positive": 0
+  }
+}

@@ -5,6 +5,9 @@ import unittest
 spec = importlib.util.spec_from_file_location('evaluate', Path(__file__).with_name('evaluate.py'))
 e = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(e)
+ss = importlib.util.spec_from_file_location('summarize', Path(__file__).with_name('summarize.py'))
+s = importlib.util.module_from_spec(ss)
+ss.loader.exec_module(s)
 
 
 def probes(fail_start=None, late=None):
@@ -18,6 +21,16 @@ def probes(fail_start=None, late=None):
 
 
 class FieldEvaluationTest(unittest.TestCase):
+    def test_summary_refuses_duplicate_session(self):
+        base = dict(boot='b', interface='i', peer='p', model_sha256='m', service_sha256='s',
+                    role='holdout', rf_sha256='r', service_onset_uptime_ms=[],
+                    provenance=dict(service_stop_uptime_ms=100, excluded_fixture_teardown_attempts=0, kind='controlled'),
+                    window_rows=[], rf_presence_masks={}, scored_rf=0, missing_counters=0,
+                    windows=dict(positive=0, negative=0, censored=0),
+                    models=dict(frozen={}))
+        with self.assertRaises(ValueError):
+            s.summarize([base, base])
+
     def test_qualified_onset_and_scheduler_censor(self):
         self.assertEqual(e.onsets(probes(60)), [6000])
         self.assertEqual(e.onsets(probes(60, 61)), [])
