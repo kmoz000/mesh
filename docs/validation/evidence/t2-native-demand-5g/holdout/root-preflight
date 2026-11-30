@@ -1,0 +1,4 @@
+d601edcebadcfd13cdb52f9743b8867bc981ce0323e54daa0576298ced34ebd7  vif
+2afd497f9d14c98a12c7138937918b25d216edcd61b119e3fc98c275aece438a  cameshd
+e3653e7740297efc677619630c36a069e1bdab278cf5a553c65ecfda25deb44d  probe
+stock_frequency=5745 op_class=128 beacon=100 center=155 fallback=reachable
