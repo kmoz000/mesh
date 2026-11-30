@@ -40,3 +40,27 @@ func TestRuleStudentScoresBeforeUsingTeacher(t *testing.T) {
 		t.Fatal("unknown teacher updated student")
 	}
 }
+
+func TestBoundedRulePriorAdaptsAcrossStrongFrozenMargins(t *testing.T) {
+	for _, logits := range [][3]int32{{200000, 200001, -200000}, {0, 0, 0}, {-2147483648, 2147483647, 2147483646}} {
+		if Argmax(logits) != Argmax(boundedRulePrior(logits)) {
+			t.Fatalf("cold winner changed: %v", logits)
+		}
+	}
+	base := MLPV2{B3: [3]int16{-196, 1593, -879}}
+	var student RuleStudent
+	legacy := RuleStudent{legacyPrior: true}
+	var features FeaturesV2
+	for _, teacher := range []uint8{0, 2, 1} {
+		for i := 0; i < 16; i++ {
+			student.Observe(&base, features, teacher)
+			legacy.Observe(&base, features, teacher)
+		}
+		if c := student.Predict(&base, features); c != teacher {
+			t.Fatalf("student failed to follow a sustained teacher change to %d: %d", teacher, c)
+		}
+		if c := legacy.Predict(&base, features); c != 1 {
+			t.Fatalf("historical pre-scaling result changed: %d", c)
+		}
+	}
+}

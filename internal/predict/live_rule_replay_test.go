@@ -30,6 +30,7 @@ func TestLiveRuleReplayRequiresExactPreupdateStats(t *testing.T) {
 	var student RuleStudent
 	for i := range rows {
 		r := &rows[i]
+		r.RuleStudentVersion = RuleStudentVersion
 		r.Boot, r.Interface, r.Ifindex, r.Uptime, r.LearnRules = "test-boot", "sta0", 3, float64(i+1)*2000, true
 		r.RF.Type, r.RF.Version = "predict_v2_shadow", 3
 		r.RF.Schema, r.RF.Weights = fmt.Sprintf("%x", V2SchemaHash()), fmt.Sprintf("%x", base.WeightsSHA256)

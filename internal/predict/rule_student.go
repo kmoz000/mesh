@@ -3,8 +3,9 @@ package predict
 // RuleStudent imitates current CheckRules severity within one radio/peer
 // session. It never changes the frozen network or estimates a future outcome.
 type RuleStudent struct {
-	delta [OutputSize][Hidden2Size + 1]int16
-	Stats RuleStudentStats
+	legacyPrior bool // reproduce traces from versions before bounded prior scaling
+	delta       [OutputSize][Hidden2Size + 1]int16
+	Stats       RuleStudentStats
 }
 
 type RuleStudentStats struct {
@@ -17,29 +18,55 @@ type RuleStudentStats struct {
 	LastTeacher   uint8              `json:"last_teacher_class"`
 }
 
+const RuleStudentVersion = 2
+
+// Center very large, uncalibrated base logits and compress their range to a
+// single Q8.8 unit. Rounding away from zero preserves the frozen winner even
+// when two large logits differ by only one count. The learned bias alone can
+// now correct an arbitrarily confident but consistently wrong base prediction.
+func boundedRulePrior(logits [OutputSize]int32) [OutputSize]int32 {
+	high := max(logits[0], logits[1], logits[2])
+	low := min(logits[0], logits[1], logits[2])
+	span := int64(high) - int64(low)
+	if span <= 256 {
+		return logits
+	}
+	for i, raw := range logits {
+		gap := int64(high) - int64(raw)
+		logits[i] = -int32((gap*256 + span - 1) / span)
+	}
+	return logits
+}
+
+func (s *RuleStudent) score(base *MLPV2, features FeaturesV2) (frozen, logits [OutputSize]int32, x [Hidden2Size + 1]int64) {
+	h := base.hidden2(features)
+	frozen = base.output(h)
+	logits = frozen
+	if !s.legacyPrior {
+		logits = boundedRulePrior(logits)
+	}
+	scale := int16(256)
+	for _, v := range h {
+		scale = max(scale, v)
+	}
+	for j, v := range h {
+		x[j] = int64(v) * 256 / int64(scale)
+	}
+	x[Hidden2Size] = 256
+	for j, v := range x {
+		for k := range logits {
+			logits[k] += int32(int64(s.delta[k][j]) * v / 256)
+		}
+	}
+	return frozen, logits, x
+}
+
 // Predict returns the current student class without changing its weights.
-// Callers must record this before Observe to obtain a causal replay.
 func (s *RuleStudent) Predict(base *MLPV2, features FeaturesV2) uint8 {
 	if base == nil {
 		return SeverityHealthy
 	}
-	h := base.hidden2(features)
-	logits := base.output(h)
-	scale := int16(256)
-	for _, v := range h {
-		if v > scale {
-			scale = v
-		}
-	}
-	for j, v := range h {
-		x := int64(v) * 256 / int64(scale)
-		for k := range logits {
-			logits[k] += int32(int64(s.delta[k][j]) * x / 256)
-		}
-	}
-	for k := range logits {
-		logits[k] += int32(s.delta[k][Hidden2Size])
-	}
+	_, logits, _ := s.score(base, features)
 	return Argmax(logits)
 }
 
@@ -50,26 +77,10 @@ func (s *RuleStudent) Observe(base *MLPV2, features FeaturesV2, teacher uint8) {
 	if base == nil || teacher >= OutputSize {
 		return
 	}
-	h := base.hidden2(features)
-	frozen := base.output(h)
-	logits := frozen
-	var x [Hidden2Size + 1]int64
-	scale := int16(256)
-	for _, v := range h {
-		if v > scale {
-			scale = v
-		}
-	}
-	x[Hidden2Size] = 256
-	for j, v := range h {
-		x[j] = int64(v) * 256 / int64(scale)
-	}
+	frozen, logits, x := s.score(base, features)
 	var norm int64
-	for j, v := range x {
+	for _, v := range x {
 		norm += v * v
-		for k := range logits {
-			logits[k] += int32(int64(s.delta[k][j]) * v / 256)
-		}
 	}
 	f, student := Argmax(frozen), Argmax(logits)
 	s.Stats.Examples[teacher]++

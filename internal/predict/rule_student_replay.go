@@ -77,10 +77,16 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			rf.Type != "predict_v2_shadow" || rf.Version != 3 || rf.Schema != fmt.Sprintf("%x", V2SchemaHash()) || rf.Weights != fmt.Sprintf("%x", base.WeightsSHA256) {
 			return nil, errors.New("invalid identity, sequence or frozen model binding")
 		}
+		if row.RuleStudentVersion < 0 || row.RuleStudentVersion > RuleStudentVersion || (row.RuleStudentVersion != 0 && !row.LearnRules) {
+			return nil, errors.New("invalid rule student version")
+		}
+		if seen == 1 {
+			student.legacyPrior = row.RuleStudentVersion < RuleStudentVersion
+		}
 		if row.LiveStudent != nil && (!row.LearnRules || !rf.Scored || row.Teacher == nil) {
 			return nil, errors.New("live student without a scored teacher window")
 		}
-		if seen > 1 && (row.LearnRules != previous.LearnRules || row.Boot != previous.Boot || row.Ifindex != previous.Ifindex || row.Interface != previous.Interface || rf.Peer != previous.RF.Peer || *rf.Radio != *previous.RF.Radio || row.Uptime-previous.Uptime < 1500 || row.Uptime-previous.Uptime > 2500) {
+		if seen > 1 && (row.RuleStudentVersion != previous.RuleStudentVersion || row.LearnRules != previous.LearnRules || row.Boot != previous.Boot || row.Ifindex != previous.Ifindex || row.Interface != previous.Interface || rf.Peer != previous.RF.Peer || *rf.Radio != *previous.RF.Radio || row.Uptime-previous.Uptime < 1500 || row.Uptime-previous.Uptime > 2500) {
 			return nil, errors.New("session identity or cadence changed")
 		}
 		previous = row
@@ -115,7 +121,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 			unlabelled++
 			if row.LearnRules {
 				// Missing rule observations discard the live per-peer residual.
-				student = RuleStudent{}
+				student = RuleStudent{legacyPrior: student.legacyPrior}
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -132,7 +138,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows bool) (*RuleStu
 				return nil, errors.New("live student without eligible counters")
 			}
 			if row.LearnRules {
-				student = RuleStudent{}
+				student = RuleStudent{legacyPrior: student.legacyPrior}
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}

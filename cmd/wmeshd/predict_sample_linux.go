@@ -51,6 +51,10 @@ func runPredictSample(args []string, out io.Writer) error {
 	}
 	var trace bytes.Buffer
 	tracker := linkHealthTracker{shadow: bundle, shadowModel: network, shadowTrace: &trace, learnCurrentRules: *learnRules, ruleBase: network}
+	version := 0
+	if *learnRules {
+		version = predict.RuleStudentVersion
+	}
 	var original nl80211.Interface
 	haveOriginal := false
 	encoder := json.NewEncoder(out)
@@ -176,12 +180,13 @@ func runPredictSample(args []string, out io.Writer) error {
 			ErrorMS    float64                   `json:"uptime_error_ms"`
 			RF         json.RawMessage           `json:"rf"`
 			Rules      *predict.RuleResult       `json:"local_rules,omitempty"`
+			Version    int                       `json:"rule_student_version,omitempty"`
 			LearnRules bool                      `json:"learn_rules,omitempty"`
 			Student    *predict.RuleStudentStats `json:"current_rule_student,omitempty"`
 			InactiveMs uint32                    `json:"inactive_ms"`
 			RXBytes    uint64                    `json:"rx_bytes"`
 			RXWidth    uint8                     `json:"rx_bytes_bits"`
-		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, i + 1, rfUptime, rfUncertainty, trace.Bytes(), teacher, *learnRules, student, station.InactiveMs, station.RxBytes, station.RxBytesBits})
+		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, i + 1, rfUptime, rfUncertainty, trace.Bytes(), teacher, version, *learnRules, student, station.InactiveMs, station.RxBytes, station.RxBytesBits})
 		if err != nil {
 			return err
 		}
