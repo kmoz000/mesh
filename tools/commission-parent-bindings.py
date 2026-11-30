@@ -4,7 +4,9 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from ipaddress import IPv4Interface
 import json
+from pathlib import Path
 import re
 import shlex
 import subprocess
@@ -219,16 +221,102 @@ def commission(root, relays, config, binary, install):
     return reply
 
 
+# Collect addresses only on the authenticated AP/STA, or its actual bridge.
+# No inference from the management address, firmware defaults or a /30 layout.
+LINK_ADDRS = r'''
+set -eu
+fail() { echo "$1" >&2; exit 1; }
+if [ "$1" = root ]; then
+    iface=
+    for path in /sys/class/net/*; do
+        [ "$(cat "$path/address")" = "$2" ] || continue
+        name=${path##*/}
+        [ "$(iw dev "$name" info | awk '$1=="type"{print $2}')" = AP ] || continue
+        [ -z "$iface" ] || fail ambiguous_ap
+        iface=$name
+    done
+    [ -n "$iface" ] || fail missing_ap
+else
+    iface=$2
+fi
+device=$iface
+if [ -L "/sys/class/net/$iface/master" ]; then
+    device=$(basename "$(readlink "/sys/class/net/$iface/master")")
+    [ -d "/sys/class/net/$device/bridge" ] || fail unsupported_master
+fi
+echo "$device"
+ip -4 -o addr show dev "$device" scope global | awk '$3=="inet"{print $4}'
+'''
+
+RETURN_ROUTE = r'''
+set -eu
+ip -4 route get "$2" from "$3" | awk -v dst="$2" -v src="$3" -v dev="$1" '
+    NR==1 && $1==dst { for(i=2;i<NF;i++){if($i=="from" && $(i+1)==src) s=1; if($i=="dev" && $(i+1)==dev) d=1; if($i=="via") via=1} }
+    END{exit !(s && d && !via)}' || { echo wrong_root_return_route >&2; exit 1; }
+'''
+
+
+def link_addrs(host, role, identity, config):
+    rows = remote(host, ["sh", "-s", "--", role, identity], LINK_ADDRS, config).splitlines()
+    if not rows or not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,14}", rows[0]):
+        raise Refused("unknown backhaul address owner")
+    try:
+        return rows[0], {IPv4Interface(value) for value in rows[1:]}
+    except ValueError:
+        raise Refused("invalid backhaul address assignment") from None
+
+
+def select_pair(root_addresses, relay_addresses):
+    pairs = {(str(a.ip), str(b.ip)) for a in root_addresses for b in relay_addresses
+             if a.ip != b.ip and a.ip in b.network and b.ip in a.network}
+    if len(pairs) != 1:
+        raise Refused("expected one directly connected root and relay address pair")
+    return pairs.pop()
+
+
+def render_relay(root, relay, config, root_bin, stage):
+    if not re.fullmatch(r"/tmp/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", stage):
+        raise Refused("use an existing private relay stage directly under /tmp")
+    # Reuse the enrolled, two-ended station/AP evidence and the root's validator.
+    # The dry run does not publish its administrative mapping.
+    if root == relay or any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]*", h) for h in (root, relay)):
+        raise Refused("use distinct OpenSSH host aliases for root and relay")
+    before = snapshots(root, [relay], config)
+    commission(root, [relay], config, root_bin, False)
+    _, agent = before
+    def addresses():
+        return (link_addrs(root, "root", agent["bssid"], config),
+                link_addrs(relay, "relay", agent["iface"], config))
+    root_link, relay_link = addresses()
+    root_ip, source_ip = select_pair(root_link[1], relay_link[1])
+    verify_return = ["sh", "-s", "--", root_link[0], source_ip, root_ip]
+    remote(root, verify_return, RETURN_ROUTE, config)
+    script = Path(__file__).with_name("t2-parent-controller-render.sh").read_text()
+    receipt = remote(relay, ["sh", "-s", "--", stage, "relay", agent["iface"], root_ip, source_ip], script, config)
+    remote(root, verify_return, RETURN_ROUTE, config)
+    if addresses() != (root_link, relay_link) or snapshots(root, [relay], config) != before:
+        raise Refused("endpoint identity, association or addressing changed during render")
+    return receipt + f"observed_root_ip={root_ip}\nobserved_relay_source={source_ip}\n"
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-F", "--ssh-config", metavar="FILE", help="OpenSSH host alias configuration")
     parser.add_argument("--root-bin", default="/usr/sbin/cameshd", help="absolute cameshd path on root")
-    parser.add_argument("--install", action="store_true", help="install the verified mapping on root")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--render-relay", metavar="STAGE", help="render future relay init using its private verified stage; requires one relay")
+    mode.add_argument("--install", action="store_true", help="install the verified mapping on root")
     parser.add_argument("root", metavar="ROOT")
     parser.add_argument("relays", nargs="+", metavar="RELAY")
     options = parser.parse_args()
     try:
-        sys.stdout.write(commission(options.root, options.relays, options.ssh_config,
-                                    options.root_bin, options.install))
+        if options.render_relay:
+            if len(options.relays) != 1:
+                raise Refused("relay render requires exactly one relay")
+            sys.stdout.write(render_relay(options.root, options.relays[0], options.ssh_config,
+                                          options.root_bin, options.render_relay))
+        else:
+            sys.stdout.write(commission(options.root, options.relays, options.ssh_config,
+                                        options.root_bin, options.install))
     except Refused as exc:
         parser.exit(1, f"commissioning refused: {exc}\n")

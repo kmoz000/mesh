@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compare the next boot's root service to the currently registered T2 controller
+# Compare the next boot's service to the currently registered T2 instance
 # without registering a service or executing radio commands. The argument names
 # a private stage containing the checksum-verified cameshd and packaged init.
 set -e
@@ -11,16 +11,35 @@ case "$stage" in *[!A-Za-z0-9./_-]*|*/../*|*/..) exit 2;; esac
 [ -f "$stage/init" ] && [ -x "$stage/cameshd" ] || exit 2
 die() { echo "$1" >&2; exit 1; }
 
+role=root
+if [ "$#" -ne 1 ]; then
+    [ "$#" -eq 5 ] && [ "$2" = relay ] || die invalid_render_arguments
+    role=relay
+    station=$3; root_ip=$4; source_ip=$5
+    [ -n "$station" ] && [ -n "$root_ip" ] && [ -n "$source_ip" ] || die missing_path
+fi
 real_uci=$(sha256sum /etc/config/wmesh)
 [ -z "$(uci changes wmesh)" ] || die pending_wmesh_changes
-work=$(mktemp -d /tmp/ca-root-render.XXXXXX)
+work=$(mktemp -d /tmp/ca-parent-render.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/cfg" "$work/save"
 cp /etc/config/wmesh "$work/cfg/wmesh"
 draft() { uci -c "$work/cfg" -P "$work/save" "$@"; }
-[ "$(draft get wmesh.global.role)" = root ] || die wrong_role
+[ "$(draft get wmesh.global.role)" = "$role" ] || die wrong_role
 draft set wmesh.global.daemon_bin=/usr/sbin/cameshd
 draft set wmesh.global.parent_mode=capable
+if [ "$role" = relay ]; then
+    [ "$(draft -q get wmesh.global.backhaul_sta_if || echo wmbhsta0)" = "$station" ] || die configured_station_mismatch
+    [ "$(draft -q get wmesh.global.backhaul_route_service || echo 0)" = 0 ] || die route_service_owns_path
+    for opt in parent_source_ip parent_measure_ip parent_owner_marker; do
+        [ -z "$(draft -q get "wmesh.global.$opt" || :)" ] || die explicit_trial_input
+    done
+    previous=$(draft -q get wmesh.global.parent_root_ip || :)
+    [ -z "$previous" ] || [ "$previous" = "$root_ip" ] || die configured_root_conflict
+    actual_source=$("$stage/cameshd" parent-capable source -station-if "$station" -root-ip "$root_ip") || die source_lookup_failed
+    [ "$actual_source" = "$source_ip" ] || die source_lookup_differs
+    draft set "wmesh.global.parent_root_ip=$root_ip"
+fi
 [ -z "$(draft -q get wmesh.global.qsdk_tdma_radios || :)" ] || die init_applies_radio_quota
 [ "$(draft -q get wmesh.global.native_demand_enabled || echo 0)" = 0 ] || die unexpected_sidecar
 for opt in parent_admin_station_bindings parent_station_bindings; do
@@ -44,7 +63,7 @@ future_config=$(sha256sum "$work/future/wmesh" | awk '{print $1}')
 draft set "wmesh.global.daemon_bin=$work/dispatch"
 cat >"$work/dispatch" <<'DISPATCH'
 #!/bin/sh
-if [ "$1" = parent-capable ] && [ "$2" = root ]; then
+if [ "$1" = parent-capable ] && [ "$2" = "$RENDER_ROLE" ]; then
     echo checked >> "$RENDER_WORK/preflights"
     exec "$RENDER_BINARY" "$@"
 fi
@@ -56,7 +75,7 @@ chmod 700 "$work/dispatch"
 # config_load can select the live package despite UCI_CONFIG_DIR. Feed those
 # same accessors the explicitly exported, committed sandbox package.
 sed -e "s|/usr/sbin/cameshd|$work/dispatch|g" -e 's@^[[:space:]]*\. /lib/functions.sh$@:@' "$stage/init" > "$work/init"
-export RENDER_WORK="$work" RENDER_BINARY="$stage/cameshd" UCI_CONFIG_DIR="$work/cfg"
+export RENDER_ROLE="$role" RENDER_WORK="$work" RENDER_BINARY="$stage/cameshd" UCI_CONFIG_DIR="$work/cfg"
 procd_open_instance() { [ "$#" -eq 0 ] || die unexpected_instance; echo open >> "$work/instances"; }
 procd_close_instance() { echo closed >> "$work/instances"; }
 procd_set_param() {
@@ -114,7 +133,11 @@ for k in $args; do
     fi
     printf '%s\0' "$arg"
 done > "$work/expected.command"
-printf '%s\0' -protocol-v3-experimental -parent-admin-stations-file /etc/wmeshd/admin-stations.json -auto-parent-experimental -remote-parent-proof-experimental >> "$work/expected.command"
+if [ "$role" = root ]; then
+    printf '%s\0' -protocol-v3-experimental -parent-admin-stations-file /etc/wmeshd/admin-stations.json -auto-parent-experimental -remote-parent-proof-experimental
+else
+    printf '%s\0' -protocol-v3-experimental -parent-trial-experimental -parent-trial-discovered-target-experimental -parent-trial-root-ip "$root_ip" -parent-trial-discover-source
+fi >> "$work/expected.command"
 cmp -s "$work/actual.command" "$work/expected.command" || die future_command_differs
 json_select .. && json_select env || die missing_original_environment
 json_get_keys keys
@@ -126,4 +149,10 @@ if ! cmp -s "$work/expected.env" "$work/sorted.env"; then
     die future_environment_differs
 fi
 [ "$real_uci" = "$(sha256sum /etc/config/wmesh)" ] && [ -z "$(uci changes wmesh)" ] || die production_configuration_changed
-printf 'future_command_verified=true\nfuture_environment_verified=true\nprivate_mapping_preflight=passed\nfuture_config_sha256=%s\n' "$future_config"
+printf 'future_command_verified=true\nfuture_environment_verified=true\n'
+if [ "$role" = root ]; then
+    echo private_mapping_preflight=passed
+else
+    printf 'relay_source_verified=true\nstation_ownership=runtime_check_required\n'
+fi
+printf 'future_config_sha256=%s\n' "$future_config"

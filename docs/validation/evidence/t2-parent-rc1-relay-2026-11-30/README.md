@@ -17,3 +17,18 @@ A separate clean `vcs.revision=1e964e651c108c639995f381c4dc26a604c8e36b` binary 
 ## Published RC2 archive checked on the physical relay
 
 The actual released ARM64 archive, SHA-256 `6f4ac6a141d512ceaea1c15ff69594cec8c414a3d8a4bbf356e487784b709006`, was copied into a private `/tmp` directory on `.39` without installing a service. Its extracted `cameshd`, SHA-256 `a8e6d07df6df76101c9dcd217082bea3bd6c01e13c769ac102e60f7b2cb9de11`, reported `cameshd v0.2.0-rc.2` (rc 0). [`parent-capable source` on the released binary](rc2-published-readonly.txt) again returned `10.98.98.2` for physical root `10.98.98.1` on `wmbhsta0` (rc 0); the overlay destination and `eth0` comparator each failed with the expected reason (rc 1). Boot, config digests, original legacy PID, 6595 MHz association and both routes were unchanged, and the private archive stage was removed. Manual `tar` extraction retained archive UID 1001/mode 0700; the release installer separately copies to root-created files and sets executable mode 0755.
+
+
+## Read-only future relay init render
+
+The host helper can now evaluate the packaged relay init against a live pair using their authenticated SSH aliases. The relay stage must already contain the checksum-verified candidate `cameshd` and packaged `init`. The root needs the read-only commissioning subcommand. Example invocation from the repository:
+
+```sh
+python3 tools/commission-parent-bindings.py -F ssh.conf --root-bin /usr/sbin/cameshd --render-relay /tmp/verified-relay-stage root-alias relay-alias
+```
+
+The helper verifies enrollment and the SAE/PMF association on both ends. It enumerates IPv4 assignments on the matching root AP and the associated relay station or their bridge masters, requires a unique mutually on-link pair, and checks the root's source-bound return route. The relay candidate independently resolves the source through its live station. An ambiguous pair, management route, conflicting preconfigured source, changed association, or difference in the existing procd environment fails the render. The helper records the proposed UCI checksum and compares the whole future argv and environment with the registered single agent. It writes scratch only under relay tmpfs. The historical pair was `10.98.98.1` on the root and `10.98.98.2` on the relay. New runs derive their own pair. [Previous physical source and overlay checks](rc2-published-readonly.txt)
+
+The current packaged capable mode supports the configured MLO preference while the single-link fallback is active. The legacy relay needs the capable init and daemon plus a verified `parent_root_ip`; `parent_source_ip` may remain unset. A rendered worker still requires local ownership of the selected station profile, forwarding proof and an eligible alternate parent before it can move. The earlier physical RC1 session needed a short-lived owner marker to adopt the existing station. This renderer neither issues that marker nor grants a claim. The two-node deployment alone cannot demonstrate a third-node shortcut.
+
+An OpenWrt 24.10.4 ARM64 guest ran the production renderer with the packaged init, genuine UCI, libubox and the real candidate's relay preflight. The fixture supplied the station-source lookup and registered agent snapshot. The rendered command and environment matched with MLO configured. A mismatched source and a changed MLO environment value each failed. This was a guest render; no new physical run or parent change was performed. [Reproducible fixture](../../../../tools/test-t2-parent-relay-render.sh)

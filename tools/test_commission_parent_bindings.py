@@ -21,6 +21,25 @@ MAPPING = json.dumps({"schema": "wmesh.admin-stations.v1", "network_id": ROOT["n
 
 
 class CommissionTests(unittest.TestCase):
+    def test_relay_address_pair_uses_common_backhaul_assignment(self):
+        v4 = tool.IPv4Interface
+        root = {v4("192.168.11.1/24"), v4("198.18.23.41/29")}
+        relay = {v4("198.18.23.42/29")}
+        self.assertEqual(tool.select_pair(root, relay), ("198.18.23.41", "198.18.23.42"))
+        for candidates in [relay | {v4("192.168.11.3/24")}, {v4("192.0.2.19/24")}]:
+            with self.assertRaises(tool.Refused):
+                tool.select_pair(root, candidates)
+
+    def test_root_return_route_checks_destination_source_device_and_direct_hop(self):
+        selected = "198.18.23.42 from 198.18.23.41 dev br-wireless"
+        for route, expected in [(selected, 0), (selected.replace("br-wireless", "wan"), 1),
+                                (selected.replace("from", "via 198.18.23.1 from"), 1),
+                                (selected.replace(".41", ".43"), 1)]:
+            script = 'ip() { echo "$ROUTE"; }\n' + tool.RETURN_ROUTE
+            result = subprocess.run(["sh", "-c", script, "sh", "br-wireless", "198.18.23.42", "198.18.23.41"],
+                                    env=dict(os.environ, ROUTE=route), capture_output=True)
+            self.assertEqual(result.returncode, expected)
+
     def run_flow(self, before=None, after=None, responses=(MAPPING,), install=False):
         before = before or [ROOT, RELAY]
         with patch.object(tool, "snapshots", side_effect=[before, after or before]), \
