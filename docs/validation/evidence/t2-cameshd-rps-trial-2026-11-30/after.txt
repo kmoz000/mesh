@@ -1,0 +1,12 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+/sys/class/net/wmbh0/queues/rx-0/rps_cpus 0
+/sys/class/net/wmbh0/queues/rx-1/rps_cpus 0
+/sys/class/net/wmbh0/queues/rx-2/rps_cpus 0
+/sys/class/net/wmbh0/queues/rx-3/rps_cpus 0
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.016 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.720 ms
+
+--- 10.98.98.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.720/1.868/2.016 ms
