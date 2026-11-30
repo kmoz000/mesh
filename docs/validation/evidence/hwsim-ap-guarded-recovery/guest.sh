@@ -19,20 +19,42 @@ sleep 2
 kill -0 "$agent"
 ns "$sta" /root/t2-probe -source 198.18.78.2 -target 198.18.87.1 -interval 50ms -duration 35s -wait 1s -output "$d/ap-recovery-probe.json" > "$d/ap-recovery-probe.log" 2>&1 &
 probe=$!
+case "${AP_FAULT_MEMBER:-0}" in
+ 0|1) member=${AP_FAULT_MEMBER:-0} ;;
+ *) exit 2 ;;
+esac
 mark fault
-hostapd_cli -p "$d/ctrl0" -i mld0_link0 raw DISABLE | tee "$d/ap-recovery-disable"
+hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw DISABLE | tee "$d/ap-recovery-disable"
 for i in $(seq 1 100); do grep -q verified_fallback_held "$d/ap-recovery-leaf.log" && break; sleep .1; done
 grep -q verified_fallback_held "$d/ap-recovery-leaf.log"
 mark fallback_selected
 ns "$sta" /root/source-tcp 198.18.78.2 198.18.87.1:8080 vlab | tee "$d/ap-recovery-fallback-service"
-ns "$ap" /tmp/cameshd-ap-guarded root-ap mlo-recover -spec "$d/ap-recovery.json" -guard "$d/ap-recovery-watch-$$" -duration 45s > "$d/ap-recovery-root.log" 2>&1 </dev/null &
+ns "$ap" "${AP_RECOVERY_CONTROLLER:-/tmp/cameshd-ap-guarded}" root-ap mlo-recover -spec "$d/ap-recovery.json" -guard "$d/ap-recovery-watch-$$" -duration 45s > "$d/ap-recovery-root.log" 2>&1 </dev/null &
 controller=$!
 for i in $(seq 1 50); do
  if grep -q owned_mld_members_reset_verified "$d/ap-recovery-root.log"; then break; fi
  if ! kill -0 "$controller" 2>/dev/null; then break; fi
  sleep .1
 done
-wait "$controller" || true
+rc=0; wait "$controller" || rc=$?
+echo "foreground_exit=$rc"
+if [ "${AP_PARTIAL_CRASH:-0}" = 1 ]; then
+ [ "$rc" -eq 99 ]
+ last=''
+ for i in $(seq 1 70); do
+  pair=''
+  for member in 0 1; do
+   state=$(hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw STATUS | sed -n 's/^state=//p')
+   pair="$pair $state"
+  done
+  if [ "$pair" != "$last" ]; then echo "members$pair uptime=$(cut -d' ' -f1 /proc/uptime)"; fi
+  if [ -z "$last" ]; then [ "$pair" = " ENABLED DISABLED" ]; fi
+  last=$pair
+  [ "$pair" != " ENABLED ENABLED" ] || break
+  sleep .15
+ done
+ [ "$pair" = " ENABLED ENABLED" ]
+fi
 mark controller_done
 cat "$d/ap-recovery-root.log"
 ns "$sta" ip route get 198.18.87.1 from 198.18.78.2 | tee "$d/ap-recovery-route-after"
@@ -43,6 +65,26 @@ ns "$sta" /root/source-tcp 198.18.80.2 198.18.87.1:8080 vlab | tee "$d/ap-recove
 ns "$sta" /root/source-tcp 198.18.79.2 198.18.87.1:8080 vlab | tee "$d/ap-recovery-standby-after" || true
 for i in $(seq 1 250); do grep -q primary_service_verified_after_return "$d/ap-recovery-leaf.log" && break; sleep .1; done
 mark final
+if [ "${AP_VERIFY_FINAL:-0}" = 1 ]; then
+ if [ "${AP_PARTIAL_CRASH:-0}" != 1 ]; then [ "$rc" = 0 ]; grep -qx owned_mld_members_reset_verified "$d/ap-recovery-root.log"; fi
+ grep -q primary_service_verified_after_return "$d/ap-recovery-leaf.log"
+ for member in 0 1; do
+  status=$(hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw STATUS)
+  for field in "state=ENABLED" "num_links=2" "link_id=$member" "link_addr=02:00:00:aa:00:0$member" "num_sta[0]=1"; do
+   echo "$status" | grep -Fx "$field"
+  done
+  peer=$(hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw STA-FIRST)
+  echo "$peer" | head -n 1 | grep -Fx 02:00:00:00:01:00
+  echo "$peer" | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[MFP]'
+ done
+ for mask in valid_links active_links; do
+  val=$(cat "/sys/kernel/debug/ieee80211/$phy/netdev:mld0/$mask")
+  echo "$mask=$val"; [ "$val" = 0x3 ]
+ done
+ ns "$sta" iw dev mld0 link | grep 'Link .* BSSID'
+ ns "$sta" /root/source-tcp 198.18.80.2 198.18.87.1:8080 vlab
+ ns "$sta" ip route get 198.18.87.1 from 198.18.78.2 | grep 'dev mld0 '
+fi
 ns "$sta" ip route get 198.18.87.1 from 198.18.78.2 | tee "$d/ap-recovery-route-final"
 ns "$sta" /root/source-tcp 198.18.78.2 198.18.87.1:8080 vlab | tee "$d/ap-recovery-service-final" || true
 ns "$sta" ping -q -c 2 -W 1 -I 192.0.2.2 192.0.2.1 | tee "$d/ap-recovery-mgmt-final"
