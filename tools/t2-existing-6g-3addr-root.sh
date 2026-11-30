@@ -21,27 +21,30 @@ baseline(){
  ping -I 10.98.98.1 -c1 -W1 10.98.98.2 >/dev/null
 }
 preflight(){
- [ ! -e "$stage" ] && [ "$(id -u)" = 0 ]
- baseline
- ! ip -4 route show table all | grep -q '198.18.96.'
- ! tcp_rule -C >/dev/null 2>&1
- ! ping_rule -C >/dev/null 2>&1
- ! netstat -lnt | grep -q ':5202 '
+ [ ! -e "$stage" ] && [ "$(id -u)" = 0 ] || return 1
+ baseline || return 1
+ if ip -4 route show table all | grep -q '198.18.96.'; then return 1; fi
+ if tcp_rule -C >/dev/null 2>&1; then return 1; fi
+ if ping_rule -C >/dev/null 2>&1; then return 1; fi
+ if netstat -lnt | grep -q ':5202 '; then return 1; fi
 }
 stop(){
  [ -d "$stage" ] || return 0
  exec 9>"$stage/lock"; flock -x 9
  [ -r "$stage/identity" ] && [ "$(identity)" = "$(cat "$stage/identity")" ] || return 2
  : > "$stage/stopping"
- if [ -r "$stage/server" ]; then
-  read -r pid tick < "$stage/server"
-  case "$pid:$tick" in *[!0-9:]*|'') :;; *)
-   if [ -r "/proc/$pid/stat" ] && [ "$(birth "$pid")" = "$tick" ] &&
-      [ "$(readlink "/proc/$pid/exe")" = /usr/bin/iperf3 ] &&
-      tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- '-s -B 198.18.96.1 -p 5202'; then
-    kill "$pid" 2>/dev/null || true
-   fi;; esac
- fi
+ # A daemon may have bound successfully before start records its PID.
+ # The address and port were absent at preflight and are owned by this stage.
+ for pid in $(pgrep iperf3 || true); do
+  [ -r "/proc/$pid/stat" ] || continue
+  [ "$(readlink "/proc/$pid/exe")" = /usr/bin/iperf3 ] || continue
+  tr '\000' ' ' < "/proc/$pid/cmdline" | grep -Fq -- '-s -B 198.18.96.1 -p 5202' || continue
+  if [ -r "$stage/server" ]; then
+   read -r owned_pid owned_tick < "$stage/server"
+   [ "$pid" = "$owned_pid" ] && [ "$(birth "$pid")" = "$owned_tick" ] || continue
+  fi
+  kill "$pid" 2>/dev/null || true
+ done
  tcp_rule -C >/dev/null 2>&1 && tcp_rule -D || true
  ping_rule -C >/dev/null 2>&1 && ping_rule -D || true
  if ip -o -4 addr show dev "$iface" | grep -q " $addr "; then ip -4 addr del "$addr" dev "$iface"; fi
@@ -53,6 +56,7 @@ check) preflight; echo preflight_ok;;
 start)
  preflight
  mkdir -m 700 "$stage"
+ trap 'exec 9>&-; stop' EXIT
  identity > "$stage/identity"
  echo $(( $(up) + 210 )) > "$stage/due"
  nohup sh "$0" watch > "$stage/watch.log" 2>&1 </dev/null & echo $! > "$stage/watch.pid"
@@ -62,7 +66,7 @@ start)
  tcp_rule -I
  ping_rule -I
  before="$(pgrep iperf3 | tr '\n' ' ')"
- iperf3 -s -B 198.18.96.1 -p 5202 -D
+ iperf3 -s -B 198.18.96.1 -p 5202 -D 9>&-
  sleep 1
  found=''
  for pid in $(pgrep iperf3); do
@@ -72,11 +76,15 @@ start)
  done
  [ -n "$found" ] && [ "$(up)" -lt "$(( $(cat "$stage/due") - 15 ))" ]
  echo "$found $(birth "$found")" > "$stage/server"
+ trap - EXIT
  echo "ready=198.18.96.1:5202 due=$(cat "$stage/due")";;
 watch)
  [ -r "$stage/due" ] || exit 0
  while [ "$(up)" -lt "$(cat "$stage/due")" ] && [ ! -e "$stage/stopping" ]; do sleep 1; done
- [ -e "$stage/stopping" ] || stop;;
+ if [ ! -e "$stage/stopping" ]; then
+  for attempt in 1 2 3 4; do stop && exit 0; sleep 1; done
+  exit 1
+ fi;;
 stop) stop;;
 *) exit 2;;
 esac

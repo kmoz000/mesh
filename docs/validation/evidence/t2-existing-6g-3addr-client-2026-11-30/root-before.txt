@@ -1,0 +1,19 @@
+1796018663
+332248.62 1301560.55
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+829b9841156e2b263bb5fb5c5369eeef0598c73174396d61f73ac8bf4d60927a  /etc/config/network
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Interface wmbh0
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+state=ENABLED
+freq=6595
+bssid[0]=02:03:7f:12:dd:df
+num_sta[0]=1
+00:03:7f:12:1b:1b
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+1
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0 
+    cache 
