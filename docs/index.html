@@ -481,6 +481,39 @@ footer{border-top:1px solid var(--line);background:var(--panel)}
 .nn-fig .fig-footer .nn-time{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
 .nn-desc{margin-top:18px;font-size:var(--t-s);color:var(--muted);max-width:72ch;line-height:1.6}
 .nn-desc b{color:var(--ink);font-weight:600}
+/* The original four-column paper diagram uses the full figure width. */
+#nn-viz .wrap{max-width:1560px}
+#nn-viz .nn-fig{margin:0}
+#nn-viz .cap,#nn-viz .fig-footer{flex-wrap:wrap;align-items:center;padding:14px clamp(12px,2vw,30px)}
+#nn-svg{display:block;width:100%;height:clamp(460px,46vw,700px);font-family:var(--f-mono)}
+#nn-svg .network-edges{stroke:var(--muted);stroke-width:.8;fill:none;opacity:.23}
+#nn-svg[data-playing] .network-edges{opacity:.15}
+#nn-svg .network-edges.active{stroke:var(--signal);opacity:.48}
+#nn-svg .node{stroke:var(--ink);stroke-width:1.4;fill:var(--signal);fill-opacity:var(--charge)}
+#nn-svg .waiting .node{fill:var(--panel);fill-opacity:1;stroke:var(--muted)}
+#nn-svg .unit-label{font-size:clamp(10px,1.1vw,16px);fill:var(--muted)}
+#nn-svg .heading{font-size:clamp(13px,1.3vw,19px);font-weight:700;fill:var(--ink)}
+#nn-svg .operation{font-size:clamp(10px,1vw,14px);fill:var(--muted)}
+#nn-svg .winner{fill:var(--signal);font-weight:700}
+#nn-svg .nn-short{display:none}
+#nn-svg .waiting-output{fill:var(--muted);font-weight:400}
+#nn-svg .pulse{fill:var(--signal);stroke:var(--panel);stroke-width:1}
+#nn-viz .timeline{display:flex;gap:16px;align-items:center}
+#nn-viz button{background:var(--panel);color:var(--ink);border:1px solid var(--muted);border-radius:4px;
+  font:inherit;font-weight:700;min-height:40px;padding:6px 12px;cursor:pointer}
+#nn-viz .nn-desc a{text-decoration:underline;text-underline-offset:2px}
+@media(max-width:600px){
+  #nn-viz .wrap{padding-inline:12px}
+  #nn-viz .strip-head,#nn-viz .nn-desc{margin-inline:8px}
+  #nn-svg .nn-long{display:none}
+  #nn-svg .nn-short{display:inline}
+  #nn-viz .cap,#nn-viz .fig-footer{gap:6px 12px}
+  #nn-viz .timeline{width:100%;justify-content:space-between}
+}
+@media(max-width:360px){
+  #nn-viz .wrap{padding-inline:4px}
+  #nn-svg .unit-label{letter-spacing:-.025em}
+}
 .sim-fig svg{min-height:270px}
 .sim-fig .sim-backhaul{stroke:var(--line);stroke-width:3;stroke-dasharray:8 7}
 .sim-fig .sim-assoc{stroke:var(--signal);stroke-width:2.5}
@@ -651,16 +684,157 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <h2 id="nn-viz-t">902 bytes in motion</h2>
       <span class="note">17 → 16 → 8 → 3 MLP · int16 Q8.8 · 451 params</span>
     </div>
-    <figure class="nn-fig reveal">
-      <div class="cap"><span>FIG. · <b>Forward pass</b></span><span>902 B · 451 params · 1.07 µs on Cortex-A73</span></div>
-      <svg id="nn-svg" viewBox="0 0 760 420" role="img" aria-label="Animated forward pass through the 17 to 16 to 8 to 3 MLP link-quality predictor"></svg>
-      <div class="fig-footer"><span>Cortex-A73 · IPQ9574 @ 2.2 GHz · 0 alloc</span><span class="nn-time" id="nn-time">1.07 µs</span></div>
+    <figure class="nn-fig" aria-labelledby="nn-title" aria-describedby="nn-explain">
+      <figcaption class="cap"><b id="nn-title">Link-quality classifier · forward pass</b><span>Illustrative replay · synthetic inputs and weights</span></figcaption>
+      <svg id="nn-svg" role="img" aria-labelledby="nn-svg-title nn-svg-desc">
+        <title id="nn-svg-title">Network diagram of the 902-byte link-quality classifier</title>
+        <desc id="nn-svg-desc">Seventeen radio features feed sixteen and then eight hidden units. Each hidden layer applies ReLU. The highest of three output scores selects the example class.</desc>
+        <svg width="100%" height="100%" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M220 135.0L420 137.7M220 135.0L420 185.3M220 135.0L420 232.9M220 135.0L420 280.6M220 135.0L420 328.2M220 135.0L420 375.9M220 135.0L420 423.5M220 135.0L420 471.2M220 135.0L420 518.8M220 135.0L420 566.5M220 135.0L420 614.1M220 135.0L420 661.8M220 135.0L420 709.4M220 135.0L420 757.1M220 135.0L420 804.7M220 135.0L420 852.4M220 180.0L420 137.7M220 180.0L420 185.3M220 180.0L420 232.9M220 180.0L420 280.6M220 180.0L420 328.2M220 180.0L420 375.9M220 180.0L420 423.5M220 180.0L420 471.2M220 180.0L420 518.8M220 180.0L420 566.5M220 180.0L420 614.1M220 180.0L420 661.8M220 180.0L420 709.4M220 180.0L420 757.1M220 180.0L420 804.7M220 180.0L420 852.4M220 225.0L420 137.7M220 225.0L420 185.3M220 225.0L420 232.9M220 225.0L420 280.6M220 225.0L420 328.2M220 225.0L420 375.9M220 225.0L420 423.5M220 225.0L420 471.2M220 225.0L420 518.8M220 225.0L420 566.5M220 225.0L420 614.1M220 225.0L420 661.8M220 225.0L420 709.4M220 225.0L420 757.1M220 225.0L420 804.7M220 225.0L420 852.4M220 270.0L420 137.7M220 270.0L420 185.3M220 270.0L420 232.9M220 270.0L420 280.6M220 270.0L420 328.2M220 270.0L420 375.9M220 270.0L420 423.5M220 270.0L420 471.2M220 270.0L420 518.8M220 270.0L420 566.5M220 270.0L420 614.1M220 270.0L420 661.8M220 270.0L420 709.4M220 270.0L420 757.1M220 270.0L420 804.7M220 270.0L420 852.4M220 315.0L420 137.7M220 315.0L420 185.3M220 315.0L420 232.9M220 315.0L420 280.6M220 315.0L420 328.2M220 315.0L420 375.9M220 315.0L420 423.5M220 315.0L420 471.2M220 315.0L420 518.8M220 315.0L420 566.5M220 315.0L420 614.1M220 315.0L420 661.8M220 315.0L420 709.4M220 315.0L420 757.1M220 315.0L420 804.7M220 315.0L420 852.4M220 360.0L420 137.7M220 360.0L420 185.3M220 360.0L420 232.9M220 360.0L420 280.6M220 360.0L420 328.2M220 360.0L420 375.9M220 360.0L420 423.5M220 360.0L420 471.2M220 360.0L420 518.8M220 360.0L420 566.5M220 360.0L420 614.1M220 360.0L420 661.8M220 360.0L420 709.4M220 360.0L420 757.1M220 360.0L420 804.7M220 360.0L420 852.4M220 405.0L420 137.7M220 405.0L420 185.3M220 405.0L420 232.9M220 405.0L420 280.6M220 405.0L420 328.2M220 405.0L420 375.9M220 405.0L420 423.5M220 405.0L420 471.2M220 405.0L420 518.8M220 405.0L420 566.5M220 405.0L420 614.1M220 405.0L420 661.8M220 405.0L420 709.4M220 405.0L420 757.1M220 405.0L420 804.7M220 405.0L420 852.4M220 450.0L420 137.7M220 450.0L420 185.3M220 450.0L420 232.9M220 450.0L420 280.6M220 450.0L420 328.2M220 450.0L420 375.9M220 450.0L420 423.5M220 450.0L420 471.2M220 450.0L420 518.8M220 450.0L420 566.5M220 450.0L420 614.1M220 450.0L420 661.8M220 450.0L420 709.4M220 450.0L420 757.1M220 450.0L420 804.7M220 450.0L420 852.4M220 495.0L420 137.7M220 495.0L420 185.3M220 495.0L420 232.9M220 495.0L420 280.6M220 495.0L420 328.2M220 495.0L420 375.9M220 495.0L420 423.5M220 495.0L420 471.2M220 495.0L420 518.8M220 495.0L420 566.5M220 495.0L420 614.1M220 495.0L420 661.8M220 495.0L420 709.4M220 495.0L420 757.1M220 495.0L420 804.7M220 495.0L420 852.4M220 540.0L420 137.7M220 540.0L420 185.3M220 540.0L420 232.9M220 540.0L420 280.6M220 540.0L420 328.2M220 540.0L420 375.9M220 540.0L420 423.5M220 540.0L420 471.2M220 540.0L420 518.8M220 540.0L420 566.5M220 540.0L420 614.1M220 540.0L420 661.8M220 540.0L420 709.4M220 540.0L420 757.1M220 540.0L420 804.7M220 540.0L420 852.4M220 585.0L420 137.7M220 585.0L420 185.3M220 585.0L420 232.9M220 585.0L420 280.6M220 585.0L420 328.2M220 585.0L420 375.9M220 585.0L420 423.5M220 585.0L420 471.2M220 585.0L420 518.8M220 585.0L420 566.5M220 585.0L420 614.1M220 585.0L420 661.8M220 585.0L420 709.4M220 585.0L420 757.1M220 585.0L420 804.7M220 585.0L420 852.4M220 630.0L420 137.7M220 630.0L420 185.3M220 630.0L420 232.9M220 630.0L420 280.6M220 630.0L420 328.2M220 630.0L420 375.9M220 630.0L420 423.5M220 630.0L420 471.2M220 630.0L420 518.8M220 630.0L420 566.5M220 630.0L420 614.1M220 630.0L420 661.8M220 630.0L420 709.4M220 630.0L420 757.1M220 630.0L420 804.7M220 630.0L420 852.4M220 675.0L420 137.7M220 675.0L420 185.3M220 675.0L420 232.9M220 675.0L420 280.6M220 675.0L420 328.2M220 675.0L420 375.9M220 675.0L420 423.5M220 675.0L420 471.2M220 675.0L420 518.8M220 675.0L420 566.5M220 675.0L420 614.1M220 675.0L420 661.8M220 675.0L420 709.4M220 675.0L420 757.1M220 675.0L420 804.7M220 675.0L420 852.4M220 720.0L420 137.7M220 720.0L420 185.3M220 720.0L420 232.9M220 720.0L420 280.6M220 720.0L420 328.2M220 720.0L420 375.9M220 720.0L420 423.5M220 720.0L420 471.2M220 720.0L420 518.8M220 720.0L420 566.5M220 720.0L420 614.1M220 720.0L420 661.8M220 720.0L420 709.4M220 720.0L420 757.1M220 720.0L420 804.7M220 720.0L420 852.4M220 765.0L420 137.7M220 765.0L420 185.3M220 765.0L420 232.9M220 765.0L420 280.6M220 765.0L420 328.2M220 765.0L420 375.9M220 765.0L420 423.5M220 765.0L420 471.2M220 765.0L420 518.8M220 765.0L420 566.5M220 765.0L420 614.1M220 765.0L420 661.8M220 765.0L420 709.4M220 765.0L420 757.1M220 765.0L420 804.7M220 765.0L420 852.4M220 810.0L420 137.7M220 810.0L420 185.3M220 810.0L420 232.9M220 810.0L420 280.6M220 810.0L420 328.2M220 810.0L420 375.9M220 810.0L420 423.5M220 810.0L420 471.2M220 810.0L420 518.8M220 810.0L420 566.5M220 810.0L420 614.1M220 810.0L420 661.8M220 810.0L420 709.4M220 810.0L420 757.1M220 810.0L420 804.7M220 810.0L420 852.4M220 855.0L420 137.7M220 855.0L420 185.3M220 855.0L420 232.9M220 855.0L420 280.6M220 855.0L420 328.2M220 855.0L420 375.9M220 855.0L420 423.5M220 855.0L420 471.2M220 855.0L420 518.8M220 855.0L420 566.5M220 855.0L420 614.1M220 855.0L420 661.8M220 855.0L420 709.4M220 855.0L420 757.1M220 855.0L420 804.7M220 855.0L420 852.4"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M420 137.7L610 180.0M420 137.7L610 270.0M420 137.7L610 360.0M420 137.7L610 450.0M420 137.7L610 540.0M420 137.7L610 630.0M420 137.7L610 720.0M420 137.7L610 810.0M420 185.3L610 180.0M420 185.3L610 270.0M420 185.3L610 360.0M420 185.3L610 450.0M420 185.3L610 540.0M420 185.3L610 630.0M420 185.3L610 720.0M420 185.3L610 810.0M420 232.9L610 180.0M420 232.9L610 270.0M420 232.9L610 360.0M420 232.9L610 450.0M420 232.9L610 540.0M420 232.9L610 630.0M420 232.9L610 720.0M420 232.9L610 810.0M420 280.6L610 180.0M420 280.6L610 270.0M420 280.6L610 360.0M420 280.6L610 450.0M420 280.6L610 540.0M420 280.6L610 630.0M420 280.6L610 720.0M420 280.6L610 810.0M420 328.2L610 180.0M420 328.2L610 270.0M420 328.2L610 360.0M420 328.2L610 450.0M420 328.2L610 540.0M420 328.2L610 630.0M420 328.2L610 720.0M420 328.2L610 810.0M420 375.9L610 180.0M420 375.9L610 270.0M420 375.9L610 360.0M420 375.9L610 450.0M420 375.9L610 540.0M420 375.9L610 630.0M420 375.9L610 720.0M420 375.9L610 810.0M420 423.5L610 180.0M420 423.5L610 270.0M420 423.5L610 360.0M420 423.5L610 450.0M420 423.5L610 540.0M420 423.5L610 630.0M420 423.5L610 720.0M420 423.5L610 810.0M420 471.2L610 180.0M420 471.2L610 270.0M420 471.2L610 360.0M420 471.2L610 450.0M420 471.2L610 540.0M420 471.2L610 630.0M420 471.2L610 720.0M420 471.2L610 810.0M420 518.8L610 180.0M420 518.8L610 270.0M420 518.8L610 360.0M420 518.8L610 450.0M420 518.8L610 540.0M420 518.8L610 630.0M420 518.8L610 720.0M420 518.8L610 810.0M420 566.5L610 180.0M420 566.5L610 270.0M420 566.5L610 360.0M420 566.5L610 450.0M420 566.5L610 540.0M420 566.5L610 630.0M420 566.5L610 720.0M420 566.5L610 810.0M420 614.1L610 180.0M420 614.1L610 270.0M420 614.1L610 360.0M420 614.1L610 450.0M420 614.1L610 540.0M420 614.1L610 630.0M420 614.1L610 720.0M420 614.1L610 810.0M420 661.8L610 180.0M420 661.8L610 270.0M420 661.8L610 360.0M420 661.8L610 450.0M420 661.8L610 540.0M420 661.8L610 630.0M420 661.8L610 720.0M420 661.8L610 810.0M420 709.4L610 180.0M420 709.4L610 270.0M420 709.4L610 360.0M420 709.4L610 450.0M420 709.4L610 540.0M420 709.4L610 630.0M420 709.4L610 720.0M420 709.4L610 810.0M420 757.1L610 180.0M420 757.1L610 270.0M420 757.1L610 360.0M420 757.1L610 450.0M420 757.1L610 540.0M420 757.1L610 630.0M420 757.1L610 720.0M420 757.1L610 810.0M420 804.7L610 180.0M420 804.7L610 270.0M420 804.7L610 360.0M420 804.7L610 450.0M420 804.7L610 540.0M420 804.7L610 630.0M420 804.7L610 720.0M420 804.7L610 810.0M420 852.4L610 180.0M420 852.4L610 270.0M420 852.4L610 360.0M420 852.4L610 450.0M420 852.4L610 540.0M420 852.4L610 630.0M420 852.4L610 720.0M420 852.4L610 810.0"/>
+          <path class="network-edges" vector-effect="non-scaling-stroke" d="M610 180.0L780 292.5M610 180.0L780 495.0M610 180.0L780 697.5M610 270.0L780 292.5M610 270.0L780 495.0M610 270.0L780 697.5M610 360.0L780 292.5M610 360.0L780 495.0M610 360.0L780 697.5M610 450.0L780 292.5M610 450.0L780 495.0M610 450.0L780 697.5M610 540.0L780 292.5M610 540.0L780 495.0M610 540.0L780 697.5M610 630.0L780 292.5M610 630.0L780 495.0M610 630.0L780 697.5M610 720.0L780 292.5M610 720.0L780 495.0M610 720.0L780 697.5M610 810.0L780 292.5M610 810.0L780 495.0M610 810.0L780 697.5"/>
+        </svg>
+        <g class="units"><text class="heading" x="22%" y="6%" text-anchor="middle">Input</text>
+          <circle class="node" cx="22%" cy="13.5%" r="4" style="--charge:0.55"/>
+          <text class="unit-label" x="22%" y="13.5%" dx="-9" dy=".34em" text-anchor="end">RSSI</text>
+          <circle class="node" cx="22%" cy="18.0%" r="4" style="--charge:0.15"/>
+          <text class="unit-label" x="22%" y="18.0%" dx="-9" dy=".34em" text-anchor="end">Δ RSSI</text>
+          <circle class="node" cx="22%" cy="22.5%" r="4" style="--charge:0.58"/>
+          <text class="unit-label" x="22%" y="22.5%" dx="-9" dy=".34em" text-anchor="end">RSSI EWM</text>
+          <circle class="node" cx="22%" cy="27.0%" r="4" style="--charge:0.18"/>
+          <text class="unit-label" x="22%" y="27.0%" dx="-9" dy=".34em" text-anchor="end">RSSI var.</text>
+          <circle class="node" cx="22%" cy="31.5%" r="4" style="--charge:0.21"/>
+          <text class="unit-label" x="22%" y="31.5%" dx="-9" dy=".34em" text-anchor="end">TX retry</text>
+          <circle class="node" cx="22%" cy="36.0%" r="4" style="--charge:0.11"/>
+          <text class="unit-label" x="22%" y="36.0%" dx="-9" dy=".34em" text-anchor="end">TX fail</text>
+          <circle class="node" cx="22%" cy="40.5%" r="4" style="--charge:0.10"/>
+          <text class="unit-label" x="22%" y="40.5%" dx="-9" dy=".34em" text-anchor="end">RX retry</text>
+          <circle class="node" cx="22%" cy="45.0%" r="4" style="--charge:1.00"/>
+          <text class="unit-label" x="22%" y="45.0%" dx="-9" dy=".34em" text-anchor="end">TX rate</text>
+          <circle class="node" cx="22%" cy="49.5%" r="4" style="--charge:0.16"/>
+          <text class="unit-label" x="22%" y="49.5%" dx="-9" dy=".34em" text-anchor="end">Δ TX rate</text>
+          <circle class="node" cx="22%" cy="54.0%" r="4" style="--charge:0.91"/>
+          <text class="unit-label" x="22%" y="54.0%" dx="-9" dy=".34em" text-anchor="end">RX rate</text>
+          <circle class="node" cx="22%" cy="58.5%" r="4" style="--charge:0.11"/>
+          <text class="unit-label" x="22%" y="58.5%" dx="-9" dy=".34em" text-anchor="end">Idle time</text>
+          <circle class="node" cx="22%" cy="63.0%" r="4" style="--charge:0.79"/>
+          <text class="unit-label" x="22%" y="63.0%" dx="-9" dy=".34em" text-anchor="end">TX B/s</text>
+          <circle class="node" cx="22%" cy="67.5%" r="4" style="--charge:0.69"/>
+          <text class="unit-label" x="22%" y="67.5%" dx="-9" dy=".34em" text-anchor="end">RX B/s</text>
+          <circle class="node" cx="22%" cy="72.0%" r="4" style="--charge:0.39"/>
+          <text class="unit-label" x="22%" y="72.0%" dx="-9" dy=".34em" text-anchor="end">TX air</text>
+          <circle class="node" cx="22%" cy="76.5%" r="4" style="--charge:0.29"/>
+          <text class="unit-label" x="22%" y="76.5%" dx="-9" dy=".34em" text-anchor="end">RX air</text>
+          <circle class="node" cx="22%" cy="81.0%" r="4" style="--charge:0.90"/>
+          <text class="unit-label" x="22%" y="81.0%" dx="-9" dy=".34em" text-anchor="end">Noise</text>
+          <circle class="node" cx="22%" cy="85.5%" r="4" style="--charge:0.50"/>
+          <text class="unit-label" x="22%" y="85.5%" dx="-9" dy=".34em" text-anchor="end">Busy time</text>
+          <text class="operation" x="22%" y="95%" text-anchor="middle"><tspan class="nn-long">17 features</tspan><tspan class="nn-short">17 RF</tspan></text></g>
+        <g class="units"><text class="heading" x="42%" y="6%" text-anchor="middle"><tspan class="nn-long">Hidden 1</tspan><tspan class="nn-short">H1</tspan></text>
+          <circle class="node" cx="42%" cy="13.765%" r="5" style="--charge:0.48"/>
+          <circle class="node" cx="42%" cy="18.529%" r="5" style="--charge:0.23"/>
+          <circle class="node" cx="42%" cy="23.294%" r="5" style="--charge:0.54"/>
+          <circle class="node" cx="42%" cy="28.059%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="32.824%" r="5" style="--charge:0.57"/>
+          <circle class="node" cx="42%" cy="37.588%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="42.353%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="47.118%" r="5" style="--charge:1.00"/>
+          <circle class="node" cx="42%" cy="51.882%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="56.647%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="61.412%" r="5" style="--charge:0.74"/>
+          <circle class="node" cx="42%" cy="66.176%" r="5" style="--charge:0.54"/>
+          <circle class="node" cx="42%" cy="70.941%" r="5" style="--charge:0.36"/>
+          <circle class="node" cx="42%" cy="75.706%" r="5" style="--charge:0.10"/>
+          <circle class="node" cx="42%" cy="80.471%" r="5" style="--charge:0.63"/>
+          <circle class="node" cx="42%" cy="85.235%" r="5" style="--charge:0.10"/>
+          <text class="operation" x="42%" y="95%" text-anchor="middle"><tspan class="nn-long">16 · ReLU</tspan><tspan class="nn-short">16 units</tspan></text></g>
+        <g class="units"><text class="heading" x="61%" y="6%" text-anchor="middle"><tspan class="nn-long">Hidden 2</tspan><tspan class="nn-short">H2</tspan></text>
+          <circle class="node" cx="61%" cy="18.0%" r="6" style="--charge:0.57"/>
+          <circle class="node" cx="61%" cy="27.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="36.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="45.0%" r="6" style="--charge:1.00"/>
+          <circle class="node" cx="61%" cy="54.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="63.0%" r="6" style="--charge:0.10"/>
+          <circle class="node" cx="61%" cy="72.0%" r="6" style="--charge:0.45"/>
+          <circle class="node" cx="61%" cy="81.0%" r="6" style="--charge:0.10"/>
+          <text class="operation" x="61%" y="95%" text-anchor="middle"><tspan class="nn-long">8 · ReLU</tspan><tspan class="nn-short">8 units</tspan></text></g>
+        <g class="units"><text class="heading" x="78%" y="6%" text-anchor="middle">Output</text>
+          <circle class="node" cx="78%" cy="29.25%" r="8" style="--charge:0.67"/>
+          <text class="unit-label" x="78%" y="29.25%" dx="12" dy=".34em" text-anchor="start">Healthy</text>
+          <circle class="node" cx="78%" cy="49.5%" r="8" style="--charge:1.00"/>
+          <text class="unit-label" x="78%" y="49.5%" dx="12" dy=".34em" text-anchor="start">Degrading</text>
+          <circle class="node" cx="78%" cy="69.75%" r="8" style="--charge:0.69"/>
+          <text class="unit-label winner" x="78%" y="69.75%" dx="12" dy=".34em" text-anchor="start">Failing</text>
+          <text class="operation" x="78%" y="95%" text-anchor="middle">3 scores</text></g>
+        <g id="nn-pulses" aria-hidden="true"></g>
+      </svg>
+      <div class="fig-footer"><span>Full pass on T2 · <b class="nn-time">1.07 µs</b></span><div class="timeline"><span id="nn-phase">Example result · Failing</span><button id="nn-toggle" type="button" aria-controls="nn-svg" hidden>Pause replay</button></div></div>
     </figure>
-    <p class="nn-desc reveal">A single forward pass through the link-quality predictor. Each circle is a neuron; fill intensity
-      encodes the Q8.8 activation. Data flows from <b>17 RF features</b> through two hidden layers to
-      <b>3 output classes</b>. The animation loops continuously — each pass is <b>1.07 µs</b> on the
-      production hardware, with zero heap allocations and no floating point. The v0.1.0 T2 release uses
-      deterministic rules. The link-quality model needs driver duration counters that this profile does not expose.</p>
+    <p class="nn-desc" id="nn-explain">Follow 17 radio features through two hidden layers. The moving dots trace selected weighted connections. Circle shading shows the relative magnitude within each layer. The highest output score selects <b>healthy</b>, <b>degrading</b> or <b>failing</b>. This example plays at reading speed. The T2 benchmark measures one integer forward pass with zero heap allocations. The stable T2 profile uses deterministic forwarding rules because its driver omits inputs the classifier needs.</p>
+    <script>
+    (() => {
+      const svg = document.getElementById('nn-svg');
+      const toggle = document.getElementById('nn-toggle');
+      const phaseLabel = document.getElementById('nn-phase');
+      const layers = [...svg.querySelectorAll('.units')].map(group => [...group.querySelectorAll('.node')]);
+      const edges = [...svg.querySelectorAll('.network-edges')];
+      const phases = ['Read 17 features', 'First hidden layer · ReLU', 'Second hidden layer · ReLU', 'Compare three scores', 'Example result · Failing'];
+      // Selected strong contributions in the fixed-point example above.
+      const flow = [[[7,14],[15,12],[9,4],[12,2],[11,1],[2,10]],[[7,0],[10,3],[2,6]],[[0,2],[3,1],[6,0],[7,2],[5,2],[4,2]]];
+      const pulses = Array.from({length: 6}, () => {
+        const dot = document.createElementNS(svg.namespaceURI, 'circle');
+        dot.setAttribute('class', 'pulse'); dot.setAttribute('r', '3.6');
+        svg.querySelector('#nn-pulses').appendChild(dot);
+        return dot;
+      });
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      let paused = motion.matches, visible = false, elapsed = paused ? 5800 : 0;
+      let frame = 0, previous = null, lastPhase = -1;
+      const times = [0, 900, 2350, 3800, 5200, 7000];
+      function paint() {
+        const phase = times.findIndex((end, i) => i > 0 && elapsed < end) - 1;
+        if (lastPhase !== phase) {
+          phaseLabel.textContent = phases[phase];
+          layers.forEach((units, i) => units[0].parentNode.classList.toggle('waiting', i > phase));
+          edges.forEach((edge, i) => edge.classList.toggle('active', i + 1 === phase));
+          svg.querySelector('.units .winner').classList.toggle('waiting-output', phase < 4);
+          lastPhase = phase;
+        }
+        const links = flow[phase - 1] || [];
+        const fraction = (elapsed - times[phase]) / (times[phase + 1] - times[phase]);
+        pulses.forEach((dot, i) => {
+          const t = (fraction - i * .045) / .72;
+          if (!links[i] || t <= 0 || t >= 1) { dot.setAttribute('visibility', 'hidden'); return; }
+          dot.setAttribute('visibility', 'visible');
+          const [source, dest] = links[i], a = layers[phase - 1][source], b = layers[phase][dest];
+          for (const coord of ['cx', 'cy']) {
+            const from = parseFloat(a.getAttribute(coord)), to = parseFloat(b.getAttribute(coord));
+            dot.setAttribute(coord, (from + (to - from) * t) + '%');
+          }
+        });
+      }
+      function tick(now) {
+        if (previous !== null) elapsed = (elapsed + now - previous) % 7000;
+        previous = now; paint(); frame = requestAnimationFrame(tick);
+      }
+      function sync() {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0; previous = null;
+        svg.toggleAttribute('data-playing', !paused);
+        toggle.textContent = paused ? 'Play replay' : 'Pause replay';
+        paint();
+        if (!paused && visible && !document.hidden) frame = requestAnimationFrame(tick);
+      }
+      toggle.hidden = false;
+      toggle.addEventListener('click', () => { paused = !paused; sync(); });
+      motion.addEventListener('change', () => { paused = motion.matches; if (paused) elapsed = 5800; sync(); });
+      document.addEventListener('visibilitychange', sync);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; sync(); }).observe(svg);
+      } else { visible = true; }
+      sync();
+    })();
+    </script>
     <p class="nn-desc reveal">In a fresh 5 GHz trial on two T2 routers, the congestion advisory warned 5.91 and 3.85 seconds
       before two of three eligible slowdowns. It raised warnings in 2 of 27 quiet windows. The deterministic rate rule caught
       one slowdown and warned in one quiet window. Including two earlier held-out sessions on the same pair, the model warned before 6 of 9 controlled slowdowns and the rule warned before 4. The relay uses deterministic rules for forwarding.
@@ -1509,317 +1683,6 @@ html.anim .hero .reveal{opacity:1;transform:none}
       go(el);
     });
     addEventListener('popstate',()=>{ const el=location.hash.length>1&&document.getElementById(decodeURIComponent(location.hash.slice(1))); if(el) go(el); });
-  })();
-
-  /* ---------- NN paper-style figure (SVG, looping) ---------- */
-  (function(){
-    var svg=document.getElementById('nn-svg');
-    if(!svg) return;
-    var ns='http://www.w3.org/2000/svg';
-    var timeEl=document.getElementById('nn-time');
-    var cs=getComputedStyle(document.documentElement);
-    function tok(n){return cs.getPropertyValue(n).trim();}
-
-    var LAYERS=[17,16,8,3];
-    var LNAMES=['x','h¹','h²','ŷ'];
-    var INAMES=['RSSI','Δ RSSI','EWM','σ²','TX rate','Δ TX','RX rate','Δ RX',
-      'retry','fail','noise','busy','inact','TX B/s','RX B/s','TX air','RX air'];
-    var ONAMES=['healthy','degrading','failing'];
-    var LTIMES=[0,400,500,170]; // ns per layer transition
-    var TOTAL=1070;
-
-    // Layout constants (in viewBox coords 760×420)
-    var VW=760,VH=420,padL=110,padR=90,padY=52;
-    var layerX=[], nodeCoords=[];
-    var gapX=(VW-padL-padR)/(LAYERS.length-1);
-    for(var l=0;l<LAYERS.length;l++){
-      var x=padL+l*gapX; layerX.push(x);
-      var n=LAYERS[l], usable=VH-padY*2;
-      var gap=usable/(n+1);
-      var coords=[];
-      for(var i=0;i<n;i++) coords.push({x:x, y:padY+gap*(i+1)});
-      nodeCoords.push(coords);
-    }
-
-    // Build static SVG elements
-    // Edges (thin lines, all layers)
-    var edgeEls=[];
-    for(var l=0;l<LAYERS.length-1;l++){
-      var from=nodeCoords[l], to=nodeCoords[l+1], layerEdges=[];
-      for(var i=0;i<from.length;i++){
-        for(var j=0;j<to.length;j++){
-          var ln=document.createElementNS(ns,'line');
-          ln.setAttribute('x1',from[i].x); ln.setAttribute('y1',from[i].y);
-          ln.setAttribute('x2',to[j].x); ln.setAttribute('y2',to[j].y);
-          ln.setAttribute('stroke',tok('--line')); ln.setAttribute('stroke-width','0.5');
-          ln.setAttribute('opacity','0.35');
-          svg.appendChild(ln);
-          layerEdges.push(ln);
-        }
-      }
-      edgeEls.push(layerEdges);
-    }
-
-    // Nodes (circles)
-    var nodeEls=[];
-    for(var l=0;l<LAYERS.length;l++){
-      var layerNodes=[];
-      var r=l===0?3.5:l===LAYERS.length-1?7:5;
-      for(var i=0;i<nodeCoords[l].length;i++){
-        var c=document.createElementNS(ns,'circle');
-        c.setAttribute('cx',nodeCoords[l][i].x); c.setAttribute('cy',nodeCoords[l][i].y);
-        c.setAttribute('r',r); c.setAttribute('fill','none');
-        c.setAttribute('stroke',tok('--ink')); c.setAttribute('stroke-width','1.2');
-        svg.appendChild(c);
-        layerNodes.push(c);
-      }
-      nodeEls.push(layerNodes);
-    }
-
-    // Pulse dots (reusable pool — 24 dots)
-    var NPULSE=24, pulseEls=[];
-    for(var p=0;p<NPULSE;p++){
-      var dot=document.createElementNS(ns,'circle');
-      dot.setAttribute('r','2.5'); dot.setAttribute('fill',tok('--ink'));
-      dot.setAttribute('opacity','0'); svg.appendChild(dot);
-      pulseEls.push(dot);
-    }
-
-    // Layer labels (below)
-    for(var l=0;l<LAYERS.length;l++){
-      var t1=document.createElementNS(ns,'text');
-      t1.setAttribute('x',layerX[l]); t1.setAttribute('y',VH-14);
-      t1.setAttribute('text-anchor','middle'); t1.setAttribute('font-size','13');
-      t1.setAttribute('font-weight','700'); t1.setAttribute('fill',tok('--ink'));
-      t1.setAttribute('font-family',tok('--f-mono'));
-      t1.textContent=LNAMES[l];
-      svg.appendChild(t1);
-      var t2=document.createElementNS(ns,'text');
-      t2.setAttribute('x',layerX[l]); t2.setAttribute('y',VH-2);
-      t2.setAttribute('text-anchor','middle'); t2.setAttribute('font-size','10');
-      t2.setAttribute('fill',tok('--muted'));
-      t2.setAttribute('font-family',tok('--f-mono'));
-      t2.textContent=LAYERS[l]+(l===0?' features':' neurons');
-      svg.appendChild(t2);
-    }
-    // Activation labels (ReLU, argmax)
-    var acts=['','ReLU','ReLU','argmax'];
-    for(var l=1;l<LAYERS.length;l++){
-      var ta=document.createElementNS(ns,'text');
-      ta.setAttribute('x',layerX[l]); ta.setAttribute('y',32);
-      ta.setAttribute('text-anchor','middle'); ta.setAttribute('font-size','10');
-      ta.setAttribute('font-style','italic');
-      ta.setAttribute('fill',tok('--muted'));
-      ta.setAttribute('font-family',tok('--f-sans'));
-      ta.textContent=acts[l];
-      svg.appendChild(ta);
-    }
-    // Weight labels between layers
-    var wnames=['W¹','W²','W³'];
-    for(var l=0;l<LAYERS.length-1;l++){
-      var midX=(layerX[l]+layerX[l+1])/2;
-      var tw=document.createElementNS(ns,'text');
-      tw.setAttribute('x',midX); tw.setAttribute('y',22);
-      tw.setAttribute('text-anchor','middle'); tw.setAttribute('font-size','12');
-      tw.setAttribute('font-weight','600');
-      tw.setAttribute('fill',tok('--ink'));
-      tw.setAttribute('font-family',tok('--f-mono'));
-      tw.textContent=wnames[l];
-      svg.appendChild(tw);
-    }
-    // Input labels (left)
-    for(var i=0;i<INAMES.length;i++){
-      var ti=document.createElementNS(ns,'text');
-      ti.setAttribute('x',nodeCoords[0][i].x-10); ti.setAttribute('y',nodeCoords[0][i].y+3.5);
-      ti.setAttribute('text-anchor','end'); ti.setAttribute('font-size','9');
-      ti.setAttribute('fill',tok('--muted'));
-      ti.setAttribute('font-family',tok('--f-mono'));
-      ti.textContent=INAMES[i];
-      svg.appendChild(ti);
-    }
-    // Output labels (right)
-    var outLabelEls=[];
-    for(var i=0;i<ONAMES.length;i++){
-      var to2=document.createElementNS(ns,'text');
-      to2.setAttribute('x',nodeCoords[3][i].x+14); to2.setAttribute('y',nodeCoords[3][i].y+4);
-      to2.setAttribute('text-anchor','start'); to2.setAttribute('font-size','11');
-      to2.setAttribute('fill',tok('--muted'));
-      to2.setAttribute('font-family',tok('--f-mono'));
-      to2.textContent=ONAMES[i];
-      svg.appendChild(to2);
-      outLabelEls.push(to2);
-    }
-    // Timing bracket
-    var bracketLine=document.createElementNS(ns,'line');
-    bracketLine.setAttribute('y1',VH-32); bracketLine.setAttribute('y2',VH-32);
-    bracketLine.setAttribute('stroke',tok('--ink')); bracketLine.setAttribute('stroke-width','1.5');
-    bracketLine.setAttribute('opacity','0');
-    svg.appendChild(bracketLine);
-    var bracketText=document.createElementNS(ns,'text');
-    bracketText.setAttribute('y',VH-36); bracketText.setAttribute('text-anchor','middle');
-    bracketText.setAttribute('font-size','10'); bracketText.setAttribute('font-weight','600');
-    bracketText.setAttribute('fill',tok('--ink'));
-    bracketText.setAttribute('font-family',tok('--f-mono'));
-    bracketText.setAttribute('opacity','0');
-    svg.appendChild(bracketText);
-
-    // Seed activations
-    var acts0=[0.72,0.1,0.68,0.15,0.85,0.08,0.80,0.05,0.12,0.03,0.35,0.28,0.18,0.60,0.55,0.22,0.20];
-    var layerActs=[[],[],[],[]];
-    function seedActs(){
-      layerActs[0]=acts0.slice();
-      for(var l=1;l<LAYERS.length;l++){
-        layerActs[l]=[];
-        for(var i=0;i<LAYERS[l];i++){
-          var acc=0;
-          for(var j=0;j<LAYERS[l-1];j++) acc+=layerActs[l-1][j]*Math.sin(l*1000+i*31+j*7)*0.3;
-          acc+=Math.sin(l*1000+i*13)*0.1;
-          acc=Math.max(0,acc);
-          layerActs[l].push(Math.min(1,acc*2.5+0.15+Math.sin(i*0.7)*0.2));
-        }
-      }
-      layerActs[3]=[0.92,0.25,0.08];
-    }
-    seedActs();
-
-    // Animation state
-    var CYCLE=4000; // ms per full loop
-    var PAUSE=800;  // hold at end before reset
-    var running=false,raf=0;
-
-    function lerp(a,b,t){return a+(b-a)*t;}
-    function ease(t){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
-
-    function update(ts){
-      if(!running){raf=0;return;}
-      var t=(ts%((CYCLE+PAUSE)))/(CYCLE+PAUSE);
-      var inCycle=t*((CYCLE+PAUSE))/CYCLE;
-      if(inCycle>1) inCycle=1; // pause phase
-
-      // Phase: 0=inputs, 1=layer1, 2=layer2, 3=output, each proportional to timing
-      var phaseFracs=[0.12]; // input lighting
-      for(var i=1;i<LAYERS.length;i++) phaseFracs.push(LTIMES[i]/TOTAL*0.88);
-      var cumFrac=0, curPhase=0, localT=0;
-      for(var ph=0;ph<phaseFracs.length;ph++){
-        if(inCycle<=cumFrac+phaseFracs[ph]){
-          curPhase=ph; localT=(inCycle-cumFrac)/phaseFracs[ph]; break;
-        }
-        cumFrac+=phaseFracs[ph];
-        if(ph===phaseFracs.length-1){curPhase=phaseFracs.length;localT=1;}
-      }
-
-      var ink=tok('--ink'), muted=tok('--muted'), sig=tok('--signal'), line=tok('--line');
-
-      // Update nodes: fill intensity based on activation
-      for(var l=0;l<LAYERS.length;l++){
-        var active=curPhase>l||(curPhase===l&&localT>0.1);
-        for(var i=0;i<nodeEls[l].length;i++){
-          var el=nodeEls[l][i];
-          if(active){
-            var a=layerActs[l][i]||0;
-            var fadeIn=curPhase===l?Math.min(1,localT*3):1;
-            el.setAttribute('fill',ink);
-            el.setAttribute('fill-opacity',String(a*0.7*fadeIn));
-            el.setAttribute('stroke',ink);
-            el.setAttribute('stroke-opacity','1');
-          } else {
-            el.setAttribute('fill','none');
-            el.setAttribute('fill-opacity','0');
-            el.setAttribute('stroke',line);
-            el.setAttribute('stroke-opacity','0.6');
-          }
-        }
-      }
-
-      // Update edges: darken when activated
-      for(var l=0;l<edgeEls.length;l++){
-        var eActive=curPhase>l+1||(curPhase===l+1);
-        var edgeList=edgeEls[l];
-        var o=eActive?'0.18':'0.08';
-        var s=eActive?ink:line;
-        for(var e=0;e<edgeList.length;e++){
-          edgeList[e].setAttribute('stroke',s);
-          edgeList[e].setAttribute('opacity',o);
-        }
-      }
-
-      // Pulse dots: travel between layers during the active phase
-      var pi=0;
-      for(var l=0;l<LAYERS.length-1;l++){
-        if(curPhase===l+1&&localT<1){
-          var from=nodeCoords[l], to=nodeCoords[l+1];
-          var nPulses=Math.min(NPULSE-pi, Math.min(from.length,8));
-          for(var p=0;p<nPulses&&pi<NPULSE;p++){
-            var fi=p%from.length, ti=p%to.length;
-            var delay=p*0.08;
-            var pt=Math.max(0,Math.min(1,(localT-delay)/0.7));
-            if(pt>0&&pt<1){
-              var et=ease(pt);
-              pulseEls[pi].setAttribute('cx',String(lerp(from[fi].x,to[ti].x,et)));
-              pulseEls[pi].setAttribute('cy',String(lerp(from[fi].y,to[ti].y,et)));
-              pulseEls[pi].setAttribute('opacity',String(0.6*(1-pt)));
-              pulseEls[pi].setAttribute('fill',ink);
-            } else {
-              pulseEls[pi].setAttribute('opacity','0');
-            }
-            pi++;
-          }
-        }
-      }
-      for(;pi<NPULSE;pi++) pulseEls[pi].setAttribute('opacity','0');
-
-      // Output labels: highlight winner
-      for(var i=0;i<outLabelEls.length;i++){
-        var isWin=curPhase>=3&&localT>0.5&&i===0;
-        outLabelEls[i].setAttribute('fill',isWin?ink:muted);
-        outLabelEls[i].setAttribute('font-weight',isWin?'700':'400');
-      }
-
-      // Timing bracket
-      if(curPhase>=1){
-        var startX=layerX[0], endX=layerX[Math.min(curPhase,3)];
-        if(curPhase<=3) endX=lerp(layerX[curPhase-1],layerX[curPhase],localT);
-        bracketLine.setAttribute('x1',String(startX));
-        bracketLine.setAttribute('x2',String(endX));
-        bracketLine.setAttribute('opacity','0.5');
-        bracketText.setAttribute('x',String((startX+endX)/2));
-        bracketText.setAttribute('opacity','0.7');
-        var ns2=0;
-        for(var p=1;p<=Math.min(curPhase,3);p++) ns2+=p<curPhase?LTIMES[p]:LTIMES[p]*localT;
-        bracketText.textContent=ns2<1000?Math.round(ns2)+' ns':(ns2/1000).toFixed(2)+' µs';
-        if(timeEl) timeEl.textContent=ns2<1000?Math.round(ns2)+' ns':(ns2/1000).toFixed(2)+' µs';
-      } else {
-        bracketLine.setAttribute('opacity','0');
-        bracketText.setAttribute('opacity','0');
-        if(timeEl) timeEl.textContent='0 ns';
-      }
-      if(inCycle>=1&&timeEl) timeEl.textContent='1.07 µs';
-
-      raf=requestAnimationFrame(update);
-    }
-
-    function start(){if(!running){running=true;raf=requestAnimationFrame(update);}}
-    function stop(){running=false;if(raf){cancelAnimationFrame(raf);raf=0;}}
-
-    // Respect reduced motion
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){
-      // Show static final state
-      for(var l=0;l<LAYERS.length;l++){
-        for(var i=0;i<nodeEls[l].length;i++){
-          nodeEls[l][i].setAttribute('fill',tok('--ink'));
-          nodeEls[l][i].setAttribute('fill-opacity',String((layerActs[l][i]||0)*0.7));
-          nodeEls[l][i].setAttribute('stroke',tok('--ink'));
-        }
-      }
-      outLabelEls[0].setAttribute('fill',tok('--ink'));
-      outLabelEls[0].setAttribute('font-weight','700');
-    } else {
-      // Start when visible
-      var obs=new IntersectionObserver(function(entries){
-        if(entries[0].isIntersecting) start(); else stop();
-      },{threshold:0.15});
-      obs.observe(svg);
-    }
   })();
 
   /* ---------- deterministic roaming + hop-latency illustration ---------- */
