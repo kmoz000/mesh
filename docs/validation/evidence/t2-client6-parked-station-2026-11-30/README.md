@@ -44,3 +44,17 @@ A final admission used the driver-assigned MAC, accepted only when firmware and 
 Each direction used four source-bound iperf3 processes with two TCP streams apiece. The denominator spans all processes on the station's common boot clock. The AP vendor peer table reported EHT160 and 4×4 spatial streams. Frequency, width and stock RX steering stayed unchanged. This measures the relay T2 operating as an ordinary client, using its permanent MAC in a new association. It does not measure a third client device or simultaneous mesh-plus-client service.
 
 The original daemon and protected mesh association returned and the private endpoint and rules were removed. The root source-bound recovery ping succeeded twice (1.868 and 1.956 ms). To reproduce the table, unpack `dedicated-role/per-window.tar.gz` into a directory and run `python3 dedicated-role/score.py DIRECTORY`.
+
+## Bilateral receive steering on a fresh dedicated client session
+
+A fresh association on `csta6` ifindex 339 used the same permanent MAC after the original mesh station was removed. The tests used 6595 MHz, 160 MHz, standard MTU 1500 and WPA3/PMF. The AP and client independently verified the original four RX masks were zero. Only those four software RX queue masks on each test VAP changed to `b` (CPUs 0, 1 and 3) for phase B. All masks read back correctly before and after each load and returned to zero before A2.
+
+| Queue mask | Client → AP Gbit/s | Loaded p95 ms | AP → client Gbit/s | Loaded p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| A1, original 0 | 1.2425 | 3.513 | 1.7686 | 5.757 |
+| B, bilateral b | **2.2324** | **16.614** | **2.4675** | **19.858** |
+| A2, restored 0 | 1.2719 | 3.881 | 1.6890 | 5.397 |
+
+B delivered 2,243,547,128 receiver bytes over 8.04 s uplink and 2,486,037,952 bytes over 8.06 s downlink. Both directions exceeded the predeclared 2 Gbit/s throughput criterion and missed the 10 ms loaded p95 criterion. All 81 source-bound probes in each B window received replies. This was one A/B/A on one T2 client/AP pair with eight concurrent TCP streams. Each direction ran separately.
+
+The relay-local queue watchdog restored the original queue state; the role watchdog restored the mesh daemon and its original protected station. On the root, the source-bound service check passed twice in 1.802 and 1.660 ms, original boot and wireless configuration digest matched, and the private addresses, rules and listeners were gone. Use `dedicated-role/score.py` on each unpacked archive in `bilateral-rps` to reproduce the table. The CSV contains all 24 boundary readbacks across both endpoints.
