@@ -215,6 +215,21 @@ type TrialReadiness struct {
 	// ServiceMeasureReady means the agent installed an exact source-bound
 	// baseline/target measurement gate before advertising this trial.
 	ServiceMeasureReady bool
+	SlowService         SlowServiceEvidence
+}
+
+// SlowServiceEvidence summarizes consecutive successful connects over the
+// operator's latency budget on this exact current parent. The age refers to
+// the oldest observation and advances while a readiness report is cached.
+type SlowServiceEvidence struct {
+	Samples      uint8
+	BudgetMS     uint16
+	MinConnectMS uint16
+	OldestAgeMS  uint16
+}
+
+func (s SlowServiceEvidence) Valid() bool {
+	return s.Samples >= 3 && s.BudgetMS > 0 && s.MinConnectMS > s.BudgetMS && s.OldestAgeMS <= 10000
 }
 
 // DirectiveState is an agent-boot scoped gate snapshot. Present distinguishes
