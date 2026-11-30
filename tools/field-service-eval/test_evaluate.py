@@ -21,6 +21,19 @@ class FieldEvaluationTest(unittest.TestCase):
     def test_qualified_onset_and_scheduler_censor(self):
         self.assertEqual(e.onsets(probes(60)), [6000])
         self.assertEqual(e.onsets(probes(60, 61)), [])
+        at_start = probes()
+        for p in at_start[:4]:
+            p['echo_ok'] = False
+        self.assertEqual(e.onsets(at_start), [])
+        after_gap = probes()
+        for p in after_gap[60:64]:
+            p['echo_ok'] = False
+        after_gap[59]['scheduler_late_ms'] = 30
+        self.assertEqual(e.onsets(after_gap), [])
+        self.assertTrue(e.covered_before_onset(probes(60), 2000, 6000))
+        with_gap = probes(60)
+        with_gap[30]['scheduler_late_ms'] = 30
+        self.assertFalse(e.covered_before_onset(with_gap, 2000, 6000))
 
     def test_identity_and_sequence_refusal(self):
         import json
@@ -44,6 +57,8 @@ class FieldEvaluationTest(unittest.TestCase):
         self.assertEqual(result['windows']['positive'], 1)
         self.assertEqual(result['models']['frozen']['onsets_warned'], 1)
         self.assertEqual(result['models']['always_healthy']['onsets_warned'], 0)
+        self.assertEqual(result['models']['always_healthy']['onsets_missed'], 1)
+        self.assertEqual(result['models']['always_healthy']['onsets_unobservable'], 0)
         self.assertEqual(result['windows']['negative'], 1)
         self.assertEqual(result['models']['frozen']['negative_warnings'], 0)
 

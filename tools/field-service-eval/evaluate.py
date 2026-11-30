@@ -50,16 +50,35 @@ def onsets(probes):
     """First miss of each independently observed 3+ consecutive miss run."""
     found = []
     run = []
+    prior = None
     for p in probes:
-        if not qualify_attempt(p) or p['echo_ok'] or (run and p['uptime_ms']-run[-1]['uptime_ms'] > 210):
-            if len(run) >= 3:
-                found.append(run[0]['uptime_ms'])
+        if not qualify_attempt(p) or (prior and p['uptime_ms']-prior['uptime_ms'] > 210):
+            run = []
+            prior = p if qualify_attempt(p) else None
+            continue
+        if p['echo_ok']:
             run = []
         else:
-            run.append(p)
-    if len(run) >= 3:
-        found.append(run[0]['uptime_ms'])
+            if run:
+                run.append(p)
+            elif prior is not None and prior['echo_ok']:
+                run = [p]
+            if len(run) == 3:
+                found.append(run[0]['uptime_ms'])
+        prior = p
     return found
+
+
+def covered_before_onset(probes, start, onset):
+    """A score can precede an onset only across observed successful service."""
+    covered = [p for p in probes if start < p['uptime_ms'] < onset]
+    if len(covered) < int((onset-start)/100) - 2 or not covered:
+        return False
+    if any(not qualify_attempt(p) or not p['echo_ok'] for p in covered):
+        return False
+    return (covered[0]['uptime_ms']-start <= 210 and
+            onset-covered[-1]['uptime_ms'] <= 210 and
+            all(b['uptime_ms']-a['uptime_ms'] <= 210 for a, b in zip(covered, covered[1:])))
 
 
 def complete_zero_loss(probes, start, end):
@@ -95,7 +114,8 @@ def evaluate(replay, probes, role, provenance):
         if rf['uptime_error_ms'] > 10:
             result['windows']['censored'] += 1
             continue
-        candidates = [i for i, onset in enumerate(events) if 2000 <= onset-t <= 10000]
+        candidates = [i for i, onset in enumerate(events)
+                      if 2000 <= onset-t <= 10000 and covered_before_onset(probes, t, onset)]
         if candidates:
             result['windows']['positive'] += 1
             for name, counts in result['models'].items():
@@ -120,6 +140,8 @@ def evaluate(replay, probes, role, provenance):
     for name, counts in result['models'].items():
         counts['onsets_with_eligible_rf'] = len(eligible_onsets[name])
         counts['onsets_warned'] = len(warned_onsets[name])
+        counts['onsets_missed'] = len(eligible_onsets[name] - warned_onsets[name])
+        counts['onsets_unobservable'] = len(events) - len(eligible_onsets[name])
         counts['false_warnings_per_observed_hour'] = (counts['negative_warnings']/counts['negative_hours'] if counts['negative_hours'] else None)
     return result
 
@@ -131,6 +153,8 @@ def main():
     ap.add_argument('--model', required=True)
     ap.add_argument('--source', required=True)
     ap.add_argument('--destination', required=True)
+    ap.add_argument('--service-interface', required=True,
+                    help='Exact client interface carrying the independent probe')
     ap.add_argument('--role', choices=('development', 'holdout'), required=True)
     ap.add_argument('--provenance', choices=('natural', 'controlled', 'unknown'), default='unknown')
     ap.add_argument('--output', required=True)
@@ -144,9 +168,11 @@ def main():
     replay = json.loads(proc.stdout)
     if replay['raw_trace_sha256'] != digest(raw_rf):
         raise ValueError('RF content hash mismatch')
-    probes = validate_service(raw_service, replay['boot'], replay['interface'], args.source, args.destination)
+    probes = validate_service(raw_service, replay['boot'], args.service_interface, args.source, args.destination)
     report = evaluate(replay, probes, args.role, {'trace_path': args.trace, 'service_path': args.service,
-                        'model_path': args.model, 'service_sha256': digest(raw_service), 'kind': args.provenance})
+                        'model_path': args.model, 'service_interface': args.service_interface,
+                        'service_source': args.source, 'service_destination': args.destination,
+                        'service_sha256': digest(raw_service), 'kind': args.provenance})
     Path(args.output).write_text(json.dumps(report, indent=2, sort_keys=True)+'\n')
 
 

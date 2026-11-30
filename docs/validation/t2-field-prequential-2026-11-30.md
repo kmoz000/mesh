@@ -14,10 +14,13 @@ For a new capture, run one evaluation per uninterrupted native trace segment:
 python3 tools/field-service-eval/evaluate.py \
   --trace predict-001.jsonl --service service.jsonl \
   --model docs/validation/evidence/v2-trained/synthetic.bundle \
-  --source 192.0.2.5 --destination 192.0.2.4 \
+  --source 198.18.88.5 --destination 198.18.88.4:5202 \
+  --service-interface cawlan5 \
   --role holdout --provenance controlled --output evaluation-001.json
 ```
 
 The service file has consecutive 100 ms scheduled, source-bound, same-boot TCP echo attempts with `seq`, `kernel_boot_id`, `interface`, `source`, `destination`, `uptime_ms`, `uptime_error_ms`, `scheduler_late_ms`, `deadline_ms`, and `echo_ok`. A service onset is the **first** of at least three consecutive qualified failed attempts. A positive RF row is 2–10 s before that onset. A negative RF row requires a complete, zero-loss 12 s future. All other rows are censored. Scheduler lateness over 20 ms, clock uncertainty over 10 ms, service gaps over 210 ms, no peer, and RF warmup do not establish a positive or negative. A missing radio row during an outage is not a model miss or hit. The report stores raw SHA-256 bindings, mask histogram, missing counter count, per-window alarm counts, distinct onset hits, and always-healthy baseline.
 
 Warnings are severity 1 or 2. The false-warning rate denominator is eligible RF observation time at the 2 s scoring cadence, so overlapping 12 s futures are not treated as independent hours. A controlled power/association trial remains marked `controlled`; it does not estimate natural jamming, attack, or roaming recall. Same-site temporal holdout is weaker than a different-router or different-environment holdout. No shadow score here authorizes radio or forwarding action.
+
+The probe's owned client interface (`cawlan5`) is separate from the radio station interface (`csta5`) in the new 5 GHz topology. The operator must bind those identities to the recorded topology; a matching kernel boot alone does not establish that the source-bound service path crossed the scored radio.
