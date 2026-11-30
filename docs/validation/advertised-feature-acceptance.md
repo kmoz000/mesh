@@ -17,6 +17,8 @@ The dedicated TCP service returned to Ethernet within 4.466 seconds in both dire
 
 Three new diagnostic faults on the same candidate completed the original socket in both directions and resumed payload on Ethernet within five seconds in every trial. One passed the strict two-way Wi-Fi payload overlap gate. Five capture points recorded zero resets on the observed tuples. The previous reset remains unresolved. [Diagnostic results and packet captures](evidence/t2-wired-return-reset-diagnostics/README.md)
 
+In four physical faults comparing polling with a kernel-event listener plus polling, each original TCP socket delivered 420 records per direction and wired payload returned within 4.476 seconds. Both polling runs and one of two listener runs delivered payload both ways while carrier was down. Verified Wi-Fi service took 157–455 ms across polling runs and 263–608 ms with the listener. These timings showed no repeatable listener advantage. [Matched carrier-fault results](evidence/t2-carrier-wake-abba/README.md)
+
 On the existing 6 GHz backhaul the frozen congestion model warned before all three controlled load ramps, 8.7–9.8 seconds in advance, with zero warnings in 41 eligible quiet windows. [Prospective 6 GHz transfer](evidence/t2-native-demand-6ghz-transfer/README.md)
 
 A subsequent preregistered 6 GHz holdout deliberately separated moderate bursts, gradual overload and abrupt overload. The on-device model warned before both gradual onsets and neither abrupt onset. It warned in 14 of 83 quiet windows. Eleven of those warnings occurred in the two moderate-only blocks. All 2,950 independent echo transactions succeeded. [Mixed-load scores and receipts](evidence/t2-native-mixed-demand/README.md)
