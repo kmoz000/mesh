@@ -37,7 +37,7 @@ BASE = f"https://downloads.openwrt.org/releases/{REL}/targets/armsr/armv8"
 KERNEL = f"openwrt-{REL}-armsr-armv8-generic-kernel.bin"
 ROOTFS = f"openwrt-{REL}-armsr-armv8-generic-ext4-rootfs.img.gz"
 PKGS = ("kmod-mac80211-hwsim wpad-openssl hostapd-utils wpa-cli iw-full ip-full ip-bridge "
-        "tcpdump resize2fs unshare nsenter coreutils-sleep iputils-ping kmod-netem tc-full")
+        "tcpdump resize2fs unshare nsenter coreutils-sleep iputils-ping kmod-netem tc-full kmod-veth nftables-json")
 PORT = 2222
 SSH = ["ssh", "-p", str(PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
        "-o", "ConnectTimeout=5", "-o", "LogLevel=ERROR", "-o", "ControlMaster=auto",
@@ -114,7 +114,7 @@ def setup():
     vm("ip route replace default via 192.168.1.2; uci set network.lan.gateway=192.168.1.2; "
        "uci -q del network.lan.dns; uci add_list network.lan.dns=192.168.1.3; uci commit network; "
        "echo 'nameserver 192.168.1.3' > /tmp/resolv.conf.d/resolv.conf.auto")
-    vm(f"command -v hostapd_cli >/dev/null && command -v unshare >/dev/null && lsmod | grep -q . && opkg list-installed | grep -q kmod-mac80211-hwsim && opkg list-installed | grep -q kmod-netem && command -v tc >/dev/null || "
+    vm(f"command -v hostapd_cli >/dev/null && command -v unshare >/dev/null && lsmod | grep -q . && opkg list-installed | grep -q kmod-mac80211-hwsim && opkg list-installed | grep -q kmod-netem && command -v tc >/dev/null && command -v nft >/dev/null && opkg list-installed | grep -q kmod-veth || "
        f"(opkg update >/dev/null && opkg install {PKGS} >/dev/null && (resize2fs /dev/vda >/dev/null 2>&1 || true))", timeout=600)
     print(vm("cat /etc/openwrt_release | grep DESCRIPTION; uname -r; opkg list-installed | grep -E '^(wpad|kmod-mac80211-hwsim)'"))
 
@@ -151,7 +151,7 @@ def push(binary=None):
     vm("rm -f /root/wmeshd; cat > /root/wmeshd; chmod +x /root/wmeshd", stdin=open(binary, "rb").read())
     vm("ln -sf /root/wmeshd /root/cameshd")
     vm("cat > /root/bhpsk", stdin=(psk + "\n").encode())
-    for script in ("lab.sh", "parent-switch.sh", "client-roam.sh"):
+    for script in ("lab.sh", "parent-switch.sh", "client-roam.sh", "agent-wired.sh"):
         with open(os.path.join(os.path.dirname(__file__), script), "rb") as source:
             vm(f"cat > /root/{script}", stdin=source.read())
 
@@ -354,7 +354,7 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -473,6 +473,9 @@ def main():
                 lab("client-roam down", check=False)
         return
     try:
+        if a.cmd in ("agent-wired", "agent-wired-bounded"):
+            print(lab(a.cmd))
+            return
         if a.cmd in ("parent-service-gain", "parent-service-loss", "parent-degraded-relay"):
             endpoint = os.path.join(DIR, "wmesh-measure-endpoint")
             env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
