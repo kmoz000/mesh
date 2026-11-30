@@ -43,7 +43,16 @@ cleanup() {
     [ "$created_peer" = 0 ] || ip netns del "$pns"
     ip netns del "$cns"
     rm -f "$d/key" "$d/ap.conf" "$d/sta.conf"
+    # Physical interfaces return asynchronously when the namespaces are freed.
+    for nic in "$wired" "$peer"; do
+        i=0
+        until [ -e "/sys/class/net/$nic/operstate" ]; do
+            i=$((i+1)); [ "$i" -lt 40 ] || return 1; sleep .1
+        done
+        [ "$(cat "/sys/class/net/$nic/operstate")" = down ]
+    done
     test "$(ip -4 route show default)" = "$old_default"
+    echo 'Guest cleanup verified: namespaces removed, both spare NICs down, default route preserved'
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
