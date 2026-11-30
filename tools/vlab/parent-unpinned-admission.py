@@ -7,7 +7,6 @@ only guest fixture scripts and the supplied binary; it never touches routers.
 """
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
 
@@ -27,13 +26,10 @@ def main():
         "fixture_sha256": {},
         "guest_port": vlab.PORT,
     }
-    for name in ("parent-unpinned-lab.sh", "parent-unpinned-switch.sh"):
+    for name in ("lab.sh", "parent-switch.sh"):
         data["fixture_sha256"][name] = hashlib.sha256((here / name).read_bytes()).hexdigest()
     try:
         vlab.push(binary)
-        for guest, source in (("lab.sh", "parent-unpinned-lab.sh"),
-                              ("parent-switch.sh", "parent-unpinned-switch.sh")):
-            vlab.vm("cat > /root/" + guest, stdin=(here / source).read_bytes())
         command = "parent-unpinned" + ("-strong-fault" if arm == "strong-fault"
                                        else "-fault" if arm == "fault" else "")
         try:

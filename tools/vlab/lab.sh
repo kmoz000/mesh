@@ -166,6 +166,9 @@ stop_proc() { in_ $1 sh -c "kill -9 \$(cat /tmp/run/$2.pid) 2>/dev/null; rm -f /
 case "${1:-}" in
 	agent-wired|agent-wired-bounded|agent-control-ingress) . /root/parent-switch.sh; . /root/agent-wired.sh; agent_wired "$1" ;;
 	client-roam) shift; exec sh /root/client-roam.sh "$@" ;;
+	parent-unpinned) . /root/parent-switch.sh; parent_unpinned ;;
+	parent-unpinned-fault) . /root/parent-switch.sh; parent_unpinned fault ;;
+	parent-unpinned-strong-fault) . /root/parent-switch.sh; parent_unpinned strong-fault ;;
 	parent-proof-return) . /root/parent-switch.sh; parent_proof_return ;;
 	parent-switch|parent-rollback|parent-service-gain|parent-service-rotation|parent-service-loss|parent-degraded-relay|parent-proof-recovery) . /root/parent-switch.sh; parent_switch "$1" ;;
 	up|down|view) "$1" ;;

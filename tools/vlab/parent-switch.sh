@@ -248,3 +248,76 @@ parent_proof_return() (
     in_ B awk '/bytes from/ {t=$1; gsub(/[][]/,"",t);if (last && t-last>gap) gap=t-last;last=t;count++} /packets transmitted/{sent=$1;received=$4} END{if(sent<2||received!=count)exit 1;printf "return_sent=%d return_received=%d return_max_gap_ms=%.1f\n",sent,received,gap*1000}' /tmp/return-pings
     in_ B grep 'parent-service: id=2 ' /tmp/wmeshd.log
 )
+
+# Disposable admission check: establish an unpinned leaf on its sole visible
+# relay AP before the root's candidate AP exists, then introduce that AP.
+parent_unpinned() {
+    mode=${1:-normal}
+    set -u
+    echo STAGE_down; down || true; mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB"
+    echo STAGE_radios; radios
+    set -- $(cat "$LAB/phys")
+    node C "$1" "$2"; node A "$3" "$4"; node B "$5" "$6"
+    in_ C ip addr add 10.77.0.1/24 dev br-mesh
+    in_ A ip addr add 10.77.0.2/24 dev br-mesh
+    in_ B ip addr add 10.77.0.3/24 dev br-mesh
+    echo STAGE_relay_ap; parent_ap A "$4" wmbh1
+    if [ "$mode" = strong-fault ]; then in_ A iw dev wmbh1 set txpower fixed 0 || return 1; fi
+    relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
+    echo STAGE_leaf_supplicant; supplicant B; bridge_sta B
+    parent_agent B "$BID" "$KEY_B" wl-high '' -parent-trial-experimental \
+        -parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1
+    echo STAGE_leaf_wait; wait_ 25 linked B
+    initial=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+    [ "$initial" = "$relay_bss" ]
+    in_ B /usr/bin/ping -I 10.77.0.3 -c 3 -W 1 10.77.0.2 >/dev/null
+    printf 'BEFORE_C_AP relay=%s selected=%s\n' "$relay_bss" "$initial"
+    in_ B wpa_cli -i wmbhsta0 list_networks
+    printf 'GET_NETWORK_BSSID='; in_ B wpa_cli -i wmbhsta0 get_network 0 bssid
+    in_ C test ! -e /sys/class/net/wmbh0
+    echo STAGE_root_ap; parent_ap C "$1" wmbh0
+    root_bss=$(in_ C cat /sys/class/net/wmbh0/address)
+    [ "$root_bss" != "$relay_bss" ]
+    echo STAGE_relay_supplicant; supplicant A; bridge_sta A
+    parent_agent A "$AID" "$KEY_A" wl-low "$root_bss"
+    echo STAGE_relay_reach; wait_ 25 reach A 10.77.0.1
+    echo STAGE_leaf_reach; wait_ 25 reach B 10.77.0.1
+    sta=$(in_ B cat /sys/class/net/wmbhsta0/address)
+    if [ "$mode" = strong-fault ]; then
+        in_ B wpa_cli -i wmbhsta0 scan >/dev/null || return 1
+        sleep 2
+        scan=$(in_ B wpa_cli -i wmbhsta0 scan_results)
+        printf '%s\n' "$scan" | awk -v root="$root_bss" -v relay="$relay_bss" '
+            $1==root {r=$3; seenr=1} $1==relay {a=$3; seena=1}
+            END {if (!seenr || !seena || r-a<15) exit 1;
+                 printf "SCAN_ROOT_STRONGER root_dbm=%d relay_dbm=%d delta_db=%d\n", r,a,r-a}' || return 1
+        still=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
+        [ "$still" = "$relay_bss" ] || { echo "SOURCE_LEFT_BEFORE_TRIAL=$still"; return 1; }
+    fi
+    if [ "$mode" = fault ] || [ "$mode" = strong-fault ]; then
+        port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
+        case "$port" in wmbh0.sta[0-9]*) ;; *) echo BAD_FDB_PORT="$port"; return 1;; esac
+        in_ C nft add table netdev parent_path || return 1
+        in_ C nft "add chain netdev parent_path input { type filter hook ingress device $port priority -100; }" || return 1
+        in_ C nft 'add rule netdev parent_path input ip saddr 10.77.0.3 icmp type echo-request meta mark set 777 counter' || return 1
+        in_ C nft add table inet parent_fault || return 1
+        in_ C nft 'add chain inet parent_fault input { type filter hook input priority -100; }' || return 1
+        in_ C nft 'add rule inet parent_fault input ip saddr 10.77.0.3 icmp type echo-request meta mark != 777 counter drop' || return 1
+        reach B 10.77.0.1 || return 1
+        in_ C nft list chain netdev parent_path input | grep -Eq 'counter packets [1-9][0-9]* bytes' || return 1
+        in_ C nft list chain inet parent_fault input | grep -q 'counter packets 0 bytes' || return 1
+        echo "CANDIDATE_FAULT_ACTIVE old_port=$port new_path_dropped=0"
+    fi
+    boot=$(cat /proc/sys/kernel/random/boot_id)
+    in_ C sh -ec "umask 077
+        printf '%s\n' '$AID 1 $KEY_A' '$BID 1 $KEY_B' > /etc/wmeshd/agents.txt
+        printf '%s\n' '{\"boot_id\":\"$boot\",\"stations\":[{\"node_id\":\"$BID\",\"station_mac\":\"$sta\"}]}' >/tmp/stations
+        WMESH_AP_MODE=root /root/cameshd controller -net '$NET' -id '$CID' -agents /etc/wmeshd/agents.txt \
+        -state /tmp/state -status /tmp/status.json -protocol-v3-experimental -auto-parent-experimental \
+        -remote-parent-proof-experimental -parent-stations-file /tmp/stations </dev/null >/tmp/wmeshd.log 2>&1 &
+        echo \$! >/tmp/run/wmeshd.pid"
+    echo STAGE_controller; echo "CANDIDATE_ADDED root=$root_bss relay=$relay_bss station=$sta"
+    wait_ 90 parent_reconciled
+    in_ C grep parent-trial /tmp/wmeshd.log
+    in_ B iw dev wmbhsta0 link | sed -n '1,4p'
+}
