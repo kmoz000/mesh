@@ -128,6 +128,7 @@ def evaluate_congestion(replay, probes, role, provenance):
               'service_onsets': len(events), 'service_onset_uptime_ms': events,
               'service_outage_onset_uptime_ms': congestion_outages(probes),
               'rf_warmup_rows': sum(not r['scored'] for r in replay['rows']),
+              'unscored_service_windows': [],
               'scored_rf': 0, 'missing_counters': 0, 'rf_presence_masks': {},
               'windows': {'positive': 0, 'negative': 0, 'censored': 0}, 'window_rows': [],
               'models': {n: {'positive_warnings': 0, 'negative_warnings': 0,
@@ -135,12 +136,6 @@ def evaluate_congestion(replay, probes, role, provenance):
                              'negative_hours': 0.0} for n in names}}
     eligible, warned = {n: set() for n in names}, {n: set() for n in names}
     for rf in replay['rows']:
-        if not rf['scored']:
-            continue
-        result['scored_rf'] += 1
-        result['missing_counters'] += bool(rf['missing_rule_counters'])
-        key = str(rf['presence_mask'])
-        result['rf_presence_masks'][key] = result['rf_presence_masks'].get(key, 0) + 1
         t = rf['uptime_ms']
         detail = {'sequence': rf['sequence'], 'uptime_ms': t,
                   'presence_mask': rf['presence_mask'], 'teacher': rf.get('teacher'),
@@ -159,7 +154,7 @@ def evaluate_congestion(replay, probes, role, provenance):
                 outcome = 'positive'
                 detail['onset_uptime_ms'] = events[candidates[0]]
                 for n, counts in result['models'].items():
-                    score = rf.get(n)
+                    score = rf.get(n) if rf['scored'] else None
                     if score is None:
                         continue
                     eligible[n].update(candidates)
@@ -178,7 +173,7 @@ def evaluate_congestion(replay, probes, role, provenance):
                     and not any(0 <= onset-t <= 12000 for onset in events)):
                     outcome = 'negative'
                     for n, counts in result['models'].items():
-                        score = rf.get(n)
+                        score = rf.get(n) if rf['scored'] else None
                         if score is None:
                             continue
                         counts['negative_hours'] += 2/3600
@@ -186,8 +181,18 @@ def evaluate_congestion(replay, probes, role, provenance):
                             counts['negative_warnings'] += 1
                 else:
                     outcome = 'censored_service_or_lead'
-        result['windows']['positive' if outcome == 'positive' else 'negative' if outcome == 'negative' else 'censored'] += 1
         detail['outcome'] = outcome
+        if not rf['scored']:
+            # Service outcomes remain observable when this particular RF
+            # comparator abstains. Preserve its historical scored denominators.
+            result['unscored_service_windows'].append({
+                k: detail[k] for k in ('sequence', 'uptime_ms', 'outcome', 'onset_uptime_ms') if k in detail})
+            continue
+        result['scored_rf'] += 1
+        result['missing_counters'] += bool(rf['missing_rule_counters'])
+        key = str(rf['presence_mask'])
+        result['rf_presence_masks'][key] = result['rf_presence_masks'].get(key, 0) + 1
+        result['windows']['positive' if outcome == 'positive' else 'negative' if outcome == 'negative' else 'censored'] += 1
         result['window_rows'].append(detail)
     for n, counts in result['models'].items():
         counts['onsets_with_eligible_rf'] = len(eligible[n])

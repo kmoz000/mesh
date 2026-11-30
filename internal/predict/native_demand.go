@@ -71,21 +71,35 @@ func NewNativeDemandForecaster() (*NativeDemandForecaster, error) {
 	return d, nil
 }
 
+// Validate before changing lag state. This is the same byte-derived rate
+// contract used by the field replay, including a genuine idle zero.
+func nativeRates(traffic *StationTrafficInterval) (tx, rx float64, ok bool) {
+	if traffic == nil || traffic.IntervalNS < int64(1500*time.Millisecond) || traffic.IntervalNS > int64(2500*time.Millisecond) {
+		return
+	}
+	valid := func(c *CounterTraffic) bool {
+		if c == nil || (c.CounterBits != 32 && c.CounterBits != 64) || (c.CounterBits == 32 && c.DeltaBytes > math.MaxUint32) {
+			return false
+		}
+		got := c.BitsPerSecond
+		want := float64(c.DeltaBytes) * 8 / (float64(traffic.IntervalNS) / 1e9)
+		return !math.IsNaN(got) && !math.IsInf(got, 0) && got >= 0 && math.Abs(got-want) <= 1e-12*max(1, math.Abs(got), want)
+	}
+	if !valid(traffic.TX) || !valid(traffic.RX) {
+		return
+	}
+	return traffic.TX.BitsPerSecond / 1e6, traffic.RX.BitsPerSecond / 1e6, true
+}
+
 // NativeLoadRule uses exactly the frozen total-rate threshold. The caller must
 // have received an Observe advisory for this same interval and independently
 // verified the live local scheduler allocation for the exact AP and peer.
 func (d *NativeDemandForecaster) NativeLoadRule(traffic *StationTrafficInterval, profileMatched bool) *NativeLoadRuleAdvice {
-	if !profileMatched || traffic == nil || traffic.TX == nil || traffic.RX == nil {
+	tx, rx, valid := nativeRates(traffic)
+	if !profileMatched || !valid {
 		return nil
 	}
-	tx, rx := traffic.TX.BitsPerSecond, traffic.RX.BitsPerSecond
-	if math.IsNaN(tx) || math.IsNaN(rx) || math.IsInf(tx, 0) || math.IsInf(rx, 0) || tx < 0 || rx < 0 {
-		return nil
-	}
-	total := (tx + rx) / 1e6
-	if math.IsInf(total, 0) {
-		return nil
-	}
+	total := tx + rx
 	return &NativeLoadRuleAdvice{SourceModelSHA256: d.digest, ObservedMbps: total,
 		ThresholdMbps: d.model.NativeLoadThresholdMbps, Warning: total >= d.model.NativeLoadThresholdMbps,
 		Profile: "matched_local_scheduler_profile_shadow"}
@@ -94,13 +108,12 @@ func (d *NativeDemandForecaster) NativeLoadRule(traffic *StationTrafficInterval,
 // Observe consumes only native intervals from MeasureStationTraffic. That meter
 // rejects association/counter resets; an absent interval breaks the lag here.
 func (d *NativeDemandForecaster) Observe(link NativeDemandLink, step int, warm bool, traffic *StationTrafficInterval) *NativeDemandAdvice {
+	tx, rx, valid := nativeRates(traffic)
 	if link.Interface == "" || link.Ifindex <= 0 || link.Radio < 0 || link.Peer == ([6]byte{}) || link.Peer[0]&1 != 0 ||
-		link.Frequency == 0 || link.Width == 0 || step <= 0 || traffic == nil || traffic.TX == nil || traffic.RX == nil ||
-		traffic.IntervalNS < int64(1500*time.Millisecond) || traffic.IntervalNS > int64(2500*time.Millisecond) {
+		link.Frequency == 0 || link.Width == 0 || step <= 0 || !valid {
 		d.step = 0
 		return nil
 	}
-	tx, rx := traffic.TX.BitsPerSecond/1e6, traffic.RX.BitsPerSecond/1e6
 	total := math.Log1p(tx + rx)
 	haveLag := d.step != 0 && step == d.step+1 && link == d.link
 	previous := d.priorTotal

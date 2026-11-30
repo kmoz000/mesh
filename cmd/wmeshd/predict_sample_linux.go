@@ -19,7 +19,17 @@ import (
 	"wantasticmesh/internal/predict"
 )
 
+// Separately recorded even when the optional seven-feature advisory abstains.
+// Warm is the same native-window predicate passed to Observe.
+type nativeSampleContext struct {
+	AP        bool   `json:"ap"`
+	Frequency uint32 `json:"frequency_mhz"`
+	Width     uint16 `json:"width_mhz"`
+	Warm      bool   `json:"window_ready"`
+}
+
 type predictSampleRow struct {
+	NativeContext  *nativeSampleContext            `json:"native_context,omitempty"`
 	Boot           string                          `json:"kernel_boot_id"`
 	Interface      string                          `json:"interface"`
 	Ifindex        int                             `json:"ifindex"`
@@ -239,8 +249,13 @@ func runPredictSample(args []string, out io.Writer) error {
 		var nativeAdvice *predict.NativeDemandAdvice
 		var nativeLoadRule *predict.NativeLoadRuleAdvice
 		var traffic *predict.StationTrafficInterval
+		var nativeContext *nativeSampleContext
 		if demand != nil && state != nil {
 			warm := predict.V2WindowReady(state.v2Samples)
+			nativeContext = &nativeSampleContext{AP: current.Type == nl80211.InterfaceTypeAP, Width: current.WidthMHz, Warm: warm}
+			if current.HaveFreq {
+				nativeContext.Frequency = current.FreqMHz
+			}
 			association := associationStamp{station.AssocBootNS, station.ConnectedSeconds}
 			if *serviceDemand {
 				serviceAdvice = demand.observe(current, station.MAC, i+1, now, state.v2Features, warm, association, state.v2Samples)
@@ -269,7 +284,7 @@ func runPredictSample(args []string, out io.Writer) error {
 		err = encoder.Encode(predictSampleRow{
 			Boot: strings.TrimSpace(string(boot)), Interface: *name, Ifindex: current.Ifindex,
 			Index: i + 1, Uptime: rfUptime, ErrorMS: rfUncertainty, RF: trace.Bytes(), Rules: teacher,
-			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic, NativeDemand: nativeAdvice, NativeLoadRule: nativeLoadRule,
+			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice, Traffic: traffic, NativeContext: nativeContext, NativeDemand: nativeAdvice, NativeLoadRule: nativeLoadRule,
 			InactiveMs: inactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
 		})
 		if err != nil {

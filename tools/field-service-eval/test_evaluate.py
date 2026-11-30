@@ -66,6 +66,8 @@ class FieldEvaluationTest(unittest.TestCase):
         result = e.evaluate_congestion(replay, service, 'holdout',
                                        dict(service_sha256='service', kind='controlled'))
         self.assertEqual(result['rf_warmup_rows'], 7)
+        self.assertEqual([r['sequence'] for r in result['unscored_service_windows']], list(range(1, 8)))
+        self.assertTrue(any(r['outcome'] == 'positive' for r in result['unscored_service_windows']))
         self.assertEqual(result['windows'], dict(positive=1, negative=1, censored=0))
         self.assertEqual(result['service_onset_uptime_ms'], [5215, 17215])
         self.assertEqual(result['service_outage_onset_uptime_ms'], [])

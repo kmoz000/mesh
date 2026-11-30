@@ -59,3 +59,6 @@ occurring faults.
 The report separately lists outages of three consecutive failed exact echoes,
 dated at the first failed attempt in each observed run. They do not replace
 the rolling congestion outcome or its forecast denominator.
+
+
+Native-demand captures record AP role, observed frequency and channel width, and the native window's readiness in `native_context`. Native forecasts and each comparator use their own eligibility denominators. `model_coverage` reports predictions lacking oracle labels and oracle rows lacking a prediction. The congestion oracle preserves separate outcomes for RF-comparator abstentions. Four archived fixed-profile captures predate per-sample channel context. The evaluator recognizes those raw traces by digest and identifies their historical readiness proxy as `archived_fixed_profile`.

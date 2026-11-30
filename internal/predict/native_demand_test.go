@@ -183,7 +183,7 @@ func TestNativeDemandContinuity(t *testing.T) {
 		t.Fatal(err)
 	}
 	l := NativeDemandLink{Interface: "private-ap", Ifindex: 7, Radio: 2, Peer: [6]byte{2, 1, 2, 3, 4, 5}, Frequency: 5240, Width: 40}
-	iv := StationTrafficInterval{IntervalNS: 2e9, TX: &CounterTraffic{}, RX: &CounterTraffic{}}
+	iv := StationTrafficInterval{IntervalNS: 2e9, TX: &CounterTraffic{CounterBits: 32}, RX: &CounterTraffic{CounterBits: 32}}
 	if d.Observe(l, 1, true, &iv) != nil || d.Observe(l, 2, true, &iv) == nil {
 		t.Fatal("measured zero rate must be usable after one lag")
 	}
@@ -202,12 +202,39 @@ func TestNativeDemandContinuity(t *testing.T) {
 	if d.Observe(l, 10, true, &iv) != nil {
 		t.Fatal("missing counter")
 	}
-	iv.RX = &CounterTraffic{}
+	iv.RX = &CounterTraffic{CounterBits: 32}
 	if d.Observe(l, 11, true, &iv) != nil {
 		t.Fatal("history survived missing counter")
 	}
 	iv.IntervalNS = 3e9
 	if d.Observe(l, 12, true, &iv) != nil {
 		t.Fatal("stale interval")
+	}
+}
+
+func TestNativeInvalidRatesBreakLag(t *testing.T) {
+	model, e := NewNativeDemandForecaster()
+	if e != nil {
+		t.Fatal(e)
+	}
+	l := NativeDemandLink{Interface: "ap", Ifindex: 7, Radio: 0, Peer: [6]byte{2, 0, 0, 0, 0, 1}, Frequency: 5745, Width: 80}
+	iv := StationTrafficInterval{IntervalNS: 2e9, TX: &CounterTraffic{CounterBits: 32}, RX: &CounterTraffic{CounterBits: 64}}
+	for _, v := range []float64{-1, math.NaN(), math.Inf(1), 1} {
+		model.Observe(l, 1, true, &iv)
+		iv.TX.BitsPerSecond = v
+		if model.Observe(l, 2, true, &iv) != nil || model.NativeLoadRule(&iv, true) != nil {
+			t.Fatalf("accepted %v", v)
+		}
+		iv.TX.BitsPerSecond = 0
+		if model.Observe(l, 3, true, &iv) != nil || model.Observe(l, 4, true, &iv) == nil {
+			t.Fatal("invalid sample contaminated lag or recovery")
+		}
+	}
+	for _, change := range []func(){func() { l.Width = 40 }, func() { l.Frequency = 5580 }} {
+		model.Observe(l, 5, true, &iv)
+		change()
+		if model.Observe(l, 6, true, &iv) != nil || model.Observe(l, 7, true, &iv) == nil {
+			t.Fatal("RF transition retained lag or failed to recover")
+		}
 	}
 }

@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 from evaluate import congestion_coverage, read_bytes, validate_service
-from native_demand import features
+from native_demand import ARCHIVED_FIXED_PROFILE, features
 
 
 def check(rf_path, service_path, ap_info_path, peer, source, destination):
@@ -73,7 +73,14 @@ def check(rf_path, service_path, ap_info_path, peer, source, destination):
                 counters[direction] = counter["counter_bytes"]
             valid_intervals += 1
         previous = seq, now
-    vectors = features(rows)  # Checks each byte-derived rate and causal lag.
+    archived = hashlib.sha256(rf_raw).hexdigest() in ARCHIVED_FIXED_PROFILE
+    if not archived:
+        for row in rows:
+            context = row.get("native_context") or {}
+            if (context.get("ap") is not True or context.get("frequency_mhz") != 5745
+                    or context.get("width_mhz") != 80):
+                raise ValueError("per-sample native context did not verify the frozen AP channel/width")
+    vectors = features(rows, archived=archived, strict=True)  # Checks each byte-derived rate and causal lag.
     if not vectors:
         raise ValueError("no warmed contiguous bidirectional native forecast rows")
     probes = validate_service(service_raw, boot, interface, source, destination, congestion=True)
