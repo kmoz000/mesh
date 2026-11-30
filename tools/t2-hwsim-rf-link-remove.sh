@@ -4,7 +4,11 @@
 set -eu
 arm=${ARM:?set ARM=control or remove}
 case "$arm" in control|remove) ;; *) exit 2;; esac
-d=/tmp/ca-rx-link-remove-$arm
+target_link=${TARGET_LINK:?set TARGET_LINK=0 or 1}
+case "$target_link" in 0|1) ;; *) exit 2;; esac
+run_id=${RUN_ID:?set a unique alphanumeric RUN_ID}
+case "$run_id" in *[!a-zA-Z0-9_-]*|'') exit 2;; esac
+d=/tmp/ca-rx-link-remove-$arm-$run_id
 ap=ca-rx-ap
 sta=ca-rx-sta
 ns() { space=$1; shift; ip netns exec "$space" "$@"; }
@@ -147,6 +151,11 @@ freq=$(awk -v start="$start_line" 'NR > start && /CA_RF_DATA .*drop=0/{split($2,
 [ -n "$freq" ] || { echo missing-baseline-payload; exit 2; }
 if [ "$freq" = 5180 ]; then carried=1; survivor=0; else carried=0; survivor=1; fi
 printf 'selected_frequency=%s carried_link=%s survivor_link=%s\n' "$freq" "$carried" "$survivor" > "$d/selection.txt"
+if [ "$carried" != "$target_link" ]; then
+  printf 'ABORT_TARGET_MISMATCH observed=%s requested=%s\n' "$carried" "$target_link" > "$d/abort.txt"
+  echo "ABORT_TARGET_MISMATCH observed=$carried requested=$target_link"
+  exit 3
+fi
 snapshot before > "$d/before.txt"
 printf 'RF_DROP_START %s\n' "$(upms)" > "$d/markers.txt"
 touch "/tmp/ca-rx-drop-$freq"
@@ -166,7 +175,17 @@ sleep 6
 printf 'RF_DROP_END %s\n' "$(upms)" >> "$d/markers.txt"
 busybox rm "/tmp/ca-rx-drop-$freq"
 snapshot rf_restored > "$d/rf-restored.txt"
-sleep 7
+if [ "$arm" = remove ]; then
+  sleep 1
+  printf 'LINK_REENABLE_REQUEST %s carried=%s\n' "$(upms)" "$carried" >> "$d/markers.txt"
+  hap "$carried" ENABLE > "$d/reenable-reply.txt" || true
+  hap "$survivor" UPDATE_BEACON > "$d/reenable-partner-beacon-reply.txt" || true
+  sleep 3
+  snapshot after_reenable > "$d/after-reenable.txt"
+  sleep 3
+else
+  sleep 7
+fi
 wait "$probe"
 snapshot final > "$d/final.txt"
 ns "$sta" ping -n -q -I 198.18.78.2 -c 3 -W 1 198.18.78.1 > "$d/post-ping.txt" 2>&1 || true

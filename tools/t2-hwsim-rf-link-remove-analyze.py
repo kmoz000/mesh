@@ -32,6 +32,7 @@ def summarize(directory: Path) -> None:
         ]
     else:
         phases.append(("suppressed", drop_start + 100, drop_end - 100))
+    phases.append(("common_late", drop_start + 2100, drop_end - 100))
     phases.append(("restored", drop_end + 100, end))
 
     print(directory.name, f"total={data['received']}/{data['sent']}")
