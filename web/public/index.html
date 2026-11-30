@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.6","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.6","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.7","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -628,7 +628,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <div class="cta reveal">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.6"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.6</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.7</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
@@ -891,9 +891,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
         fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
         <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
-      <p class="heal-note">On two physical T2 routers running RC6, one established TCP connection survived a wired fault and the return from Wi-Fi to Ethernet.
-        Each end received all 420 records. The longest delivery gaps were 3.40 seconds toward the root and 6.82 seconds toward the relay. RC5’s longest gap was 3.41 seconds in one run of the same trial.
-        The server sent replies over the incoming path. <a href="validation/evidence/rc6-wired-stream-2026-11-30/physical/README.md">Packet captures and timing</a>.</p>
+      <p class="heal-note">On two T2 routers, an established TCP connection stayed open when a wired service failed and traffic moved to Wi-Fi.
+        In two runs per build, the RC7 source cut the relay-to-root delivery gap from 3.43 seconds to 1.61–1.70 seconds.
+        In the reverse direction, the gap fell from 6.85 seconds to 1.68–3.45 seconds. All 420 records arrived each way in every run.
+        The server routed replies along the incoming path. <a href="validation/evidence/t2-wired-cadence-abba/README.md">Four hardware runs and packet captures</a>.</p>
       <p class="heal-note">In OpenWrt simulation, the recovery code shipped in RC5 handled the loss of either Wi-Fi 7 AP member.
         Service moved to a separate wireless standby in 1.74–1.80 seconds. Both original links and primary HTTP service returned in 16.01–16.11 seconds.
         <a href="validation/evidence/hwsim-ap-guarded-recovery/per-member.md">Simulation results for both links</a>.</p>
