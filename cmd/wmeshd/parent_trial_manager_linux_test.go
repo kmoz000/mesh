@@ -17,6 +17,9 @@ func TestParentTrialManagerExcludesSelfHealAndPromotesAtomically(t *testing.T) {
 	if err != nil || selected != oldLink {
 		t.Fatalf("begin: %p %v", selected, err)
 	}
+	if peers := m.MeasuredPeers(); len(peers) != 0 {
+		t.Fatalf("reported a parent while the station could be switching: %v", peers)
+	}
 	m.reconcile(time.Now())
 	if m.forming || m.link != oldLink {
 		t.Fatal("self-heal started during trial")

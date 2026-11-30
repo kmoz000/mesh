@@ -994,17 +994,17 @@ func (m *backhaulManager) MeasuredPeers() []measuredPeer {
 	}
 	m.mu.Lock()
 	link := m.link
-	standbyRepairing := m.standbyRepairing
+	mutating := m.standbyRepairing || m.parentTrialActive
+	bssid := m.cfg.BSSID
 	if m.mlo.link != nil {
 		peers := m.mloPeers()
 		m.mu.Unlock()
 		return peers
 	}
 	m.mu.Unlock()
-	if link == nil || standbyRepairing {
+	if link == nil || mutating {
 		return nil
 	}
-	bssid := m.cfg.BSSID
 	if bssid == "" {
 		bssid = link.PeerBSSID()
 	}
