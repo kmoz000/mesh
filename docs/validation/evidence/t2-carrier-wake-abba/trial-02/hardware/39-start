@@ -1,0 +1,8 @@
+2026-11-30T22:35:40.966+00:00 rc=0
+198.18.213.1 from 198.18.211.2 via 198.18.211.1 dev wr3v table 2417 uid 0 
+smoke passed: wr3v
+198.18.213.1 from 198.18.212.2 via 198.18.212.1 dev wmbhsta0 table 2418 uid 0 
+smoke passed: wmbhsta0
+wired_return_probe_path_pinned
+2026-11-30T22:35:40.788957634Z baseline_verified
+READY 400647.30

@@ -1,0 +1,274 @@
+[
+  {
+    "trial": "trial-01",
+    "port": 53124,
+    "complete": true,
+    "ordered": [
+      420,
+      420
+    ],
+    "gap_ms": [
+      772.206,
+      779.486
+    ],
+    "rise_upper": [
+      4.108,
+      4.208
+    ],
+    "strict_zero": [
+      19,
+      19
+    ],
+    "taps": {
+      "39-in": {
+        "payload": {
+          "root_to_relay": 769
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "39-out": {
+        "payload": {
+          "relay_to_root": 422
+        },
+        "reset": 0,
+        "fin": 1
+      },
+      "38-vlan": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 359
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-backend": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 359
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-service": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 359
+        },
+        "reset": 0,
+        "fin": 2
+      }
+    },
+    "mgmt": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.00600004196167,
+      "received": 75,
+      "sent": 75
+    }
+  },
+  {
+    "trial": "trial-02",
+    "port": 53125,
+    "complete": true,
+    "ordered": [
+      420,
+      420
+    ],
+    "gap_ms": [
+      1658.083,
+      3415.563
+    ],
+    "rise_upper": [
+      4.476,
+      4.476
+    ],
+    "strict_zero": [
+      14,
+      0
+    ],
+    "taps": {
+      "39-in": {
+        "payload": {
+          "root_to_relay": 739
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "39-out": {
+        "payload": {
+          "relay_to_root": 413
+        },
+        "reset": 0,
+        "fin": 1
+      },
+      "38-vlan": {
+        "payload": {
+          "relay_to_root": 349,
+          "root_to_relay": 355
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-backend": {
+        "payload": {
+          "relay_to_root": 349,
+          "root_to_relay": 355
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-service": {
+        "payload": {
+          "relay_to_root": 349,
+          "root_to_relay": 355
+        },
+        "reset": 0,
+        "fin": 2
+      }
+    },
+    "mgmt": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.0149998664855957,
+      "received": 74,
+      "sent": 74
+    }
+  },
+  {
+    "trial": "trial-03",
+    "port": 53126,
+    "complete": true,
+    "ordered": [
+      420,
+      420
+    ],
+    "gap_ms": [
+      770.023,
+      1657.23
+    ],
+    "rise_upper": [
+      4.101,
+      4.201
+    ],
+    "strict_zero": [
+      17,
+      10
+    ],
+    "taps": {
+      "39-in": {
+        "payload": {
+          "root_to_relay": 762
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "39-out": {
+        "payload": {
+          "relay_to_root": 419
+        },
+        "reset": 0,
+        "fin": 1
+      },
+      "38-vlan": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 361
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-backend": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 361
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-service": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 361
+        },
+        "reset": 0,
+        "fin": 2
+      }
+    },
+    "mgmt": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.0350000858306885,
+      "received": 75,
+      "sent": 75
+    }
+  },
+  {
+    "trial": "trial-04",
+    "port": 53127,
+    "complete": true,
+    "ordered": [
+      420,
+      420
+    ],
+    "gap_ms": [
+      766.015,
+      1623.08
+    ],
+    "rise_upper": [
+      4.082,
+      4.181
+    ],
+    "strict_zero": [
+      18,
+      11
+    ],
+    "taps": {
+      "39-in": {
+        "payload": {
+          "root_to_relay": 761
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "39-out": {
+        "payload": {
+          "relay_to_root": 421
+        },
+        "reset": 0,
+        "fin": 1
+      },
+      "38-vlan": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 360
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-backend": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 360
+        },
+        "reset": 0,
+        "fin": 2
+      },
+      "38-service": {
+        "payload": {
+          "relay_to_root": 356,
+          "root_to_relay": 360
+        },
+        "reset": 0,
+        "fin": 2
+      }
+    },
+    "mgmt": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.055999994277954,
+      "received": 75,
+      "sent": 75
+    }
+  }
+]
