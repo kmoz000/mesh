@@ -43,7 +43,9 @@ agent_wired_timed() {
 agent_wired() {
 	echo "binary_sha256=$(sha256sum /root/cameshd | cut -d' ' -f1)"
 	control_flags=
-	if [ "${1:-}" = agent-wired-bounded ]; then control_flags='-control-interface br-mesh -manage-aps=false'; fi
+	ingress_only=0
+	if [ "${1:-}" = agent-control-ingress ]; then ingress_only=1; fi
+	if [ "${1:-}" = agent-wired-bounded ] || [ "$ingress_only" = 1 ]; then control_flags='-control-interface br-mesh -manage-aps=false'; fi
 	down
 	mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB" || return 1
 	radios; set -- $(cat "$LAB/phys")
@@ -105,6 +107,7 @@ AP
 	echo "agent_standby=adopted phy=$3 bssid=$bss station=$sta fouraddr=on"
 	wait_ 8 agent_wired_exclusive a-wire wmbhsta0 >/dev/null || return 1
 	agent_wired_evidence baseline a-wire wmbhsta0 || return 1
+	if [ "$ingress_only" = 1 ]; then agent_control_ingress; return $?; fi
 	in_ B sh -ec '/usr/bin/ping -n -D -i 0.05 -I 198.18.25.3 198.18.25.1 > /tmp/client-stream 2>&1 & echo $! > /tmp/stream.pid' || return 1
 	wait_ 2 in_ B grep -q 'bytes from' /tmp/client-stream >/dev/null || return 1
 	in_ C ip link set c-wire down || return 1
@@ -145,4 +148,37 @@ AP
 	agent_wired_evidence stopped a-wire wmbhsta0 || return 1
 	in_ A iw dev wmbhsta0 link | grep -q "^Connected to $bss" || return 1
 	echo "agent_exit=observed standby_still_associated=yes"
+}
+
+agent_control_ingress() {
+	# Capture at the recipient, independent of agent status and the sender.
+	for dev in a-outside br-mesh; do
+		in_ A sh -ec 'tcpdump -n -q -l -p -i "$1" "ether proto 0x893a or (ether proto 0x88b5 and ether[19] = 2)" >"/tmp/ingress-$1.log" 2>&1 </dev/null & echo $! >"/tmp/ingress-$1.pid"' sh "$dev" || return 1
+		wait_ 3 in_ A grep -q 'listening on' "/tmp/ingress-$dev.log" >/dev/null || return 1
+	done
+	for dev in b-outside test-client; do
+		case "$dev" in b-outside) dst=a-outside ;; test-client) dst=br-mesh ;; esac
+		peer_al=$(in_ B cat /sys/class/net/"$dev"/address | tr -d :)
+		dst_mac=$(in_ A cat /sys/class/net/"$dst"/address)
+		in_ B /root/control-peer "$dev" "$dst_mac" || return 1
+		wait_ 3 in_ A grep -qi 'IEEE1905.1' "/tmp/ingress-$dst.log" >/dev/null || return 1
+		wait_ 3 in_ A grep -qi '0x88b5' "/tmp/ingress-$dst.log" >/dev/null || return 1
+		sleep 2
+		rx=$(in_ A jsonfilter -i /tmp/status.json -e @.metrics.rx_frames)
+		queries=$(in_ A jsonfilter -i /tmp/status.json -e @.metrics.queries_recv)
+		auth=$(in_ A jsonfilter -i /tmp/status.json -e @.metrics.auth_failures)
+		decode=$(in_ A jsonfilter -i /tmp/status.json -e @.metrics.decode_errors)
+		peers=$(in_ A jsonfilter -i /tmp/status.json -e '@.links[@.approximate=true].peer_mac')
+		observed=no
+		if echo "$peers" | grep -qx "$peer_al"; then observed=yes; fi
+		echo "ingress=$dst received_capture=mesh_query,topology_discovery rx_frames=$rx queries_recv=$queries topology_peer=$observed auth_failures=$auth decode_errors=$decode"
+		[ "$auth" = 0 ] && [ "$decode" = 0 ] && [ "$rx" = "$queries" ] || return 1
+		if [ "$dst" = a-outside ]; then
+			[ "$queries" = 0 ] && [ "$observed" = no ] || return 1
+		else
+			[ "$queries" = 1 ] && [ "$observed" = yes ] || return 1
+		fi
+	done
+	in_ A sh -ec 'kill -TERM "$(cat /tmp/run/wmeshd.pid)"' || return 1
+	wait_ 4 in_ A sh -c '! kill -0 "$(cat /tmp/run/wmeshd.pid)" 2>/dev/null' >/dev/null
 }

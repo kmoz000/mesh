@@ -354,7 +354,7 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "agent-control-ingress", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -473,7 +473,13 @@ def main():
                 lab("client-roam down", check=False)
         return
     try:
-        if a.cmd in ("agent-wired", "agent-wired-bounded"):
+        if a.cmd == "agent-control-ingress":
+            helper = os.path.join(DIR, "control-peer")
+            env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
+            subprocess.run(["go", "build", "-trimpath", "-o", helper, "./tools/vlab/control-peer"], cwd=ROOT, env=env, check=True)
+            with open(helper, "rb") as source:
+                vm("cat >/root/control-peer && chmod 755 /root/control-peer", stdin=source.read())
+        if a.cmd in ("agent-wired", "agent-wired-bounded", "agent-control-ingress"):
             print(lab(a.cmd))
             return
         if a.cmd in ("parent-service-gain", "parent-service-loss", "parent-degraded-relay"):
