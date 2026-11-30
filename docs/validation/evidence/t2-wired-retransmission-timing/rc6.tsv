@@ -1,0 +1,93 @@
+after_fault_ms	interface	sender	first_byte	end_exclusive	ack_next_byte	sack_present	flags
+-61.322	wired	client	3584	3712	3584	False	P.
+-61.254	wired	server			3712	False	.
+-61.146	wired	server	3584	3712	3712	False	P.
+-60.923	wired	client			3712	False	.
+39.229	wired	server	3712	3840	3712	False	P.
+139.532	wired	server	3840	3968	3712	False	P.
+171.248	wired	server	3840	3968	3712	False	P.
+239.884	wired	server	3968	4096	3712	False	P.
+271.275	wired	server	3712	4096	3712	False	P.
+701.272	wired	server	3712	4096	3712	False	P.
+1551.287	wired	server	3712	4096	3712	False	P.
+3311.271	wired	server	3712	4096	3712	False	P.
+3340.726	wifi	client	3712	4096	3712	False	P.
+3381.314	wifi	server			4096	False	.
+3383.893	wifi	client	4096	5544	3712	False	.
+3383.932	wifi	client	5544	6992	3712	False	.
+3384.048	wifi	server			5544	False	.
+3384.113	wifi	server			6992	False	.
+3387.306	wifi	client	6992	7040	3712	False	P.
+3387.337	wifi	client	7040	8064	3712	False	P.
+3387.407	wifi	server			7040	False	.
+3387.443	wifi	server			8064	False	.
+3440.155	wifi	client	8064	8192	3712	False	P.
+3440.22	wifi	server			8192	False	.
+3540.179	wifi	client	8192	8320	3712	False	P.
+3540.237	wifi	server			8320	False	.
+3640.199	wifi	client	8320	8448	3712	False	P.
+3640.257	wifi	server			8448	False	.
+3739.682	wifi	client	8448	8576	3712	False	P.
+3739.772	wifi	server			8576	False	.
+3839.719	wifi	client	8576	8704	3712	False	P.
+3839.762	wifi	server			8704	False	.
+3941.724	wifi	client	8704	8832	3712	False	P.
+3941.772	wifi	server			8832	False	.
+4040.137	wifi	client	8832	8960	3712	False	P.
+4040.216	wifi	server			8960	False	.
+4139.398	wifi	client	8960	9088	3712	False	P.
+4139.467	wifi	server			9088	False	.
+4239.75	wifi	client	9088	9216	3712	False	P.
+4239.848	wifi	server			9216	False	.
+4341.696	wifi	client	9216	9344	3712	False	P.
+4341.752	wifi	server			9344	False	.
+4439.385	wifi	client	9344	9472	3712	False	P.
+4439.466	wifi	server			9472	False	.
+4539.559	wifi	client	9472	9600	3712	False	P.
+4539.656	wifi	server			9600	False	.
+4639.859	wifi	client	9600	9728	3712	False	P.
+4639.943	wifi	server			9728	False	.
+4740.178	wifi	client	9728	9856	3712	False	P.
+4740.298	wifi	server			9856	False	.
+4841.053	wifi	client	9856	9984	3712	False	P.
+4841.154	wifi	server			9984	False	.
+4942.251	wifi	client	9984	10112	3712	False	P.
+4942.335	wifi	server			10112	False	.
+5039.792	wifi	client	10112	10240	3712	False	P.
+5039.93	wifi	server			10240	False	.
+5139.968	wifi	client	10240	10368	3712	False	P.
+5140.083	wifi	server			10368	False	.
+5239.297	wifi	client	10368	10496	3712	False	P.
+5239.42	wifi	server			10496	False	.
+5339.771	wifi	client	10496	10624	3712	False	P.
+5339.882	wifi	server			10624	False	.
+5439.819	wifi	client	10624	10752	3712	False	P.
+5439.95	wifi	server			10752	False	.
+5539.968	wifi	client	10752	10880	3712	False	P.
+5540.076	wifi	server			10880	False	.
+5640.906	wifi	client	10880	11008	3712	False	P.
+5640.994	wifi	server			11008	False	.
+5739.538	wifi	client	11008	11136	3712	False	P.
+5739.664	wifi	server			11136	False	.
+5839.5	wifi	client	11136	11264	3712	False	P.
+5839.579	wifi	server			11264	False	.
+5939.9	wifi	client	11264	11392	3712	False	P.
+5939.998	wifi	server			11392	False	.
+6040.19	wifi	client	11392	11520	3712	False	P.
+6040.315	wifi	server			11520	False	.
+6139.25	wifi	client	11520	11648	3712	False	P.
+6139.355	wifi	server			11648	False	.
+6242.117	wifi	client	11648	11776	3712	False	P.
+6242.239	wifi	server			11776	False	.
+6339.687	wifi	client	11776	11904	3712	False	P.
+6339.831	wifi	server			11904	False	.
+6439.991	wifi	client	11904	12032	3712	False	P.
+6440.119	wifi	server			12032	False	.
+6540.126	wifi	client	12032	12160	3712	False	P.
+6540.219	wifi	server			12160	False	.
+6639.955	wifi	client	12160	12288	3712	False	P.
+6640.039	wifi	server			12288	False	.
+6739.616	wifi	client	12288	12416	3712	False	P.
+6739.745	wifi	server			12416	False	.
+6751.262	wifi	server	3712	4096	12416	False	P.
+6757.138	wifi	client			4096	False	.
