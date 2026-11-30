@@ -157,6 +157,7 @@ def main():
         proof = ap(f"sh {AP}/guard verify " + " ".join(macs))
         if "split_upstream_forwarding=verified" not in proof.splitlines():
             raise RuntimeError("missing independent AP forwarding proof")
+        print(proof, flush=True)
         if args.front_pair or args.front_service:
             if args.front_service:
                 pub = wait_for(lambda: published(sta, STA, "run/front-service-ready"), 10)
@@ -166,7 +167,6 @@ def main():
             sta(f"touch {STA}/run/front-stop")
             if wait_for(lambda: sta(f"test ! -f {STA}/run/front-done || cat {STA}/run/front-done"), 4) != "0":
                 raise RuntimeError("front pair did not exit cleanly")
-        print(proof, flush=True)
     finally:
         failures = []
         if sta_started:
