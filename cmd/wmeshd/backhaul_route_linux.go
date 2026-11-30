@@ -18,8 +18,23 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 	if addr == "" && gw == "" {
 		return nil, nil
 	}
-	if addr == "" || gw == "" || backhaul == nil || !backhaul.mlo.wanted() || !backhaul.wanted() {
-		return nil, errors.New("backhaul route failover requires address, gateway, MLO, and single-link fallback")
+	if addr == "" || gw == "" {
+		return nil, errors.New("backhaul route failover requires address and gateway")
+	}
+	mloIf, singleIf := os.Getenv("WMESH_BACKHAUL_ROUTE_MLO_IF"), os.Getenv("WMESH_BACKHAUL_ROUTE_SINGLE_IF")
+	if os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE") == "1" {
+		if mloIf == "" || singleIf == "" ||
+			(backhaul != nil && (backhaul.wanted() || backhaul.mlo.wanted())) {
+			return nil, errors.New("service route requires both external station names and no daemon-owned station profile")
+		}
+	} else {
+		if mloIf != "" || singleIf != "" {
+			return nil, errors.New("external route interfaces require service mode")
+		}
+		if backhaul == nil || !backhaul.mlo.wanted() || !backhaul.wanted() {
+			return nil, errors.New("backhaul route failover requires MLO and single-link fallback, or explicit external service interfaces")
+		}
+		mloIf, singleIf = backhaul.mlo.cfg.MLDIfName, backhaul.cfg.IfName
 	}
 	metric := 100
 	if value := os.Getenv("WMESH_BACKHAUL_ROUTE_METRIC"); value != "" {
@@ -30,7 +45,7 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 		}
 	}
 	return routefailover.NewLinuxOwner(routefailover.Config{
-		MLO: backhaul.mlo.cfg.MLDIfName, Single: backhaul.cfg.IfName,
+		MLO: mloIf, Single: singleIf,
 		Address: addr, Gateway: gw, Metric: metric,
 	})
 }

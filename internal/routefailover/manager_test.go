@@ -10,6 +10,7 @@ type fakeOps struct {
 	addr               map[string]bool
 	ownersErr          error
 	ownersOverride     []string
+	ownersByHost       map[string][]string
 	routes             []Route
 	log                []string
 	noopDel            string
@@ -22,9 +23,12 @@ type fakeOps struct {
 }
 
 func (f *fakeOps) HasAddress(name, _ string) (bool, error) { return f.addr[name], nil }
-func (f *fakeOps) AddressOwners(_ string) ([]string, error) {
+func (f *fakeOps) AddressOwners(host string) ([]string, error) {
 	if f.ownersErr != nil {
 		return nil, f.ownersErr
+	}
+	if owners, ok := f.ownersByHost[host]; ok {
+		return append([]string(nil), owners...), nil
 	}
 	if f.ownersOverride != nil {
 		return append([]string(nil), f.ownersOverride...), nil

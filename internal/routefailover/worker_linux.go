@@ -1,0 +1,237 @@
+//go:build linux
+
+package routefailover
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// ServicePolicy opts one dedicated routed address into service-aware MLO
+// recovery. PrimarySource is a separate, retained address on the MLD; without
+// it a verified fallback is held until an operator explicitly changes policy.
+type ServicePolicy struct {
+	StandbySource netip.Addr
+	PrimarySource netip.Addr
+	Endpoint      netip.AddrPort
+	SamePHY       *SamePHYProof
+}
+
+func (p ServicePolicy) Validate(cfg Config) error {
+	primary := netip.MustParsePrefix(cfg.Address).Addr()
+	if !p.StandbySource.Is4() || !p.Endpoint.Addr().Is4() || p.Endpoint.Port() == 0 ||
+		!p.StandbySource.IsGlobalUnicast() || !p.Endpoint.Addr().IsGlobalUnicast() ||
+		primary == p.StandbySource || primary == p.Endpoint.Addr() || p.StandbySource == p.Endpoint.Addr() {
+		return errors.New("service route needs distinct IPv4 dedicated, standby-source and endpoint addresses")
+	}
+	if p.PrimarySource.IsValid() && (!p.PrimarySource.Is4() || !p.PrimarySource.IsGlobalUnicast() ||
+		p.PrimarySource == primary || p.PrimarySource == p.StandbySource || p.PrimarySource == p.Endpoint.Addr()) {
+		return errors.New("primary return source must be a distinct IPv4 address")
+	}
+	if p.SamePHY != nil {
+		proof := p.SamePHY
+		for _, value := range []string{proof.BSSID, proof.MLDAddress} {
+			mac, err := net.ParseMAC(value)
+			if err != nil || len(mac) != 6 || mac[0]&1 != 0 || mac.String() != value {
+				return errors.New("same-PHY service needs exact unicast AP identities")
+			}
+		}
+		if proof.BSSID == proof.MLDAddress || proof.SSID == "" || len(proof.SSID) > 32 ||
+			!filepath.IsAbs(proof.ControlSocket) || filepath.Base(proof.ControlSocket) != cfg.Single {
+			return errors.New("same-PHY service needs a named standby SSID and private control socket")
+		}
+	}
+	return nil
+}
+
+func waitService(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func disjointStandby(ctx context.Context, cfg Config) error {
+	a, err := stationPHY(cfg.MLO)
+	if err != nil {
+		return err
+	}
+	b, err := stationPHY(cfg.Single)
+	if err != nil || a == b {
+		return errors.New("dedicated fallback PHY is not disjoint")
+	}
+	link, err := stationLink(ctx, cfg.Single)
+	if err != nil || !strings.HasPrefix(link, "Connected to ") || strings.Contains(link, "\n\tLink ") {
+		return errors.New("dedicated fallback station is not independently associated")
+	}
+	return nil
+}
+
+// RunService is the only route mutator while service mode is enabled. It runs
+// off the packet loop, adopts the existing selected route on restart, and
+// never tears down or changes a station profile. Cancellation is bounded by
+// the Linux IP-command and TCP-dial timeouts.
+func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer) error {
+	if err := p.Validate(m.cfg); err != nil {
+		return err
+	}
+	associated := associatedOnDisjointRadios
+	standby := disjointStandby
+	label := "service_verified_on_disjoint_fallback"
+	if p.SamePHY != nil {
+		associated = func(ctx context.Context, cfg Config) error { return verifySamePHY(ctx, cfg, *p.SamePHY, true) }
+		standby = func(ctx context.Context, cfg Config) error { return verifySamePHY(ctx, cfg, *p.SamePHY, false) }
+		label = "service_verified_on_same_phy_fallback"
+	}
+	return m.runService(ctx, p, out, tcpService, associated, standby, label, 250*time.Millisecond, 2*time.Second, 5*time.Second)
+}
+
+func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer, check serviceCheck,
+	associated, standby func(context.Context, Config) error, label string, probeInterval, retryInterval, returnHold time.Duration) error {
+	if err := p.Validate(m.cfg); err != nil {
+		return err
+	}
+	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
+	var fallbackAt time.Time
+	var lastError time.Time
+	for ctx.Err() == nil {
+		owner, err := m.InspectOwner()
+		if err != nil {
+			return err // partial ownership is never overwritten
+		}
+		if owner == "" {
+			return errors.New("dedicated service route disappeared; refusing to initialize an unowned path")
+		}
+		if owner == m.cfg.MLO {
+			fallbackAt = time.Time{}
+			err = associated(ctx, m.cfg)
+			if err == nil {
+				err = m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, out, check, associated, probeInterval, label, false)
+			}
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			// A post-move error can still leave the address on a verified fallback.
+			if m.owned(m.cfg.Single) == nil {
+				fallbackAt = time.Now()
+				log("verified_fallback_held")
+				continue
+			}
+		} else {
+			if fallbackAt.IsZero() {
+				fallbackAt = time.Now()
+			}
+			if err = standby(ctx, m.cfg); err == nil {
+				var ok bool
+				ok, err = check(ctx, m.cfg.Single, netip.MustParsePrefix(m.cfg.Address).Addr(), p.Endpoint)
+				if err == nil && !ok {
+					err = errors.New("selected fallback service unavailable; retaining its route")
+				}
+			}
+			if err == nil && p.PrimarySource.IsValid() && time.Since(fallbackAt) >= returnHold {
+				err = m.returnService(ctx, p.PrimarySource, p.Endpoint, check, associated, out)
+				if err == nil {
+					fallbackAt = time.Time{}
+					continue
+				}
+			}
+		}
+		if err != nil && (lastError.IsZero() || time.Since(lastError) >= 10*time.Second) {
+			lastError = time.Now()
+			log("service_route_observation_error: " + err.Error())
+		}
+		if err := waitService(ctx, retryInterval); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
+func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst netip.AddrPort, check serviceCheck, associated func(context.Context, Config) error, out io.Writer) error {
+	if err := m.owned(m.cfg.Single); err != nil {
+		return err
+	}
+	owners, err := m.ops.AddressOwners(source.String())
+	if err != nil || len(owners) != 1 || owners[0] != m.cfg.MLO {
+		return errors.New("independent MLO return source is not exclusively on the MLD")
+	}
+	if err := associated(ctx, m.cfg); err != nil {
+		return err
+	}
+	for i := 0; i < 3; i++ {
+		ok, err := check(ctx, m.cfg.MLO, source, dst)
+		if err != nil || !ok {
+			return fmt.Errorf("independent MLO return service not verified: %w", errors.Join(errors.New("probe failed"), err))
+		}
+		if i < 2 {
+			if err := waitService(ctx, 250*time.Millisecond); err != nil {
+				return err
+			}
+		}
+	}
+	owners, err = m.ops.AddressOwners(source.String())
+	if err != nil || len(owners) != 1 || owners[0] != m.cfg.MLO {
+		return errors.New("independent MLO return source changed before promotion")
+	}
+	if err := m.owned(m.cfg.Single); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if _, err := m.Reconcile(m.cfg.MLO); err != nil {
+		// Reconcile can report an error after a kernel mutation. Restore only if
+		// the complete MLO address and managed route are still exclusively ours.
+		if m.owned(m.cfg.MLO) == nil {
+			_, rollback := m.Reconcile(m.cfg.Single)
+			if rollback == nil {
+				rollback = m.announceAddress(m.cfg.Single)
+			}
+			return errors.Join(err, rollback)
+		}
+		return err
+	}
+	if err := m.announceAddress(m.cfg.MLO); err != nil {
+		if owns := m.owned(m.cfg.MLO); owns != nil {
+			return errors.Join(err, owns)
+		}
+		_, rollback := m.Reconcile(m.cfg.Single)
+		if rollback == nil {
+			rollback = m.announceAddress(m.cfg.Single)
+		}
+		return errors.Join(err, rollback)
+	}
+	for i := 0; i < 3; i++ {
+		ok, err := check(ctx, m.cfg.MLO, netip.MustParsePrefix(m.cfg.Address).Addr(), dst)
+		if err == nil && ok && m.owned(m.cfg.MLO) == nil {
+			fmt.Fprintf(out, "%s primary_service_verified_after_return\n", time.Now().UTC().Format(time.RFC3339Nano))
+			return nil
+		}
+	}
+	if err := m.owned(m.cfg.MLO); err != nil {
+		return fmt.Errorf("primary service failed after return; ownership changed, refusing rollback: %w", err)
+	}
+	_, rollback := m.Reconcile(m.cfg.Single)
+	if rollback != nil {
+		return errors.Join(errors.New("primary service failed after return"), rollback)
+	}
+	if err := m.announceAddress(m.cfg.Single); err != nil {
+		return errors.Join(errors.New("primary service failed after return"), err)
+	}
+	ok, err := check(ctx, m.cfg.Single, netip.MustParsePrefix(m.cfg.Address).Addr(), dst)
+	if err != nil || !ok || m.owned(m.cfg.Single) != nil {
+		return errors.Join(errors.New("fallback restored but forwarding unverified"), err)
+	}
+	return errors.New("primary service failed after return; verified fallback restored")
+}

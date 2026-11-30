@@ -32,3 +32,36 @@ func TestBackhaulRouteRequiresExplicitRoutedMLOFallback(t *testing.T) {
 		t.Fatal("accepted invalid metric")
 	}
 }
+
+func TestServiceRouteAcceptsOnlyExternalPreexistingStationNames(t *testing.T) {
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE", "1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_ADDR", "198.18.80.2/30")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_GW", "198.18.80.1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_MLO_IF", "mldtrial0")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SINGLE_IF", "statrial0")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE", "198.18.81.2")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "198.18.80.1:5202")
+	m, err := newBackhaulRouteManagerFromEnv(&backhaulManager{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	if m.Config().MLO != "mldtrial0" || m.Config().Single != "statrial0" {
+		t.Fatalf("wrong externally owned stations: %+v", m.Config())
+	}
+	if p, err := backhaulRouteServiceFromEnv(m); err != nil || p == nil || p.PrimarySource.IsValid() {
+		t.Fatalf("external service policy not accepted: p=%+v err=%v", p, err)
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "198.18.82.2")
+	if p, err := backhaulRouteServiceFromEnv(m); err != nil || p == nil || !p.PrimarySource.IsValid() {
+		t.Fatalf("explicit verified return source not accepted: p=%+v err=%v", p, err)
+	}
+	managed := &backhaulManager{cfg: backhaul.Config{IfName: "wmbhsta0", SSID: "wmesh-bh"}}
+	if _, err := newBackhaulRouteManagerFromEnv(managed); err == nil {
+		t.Fatal("service route accepted a concurrent daemon-owned radio profile")
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE", "0")
+	if _, err := backhaulRouteServiceFromEnv(m); err == nil {
+		t.Fatal("service policy accepted feature fields without opt-in")
+	}
+}

@@ -20,6 +20,8 @@ start_service() {
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file bh_orphan_takeover gps rssi_magnitude
 	local mlo_ssid mlo_radios mlo_freqs gps_file steering steering_ifaces busy_poll_us predict_model predict_rule_student predict_rule_model
 	local bh_route_addr bh_route_gw bh_route_metric
+	local bh_route_service bh_route_mlo_if bh_route_single_if bh_route_target bh_route_standby_source bh_route_primary_source
+	local bh_route_same_phy bh_route_standby_control bh_route_standby_ssid bh_route_standby_bssid bh_route_mld_address
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
 	local uplink_failover uplink_bridge uplink_wired_if uplink_health_target
 	local tdma tdma_apply tdma_ifaces tdma_interval tdma_min tdma_base tdma_max
@@ -50,6 +52,17 @@ start_service() {
 	config_get bh_route_addr global backhaul_route_addr ''
 	config_get bh_route_gw global backhaul_route_gw ''
 	config_get bh_route_metric global backhaul_route_metric '100'
+	config_get_bool bh_route_service global backhaul_route_service 0
+	config_get bh_route_mlo_if global backhaul_route_mlo_if ''
+	config_get bh_route_single_if global backhaul_route_single_if ''
+	config_get bh_route_target global backhaul_route_service_target ''
+	config_get bh_route_standby_source global backhaul_route_standby_source ''
+	config_get bh_route_primary_source global backhaul_route_primary_source ''
+	config_get_bool bh_route_same_phy global backhaul_route_same_phy 0
+	config_get bh_route_standby_control global backhaul_route_standby_control ''
+	config_get bh_route_standby_ssid global backhaul_route_standby_ssid ''
+	config_get bh_route_standby_bssid global backhaul_route_standby_bssid ''
+	config_get bh_route_mld_address global backhaul_route_mld_address ''
 	config_get_bool gps      global gps 0
 	config_get gps_file      global gps_file ''
 	config_get_bool steering global steering 0
@@ -92,7 +105,20 @@ start_service() {
 			return 1
 		}
 	fi
-	if [ -n "$bh_route_addr" ] || [ -n "$bh_route_gw" ]; then
+	if [ "$bh_route_service" = 1 ]; then
+		[ "$role" != root ] && [ -z "$bh_ssid" ] && [ -z "$mlo_ssid" ] && [ "$uplink_failover" != 1 ] &&
+			[ -n "$bh_route_addr" ] && [ -n "$bh_route_gw" ] && [ -n "$bh_route_mlo_if" ] &&
+			[ -n "$bh_route_single_if" ] && [ -n "$bh_route_target" ] && [ -n "$bh_route_standby_source" ] || {
+			echo 'wmeshd: service route requires relay, external MLD/standby, dedicated address/gateway, standby source and service target; managed radio/bridge profiles are incompatible' >&2
+			return 1
+		}
+		if [ "$bh_route_same_phy" = 1 ]; then
+			[ -n "$bh_route_standby_control" ] && [ -n "$bh_route_standby_ssid" ] &&
+				[ -n "$bh_route_standby_bssid" ] && [ -n "$bh_route_mld_address" ] || {
+				echo 'wmeshd: same-PHY service route needs exact secure standby identity' >&2; return 1;
+			}
+		fi
+	elif [ -n "$bh_route_addr" ] || [ -n "$bh_route_gw" ]; then
 		[ "$role" != "root" ] && [ -n "$bh_ssid" ] && [ -n "$mlo_ssid" ] &&
 			[ -n "$bh_route_addr" ] && [ -n "$bh_route_gw" ] || {
 			echo 'wmeshd: backhaul_route_addr/gw require relay role, single-link fallback and MLO'
@@ -157,6 +183,10 @@ start_service() {
 				fi
 			fi
 		fi
+	fi
+	if [ "$bh_route_service" = 1 ] && [ "$parent_mode" = auto ]; then
+		echo 'wmeshd: service route and mutating parent trials cannot share route ownership' >&2
+		return 1
 	fi
 	case "$parent_mode" in
 	off) ;;
@@ -229,6 +259,19 @@ start_service() {
 	[ -n "$mlo_ssid" ] && procd_append_param env "WMESH_BACKHAUL_MLO_SSID=$mlo_ssid" "WMESH_BACKHAUL_MLO_RADIOS=$mlo_radios"
 	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
 	[ -n "$bh_route_addr" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_ADDR=$bh_route_addr" "WMESH_BACKHAUL_ROUTE_GW=$bh_route_gw" "WMESH_BACKHAUL_ROUTE_METRIC=$bh_route_metric"
+	if [ "$bh_route_service" = 1 ]; then
+		procd_append_param env WMESH_BACKHAUL_ROUTE_SERVICE=1 \
+			"WMESH_BACKHAUL_ROUTE_MLO_IF=$bh_route_mlo_if" "WMESH_BACKHAUL_ROUTE_SINGLE_IF=$bh_route_single_if" \
+			"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET=$bh_route_target" "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=$bh_route_standby_source"
+		[ -n "$bh_route_primary_source" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=$bh_route_primary_source"
+		if [ "$bh_route_same_phy" = 1 ]; then
+			procd_append_param env WMESH_BACKHAUL_ROUTE_SAME_PHY=1 \
+				"WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL=$bh_route_standby_control" \
+				"WMESH_BACKHAUL_ROUTE_STANDBY_SSID=$bh_route_standby_ssid" \
+				"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID=$bh_route_standby_bssid" \
+				"WMESH_BACKHAUL_ROUTE_MLD_ADDRESS=$bh_route_mld_address"
+		fi
+	fi
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	[ -n "$gps_file" ] && procd_append_param env "WMESH_GPS_FILE=$gps_file"

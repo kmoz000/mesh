@@ -161,6 +161,13 @@ func (w serviceProbeWindow) intermittent() bool {
 }
 
 func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string) error {
+	return m.recoverServiceWithBaseline(ctx, standby, dst, out, check, associated, interval, successLabel, true)
+}
+
+// The daemon worker permits a cold start into a forwarding outage after
+// exact route ownership and station identity have already been established.
+// The standalone diagnostic retains its stricter healthy-primary baseline.
+func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration, successLabel string, requireHealthyPrimary bool) error {
 	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
 	if !standby.Is4() || !dst.Addr().Is4() || !standby.IsGlobalUnicast() || !dst.Addr().IsGlobalUnicast() || standby == primary || standby == dst.Addr() || primary == dst.Addr() || dst.Port() == 0 {
 		return errors.New("distinct unicast primary, standby source and service endpoint required")
@@ -169,18 +176,27 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 		return err
 	}
 	probe := func(iface string, src netip.Addr) (bool, error) { return check(ctx, iface, src, dst) }
+	var primaryOK bool
 	for _, path := range []struct {
 		name string
 		ip   netip.Addr
 	}{{m.cfg.MLO, primary}, {m.cfg.Single, standby}} {
 		ok, err := probe(path.name, path.ip)
-		if err != nil || !ok {
+		if err != nil || !ok && (path.name != m.cfg.MLO || requireHealthyPrimary) {
 			return fmt.Errorf("initial %s service unavailable: %w", path.name, errors.Join(errors.New("baseline failed"), err))
+		}
+		if path.name == m.cfg.MLO {
+			primaryOK = ok
 		}
 	}
 	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
-	log("baseline_verified")
 	var history serviceProbeWindow
+	if !primaryOK {
+		history.observe(false)
+		log("standby_baseline_verified_primary_failed")
+	} else {
+		log("baseline_verified")
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -239,28 +255,38 @@ func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst ne
 		if _, err := m.Reconcile(m.cfg.Single); err != nil {
 			if m.owned(m.cfg.Single) == nil {
 				_, rollback := m.Reconcile(m.cfg.MLO)
+				if rollback == nil {
+					rollback = m.announceAddress(m.cfg.MLO)
+				}
 				return errors.Join(err, rollback)
 			}
 			return err
 		}
 		log("address_and_route_moved")
-		for i := 0; i < 3; i++ {
-			ok, err = probe(m.cfg.Single, primary)
-			if err != nil {
-				break
-			}
-			if ok {
-				if err = m.owned(m.cfg.Single); err == nil {
-					log(successLabel)
-					return nil
+		if err = m.announceAddress(m.cfg.Single); err != nil {
+			log("fallback_address_announcement_failed")
+		} else {
+			for i := 0; i < 3; i++ {
+				ok, err = probe(m.cfg.Single, primary)
+				if err != nil {
+					break
 				}
-				break
+				if ok {
+					if err = m.owned(m.cfg.Single); err == nil {
+						log(successLabel)
+						return nil
+					}
+					break
+				}
 			}
 		}
 		if owns := m.owned(m.cfg.Single); owns != nil {
 			return fmt.Errorf("post-move check failed; ownership changed: %w", owns)
 		}
 		_, rollback := m.Reconcile(m.cfg.MLO)
+		if rollback == nil {
+			rollback = m.announceAddress(m.cfg.MLO)
+		}
 		return errors.Join(errors.New("post-move service verification failed"), err, rollback)
 	}
 }

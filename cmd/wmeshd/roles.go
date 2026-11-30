@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -1972,6 +1973,35 @@ func runAgent(args []string) error {
 		return err
 	}
 	defer routeMgr.Close()
+	routeService, err := backhaulRouteServiceFromEnv(routeMgr)
+	if err != nil {
+		return err
+	}
+	if routeService != nil {
+		if *parentTrial || uplinkMgr != nil {
+			return errors.New("service route is incompatible with parent trials and bridged uplink failover")
+		}
+		owner, err := routeMgr.InspectOwner()
+		if err != nil || owner == "" {
+			return fmt.Errorf("service route needs an exclusively owned existing dedicated address and route: %w", errors.Join(errors.New("startup ownership failed"), err))
+		}
+		serviceCtx, cancel := context.WithCancel(context.Background())
+		serviceDone := make(chan struct{})
+		go func() {
+			defer close(serviceDone)
+			if err := routeMgr.RunService(serviceCtx, *routeService, os.Stderr); err != nil && serviceCtx.Err() == nil {
+				fmt.Fprintln(os.Stderr, "agent backhaul service route stopped:", err)
+			}
+		}()
+		defer func() {
+			cancel()
+			select {
+			case <-serviceDone:
+			case <-time.After(30 * time.Second):
+				fmt.Fprintln(os.Stderr, "agent backhaul service route: bounded shutdown exceeded")
+			}
+		}()
+	}
 	if uplinkMgr != nil {
 		defer func() {
 			if err := uplinkMgr.Restore(); err != nil {
@@ -2396,7 +2426,7 @@ func runAgent(args []string) error {
 			agentHubState.HostapdInterfaces = append([]string(nil), agentHub.ifaceNames...)
 		}
 		bhMgr.reconcile(now)
-		if routeMgr != nil && !bhMgr.parentTrialInProgress() {
+		if routeMgr != nil && routeService == nil && !bhMgr.parentTrialInProgress() {
 			target := bhMgr.activeIface()
 			if target != "" {
 				changed, err := routeMgr.Reconcile(target)

@@ -90,6 +90,20 @@ config wmesh 'global'
 	option backhaul_route_addr ''
 	option backhaul_route_gw ''
 	option backhaul_route_metric '100'
+	# Optional service-aware route recovery for externally provisioned, already
+	# associated L3 stations. The daemon owns only this dedicated address/route.
+	# An empty primary_source holds a verified fallback across daemon restarts.
+	option backhaul_route_service '0'
+	option backhaul_route_mlo_if ''
+	option backhaul_route_single_if ''
+	option backhaul_route_service_target ''
+	option backhaul_route_standby_source ''
+	option backhaul_route_primary_source ''
+	option backhaul_route_same_phy '0'
+	option backhaul_route_standby_control ''
+	option backhaul_route_standby_ssid ''
+	option backhaul_route_standby_bssid ''
+	option backhaul_route_mld_address ''
 
 	# --- optional GPS distance sync ---
 	option gps '0'

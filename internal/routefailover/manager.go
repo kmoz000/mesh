@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/netip"
 	"regexp"
+	"sync"
 )
 
 var interfaceName = regexp.MustCompile(`^[a-zA-Z0-9_.-]{1,15}$`)
@@ -40,6 +41,7 @@ type Ops interface {
 type Manager struct {
 	cfg      Config
 	ops      Ops
+	mu       sync.RWMutex // selected is read by the agent status loop
 	selected string
 	lease    io.Closer
 }
@@ -77,7 +79,15 @@ func (m *Manager) Selected() string {
 	if m == nil {
 		return ""
 	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
 	return m.selected
+}
+
+func (m *Manager) selectRoute(name string) {
+	m.mu.Lock()
+	m.selected = name
+	m.mu.Unlock()
 }
 
 func (m *Manager) Config() Config {
@@ -113,6 +123,42 @@ func (m *Manager) route() (defaultRouteState, error) {
 
 func (m *Manager) address(ifname string) (bool, error) {
 	return m.ops.HasAddress(ifname, m.cfg.Address)
+}
+
+// InspectOwner adopts only a complete, exclusive dedicated address and route.
+// Empty means no managed state exists yet; a partial or foreign state is an
+// error, so a restarted worker never overwrites an uncertain route.
+func (m *Manager) InspectOwner() (string, error) {
+	if err := m.checkAddressOwners(); err != nil {
+		return "", err
+	}
+	mlo, err := m.address(m.cfg.MLO)
+	if err != nil {
+		return "", err
+	}
+	single, err := m.address(m.cfg.Single)
+	if err != nil {
+		return "", err
+	}
+	state, err := m.route()
+	if err != nil {
+		return "", err
+	}
+	if !mlo && !single && !state.hasManaged && !state.externalPreferred {
+		m.selectRoute("")
+		return "", nil
+	}
+	if state.hasManaged && !state.externalPreferred {
+		if mlo && !single && state.managed.Device == m.cfg.MLO {
+			m.selectRoute(m.cfg.MLO)
+			return m.cfg.MLO, nil
+		}
+		if single && !mlo && state.managed.Device == m.cfg.Single {
+			m.selectRoute(m.cfg.Single)
+			return m.cfg.Single, nil
+		}
+	}
+	return "", errors.New("routefailover: dedicated address and route have partial or competing ownership")
 }
 
 func (m *Manager) checkAddressOwners() error {
@@ -175,7 +221,7 @@ func (m *Manager) Reconcile(target string) (changed bool, err error) {
 	}
 	if targetHas && ((previous.hasManaged && previous.managed.Device == target) ||
 		(!previous.hasManaged && previous.externalPreferred)) {
-		m.selected = target
+		m.selectRoute(target)
 		return false, nil
 	}
 	if otherHas {
@@ -215,7 +261,7 @@ func (m *Manager) Reconcile(target string) (changed bool, err error) {
 			changed = true
 		}
 	}
-	m.selected = target
+	m.selectRoute(target)
 	return changed, nil
 }
 
@@ -244,9 +290,9 @@ func (m *Manager) rollbackAddress(old string, oldHad bool, attempted string, att
 		if on, err := m.address(old); err != nil || !on {
 			return fmt.Errorf("routefailover: %v; rollback address did not return to %s: %v", cause, old, err)
 		}
-		m.selected = old
+		m.selectRoute(old)
 	} else {
-		m.selected = ""
+		m.selectRoute("")
 	}
 	return fmt.Errorf("routefailover: %w", cause)
 }
@@ -256,11 +302,11 @@ func (m *Manager) rollbackRoute(old string, oldHad bool, attempted string, attem
 	// this leaves one usable path and avoids restoring the same IP twice.
 	got, err := m.route()
 	if err != nil {
-		m.selected = ""
+		m.selectRoute("")
 		return fmt.Errorf("routefailover: %v; route state is uncertain, leaving target address in place: %w", cause, err)
 	}
 	if got.hasManaged && got.managed.Device == attempted {
-		m.selected = attempted
+		m.selectRoute(attempted)
 		return fmt.Errorf("routefailover: %v; route already moved to %s", cause, attempted)
 	}
 	rollbackErr := m.rollbackAddress(old, oldHad, attempted, attemptedHad, cause)
