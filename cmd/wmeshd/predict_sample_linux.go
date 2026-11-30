@@ -27,6 +27,7 @@ func runPredictSample(args []string, out io.Writer) error {
 	address := fs.String("peer", "", "exact peer MAC")
 	model := fs.String("model", "", "verified V2 model bundle")
 	samples := fs.Int("samples", 30, "number of two-second samples (8 to 1800)")
+	continueMissing := fs.Bool("continue-on-missing", false, "record missing peer intervals and resume with a cold history")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -50,6 +51,7 @@ func runPredictSample(args []string, out io.Writer) error {
 	var trace bytes.Buffer
 	tracker := linkHealthTracker{shadow: bundle, shadowModel: network, shadowTrace: &trace}
 	var original nl80211.Interface
+	haveOriginal := false
 	encoder := json.NewEncoder(out)
 	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
@@ -58,9 +60,25 @@ func runPredictSample(args []string, out io.Writer) error {
 		if i > 0 {
 			<-ticker.C
 		}
-		interfaces, err := nl80211.Interfaces()
+		start := time.Now()
+		if !previous.IsZero() && (start.Sub(previous) < 1500*time.Millisecond || start.Sub(previous) > 2500*time.Millisecond) {
+			return errors.New("sampling interval outside 1.5 to 2.5 seconds")
+		}
+		previous = start
+		uptime, uncertainty, err := kernelUptimeAt(start)
 		if err != nil {
 			return err
+		}
+		interfaces, err := nl80211.Interfaces()
+		if err != nil {
+			if !*continueMissing {
+				return err
+			}
+			resetPredictSampleHistory(&tracker)
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, original.Ifindex, i+1, uptime, uncertainty, "interface_read_error"); err != nil {
+				return err
+			}
+			continue
 		}
 		var current nl80211.Interface
 		for _, iface := range interfaces {
@@ -69,19 +87,42 @@ func runPredictSample(args []string, out io.Writer) error {
 				break
 			}
 		}
+		if haveOriginal && current.Ifindex > 0 && current != original {
+			return errors.New("AP/station interface changed during sampling")
+		}
 		if current.Ifindex <= 0 || current.Wiphy < 0 || current.Wiphy > 255 ||
-			(current.Type != nl80211.InterfaceTypeAP && current.Type != nl80211.InterfaceTypeStation) ||
-			(i > 0 && current != original) {
-			return errors.New("AP/station interface unavailable or changed during sampling")
+			(current.Type != nl80211.InterfaceTypeAP && current.Type != nl80211.InterfaceTypeStation) {
+			if !*continueMissing {
+				return errors.New("AP/station interface unavailable or changed during sampling")
+			}
+			resetPredictSampleHistory(&tracker)
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, original.Ifindex, i+1, uptime, uncertainty, "interface_unavailable"); err != nil {
+				return err
+			}
+			continue
 		}
 		original = current
-		start := time.Now()
+		haveOriginal = true
 		station, found, err := nlwifi.GetStation(current.Ifindex, [6]byte(mac))
 		if err != nil {
-			return err
+			if !*continueMissing {
+				return err
+			}
+			resetPredictSampleHistory(&tracker)
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, current.Ifindex, i+1, uptime, uncertainty, "station_read_error"); err != nil {
+				return err
+			}
+			continue
 		}
 		if !found || station.MAC != [6]byte(mac) || !station.HaveSignal {
-			return errors.New("exact peer RSSI unavailable")
+			if !*continueMissing {
+				return errors.New("exact peer RSSI unavailable")
+			}
+			resetPredictSampleHistory(&tracker)
+			if err := emitPredictSampleGap(encoder, strings.TrimSpace(string(boot)), *name, current.Ifindex, i+1, uptime, uncertainty, "peer_rssi_unavailable"); err != nil {
+				return err
+			}
+			continue
 		}
 		survey, haveSurvey, err := nlwifi.SurveyInUse(current.Ifindex)
 		if err != nil {
@@ -92,14 +133,10 @@ func runPredictSample(args []string, out io.Writer) error {
 			sv = &survey
 		}
 		now := time.Now()
-		if !previous.IsZero() && (now.Sub(previous) < 1500*time.Millisecond || now.Sub(previous) > 2500*time.Millisecond) {
-			return errors.New("sampling interval outside 1.5 to 2.5 seconds")
-		}
-		uptime, uncertainty, err := kernelUptimeAt(start)
+		rfUptime, rfUncertainty, err := kernelUptimeAt(now)
 		if err != nil {
 			return err
 		}
-		previous = now
 		trace.Reset()
 		tracker.observeStationGeneration(uint8(current.Wiphy), station, sv, now, *name, current.Ifindex)
 		if !json.Valid(trace.Bytes()) {
@@ -119,6 +156,7 @@ func runPredictSample(args []string, out io.Writer) error {
 			Boot       string              `json:"kernel_boot_id"`
 			Interface  string              `json:"interface"`
 			Ifindex    int                 `json:"ifindex"`
+			Index      int                 `json:"sample_index,omitempty"`
 			Uptime     float64             `json:"uptime_ms"`
 			ErrorMS    float64             `json:"uptime_error_ms"`
 			RF         json.RawMessage     `json:"rf"`
@@ -126,10 +164,30 @@ func runPredictSample(args []string, out io.Writer) error {
 			InactiveMs uint32              `json:"inactive_ms"`
 			RXBytes    uint64              `json:"rx_bytes"`
 			RXWidth    uint8               `json:"rx_bytes_bits"`
-		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, uptime, uncertainty, trace.Bytes(), teacher, station.InactiveMs, station.RxBytes, station.RxBytesBits})
+		}{strings.TrimSpace(string(boot)), *name, current.Ifindex, i + 1, rfUptime, rfUncertainty, trace.Bytes(), teacher, station.InactiveMs, station.RxBytes, station.RxBytesBits})
 		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// Missing telemetry is a censored interval, never an RF observation or a
+// forecast. The next valid peer sample starts a new eight-sample window.
+func resetPredictSampleHistory(tracker *linkHealthTracker) {
+	tracker.links = nil
+	tracker.shadowRows = 0
+}
+
+func emitPredictSampleGap(encoder *json.Encoder, boot, iface string, ifindex, index int, uptime, uncertainty float64, reason string) error {
+	return encoder.Encode(struct {
+		Kind      string  `json:"kind"`
+		Boot      string  `json:"kernel_boot_id"`
+		Interface string  `json:"interface"`
+		Ifindex   int     `json:"ifindex"`
+		Index     int     `json:"sample_index"`
+		Uptime    float64 `json:"uptime_ms"`
+		ErrorMS   float64 `json:"uptime_error_ms"`
+		Reason    string  `json:"reason"`
+	}{"missing_peer", boot, iface, ifindex, index, uptime, uncertainty, reason})
 }
