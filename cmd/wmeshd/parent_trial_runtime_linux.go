@@ -105,7 +105,7 @@ func newRuntimeParentTrialWorker(cfg parentTrialRuntimeConfig, manager *backhaul
 	if !cfg.Enabled {
 		return nil, nil
 	}
-	if !cfg.ProtocolV3 || manager == nil || !manager.wanted() || manager.mlo.wanted() ||
+	if !cfg.ProtocolV3 || manager == nil || !manager.wanted() ||
 		manager.cfg.Phy < 0 || manager.cfg.Phy > 255 ||
 		(cfg.DynamicTargets && (cfg.TargetNode != (wmproto.NodeID{}) || cfg.TargetBSSID != ([6]byte{}))) ||
 		(!cfg.DynamicTargets && (cfg.TargetNode == (wmproto.NodeID{}) ||

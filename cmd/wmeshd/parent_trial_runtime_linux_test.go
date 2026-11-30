@@ -40,6 +40,11 @@ func TestRuntimeParentTrialOptInAndMissingProofFailClosed(t *testing.T) {
 	if err != nil || worker == nil {
 		t.Fatalf("qualified worker rejected: %v", err)
 	}
+	m.mlo.cfg = backhaul.MLOConfig{SSID: "configured", MLDIfName: "wmbhmld0",
+		Links: []backhaul.MLOLinkConfig{{IfName: "wmbhml0"}, {IfName: "wmbhml1"}}}
+	if configured, err := newRuntimeParentTrialWorker(base, m); err != nil || configured == nil {
+		t.Fatalf("configured MLO must leave capable worker installed: %v", err)
+	}
 	d := wmproto.PathDirective{ID: 4, TargetNode: base.TargetNode,
 		TargetBSSID: base.TargetBSSID, Radio: 2, FrequencyMHz: 5955, TrialSeconds: 5}
 	if worker.Queue(d) || worker.Snapshot().Readiness.Present || m.parentTrialInProgress() {

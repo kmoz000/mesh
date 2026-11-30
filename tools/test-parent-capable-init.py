@@ -189,7 +189,12 @@ procd_set_param() {
         result, argv = self.run_service(**dict(ready, backhaul_mlo_ssid='wmesh-mlo',
                                                backhaul_mlo_radios='wifi1 wifi2'))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn('-parent-trial-experimental', argv)
+        self.assertIn('-parent-trial-experimental', argv)
+        result, argv = self.run_service(**dict(ready, parent_mode='auto',
+                                               backhaul_mlo_ssid='wmesh-mlo',
+                                               backhaul_mlo_radios='wifi1 wifi2'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(argv, [])
         result, argv = self.run_service(**dict(ready, parent_mode='off'))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('-protocol-v3-experimental', argv)

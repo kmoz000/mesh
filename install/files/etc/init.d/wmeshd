@@ -144,11 +144,13 @@ start_service() {
 
 	# Configure the supported v3 roles through normal procd startup.
 	# Only switching nodes need a local forwarding and rollback witness.
-	local parent_mode parent_reason bindings admin_bindings root_ip source_ip capable_source_ip owner_marker degraded
+	local parent_mode parent_reason bindings admin_bindings root_ip source_ip capable_source_ip owner_marker degraded capable_mode
 	capable_source_ip=''
 	local measure_ip measure_port measure_path measure_bytes
 	config_get parent_mode global parent_mode 'off'
+	capable_mode=0
 	if [ "$parent_mode" = capable ]; then
+		capable_mode=1
 		# The fresh-install template opts into capability detection. A legacy
 		# config without this option remains off, and explicit auto keeps its
 		# strict validation below. Missing proof material must not stop a node.
@@ -169,8 +171,7 @@ start_service() {
 			config_get source_ip global parent_source_ip ''
 			if [ -n "$root_ip" ] && [ -n "$bh_ssid" ] &&
 				[ -n "$bh_radio" ] && [ -n "$bh_key_file" ] &&
-				[ -f "$bh_key_file" ] && [ -r "$bh_key_file" ] && [ -s "$bh_key_file" ] &&
-				[ -z "$mlo_ssid" ]; then
+				[ -f "$bh_key_file" ] && [ -r "$bh_key_file" ] && [ -s "$bh_key_file" ]; then
 				# Capability mode may derive an omitted source only from the
 				# kernel-selected route to this explicit root, after cameshd
 				# proves the intended station or its bridge egress owns it.
@@ -231,7 +232,7 @@ start_service() {
 			config_get root_ip global parent_root_ip ''
 			config_get source_ip global parent_source_ip ''
 			[ -z "$source_ip" ] && [ -n "$capable_source_ip" ] && source_ip="$capable_source_ip"
-			[ -n "$root_ip" ] && [ -n "$source_ip" ] && [ -n "$bh_ssid" ] && [ -z "$mlo_ssid" ] || {
+			[ -n "$root_ip" ] && [ -n "$source_ip" ] && [ -n "$bh_ssid" ] && { [ "$capable_mode" = 1 ] || [ -z "$mlo_ssid" ]; } || {
 				echo 'cameshd: parent_mode auto requires single-link backhaul, parent_root_ip and parent_source_ip on a relay' >&2
 				return 1
 			}
