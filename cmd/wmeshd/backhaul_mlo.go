@@ -342,6 +342,10 @@ func (m *backhaulManager) workMLO() (handled, up bool) {
 		return true, true
 	}
 	fmt.Printf("agent backhaul multi-link down: %s; restarting it\n", m.mlo.cfg.MLDIfName)
+	if err := ml.CheckRecoveryMembers(); err != nil {
+		fmt.Fprintln(os.Stderr, "agent backhaul:", err)
+		return m.mloFailed(ml)
+	}
 	if rerr := ml.Rejoin(mloRecoveryJoinWait); rerr != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
 		return m.mloFailed(ml)
@@ -538,6 +542,11 @@ func (m *backhaulManager) adoptMLO() (handled, up bool) {
 		m.mloJoinedVerified(a, "observed", st)
 		return true, true
 	}
+	if err := a.CheckRecoveryMembers(); err != nil {
+		a.Detach()
+		fmt.Fprintln(os.Stderr, "agent backhaul:", err)
+		return m.mloFailed(nil)
+	}
 	if rerr := a.Rejoin(mloJoinWait); rerr != nil {
 		fmt.Fprintln(os.Stderr, "agent backhaul:", rerr)
 		return m.mloFailed(a)
@@ -624,10 +633,11 @@ func (m *backhaulManager) mloFailed(ml *backhaul.MLO) (handled, up bool) {
 	m.wait = backhaulCheck / 2
 	m.gen++
 	m.mu.Unlock()
+	// A failed fresh formation has already rolled back its own receipts.
 	if ml != nil {
-		_ = ml.Teardown()
-	} else {
-		_ = backhaul.RemoveMLOLinks(m.mlo.cfg)
+		if err := ml.ReleaseForFallback(); err != nil {
+			fmt.Fprintln(os.Stderr, "agent backhaul: MLO member release incomplete:", err)
+		}
 	}
 	fmt.Printf("agent backhaul: multi-link unavailable; using the single link %s and looking again in %s\n", m.cfg.IfName, mloRetry)
 	return false, false
