@@ -31,6 +31,10 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 	default:
 		return nil, errors.New("backhaul route scope must be default or service")
 	}
+	wired := os.Getenv("WMESH_BACKHAUL_ROUTE_WIRED_IF")
+	if wired != "" && (serviceHost == "" || os.Getenv("WMESH_BACKHAUL_ROUTE_MLO_IF") != "") {
+		return nil, errors.New("wired primary requires service host scope and no MLO interface")
+	}
 	if addr == "" && gw == "" {
 		return nil, nil
 	}
@@ -39,6 +43,9 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 	}
 	mloIf, singleIf := os.Getenv("WMESH_BACKHAUL_ROUTE_MLO_IF"), os.Getenv("WMESH_BACKHAUL_ROUTE_SINGLE_IF")
 	if os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE") == "1" {
+		if wired != "" {
+			mloIf = wired
+		}
 		if mloIf == "" || singleIf == "" ||
 			(backhaul != nil && (backhaul.wanted() || backhaul.mlo.wanted())) {
 			return nil, errors.New("service route requires both external station names and no daemon-owned station profile")

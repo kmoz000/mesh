@@ -97,6 +97,9 @@ config wmesh 'global'
 	# service moves only the preconfigured /32 route to the TCP service target.
 	option backhaul_route_scope 'default'
 	option backhaul_route_mlo_if ''
+	# Instead of an MLD, select an unbridged Ethernet interface or an 802.1Q VLAN
+	# over Ethernet. Requires service /32 scope and an associated wireless standby.
+	option backhaul_route_wired_if ''
 	option backhaul_route_single_if ''
 	option backhaul_route_service_target ''
 	option backhaul_route_standby_source ''

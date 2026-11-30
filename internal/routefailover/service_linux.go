@@ -131,33 +131,38 @@ func verifyDisjointStations(ctx context.Context, cfg Config, allowDetachedPrimar
 }
 
 func verifyStationLinks(ctx context.Context, cfg Config, allowDetachedPrimary bool) error {
-	for _, name := range []string{cfg.MLO, cfg.Single} {
-		link, err := stationLink(ctx, name)
-		if err != nil {
-			return err
+	if err := verifyStationLink(ctx, cfg.MLO, true, allowDetachedPrimary); err != nil {
+		return err
+	}
+	return verifyStationLink(ctx, cfg.Single, false, false)
+}
+
+func verifyStationLink(ctx context.Context, name string, isMLD, allowDetached bool) error {
+	link, err := stationLink(ctx, name)
+	if err != nil {
+		return err
+	}
+	if isMLD && allowDetached && strings.TrimSpace(link) == "Not connected." {
+		// An AP can also report no peer. Verify this is the configured
+		// managed station before accepting a detached primary.
+		read, cancel := context.WithTimeout(ctx, time.Second)
+		info, err := exec.CommandContext(read, "iw", "dev", name, "info").Output()
+		cancel()
+		if err != nil || !strings.Contains("\n"+string(info), "\n\ttype managed\n") {
+			return errors.New("detached primary is not a managed station")
 		}
-		if name == cfg.MLO && allowDetachedPrimary && strings.TrimSpace(link) == "Not connected." {
-			// An AP can also report no peer. Verify this is the configured
-			// managed station before accepting a detached primary.
-			read, cancel := context.WithTimeout(ctx, time.Second)
-			info, err := exec.CommandContext(read, "iw", "dev", name, "info").Output()
-			cancel()
-			if err != nil || !strings.Contains("\n"+string(info), "\n\ttype managed\n") {
-				return errors.New("detached primary is not a managed station")
-			}
-			continue
+		return nil
+	}
+	hasAffiliatedLinks := false
+	for _, line := range strings.Split(link, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 4 && fields[0] == "Link" && fields[2] == "BSSID" {
+			hasAffiliatedLinks = true
+			break
 		}
-		hasAffiliatedLinks := false
-		for _, line := range strings.Split(link, "\n") {
-			fields := strings.Fields(line)
-			if len(fields) == 4 && fields[0] == "Link" && fields[2] == "BSSID" {
-				hasAffiliatedLinks = true
-				break
-			}
-		}
-		if !strings.HasPrefix(link, "Connected to ") || (name == cfg.MLO) != hasAffiliatedLinks {
-			return fmt.Errorf("unverified station association on %s", name)
-		}
+	}
+	if !strings.HasPrefix(link, "Connected to ") || isMLD != hasAffiliatedLinks {
+		return fmt.Errorf("unverified station association on %s", name)
 	}
 	return nil
 }

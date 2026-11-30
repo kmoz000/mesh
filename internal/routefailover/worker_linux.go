@@ -17,6 +17,7 @@ import (
 // recovery. PrimarySource is a separate, retained address on the MLD; without
 // it a verified fallback is held until an operator explicitly changes policy.
 type ServicePolicy struct {
+	WiredPrimary  bool
 	StandbySource netip.Addr
 	PrimarySource netip.Addr
 	Endpoint      netip.AddrPort
@@ -26,6 +27,9 @@ type ServicePolicy struct {
 
 func (p ServicePolicy) Validate(cfg Config) error {
 	primary := netip.MustParsePrefix(cfg.Address).Addr()
+	if p.WiredPrimary && (cfg.ServiceHost == "" || p.SamePHY != nil || p.PrimaryRepair != nil) {
+		return errors.New("wired primary requires a dedicated service host route and cannot request radio repair or same-PHY operation")
+	}
 	if cfg.ServiceHost != "" && p.Endpoint.Addr().String() != cfg.ServiceHost {
 		return errors.New("service endpoint must match the dedicated service host route")
 	}
@@ -100,6 +104,13 @@ func readStationDevice(name string) (stationDevice, error) {
 func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer) error {
 	if err := p.Validate(m.cfg); err != nil {
 		return err
+	}
+	if p.WiredPrimary {
+		verify, err := pinWiredServicePaths(m.cfg)
+		if err != nil {
+			return err
+		}
+		return m.runService(ctx, p, out, tcpService, verify, verify, "service_verified_on_wireless_fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
 	}
 	mlo, err := readStationDevice(m.cfg.MLO)
 	if err != nil {
@@ -291,7 +302,7 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	}
 	owners, err := m.ops.AddressOwners(source.String())
 	if err != nil || len(owners) != 1 || owners[0] != m.cfg.MLO {
-		return errors.New("independent MLO return source is not exclusively on the MLD")
+		return errors.New("independent return source is not exclusively on the primary")
 	}
 	if err := associated(ctx, m.cfg); err != nil {
 		return err
@@ -299,7 +310,7 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	for i := 0; i < 3; i++ {
 		ok, err := check(ctx, m.cfg.MLO, source, dst)
 		if err != nil || !ok {
-			return fmt.Errorf("independent MLO return service not verified: %w", errors.Join(errors.New("probe failed"), err))
+			return fmt.Errorf("independent primary return service not verified: %w", errors.Join(errors.New("probe failed"), err))
 		}
 		if i < 2 {
 			if err := waitService(ctx, 250*time.Millisecond); err != nil {
@@ -309,7 +320,7 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	}
 	owners, err = m.ops.AddressOwners(source.String())
 	if err != nil || len(owners) != 1 || owners[0] != m.cfg.MLO {
-		return errors.New("independent MLO return source changed before promotion")
+		return errors.New("independent primary return source changed before promotion")
 	}
 	if err := m.owned(m.cfg.Single); err != nil {
 		return err

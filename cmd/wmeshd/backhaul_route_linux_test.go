@@ -130,3 +130,30 @@ func TestDedicatedServicePrimaryRepairFromEnv(t *testing.T) {
 		t.Fatalf("primary repair policy: %+v, %v", p, err)
 	}
 }
+
+func TestWiredServicePrimaryNeedsDedicatedHostAndNoMLD(t *testing.T) {
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE", "1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_WIRED_IF", "eth-private")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SINGLE_IF", "station")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_ADDR", "198.18.70.2/30")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_GW", "198.18.70.1")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "198.18.74.1:5202")
+	t.Setenv("WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE", "198.18.72.2")
+	if _, err := newBackhaulRouteManagerFromEnv(nil); err == nil {
+		t.Fatal("accepted default route")
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_SCOPE", "service")
+	m, err := newBackhaulRouteManagerFromEnv(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	p, err := backhaulRouteServiceFromEnv(m)
+	if err != nil || !p.WiredPrimary || m.Config().MLO != "eth-private" {
+		t.Fatalf("wired mode: policy=%+v error=%v", p, err)
+	}
+	t.Setenv("WMESH_BACKHAUL_ROUTE_MLO_IF", "other")
+	if _, err := newBackhaulRouteManagerFromEnv(nil); err == nil {
+		t.Fatal("accepted conflicting primary")
+	}
+}

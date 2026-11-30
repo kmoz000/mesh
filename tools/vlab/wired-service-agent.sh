@@ -1,0 +1,157 @@
+#!/bin/sh
+# Disposable OpenWrt guest with two unused virtio Ethernet NICs on a private
+# hub and two unused mac80211_hwsim PHYs. Never run on a management NIC.
+set -eu
+umask 077
+bin=${1:?absolute path to candidate cameshd}
+wired=${2:?spare virtio client NIC}
+peer=${3:?spare virtio peer NIC}
+d=$(mktemp -d /tmp/wired-service.XXXXXX)
+chmod 700 "$d"
+cns=ws-client-$$
+pns=ws-peer-$$
+c() { ip netns exec "$cns" "$@"; }
+p() { ip netns exec "$pns" "$@"; }
+for nic in "$wired" "$peer"; do
+    [ "$(basename "$(readlink -f "/sys/class/net/$nic/device/driver")")" = virtio_net ]
+    [ "$(cat "/sys/class/net/$nic/operstate")" = down ]
+    [ ! -e "/sys/class/net/$nic/master" ]
+    [ -z "$(ip -o addr show dev "$nic")" ]
+    [ -z "$(ip route show table all dev "$nic")" ]
+done
+[ "$wired" != "$peer" ]
+for phy in phy0 phy1; do
+    [ "$(basename "$(readlink -f "/sys/class/ieee80211/$phy/device/driver")")" = mac80211_hwsim ]
+    [ -z "$(ls "/sys/class/ieee80211/$phy/device/net" 2>/dev/null)" ]
+done
+old_default=$(ip -4 route show default)
+echo "evidence_dir=$d"
+ip netns add "$cns"
+created_peer=0
+cleanup() {
+    for ns in "$cns" "$pns"; do
+        [ "$ns" != "$pns" ] || [ "$created_peer" = 1 ] || continue
+        for pid in $(ip netns pids "$ns"); do kill "$pid" 2>/dev/null || true; done
+    done
+    sleep .3
+    c iw dev sta-service del 2>/dev/null || true
+    p iw dev ap-service del 2>/dev/null || true
+    for nic in "$wired" "$peer"; do
+        if [ "$nic" = "$wired" ]; then ns=$cns; else ns=$pns; fi
+        ip netns exec "$ns" ip link set "$nic" down 2>/dev/null || true
+    done
+    [ "$created_peer" = 0 ] || ip netns del "$pns"
+    ip netns del "$cns"
+    rm -f "$d/key" "$d/ap.conf" "$d/sta.conf"
+    test "$(ip -4 route show default)" = "$old_default"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+ip netns add "$pns"; created_peer=1
+ip link set "$wired" netns "$cns"; ip link set "$peer" netns "$pns"
+iw phy phy0 set netns name "$cns"; iw phy phy1 set netns name "$pns"
+c iw phy phy0 interface add sta-service type managed
+p iw phy phy1 interface add ap-service type managed
+# Use a real VLAN on virtio Ethernet; prove both ends of the wire.
+c ip link set "$wired" up; p ip link set "$peer" up
+c ip link add link "$wired" name svc-wire type vlan id 301
+p ip link add link "$peer" name svc-port type vlan id 301
+c ip link set svc-wire up; p ip link set svc-port up
+c ip link set lo up; p ip link set lo up
+p ip link add br-svc type bridge; p ip link set br-svc up
+p ip link set svc-port master br-svc
+cat > "$d/ap.conf" <<CONF
+interface=ap-service
+bridge=br-svc
+driver=nl80211
+ssid=wired-service-lab
+hw_mode=g
+channel=11
+ctrl_interface=$d/ap
+sae_pwe=1
+wpa=2
+wpa_key_mgmt=SAE
+wpa_passphrase=guest-only-service-trial
+rsn_pairwise=CCMP
+ieee80211w=2
+CONF
+cat > "$d/sta.conf" <<CONF
+ctrl_interface=$d/wpa
+sae_pwe=1
+network={
+ ssid="wired-service-lab"
+ key_mgmt=SAE
+ ieee80211w=2
+ scan_freq=2462
+ psk="guest-only-service-trial"
+}
+CONF
+p hostapd "$d/ap.conf" > "$d/ap.log" 2>&1 &
+c wpa_supplicant -D nl80211 -i sta-service -c "$d/sta.conf" > "$d/sta.log" 2>&1 &
+n=0; until c wpa_cli -p "$d/wpa" -i sta-service status 2>/dev/null | grep -q '^wpa_state=COMPLETED'; do
+    n=$((n+1)); [ "$n" -lt 80 ]; sleep .1
+done
+p ip link set ap-service master br-svc
+# Independent namespace management route kept throughout.
+p ip link add peer-mgmt type veth peer name mgmt0
+p ip link set mgmt0 netns "$cns"; p ip link set peer-mgmt up; c ip link set mgmt0 up
+p ip addr add 192.0.2.1/30 dev peer-mgmt; c ip addr add 192.0.2.2/30 dev mgmt0
+c ip route add default via 192.0.2.1 dev mgmt0
+default=$(c ip -4 route show default)
+for binding in 'svc-wire 81 211' 'sta-service 82 212'; do
+    set -- $binding
+    p ip addr add "198.18.$2.1/30" dev br-svc
+    c ip addr add "198.18.$2.2/30" dev "$1"
+    c ip rule add from "198.18.$2.2/32" priority "$3" table "$3"
+    c ip route add "198.18.$2.0/30" dev "$1" table "$3"
+    c ip route add 198.18.88.1/32 via "198.18.$2.1" dev "$1" table "$3"
+done
+p ip addr add 198.18.80.1/30 dev br-svc
+p ip addr add 198.18.88.1/32 dev lo
+c ip addr add 198.18.80.2/30 dev svc-wire
+c ip route add 198.18.88.1/32 via 198.18.80.1 dev svc-wire metric 100
+mkdir "$d/www"; echo qualified > "$d/www/index.html"; chmod 755 "$d/www"; chmod 644 "$d/www/index.html"; head -c32 /dev/urandom > "$d/key"
+p uhttpd -f -p 198.18.88.1:8080 -h "$d/www" > "$d/http.log" 2>&1 &
+p nft add table netdev wired_test
+p nft 'add chain netdev wired_test wire { type filter hook ingress device "svc-port" priority 0; policy accept; }'
+p nft 'add chain netdev wired_test wifi { type filter hook ingress device "ap-service" priority 0; policy accept; }'
+p nft add rule netdev wired_test wifi ip saddr 198.18.80.2 tcp dport 8080 counter
+c env WMESH_BACKHAUL_ROUTE_SERVICE=1 WMESH_BACKHAUL_ROUTE_SCOPE=service \
+    WMESH_BACKHAUL_ROUTE_WIRED_IF=svc-wire WMESH_BACKHAUL_ROUTE_SINGLE_IF=sta-service \
+    WMESH_BACKHAUL_ROUTE_ADDR=198.18.80.2/30 WMESH_BACKHAUL_ROUTE_GW=198.18.80.1 \
+    WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=198.18.82.2 WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=198.18.81.2 \
+    WMESH_BACKHAUL_ROUTE_SERVICE_TARGET=198.18.88.1:8080 \
+    "$bin" agent -net 574d534801020304 -controller-id c0000000000000000000000000000001 \
+    -id b0000000000000000000000000000003 -key-file "$d/key" -manage-aps=false \
+    -control-interface sta-service -status "$d/status.json" > "$d/agent.log" 2>&1 &
+await_event() {
+    n=0
+    until grep -q "$1" "$d/agent.log"; do n=$((n+1)); [ "$n" -lt 130 ] || { cat "$d/agent.log"; return 1; }; sleep .1; done
+}
+selected() {
+    route=$(c ip route get 198.18.88.1 from 198.18.80.2)
+    echo "$route"; echo "$route" | grep -q "dev $1 "
+    [ "$(c ip -4 route show default)" = "$default" ]
+    c ping -q -c1 -W1 -I 192.0.2.2 192.0.2.1
+    c ip route get 198.18.88.1 | grep -q "dev $1 "
+    test "$(c wget -O - http://198.18.88.1:8080/index.html)" = qualified
+    echo "HTTP payload verified via $1"
+}
+await_event baseline_verified
+selected svc-wire
+p nft add rule netdev wired_test wire tcp dport 8080 counter drop
+# ARP must resolve during the TCP-only fault, on the named primary path.
+c ip neigh del 198.18.81.1 dev svc-wire 2>/dev/null || true
+c ping -q -c1 -W1 -I 198.18.81.2 198.18.81.1
+c ip neigh show 198.18.81.1 dev svc-wire | grep lladdr
+c cat /sys/class/net/svc-wire/carrier | grep -x 1
+await_event service_verified_on_wireless_fallback
+selected sta-service
+p nft list table netdev wired_test | tee "$d/counters"
+grep -Eq 'counter packets [1-9][0-9]* bytes .* drop' "$d/counters"
+grep -Eq 'ip saddr 198.18.80.2 tcp dport 8080 counter packets [1-9]' "$d/counters"
+p nft flush chain netdev wired_test wire
+await_event primary_service_verified_after_return
+selected svc-wire
+cat "$d/agent.log" | grep -E 'baseline_verified|verified_on_wireless|verified_after_return'
+echo 'PASS wired TCP loss with fresh ARP and carrier, wireless payload, automatic wired return, management default unchanged'

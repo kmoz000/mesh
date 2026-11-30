@@ -18,7 +18,7 @@ func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.Servi
 	mode := os.Getenv("WMESH_BACKHAUL_ROUTE_SERVICE")
 	if mode == "" || mode == "0" {
 		for _, key := range []string{"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET", "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE",
-			"WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "WMESH_BACKHAUL_ROUTE_MLO_IF", "WMESH_BACKHAUL_ROUTE_SINGLE_IF",
+			"WMESH_BACKHAUL_ROUTE_WIRED_IF", "WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE", "WMESH_BACKHAUL_ROUTE_MLO_IF", "WMESH_BACKHAUL_ROUTE_SINGLE_IF",
 			"WMESH_BACKHAUL_ROUTE_SAME_PHY", "WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL", "WMESH_BACKHAUL_ROUTE_STANDBY_SSID",
 			"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID", "WMESH_BACKHAUL_ROUTE_MLD_ADDRESS",
 			"WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL", "WMESH_BACKHAUL_ROUTE_PRIMARY_SSID", "WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS"} {
@@ -39,7 +39,7 @@ func backhaulRouteServiceFromEnv(m *routefailover.Manager) (*routefailover.Servi
 	if err != nil {
 		return nil, fmt.Errorf("service route endpoint: %w", err)
 	}
-	p := &routefailover.ServicePolicy{StandbySource: standby, Endpoint: endpoint}
+	p := &routefailover.ServicePolicy{StandbySource: standby, Endpoint: endpoint, WiredPrimary: os.Getenv("WMESH_BACKHAUL_ROUTE_WIRED_IF") != ""}
 	if value := os.Getenv("WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE"); value != "" {
 		p.PrimarySource, err = netip.ParseAddr(value)
 		if err != nil {
