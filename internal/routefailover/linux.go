@@ -102,6 +102,18 @@ func (LinuxOps) ReplaceHost(host string, route Route) error {
 	return err
 }
 
+func (LinuxOps) AddHost(host string, route Route) error {
+	_, err := ip("-4", "route", "add", host+"/32", "via", route.Gateway,
+		"dev", route.Device, "metric", strconv.Itoa(route.Metric))
+	return err
+}
+
+func (LinuxOps) DeleteHost(host string, route Route) error {
+	_, err := ip("-4", "route", "del", host+"/32", "via", route.Gateway,
+		"dev", route.Device, "metric", strconv.Itoa(route.Metric), "proto", "boot")
+	return err
+}
+
 func (LinuxOps) HostRoutes(host string) ([]Route, error) {
 	out, err := ip("-4", "route", "show", "exact", host+"/32")
 	if err != nil {
@@ -179,7 +191,16 @@ func parseHostRoutes(host, out string) ([]Route, error) {
 	return routes, nil
 }
 
+func (LinuxOps) VerifyStandbyDefault(route Route, cfg Config) error {
+	return inspectMoveRoutes(route.Device, cfg.Address, cfg.ServiceHost, cfg.Gateway, cfg.Metric, &route)
+}
+
 func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) error {
+	return inspectMoveRoutes(ifname, cidr, host, gateway, metric, nil)
+}
+
+func inspectMoveRoutes(ifname, cidr, host, gateway string, metric int, observed *Route) error {
+	matched := false
 	prefix := netip.MustParsePrefix(cidr)
 	address := prefix.Addr().String()
 	connected := prefix.Masked().String()
@@ -249,6 +270,13 @@ func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) erro
 			!hasRouteSource(fields) {
 			continue
 		}
+		if fields[0] == "default" && independentDefault(fields, ifname, independent) {
+			if observed != nil && contains("via", observed.Gateway) &&
+				(contains("metric", strconv.Itoa(observed.Metric)) || observed.Metric == 0 && !containsField(fields, "metric")) {
+				matched = true
+			}
+			continue
+		}
 		if fields[0] == "default" || contains("src", address) || contains("prefsrc", address) {
 			return fmt.Errorf("routefailover: route on %s may depend on moved address: %q", ifname, line)
 		}
@@ -281,7 +309,64 @@ func (LinuxOps) PreMoveSafe(ifname, cidr, host, gateway string, metric int) erro
 		return fmt.Errorf("routefailover: route on %s may depend on moved address: %q", ifname, line)
 	safeRoute:
 	}
+	if observed != nil && !matched {
+		return fmt.Errorf("routefailover: standby default changed during observation on %s", ifname)
+	}
 	return nil
+}
+
+// independentDefault only accepts an ordinary main-table gateway reached through
+// a retained IPv4 subnet. A default with an explicit source must use that
+// retained address. The route dump is already restricted to ifname.
+func independentDefault(fields []string, ifname string, retained []netip.Prefix) bool {
+	if len(fields) < 3 || fields[0] != "default" || len(fields)%2 == 0 {
+		return false
+	}
+	var gw, src netip.Addr
+	seen := make(map[string]bool)
+	for i := 1; i < len(fields); i += 2 {
+		key, value := fields[i], fields[i+1]
+		if seen[key] {
+			return false
+		}
+		seen[key] = true
+		switch key {
+		case "via", "src":
+			addr, err := netip.ParseAddr(value)
+			if err != nil || !addr.Is4() || !addr.IsGlobalUnicast() {
+				return false
+			}
+			if key == "via" {
+				gw = addr
+			} else {
+				src = addr
+			}
+		case "dev":
+			if value != ifname {
+				return false
+			}
+		case "proto":
+			if value != "boot" && value != "static" && value != "dhcp" {
+				return false
+			}
+		case "metric":
+			if _, err := strconv.ParseUint(value, 10, 32); err != nil {
+				return false
+			}
+		case "table":
+			if value != "main" {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	for _, p := range retained {
+		if p.Contains(gw) && gw != p.Addr() && (!src.IsValid() || src == p.Addr()) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasRouteSource(fields []string) bool {

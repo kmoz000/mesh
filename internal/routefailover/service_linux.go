@@ -363,41 +363,56 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if _, err := m.Reconcile(m.cfg.Single); err != nil {
-			if m.owned(m.cfg.Single) == nil {
-				_, rollback := m.Reconcile(m.cfg.MLO)
-				if rollback == nil {
-					rollback = m.announceAddress(m.cfg.MLO)
-				}
-				return errors.Join(err, rollback)
-			}
-			return err
-		}
-		log("address_and_route_moved")
-		if err = m.announceAddress(m.cfg.Single); err != nil {
-			log("fallback_address_announcement_failed")
-		} else {
-			for i := 0; i < 3; i++ {
-				ok, err = probe(m.cfg.Single, primary)
-				if err != nil {
-					break
-				}
-				if ok {
-					if err = m.owned(m.cfg.Single); err == nil {
-						log(successLabel)
-						return nil
-					}
-					break
-				}
-			}
-		}
-		if owns := m.owned(m.cfg.Single); owns != nil {
-			return fmt.Errorf("post-move check failed; ownership changed: %w", owns)
-		}
-		_, rollback := m.Reconcile(m.cfg.MLO)
-		if rollback == nil {
-			rollback = m.announceAddress(m.cfg.MLO)
-		}
-		return errors.Join(errors.New("post-move service verification failed"), err, rollback)
+		return m.moveVerifiedService(ctx, dst, check, successLabel, log, false)
 	}
+}
+
+// Both the normal service-failure path and a proven withdrawn primary require
+// the same address announcement, source-bound payload check and rollback.
+func (m *Manager) moveVerifiedService(ctx context.Context, dst netip.AddrPort, check serviceCheck, successLabel string, log func(string), withdrawnPrimary bool) error {
+	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
+	if _, err := m.reconcile(m.cfg.Single, withdrawnPrimary); err != nil {
+		if !withdrawnPrimary && m.owned(m.cfg.Single) == nil {
+			_, rollback := m.Reconcile(m.cfg.MLO)
+			if rollback == nil {
+				rollback = m.announceAddress(m.cfg.MLO)
+			}
+			return errors.Join(err, rollback)
+		}
+		return err
+	}
+	log("address_and_route_moved")
+	var err error
+	if err = m.announceAddress(m.cfg.Single); err != nil {
+		log("fallback_address_announcement_failed")
+	} else {
+		for i := 0; i < 3; i++ {
+			var ok bool
+			ok, err = check(ctx, m.cfg.Single, primary, dst)
+			if err != nil {
+				break
+			}
+			if ok {
+				if err = m.owned(m.cfg.Single); err == nil {
+					log(successLabel)
+					return nil
+				}
+				break
+			}
+		}
+	}
+	if owns := m.owned(m.cfg.Single); owns != nil {
+		return fmt.Errorf("post-move check failed; ownership changed: %w", owns)
+	}
+	if withdrawnPrimary {
+		if rollbackErr := m.rollbackWithdrawnWired(); rollbackErr != nil {
+			return errors.Join(errLostHostOwnership, err, rollbackErr)
+		}
+		return errors.Join(errors.New("post-move service verification failed; original address-only state restored"), err)
+	}
+	_, rollback := m.Reconcile(m.cfg.MLO)
+	if rollback == nil {
+		rollback = m.announceAddress(m.cfg.MLO)
+	}
+	return errors.Join(errors.New("post-move service verification failed"), err, rollback)
 }

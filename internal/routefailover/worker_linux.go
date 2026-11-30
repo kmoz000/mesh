@@ -200,8 +200,22 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 	repairAttempts := 0
 	for ctx.Err() == nil {
 		owner, err := m.InspectOwner()
+		if errors.Is(err, errPartialOwnership) && p.WiredPrimary && m.cfg.WiredPrimary && m.Selected() == m.cfg.MLO {
+			handled, recoveryErr := m.recoverWithdrawnWired(ctx, p, check, standby, label, log)
+			if errors.Is(recoveryErr, errLostHostOwnership) {
+				return recoveryErr
+			}
+			if handled {
+				if recoveryErr == nil {
+					fallbackAt = time.Now()
+					continue
+				}
+				err = recoveryErr
+				goto retry
+			}
+		}
 		if err != nil {
-			return err // partial ownership is never overwritten
+			return err // a partial cold start or foreign owner is never adopted
 		}
 		if owner == "" {
 			return errors.New("dedicated service route disappeared; refusing to initialize an unowned path")
@@ -218,10 +232,22 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			// A post-move error can still leave the address on a verified fallback.
+			if err != nil && m.cfg.WiredPrimary && p.WiredPrimary {
+				if moved, recoveryErr := m.recoverWithdrawnWired(ctx, p, check, standby, label, log); moved || recoveryErr != nil {
+					err = recoveryErr
+				}
+			}
+			if errors.Is(err, errLostHostOwnership) {
+				return err
+			}
+			// A failed transaction can leave an owned fallback without service proof.
 			if m.owned(m.cfg.Single) == nil {
 				fallbackAt = time.Now()
-				log("verified_fallback_held")
+				if err != nil {
+					log("fallback_owned_service_unverified: " + err.Error())
+				} else {
+					log("verified_fallback_held")
+				}
 				continue
 			}
 		} else {

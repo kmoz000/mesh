@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -108,4 +109,91 @@ func pinWiredServicePaths(cfg Config) (func(context.Context, Config) error, erro
 		}
 		return verifyStationLink(ctx, cfg.Single, false, false)
 	}, nil
+}
+
+// This path is available only to the worker that adopted a complete primary.
+// It never adopts missing or partial state after a process restart.
+func (m *Manager) recoverWithdrawnWired(ctx context.Context, p ServicePolicy, check serviceCheck, verify func(context.Context, Config) error, label string, log func(string)) (bool, error) {
+	if m.Selected() != m.cfg.MLO || m.hostOps == nil {
+		return false, nil
+	}
+	isDown := func() bool {
+		b, err := os.ReadFile(filepath.Join("/sys/class/net", m.cfg.MLO, "carrier"))
+		return err == nil && strings.TrimSpace(string(b)) == "0"
+	}
+	if !isDown() {
+		return false, nil
+	}
+	state, err := m.route()
+	if err != nil || state.hasManaged {
+		return false, err
+	}
+	owners, err := m.ops.AddressOwners(netip.MustParsePrefix(m.cfg.Address).Addr().String())
+	if err != nil || len(owners) != 1 || owners[0] != m.cfg.MLO {
+		return false, err
+	}
+	exact, err := m.address(m.cfg.MLO)
+	if err != nil || !exact {
+		return false, err
+	}
+	if err := verify(ctx, m.cfg); err != nil {
+		return true, err
+	}
+	owners, err = m.ops.AddressOwners(p.StandbySource.String())
+	if err != nil || len(owners) != 1 || owners[0] != m.cfg.Single {
+		return true, errors.New("standby health source no longer exclusively on standby")
+	}
+	ok, err := check(ctx, m.cfg.Single, p.StandbySource, p.Endpoint)
+	if err != nil || !ok {
+		return true, errors.Join(errors.New("independent standby TCP service unavailable"), err)
+	}
+	if err := verify(ctx, m.cfg); err != nil {
+		return true, err
+	}
+	if ctx.Err() != nil || !isDown() {
+		return false, ctx.Err()
+	}
+	log("wired_carrier_down_service_route_withdrawn")
+	return true, m.moveVerifiedService(ctx, p.Endpoint, check, label, log, true)
+}
+
+// Return to the exact observed address-only primary. An absent route before a
+// move must remain absent if the independent post-move service proof fails.
+func (m *Manager) rollbackWithdrawnWired() error {
+	if err := m.owned(m.cfg.Single); err != nil {
+		return err
+	}
+	if err := m.guardManagedDefaults(); err != nil {
+		return err
+	}
+	safety := m.ops.(HostMoveSafetyOps)
+	if err := safety.PreMoveSafe(m.cfg.Single, m.cfg.Address, m.cfg.ServiceHost, m.cfg.Gateway, m.cfg.Metric); err != nil {
+		return err
+	}
+	want := Route{Gateway: m.cfg.Gateway, Device: m.cfg.Single, Metric: m.cfg.Metric}
+	if err := m.ops.(WithdrawnHostOps).DeleteHost(m.cfg.ServiceHost, want); err != nil {
+		return err
+	}
+	if state, err := m.route(); err != nil || state.hasManaged {
+		return fmt.Errorf("service route changed during rollback: state=%+v error=%v", state, err)
+	}
+	m.selectRoute("")
+	if err := m.ops.DelAddress(m.cfg.Single, m.cfg.Address); err != nil {
+		return err
+	}
+	owners, err := m.ops.AddressOwners(netip.MustParsePrefix(m.cfg.Address).Addr().String())
+	if err != nil || len(owners) != 0 {
+		return fmt.Errorf("service address ownership changed during rollback: owners=%v error=%v", owners, err)
+	}
+	if err := m.ops.AddAddress(m.cfg.MLO, m.cfg.Address); err != nil {
+		return err
+	}
+	if exact, err := m.address(m.cfg.MLO); err != nil || !exact {
+		return fmt.Errorf("primary service address not restored: %v", err)
+	}
+	if err := m.checkAddressOwners(); err != nil {
+		return err
+	}
+	m.selectRoute(m.cfg.MLO)
+	return nil
 }

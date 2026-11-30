@@ -68,7 +68,7 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 		}
 	}
 	return routefailover.NewLinuxOwner(routefailover.Config{
-		MLO: mloIf, Single: singleIf,
+		MLO: mloIf, Single: singleIf, WiredPrimary: wired != "",
 		Address: addr, Gateway: gw, Metric: metric, ServiceHost: serviceHost,
 	})
 }
