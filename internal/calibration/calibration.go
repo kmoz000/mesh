@@ -35,6 +35,7 @@ type Counterflow struct {
 }
 
 type Window struct {
+	Application *ApplicationWindow `json:"application_probe,omitempty"`
 	Point
 	TCPCounters
 	Counterflow    *Counterflow `json:"counterflow,omitempty"`
@@ -48,13 +49,14 @@ type Window struct {
 }
 
 type Limits struct {
-	RetransPerGiB *float64 `json:"max_tcp_retransmits_per_gib,omitempty"`
-	P95           float64  `json:"max_p95_ms"`
-	Loss          *float64 `json:"max_loss_pct"`
-	Samples       int      `json:"min_probes"`
-	Repeats       int      `json:"min_repeats"`
-	Floor         uint64   `json:"min_receiver_bps"`
-	Gain          float64  `json:"min_gain_pct"`
+	Application   *ApplicationBudget `json:"application_probe,omitempty"`
+	RetransPerGiB *float64           `json:"max_tcp_retransmits_per_gib,omitempty"`
+	P95           float64            `json:"max_p95_ms"`
+	Loss          *float64           `json:"max_loss_pct"`
+	Samples       int                `json:"min_probes"`
+	Repeats       int                `json:"min_repeats"`
+	Floor         uint64             `json:"min_receiver_bps"`
+	Gain          float64            `json:"min_gain_pct"`
 }
 
 type Search struct {
@@ -88,6 +90,8 @@ type Campaign struct {
 }
 
 type Measured struct {
+	QualificationTier string             `json:"qualification_tier,omitempty"`
+	Application       *applicationCounts `json:"application_outcomes,omitempty"`
 	Point
 	TCP        []TCPObservation `json:"tcp_windows,omitempty"`
 	Runs       int              `json:"runs"`
@@ -113,12 +117,14 @@ type Probe struct {
 }
 
 type Result struct {
-	Selected Point       `json:"selected"`
-	Decision string      `json:"decision"`
-	Fastest  *Measured   `json:"fastest_qualified,omitempty"`
-	Points   []*Measured `json:"measured"`
-	Next     *Probe      `json:"next_probe,omitempty"`
-	Ceiling  string      `json:"capacity_ceiling"`
+	Application        *ApplicationBudget `json:"application_probe,omitempty"`
+	QualificationBasis string             `json:"qualification_basis"`
+	Selected           Point              `json:"selected"`
+	Decision           string             `json:"decision"`
+	Fastest            *Measured          `json:"fastest_qualified,omitempty"`
+	Points             []*Measured        `json:"measured"`
+	Next               *Probe             `json:"next_probe,omitempty"`
+	Ceiling            string             `json:"capacity_ceiling"`
 }
 
 func validPoint(p Point) bool {
@@ -149,11 +155,40 @@ func (c TCPCounters) perGiB() *float64 {
 
 // Every submitted window participates. A missing or undersampled window cannot make a point qualify.
 func (m *Measured) observe(r Window, l Limits) error {
-	if r.Receiver == nil || r.Received == nil || r.Sent <= 0 || *r.Received < 0 || *r.Received > r.Sent ||
-		(r.P95 != nil && (*r.P95 <= 0 || math.IsInf(*r.P95, 0) || math.IsNaN(*r.P95))) ||
-		(*r.Received == 0 && r.P95 != nil) {
-		return errors.New("invalid or missing receiver, RTT, or probe counts")
+	if r.Receiver == nil {
+		return errors.New("missing receiver rate")
 	}
+	// In legacy campaigns these remain the sole loaded-probe inputs. When
+	// both kinds are present, an explicit application budget selects its own
+	// denominator; validate the network summary without mixing the two.
+	legacyPresent := r.Sent != 0 || r.Received != nil || r.P95 != nil
+	if l.Application == nil || legacyPresent {
+		if r.Received == nil || r.Sent <= 0 || *r.Received < 0 || *r.Received > r.Sent ||
+			(r.P95 != nil && (*r.P95 <= 0 || math.IsInf(*r.P95, 0) || math.IsNaN(*r.P95))) ||
+			(*r.Received == 0 && r.P95 != nil) {
+			return errors.New("invalid or missing RTT or probe counts")
+		}
+	}
+	if l.Application == nil && r.Application != nil {
+		return errors.New("application measurements require a matching campaign application budget")
+	}
+	missingApplication := l.Application != nil && r.Application == nil
+	if r.Application != nil {
+		observed, counts, err := r.Application.measure(*l.Application)
+		if err != nil {
+			return err
+		}
+		r.Sent, r.Received, r.P95 = counts.Scheduled, &counts.OnTime, observed
+		if m.Application == nil {
+			m.Application = &applicationCounts{}
+		}
+		m.Application.Scheduled += counts.Scheduled
+		m.Application.OnTime += counts.OnTime
+		m.Application.TimeoutOrFailure += counts.TimeoutOrFailure
+		m.Application.Late += counts.Late
+		m.Application.P95BeyondDeadlineRuns += counts.P95BeyondDeadlineRuns
+	}
+
 	goodput := *r.Receiver
 	if r.Counterflow != nil {
 		if r.Counterflow.Receiver == nil {
@@ -166,9 +201,12 @@ func (m *Measured) observe(r Window, l Limits) error {
 	}
 	m.MaxGoodput = max(m.MaxGoodput, goodput)
 	m.Runs++
-	loss := 100 * float64(r.Sent-*r.Received) / float64(r.Sent)
+	var loss float64
+	if !missingApplication {
+		loss = 100 * float64(r.Sent-*r.Received) / float64(r.Sent)
+	}
 	m.WorstLoss = max(m.WorstLoss, loss)
-	if r.P95 != nil && (m.WorstP95 == nil || *r.P95 > *m.WorstP95) {
+	if !missingApplication && r.P95 != nil && (m.WorstP95 == nil || *r.P95 > *m.WorstP95) {
 		m.WorstP95 = r.P95
 	}
 	overTCP, missingTCP := false, false
@@ -191,12 +229,13 @@ func (m *Measured) observe(r Window, l Limits) error {
 	switch {
 	case r.QdiscBPS > 0 && (r.QdiscSentBytes == nil || r.ReceiverBytes == nil || *r.QdiscSentBytes < *r.ReceiverBytes || *r.QdiscSentBytes == 0):
 		m.Incomplete++
-	case r.Sent < l.Samples:
+	case missingApplication || r.Sent < l.Samples:
 		m.Incomplete++
-	case overTCP || loss > *l.Loss || (r.P95 != nil && *r.Received >= l.Samples && *r.P95 > l.P95):
+	case overTCP || loss > *l.Loss || (l.Application != nil && r.P95 == nil) ||
+		(r.P95 != nil && (l.Application != nil || *r.Received >= l.Samples) && *r.P95 > l.P95):
 		m.overBudget++
 		m.Fail++
-	case r.P95 == nil || *r.Received < l.Samples || missingTCP:
+	case r.P95 == nil || (l.Application == nil && *r.Received < l.Samples) || missingTCP:
 		m.Incomplete++
 	default:
 		m.safe++
@@ -207,11 +246,21 @@ func (m *Measured) observe(r Window, l Limits) error {
 		}
 	}
 	m.Qualified = m.Runs >= l.Repeats && m.Pass == m.Runs
+	m.QualificationTier = ""
+	if m.Qualified {
+		m.QualificationTier = "probe_only"
+		if l.Application != nil {
+			m.QualificationTier = "application_deadline_proven"
+		}
+	}
 	return nil
 }
 
 func Evaluate(c Campaign) (map[string]Result, error) {
 	l := c.Limits
+	if l.Application != nil && (!l.Application.valid() || l.P95 > l.Application.DeadlineMS) {
+		return nil, errors.New("application probe requires a supported transaction and a finite deadline at least as large as the p95 budget")
+	}
 	if l.RetransPerGiB != nil && (*l.RetransPerGiB < 0 || math.IsNaN(*l.RetransPerGiB) || math.IsInf(*l.RetransPerGiB, 0)) {
 		return nil, errors.New("TCP retransmission budget must be finite and nonnegative")
 	}
@@ -254,7 +303,11 @@ func direction(c Campaign, d Direction) (Result, error) {
 	if !validPoint(d.Baseline) || (c.QueueSearch != nil && !d.Baseline.Unpaced) {
 		return Result{}, errors.New("invalid baseline")
 	}
-	r := Result{Selected: d.Baseline, Decision: "retain_baseline", Ceiling: "unknown", Points: []*Measured{}}
+	r := Result{QualificationBasis: "reported_probe_latency_and_loss", Selected: d.Baseline, Decision: "retain_baseline", Ceiling: "unknown", Points: []*Measured{}}
+	if c.Limits.Application != nil {
+		r.Application = c.Limits.Application
+		r.QualificationBasis = "scheduled_application_deadlines"
+	}
 	seen := map[string]bool{}
 	points := map[key]*Measured{}
 	for _, run := range d.Runs {
