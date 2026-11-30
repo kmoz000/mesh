@@ -39,13 +39,24 @@ def published(ssh, stage, name):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("-F", required=True, dest="config")
+    p.add_argument("--staged-nsenter", action="store_true",
+                   help="use the verified private nsenter executable in each role's stage")
     p.add_argument("station")
     p.add_argument("ap")
     args = p.parse_args()
     if args.station == args.ap:
         raise ValueError("station and AP must be distinct")
-    sta = lambda cmd: remote(args.config, args.station, cmd)
-    ap = lambda cmd: remote(args.config, args.ap, cmd)
+    def runner(alias, stage):
+        prefix = ""
+        if args.staged_nsenter:
+            helper = stage + "/nsenter"
+            prefix = (f"test ! -L {stage} && test \"$(stat -c '%u:%a' {stage})\" = 0:700 && "
+                      f"test -f {helper} && test ! -L {helper} && "
+                      f"test \"$(stat -c '%u:%a' {helper})\" = 0:700 || exit 1; "
+                      f"export PATH={stage}:/usr/sbin:/usr/bin:/sbin:/bin; ")
+        return lambda cmd: remote(args.config, alias, prefix + cmd)
+    sta = runner(args.station, STA)
+    ap = runner(args.ap, AP)
     # Transfer and caller-owned cleanup are separate; this command mutates only
     # a freshly staged campaign whose local guards claim their own resources.
     for run, path in [(sta, STA), (ap, AP)] + [(ap, path) for path in CSAS]:
