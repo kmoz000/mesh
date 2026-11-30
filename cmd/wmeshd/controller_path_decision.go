@@ -48,6 +48,7 @@ type controllerPathActor struct {
 	policy          coord.SwitchSchedulePolicy
 	nextID          uint64
 	lastAttempt     map[wmproto.NodeID]time.Time
+	failedPaths     map[parentTrialPath]parentRetry
 	pending         *pathIssueDecision
 	remoteChallenge *remoteParentChallenge
 }
@@ -162,6 +163,7 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 			a.proof.(postOutcomeParentProof).ClearChallenge(*a.remoteChallenge)
 			a.remoteChallenge = nil
 		}
+		a.recordParentOutcome(*p, trial.Outcome.Status, resolveNow)
 		a.pending = nil
 		return coord.ScheduleReady
 	}
@@ -171,7 +173,7 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		return coord.ScheduleReconcileRequired
 	}
 	decision, status := choosePathDirective(a.root, local, nodes, applied,
-		a.proof, now, a.nextID, a.policy, a.lastAttempt)
+		a.proof, now, a.nextID, a.policy, func(d pathIssueDecision) bool { return a.parentTrialAllowed(d, now) })
 	if status != coord.ScheduleReady {
 		return status
 	}
@@ -195,7 +197,7 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 	nodes []controller.Node, applied map[wmproto.NodeID]coord.AppliedParent,
 	proof parentSideReadback, now time.Time, nextID uint64,
-	policy coord.SwitchSchedulePolicy, lastAttempt map[wmproto.NodeID]time.Time) (pathIssueDecision, coord.ScheduleStatus) {
+	policy coord.SwitchSchedulePolicy, allow func(pathIssueDecision) bool) (pathIssueDecision, coord.ScheduleStatus) {
 	if root == (wmproto.NodeID{}) || proof == nil || now.IsZero() ||
 		policy.MaxAge <= 0 || nextID == 0 || !local.Verified ||
 		!freshPathEvidenceAt(now, policy.MaxAge, local.ObservedAt) {
@@ -236,17 +238,16 @@ func choosePathDirective(root wmproto.NodeID, local trustedRootPathAPs,
 	var decision pathIssueDecision
 	_, status := coord.NextEligibleParentSwitch(root, now, now, choices, candidates,
 		applied, nil, nextID, policy, func(intent coord.PendingParentSwitch) bool {
-			if last := lastAttempt[intent.Node]; policy.ExploreDegraded && policy.HoldDown > 0 &&
-				!last.IsZero() && (now.Before(last) || now.Sub(last) < policy.HoldDown) {
-				return false
-			}
 			child, found := byID[intent.Node]
 			if !found {
 				return false
 			}
-			var ok bool
-			decision, ok = qualifyPathDirective(child, intent, owners, proof, now, policy)
-			return ok
+			candidate, ok := qualifyPathDirective(child, intent, owners, proof, now, policy)
+			if !ok || (allow != nil && !allow(candidate)) {
+				return false
+			}
+			decision = candidate
+			return true
 		})
 	return decision, status
 }
