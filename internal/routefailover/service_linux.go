@@ -10,9 +10,7 @@ import (
 	"math/bits"
 	"net"
 	"net/netip"
-	"os"
 	"os/exec"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -97,29 +95,43 @@ func tcpService(ctx context.Context, iface string, src netip.Addr, dst netip.Add
 }
 
 func associatedOnDisjointRadios(ctx context.Context, cfg Config) error {
-	seen := map[string]bool{}
+	return verifyDisjointStations(ctx, cfg, false)
+}
+
+func verifyDisjointStations(ctx context.Context, cfg Config, allowDetachedPrimary bool) error {
+	primaryPHY, err := stationPHY(cfg.MLO)
+	if err != nil {
+		return err
+	}
+	standbyPHY, err := stationPHY(cfg.Single)
+	if err != nil || primaryPHY == standbyPHY {
+		return errors.New("dedicated fallback PHY is not disjoint")
+	}
 	for _, name := range []string{cfg.MLO, cfg.Single} {
-		data, err := os.ReadFile("/sys/class/net/" + name + "/phy80211/index")
+		link, err := stationLink(ctx, name)
 		if err != nil {
 			return err
 		}
-		id := strings.TrimSpace(string(data))
-		if _, err := strconv.ParseUint(id, 10, 32); err != nil || seen[id] {
-			return errors.New("distinct station PHYs required")
+		if name == cfg.MLO && allowDetachedPrimary && strings.TrimSpace(link) == "Not connected." {
+			// An AP can also report no peer. Verify this is the configured
+			// managed station before accepting a detached primary.
+			read, cancel := context.WithTimeout(ctx, time.Second)
+			info, err := exec.CommandContext(read, "iw", "dev", name, "info").Output()
+			cancel()
+			if err != nil || !strings.Contains("\n"+string(info), "\n\ttype managed\n") {
+				return errors.New("detached primary is not a managed station")
+			}
+			continue
 		}
-		seen[id] = true
-		read, cancel := context.WithTimeout(ctx, time.Second)
-		b, err := exec.CommandContext(read, "iw", "dev", name, "link").Output()
-		cancel()
 		hasAffiliatedLinks := false
-		for _, line := range strings.Split(string(b), "\n") {
+		for _, line := range strings.Split(link, "\n") {
 			fields := strings.Fields(line)
 			if len(fields) == 4 && fields[0] == "Link" && fields[2] == "BSSID" {
 				hasAffiliatedLinks = true
 				break
 			}
 		}
-		if err != nil || !strings.HasPrefix(string(b), "Connected to ") || (name == cfg.MLO) != hasAffiliatedLinks {
+		if !strings.HasPrefix(link, "Connected to ") || (name == cfg.MLO) != hasAffiliatedLinks {
 			return fmt.Errorf("unverified station association on %s", name)
 		}
 	}
@@ -235,11 +247,8 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 			return err
 		}
 		// The alternate path check may have taken long enough for the primary
-		// to recover. Verify identities, then recheck the source-bound service
+		// to recover. Recheck the source-bound service and station identities
 		// immediately before moving the dedicated address.
-		if err := associated(ctx, m.cfg); err != nil {
-			return err
-		}
 		ok, err = probe(m.cfg.MLO, primary)
 		if err != nil {
 			return err
@@ -248,6 +257,12 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 			history.observe(true)
 			log("primary_service_recovered_before_move")
 			continue
+		}
+		if err := associated(ctx, m.cfg); err != nil {
+			return err
+		}
+		if err := m.owned(m.cfg.MLO); err != nil {
+			return err
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()

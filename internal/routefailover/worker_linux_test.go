@@ -174,3 +174,34 @@ func TestVerifiedReturnAndFailedPostMoveRollback(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkerRecoversDetachedPrimaryWithoutReturningToIt(t *testing.T) {
+	for _, ready := range []bool{false, true} {
+		f := initialOps()
+		f.ownersByHost = map[string][]string{"10.98.99.3": {"wmbhmld0"}}
+		m := testManager(t, f)
+		p := testServicePolicy()
+		p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		check := func(_ context.Context, dev string, _ netip.Addr, _ netip.AddrPort) (bool, error) {
+			return dev == m.cfg.Single, nil
+		}
+		primary := func(context.Context, Config) error { return errors.New("primary not associated") }
+		standby := func(context.Context, Config) error {
+			if !ready {
+				return errors.New("standby identity changed")
+			}
+			return nil
+		}
+		var out bytes.Buffer
+		err := m.runService(ctx, p, &out, check, primary, standby, "switched", time.Millisecond, time.Millisecond, time.Millisecond)
+		cancel()
+		want := m.cfg.MLO
+		if ready {
+			want = m.cfg.Single
+		}
+		if !errors.Is(err, context.DeadlineExceeded) || m.owned(want) != nil || strings.Contains(out.String(), "switched") != ready {
+			t.Fatalf("standby ready=%v expected %s: err=%v log=%s", ready, want, err, out.String())
+		}
+	}
+}

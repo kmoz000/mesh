@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/netip"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -62,20 +61,24 @@ func waitService(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func disjointStandby(ctx context.Context, cfg Config) error {
-	a, err := stationPHY(cfg.MLO)
+// Pin both externally provisioned station devices while this worker holds the
+// route. A deleted and recreated VIF can have the same name and address.
+type stationDevice struct {
+	index int
+	mac   string
+	phy   string
+}
+
+func readStationDevice(name string) (stationDevice, error) {
+	dev, err := net.InterfaceByName(name)
 	if err != nil {
-		return err
+		return stationDevice{}, err
 	}
-	b, err := stationPHY(cfg.Single)
-	if err != nil || a == b {
-		return errors.New("dedicated fallback PHY is not disjoint")
+	if len(dev.HardwareAddr) != 6 {
+		return stationDevice{}, fmt.Errorf("expected Ethernet-compatible station %s", name)
 	}
-	link, err := stationLink(ctx, cfg.Single)
-	if err != nil || !strings.HasPrefix(link, "Connected to ") || strings.Contains(link, "\n\tLink ") {
-		return errors.New("dedicated fallback station is not independently associated")
-	}
-	return nil
+	phy, err := stationPHY(name)
+	return stationDevice{index: dev.Index, mac: dev.HardwareAddr.String(), phy: phy}, err
 }
 
 // RunService is the only route mutator while service mode is enabled. It runs
@@ -86,15 +89,38 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 	if err := p.Validate(m.cfg); err != nil {
 		return err
 	}
-	associated := associatedOnDisjointRadios
-	standby := disjointStandby
+	mlo, err := readStationDevice(m.cfg.MLO)
+	if err != nil {
+		return err
+	}
+	single, err := readStationDevice(m.cfg.Single)
+	if err != nil {
+		return err
+	}
+	verify := func(requirePrimary bool) func(context.Context, Config) error {
+		return func(ctx context.Context, cfg Config) error {
+			for _, station := range []struct {
+				name     string
+				expected stationDevice
+			}{
+				{cfg.MLO, mlo}, {cfg.Single, single},
+			} {
+				live, err := readStationDevice(station.name)
+				if err != nil || live != station.expected {
+					return fmt.Errorf("service route station %s changed", station.name)
+				}
+			}
+			if p.SamePHY != nil {
+				return verifySamePHY(ctx, cfg, *p.SamePHY, requirePrimary)
+			}
+			return verifyDisjointStations(ctx, cfg, !requirePrimary)
+		}
+	}
 	label := "service_verified_on_disjoint_fallback"
 	if p.SamePHY != nil {
-		associated = func(ctx context.Context, cfg Config) error { return verifySamePHY(ctx, cfg, *p.SamePHY, true) }
-		standby = func(ctx context.Context, cfg Config) error { return verifySamePHY(ctx, cfg, *p.SamePHY, false) }
 		label = "service_verified_on_same_phy_fallback"
 	}
-	return m.runService(ctx, p, out, tcpService, associated, standby, label, 250*time.Millisecond, 2*time.Second, 5*time.Second)
+	return m.runService(ctx, p, out, tcpService, verify(true), verify(false), label, 250*time.Millisecond, 2*time.Second, 5*time.Second)
 }
 
 func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer, check serviceCheck,
@@ -115,9 +141,9 @@ func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer
 		}
 		if owner == m.cfg.MLO {
 			fallbackAt = time.Time{}
-			err = associated(ctx, m.cfg)
+			err = standby(ctx, m.cfg)
 			if err == nil {
-				err = m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, out, check, associated, probeInterval, label, false)
+				err = m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, out, check, standby, probeInterval, label, false)
 			}
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -185,6 +211,9 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 		return errors.New("independent MLO return source changed before promotion")
 	}
 	if err := m.owned(m.cfg.Single); err != nil {
+		return err
+	}
+	if err := associated(ctx, m.cfg); err != nil {
 		return err
 	}
 	if err := ctx.Err(); err != nil {

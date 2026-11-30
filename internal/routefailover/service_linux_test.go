@@ -147,7 +147,8 @@ func TestServiceFallbackRecoversThenFailsDurablyInSameRun(t *testing.T) {
 			associations++
 			return nil
 		}, time.Millisecond, "service_verified_on_same_phy_fallback")
-	if err != nil || associations != 2 || checks < 13 || m.owned(m.cfg.Single) != nil {
+	// Only the durable failure reaches the final identity check before mutation.
+	if err != nil || associations != 1 || checks < 13 || m.owned(m.cfg.Single) != nil {
 		t.Fatalf("transient recovery or durable failure mishandled: err=%v associations=%d checks=%d operations=%v", err, associations, checks, f.log)
 	}
 }
