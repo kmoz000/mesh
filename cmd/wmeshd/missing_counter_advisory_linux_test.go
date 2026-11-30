@@ -191,3 +191,21 @@ func TestMissingCounterAdvisoryLeavesLiveFlagsUnchanged(t *testing.T) {
 		t.Fatalf("live alarm=%v advisory=%v", sawLiveAlarm, sawAdvice)
 	}
 }
+
+func TestMissingCounterAdvisoryUsesVerifiedRXAgainstStaleInactivity(t *testing.T) {
+	h, s, now := trainedAdvisory(t, 1000000, 0)
+	s.HaveRxBytes, s.RxBytesBits, s.RxBytes = true, 32, 1000
+	now = now.Add(2 * time.Second)
+	h.observeStationGeneration(1, s, nil, now, "sta0", 11)
+	s.HaveTxFailed, s.InactiveMs, s.RxBytes = false, 300000, 1100
+	now = now.Add(2 * time.Second)
+	h.observeStationGeneration(1, s, nil, now, "sta0", 11)
+	state := h.links[linkHealthKey{radio: 1, peer: s.MAC}]
+	if state.advisory.result == nil {
+		t.Fatal("ignored fresh peer RX because the QSDK inactivity counter was stale")
+	}
+	h.observeStationGeneration(1, s, nil, now.Add(2*time.Second), "sta0", 11)
+	if state.advisory.result != nil {
+		t.Fatal("reused old reception to override another stale-inactivity reading")
+	}
+}

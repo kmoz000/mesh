@@ -51,10 +51,17 @@ func (a *advisoryState) missing(s nlwifi.Station, base *predict.MLPV2, window []
 	a.result = nil
 	if a.head == nil || base == nil || !s.HaveSignal || s.SignalDBm >= 0 || !s.HaveTx || s.TxBitrate100kbps == 0 ||
 		!s.HaveTxPackets || !s.HaveTxRetries || s.HaveTxFailed ||
-		age <= 0 || age > advisoryMaxAge || time.Duration(s.InactiveMs)*time.Millisecond > advisoryMaxAge || a.rank >= 3 || !predict.V2WindowReady(window) ||
+		age <= 0 || age > advisoryMaxAge || a.rank >= 3 || !predict.V2WindowReady(window) ||
 		f[17] != 256 || f[22] != 256 || f[23] != 256 || f[24] != 0 || f[5] != 128 {
 		*a = advisoryState{}
 		return
+	}
+	if time.Duration(s.InactiveMs)*time.Millisecond > advisoryMaxAge {
+		prev, cur := window[len(window)-2], window[len(window)-1]
+		if !prev.HasRXBytes || !cur.HasRXBytes || !cur.ReceivedSince(prev.Observation, uint32(advisoryMaxAge.Milliseconds())) {
+			*a = advisoryState{}
+			return
+		}
 	}
 	a.rank++
 	a.result = &missingCounterAdvisory{

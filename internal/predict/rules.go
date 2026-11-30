@@ -94,10 +94,7 @@ func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
 	// peer. Progress between two fresh reads contradicts a longer silence.
 	// Require matching, present counter widths and a strictly increasing
 	// value so a reset or newly available counter cannot clear the rule.
-	freshPeerRX := current.DeltaMs > 0 && current.DeltaMs <= silenceThresholdMs &&
-		(current.RXBytesBits == 32 || current.RXBytesBits == 64) &&
-		current.RXBytesBits == previous.RXBytesBits && current.RXBytes > previous.RXBytes
-	if current.InactiveMs > silenceThresholdMs && !freshPeerRX {
+	if current.InactiveMs > silenceThresholdMs && !current.ReceivedSince(previous, silenceThresholdMs) {
 		r.Triggered |= RuleSilence
 		r.Severity = escalate(r.Severity, SeverityFailing)
 	}
@@ -117,4 +114,12 @@ func escalate(current, proposed uint8) uint8 {
 		return proposed
 	}
 	return current
+}
+
+// ReceivedSince reports fresh, same-width peer RX progress inside a measured
+// time interval. It never infers reception from a reset, wrap or missing counter.
+func (current Observation) ReceivedSince(previous Observation, maxElapsedMS uint32) bool {
+	return current.DeltaMs > 0 && current.DeltaMs <= maxElapsedMS &&
+		(current.RXBytesBits == 32 || current.RXBytesBits == 64) &&
+		current.RXBytesBits == previous.RXBytesBits && current.RXBytes > previous.RXBytes
 }
