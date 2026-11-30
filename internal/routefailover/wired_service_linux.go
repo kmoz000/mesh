@@ -111,17 +111,20 @@ func pinWiredServicePaths(cfg Config) (func(context.Context, Config) error, erro
 	}, nil
 }
 
+var errWiredWithdrawalHint = errors.New("wired carrier and service host route absent")
+
+func (m *Manager) wiredCarrierDown() bool {
+	b, err := os.ReadFile(filepath.Join("/sys/class/net", m.cfg.MLO, "carrier"))
+	return err == nil && strings.TrimSpace(string(b)) == "0"
+}
+
 // This path is available only to the worker that adopted a complete primary.
 // It never adopts missing or partial state after a process restart.
 func (m *Manager) recoverWithdrawnWired(ctx context.Context, p ServicePolicy, check serviceCheck, verify func(context.Context, Config) error, label string, log func(string)) (bool, error) {
 	if m.Selected() != m.cfg.MLO || m.hostOps == nil {
 		return false, nil
 	}
-	isDown := func() bool {
-		b, err := os.ReadFile(filepath.Join("/sys/class/net", m.cfg.MLO, "carrier"))
-		return err == nil && strings.TrimSpace(string(b)) == "0"
-	}
-	if !isDown() {
+	if !m.wiredCarrierDown() {
 		return false, nil
 	}
 	state, err := m.route()
@@ -150,7 +153,7 @@ func (m *Manager) recoverWithdrawnWired(ctx context.Context, p ServicePolicy, ch
 	if err := verify(ctx, m.cfg); err != nil {
 		return true, err
 	}
-	if ctx.Err() != nil || !isDown() {
+	if ctx.Err() != nil || !m.wiredCarrierDown() {
 		return false, ctx.Err()
 	}
 	log("wired_carrier_down_service_route_withdrawn")

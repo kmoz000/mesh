@@ -284,6 +284,15 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-m.wiredLoss:
+			// A notification may be stale or may precede a route withdrawal.
+			// Preserve the pending probe deadline and its failure history.
+			if wired != nil && m.wiredCarrierDown() {
+				if state, err := m.route(); err == nil && !state.hasManaged {
+					return errWiredWithdrawalHint
+				}
+			}
+			continue
 		case <-timer.C:
 		}
 		if err := ctx.Err(); err != nil {

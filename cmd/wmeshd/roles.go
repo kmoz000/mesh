@@ -2253,6 +2253,14 @@ func runAgent(args []string) error {
 	var lastReadiness pathtelemetry.TrialReadiness
 	var announce func(now time.Time)
 	loop := transport.NewLoop(ctrlTick)
+	if routeService != nil && routeService.WiredPrimary {
+		stop, err := uplink.ListenWiredServiceLoss(loop, routeMgr.Config().MLO, routeService.Endpoint.Addr(), routeMgr.NotifyWiredLoss)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "agent service carrier events unavailable, continuing with polling:", err)
+		} else {
+			defer stop()
+		}
+	}
 	loop.Add(pktFd, func() {
 		for {
 			n, trunc, e := recvPacket(pktFd, frame[:])

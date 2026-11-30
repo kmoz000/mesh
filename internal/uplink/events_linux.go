@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"syscall"
 
@@ -49,11 +50,69 @@ func wiredLossIndex(packet []byte, wired string) int {
 // The same thread owns both callbacks and regular reconciles.
 // Losing this auxiliary descriptor leaves the periodic path active.
 func ListenWiredLoss(loop *transport.Loop, wired string, onLoss func()) (func(), error) {
+	return listenWiredEvents(loop, wired, netip.Addr{}, onLoss)
+}
+
+// ListenWiredServiceLoss also wakes when the kernel withdraws this service's
+// IPv4 /32 on the wired interface. Link and route messages can arrive in
+// either order. The worker separately reads carrier and verifies ownership.
+func ListenWiredServiceLoss(loop *transport.Loop, wired string, service netip.Addr, onLoss func()) (func(), error) {
+	if !service.Is4() {
+		return nil, fmt.Errorf("wired service requires an IPv4 destination")
+	}
+	return listenWiredEvents(loop, wired, service, onLoss)
+}
+
+func withdrawnServiceIndex(packet []byte, service netip.Addr) int {
+	msgs, err := syscall.ParseNetlinkMessage(packet)
+	if err != nil {
+		return 0
+	}
+	for i := range msgs {
+		msg := &msgs[i]
+		if msg.Header.Type != syscall.RTM_DELROUTE || len(msg.Data) < syscall.SizeofRtMsg ||
+			msg.Data[0] != syscall.AF_INET || msg.Data[1] != 32 || msg.Data[7] != syscall.RTN_UNICAST {
+			continue
+		}
+		attrs, err := syscall.ParseNetlinkRouteAttr(msg)
+		if err != nil {
+			continue
+		}
+		table := uint32(msg.Data[4])
+		var index int
+		var dst netip.Addr
+		for _, a := range attrs {
+			switch a.Attr.Type {
+			case syscall.RTA_TABLE:
+				if len(a.Value) != 4 {
+					return 0
+				}
+				table = binary.NativeEndian.Uint32(a.Value)
+			case syscall.RTA_DST:
+				dst, _ = netip.AddrFromSlice(a.Value)
+			case syscall.RTA_OIF:
+				if len(a.Value) == 4 {
+					index = int(binary.NativeEndian.Uint32(a.Value))
+				}
+			}
+		}
+		if dst == service && table == syscall.RT_TABLE_MAIN && index > 0 {
+			return index
+		}
+	}
+	return 0
+}
+
+func listenWiredEvents(loop *transport.Loop, wired string, service netip.Addr, onLoss func()) (func(), error) {
 	fd, err := syscall.Socket(syscall.AF_NETLINK, syscall.SOCK_RAW|syscall.SOCK_NONBLOCK|syscall.SOCK_CLOEXEC, syscall.NETLINK_ROUTE)
 	if err != nil {
 		return nil, err
 	}
-	if err := syscall.Bind(fd, &syscall.SockaddrNetlink{Family: syscall.AF_NETLINK, Groups: 1 /* RTMGRP_LINK */}); err != nil {
+	groups := uint32(1) // RTMGRP_LINK
+	if service.Is4() {
+		groups |= 0x40
+	} // RTMGRP_IPV4_ROUTE
+	if err := syscall.Bind(fd, &syscall.SockaddrNetlink{Family: syscall.AF_NETLINK, Groups: groups}); err != nil {
 		syscall.Close(fd)
 		return nil, err
 	}
@@ -82,7 +141,11 @@ func ListenWiredLoss(loop *transport.Loop, wired string, onLoss func()) (func(),
 		if !ok || sender.Pid != 0 || flags&syscall.MSG_TRUNC != 0 {
 			return
 		}
-		if index := wiredLossIndex(buf[:n], wired); index > 0 {
+		index := wiredLossIndex(buf[:n], wired)
+		if index == 0 && service.Is4() {
+			index = withdrawnServiceIndex(buf[:n], service)
+		}
+		if index > 0 {
 			if current, err := net.InterfaceByName(wired); err == nil && current.Index == index {
 				onLoss()
 			}

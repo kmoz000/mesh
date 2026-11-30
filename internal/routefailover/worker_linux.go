@@ -241,6 +241,9 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			if err != nil && m.cfg.WiredPrimary && p.WiredPrimary {
 				if moved, recoveryErr := m.recoverWithdrawnWired(ctx, p, check, standby, label, log); moved || recoveryErr != nil {
 					err = recoveryErr
+				} else if errors.Is(err, errWiredWithdrawalHint) {
+					// The link or route changed back while the worker verified it.
+					continue
 				}
 			}
 			if errors.Is(err, errLostHostOwnership) {

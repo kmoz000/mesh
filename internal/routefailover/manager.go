@@ -71,12 +71,13 @@ type AllDefaultRouteOps interface {
 }
 
 type Manager struct {
-	cfg      Config
-	ops      Ops
-	hostOps  HostRouteOps
-	mu       sync.RWMutex // selected is read by the agent status loop
-	selected string
-	lease    io.Closer
+	cfg       Config
+	ops       Ops
+	hostOps   HostRouteOps
+	mu        sync.RWMutex // selected is read by the agent status loop
+	selected  string
+	lease     io.Closer
+	wiredLoss chan struct{}
 }
 
 type defaultRouteState struct {
@@ -118,7 +119,20 @@ func New(cfg Config, ops Ops) (*Manager, error) {
 		}
 		cfg.ServiceHost = host.String()
 	}
-	return &Manager{cfg: cfg, ops: ops, hostOps: hostOps}, nil
+	m := &Manager{cfg: cfg, ops: ops, hostOps: hostOps}
+	if cfg.WiredPrimary && cfg.ServiceHost != "" {
+		m.wiredLoss = make(chan struct{}, 1)
+	}
+	return m, nil
+}
+
+// NotifyWiredLoss coalesces kernel notifications for the dedicated wired service.
+// The route worker independently verifies the current device and service state.
+func (m *Manager) NotifyWiredLoss() {
+	select {
+	case m.wiredLoss <- struct{}{}:
+	default:
+	}
 }
 
 func (m *Manager) Selected() string {

@@ -185,3 +185,34 @@ func TestWiredReturnChecksAtHoldDeadline(t *testing.T) {
 		}
 	})
 }
+
+func TestStaleWiredLossHintPreservesProbeSchedule(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		// The configured fake interface has no live carrier-down receipt.
+		m := testManager(t, initialOps())
+		m.wiredLoss = make(chan struct{}, 1)
+		p := testServicePolicy()
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		start := time.Now()
+		const interval = 250 * time.Millisecond
+		go func() {
+			time.Sleep(interval / 5)
+			m.NotifyWiredLoss()
+			m.NotifyWiredLoss()
+		}()
+		calls := 0
+		healthy := func(context.Context, string, netip.Addr, netip.AddrPort) (bool, error) { calls++; return true, nil }
+		timed := func(ctx context.Context, iface string, source netip.Addr, endpoint netip.AddrPort, budget time.Duration) (serviceDialResult, error) {
+			if got := time.Since(start); got != interval {
+				t.Errorf("first normal probe at %s; want %s", got, interval)
+			}
+			cancel()
+			return serviceDialResult{ok: true}, nil
+		}
+		err := m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, io.Discard, healthy, func(context.Context, Config) error { return nil }, interval, "fallback", false, timed)
+		if !errors.Is(err, context.Canceled) || calls != 2 || m.owned(m.cfg.MLO) != nil {
+			t.Fatalf("unexpected service transition: %v, calls %d", err, calls)
+		}
+	})
+}
