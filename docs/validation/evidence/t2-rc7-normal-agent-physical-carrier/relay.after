@@ -1,0 +1,16 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+1
+3
+396
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.252 
+default via 10.98.98.1 dev wmbhsta0 metric 100 
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+396: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\       valid_lft forever preferred_lft forever
+0:	from all lookup local 
+32766:	from all lookup main 
+32767:	from all lookup default 
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	freq: 6595
+23267
