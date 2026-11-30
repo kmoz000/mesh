@@ -120,31 +120,60 @@ func byteProgress(before, now uint64, oldWidth, width uint8) (uint64, bool) {
 
 // Read TX and RX over the same station generation. Use measured airtime
 // only when every direction which carried bytes also reported airtime.
-func epochTraffic(p, s Sample) (bytes, duration uint64, observedRate uint32) {
+func epochTraffic(p, s Sample) (bytes, duration uint64, observedRate, fallbackPHY uint32) {
+	fallbackPHY = phyRate(s)
 	tx, txOK := byteProgress(p.TXBytes, s.TXBytes, p.TXBytesBits, s.TXBytesBits)
 	rx, rxOK := byteProgress(p.RXBytes, s.RXBytes, p.RXBytesBits, s.RXBytesBits)
 	if p.HaveBytes && s.HaveBytes && txOK && rxOK && tx <= math.MaxUint64-rx {
 		bytes = tx + rx
+		if bytes > 0 {
+			fallbackPHY = trafficPHY(tx, rx, s.TXRate100Kbps, s.RXRate100Kbps)
+		}
 	}
 	if !p.HaveDuration || !s.HaveDuration || s.TXDurationUS < p.TXDurationUS || s.RXDurationUS < p.RXDurationUS {
-		return bytes, 0, 0
+		return bytes, 0, 0, fallbackPHY
 	}
 	txUS, rxUS := s.TXDurationUS-p.TXDurationUS, s.RXDurationUS-p.RXDurationUS
 	if txUS > math.MaxUint64-rxUS {
-		return bytes, 0, 0
+		return bytes, 0, 0, fallbackPHY
 	}
 	duration = txUS + rxUS
 	if bytes == 0 || duration < 1000 || (tx > 0 && txUS == 0) || (rx > 0 && rxUS == 0) {
-		return bytes, duration, 0
+		return bytes, duration, 0, fallbackPHY
 	}
 	// bytes * 80 / microseconds is in 100-kbit/s units. Widen the
 	// numerator before the division even for unusually long epochs.
 	hi, lo := bits.Mul64(bytes, 80)
 	if hi >= duration {
-		return bytes, duration, math.MaxUint32
+		return bytes, duration, math.MaxUint32, fallbackPHY
 	}
 	rate, _ := bits.Div64(hi, lo, duration)
-	return bytes, duration, uint32(min(rate, uint64(math.MaxUint32)))
+	return bytes, duration, uint32(min(rate, uint64(math.MaxUint32))), fallbackPHY
+}
+
+// trafficPHY estimates the PHY rate for the observed byte mix. Sending B
+// bytes in both directions costs tx/txRate + rx/rxRate units of airtime.
+// Callers supply a nonempty interval with no overflow in tx+rx.
+func trafficPHY(tx, rx uint64, txRate, rxRate uint32) uint32 {
+	if rx == 0 {
+		return txRate
+	}
+	if tx == 0 {
+		return rxRate
+	}
+	if txRate == 0 || rxRate == 0 {
+		return 0
+	}
+	// Scale only very large byte deltas so the sum of byte-rate products
+	// fits in 64 bits. This retains the leading 32 bits of the byte mix.
+	if shift := bits.Len64(tx+rx) - 32; shift > 0 {
+		tx >>= shift
+		rx >>= shift
+	}
+	cost := tx*uint64(rxRate) + rx*uint64(txRate)
+	hi, lo := bits.Mul64(tx+rx, uint64(txRate)*uint64(rxRate))
+	rate, _ := bits.Div64(hi, lo, cost)
+	return uint32(rate)
 }
 
 func phyRate(s Sample) uint32 {
@@ -187,6 +216,7 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 		s       Sample
 		a       Allocation
 		airRate uint32
+		phyRate uint32
 		raw     uint64
 	}
 	rows := make([]row, 0, len(current))
@@ -201,8 +231,9 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 		havePrev = havePrev && s.IfIndex == p.IfIndex && s.AssocBootNS == p.AssocBootNS && s.ConnectedSeconds >= p.ConnectedSeconds
 		var bytesDelta, durationDelta uint64
 		var airRate uint32
+		phy := phyRate(s)
 		if havePrev {
-			bytesDelta, durationDelta, airRate = epochTraffic(p, s)
+			bytesDelta, durationDelta, airRate, phy = epochTraffic(p, s)
 		}
 		active := s.InactiveMs <= cfg.IdleAfterMs || bytesDelta > 0 || durationDelta > 0
 
@@ -238,11 +269,11 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 		a := Allocation{Interface: s.Interface, IfIndex: s.IfIndex, MAC: s.MAC,
 			OldWeight: old, HaveOldWeight: s.HaveWeight && s.CurrentWeight != 0, Active: active,
 			Demand: demand, Reliability: reliability}
-		rows = append(rows, row{s: s, a: a, airRate: airRate})
+		rows = append(rows, row{s: s, a: a, airRate: airRate, phyRate: phy})
 		if active {
 			c := capacities[s.Interface]
 			c.active++
-			c.fastestPHY = max(c.fastestPHY, phyRate(s))
+			c.fastestPHY = max(c.fastestPHY, phy)
 			if airRate > 0 {
 				c.measured++
 				c.fastestAir = max(c.fastestAir, airRate)
@@ -257,7 +288,7 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 	for i := range rows {
 		r := &rows[i]
 		c := capacities[r.s.Interface]
-		rate, fastest, source := phyRate(r.s), c.fastestPHY, "phy"
+		rate, fastest, source := r.phyRate, c.fastestPHY, "phy"
 		if c.active > 0 && c.active == c.measured {
 			rate, fastest, source = r.airRate, c.fastestAir, "bytes_per_airtime"
 		}
