@@ -3,11 +3,12 @@ import csv
 import gzip
 import json
 import re
+import sys
 from datetime import datetime, timezone
 from itertools import pairwise
 from pathlib import Path
 
-base = Path(__file__).resolve().parent
+base = Path(sys.argv[1]).resolve() if len(sys.argv) == 2 else Path(__file__).resolve().parent
 
 def txt(name):
     with gzip.open(base / (name + '.gz'), 'rt') as stream:
@@ -71,25 +72,47 @@ out['socket'] = session['client']
 for direction,sender in [('client_to_server','client'),('server_to_client','server')]:
     directions[direction]['sender_retrans_delta'] = sent_retrans[sender]
 out['directions']=directions
-by_if={}
-for nic in ('wired','wifi'):
-    packets=[]
-    for line in txt(nic+'.packets').splitlines():
-        m=re.match(r'(\d+)\.(\d+) IP (\S+) > (\S+): Flags \[([^]]+)\].* length (\d+)$',line)
-        if not m: continue
-        sec,sub,src,dst,flags,length=m.groups()
-        assert {src,dst}=={'198.18.210.2.53118','198.18.213.1.54210'}
-        packets.append((int(sec)*10**9 + int(sub.ljust(9,'0')), src, flags,int(length)))
-    windows={'before_fault':lambda t:t<wire_lost[0],
-             'wired_block_in_place':lambda t:wire_lost[1]<t<wire_back[0],
-             'after_wired_unblock':lambda t:t>wire_back[1]}
-    by_if[nic]={'client_SYN_count':sum(f=='S' for _,_,f,_ in packets), 'SYN_ACK_count':sum(f=='S.' for _,_,f,_ in packets),
-                'payload_segments':{phase:{side:sum(length>0 and flt(t) and src==addr for t,src,_,length in packets)
-                                           for side,addr in [('client','198.18.210.2.53118'),('server','198.18.213.1.54210')]}
-                                    for phase,flt in windows.items()}}
-assert sum(x['client_SYN_count'] for x in by_if.values())==1
-assert sum(x['SYN_ACK_count'] for x in by_if.values())==1
-for nic,phase in [('wired','before_fault'),('wifi','wired_block_in_place'),('wired','after_wired_unblock')]:
-    assert all(n>0 for n in by_if[nic]['payload_segments'][phase].values())
-out['trace']=by_if
-print(json.dumps(out,indent=2))
+packet_pattern = re.compile(
+    r'(\d+)\.(\d+) IP (\S+) > (\S+): Flags \[([^]]+)\].* length (\d+)$'
+)
+sources = {'client': '198.18.210.2.53118', 'server': '198.18.213.1.54210'}
+
+def trace_counts(name, fault_start, fault_end, clear_start, clear_end):
+    packets = []
+    for line in txt(name + '.packets').splitlines():
+        match = packet_pattern.match(line)
+        if not match:
+            raise ValueError(f'unrecognized trace line in {name}: {line}')
+        sec, sub, src, dst, flags, length = match.groups()
+        assert {src, dst} == set(sources.values())
+        timestamp = int(sec) * 10**9 + int(sub.ljust(9, '0'))
+        packets.append((timestamp, src, flags, int(length)))
+    windows = {
+        'before_fault': lambda t: t < fault_start,
+        'wired_block_in_place': lambda t: fault_end < t < clear_start,
+        'after_wired_unblock': lambda t: t > clear_end
+    }
+    return {
+        'client_SYN_count': sum(flags == 'S' for _, _, flags, _ in packets),
+        'SYN_ACK_count': sum(flags == 'S.' for _, _, flags, _ in packets),
+        'payload_segments': {
+            phase: {
+                side: sum(length > 0 and included(t) and source == addr
+                          for t, source, _, length in packets)
+                for side, addr in sources.items()
+            } for phase, included in windows.items()
+        }
+    }
+
+by_if = {nic: trace_counts(nic, *wire_lost, *wire_back) for nic in ('wired', 'wifi')}
+assert sum(v['client_SYN_count'] for v in by_if.values()) == 1
+assert sum(v['SYN_ACK_count'] for v in by_if.values()) == 1
+for nic, phase in [('wired','before_fault'), ('wifi','wired_block_in_place'), ('wired','after_wired_unblock')]:
+    assert all(n > 0 for n in by_if[nic]['payload_segments'][phase].values())
+out['trace'] = by_if
+if (base / 'relay-wifi.packets.gz').exists():
+    out['relay_interfaces'] = {
+        nic: trace_counts('relay-' + nic, marks['before_drop'], drop, clear, marks['after_clear'])
+        for nic in ('wired', 'wifi')
+    }
+print(json.dumps(out, indent=2))
