@@ -207,6 +207,22 @@ func openManagedStation(socket string) (*hostapd.Conn, *net.Interface, error) {
 }
 
 func managedRollbackChild(socket, id, network, mac, target string) error {
+	// Hold a handle to the exact caller. On Linux os.FindProcess uses a pidfd
+	// when available; the parent relationship below also protects old kernels.
+	parentPID := os.Getppid()
+	owner, err := os.FindProcess(parentPID)
+	if err != nil {
+		return err
+	}
+	defer owner.Release()
+	self, err := os.Stat("/proc/self/exe")
+	if err != nil {
+		return err
+	}
+	ownerExe, err := os.Stat(fmt.Sprintf("/proc/%d/exe", parentPID))
+	if err != nil || parentPID <= 1 || !os.SameFile(self, ownerExe) {
+		return errors.New("rollback owner is not cameshd")
+	}
 	pipe := os.NewFile(3, "owner")
 	ack := os.NewFile(4, "ready")
 	if pipe == nil || ack == nil {
@@ -237,6 +253,12 @@ func managedRollbackChild(socket, id, network, mac, target string) error {
 			return nil
 		}
 	case <-time.After(15 * time.Second):
+		// A suspended owner must not resume and set the pin after rollback.
+		if os.Getppid() == parentPID {
+			if err := owner.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+				return errors.New("cannot revoke expired handoff")
+			}
+		}
 	}
 	return m.restore(target)
 }

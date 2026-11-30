@@ -506,3 +506,28 @@ not contain third-party demo binaries or code that bypasses their limits.
 Linux, the router firmware, Wi-Fi firmware/driver, hostapd, wpa_supplicant, and
 other separately distributed runtime components retain their own licenses.
 The WantasticMesh license does not grant rights to those components.
+
+### Recovering a managed WPA3 station after an accepted roaming invitation
+
+On a Linux station running cameshd, arm one bounded handoff with the current
+AP and trusted target BSSIDs. The station must already be on a single
+unpinned WPA3-SAE network with required PMF. The target must advertise the
+same SSID and matching security in the station's scan cache.
+
+```sh
+cameshd managed-roam -socket /var/run/wpa_supplicant/sta0 \
+  -source "$CURRENT_BSSID" -target "$TARGET_BSSID" -wait 30s
+```
+
+The command waits for the local supplicant to select that exact target and
+send an accepting BSS transition response to the source. It then reconnects
+the existing network to the target and restores the original unpinned policy.
+A detached local process restores the policy if the worker exits or its
+15-second recovery deadline expires. Check traffic separately from station
+authorization. The command is scoped to a station the operator manages.
+
+Some QSDK builds emit these selection messages only in the dedicated
+supplicant debug stream. On that fixture, pass `-selection-log PATH` for its
+already configured, root-owned 0600 debug file inside a root-owned 0700
+directory. Use a dedicated process for that station. cameshd reads newly
+appended records from the time it arms, without copying them to its output.
