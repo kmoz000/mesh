@@ -31,12 +31,26 @@ func TestStationProvisionerDeadlineAndRevocation(t *testing.T) {
 	write("owner", owner)
 	write("boot_id", "current")
 	write("station.json", "{}")
-	write("guard", "while :;do sleep 0.1;done")
+	write("guard", "printf R; while :;do sleep 0.1;done")
 	watch := exec.Command("sh", filepath.Join(stage, "guard"), "watch", owner)
+	reader, writer, e := os.Pipe()
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer reader.Close()
+	defer writer.Close()
+	watch.Stdout = writer
 	if e := watch.Start(); e != nil {
 		t.Fatal(e)
 	}
 	defer func() { watch.Process.Kill(); watch.Wait() }()
+	if e := reader.SetReadDeadline(time.Now().Add(3 * time.Second)); e != nil {
+		t.Fatal(e)
+	}
+	var ready [1]byte
+	if _, e := reader.Read(ready[:]); e != nil || ready[0] != 'R' {
+		t.Fatalf("watchdog did not start: %v", e)
+	}
 	pid := strconv.Itoa(watch.Process.Pid)
 	raw, e := os.ReadFile("/proc/" + pid + "/stat")
 	if e != nil {
