@@ -1,0 +1,20 @@
+# 5 GHz Wi-Fi client UDP payload and loss
+
+**The highest receiver goodput was 1.051 Gbit/s from the client and 1.023 Gbit/s toward the client.** The four sender processes produced approximately 1.00–1.05 Gbit/s across all requested rates. The 2 Gbit/s low-loss gate remained untested at its required traffic level. The same private Wi-Fi client path previously exceeded 1.6 Gbit/s with TCP. [Matched TCP benchmark](t2-fronthaul5-mtu-root-2026-11-30.md)
+
+| Requested aggregate | Traffic direction | Actual sent | Received | Datagrams lost | Loaded p95 RTT |
+|---:|---|---:|---:|---:|---:|
+| 1.60 Gbit/s | Client → AP | 1.049 Gbit/s | 1.045 Gbit/s | 0.307% | 5.324 ms |
+| 1.60 Gbit/s | AP → client | 1.024 Gbit/s | 1.023 Gbit/s | 0.122% | 6.246 ms |
+| 2.05 Gbit/s | Client → AP | 1.053 Gbit/s | 1.050 Gbit/s | 0.251% | 5.629 ms |
+| 2.05 Gbit/s | AP → client | 1.018 Gbit/s | 1.018 Gbit/s | 0.025% | 4.755 ms |
+| 2.25 Gbit/s | Client → AP | 1.054 Gbit/s | 1.051 Gbit/s | 0.287% | 4.413 ms |
+| 2.25 Gbit/s | AP → client | 1.001 Gbit/s | 0.999 Gbit/s | 0.151% | 6.311 ms |
+
+A T2 Wi-Fi station with a namespace-bound client at 198.18.88.5 reached an isolated server namespace at 198.18.88.4 on the other T2. The private WPA3-SAE/required-PMF association used 5745 MHz, 80 MHz width and MTU 1500. Each requested rate was split evenly among four simultaneous iperf3 3.10.1 processes, one UDP stream each, for six seconds per direction. Each UDP block contained 1,400 bytes including iperf metadata. The IPv4 and UDP headers added 28 bytes before Wi-Fi framing and aggregation. Loss ≤1% and loaded RTT p95 ≤10 ms were declared before sending traffic. All six windows met both thresholds at their observed payload rate. All 362 in-window 10 Hz ICMP probes received a reply. [Predeclared criteria](evidence/t2-fronthaul5-udp-root-2026-11-30/criteria) · [Receiver counts and RTT](evidence/t2-fronthaul5-udp-root-2026-11-30/results.csv)
+
+Each namespace served only this test. Sender UDP datagram counter increases matched iperf's data counts plus exactly four setup datagrams, one per socket. Receiver payload equals the receiver namespace's delivered datagrams less the four setup datagrams, times 1,400. Both rates use one wall-clock window enclosing all four processes. Each forward receiver count agrees exactly with the server's final sequence count less loss. For reverse transfers the sum of the client's interval bytes was within 0.09% of the independent count. The final UDP JSON byte totals from this iperf version include the sender's full count even when packets were lost. The evidence retains those original totals, socket receive-buffer errors, deadlines and per-process CPU for both endpoints. [Raw measurements](evidence/t2-fronthaul5-udp-root-2026-11-30/raw.tgz) · [Scoring script](evidence/t2-fronthaul5-udp-root-2026-11-30/score.py)
+
+The busy-core averages during these windows peaked at 45.4% on the client chassis and 34.9% on the AP chassis. Individual sending processes reported 24.7–30.1% CPU on the client and 17.3–20.7% on the AP. The link used four TX and four RX chains. QSDK's six mid-transfer station snapshots showed native TX last rates of 2402.0–2594.0 Mbit/s and RX last rates of 2161.6–2594.0 Mbit/s. Per-peer EHT MCS 11 dominated the uplink histogram in every phase. Relative contributions on downlink varied with the sampled phase. The effective AP peer limit read back at 5000 Mbit/s. Both private receive interfaces held queue mask d throughout. The measured packet generation rate sets the upper bound on what these runs could demonstrate. [Native peer counter deltas](evidence/t2-fronthaul5-udp-root-2026-11-30/radio.csv)
+
+Independent local rollback restored all eight private queue masks to zero, both TDMA tuples to their original 30 Mbit/s limits and the relay radio to 5580/80. Root stayed on 5745/80. The private station, AP, bridge, namespaces, listeners and credentials were removed. The stock management routes, boot IDs and wireless configuration hashes were verified. [Root cleanup](evidence/t2-fronthaul5-udp-root-2026-11-30/root-final) · [Relay cleanup](evidence/t2-fronthaul5-udp-root-2026-11-30/relay-final)
