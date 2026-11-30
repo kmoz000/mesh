@@ -861,12 +861,15 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <li><span class="tick">✓</span><span>The throughput ceiling remains under investigation; <a href="validation/t2-tdma-loaded-sample-2026-11-28.md">loaded QSDK TDMA counters</a> show zero queue drops in one run.</span></li>
         <li><span class="tick">✓</span><span>The production wireless configuration was left byte-for-byte <span class="em">unchanged</span>.</span></li>
       </ul>
-      <p class="heal-note">With the installed controller and stock queues, TCP delivered 1.49&nbsp;Gbit/s from root to relay and 1.29&nbsp;Gbit/s in reverse.
-        Steering receive work across CPUs and pacing eight streams raised those figures to 2.07 and 2.09&nbsp;Gbit/s in repeat eight-second tests on the same 160&nbsp;MHz link.
+      <p class="heal-note">With four iperf3 processes and eight TCP streams on the 160&nbsp;MHz link, the stock settings delivered 1.45–1.60&nbsp;Gbit/s from root to relay and 1.42–1.43&nbsp;Gbit/s in reverse.
+        Spreading receive work across CPUs and pacing traffic at the senders delivered 2.07 and 2.09&nbsp;Gbit/s in separate repeat eight-second tests.
         Loaded p95 round-trip latency stayed below 8&nbsp;ms in all four runs. With the tuned queues and unpaced senders, throughput reached 2.41 and 2.56&nbsp;Gbit/s at 21–24&nbsp;ms p95.
         <a href="validation/evidence/t2-root-parent-handover/stock-capacity/README.md">Stock measurements</a> ·
         <a href="validation/evidence/t2-root-parent-handover/queue-pacing/README.md">Queue tuning and controls</a> ·
         <a href="validation/evidence/t2-root-parent-handover/directional-pacing/README.md">Directional pacing repeats</a>.</p>
+      <p class="heal-note">With an unpaced client on an isolated VLAN, the relay shaped forwarded traffic in its own queue.
+        One run delivered 1.958&nbsp;Gbit/s with 7.283&nbsp;ms loaded p95, below the 2&nbsp;Gbit/s payload target.
+        <a href="validation/evidence/t2-root-parent-handover/private-vlan-fq-codel/README.md">Router-side shaping on forwarded traffic</a>.</p>
       <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
         from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
         <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>. With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
