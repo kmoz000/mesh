@@ -181,6 +181,38 @@
       "total_rows": 25,
       "trace_sha256": "5dda6fbe0c6feae16a148f6523523aebba4ead4d53b5890d7e424486a267cda2",
       "unlabelled": 0
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "frozen_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "06:03:7f:12:83:83",
+      "preupdate_student_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "qualification": "Different 2.4 GHz campaign; observed injected Ethernet-underlay failures are not RF positives.",
+      "scored": 53,
+      "session": "air-client-2g",
+      "source_path": "docs/validation/evidence/t2-production-air-client-root-2026-11-30/campaign/predictions.ndjson.gz",
+      "teacher_classes": [
+        53,
+        0,
+        0
+      ],
+      "total_rows": 60,
+      "trace_sha256": "28a7d4bec59ab0d9746bcd6849ff0d44723e3418df8221de8e0799fceb1c9f50",
+      "unlabelled": 0
     }
   ]
 }
