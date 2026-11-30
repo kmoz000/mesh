@@ -1,0 +1,5 @@
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+
+--- 10.98.98.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.899/1.917/1.935 ms

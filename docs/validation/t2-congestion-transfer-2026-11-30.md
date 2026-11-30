@@ -16,3 +16,29 @@ python3 tools/predict-v2-training/fit_congestion.py \
   --service-interface br-lan --source 10.98.98.1 --destination 10.98.98.2:5206 \
   --output /tmp/cameshd-congestion.bundle
 ```
+
+## Prospective physical result
+
+The released ARM64 `cameshd v0.2.0-alpha.13` loaded the frozen 1,302-byte congestion bundle on the root T2. All 2,400 service echoes completed, including 179 taking over 10 ms. There were three qualifying congestion episodes. The head warned 9.31 and 7.91 seconds before the two episodes preceded by moderate traffic. It missed the episode beginning directly from idle. Of 121 RF observations, seven warmed the model, 12 were eligible positive windows, 71 were eligible negative windows and 31 were censored. The negative windows overlap and the counts represent forecast opportunities, not independent incidents. [Per-window outcomes](evidence/t2-congestion-transfer-2026-11-30/holdout-score.json.gz) · [Timestamped workload](evidence/t2-congestion-transfer-2026-11-30/markers.gz) · [Traffic receipts](evidence/t2-congestion-transfer-2026-11-30/load-receipts.json.gz)
+
+| Predictor | Episodes warned | False warnings in 71 healthy windows | False warnings in 13 steady-load healthy windows |
+|---|---:|---:|---:|
+| New congestion head, live | 2/3 | 18 | 12 |
+| Original frozen model, same inputs | 0/3 | 0 | 0 |
+| Any measurable byte rate | 2/3 | 15 | 12 |
+| Always healthy | 0/3 | 0 | 0 |
+
+The two successful forecasts coincide exactly with the traffic baseline's first warnings. The head added three false warnings beyond that baseline and provided no additional early detections. This same-pair holdout supports keeping the model advisory. [Matched model comparison](evidence/t2-congestion-transfer-2026-11-30/comparison.json) · [Raw RF samples](evidence/t2-congestion-transfer-2026-11-30/rf.jsonl.gz) · [Raw service attempts](evidence/t2-congestion-transfer-2026-11-30/service.jsonl.gz)
+
+To reproduce the comparison from the physical trace:
+
+```sh
+d=docs/validation/evidence/t2-congestion-transfer-2026-11-30
+python3 tools/field-service-eval/evaluate.py --outcome congestion \
+  --trace "$d/rf.jsonl.gz" --service "$d/service.jsonl.gz" --model "$d/congestion.bundle" \
+  --source 10.98.98.1 --destination 10.98.98.2:5206 --service-interface br-lan \
+  --role holdout --provenance controlled --output /tmp/cameshd-holdout.json
+python3 tools/field-service-eval/compare_congestion.py --score /tmp/cameshd-holdout.json \
+  --rf "$d/rf.jsonl.gz" --markers "$d/markers.gz" \
+  --reference-model docs/validation/evidence/v2-trained/synthetic.bundle
+```
