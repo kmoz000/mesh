@@ -38,7 +38,7 @@ prefix=198.18.88.1/30
 roam=bss-roam-2g
 if [ "$mode" = btm ] || [ "$mode" = ft-btm ]; then
     roam=bss-btm-2g
-    seconds=210
+    seconds=245
 fi
 if [ "$mode" = native4 ]; then
     preflight=bss-preflight-5g

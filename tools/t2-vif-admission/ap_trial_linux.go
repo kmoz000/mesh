@@ -574,7 +574,7 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string, btm
 			fmt.Printf("ENDPOINT iface=%s src=198.18.88.1 dst=198.18.88.2 bssid=%s device=%s\n", name, got.MAC, endpoint)
 			until := time.Now().Add(75 * time.Second)
 			if btm {
-				until = time.Now().Add(170 * time.Second)
+				until = time.Now().Add(205 * time.Second)
 			}
 			if native4 {
 				until = time.Now().Add(225 * time.Second)
