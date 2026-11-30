@@ -9,7 +9,9 @@ import (
 	"wantasticmesh/internal/controller"
 	"wantasticmesh/internal/coord"
 	"wantasticmesh/internal/gnss"
+	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/predict"
+	"wantasticmesh/internal/qsdk/peerstats"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
@@ -184,6 +186,17 @@ func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
 		w.open("", '{')
 		w.hex("peer_mac", t.Peer[:])
 		w.num("radio", int64(t.LocalRadio))
+		if t.Interface != "" {
+			w.str("interface", t.Interface)
+			w.num("ifindex", int64(t.Ifindex))
+		}
+		if r := t.NativeRate; r != nil {
+			w.open("qsdk_data_rate", '{')
+			w.unum("last_tx_kbps", uint64(r.LastTXKbps))
+			w.unum("last_rx_kbps", uint64(r.LastRXKbps))
+			w.str("sampled_at", r.SampledAt.Format(time.RFC3339Nano))
+			w.close('}')
+		}
 		w.num("signal_dbm", int64(t.SignalDBm))
 		w.float("tx_mbps", t.TxMbps, 1)
 		w.float("rx_mbps", t.RxMbps, 1)
@@ -192,6 +205,8 @@ func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
 		w.num("tx_bytes_bits", int64(t.TxBytesBits))
 		w.num("rx_bytes_bits", int64(t.RxBytesBits))
 		w.flag("signal_available", t.HaveSignal)
+		writeRateDetails(w, "tx_phy", t.TXPHY)
+		writeRateDetails(w, "rx_phy", t.RXPHY)
 		w.flag("tx_rate_available", t.HaveTxRate)
 		w.flag("rx_rate_available", t.HaveRxRate)
 		w.flag("tx_packets_available", t.HaveTxPackets)
@@ -681,9 +696,39 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	return append(w.b, '\n')
 }
 
+func writeRateDetails(w *jsonWriter, key string, d nl80211.RateDetails) {
+	if d == (nl80211.RateDetails{}) {
+		return
+	}
+	w.open(key, '{')
+	if d.Mode != "" {
+		w.str("mode", d.Mode)
+	}
+	if d.MCS != nil {
+		w.num("mcs", int64(*d.MCS))
+	}
+	if d.NSS != 0 {
+		w.num("nss", int64(d.NSS))
+	}
+	if d.WidthMHz != 0 {
+		w.num("width_mhz", int64(d.WidthMHz))
+	}
+	if d.GuardNS != 0 {
+		w.num("guard_interval_ns", int64(d.GuardNS))
+	}
+	if d.Noncontiguous {
+		w.flag("noncontiguous", true)
+	}
+	w.close('}')
+}
+
 // linkTelemetry holds per-station counters from nl80211 that are too heavy for
 // the wire protocol but valuable in the local status file.
 type linkTelemetry struct {
+	Interface           string
+	Ifindex             int
+	NativeRate          *peerstats.Rates
+	TXPHY, RXPHY        nl80211.RateDetails
 	Peer                [6]byte
 	LocalRadio          uint8
 	SignalDBm           int8

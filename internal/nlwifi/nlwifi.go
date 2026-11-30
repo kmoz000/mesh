@@ -14,6 +14,7 @@ import (
 )
 
 type Station struct {
+	RXPHY, TXPHY      nl80211.RateDetails
 	MAC               [6]byte
 	SignalDBm         int8
 	RxBitrate100kbps  uint32
@@ -92,6 +93,7 @@ func convert(s nl80211.Station) Station {
 		}
 	}
 	return Station{
+		RXPHY: s.RXPHY, TXPHY: s.TXPHY,
 		MAC: s.MAC, SignalDBm: signal, RxBitrate100kbps: s.RXBitrate100Kbps,
 		TxBitrate100kbps: s.TXBitrate100Kbps, InactiveMs: s.InactiveMs,
 		HaveSignal: s.Have&nl80211.StationHasSignal != 0,

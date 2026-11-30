@@ -146,6 +146,7 @@ var (
 // Station is the bounded subset of NL80211_ATTR_STA_INFO used by the control
 // plane. Bitrates are expressed in the kernel ABI's units of 100 kbit/s.
 type Station struct {
+	RXPHY, TXPHY     RateDetails
 	MAC              [6]byte
 	SignalDBm        int8
 	Have             uint16
@@ -415,13 +416,13 @@ func parseStation(attrs []byte) (Station, bool, error) {
 				s.Have |= StationHasSignal
 			}
 		case staInfoRxRate:
-			if rate := parseBitrate(payload); rate != 0 {
-				s.RXBitrate100Kbps = rate
+			s.RXBitrate100Kbps, s.RXPHY = parseStationRate(payload)
+			if s.RXBitrate100Kbps != 0 {
 				s.Have |= StationHasRXBitrate
 			}
 		case staInfoTxRate:
-			if rate := parseBitrate(payload); rate != 0 {
-				s.TXBitrate100Kbps = rate
+			s.TXBitrate100Kbps, s.TXPHY = parseStationRate(payload)
+			if s.TXBitrate100Kbps != 0 {
 				s.Have |= StationHasTXBitrate
 			}
 		case staInfoRXPackets:
@@ -489,16 +490,6 @@ func parseStation(attrs []byte) (Station, bool, error) {
 		return nil
 	})
 	return s, true, err
-}
-
-func parseBitrate(attrs []byte) uint32 {
-	if p, ok, _ := findAttr(attrs, rateInfoBitrate32); ok && len(p) >= 4 {
-		return binary.NativeEndian.Uint32(p)
-	}
-	if p, ok, _ := findAttr(attrs, rateInfoBitrate); ok && len(p) >= 2 {
-		return uint32(binary.NativeEndian.Uint16(p))
-	}
-	return 0
 }
 
 func parseSurvey(attrs []byte) (Survey, bool, error) {

@@ -177,10 +177,11 @@ func (o *observedNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 // LinkBackhaul flag — the high-confidence, measured half of the topology that
 // the 1905-observed links only approximate.
 type measuredNeighbors struct {
-	src     *radio.Source
-	peers   peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
-	health  *linkHealthTracker
-	retries map[stationCounterKey]stationRetryWindow
+	nativeRates nativeRates
+	src         *radio.Source
+	peers       peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
+	health      *linkHealthTracker
+	retries     map[stationCounterKey]stationRetryWindow
 }
 
 // measuredPeer is a peer whose metrics must be read by a doit GET_STATION by MAC
@@ -210,6 +211,42 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			delete(m.retries, key)
 		}
 	}
+	// A crowded fronthaul may fill every report slot. Reserve the measured
+	// backhaul peers first, then add clients from the station dump.
+	reported := make(map[stationCounterKey]bool)
+	// Known peers read by MAC: on QCA the station dump can return nothing for
+	// an AP/STA vap, but a doit GET_STATION by MAC succeeds. This is how the
+	// backhaul uplink (peer = AP BSSID) becomes a measured link in the report.
+	if m.peers != nil {
+		for _, pr := range m.peers.MeasuredPeers() {
+			if n >= len(dst) {
+				break
+			}
+			idx, err := nlwifi.IfIndex(pr.StaIfName)
+			if err != nil {
+				continue
+			}
+			key := stationCounterKey{ifindex: idx, peer: pr.MAC}
+			if reported[key] {
+				continue
+			}
+			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
+			if err != nil || !ok {
+				continue
+			}
+			reported[key] = true
+			survey := measuredInUseSurvey(idx)
+			flags := wmproto.LinkBidirectional
+			if pr.Backhaul {
+				flags |= wmproto.LinkBackhaul
+				if m.health != nil {
+					flags |= m.health.observeStationGeneration(pr.LocalRadio, st, survey, now, pr.StaIfName, idx)
+				}
+			}
+			dst[n] = m.stationRecord(idx, pr.LocalRadio, st, survey, flags, now)
+			n++
+		}
+	}
 	for _, r := range caps.Radios {
 		if n >= len(dst) || r.Netdev == "" {
 			continue
@@ -230,39 +267,16 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			if n >= len(dst) {
 				break
 			}
+			key := stationCounterKey{ifindex: idx, peer: s.MAC}
+			if reported[key] {
+				continue
+			}
+			reported[key] = true
 			flags := wmproto.LinkBidirectional
 			if r.Backhaul {
 				flags |= wmproto.LinkBackhaul
 			}
 			dst[n] = m.stationRecord(idx, r.Index, s, survey, flags, now)
-			n++
-		}
-	}
-	// Known peers read by MAC: on QCA the station dump above returns nothing for
-	// an AP/STA vap, but a doit GET_STATION by MAC succeeds. This is how the
-	// backhaul uplink (peer = AP BSSID) becomes a measured link in the report.
-	if m.peers != nil {
-		for _, pr := range m.peers.MeasuredPeers() {
-			if n >= len(dst) {
-				break
-			}
-			idx, err := nlwifi.IfIndex(pr.StaIfName)
-			if err != nil {
-				continue
-			}
-			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
-			if err != nil || !ok {
-				continue
-			}
-			survey := measuredInUseSurvey(idx)
-			flags := wmproto.LinkBidirectional
-			if pr.Backhaul {
-				flags |= wmproto.LinkBackhaul
-				if m.health != nil {
-					flags |= m.health.observeStationGeneration(pr.LocalRadio, st, survey, now, pr.StaIfName, idx)
-				}
-			}
-			dst[n] = m.stationRecord(idx, pr.LocalRadio, st, survey, flags, now)
 			n++
 		}
 	}
@@ -278,10 +292,36 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 	}
 	caps := m.src.Snapshot()
 	var out []linkTelemetry
-	for _, r := range caps.Radios {
-		if r.Netdev == "" {
-			continue
+	seen := make(map[stationCounterKey]bool)
+	add := func(name string, idx int, radio uint8, s nlwifi.Station) {
+		key := stationCounterKey{idx, s.MAC}
+		if seen[key] {
+			return
 		}
+		seen[key] = true
+		out = append(out, linkTelemetry{
+			Interface: name, Ifindex: idx, Peer: s.MAC, LocalRadio: radio, SignalDBm: s.SignalDBm,
+			TxMbps: s.TxMbps(), RxMbps: s.RxMbps(), TXPHY: s.TXPHY, RXPHY: s.RXPHY,
+			TxBytes: s.TxBytes, RxBytes: s.RxBytes, TxBytesBits: s.TxBytesBits, RxBytesBits: s.RxBytesBits,
+			HaveSignal: s.HaveSignal, HaveTxRate: s.HaveTx, HaveRxRate: s.HaveRx,
+			HaveTxPackets: s.HaveTxPackets, HaveTxRetries: s.HaveTxRetries, HaveTxFailed: s.HaveTxFailed,
+			HaveTxBytes: s.HaveTxBytes, HaveRxBytes: s.HaveRxBytes, HaveTxDuration: s.HaveTxDuration, HaveRxDuration: s.HaveRxDuration,
+			TxDurationUs: s.TxDurationUS, RxDurationUs: s.RxDurationUS, ModelSampleComplete: fullModelCounters(s),
+			TxPackets: s.TxPackets, RxPackets: s.RxPackets, TxRetries: s.TxRetries, TxFailed: s.TxFailed, InactiveMs: s.InactiveMs,
+		})
+	}
+	if m.peers != nil {
+		for _, pr := range m.peers.MeasuredPeers() {
+			idx, err := nlwifi.IfIndex(pr.StaIfName)
+			if err != nil {
+				continue
+			}
+			if st, ok, err := nlwifi.GetStation(idx, pr.MAC); err == nil && ok {
+				add(pr.StaIfName, idx, pr.LocalRadio, st)
+			}
+		}
+	}
+	for _, r := range caps.Radios {
 		idx, err := nlwifi.IfIndex(r.Netdev)
 		if err != nil {
 			continue
@@ -290,51 +330,11 @@ func (m *measuredNeighbors) Telemetry() []linkTelemetry {
 		if err != nil {
 			continue
 		}
-		for _, s := range stas {
-			out = append(out, linkTelemetry{
-				Peer: s.MAC, LocalRadio: r.Index, SignalDBm: s.SignalDBm,
-				TxMbps: s.TxMbps(), RxMbps: s.RxMbps(),
-				TxBytes: s.TxBytes, RxBytes: s.RxBytes,
-				TxBytesBits: s.TxBytesBits, RxBytesBits: s.RxBytesBits,
-				HaveSignal: s.HaveSignal, HaveTxRate: s.HaveTx, HaveRxRate: s.HaveRx,
-				HaveTxPackets: s.HaveTxPackets, HaveTxRetries: s.HaveTxRetries,
-				HaveTxFailed: s.HaveTxFailed, HaveTxBytes: s.HaveTxBytes, HaveRxBytes: s.HaveRxBytes,
-				HaveTxDuration: s.HaveTxDuration, HaveRxDuration: s.HaveRxDuration,
-				TxDurationUs: s.TxDurationUS, RxDurationUs: s.RxDurationUS,
-				ModelSampleComplete: fullModelCounters(s),
-				TxPackets:           s.TxPackets, RxPackets: s.RxPackets,
-				TxRetries: s.TxRetries, TxFailed: s.TxFailed,
-				InactiveMs: s.InactiveMs,
-			})
+		for _, st := range stas {
+			add(r.Netdev, idx, r.Index, st)
 		}
 	}
-	if m.peers != nil {
-		for _, pr := range m.peers.MeasuredPeers() {
-			idx, err := nlwifi.IfIndex(pr.StaIfName)
-			if err != nil {
-				continue
-			}
-			st, ok, err := nlwifi.GetStation(idx, pr.MAC)
-			if err != nil || !ok {
-				continue
-			}
-			out = append(out, linkTelemetry{
-				Peer: pr.MAC, LocalRadio: pr.LocalRadio, SignalDBm: st.SignalDBm,
-				TxMbps: st.TxMbps(), RxMbps: st.RxMbps(),
-				TxBytes: st.TxBytes, RxBytes: st.RxBytes,
-				TxBytesBits: st.TxBytesBits, RxBytesBits: st.RxBytesBits,
-				HaveSignal: st.HaveSignal, HaveTxRate: st.HaveTx, HaveRxRate: st.HaveRx,
-				HaveTxPackets: st.HaveTxPackets, HaveTxRetries: st.HaveTxRetries,
-				HaveTxFailed: st.HaveTxFailed, HaveTxBytes: st.HaveTxBytes, HaveRxBytes: st.HaveRxBytes,
-				HaveTxDuration: st.HaveTxDuration, HaveRxDuration: st.HaveRxDuration,
-				TxDurationUs: st.TxDurationUS, RxDurationUs: st.RxDurationUS,
-				ModelSampleComplete: fullModelCounters(st),
-				TxPackets:           st.TxPackets, RxPackets: st.RxPackets,
-				TxRetries: st.TxRetries, TxFailed: st.TxFailed,
-				InactiveMs: st.InactiveMs,
-			})
-		}
-	}
+	m.nativeRates.populate(out)
 	return out
 }
 

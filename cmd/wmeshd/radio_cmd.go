@@ -17,9 +17,11 @@ import (
 // internal/radio; all the nl80211/sysfs work lives in that package.
 func runRadio(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: wmeshd radio <show|txpower|channel>")
+		return errors.New("usage: wmeshd radio <show|txpower|channel|peer-rate>")
 	}
 	switch args[0] {
+	case "peer-rate":
+		return radioPeerRate(args[1:])
 	case "show":
 		return radioShow(args[1:])
 	case "txpower":
@@ -27,7 +29,7 @@ func runRadio(args []string) error {
 	case "channel":
 		return radioChannel(args[1:])
 	default:
-		return fmt.Errorf("unknown radio subcommand %q (want show|txpower|channel)", args[0])
+		return fmt.Errorf("unknown radio subcommand %q (want show|txpower|channel|peer-rate)", args[0])
 	}
 }
 
