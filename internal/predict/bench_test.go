@@ -181,3 +181,41 @@ func BenchmarkMLPSizeOf(b *testing.B) {
 		Hidden1Size*2, Hidden2Size*2, OutputSize*2)
 	_ = m
 }
+
+// Measure the per-sample computation for the embedded relay student. The input
+// remains fixed while the teacher cycles, so Observe also exercises weight updates.
+func BenchmarkRuleStudent(b *testing.B) {
+	bundle, err := BuiltinRuleStudentBundle()
+	if err != nil {
+		b.Fatal(err)
+	}
+	base, err := DecodeV2Shadow(bundle)
+	if err != nil {
+		b.Fatal(err)
+	}
+	var ring []ObservationV2
+	for _, obs := range sampleRing() {
+		ring = append(ring, ObservationV2{
+			Observation: obs, TXRate100Kbps: uint32(obs.TXRateKbps), RXRate100Kbps: uint32(obs.RXRateKbps),
+			HasTXRate: true, HasRXRate: true, HasTXPackets: true, HasTXRetries: true, HasTXFailed: true,
+			HasTXBytes: true, HasRXBytes: true,
+		})
+	}
+	f := ExtractV2(ring)
+	b.Run("predict", func(b *testing.B) {
+		var student RuleStudent
+		b.ReportAllocs()
+		for b.Loop() {
+			student.Predict(base, f)
+		}
+	})
+	b.Run("observe", func(b *testing.B) {
+		var student RuleStudent
+		var teacher uint8
+		b.ReportAllocs()
+		for b.Loop() {
+			student.Observe(base, f, teacher)
+			teacher = (teacher + 1) % OutputSize
+		}
+	})
+}

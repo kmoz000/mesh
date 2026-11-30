@@ -19,3 +19,7 @@ d=docs/validation/evidence/t2-live-rule-prior-2026-11-30
 gzip -dc "$d/scaled-39.jsonl.gz" | go run ./tools/field-v2-score \
   internal/predict/rule_student.bundle compare-rule-priors
 ```
+
+## Compute cost on the physical routers
+
+In three single-threaded native ARM64 Go benchmark runs per router, the median cost of scoring and applying the local teacher update was **4.802 µs on the root and 3.094 µs on the relay**, with zero heap allocations per operation. Prediction alone ranged from 3.062 to 7.001 µs across both routers. The benchmark used one precomputed feature vector and rotated the teacher through all three classes; timings exclude telemetry collection and feature extraction. Each physical sampling interval was two seconds. [Root timings](evidence/t2-live-rule-prior-2026-11-30/benchmark-38.txt) · [Relay timings](evidence/t2-live-rule-prior-2026-11-30/benchmark-39.txt)
