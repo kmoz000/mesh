@@ -44,6 +44,9 @@ type demandForecaster struct {
 	when                      time.Time
 	association               associationStamp
 	peer                      [6]byte
+	traffic                   *predict.StationTrafficInterval
+	name                      string
+	iftype                    uint32
 	frequency                 uint32
 	width                     uint16
 }
@@ -67,25 +70,38 @@ func loadDemandForecaster() (*demandForecaster, error) {
 // A scope change or a missing sample discards both lags. RSSI, service results,
 // and workload timing are never substituted for the measured RF demand vector.
 func (d *demandForecaster) observe(ch nl80211.Interface, peer [6]byte, step int, now time.Time,
-	f predict.FeaturesV2, ready bool, association associationStamp) *demandAdvice {
+	f predict.FeaturesV2, ready bool, association associationStamp, samples []predict.ObservationV2) *demandAdvice {
+	elapsed := now.Sub(d.when)
+	consecutive := d.step != 0 && step == d.step+1 && ch.Ifindex > 0 && ch.Ifindex == d.ifindex &&
+		ch.Name != "" && ch.Name == d.name && ch.Type == d.iftype && ch.Wiphy == d.phy && peer == d.peer &&
+		ch.FreqMHz == d.frequency && ch.WidthMHz == d.width &&
+		elapsed >= 1500*time.Millisecond && elapsed <= 2500*time.Millisecond
+	sameAssociation := association.continues(d.association, elapsed)
+	d.traffic = nil
+	// The model retains its legacy behavior on drivers without association
+	// timing. Raw byte rates require positive evidence of the same association.
+	if consecutive && sameAssociation && len(samples) >= 2 {
+		n := len(samples)
+		d.traffic = predict.MeasureStationTraffic(samples[n-2], samples[n-1], elapsed)
+	}
+	if !consecutive || (association.available() || d.association.available()) && !sameAssociation {
+		d.count = 0
+	}
+	d.step, d.ifindex, d.phy, d.when, d.association = step, ch.Ifindex, ch.Wiphy, now, association
+	d.peer, d.frequency, d.width, d.name, d.iftype = peer, ch.FreqMHz, ch.WidthMHz, ch.Name, ch.Type
 	var mask uint16
 	for i, v := range f[17:] {
 		if v != 0 {
 			mask |= 1 << i
 		}
 	}
-	// Retry fraction requires packets and retries at both endpoints. The two
-	// rates and byte deltas use the other four availability channels.
+	// Retry fraction needs both packet and retry counters. These feature
+	// checks gate only advisory inference, independently of the byte meter.
 	if ch.Ifindex <= 0 || ch.Name == "" || ch.Wiphy < 0 || ch.Wiphy > 255 || ch.Type != d.scope.iftype ||
 		!ch.HaveFreq || ch.FreqMHz == 0 || ch.WidthMHz == 0 || peer == ([6]byte{}) || peer[0]&1 != 0 ||
 		f[17] == 0 || f[18] == 0 || f[22] == 0 || f[23] == 0 || f[25] == 0 || f[26] == 0 {
 		d.count = 0
 		return nil
-	}
-	elapsed := now.Sub(d.when)
-	if step != d.step+1 || ch.Ifindex != d.ifindex || ch.Wiphy != d.phy || peer != d.peer || ch.FreqMHz != d.frequency || ch.WidthMHz != d.width || elapsed < 1500*time.Millisecond ||
-		elapsed > 2500*time.Millisecond || (association.available() || d.association.available()) && !association.continues(d.association, elapsed) {
-		d.count = 0
 	}
 	load := math.Log1p(float64(f[11]) + float64(f[12]))
 	var result *demandAdvice
@@ -106,7 +122,5 @@ func (d *demandForecaster) observe(ch nl80211.Interface, peer [6]byte, step int,
 	if d.count < 2 {
 		d.count++
 	}
-	d.step, d.ifindex, d.phy, d.when, d.association = step, ch.Ifindex, ch.Wiphy, now, association
-	d.peer, d.frequency, d.width = peer, ch.FreqMHz, ch.WidthMHz
 	return result
 }

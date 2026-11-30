@@ -97,7 +97,7 @@ func TestServiceDemandExternalAPReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			scanned++
-			advice := scorer.observe(ch, peer, row.RF.Sequence, time.UnixMilli(row.Uptime), row.RF.Features, row.RF.Ready, associationStamp{})
+			advice := scorer.observe(ch, peer, row.RF.Sequence, time.UnixMilli(row.Uptime), row.RF.Features, row.RF.Ready, associationStamp{}, nil)
 			expected := compared < len(seg.Rows) && seg.Rows[compared].Seq == row.RF.Sequence
 			if expected != (advice != nil) {
 				t.Fatalf("AP %s row %d availability mismatch", ch.Name, row.RF.Sequence)

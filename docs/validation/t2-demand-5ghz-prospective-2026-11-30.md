@@ -27,3 +27,9 @@ python3 tools/field-service-eval/live_demand_score.py --rf "$d/rf.jsonl.gz" --se
 ```
 
 Independent relay readback confirmed the original 5580 MHz/80 MHz stock AP was enabled with zero clients, Ethernet carrier was up, and the existing 6 GHz association, configuration digest and boot ID matched preflight. The private station, test IP address, both listeners, scoped firewall rules and staged credentials were removed. [Relay restoration and guard receipts, commit a106c60](evidence/t2-5g-demand-relay-2026-11-30/)
+
+### High-resolution counters for subsequent captures
+
+`cameshd predict-sample -service-demand` now also emits `station_traffic.interval_ns` from the monotonic sample clock. Each measured direction, `tx` or `rx`, has the driver's cumulative `counter_bytes`, its `counter_bits` width, `delta_bytes` and floating-point `bits_per_second`. An idle measured direction reports zero. An unavailable direction is omitted. The first sample, a sampling gap, an unconfirmed association, reassociation or a counter epoch change produces no interval. Comparable 32-bit rollover uses the same wrap convention as the V2 feature extractor.
+
+These additional fields preserve measurements below the frozen normalization's first nonzero step of about 31.25 Mbps. A regression test exercises simultaneous 15 Mbps TX and 30 Mbps RX, for which the old feature values are both zero. The seven-feature model still consumes its original Q8.8 inputs. The archived run above contains only a raw RX counter per sample, so its TX rate cannot be reconstructed from those rows. [Counter and rate regression tests](../../internal/predict/traffic_interval_test.go)
