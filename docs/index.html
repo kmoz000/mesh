@@ -561,6 +561,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
   });
 })();
 </script>
+<link rel="stylesheet" href="feature-atlas/atlas.css">
+<script src="feature-atlas/atlas.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to documentation</a>
@@ -902,6 +904,71 @@ html.anim .hero .reveal{opacity:1;transform:none}
 </section>
 
 <!-- 06 Architecture -->
+<section class="wrap" id="feature-atlas" aria-labelledby="feature-atlas-title">
+  <div class="atlas-heading"><span class="atlas-kicker">Protocol field guide</span><h2 id="feature-atlas-title">Inside the mesh</h2><p>Follow a packet, inspect a trust decision, or compare a service budget against measured traffic.</p></div>
+  <div class="atlas-tabs" role="group" aria-label="Choose a mesh feature" hidden></div>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-0" open>
+      <summary>Discovery</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Two physical T2 routers</span><h3>How a relay joins the control plane</h3></header>
+        <div class="atlas-plot"><div class="atlas-exchange"><div class="atlas-ends"><strong>Agent</strong><strong>Controller</strong></div><div class="atlas-packet right" data-atlas-mark="0"><b>Announce</b></div><div class="atlas-packet left" data-atlas-mark="1"><b>Query</b></div><div class="atlas-packet right" data-atlas-mark="2"><b>Report</b></div><div class="atlas-packet left" data-atlas-mark="3"><b>ACK</b></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Discovery stages"><button type="button" data-atlas-step="0" aria-pressed="true">Announce</button><button type="button" data-atlas-step="1" aria-pressed="false">Query</button><button type="button" data-atlas-step="2" aria-pressed="false">Report</button><button type="button" data-atlas-step="3" aria-pressed="false">ACK</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The relay announces its identity over Ethernet EtherType 0x88B5. It does not need the controller’s IP address.</li><li data-atlas-note="1">The controller issues a challenge to the enrolled agent.</li><li data-atlas-note="2">The relay returns radio and link observations bound to the challenge.</li><li data-atlas-note="3">The controller acknowledges the same exchange. Its topology state records the enrolled relay and fresh telemetry.</li></ol>
+        <footer><p>In a 90-second two-router trial, all 49 distinct v3 reports received matching ACKs. The controller queued zero parent changes.</p><a href="validation/evidence/t2-parent-admission-rc1-2026-11-30/README.md">See the paired report trace <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-1">
+      <summary>Enrollment</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Physical T2 commissioning</span><h3>How a station earns a binding</h3></header>
+        <div class="atlas-plot"><div class="atlas-binding"><div class="atlas-input" data-atlas-mark="0"><small>Relay observation</small><strong>Station MAC</strong><span>SAE · PMF required</span></div><div class="atlas-input" data-atlas-mark="1"><small>Root observation</small><strong>AP membership</strong><span>Authorized station</span></div><div class="atlas-junction" aria-hidden="true"><i></i><i></i></div><div class="atlas-output" data-atlas-mark="2"><small>Commissioned identity</small><strong>Node ID ↔ station MAC</strong></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Enrollment stages"><button type="button" data-atlas-step="0" aria-pressed="true">Read the station</button><button type="button" data-atlas-step="1" aria-pressed="false">Check the AP</button><button type="button" data-atlas-step="2" aria-pressed="false">Bind the identity</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The relay reports its station MAC and the BSSID of its completed SAE association. Its current profile requires protected management frames.</li><li data-atlas-note="1">The root checks the same BSSID, an authorized station row, and the enrolled relay’s fresh control report.</li><li data-atlas-note="2">The validator checks the enrolled node against the station and AP observations before accepting the administrative binding.</li></ol>
+        <footer><p>The physical validator accepted one matching enrolled station. Repeating the installation preserved the existing binding.</p><a href="validation/evidence/t2-parent-commission-2026-11-30/README.md">Inspect commissioning evidence <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-2">
+      <summary>Airtime</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Worked example · paired simulation results</span><h3>How direction changes the airtime bill</h3></header>
+        <div class="atlas-plot"><div class="atlas-air"><div class="atlas-readings"><div class="atlas-stat"><strong>2.4 <em>Gb/s</em></strong><span>Example AP transmit PHY</span></div><div class="atlas-stat"><strong>0.6 <em>Gb/s</em></strong><span>Example AP receive PHY</span></div></div><p>Share of bytes <span data-atlas-bytes>25% TX · 75% RX</span></p><div class="atlas-meter" aria-hidden="true"><i style="width:25%" data-atlas-bytebar></i></div><p>Share of airtime <span data-atlas-time>8% TX · 92% RX</span></p><div class="atlas-meter" aria-hidden="true"><i style="width:7.6923%" data-atlas-timebar></i></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Airtime stages"><button type="button" data-atlas-step="0" aria-pressed="true">25% TX</button><button type="button" data-atlas-step="1" aria-pressed="false">50% TX</button><button type="button" data-atlas-step="2" aria-pressed="false">75% TX</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">At 25% TX and 75% RX, the slower RX direction consumes about 92% of airtime.</li><li data-atlas-note="1">Evenly split bytes consume 20% of airtime in TX and 80% in RX at these example rates.</li><li data-atlas-note="2">At 75% TX and 25% RX, the slower RX direction still consumes about 57% of airtime.</li></ol>
+        <footer><p>The planner uses directional bytes and PHY rates when airtime counters are unavailable. Across 4,800 simulated radio episodes, the revised mixed-flow fallback gained 2.51–2.57% in aggregate delivery. Slowest-client delivery fell 0.87–1.06%.</p><a href="validation/evidence/t2-asymmetric-airtime-game/README.md">Compare both simulation seeds <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-3">
+      <summary>Service limits</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Physical T2 · relay to root · 160 MHz</span><h3>How much traffic still meets the deadline?</h3></header>
+        <div class="atlas-plot"><div class="atlas-bars"><div class="atlas-axis"><span>Offered Gb/s</span><span>TCP echo p95 · worst window</span></div><div class="atlas-barrow" data-atlas-mark="0"><b>2.1000</b><div class="atlas-track"><i style="width:72.00%"></i><strong>20.22 ms</strong></div></div><div class="atlas-barrow" data-atlas-mark="1"><b>1.6800</b><div class="atlas-track"><i style="width:43.20%"></i><strong>12.14 ms</strong></div></div><div class="atlas-barrow" data-atlas-mark="2"><b>1.3440</b><div class="atlas-track"><i style="width:38.45%"></i><strong>10.80 ms</strong></div></div><div class="atlas-barrow" data-atlas-mark="3"><b>1.0752</b><div class="atlas-track"><i style="width:34.13%"></i><strong>9.58 ms</strong></div></div><div class="atlas-chartkey"><i></i> 10 ms budget</div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Service limits stages"><button type="button" data-atlas-step="0" aria-pressed="true">2.1000 Gb/s</button><button type="button" data-atlas-step="1" aria-pressed="false">1.6800 Gb/s</button><button type="button" data-atlas-step="2" aria-pressed="false">1.3440 Gb/s</button><button type="button" data-atlas-step="3" aria-pressed="false">1.0752 Gb/s</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">Goodput exceeded 2 Gb/s in both repeats. TCP echo p95 reached 17.81 and 20.22 ms, and the bulk senders retransmitted.</li><li data-atlas-note="1">The measured window delivered 1.676 Gb/s with a 12.14 ms application p95 and zero bulk retransmissions.</li><li data-atlas-note="2">The receiver delivered 1.342 Gb/s. Application p95 was 10.80 ms, above the 10 ms budget.</li><li data-atlas-note="3">Two repeats delivered 1.073 Gb/s. All 320 echoes met the 80 ms deadline, with p95 of 9.58 and 9.28 ms and zero bulk retransmissions.</li></ol>
+        <footer><p>Each window scheduled 160 one-kilobyte TCP echoes during the bulk transfer. The fallback budget required at least 98% of the offered payload and a p95 of 10 ms or less in both repeats.</p><a href="validation/evidence/t2-application-calibration-replay/README.md">Replay the application deadlines <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-4">
+      <summary>Wired failover</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">Physical T2 · dedicated service route</span><h3>One socket across a carrier fault</h3></header>
+        <div class="atlas-plot"><div class="atlas-route"><b>Relay</b><div class="atlas-paths"><div class="atlas-path atlas-wire"><span>Ethernet VLAN</span><i></i></div><div class="atlas-path atlas-wifi"><span>Wi-Fi standby</span><i></i></div></div><b>Service</b></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Wired failover stages"><button type="button" data-atlas-step="0" aria-pressed="true">Ethernet</button><button type="button" data-atlas-step="1" aria-pressed="false">Wi-Fi fallback</button><button type="button" data-atlas-step="2" aria-pressed="false">Ethernet return</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The private service uses Ethernet. Both ends retain the same application socket and addresses throughout the trial.</li><li data-atlas-note="1">After carrier loss the agent checks the independent Wi-Fi path, moves its dedicated source and verifies TCP service.</li><li data-atlas-note="2">After carrier returns, the agent verifies the wired path before moving the service back. The original connection continues.</li></ol>
+        <footer><p>Four original connections each delivered 420 ordered records in both directions. In one trial reverse payload resumed after carrier returned. All four carried data on Ethernet again within 4.476 seconds of return.</p><a href="validation/evidence/t2-carrier-wake-abba/README.md">Inspect per-direction socket traces <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+    <details class="atlas-view" name="mesh-atlas-panels" id="atlas-5">
+      <summary>Multi-link recovery</summary>
+      <div class="atlas-plate" data-stage="0">
+        <header><span class="atlas-scope">OpenWrt guest · two simulated radio links</span><h3>When the protected pair has already rejoined</h3></header>
+        <div class="atlas-plot"><div class="atlas-probes"><div class="atlas-proberow" data-atlas-mark="0"><div><strong>Earlier build</strong><span>5/80 probes</span></div><div class="atlas-ticks" aria-hidden="true" style="--portion:6.25%"></div></div><div class="atlas-proberow" data-atlas-mark="1"><div><strong>Rejoin during check</strong><span>80/80 probes</span></div><div class="atlas-ticks" aria-hidden="true" style="--portion:100.0%"></div></div><div class="atlas-proberow" data-atlas-mark="2"><div><strong>Rejoin after enable</strong><span>80/80 probes</span></div><div class="atlas-ticks" aria-hidden="true" style="--portion:100.0%"></div></div></div></div>
+        <div class="atlas-stepbar" hidden><div role="group" aria-label="Multi-link recovery stages"><button type="button" data-atlas-step="0" aria-pressed="true">Earlier supervisor</button><button type="button" data-atlas-step="1" aria-pressed="false">Recheck the pair</button><button type="button" data-atlas-step="2" aria-pressed="false">Keep forwarding</button></div><button type="button" class="atlas-play" aria-pressed="false" aria-label="Play sequence">▶ Play</button></div>
+        <ol class="atlas-notes"><li data-atlas-note="0">The earlier supervisor disabled both recovered APs after an old fault. Five of 80 primary probes returned.</li><li data-atlas-note="1">The corrected supervisor rechecks the two protected member stations and active-link masks after the controlled rejoin.</li><li data-atlas-note="2">Across both corrected rejoin timings, both members stayed authorized and all 80 primary probes returned in each window.</li></ol>
+        <footer><p>These windows began after rejoin in mac80211_hwsim. Survival of an unplanned physical member outage remains unverified.</p><a href="validation/evidence/hwsim-ap-guarded-recovery/independent-rejoin.md">Read the controlled recovery test <span aria-hidden="true">↗</span></a></footer>
+      </div>
+    </details>
+</section>
+
 <section class="wrap" id="architecture" aria-labelledby="arch-t">
   <div class="sec-head">
     <span class="sec-no">/ 06</span>
