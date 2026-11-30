@@ -175,9 +175,10 @@ func (o *observedNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 // LinkBackhaul flag — the high-confidence, measured half of the topology that
 // the 1905-observed links only approximate.
 type measuredNeighbors struct {
-	src    *radio.Source
-	peers  peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
-	health *linkHealthTracker
+	src     *radio.Source
+	peers   peerProvider // optional: known peers to read by-MAC (QCA dumps are empty)
+	health  *linkHealthTracker
+	retries map[stationCounterKey]stationRetryWindow
 }
 
 // measuredPeer is a peer whose metrics must be read by a doit GET_STATION by MAC
@@ -202,6 +203,11 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 	}
 	caps := m.src.Snapshot()
 	n := 0
+	for key, sample := range m.retries {
+		if now.Sub(sample.at) > maxRetryWindow {
+			delete(m.retries, key)
+		}
+	}
 	for _, r := range caps.Radios {
 		if n >= len(dst) || r.Netdev == "" {
 			continue
@@ -214,6 +220,10 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 		if err != nil {
 			continue
 		}
+		var survey *nlwifi.Survey
+		if len(stas) > 0 {
+			survey = measuredInUseSurvey(idx)
+		}
 		for _, s := range stas {
 			if n >= len(dst) {
 				break
@@ -222,18 +232,7 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			if r.Backhaul {
 				flags |= wmproto.LinkBackhaul
 			}
-			ms := s.InactiveMs
-			if ms > 0xffff {
-				ms = 0xffff
-			}
-			dst[n] = wmproto.LinkRecord{
-				LocalRadio: r.Index,
-				Peer:       s.MAC,
-				RSSI:       s.SignalDBm,
-				AgeMs:      uint16(ms),
-				Confidence: 200, // measured via nl80211, high confidence
-				Flags:      flags,
-			}
+			dst[n] = m.stationRecord(idx, r.Index, s, survey, flags, now)
 			n++
 		}
 	}
@@ -253,29 +252,15 @@ func (m *measuredNeighbors) Links(dst []wmproto.LinkRecord, now time.Time) int {
 			if err != nil || !ok {
 				continue
 			}
+			survey := measuredInUseSurvey(idx)
 			flags := wmproto.LinkBidirectional
 			if pr.Backhaul {
 				flags |= wmproto.LinkBackhaul
 				if m.health != nil {
-					var survey *nlwifi.Survey
-					if sv, ok, err := nlwifi.SurveyInUse(idx); err == nil && ok {
-						survey = &sv
-					}
 					flags |= m.health.observeOnInterface(pr.LocalRadio, st, survey, now, pr.StaIfName)
 				}
 			}
-			ms := st.InactiveMs
-			if ms > 0xffff {
-				ms = 0xffff
-			}
-			dst[n] = wmproto.LinkRecord{
-				LocalRadio: pr.LocalRadio,
-				Peer:       pr.MAC,
-				RSSI:       st.SignalDBm,
-				AgeMs:      uint16(ms),
-				Confidence: 200,
-				Flags:      flags,
-			}
+			dst[n] = m.stationRecord(idx, pr.LocalRadio, st, survey, flags, now)
 			n++
 		}
 	}
