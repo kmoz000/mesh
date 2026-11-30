@@ -10,6 +10,7 @@ sys=${WMESH_SYS_ROOT:-/sys}
 boot_file=${WMESH_BOOT_ID_FILE:-/proc/sys/kernel/random/boot_id}
 up_file=${WMESH_UPTIME_FILE:-/proc/uptime}
 self=$stage/guard
+holder=${WMESH_MLD_HOLDER:-$(dirname "$0")/t2-private-mld-hold.bin}
 parent=wmbhmld0
 fallback=wmbhsta0
 five=cml5
@@ -119,12 +120,25 @@ cleanup() {
         sleep 1; i=$((i+1))
     done
     for n in "$six" "$five"; do
-        [ -f "$stage/$n.identity" ] || continue
-        if ! iface "$n"; then rm -f "$stage/$n.identity"; continue; fi
-        member_match "$n" || fail "foreign_or_changed_member_$n"
-        iw dev "$n" del || fail "delete_failed_$n"
-        rm -f "$stage/$n.identity"
+        [ ! -f "$stage/$n.identity" ] || ! iface "$n" || member_match "$n" || fail "foreign_or_changed_member_$n"
     done
+    # The holder takes this lock before checking stop-station, and holds
+    # it across NEW, recording the receipt, and closing its netlink socket.
+    # Killing by pidfd handles a suspended owner without deleting by name.
+    (
+        exec 8<"$stage/socket.lock"
+        i=0; until flock -n 8; do
+            (cd "$stage" && ./holder stop) || exit 1
+            i=$((i+1)); [ "$i" -le 6 ] || exit 1; sleep 1
+        done
+        i=0; while [ "$i" -lt 5 ]; do
+            if ! iface "$five" && ! iface "$six" &&
+                [ ! -e "$(net "$parent")/lower_$five" ] && [ ! -e "$(net "$parent")/lower_$six" ] &&
+                [ "$(stamp "$parent")" = "$(value parent.identity)" ]; then exit 0; fi
+            i=$((i+1)); sleep 1
+        done
+        exit 1
+    ) || fail holder_or_member_still_present
     : > "$stage/restored"
     rm -f "$stage/owner"
 }
@@ -138,10 +152,13 @@ arm)
     [ "$freq5" -ge 5180 ] && [ "$freq5" -le 5825 ] && [ "$freq6" -ge 5955 ] && [ "$freq6" -le 7115 ] || fail frequency_out_of_band
     [ -f "$sae" ] && [ ! -L "$sae" ] && [ "$(stat -c '%u:%a:%s' "$sae")" = 0:600:65 ] && grep -Eq '^[[:xdigit:]]{64}$' "$sae" || fail bad_sae_file
     [ ! -e "$stage" ] || fail stage_occupied
+    [ -f "$holder" ] && [ ! -L "$holder" ] && [ "$(stat -c '%u:%a' "$holder")" = 0:700 ] || fail missing_private_mld_holder
+    command -v flock >/dev/null || fail missing_flock
     preflight
     mkdir "$stage"; chmod 700 "$stage"
     [ "$(stat -c '%u:%a' "$stage")" = 0:700 ] || fail unsafe_stage
     cp "$0" "$self"; chmod 700 "$self"
+    cp "$holder" "$stage/holder"; chmod 700 "$stage/holder"; : >"$stage/socket.lock"
     boot > "$stage/boot_id"; stamp "$parent" > "$stage/parent.identity"
     printf '%s\n' "$(cat /proc/sys/kernel/random/uuid)" > "$stage/owner"
     echo $(( $(uptime) + 180 )) > "$stage/deadline"
@@ -150,10 +167,11 @@ arm)
         i=$((i+1)); [ "$i" -le 5 ] || fail watcher_not_ready; sleep 1
     done
     trap 'sh "$self" cleanup >/dev/null 2>&1 || true' EXIT
-    iw phy phy2 interface add "$five" type managed mld_iface "$parent"
-    stamp "$five" > "$stage/$five.identity"
-    iw phy phy4 interface add "$six" type managed mld_iface "$parent"
-    stamp "$six" > "$stage/$six.identity"
+    (cd "$stage" && exec nohup ./holder hold) >"$stage/holder.log" 2>&1 </dev/null & member_pid=$!
+    i=0; until [ -f "$stage/socket.ready" ]; do
+        kill -0 "$member_pid" 2>/dev/null || fail member_holder_failed
+        i=$((i+1)); [ "$i" -le 8 ] || fail member_holder_timeout; sleep 1
+    done
     member_match "$five" && member_match "$six" && parent_ok || fail created_identity_mismatch
     write_receipt
     trap - EXIT
@@ -173,6 +191,8 @@ check)
     [ ! -e "$stage/stop-station" ] && [ "$(( $(value deadline) - $(uptime) ))" -ge 20 ] || fail stopping_or_deadline_too_close
     p=$(value watch.pid)
     kill -0 "$p" 2>/dev/null && [ "$(pid_ticks "$p")" = "$(value watch.start_ticks)" ] || fail watcher_dead_or_reused
+    read -r sp st < "$stage/socket.pid"
+    [ -f "$stage/socket.ready" ] && [ "$(pid_ticks "$sp")" = "$st" ] && kill -0 "$sp" || fail member_holder_dead
     parent_ok && fallback_ok && member_match "$five" && member_match "$six" || fail identity_or_fallback_changed
     count=0; for d in "$(net "$parent")"/lower_*; do [ -e "$d" ] && count=$((count+1)); done
     [ "$count" -eq 2 ] || fail foreign_parent_slave

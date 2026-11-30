@@ -71,6 +71,28 @@ case "$*" in *'route get'*) echo '10.98.98.1 from 10.98.98.2 dev wmbhsta0';; *'a
         (self.bin / "ping").write_text("#!/bin/sh\nexit 0\n")
         for n in ("iw", "wpa_cli", "ip", "ping"):
             (self.bin / n).chmod(0o755)
+        # Model the holder protocol only. The separate Linux hwsim test kills
+        # a creator before any member receipt and exercises real kernel cleanup.
+        self.holder = self.root / "fixture-holder"
+        self.holder.write_text("""#!/bin/sh
+set -eu
+if [ "$1" = stop ]; then : > release; exit 0; fi
+exec 8<>socket.lock; flock -x 8
+[ ! -e stop-station ] || exit 0
+echo "$$ $(awk '{print $22}' /proc/$$/stat)" >socket.pid
+for pair in 'phy2 cml5' 'phy4 cml6'; do
+ set -- $pair
+ iw phy "$1" interface add "$2" type managed mld_iface wmbhmld0
+ echo "300:02:ca:fe:00:00:01:$1" >"$2.identity"
+done
+echo 1 >socket.ready
+while [ ! -e release ]; do sleep .1; done
+for n in cml5 cml6; do
+ d="$WMESH_SYS_ROOT/class/net/$n"
+ [ ! -d "$d" ] || [ "$(cat "$d/address")" != 02:ca:fe:00:00:01 ] || iw dev "$n" del
+done
+""")
+        self.holder.chmod(0o700)
         self.log = self.root / "iw.log"
         self.env = os.environ | {
             "PATH": str(self.bin) + ":" + os.environ["PATH"],
@@ -79,6 +101,7 @@ case "$*" in *'route get'*) echo '10.98.98.1 from 10.98.98.2 dev wmbhsta0';; *'a
             "WMESH_BOOT_ID_FILE": str(self.boot),
             "WMESH_UPTIME_FILE": str(self.up),
             "WMESH_IW_LOG": str(self.log),
+            "WMESH_MLD_HOLDER": str(self.holder),
         }
 
     def _net(self, name, phy, idx, mac):
@@ -117,6 +140,19 @@ case "$*" in *'route get'*) echo '10.98.98.1 from 10.98.98.2 dev wmbhsta0';; *'a
         self._run("cleanup", ok=False)
         self.assertTrue((self.sys / "class/net/cml5").exists())
         mac.write_text("02:ca:fe:00:00:01")
+        self._run("cleanup")
+
+    def test_unrecorded_foreign_member_never_counts_as_restored(self):
+        self._arm()
+        (self.stage / "cml5.identity").unlink()
+        mac = self.sys / "class/net/cml5/address"
+        mac.write_text("02:ca:fe:99:99:99")
+        self._run("cleanup", ok=False)
+        self.assertFalse((self.stage / "restored").exists())
+        self.assertTrue(mac.exists())
+        self.assertTrue((self.sys / "class/net/wmbhmld0").exists())
+        # Simulate the external owner releasing its own replacement.
+        subprocess.run(["iw", "dev", "cml5", "del"], env=self.env, check=True)
         self._run("cleanup")
 
     def test_occupied_spare_phy_rejected_before_stage(self):

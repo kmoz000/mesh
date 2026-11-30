@@ -360,7 +360,18 @@ func (c *Client) NewOwnedFourAddrStation(phy int, name string) (Interface, [6]by
 	return c.createInterfaceReceipt(phy, name, nl80211IftypeStation, true, true)
 }
 
-func (c *Client) createInterfaceReceipt(phy int, name string, mode uint32, fourAddr, socketOwned bool) (Interface, [6]byte, error) {
+// NewOwnedQSDKMLDStation uses the QSDK iw NEW_INTERFACE attribute for
+// mld_iface. The caller must qualify the vendor ABI and verify master/lower
+// links independently. A socket-owned member vanishes if this client dies.
+func (c *Client) NewOwnedQSDKMLDStation(phy int, name, parent string) (Interface, [6]byte, error) {
+	if len(parent) == 0 || len(parent) > 15 || strings.IndexByte(parent, 0) >= 0 || parent == name {
+		return Interface{}, [6]byte{}, ErrInvalid
+	}
+	const qsdkMLDInterface = 352
+	return c.createInterfaceReceipt(phy, name, nl80211IftypeStation, false, true, stringAttr(qsdkMLDInterface, parent))
+}
+
+func (c *Client) createInterfaceReceipt(phy int, name string, mode uint32, fourAddr, socketOwned bool, extra ...attribute) (Interface, [6]byte, error) {
 	var it Interface
 	var mac [6]byte
 	if (mode != nl80211IftypeStation && mode != nl80211IftypeAP) || phy < 0 || len(name) == 0 || len(name) > 15 || strings.IndexByte(name, 0) >= 0 {
@@ -370,6 +381,7 @@ func (c *Client) createInterfaceReceipt(phy int, name string, mode uint32, fourA
 	createAttrs := []attribute{
 		u32attr(nl80211AttrWiphy, uint32(phy)), stringAttr(nl80211AttrIfname, name), u32attr(nl80211AttrIftype, mode),
 	}
+	createAttrs = append(createAttrs, extra...)
 	if socketOwned {
 		createAttrs = append(createAttrs, attribute{typ: socketOwner})
 	}
