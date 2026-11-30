@@ -38,7 +38,10 @@ func radioPeerRate(args []string) error {
 		stationErr = errors.New("nl80211 station identity mismatch")
 	}
 	if stationErr == nil {
-		o.TXPHY, o.RXPHY, o.InactiveMs = st.TXPHY, st.RXPHY, st.InactiveMs
+		o.TXPHY, o.RXPHY = st.TXPHY, st.RXPHY
+		if st.HaveInactive {
+			o.InactiveMs = &st.InactiveMs
+		}
 		if st.HaveTx {
 			o.TX = &st.TxBitrate100kbps
 		}

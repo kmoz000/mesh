@@ -18,7 +18,7 @@ type peerRateReport struct {
 	Peer         string              `json:"peer_mac"`
 	TX           *uint32             `json:"nl80211_tx_100kbps,omitempty"`
 	RX           *uint32             `json:"nl80211_rx_100kbps,omitempty"`
-	InactiveMs   uint32              `json:"station_inactive_ms,omitempty"`
+	InactiveMs   *uint32             `json:"station_inactive_ms,omitempty"`
 	Native       *peerstats.Rates    `json:"qsdk_data_rate,omitempty"`
 	NativeRead   time.Time           `json:"qsdk_read_finished_at"`
 	NativeError  string              `json:"qsdk_read_error,omitempty"`
@@ -51,10 +51,12 @@ func (r *peerRateReport) compare(now time.Time, identityMismatch bool) {
 			status, reason = "uncomparable", "invalid_read_time"
 		case now.Sub(nl) > 10*time.Second || now.Sub(qs) > 10*time.Second:
 			status, reason = "stale", "read_older_than_10s"
-		case r.InactiveMs > 10_000:
+		case r.InactiveMs != nil && *r.InactiveMs > 10_000:
 			status, reason = "stale", "station_idle_over_10s"
 		case nl.Sub(qs).Abs() > 2*time.Second:
 			status, reason = "uncomparable", "read_times_over_2s_apart"
+		case r.InactiveMs == nil:
+			status, reason = "uncomparable", "station_age_unreported"
 		}
 	}
 	r.Comparison.TX = compareDirection(r.TX, tx, status, reason)
@@ -70,7 +72,8 @@ func compareDirection(nl, native *uint32, status, reason string) rateComparison 
 	if native != nil && *native > 0 {
 		c.NativeKbps = native
 	}
-	if c.Status != "" {
+	// A missing age only obscures freshness when both rate readings exist.
+	if c.Status != "" && (c.Reason != "station_age_unreported" || c.NetlinkKbps != nil && c.NativeKbps != nil) {
 		return c
 	}
 	if c.NetlinkKbps != nil && c.NativeKbps != nil {
