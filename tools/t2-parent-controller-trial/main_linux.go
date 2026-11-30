@@ -45,6 +45,7 @@ type spec struct {
 	OwnerStart, OldStart string
 	Registration         instance
 	Seconds              int
+	Relay                *relaySpec
 }
 
 func (s spec) private(name string) string { return filepath.Join(s.Base, "private", name) }
@@ -184,16 +185,29 @@ func fresh(s spec, since time.Time) bool {
 		return false
 	}
 	var v struct {
-		At        time.Time
-		Role      string
-		NodeID    string `json:"node_id"`
-		NetworkID string `json:"network_id"`
+		At         time.Time
+		Role       string
+		NodeID     string `json:"node_id"`
+		NetworkID  string `json:"network_id"`
+		Controller struct {
+			ID    string
+			Alive bool
+		}
+		Backhaul struct {
+			Managed, Up bool
+			Interface   string
+			Path        string `json:"selected_path"`
+		}
 	}
 	if json.NewDecoder(io.LimitReader(f, 4<<20)).Decode(&v) != nil {
 		return false
 	}
 	a := s.Registration.Command
-	return v.Role == "controller" && v.NodeID == a[9] && v.NetworkID == a[3] && !v.At.Before(since.Truncate(time.Second)) && time.Since(v.At) >= -time.Second && time.Since(v.At) < 15*time.Second
+	timely := v.NetworkID == a[3] && !v.At.Before(since.Truncate(time.Second)) && time.Since(v.At) >= -time.Second && time.Since(v.At) < 15*time.Second
+	if s.Relay != nil {
+		return timely && v.Role == "agent" && v.NodeID == a[13] && v.Controller.ID == a[5] && v.Controller.Alive && v.Backhaul.Managed && v.Backhaul.Up && v.Backhaul.Interface == s.Relay.Station && v.Backhaul.Path == "single"
+	}
+	return timely && v.Role == "controller" && v.NodeID == a[9]
 }
 func waitLive(s spec, candidate bool, since time.Time, limit time.Duration) (instance, string, error) {
 	exe := live
@@ -201,7 +215,7 @@ func waitLive(s spec, candidate bool, since time.Time, limit time.Duration) (ins
 	if candidate {
 		exe = s.private("cameshd")
 		argv = append([]string{exe}, argv[1:]...)
-		argv = append(argv, addArgs...)
+		argv = append(argv, s.extraArgs()...)
 	}
 	var observedPID int
 	var observedStart string
@@ -214,6 +228,12 @@ func waitLive(s spec, candidate bool, since time.Time, limit time.Duration) (ins
 				since = time.Now()
 			}
 			if e == nil && fresh(s, since) {
+				if s.Relay != nil {
+					if err := s.verifyRelayState(i.PID); err != nil {
+						time.Sleep(200 * time.Millisecond)
+						continue
+					}
+				}
 				return i, t, nil
 			}
 		}
@@ -261,7 +281,7 @@ func launcher(s spec) string {
 		fmt.Fprintf(&b, " && [ \"${%d}\" = %s ]", i+1, quote(x))
 	}
 	fmt.Fprintf(&b, "; then\n exec %s \"$@\"", quote(s.private("cameshd")))
-	for _, x := range addArgs {
+	for _, x := range s.extraArgs() {
 		fmt.Fprintf(&b, " %s", quote(x))
 	}
 	fmt.Fprintf(&b, "\nfi\nexec %s \"$@\"\n", quote(s.old()))
@@ -315,7 +335,7 @@ func rollback(s spec) error {
 		if _, oldErr := checkPID(i, live, s.Registration.Command); oldErr != nil {
 			exe := s.private("cameshd")
 			argv := append([]string{exe}, s.Registration.Command[1:]...)
-			argv = append(argv, addArgs...)
+			argv = append(argv, s.extraArgs()...)
 			t, e := checkPID(i, exe, argv)
 			if e != nil {
 				return errors.New("unrecognized process during rollback")
@@ -392,7 +412,7 @@ func watch(s spec) error {
 	}
 	return last
 }
-func setup(candidate, oldHash, newHash string, secs int) (s spec, err error) {
+func setup(candidate, oldHash, newHash string, secs int, relay *relaySpec) (s spec, err error) {
 	if os.Geteuid() != 0 || secs < 25 || secs > 180 || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(oldHash) || !regexp.MustCompile("^[0-9a-f]{64}$").MatchString(newHash) || oldHash == newHash {
 		return s, errors.New("need root, separate SHA256 digests and 25..180 seconds")
 	}
@@ -419,14 +439,18 @@ func setup(candidate, oldHash, newHash string, secs int) (s spec, err error) {
 		return s, e
 	}
 	a := i.Command
-	if len(a) != 12 || a[0] != live || a[1] != "controller" || a[2] != "-net" || a[4] != "-state" || a[5] != "/tmp/wmesh-state.txt" || a[6] != "-status" || a[7] != status || a[8] != "-id" || a[10] != "-agents" || a[11] != "/etc/wmeshd/agents.txt" || !regexp.MustCompile("^[0-9a-f]{16}$").MatchString(a[3]) || !regexp.MustCompile("^[0-9a-f]{32}$").MatchString(a[9]) || i.Env["WMESH_AP_MODE"] != "root" || len(i.Env) != 3 || i.Env["WMESH_BACKHAUL_4ADDR"] != "1" || (i.Env["WMESH_GPS"] != "1" && i.Env["WMESH_GPS"] != "0") || i.Respawn.Timeout != 5 || i.Respawn.Retry < 3 {
+	if relay != nil {
+		if e := relay.registration(i); e != nil {
+			return s, e
+		}
+	} else if len(a) != 12 || a[0] != live || a[1] != "controller" || a[2] != "-net" || a[4] != "-state" || a[5] != "/tmp/wmesh-state.txt" || a[6] != "-status" || a[7] != status || a[8] != "-id" || a[10] != "-agents" || a[11] != "/etc/wmeshd/agents.txt" || !regexp.MustCompile("^[0-9a-f]{16}$").MatchString(a[3]) || !regexp.MustCompile("^[0-9a-f]{32}$").MatchString(a[9]) || i.Env["WMESH_AP_MODE"] != "root" || len(i.Env) != 3 || i.Env["WMESH_BACKHAUL_4ADDR"] != "1" || (i.Env["WMESH_GPS"] != "1" && i.Env["WMESH_GPS"] != "0") || i.Respawn.Timeout != 5 || i.Respawn.Retry < 3 {
 		return s, errors.New("unrecognized root registration or respawn policy")
 	}
 	t, e := checkPID(i, live, a)
 	if e != nil {
 		return s, e
 	}
-	s = spec{Registration: i, Old: oldHash, New: newHash, Seconds: secs, OwnerPID: os.Getpid(), OldPID: i.PID, OldStart: t}
+	s = spec{Relay: relay, Registration: i, Old: oldHash, New: newHash, Seconds: secs, OwnerPID: os.Getpid(), OldPID: i.PID, OldStart: t}
 	if !fresh(s, time.Now().Add(-15*time.Second)) {
 		return s, errors.New("baseline root status is stale or wrong")
 	}
@@ -462,9 +486,15 @@ func setup(candidate, oldHash, newHash string, secs int) (s spec, err error) {
 	if e != nil || hash != newHash {
 		return s, errors.New("staged candidate digest mismatch")
 	}
-	out, e := exec.Command(s.private("cameshd"), "parent-capable", "root", "-admin-bindings", admin, "-agents", a[11], "-net", a[3], "-id", a[9]).CombinedOutput()
-	if e != nil {
-		return s, fmt.Errorf("candidate root commissioning preflight: %w: %s", e, out)
+	if relay != nil {
+		if e = s.preflightRelay(); e != nil {
+			return s, e
+		}
+	} else {
+		out, e := exec.Command(s.private("cameshd"), "parent-capable", "root", "-admin-bindings", admin, "-agents", a[11], "-net", a[3], "-id", a[9]).CombinedOutput()
+		if e != nil {
+			return s, fmt.Errorf("candidate root commissioning preflight: %w: %s", e, out)
+		}
 	}
 	if e = os.WriteFile(s.old(), nil, 0500); e != nil {
 		return s, e
@@ -482,7 +512,7 @@ func setup(candidate, oldHash, newHash string, secs int) (s spec, err error) {
 	e = os.WriteFile(s.private("plan"), j, 0600)
 	return s, e
 }
-func trial(candidate, oldHash, newHash string, secs int) error {
+func trial(candidate, oldHash, newHash string, secs int, relay *relaySpec) error {
 	lock, e := os.OpenFile(trialLock, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0600)
 	if e != nil {
 		return e
@@ -495,7 +525,7 @@ func trial(candidate, oldHash, newHash string, secs int) error {
 	if e = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); e != nil {
 		return e
 	}
-	s, e := setup(candidate, oldHash, newHash, secs)
+	s, e := setup(candidate, oldHash, newHash, secs, relay)
 	if e != nil {
 		return e
 	}
@@ -539,6 +569,14 @@ func trial(candidate, oldHash, newHash string, secs int) error {
 	if e != nil || t != s.OldStart {
 		return errors.New("original process changed")
 	}
+	if s.Relay != nil {
+		if e = s.verifyRelayState(i.PID); e != nil {
+			return e
+		}
+		if e = s.verifyMarker(); e != nil {
+			return e
+		}
+	}
 	since := time.Now()
 	if e = terminateOwned(s, i, s.old(), s.Registration.Command, t); e != nil {
 		return e
@@ -577,8 +615,17 @@ func main() {
 		o := flag.String("old-sha256", "", "stock ELF digest")
 		n := flag.String("new-sha256", "", "candidate ELF digest")
 		d := flag.Int("seconds", 45, "watchdog duration from arm")
+		station := flag.String("relay-station", "", "measured single-link relay station")
+		rootIP := flag.String("relay-root-ip", "", "independently verified root forwarding IPv4")
+		sourceIP := flag.String("relay-source-ip", "", "independently measured station source IPv4")
+		single := flag.Bool("relay-single-only", false, "require a single-only relay registration with no MLO or failover environment")
+		marker := flag.String("relay-owner-marker", "", "optional independently commissioned fresh parent-owner file")
 		flag.Parse()
-		e = trial(*c, *o, *n, *d)
+		var relay *relaySpec
+		if *single || *station != "" || *rootIP != "" || *sourceIP != "" || *marker != "" {
+			relay = &relaySpec{SingleOnly: *single, Station: *station, RootIP: *rootIP, SourceIP: *sourceIP, Marker: *marker}
+		}
+		e = trial(*c, *o, *n, *d, relay)
 	}
 	if e != nil {
 		fmt.Fprintln(os.Stderr, e)

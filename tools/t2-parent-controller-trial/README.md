@@ -24,3 +24,17 @@ Guest ELF SHA-256 was `87db35fde08e24ecbafd4f0d267c639e6b84d87b98291759f45dbcf2c
 | Candidate exited during trial | Procd restarted candidate PID 25907 as PID 26135. A version query still executed the legacy ELF. On early abort the public launcher was detached before candidate TERM. Stock PID 26249, original registration and fresh status were verified. |
 
 The guest checks found zero residual trial mounts and the original stock executable digest after the interrupted and respawn cases. Persistent storage and registration for the guest test fixture were removed after qualification.
+
+## Bounded relay handover
+
+The relay uses the same read-only launcher mount, pidfd supervision and router-local rollback. Supply the station, root IPv4 and source IPv4 previously verified by the relay future-init renderer. The default T2 relay profile requires its fifteen original environment settings, including MLO preference and its single-link fallback route. A single-only radio fixture can explicitly use `-relay-single-only`, which requires the MLO and route settings to be absent.
+
+```sh
+/tmp/controller-trial -candidate "$STAGE/cameshd" -old-sha256 "$STOCK_SHA" \
+  -new-sha256 "$CI_SHA" -seconds 75 -relay-station "$STATION" \
+  -relay-root-ip "$ROOT_IP" -relay-source-ip "$SOURCE_IP"
+```
+
+For explicit adoption of the current station profile, add `-relay-owner-marker "$STAGE/parent-owner"` immediately after independent commissioning. The guard verifies the proof's root-owned private location, freshness and four fields against the running supplicant. Both the guard and candidate validate the proof for their own operation. The guard never creates or refreshes it. The 30-second proof lifetime governs admission. The requested watchdog duration governs relay rollback.
+
+Before either binary is accepted, the guard verifies the registered process and argv, full original procd registration, fresh status, relay's assigned live controller, selected single path, source-bound route, unchanged kernel station index and WPA3 association. It rejects a second agent process on the same mesh. The candidate receives the original agent argv plus exactly the future-init parent flags and any explicitly supplied proof path. Ordinary invocations of the registered binary still execute stock. A missing `private/restored` receipt means restoration has not been verified. If an independent radio owner changes the association, the guard preserves that owner's state and reports the mismatch.
