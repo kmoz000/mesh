@@ -354,7 +354,7 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "mlo-survivor", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -375,12 +375,45 @@ def main():
         print(vm(" ".join(a.rest), check=False))
         return
     push(a.bin)
-    if a.cmd in ("client-roam", "mlo-survivor"):
+    if a.cmd in ("client-roam", "mlo-survivor", "mlo-service-fallback"):
         probe = os.path.join(DIR, "t2-probe")
         env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
         subprocess.run(["go", "build", "-trimpath", "-o", probe, "./tools/t2-probe"], cwd=ROOT, env=env, check=True)
         with open(probe, "rb") as source:
             vm("cat > /root/t2-probe && chmod 755 /root/t2-probe", stdin=source.read())
+        if a.cmd == "mlo-service-fallback":
+            for name in ("mlo-survivor.sh", "mlo-service-fallback.sh"):
+                with open(os.path.join(ROOT, "tools/vlab", name), "rb") as source:
+                    vm("cat > /root/" + name, stdin=source.read())
+            try:
+                print(vm("sh /root/mlo-service-fallback.sh up"))
+                outcome = vm("sh /root/mlo-service-fallback.sh run")
+                print(outcome)
+                raw = vm("cat /tmp/vlab-mlo/recovery.json")
+                probe = json.loads(raw)
+                replies = sorted(p["reply_uptime_ms"] for p in probe["samples"] if "reply_uptime_ms" in p)
+                fault = 1000 * float(re.search(r"^fault_uptime ([\d.]+)",outcome,re.M)[1])
+                verified = 1000 * float(re.search(r"^verified_uptime ([\d.]+)",outcome,re.M)[1])
+                post = [p for p in probe["samples"] if p["sent_uptime_ms"] > verified + probe["uptime_anchor_error_ms"]]
+                guarded = ("service_verified_on_disjoint_fallback" in outcome and "state=DISABLED" in outcome
+                           and "from 198.18.78.2 dev single0" in outcome and any(t < fault-10 for t in replies)
+                           and bool(post) and all("reply_uptime_ms" in p for p in post))
+                result = {"verified_recovery": guarded, "fault_uptime_ms": fault, "verified_uptime_ms": verified,
+                          "received": probe["received"], "sent": probe["sent"], "post_verification_requests": len(post),
+                          "max_reply_gap_ms": round(max((b-a for a,b in zip(replies,replies[1:])),default=0),3),
+                          "events": outcome.splitlines()}
+                if a.json:
+                    with open(a.json, "w") as output:
+                        json.dump(result,output,indent=2)
+                        output.write("\n")
+                    with open(a.json + ".traffic.json.gz", "wb") as output:
+                        output.write(gzip.compress(raw.encode(),mtime=0))
+                if not guarded:
+                    raise SystemExit(1)
+            finally:
+                if not a.keep:
+                    vm("sh /root/mlo-survivor.sh down",check=False)
+            return
         if a.cmd == "mlo-survivor":
             guest = "sh /root/mlo-survivor.sh"
             with open(os.path.join(ROOT, "tools/vlab/mlo-survivor.sh"), "rb") as source:

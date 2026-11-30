@@ -22,9 +22,11 @@ up() {
 	clean
 	mkdir -p "$d"; chmod 700 "$d"
 	rmmod mac80211_hwsim 2>/dev/null || true
-	insmod mac80211_hwsim radios=2 channels=2 mlo=1
+	radios=2
+	[ "${MLO_STANDBY:-0}" != 1 ] || radios=4
+	insmod mac80211_hwsim radios="$radios" channels=2 mlo=1
 	set -- $(ls /sys/class/ieee80211 | sort -V)
-	[ "$#" -eq 2 ]
+	[ "$#" -eq "$radios" ]
 	for space in "$ap" "$sta"; do
 		phy=$1; shift
 		echo "$phy" > "$d/$space.phy"

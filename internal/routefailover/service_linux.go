@@ -1,0 +1,222 @@
+//go:build linux
+
+package routefailover
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/netip"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"wantasticmesh/internal/iproute"
+)
+
+// NewLinuxOwner excludes other cameshd address managers in this network
+// namespace. The kernel releases the abstract socket when its owner exits.
+func NewLinuxOwner(cfg Config) (*Manager, error) {
+	m, err := New(cfg, LinuxOps{})
+	if err != nil {
+		return nil, err
+	}
+	ip := netip.MustParsePrefix(m.cfg.Address).Addr()
+	c, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: "@cameshd-route-" + ip.String(), Net: "unixgram"})
+	if err != nil {
+		return nil, fmt.Errorf("routefailover: acquire dedicated address %s: %w", ip, err)
+	}
+	m.lease = c
+	return m, nil
+}
+
+func (m *Manager) Close() {
+	if m != nil && m.lease != nil {
+		_ = m.lease.Close()
+		m.lease = nil
+	}
+}
+
+// owned verifies a pre-existing address and route without creating either.
+func (m *Manager) owned(name string) error {
+	if err := m.checkAddressOwners(); err != nil {
+		return err
+	}
+	got, err := m.address(name)
+	if err != nil {
+		return err
+	}
+	state, err := m.route()
+	if err != nil {
+		return err
+	}
+	if !got || !state.hasManaged || state.managed.Device != name || state.externalPreferred {
+		return errors.New("dedicated address and preferred route do not both belong to selected interface")
+	}
+	return nil
+}
+
+type serviceCheck func(context.Context, string, netip.Addr, netip.AddrPort) (bool, error)
+
+func tcpService(ctx context.Context, iface string, src netip.Addr, dst netip.AddrPort) (bool, error) {
+	b, err := ip("-4", "route", "get", dst.Addr().String(), "from", src.String())
+	if err != nil {
+		return false, err
+	}
+	if !iproute.MatchesLookup(b, iface, src.String(), dst.Addr().String()) {
+		return false, fmt.Errorf("unverified %s to %s route on %s", src, dst, iface)
+	}
+	d := net.Dialer{Timeout: 400 * time.Millisecond, LocalAddr: &net.TCPAddr{IP: net.IP(src.AsSlice())}, Control: func(_, _ string, rc syscall.RawConn) error {
+		var setErr error
+		if err := rc.Control(func(fd uintptr) {
+			setErr = syscall.SetsockoptString(int(fd), syscall.SOL_SOCKET, syscall.SO_BINDTODEVICE, iface)
+		}); err != nil {
+			return err
+		}
+		return setErr
+	}}
+	c, err := d.DialContext(ctx, "tcp4", dst.String())
+	if err == nil {
+		c.Close()
+		return true, nil
+	}
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	var nerr net.Error
+	if (errors.As(err, &nerr) && nerr.Timeout()) || errors.Is(err, syscall.EHOSTUNREACH) || errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.ECONNREFUSED) {
+		return false, nil
+	}
+	return false, err
+}
+
+func associatedOnDisjointRadios(ctx context.Context, cfg Config) error {
+	seen := map[string]bool{}
+	for _, name := range []string{cfg.MLO, cfg.Single} {
+		data, err := os.ReadFile("/sys/class/net/" + name + "/phy80211/index")
+		if err != nil {
+			return err
+		}
+		id := strings.TrimSpace(string(data))
+		if _, err := strconv.ParseUint(id, 10, 32); err != nil || seen[id] {
+			return errors.New("distinct station PHYs required")
+		}
+		seen[id] = true
+		read, cancel := context.WithTimeout(ctx, time.Second)
+		b, err := exec.CommandContext(read, "iw", "dev", name, "link").Output()
+		cancel()
+		hasAffiliatedLinks := false
+		for _, line := range strings.Split(string(b), "\n") {
+			fields := strings.Fields(line)
+			if len(fields) == 4 && fields[0] == "Link" && fields[2] == "BSSID" {
+				hasAffiliatedLinks = true
+				break
+			}
+		}
+		if err != nil || !strings.HasPrefix(string(b), "Connected to ") || (name == cfg.MLO) != hasAffiliatedLinks {
+			return fmt.Errorf("unverified station association on %s", name)
+		}
+	}
+	return nil
+}
+
+// RecoverService observes a dedicated routed MLD and a pre-associated standby.
+// A move requires initial service, three consecutive losses, a fresh standby
+// service response and exclusive route ownership. It retains a verified move.
+func (m *Manager) RecoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer) error {
+	if err := associatedOnDisjointRadios(ctx, m.cfg); err != nil {
+		return err
+	}
+	return m.recoverService(ctx, standby, dst, out, tcpService, associatedOnDisjointRadios, 250*time.Millisecond)
+}
+
+func (m *Manager) recoverService(ctx context.Context, standby netip.Addr, dst netip.AddrPort, out io.Writer, check serviceCheck, associated func(context.Context, Config) error, interval time.Duration) error {
+	primary := netip.MustParsePrefix(m.cfg.Address).Addr()
+	if !standby.Is4() || !dst.Addr().Is4() || !standby.IsGlobalUnicast() || !dst.Addr().IsGlobalUnicast() || standby == primary || standby == dst.Addr() || primary == dst.Addr() || dst.Port() == 0 {
+		return errors.New("distinct unicast primary, standby source and service endpoint required")
+	}
+	if err := m.owned(m.cfg.MLO); err != nil {
+		return err
+	}
+	probe := func(iface string, src netip.Addr) (bool, error) { return check(ctx, iface, src, dst) }
+	for _, path := range []struct {
+		name string
+		ip   netip.Addr
+	}{{m.cfg.MLO, primary}, {m.cfg.Single, standby}} {
+		ok, err := probe(path.name, path.ip)
+		if err != nil || !ok {
+			return fmt.Errorf("initial %s service unavailable: %w", path.name, errors.Join(errors.New("baseline failed"), err))
+		}
+	}
+	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
+	log("baseline_verified")
+	misses := 0
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(interval):
+		}
+		ok, err := probe(m.cfg.MLO, primary)
+		if err != nil {
+			return err
+		}
+		if ok {
+			misses = 0
+			continue
+		}
+		misses++
+		if misses < 3 {
+			continue
+		}
+		misses = 0
+		log("primary_service_failed_three_times")
+		if err := associated(ctx, m.cfg); err != nil {
+			return err
+		}
+		ok, err = probe(m.cfg.Single, standby)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			continue
+		}
+		if err := m.owned(m.cfg.MLO); err != nil {
+			return err
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if _, err := m.Reconcile(m.cfg.Single); err != nil {
+			if m.owned(m.cfg.Single) == nil {
+				_, rollback := m.Reconcile(m.cfg.MLO)
+				return errors.Join(err, rollback)
+			}
+			return err
+		}
+		log("address_and_route_moved")
+		for i := 0; i < 3; i++ {
+			ok, err = probe(m.cfg.Single, primary)
+			if err != nil {
+				break
+			}
+			if ok {
+				if err = m.owned(m.cfg.Single); err == nil {
+					log("service_verified_on_disjoint_fallback")
+					return nil
+				}
+				break
+			}
+		}
+		if owns := m.owned(m.cfg.Single); owns != nil {
+			return fmt.Errorf("post-move check failed; ownership changed: %w", owns)
+		}
+		_, rollback := m.Reconcile(m.cfg.MLO)
+		return errors.Join(errors.New("post-move service verification failed"), err, rollback)
+	}
+}

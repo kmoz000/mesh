@@ -26,6 +26,7 @@ func TestBackhaulRouteRequiresExplicitRoutedMLOFallback(t *testing.T) {
 	if err != nil || route == nil || route.Config().Metric != 100 {
 		t.Fatalf("valid routed fallback: route=%v err=%v", route, err)
 	}
+	route.Close()
 	t.Setenv("WMESH_BACKHAUL_ROUTE_METRIC", "bad")
 	if _, err := newBackhaulRouteManagerFromEnv(m); err == nil {
 		t.Fatal("accepted invalid metric")

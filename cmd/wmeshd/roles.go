@@ -1910,6 +1910,7 @@ func runAgent(args []string) error {
 	if err != nil {
 		return err
 	}
+	defer routeMgr.Close()
 	if uplinkMgr != nil {
 		defer func() {
 			if err := uplinkMgr.Restore(); err != nil {

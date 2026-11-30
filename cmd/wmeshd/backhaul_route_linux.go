@@ -29,8 +29,8 @@ func newBackhaulRouteManagerFromEnv(backhaul *backhaulManager) (*routefailover.M
 			return nil, errors.New("backhaul route metric must be an integer")
 		}
 	}
-	return routefailover.New(routefailover.Config{
+	return routefailover.NewLinuxOwner(routefailover.Config{
 		MLO: backhaul.mlo.cfg.MLDIfName, Single: backhaul.cfg.IfName,
 		Address: addr, Gateway: gw, Metric: metric,
-	}, routefailover.LinuxOps{})
+	})
 }

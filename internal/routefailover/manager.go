@@ -6,6 +6,7 @@ package routefailover
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"regexp"
 )
@@ -40,6 +41,7 @@ type Manager struct {
 	cfg      Config
 	ops      Ops
 	selected string
+	lease    io.Closer
 }
 
 type defaultRouteState struct {
