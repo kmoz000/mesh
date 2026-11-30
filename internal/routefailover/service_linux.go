@@ -236,12 +236,21 @@ func (m *Manager) recoverServiceWithBaseline(ctx context.Context, standby netip.
 	} else {
 		log("baseline_verified")
 	}
+	// Space samples by their start times. A TCP timeout already consumes
+	// the interval; adding another idle wait extends a real outage. Reset
+	// from each actual start so a slow probe never accumulates catch-up work.
+	timer := time.NewTimer(interval)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-time.After(interval):
+		case <-timer.C:
 		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		timer.Reset(interval)
 		ok, err := probe(m.cfg.MLO, primary)
 		if err != nil {
 			return err
