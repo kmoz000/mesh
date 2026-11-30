@@ -159,6 +159,7 @@ func TestCurrentParentAssociationRequiresUnchangedOwnedSecurity(t *testing.T) {
 		wantOK                   bool
 	}{
 		{"SAE with required PMF", "SAE", "2", "any", true},
+		{"unset lock listed as any", "SAE", "2", "FAIL", true},
 		{"PSK downgrade", "WPA-PSK", "2", "any", false},
 		{"optional PMF", "SAE", "1", "any", false},
 		{"unknown PMF", "SAE", "", "any", false},
@@ -189,6 +190,8 @@ func TestCurrentParentAssociationRequiresUnchangedOwnedSecurity(t *testing.T) {
 						reply = tc.keyMgmt + "\n"
 					case "GET_NETWORK 0 ieee80211w":
 						reply = tc.pmf + "\n"
+					case "LIST_NETWORKS":
+						reply = "network id / ssid / bssid / flags\n0\tmesh\tany\t[CURRENT]\n"
 					case "GET_NETWORK 0 bssid":
 						reply = tc.lock + "\n"
 					default:

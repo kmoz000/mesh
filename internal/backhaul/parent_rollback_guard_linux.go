@@ -90,7 +90,7 @@ func readParentProfile(request func(string, time.Duration) (string, error), pfx,
 		dst  *string
 	}{
 		{"ssid", &fp.SSID}, {"key_mgmt", &fp.KeyMgmt},
-		{"ieee80211w", &fp.PMF}, {"bssid", &fp.BSSID},
+		{"ieee80211w", &fp.PMF},
 	} {
 		value, err := request(pfx+"GET_NETWORK "+id+" "+field.name, 2*time.Second)
 		if err != nil || strings.HasPrefix(strings.TrimSpace(value), "FAIL") {
@@ -98,7 +98,46 @@ func readParentProfile(request func(string, time.Duration) (string, error), pfx,
 		}
 		*field.dst = strings.TrimSpace(value)
 	}
+	lock, err := request(pfx+"GET_NETWORK "+id+" bssid", 2*time.Second)
+	if err != nil {
+		return parentProfileFingerprint{}, err
+	}
+	fp.BSSID = strings.TrimSpace(lock)
+	if fp.BSSID == "FAIL" {
+		// QSDK and upstream supplicant return FAIL for an unset BSSID lock.
+		// The same reply can mean a missing profile. Confirm the positive
+		// "any" value on exactly this ID and SSID before accepting it.
+		list, err := request(pfx+"LIST_NETWORKS", 2*time.Second)
+		if err != nil || !listedUnpinnedProfile(list, id, fp.SSID) {
+			return parentProfileFingerprint{}, ErrParentTrialInvalid
+		}
+		fp.BSSID = "any"
+	}
 	return fp, nil
+}
+
+func listedUnpinnedProfile(list, id, quotedSSID string) bool {
+	lines := strings.Split(strings.TrimRight(list, "\r\n"), "\n")
+	if strings.TrimSpace(lines[0]) != "network id / ssid / bssid / flags" {
+		return false
+	}
+	found := false
+	for _, line := range lines[1:] {
+		fields := strings.Split(strings.TrimSuffix(line, "\r"), "\t")
+		if fields[0] != id {
+			continue
+		}
+		if found || len(fields) != 4 || qc(fields[1]) != quotedSSID || fields[2] != "any" {
+			return false
+		}
+		found = true
+	}
+	return found
+}
+
+func (fp parentProfileFingerprint) matchesAssociation(a ParentAssociation) bool {
+	return fp.SSID == qc(a.SSID) && fp.KeyMgmt == "SAE" && fp.PMF == "2" &&
+		(fp.BSSID == "any" || strings.EqualFold(fp.BSSID, formatCandidateMAC(a.BSSID)))
 }
 
 func guardReadback(s ParentRollbackSpec, requireOld bool) (string, error) {

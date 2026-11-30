@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -129,17 +128,8 @@ func (l *Link) associationForProfile(profileID string) (ParentAssociation, error
 	// The trial backend can reproduce only an SAE, PMF-required profile. A
 	// completed association alone is insufficient if another actor has edited
 	// the selected supplicant network since ownership was established.
-	for _, field := range []struct{ name, want string }{
-		{"ssid", qc(l.cfg.SSID)}, {"key_mgmt", "SAE"}, {"ieee80211w", "2"},
-	} {
-		value, err := l.request(l.ifpfx+"GET_NETWORK "+profileID+" "+field.name, 2*time.Second)
-		if err != nil || strings.TrimSpace(value) != field.want {
-			return ParentAssociation{}, ErrParentTrialInvalid
-		}
-	}
-	lock, err := l.request(l.ifpfx+"GET_NETWORK "+profileID+" bssid", 2*time.Second)
-	if err != nil || strings.TrimSpace(lock) != "any" &&
-		!strings.EqualFold(strings.TrimSpace(lock), formatCandidateMAC(a.BSSID)) {
+	profile, err := readParentProfile(l.request, l.ifpfx, profileID)
+	if err != nil || !profile.matchesAssociation(a) {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
 	return a, nil

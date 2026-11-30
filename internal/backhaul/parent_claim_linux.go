@@ -81,20 +81,8 @@ func ClaimAdoptedParentLink(l *Link, proof ParentOwnershipProof) (*Link, error) 
 	if err != nil || !oneCurrentNetwork(list, id, l.cfg.SSID, a.BSSID) {
 		return nil, ErrParentTrialInvalid
 	}
-	for field, want := range map[string]string{
-		"ssid": qc(l.cfg.SSID), "key_mgmt": "SAE", "ieee80211w": "2",
-	} {
-		value, err := l.request(l.ifpfx+"GET_NETWORK "+id+" "+field, 2*time.Second)
-		if err != nil || strings.TrimSpace(value) != want {
-			return nil, ErrParentTrialInvalid
-		}
-	}
-	lock, err := l.request(l.ifpfx+"GET_NETWORK "+id+" bssid", 2*time.Second)
-	if err != nil {
-		return nil, ErrParentTrialInvalid
-	}
-	lock = strings.TrimSpace(lock)
-	if lock != "any" && !strings.EqualFold(lock, formatCandidateMAC(a.BSSID)) {
+	profile, err := readParentProfile(l.request, l.ifpfx, id)
+	if err != nil || !profile.matchesAssociation(a) {
 		return nil, ErrParentTrialInvalid
 	}
 	if err := proof.Verify(l.cfg.IfName, l.ifindex, id, a); err != nil {

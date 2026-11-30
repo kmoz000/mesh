@@ -71,6 +71,25 @@ func TestClaimAdoptedParentLinkRequiresExactRuntimeAndIndependentProof(t *testin
 	claimed.Detach()
 }
 
+func TestListedUnpinnedProfileRequiresMatchingIdentity(t *testing.T) {
+	const header = "network id / ssid / bssid / flags\n"
+	const row = "0\tmesh\tany\t[DISABLED]\n"
+	if !listedUnpinnedProfile(header+row+"1\tmesh\t02:01:02:03:04:07\t[CURRENT]\n", "0", qc("mesh")) {
+		t.Fatal("could not verify disabled source profile during rollback")
+	}
+	for _, list := range []string{
+		"FAIL", row, header, header + row + row,
+		header + "1\tmesh\tany\t[CURRENT]\n",
+		header + "0\tother\tany\t[CURRENT]\n",
+		header + "0\tmesh\t02:01:02:03:04:05\t[CURRENT]\n",
+		header + "0\tmesh\tany",
+	} {
+		if listedUnpinnedProfile(list, "0", qc("mesh")) {
+			t.Fatalf("accepted ambiguous or foreign profile: %q", list)
+		}
+	}
+}
+
 func TestOneCurrentNetworkRejectsAmbiguousOrMismatchedProfiles(t *testing.T) {
 	base := "network id / ssid / bssid / flags\n0\tmesh\tany\t[CURRENT]\n"
 	if !oneCurrentNetwork(base, "0", "mesh", oldParent.BSSID) {
