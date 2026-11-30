@@ -15,6 +15,23 @@ class Refused(ValueError):
     pass
 
 
+# BusyBox ash exports fd 3 to stat/readlink. Check and consume the same object
+# even while the daemon atomically replaces its snapshot.
+TRUSTED_STATUS = r'''
+fail() { printf '%s\n' "$1" >&2; exit 1; }
+[ ! -L "$status" ] && [ -f "$status" ] || fail untrusted_status_path
+exec 3<"$status"
+fd=/proc/self/fd/3
+[ -f "$fd" ] && [ "$(readlink "$fd")" = "$status" ] || fail untrusted_status_path
+[ "$(stat -L -c '%u' "$fd")" = 0 ] || fail untrusted_status_owner
+mode=$(stat -L -c '%a' "$fd")
+case "$mode" in ''|*[!0-7]*) fail invalid_status_mode;; esac
+[ $((0$mode & 022)) -eq 0 ] || fail writable_status_file
+snap=$(cat <&3)
+exec 3<&-
+'''
+
+
 # Return only public daemon and station fields. The root keystore is opened only
 # by the root validator. Never transmit the daemon argv, WPA configuration or keys.
 READ_STATE = r'''
@@ -22,10 +39,9 @@ set -eu
 export LC_ALL=C
 role=$1
 status=/tmp/wmesh-status.json
-snap=$(cat "$status")
+''' + TRUSTED_STATUS + r'''
 get() { printf '%s\n' "$snap" | jsonfilter -e "$1"; }
 put() { printf '%s=%s\n' "$1" "$2"; }
-fail() { printf '%s\n' "$1" >&2; exit 1; }
 [ "$(get '@.role')" = "$role" ] || fail role_mismatch
 net=$(get '@.network_id')
 node=$(get '@.node_id')

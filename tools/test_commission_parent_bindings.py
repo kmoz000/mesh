@@ -1,7 +1,9 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -88,6 +90,38 @@ class CommissionTests(unittest.TestCase):
         self.assertIn("-oStrictHostKeyChecking=yes", argv)
         self.assertIn("-oBatchMode=yes", argv)
         self.assertEqual(argv[-5:], ["-F", "config", "--", "root-ap", "'/tmp/test cameshd'"])
+
+    def read_status(self, path):
+        script = 'set -eu; status=$1\n' + tool.TRUSTED_STATUS + 'printf "%s" "$snap"'
+        return subprocess.run(["sh", "-c", script, "sh", str(path)], text=True, capture_output=True)
+
+    def test_refuses_symlink_and_directory_before_opening(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "status"
+            path.write_text("fixture")
+            link = path.with_name("symlink")
+            link.symlink_to(path)
+            for target in [link, Path(tmp)]:
+                with self.subTest(target=target):
+                    result = self.read_status(target)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stderr.strip(), "untrusted_status_path")
+                    self.assertEqual(result.stdout, "")
+
+    @unittest.skipUnless(Path("/proc/self/fd").is_dir(), "Linux procfs required")
+    def test_regular_file_checks_open_fd_owner_and_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = (Path(tmp) / "status").resolve()
+            path.write_text("fixture")
+            for mode in [0o644, 0o664, 0o646]:
+                path.chmod(mode)
+                result = self.read_status(path)
+                if os.geteuid() != 0:
+                    self.assertEqual(result.stderr.strip(), "untrusted_status_owner")
+                elif mode == 0o644:
+                    self.assertEqual((result.returncode, result.stdout), (0, "fixture"))
+                else:
+                    self.assertEqual(result.stderr.strip(), "writable_status_file")
 
     def test_remote_script_is_posix_shell_syntax(self):
         subprocess.run(["sh", "-n"], input=tool.READ_STATE, text=True, check=True)
