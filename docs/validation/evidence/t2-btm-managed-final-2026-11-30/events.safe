@@ -1,0 +1,14 @@
+1795998119.161288: csta24: CTRL-EVENT-CONNECTED - Connection to 06:03:7f:12:15:15 completed [id=0 id_str=]
+1795998138.794694: WNM: BSS Transition Management Request: dialog_token=1 request_mode=0x3 disassoc_timer=0 validity_interval=1
+1795998138.795361: csta24: WNM: Transition to BSS 0a:03:7f:12:15:15 based on BSS Transition Management Request (old BSSID 06:03:7f:12:15:15 after_new_scan=0)
+1795998138.795381: WNM: Send BSS Transition Management Response to 06:03:7f:12:15:15 dialog_token=1 status=0 reason=0 delay=0
+1795998138.896019: csta24: CTRL-EVENT-DISCONNECTED bssid=0a:03:7f:12:15:15 reason=3 locally_generated=1
+1795998139.272153: csta24: CTRL-EVENT-CONNECTED - Connection to 0a:03:7f:12:15:15 completed [id=0 id_str=]
+1795998162.941089: WNM: BSS Transition Management Request: dialog_token=1 request_mode=0x3 disassoc_timer=0 validity_interval=1
+1795998162.941468: csta24: WNM: Transition to BSS 06:03:7f:12:15:15 based on BSS Transition Management Request (old BSSID 0a:03:7f:12:15:15 after_new_scan=0)
+1795998162.941497: WNM: Send BSS Transition Management Response to 0a:03:7f:12:15:15 dialog_token=1 status=0 reason=0 delay=0
+1795998163.046027: csta24: CTRL-EVENT-DISCONNECTED bssid=06:03:7f:12:15:15 reason=3 locally_generated=1
+1795998163.385371: csta24: CTRL-EVENT-CONNECTED - Connection to 06:03:7f:12:15:15 completed [id=0 id_str=]
+1795998172.396042: csta24: CTRL-EVENT-DISCONNECTED bssid=06:03:7f:12:15:15 reason=3
+1795998173.399257: csta24: CTRL-EVENT-CONNECTED - Connection to 0a:03:7f:12:15:15 completed [id=0 id_str=]
+1795998219.156057: csta24: CTRL-EVENT-DISCONNECTED bssid=0a:03:7f:12:15:15 reason=3 locally_generated=1
