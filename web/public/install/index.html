@@ -26,7 +26,7 @@
   <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh</code></pre>
   <p>Or, if only <code>wget</code> is available:</p>
   <pre><code>wget -qO- https://aiwifimesh.wantastic.app/install/get.sh | sh</code></pre>
-  <p>For cameshd v0.2.0-rc.5, use the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.5">versioned installer and release notes</a>. On a relay with a preconfigured Ethernet port or VLAN and an associated Wi-Fi standby, RC5 can move a dedicated IPv4 service when its TCP endpoint stops responding. If the selected Wi-Fi standby disconnects, the relay can return service to a verified primary. This mode requires explicit configuration and a separate source address to verify each path.</p>
+  <p>For cameshd v0.2.0-rc.6, use the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.6">versioned installer and release notes</a>. In capability mode, a configured relay can discover its source address after Wi-Fi associates. Guarded, measured parent trials compare throughput and TCP connection times before keeping a change. <a href="../validation/parent-trial-hardware-qualification.md">Parent configuration and measurements</a>.</p>
   <p>For more options:</p>
   <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh -s -- --help</code></pre>
   <p>The installer leaves the daemon disabled until you configure the two nodes and enable the service. It does not change the wireless configuration.</p>

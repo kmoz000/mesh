@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.5","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.5","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.6","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.6","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -628,7 +628,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <div class="cta reveal">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.5"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.5</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.6"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.6</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
@@ -861,7 +861,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
       </ul>
       <p class="heal-note">With the T2 station limited to two spatial streams at 160&nbsp;MHz, steering receive queues on both routers raised TCP throughput
         from 1.43 to 1.92&nbsp;Gbit/s up and from 1.59 to 1.87&nbsp;Gbit/s down. Loaded p95 latency rose to 15.3 and 15.1&nbsp;ms.
-        All 487 probes returned across six runs. <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>.</p>
+        <a href="validation/evidence/t2-two-stream-qualification/README.md">Two-stream measurements</a>. With sender pacing, download delivered 1.492&nbsp;Gbit/s twice
+        at 8.20 and 7.86&nbsp;ms loaded p95. At 1.81&nbsp;Gbit/s up, p95 rose from 9.82 to 13.30&nbsp;ms on repeat.
+        <a href="validation/evidence/t2-two-stream-qualification/sweep/README.md">All eight pacing runs</a>.</p>
       <div class="cta">
         <a class="btn ghost" href="papers/WantasticMesh-T2-Technical-Paper.pdf"><span class="fill" aria-hidden="true"></span>Full method in the paper</a>
         <a class="btn ghost" href="validation/t2-hardware-2026-11-16.json"><span class="fill" aria-hidden="true"></span>Raw results</a>
