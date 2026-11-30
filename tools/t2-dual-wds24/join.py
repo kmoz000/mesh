@@ -94,7 +94,12 @@ def main():
         sta(f"cd {STA} && test ! -f join && test ! -f stop && test -f pair-ready && "
             f"umask 077 && printf '%s %s %d\\n' {targets[0]} {targets[1]} {deadline} "
             "> grant.pending && mv grant.pending join")
-        result = wait_for(lambda: published(sta, STA, "local-service"), min(grant-4, 18))
+        def forwarding():
+            live = ap(f"cd {AP} && test ! -e stop && test ! -e state/closing && cat ready")
+            if live != snapshot:
+                raise RuntimeError("AP ownership changed during association")
+            return published(sta, STA, "local-service")
+        result = wait_for(forwarding, min(grant-4, 18))
         macs = result.split()
         if len(macs) != 4 or len(set(macs)) != 4 or not all(MAC.fullmatch(v) for v in macs):
             raise ValueError("invalid or repeated station/forwarded source")
