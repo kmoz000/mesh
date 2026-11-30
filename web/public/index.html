@@ -932,9 +932,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
     <h2 id="arch-t">System plates</h2>
     <p class="lede">A T2 root now runs cameshd with automatic parent selection enabled. After a supervised restart,
       it acknowledged 49 reports from its enrolled relay. Across the deployment, all 125 Wi-Fi pings returned in each direction.
-      In a separate three-node OpenWrt simulation, a relay switched access points with a 465&nbsp;ms maximum gap between ping replies.
+      In a three-node OpenWrt simulation, the relay saw a strong −14&nbsp;dBm signal while service connections exceeded its 5&nbsp;ms budget. It switched parents after three slow connections. TCP setup fell from 14–15&nbsp;ms to 0.10–0.12&nbsp;ms. The longest gap between ping replies was 422&nbsp;ms.
       <a href="validation/evidence/t2-root-parent-handover/durable/README.md">Two-router hardware deployment</a> ·
-      <a href="validation/evidence/openwrt-procd-capable-2026-11-30/commissioned-root.md">Three-node simulation</a>.</p>
+      <a href="validation/evidence/hwsim-parent-service-budget/README.md">Three-node simulation and disabled control</a>.</p>
   </div>
   <figure class="plate reveal" style="margin-bottom:20px">
     <div class="cap"><span>PLATE A · <b>Mesh topology</b></span><span>controller · agents · 6 GHz backhaul</span></div>
