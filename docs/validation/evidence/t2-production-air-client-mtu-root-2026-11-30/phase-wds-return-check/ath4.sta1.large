@@ -1,0 +1,13 @@
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on ath4.sta1, link-type EN10MB (Ethernet), capture size 90 bytes
+1796003936.987884 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [.], seq 954897662:954899110, ack 71404235, win 509, options [nop,nop,TS val 4225827073 ecr 3051227118], length 1448
+1796003936.987900 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [P.], seq 1448:2896, ack 1, win 509, options [nop,nop,TS val 4225827073 ecr 3051227118], length 1448
+1796003936.987943 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [.], seq 2896:4344, ack 1, win 509, options [nop,nop,TS val 4225827073 ecr 3051227118], length 1448
+1796003936.987954 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [P.], seq 4344:5792, ack 1, win 509, options [nop,nop,TS val 4225827073 ecr 3051227118], length 1448
+1796003936.988626 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [.], seq 5792:7240, ack 1, win 509, options [nop,nop,TS val 4225827074 ecr 3051227118], length 1448
+1796003936.988641 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [P.], seq 7240:8688, ack 1, win 509, options [nop,nop,TS val 4225827074 ecr 3051227118], length 1448
+1796003936.988660 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [.], seq 8688:10136, ack 1, win 509, options [nop,nop,TS val 4225827074 ecr 3051227118], length 1448
+1796003936.988668 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4.5202 > 198.18.88.5.37875: Flags [P.], seq 10136:11584, ack 1, win 509, options [nop,nop,TS val 4225827074 ecr 3051227118], length 1448
+8 packets captured
+1436 packets received by filter
+0 packets dropped by kernel
