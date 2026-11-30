@@ -176,7 +176,7 @@ func bridgeDefaultGateway(bridge, path string) (string, error) {
 	s := bufio.NewScanner(f)
 	for s.Scan() {
 		fields := strings.Fields(s.Text())
-		if len(fields) < 4 || fields[0] != bridge || fields[1] != "00000000" {
+		if len(fields) < 8 || fields[0] != bridge || fields[1] != "00000000" || fields[7] != "00000000" {
 			continue
 		}
 		flags, err := strconv.ParseUint(fields[3], 16, 32)
@@ -187,7 +187,11 @@ func bridgeDefaultGateway(bridge, path string) (string, error) {
 		if err != nil || gateway == 0 {
 			continue
 		}
-		return net.IPv4(byte(gateway), byte(gateway>>8), byte(gateway>>16), byte(gateway>>24)).String(), nil
+		// /proc/net/route prints the network-order address as a native
+		// integer. Restore its original bytes on both MIPS byte orders.
+		var address [4]byte
+		binary.NativeEndian.PutUint32(address[:], uint32(gateway))
+		return net.IP(address[:]).String(), nil
 	}
 	if err := s.Err(); err != nil {
 		return "", err

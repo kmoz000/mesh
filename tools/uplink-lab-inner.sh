@@ -109,8 +109,10 @@ if ip -n relay -o link show em0 | grep -q 'master br-relay'; then
 	exit 1
 fi
 
-echo 'CASE duplicate relay LAN address: preflight must refuse mesh bridge handoff'
-ip -n relay addr add 10.77.0.1/24 dev br-relay
+echo 'CASE duplicate fourth relay LAN address: preflight must refuse mesh bridge handoff'
+for address in 10.77.0.250 10.77.0.251 10.77.0.252 10.77.0.1; do
+	ip -n relay addr add "$address/24" dev br-relay
+done
 ip -n root link set rw0 down
 ip netns exec relay /uplink-lab -bridge br-relay -wired ew0 -mesh em0 -duration 4s > /tmp/uplink-conflict.log 2>&1
 grep -q 'mesh address preflight found duplicate bridge IPv4 address' /tmp/uplink-conflict.log
@@ -120,7 +122,9 @@ if ip -n relay -o link show em0 | grep -q 'master br-relay'; then
 	exit 1
 fi
 ip -n root link set rw0 up
-ip -n relay addr del 10.77.0.1/24 dev br-relay
+for address in 10.77.0.1 10.77.0.252 10.77.0.251 10.77.0.250; do
+	ip -n relay addr del "$address/24" dev br-relay
+done
 echo 'DUPLICATE PREFLIGHT'
 head -n 2 /tmp/uplink-conflict.log
 

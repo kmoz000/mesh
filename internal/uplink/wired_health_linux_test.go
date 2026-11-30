@@ -4,6 +4,7 @@ package uplink
 
 import (
 	"encoding/binary"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -15,7 +16,8 @@ func TestBridgeDefaultGatewayUsesNamedBridge(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "route")
 	data := "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT\n" +
 		"eth0 00000000 0101010A 0003 0 0 0 00000000 0 0 0\n" +
-		"br-lan 00000000 0102A8C0 0003 0 0 10 00000000 0 0 0\n"
+		"br-lan 00000000 FFFFFFFF 0003 0 0 10 FFFFFFFF 0 0 0\n" +
+		fmt.Sprintf("br-lan 00000000 %08X 0003 0 0 10 00000000 0 0 0\n", binary.NativeEndian.Uint32([]byte{192, 168, 2, 1}))
 	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -71,5 +73,13 @@ func TestWiredIngressRejectsOutgoingAndOtherPorts(t *testing.T) {
 		if wiredIngressReply(from, 3) {
 			t.Fatalf("accepted non-wired ingress %+v", from)
 		}
+	}
+}
+
+func TestPacketSocketARPProtocolByteOrder(t *testing.T) {
+	var field [2]byte
+	binary.NativeEndian.PutUint16(field[:], htons(arpEtherType))
+	if field != [2]byte{0x08, 0x06} {
+		t.Fatalf("AF_PACKET protocol field bytes = %x", field)
 	}
 }

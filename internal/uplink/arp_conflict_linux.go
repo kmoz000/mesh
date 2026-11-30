@@ -22,7 +22,11 @@ const (
 	arpMaxLocalIPv4  = 4
 )
 
-func htons(v uint16) uint16 { return v<<8 | v>>8 }
+func htons(v uint16) uint16 {
+	var wire [2]byte
+	binary.BigEndian.PutUint16(wire[:], v)
+	return binary.NativeEndian.Uint16(wire[:])
+}
 
 // OwnAddressConflict sends bounded ARP duplicate-address probes on the
 // associated but still unbridged mesh station. A response for one of the
@@ -83,33 +87,38 @@ func (ops LinuxOps) OwnAddressConflict(bridge, mesh string) (bool, error) {
 	if err := syscall.Bind(fd, &syscall.SockaddrLinklayer{Protocol: htons(arpEtherType), Ifindex: sta.Index}); err != nil {
 		return false, fmt.Errorf("uplink: bind ARP probe: %w", err)
 	}
+	// Send a probe for every address in each round. Replies may be delayed
+	// or reordered, so match every reply against the complete address set.
 	var recv [256]byte
-	for i := 0; i < nOwn; i++ {
-		frame := buildARPProbe(sta.HardwareAddr, own[i])
-		for attempt := 0; attempt < arpProbeAttempts; attempt++ {
-			if err := syscall.Sendto(fd, frame[:], 0, &syscall.SockaddrLinklayer{
-				Protocol: htons(arpEtherType), Ifindex: sta.Index, Halen: 6,
-				Addr: [8]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
-			}); err != nil {
+	dest := &syscall.SockaddrLinklayer{
+		Protocol: htons(arpEtherType), Ifindex: sta.Index, Halen: 6,
+		Addr: [8]byte{0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+	}
+	for attempt := 0; attempt < arpProbeAttempts; attempt++ {
+		for _, target := range own[:nOwn] {
+			frame := buildARPProbe(sta.HardwareAddr, target)
+			if err := syscall.Sendto(fd, frame[:], 0, dest); err != nil {
 				return false, fmt.Errorf("uplink: send ARP probe: %w", err)
 			}
-			deadline := time.Now().Add(arpProbeTimeout)
-			for remaining := time.Until(deadline); remaining > 0; remaining = time.Until(deadline) {
-				timeout := syscall.NsecToTimeval(remaining.Nanoseconds())
-				if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &timeout); err != nil {
-					return false, fmt.Errorf("uplink: ARP probe timeout: %w", err)
-				}
-				n, _, err := syscall.Recvfrom(fd, recv[:], 0)
-				if err == syscall.EINTR {
-					continue
-				}
-				if err == syscall.EAGAIN || err == syscall.EWOULDBLOCK {
-					break
-				}
-				if err != nil {
-					return false, fmt.Errorf("uplink: receive ARP probe: %w", err)
-				}
-				if arpReplyConflicts(recv[:n], sta.HardwareAddr, own[i]) {
+		}
+		deadline := time.Now().Add(arpProbeTimeout)
+		for remaining := time.Until(deadline); remaining > 0; remaining = time.Until(deadline) {
+			timeout := syscall.NsecToTimeval(remaining.Nanoseconds())
+			if err := syscall.SetsockoptTimeval(fd, syscall.SOL_SOCKET, syscall.SO_RCVTIMEO, &timeout); err != nil {
+				return false, fmt.Errorf("uplink: ARP probe timeout: %w", err)
+			}
+			n, _, err := syscall.Recvfrom(fd, recv[:], 0)
+			if err == syscall.EINTR {
+				continue
+			}
+			if err == syscall.EAGAIN || err == syscall.EWOULDBLOCK {
+				break
+			}
+			if err != nil {
+				return false, fmt.Errorf("uplink: receive ARP probe: %w", err)
+			}
+			for _, target := range own[:nOwn] {
+				if arpReplyConflicts(recv[:n], sta.HardwareAddr, target) {
 					return true, nil
 				}
 			}
