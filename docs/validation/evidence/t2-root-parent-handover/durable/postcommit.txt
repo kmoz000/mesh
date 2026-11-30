@@ -1,0 +1,9 @@
+durable_commit=19472/37336094
+respawn=19472/37336094
+61126b90f08b6984c1bb1048bbe3360f9f4723afe2fa3623476eef8a13d3ea3b  /etc/config/wmesh
+8f945fdfc6ce2f5e7f1adb6e2a7349367e7e0913ffb9e7eeafc023bf4b4d0375  /etc/init.d/wmeshd
+a83a233a3e06b16c5b994e9a9df55c2b795f399e26a9e1dbeba4b9c5530eb0df  /usr/sbin/cameshd
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+341cdca6f58a9126d565cbcaedb24a24f270334f16a377990afb764f172617af  /etc/wmeshd/admin-stations.json
+../init.d/wmeshd
+root_checks_complete
