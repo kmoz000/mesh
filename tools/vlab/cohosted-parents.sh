@@ -6,6 +6,13 @@ layout=${CA_PARENT_LAYOUT:-shared-upstream}
 case "$layout" in shared-upstream|split-upstream) ;; *) exit 2;; esac
 stage=${CA_PARENT_STAGE:-/tmp/camesh-four-parent}
 roles="C A B L"
+view=${CA_PARENT_ROLE_VIEW:-}
+a_vif=wmbh0 b_vif=wmbh1 root_low=wmbh0 root_high=wmbh1
+if [ -n "$view" ]; then
+	[ "$layout" = split-upstream ] && [ -x "$view" ] || exit 2
+	. "${CA_PARENT_VIEW_SHELL:?additional guest fixture required}"
+	a_vif=ath6 b_vif=ath7 root_low=ath4 root_high=ath5
+fi
 CID=c0000000000000000000000000000001
 AID=a0000000000000000000000000000002
 BID=b0000000000000000000000000000003
@@ -38,10 +45,16 @@ cleanup(){
 logical(){
 	r=$1 h=$2
 	mkdir -m 700 "$stage/$r" "$stage/$r/run"
+	run="$stage/$r/run"
+	if [ -n "$view" ]; then
+		run="$stage/shared-$h"
+		mkdir -p "$run"
+		touch "$run/chassis-sentinel"
+	fi
 	host "$h" unshare --mount --propagation private sh -ec '
-		mount --bind "$1/run" /var/run
+		mount --bind "$2" /var/run
 		echo $$ >"$1/pid"
-		exec sleep 900' sh "$stage/$r" </dev/null >"$stage/$r/holder.log" 2>&1 &
+		exec sleep 900' sh "$stage/$r" "$run" </dev/null >"$stage/$r/holder.log" 2>&1 &
 	waitcmd 25 test -s "$stage/$r/pid"
 }
 bridge_(){
@@ -55,11 +68,13 @@ ap(){
 	if [ "$layout" = split-upstream ]; then
 		# hwsim reuses its two default addresses when a third VIF is
 		# created. Reserve distinct BSSIDs so the daemon can form its STA.
-		case "$r.$vif" in A.wmbh0) suffix=0a;; B.wmbh1) suffix=0b;; C.wmbh0) suffix=0c;; C.wmbh1) suffix=1c;; *) return 1;; esac
+		case "$r.$vif" in A.wmbh0|A.ath6) suffix=0a;; B.wmbh1|B.ath7) suffix=0b;; C.wmbh0|C.ath4) suffix=0c;; C.wmbh1|C.ath5) suffix=1c;; *) return 1;; esac
 		rolecmd "$r" iw phy "$phy" interface add "$vif" type __ap addr "02:ca:77:42:00:$suffix"
 	else
 		rolecmd "$r" iw phy "$phy" interface add "$vif" type __ap
 	fi
+	ctrl=$phy
+	[ -z "$view" ] || ctrl=$(role_ap_socket "$vif" "$phy")
 	rolecmd "$r" sh -ec '
 		vif=$1 phy=$2 br=$3 band=$4 channel=$5 ssid=$6
 		umask 077
@@ -67,11 +82,16 @@ ap(){
 		[ "$vif" = wmbh0 ] || dir=$dir-$vif
 		mkdir -m 700 "$dir"
 		echo "$phy:$vif" >"$dir/owner"
+		case "$vif" in ath*)
+			cat "/sys/class/net/$vif/address" >"$dir/mac"
+			cat "/sys/class/net/$vif/ifindex" >"$dir/ifindex"
+			cp "$dir/ifindex" "$dir/qsdk-ready";;
+		esac
 		cat >"$dir/hostapd.conf" <<CONF
 interface=$vif
 driver=nl80211
 bridge=$br
-ctrl_interface=/var/run/hostapd-$phy
+ctrl_interface=/var/run/hostapd-$7
 ssid=$ssid
 hw_mode=$band
 channel=$channel
@@ -85,7 +105,7 @@ wds_sta=1
 wds_bridge=$br
 CONF
 		hostapd -B "$dir/hostapd.conf"
-	' sh "$vif" "$phy" "$br" "$band" "$channel" "$front_ssid" >"$stage/$r/ap.log" 2>&1
+	' sh "$vif" "$phy" "$br" "$band" "$channel" "$front_ssid" "$ctrl" >"$stage/$r/ap.log" 2>&1
 }
 agent_(){
 	r=$1 id=$2 octet=$3 dev=$4 sta=$5 br=$6 bssid=$7 freq=$8; shift 8
@@ -103,6 +123,7 @@ agent_(){
 }
 authorized(){
 	r=$1 phy=$2 vif=$3 mac=$4
+	[ -z "$view" ] || phy=$(role_ap_socket "$vif" "$phy")
 	rolecmd "$r" hostapd_cli -p "/var/run/hostapd-$phy" -i "$vif" sta "$mac" |
 		grep '^flags=' | grep -F '[MFP]' | grep -F '[AUTHORIZED]' | grep -F '[WDS]'
 }
@@ -139,21 +160,28 @@ host E ip addr add 10.77.0.1/24 dev endp
 host Q ip addr add 10.77.0.3/24 dev br-l
 host E /root/wmesh-measure-endpoint -listen 10.77.0.1:8191 -path /probe.bin -bytes 1048576 >"$stage/endpoint.log" 2>&1 </dev/null &
 host P iw phy "$p_up" interface add uplink type managed
-ap C "$q_up" wmbh0 br-c g 1
-ap A "$p_front" wmbh0 br-a a 149
-ap B "$p_front" wmbh1 br-b a 149
-root_bss=$(rolecmd C cat /sys/class/net/wmbh0/address)
-a_bss=$(rolecmd A cat /sys/class/net/wmbh0/address)
-b_bss=$(rolecmd B cat /sys/class/net/wmbh1/address)
+if [ -n "$view" ]; then
+	host P iw phy "$p_front" interface add wifi5 type managed
+	host Q iw phy "$q_up" interface add wifi6 type managed
+	host Q iw phy "$q_leaf" interface add wifi7 type managed
+fi
+ap C "$q_up" "$root_low" br-c g 1
+ap A "$p_front" "$a_vif" br-a a 149
+ap B "$p_front" "$b_vif" br-b a 149
+root_bss=$(rolecmd C cat "/sys/class/net/$root_low/address")
+a_bss=$(rolecmd A cat "/sys/class/net/$a_vif/address")
+b_bss=$(rolecmd B cat "/sys/class/net/$b_vif/address")
+[ -z "$view" ] || pin_actor A "$a_vif"
 agent_ A "$AID" 6a uplink causta br-a "$root_bss" 2412
 case "$layout" in
 split-upstream)
 	# B's uplink shares P's 5 GHz fronthaul PHY. C's matching AP shares
 	# Q's 5 GHz PHY with L. Use the existing AP netdev as each PHY anchor.
-	ap C "$q_leaf" wmbh1 br-c a 149
-	b_up_phy=$q_leaf b_up_vif=wmbh1 leaf_radio=wmbh1
-	b_up_bss=$(rolecmd C cat /sys/class/net/wmbh1/address)
-	agent_ B "$BID" 6b wmbh1 cubsta br-b "$b_up_bss" 5745
+	ap C "$q_leaf" "$root_high" br-c a 149
+	b_up_phy=$q_leaf b_up_vif=$root_high leaf_radio=$root_high
+	b_up_bss=$(rolecmd C cat "/sys/class/net/$root_high/address")
+	if [ -n "$view" ]; then pin_actor B "$b_vif"; pin_actor C "$root_low" "$root_high"; pin_actor L; fi
+	agent_ B "$BID" 6b "$b_vif" cubsta br-b "$b_up_bss" 5745
 	;;
 shared-upstream)
 	host Q iw phy "$q_leaf" interface add leafradio type managed
@@ -164,14 +192,14 @@ esac
 a_sta=$(rolecmd A cat /sys/class/net/causta/address)
 b_sta=$(rolecmd B cat /sys/class/net/cubsta/address)
 [ "$a_sta" != "$b_sta" ]
-waitcmd 40 authorized C "$q_up" wmbh0 "$a_sta"; authorized C "$q_up" wmbh0 "$a_sta"
+waitcmd 40 authorized C "$q_up" "$root_low" "$a_sta"; authorized C "$q_up" "$root_low" "$a_sta"
 waitcmd 40 authorized C "$b_up_phy" "$b_up_vif" "$b_sta"; authorized C "$b_up_phy" "$b_up_vif" "$b_sta"
 agent_ L "$LID" 6c "$leaf_radio" cleafsta br-l "$a_bss" 5745 -parent-trial-experimental \
 	-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1 \
 	-parent-trial-measure-experimental -parent-trial-measure-ip 10.77.0.1 -parent-trial-measure-port 8191 \
 	-parent-trial-measure-path /probe.bin -parent-trial-measure-bytes 1048576 -parent-trial-service-budget-ms 5
 leaf_mac=$(rolecmd L cat /sys/class/net/cleafsta/address)
-waitcmd 40 authorized A "$p_front" wmbh0 "$leaf_mac"; authorized A "$p_front" wmbh0 "$leaf_mac"
+waitcmd 40 authorized A "$p_front" "$a_vif" "$leaf_mac"; authorized A "$p_front" "$a_vif" "$leaf_mac"
 rolecmd L ip route get 10.77.0.1 from 10.77.0.3 | grep 'dev br-l'
 waitcmd 30 rolecmd L ping -I 10.77.0.3 -c1 -W1 10.77.0.1
 boot=$(cat /proc/sys/kernel/random/boot_id)
@@ -193,7 +221,7 @@ port_for(){
 rolecmd C bridge fdb show br br-c >"$stage/fdb-before"
 a_port=$(port_for 02:ca:77:00:00:0a)
 b_port=$(port_for 02:ca:77:00:00:0b)
-case "$a_port" in wmbh0.sta[0-9]*) ;; *) echo "unverified A WDS child: $a_port"; exit 1;; esac
+case "$a_port" in "$root_low".sta[0-9]*) ;; *) echo "unverified A WDS child: $a_port"; exit 1;; esac
 case "$b_port" in "$b_up_vif".sta[0-9]*) ;; *) echo "unverified B WDS child: $b_port"; exit 1;; esac
 [ "$a_port" != "$b_port" ]
 [ "$(port_for 02:ca:77:00:00:0d)" = "$a_port" ]
@@ -201,11 +229,11 @@ echo "root authorized A=$a_sta dev=$a_port B=$b_sta dev=$b_port leaf_before=$a_p
 # A's wireless egress to L, not the common fronthaul PHY. Only the dedicated
 # incumbent WDS child sees delay; the sibling's WDS egress is disjoint.
 port=$(rolecmd A bridge fdb show br br-a | awk '$1=="02:ca:77:00:00:0d" && /master br-a/ {print $3}')
-case "$port" in wmbh0.sta[0-9]*) ;; *) echo "unverified A egress: $port"; exit 1;; esac
+case "$port" in "$a_vif".sta[0-9]*) ;; *) echo "unverified A egress: $port"; exit 1;; esac
 if [ "$layout" = split-upstream ]; then
 	# Record the actual PHY inventory and every protected link, then run a
 	# fixed-duration source/device-bound stream across the control transaction.
-	for spec in "A causta $p_up" "B cubsta $p_front" "A wmbh0 $p_front" "B wmbh1 $p_front" "C wmbh0 $q_up" "C wmbh1 $q_leaf" "L cleafsta $q_leaf"; do
+	for spec in "A causta $p_up" "B cubsta $p_front" "A $a_vif $p_front" "B $b_vif $p_front" "C $root_low $q_up" "C $root_high $q_leaf" "L cleafsta $q_leaf"; do
 		set -- $spec
 		actual=$(rolecmd "$1" readlink "/sys/class/net/$2/phy80211")
 		[ "${actual##*/}" = "$3" ]
@@ -232,7 +260,7 @@ grep -Eq "parent-trial: reconciled .*node=$LID outcome=2" "$stage/C/daemon.log"
 grep 'parent-trial:' "$stage/C/daemon.log"
 grep 'parent-service:' "$stage/L/daemon.log"
 rolecmd L iw dev cleafsta link | grep -Fi "Connected to $b_bss"
-authorized B "$p_front" wmbh1 "$leaf_mac"
+authorized B "$p_front" "$b_vif" "$leaf_mac"
 rolecmd L ping -I 10.77.0.3 -c5 -i .1 -W1 10.77.0.1 | grep ' 0% packet loss'
 rolecmd C bridge fdb show br br-c >"$stage/fdb-after"
 [ "$(port_for 02:ca:77:00:00:0d)" = "$b_port" ]
