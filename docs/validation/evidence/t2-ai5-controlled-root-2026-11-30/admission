@@ -1,0 +1,12 @@
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+228: cawlan5@if227: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 0e:03:7f:12:41:41 brd ff:ff:ff:ff:ff:ff link-netnsid 0 promiscuity 0 minmtu 68 maxmtu 2290
+    macvlan mode passthru nopromisc addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535
+    inet 198.18.88.5/29 scope global cawlan5
+198.18.88.4 from 198.18.88.5 dev cawlan5 uid 0
+    cache
+verified_client_mtu_1500

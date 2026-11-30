@@ -1,0 +1,26 @@
+start segment=001 uptime=319551.96 utc_s=1796005966
+end segment=001 uptime=319652.24 utc_s=1796006066 rc=1 rows=50
+start segment=002 uptime=319653.25 utc_s=1796006067
+end segment=002 uptime=319654.26 utc_s=1796006068 rc=1 rows=0
+start segment=003 uptime=319655.26 utc_s=1796006069
+end segment=003 uptime=319656.27 utc_s=1796006070 rc=1 rows=0
+start segment=004 uptime=319657.28 utc_s=1796006071
+end segment=004 uptime=319658.28 utc_s=1796006072 rc=1 rows=0
+start segment=005 uptime=319659.29 utc_s=1796006073
+end segment=005 uptime=319660.30 utc_s=1796006074 rc=1 rows=0
+start segment=006 uptime=319661.31 utc_s=1796006076
+end segment=006 uptime=319662.31 utc_s=1796006077 rc=1 rows=0
+start segment=007 uptime=319663.32 utc_s=1796006078
+end segment=007 uptime=319715.47 utc_s=1796006130 rc=1 rows=26
+start segment=008 uptime=319716.48 utc_s=1796006131
+end segment=008 uptime=319717.48 utc_s=1796006132 rc=1 rows=0
+start segment=009 uptime=319718.49 utc_s=1796006133
+end segment=009 uptime=319719.50 utc_s=1796006134 rc=1 rows=0
+start segment=010 uptime=319720.51 utc_s=1796006135
+end segment=010 uptime=319721.51 utc_s=1796006136 rc=1 rows=0
+start segment=011 uptime=319722.52 utc_s=1796006137
+end segment=011 uptime=319723.53 utc_s=1796006138 rc=1 rows=0
+start segment=012 uptime=319724.54 utc_s=1796006139
+end segment=012 uptime=319725.54 utc_s=1796006140 rc=1 rows=0
+start segment=013 uptime=319726.55 utc_s=1796006141
+end segment=013 uptime=319744.61 utc_s=1796006159 rc=143 rows=10

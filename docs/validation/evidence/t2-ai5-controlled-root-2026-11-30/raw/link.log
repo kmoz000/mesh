@@ -1,0 +1,3274 @@
+--- uptime=319551.96 utc_s=1796005966
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 604 bytes (4 packets)
+	TX: 984 bytes (10 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 6494.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=604 tx=660
+--- uptime=319552.97 utc_s=1796005967
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 15628 bytes (60 packets)
+	TX: 16314 bytes (69 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=7456 tx=7848
+--- uptime=319553.99 utc_s=1796005968
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 29516 bytes (112 packets)
+	TX: 30184 bytes (122 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=21344 tx=21800
+--- uptime=319555.00 utc_s=1796005969
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 43136 bytes (162 packets)
+	TX: 43804 bytes (172 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=34964 tx=35420
+--- uptime=319556.01 utc_s=1796005970
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 57024 bytes (214 packets)
+	TX: 57490 bytes (223 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=48852 tx=49040
+--- uptime=319557.03 utc_s=1796005971
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 70644 bytes (264 packets)
+	TX: 71044 bytes (272 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=62472 tx=62714
+--- uptime=319558.04 utc_s=1796005972
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 84532 bytes (316 packets)
+	TX: 84734 bytes (323 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=76360 tx=76392
+--- uptime=319559.05 utc_s=1796005973
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 98152 bytes (366 packets)
+	TX: 98354 bytes (373 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=89980 tx=90012
+--- uptime=319560.07 utc_s=1796005974
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 113472 bytes (424 packets)
+	TX: 113336 bytes (428 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=103938 tx=103632
+--- uptime=319561.08 utc_s=1796005975
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 127092 bytes (474 packets)
+	TX: 127022 bytes (479 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=117558 tx=117306
+--- uptime=319562.10 utc_s=1796005976
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 140980 bytes (526 packets)
+	TX: 140642 bytes (529 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=131446 tx=130896
+--- uptime=319563.11 utc_s=1796005977
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 154600 bytes (576 packets)
+	TX: 154328 bytes (580 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=145066 tx=144516
+--- uptime=319564.12 utc_s=1796005978
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 168488 bytes (628 packets)
+	TX: 167948 bytes (630 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=158954 tx=158190
+--- uptime=319565.14 utc_s=1796005979
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 182108 bytes (678 packets)
+	TX: 181568 bytes (680 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=172574 tx=171810
+--- uptime=319566.15 utc_s=1796005980
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 195996 bytes (730 packets)
+	TX: 195258 bytes (731 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=186462 tx=185458
+--- uptime=319567.16 utc_s=1796005981
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 210978 bytes (785 packets)
+	TX: 210174 bytes (785 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=200082 tx=199078
+--- uptime=319568.18 utc_s=1796005982
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 224866 bytes (837 packets)
+	TX: 223728 bytes (834 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=213970 tx=212698
+--- uptime=319569.19 utc_s=1796005983
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 238486 bytes (887 packets)
+	TX: 237282 bytes (883 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=227590 tx=226318
+--- uptime=319570.21 utc_s=1796005984
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 252374 bytes (939 packets)
+	TX: 250836 bytes (932 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=241478 tx=239938
+--- uptime=319571.22 utc_s=1796005985
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 265994 bytes (989 packets)
+	TX: 264456 bytes (982 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=255098 tx=253528
+--- uptime=319572.23 utc_s=1796005986
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 279882 bytes (1041 packets)
+	TX: 278076 bytes (1032 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=268986 tx=267148
+--- uptime=319573.25 utc_s=1796005987
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 293502 bytes (1091 packets)
+	TX: 291828 bytes (1084 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=282606 tx=280768
+--- uptime=319574.27 utc_s=1796005988
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 308752 bytes (1148 packets)
+	TX: 306810 bytes (1139 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=296494 tx=294466
+--- uptime=319575.28 utc_s=1796005989
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 322372 bytes (1198 packets)
+	TX: 320364 bytes (1188 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=310114 tx=308086
+--- uptime=319576.29 utc_s=1796005990
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 336260 bytes (1250 packets)
+	TX: 334050 bytes (1239 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=324002 tx=321706
+--- uptime=319577.31 utc_s=1796005992
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 350148 bytes (1302 packets)
+	TX: 347670 bytes (1289 packets)
+	signal: -21 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=337890 tx=335380
+--- uptime=319578.32 utc_s=1796005993
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 363768 bytes (1352 packets)
+	TX: 361290 bytes (1339 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=351510 tx=349000
+--- uptime=319579.34 utc_s=1796005994
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 377656 bytes (1404 packets)
+	TX: 374910 bytes (1389 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=365398 tx=362620
+--- uptime=319580.35 utc_s=1796005995
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 391276 bytes (1454 packets)
+	TX: 388530 bytes (1439 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=379018 tx=376150
+--- uptime=319581.36 utc_s=1796005996
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 405164 bytes (1506 packets)
+	TX: 402286 bytes (1491 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=392906 tx=389770
+--- uptime=319582.37 utc_s=1796005997
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 420146 bytes (1561 packets)
+	TX: 417466 bytes (1549 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=406526 tx=403472
+--- uptime=319583.39 utc_s=1796005998
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 434034 bytes (1613 packets)
+	TX: 431086 bytes (1599 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=420414 tx=417254
+--- uptime=319584.40 utc_s=1796005999
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 447654 bytes (1663 packets)
+	TX: 444772 bytes (1650 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=434034 tx=430874
+--- uptime=319585.42 utc_s=1796006000
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 461542 bytes (1715 packets)
+	TX: 458392 bytes (1700 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=447922 tx=444548
+--- uptime=319586.43 utc_s=1796006001
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 475162 bytes (1765 packets)
+	TX: 472012 bytes (1750 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=461542 tx=471758
+--- uptime=319587.44 utc_s=1796006002
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 489050 bytes (1817 packets)
+	TX: 485632 bytes (1800 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=489050 tx=485378
+--- uptime=319588.46 utc_s=1796006003
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 502670 bytes (1867 packets)
+	TX: 499252 bytes (1850 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=502670 tx=498998
+--- uptime=319589.47 utc_s=1796006004
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 517920 bytes (1924 packets)
+	TX: 514168 bytes (1904 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=516558 tx=512618
+--- uptime=319590.49 utc_s=1796006005
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 531540 bytes (1974 packets)
+	TX: 527788 bytes (1954 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=530178 tx=526262
+--- uptime=319591.50 utc_s=1796006006
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 545428 bytes (2026 packets)
+	TX: 541408 bytes (2004 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=544066 tx=539882
+--- uptime=319592.52 utc_s=1796006007
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 559048 bytes (2076 packets)
+	TX: 555028 bytes (2054 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=557686 tx=553472
+--- uptime=319593.53 utc_s=1796006008
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 572936 bytes (2128 packets)
+	TX: 568648 bytes (2104 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=571574 tx=567092
+--- uptime=319594.55 utc_s=1796006009
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 586556 bytes (2178 packets)
+	TX: 582268 bytes (2154 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=585194 tx=580652
+--- uptime=319595.56 utc_s=1796006010
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 600444 bytes (2230 packets)
+	TX: 595888 bytes (2204 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=599082 tx=594272
+--- uptime=319596.57 utc_s=1796006011
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 615426 bytes (2285 packets)
+	TX: 610870 bytes (2259 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=612702 tx=607892
+--- uptime=319597.59 utc_s=1796006012
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 629314 bytes (2337 packets)
+	TX: 624556 bytes (2310 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=626590 tx=621506
+--- uptime=319598.60 utc_s=1796006013
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 642934 bytes (2387 packets)
+	TX: 638242 bytes (2361 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=640210 tx=635180
+--- uptime=319599.61 utc_s=1796006014
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 656822 bytes (2439 packets)
+	TX: 651862 bytes (2411 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=654098 tx=648740
+--- uptime=319600.63 utc_s=1796006015
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 670442 bytes (2489 packets)
+	TX: 665482 bytes (2461 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=667718 tx=662330
+--- uptime=319601.64 utc_s=1796006016
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 684330 bytes (2541 packets)
+	TX: 679102 bytes (2511 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=681606 tx=675920
+--- uptime=319602.65 utc_s=1796006017
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 697950 bytes (2591 packets)
+	TX: 692722 bytes (2561 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=695226 tx=689540
+--- uptime=319603.67 utc_s=1796006018
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 713200 bytes (2648 packets)
+	TX: 707704 bytes (2616 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=709114 tx=703214
+--- uptime=319604.68 utc_s=1796006019
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 726820 bytes (2698 packets)
+	TX: 721324 bytes (2666 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=722734 tx=716804
+--- uptime=319605.70 utc_s=1796006020
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 740708 bytes (2750 packets)
+	TX: 735010 bytes (2717 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=736622 tx=730478
+--- uptime=319606.71 utc_s=1796006021
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 754328 bytes (2800 packets)
+	TX: 748696 bytes (2768 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=750242 tx=744152
+--- uptime=319607.72 utc_s=1796006022
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 768216 bytes (2852 packets)
+	TX: 762316 bytes (2818 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=764130 tx=757772
+--- uptime=319608.74 utc_s=1796006023
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 781836 bytes (2902 packets)
+	TX: 775936 bytes (2868 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=777750 tx=771392
+--- uptime=319609.75 utc_s=1796006024
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 795724 bytes (2954 packets)
+	TX: 789622 bytes (2919 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=791638 tx=785012
+--- uptime=319610.76 utc_s=1796006025
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 810706 bytes (3009 packets)
+	TX: 804604 bytes (2974 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=805258 tx=798686
+--- uptime=319611.78 utc_s=1796006026
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 824594 bytes (3061 packets)
+	TX: 818224 bytes (3024 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=819146 tx=812306
+--- uptime=319612.79 utc_s=1796006027
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 838214 bytes (3111 packets)
+	TX: 831914 bytes (3075 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=832836 tx=826038
+--- uptime=319613.81 utc_s=1796006028
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 852102 bytes (3163 packets)
+	TX: 845534 bytes (3125 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=846724 tx=839658
+--- uptime=319614.82 utc_s=1796006029
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 865722 bytes (3213 packets)
+	TX: 859154 bytes (3175 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=860344 tx=853278
+--- uptime=319615.83 utc_s=1796006030
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 879610 bytes (3265 packets)
+	TX: 872774 bytes (3225 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=874232 tx=866898
+--- uptime=319616.85 utc_s=1796006031
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 893230 bytes (3315 packets)
+	TX: 886394 bytes (3275 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=887852 tx=880518
+--- uptime=319617.86 utc_s=1796006032
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 907192 bytes (3368 packets)
+	TX: 900220 bytes (3328 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=901740 tx=894138
+--- uptime=319618.88 utc_s=1796006033
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 922100 bytes (3422 packets)
+	TX: 915062 bytes (3381 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=915360 tx=907782
+--- uptime=319619.89 utc_s=1796006034
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 935988 bytes (3474 packets)
+	TX: 928682 bytes (3431 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=929248 tx=921402
+--- uptime=319620.91 utc_s=1796006035
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 949608 bytes (3524 packets)
+	TX: 942302 bytes (3481 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=942868 tx=934992
+--- uptime=319621.92 utc_s=1796006036
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 963496 bytes (3576 packets)
+	TX: 955922 bytes (3531 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=956756 tx=948612
+--- uptime=319622.93 utc_s=1796006037
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 977116 bytes (3626 packets)
+	TX: 969674 bytes (3583 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=970376 tx=962232
+--- uptime=319623.95 utc_s=1796006038
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 991004 bytes (3678 packets)
+	TX: 983294 bytes (3633 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=984264 tx=975960
+--- uptime=319624.96 utc_s=1796006039
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1004764 bytes (3730 packets)
+	TX: 998078 bytes (3685 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=997884 tx=989550
+--- uptime=319625.98 utc_s=1796006040
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1019874 bytes (3785 packets)
+	TX: 1011764 bytes (3736 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1011772 tx=1003170
+--- uptime=319626.99 utc_s=1796006041
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1033494 bytes (3835 packets)
+	TX: 1025318 bytes (3785 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1025392 tx=1016790
+--- uptime=319628.00 utc_s=1796006042
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1047382 bytes (3887 packets)
+	TX: 1039004 bytes (3836 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1039280 tx=1030410
+--- uptime=319629.02 utc_s=1796006043
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1061002 bytes (3937 packets)
+	TX: 1052624 bytes (3886 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1052900 tx=1044084
+--- uptime=319630.03 utc_s=1796006044
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1074890 bytes (3989 packets)
+	TX: 1066244 bytes (3936 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1066788 tx=1057644
+--- uptime=319631.05 utc_s=1796006045
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1088510 bytes (4039 packets)
+	TX: 1079864 bytes (3986 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1080408 tx=1071264
+--- uptime=319632.06 utc_s=1796006046
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1102472 bytes (4092 packets)
+	TX: 1093558 bytes (4037 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1094296 tx=1084884
+--- uptime=319633.08 utc_s=1796006047
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1117380 bytes (4146 packets)
+	TX: 1108466 bytes (4091 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1107916 tx=1098474
+--- uptime=319634.09 utc_s=1796006048
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1131268 bytes (4198 packets)
+	TX: 1122152 bytes (4142 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1121804 tx=1112094
+--- uptime=319635.10 utc_s=1796006049
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1144888 bytes (4248 packets)
+	TX: 1135838 bytes (4193 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1135424 tx=1125768
+--- uptime=319636.12 utc_s=1796006050
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1158776 bytes (4300 packets)
+	TX: 1149458 bytes (4243 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1149312 tx=1139442
+--- uptime=319637.13 utc_s=1796006051
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1172396 bytes (4350 packets)
+	TX: 1163210 bytes (4295 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1162932 tx=1153116
+--- uptime=319638.15 utc_s=1796006052
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1186354 bytes (4403 packets)
+	TX: 1176830 bytes (4345 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1176890 tx=1166834
+--- uptime=319639.16 utc_s=1796006053
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1199974 bytes (4453 packets)
+	TX: 1190450 bytes (4395 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1190510 tx=1180454
+--- uptime=319640.17 utc_s=1796006054
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1215224 bytes (4510 packets)
+	TX: 1205432 bytes (4450 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1204398 tx=1194014
+--- uptime=319641.19 utc_s=1796006055
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1228844 bytes (4560 packets)
+	TX: 1219118 bytes (4501 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1218018 tx=1208790
+--- uptime=319642.20 utc_s=1796006056
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1242732 bytes (4612 packets)
+	TX: 1232804 bytes (4552 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1231906 tx=1222464
+--- uptime=319643.21 utc_s=1796006057
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1256352 bytes (4662 packets)
+	TX: 1246490 bytes (4603 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1245526 tx=1236108
+--- uptime=319644.23 utc_s=1796006058
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1270240 bytes (4714 packets)
+	TX: 1260242 bytes (4655 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1259414 tx=1249782
+--- uptime=319645.24 utc_s=1796006059
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1283860 bytes (4764 packets)
+	TX: 1273862 bytes (4705 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1273034 tx=1263510
+--- uptime=319646.26 utc_s=1796006060
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1297748 bytes (4816 packets)
+	TX: 1287548 bytes (4756 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1286922 tx=1277154
+--- uptime=319647.27 utc_s=1796006061
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1312730 bytes (4871 packets)
+	TX: 1302464 bytes (4810 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1300542 tx=1290798
+--- uptime=319648.28 utc_s=1796006062
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1326618 bytes (4923 packets)
+	TX: 1316084 bytes (4860 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1314430 tx=1304418
+--- uptime=319649.30 utc_s=1796006063
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1340238 bytes (4973 packets)
+	TX: 1329704 bytes (4910 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1328050 tx=1318038
+--- uptime=319650.31 utc_s=1796006065
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 1354126 bytes (5025 packets)
+	TX: 1343324 bytes (4960 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319651.33 utc_s=1796006066
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319652.34 utc_s=1796006067
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319653.36 utc_s=1796006068
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319654.37 utc_s=1796006069
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319655.38 utc_s=1796006070
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319656.40 utc_s=1796006071
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319657.41 utc_s=1796006072
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319658.42 utc_s=1796006073
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319659.44 utc_s=1796006074
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319660.45 utc_s=1796006075
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319661.46 utc_s=1796006076
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=1341938 tx=1331658
+--- uptime=319662.48 utc_s=1796006077
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 336 bytes (2 packets)
+	TX: 478 bytes (4 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 5201.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1355894 tx=1345248
+--- uptime=319663.49 utc_s=1796006078
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 3370 bytes (15 packets)
+	TX: 3464 bytes (17 packets)
+	signal: -27 dBm
+	rx bitrate: 6494.4 MBit/s
+	tx bitrate: 6494.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1357524 tx=1347236
+--- uptime=319664.51 utc_s=1796006079
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 16990 bytes (65 packets)
+	TX: 17084 bytes (67 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1369824 tx=1359524
+--- uptime=319665.52 utc_s=1796006080
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 30878 bytes (117 packets)
+	TX: 30836 bytes (119 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1383712 tx=1373252
+--- uptime=319666.53 utc_s=1796006081
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 44498 bytes (167 packets)
+	TX: 44588 bytes (171 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1397332 tx=1386980
+--- uptime=319667.55 utc_s=1796006082
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 58386 bytes (219 packets)
+	TX: 58208 bytes (221 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1411220 tx=1400600
+--- uptime=319668.56 utc_s=1796006083
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 72080 bytes (270 packets)
+	TX: 71968 bytes (273 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1424840 tx=1414274
+--- uptime=319669.57 utc_s=1796006084
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 87256 bytes (326 packets)
+	TX: 87008 bytes (329 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1438728 tx=1427918
+--- uptime=319670.59 utc_s=1796006085
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 100876 bytes (376 packets)
+	TX: 100760 bytes (381 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1452348 tx=1441646
+--- uptime=319671.60 utc_s=1796006086
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 114764 bytes (428 packets)
+	TX: 114644 bytes (435 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1466236 tx=1455452
+--- uptime=319672.61 utc_s=1796006087
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 128384 bytes (478 packets)
+	TX: 128330 bytes (486 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1479856 tx=1469180
+--- uptime=319673.63 utc_s=1796006088
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 142272 bytes (530 packets)
+	TX: 142016 bytes (537 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1493744 tx=1482854
+--- uptime=319674.64 utc_s=1796006089
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 155892 bytes (580 packets)
+	TX: 155702 bytes (588 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1507364 tx=1496528
+--- uptime=319675.65 utc_s=1796006090
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 169780 bytes (632 packets)
+	TX: 169458 bytes (640 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1521252 tx=1510148
+--- uptime=319676.67 utc_s=1796006091
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 184762 bytes (687 packets)
+	TX: 184440 bytes (695 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1534872 tx=1523880
+--- uptime=319677.68 utc_s=1796006092
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 198650 bytes (739 packets)
+	TX: 198060 bytes (745 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1548760 tx=1537500
+--- uptime=319678.70 utc_s=1796006093
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 212270 bytes (789 packets)
+	TX: 211746 bytes (796 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1562380 tx=1551120
+--- uptime=319679.71 utc_s=1796006094
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 226158 bytes (841 packets)
+	TX: 225432 bytes (847 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1576268 tx=1564794
+--- uptime=319680.72 utc_s=1796006095
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 239778 bytes (891 packets)
+	TX: 239118 bytes (898 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1589888 tx=1578438
+--- uptime=319681.74 utc_s=1796006096
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 253666 bytes (943 packets)
+	TX: 252738 bytes (948 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1603776 tx=1592112
+--- uptime=319682.75 utc_s=1796006097
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 267286 bytes (993 packets)
+	TX: 266424 bytes (999 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1617396 tx=1605732
+--- uptime=319683.77 utc_s=1796006098
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 282536 bytes (1050 packets)
+	TX: 281406 bytes (1054 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1631284 tx=1619406
+--- uptime=319684.78 utc_s=1796006099
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 296156 bytes (1100 packets)
+	TX: 295158 bytes (1106 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1644904 tx=1633104
+--- uptime=319685.79 utc_s=1796006100
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 310044 bytes (1152 packets)
+	TX: 308910 bytes (1158 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1658792 tx=1646778
+--- uptime=319686.81 utc_s=1796006101
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 323664 bytes (1202 packets)
+	TX: 322596 bytes (1209 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1672412 tx=1660452
+--- uptime=319687.82 utc_s=1796006102
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 337552 bytes (1254 packets)
+	TX: 336348 bytes (1261 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1686300 tx=1674234
+--- uptime=319688.83 utc_s=1796006103
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 351172 bytes (1304 packets)
+	TX: 350100 bytes (1313 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1699920 tx=1687878
+--- uptime=319689.85 utc_s=1796006104
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 365060 bytes (1356 packets)
+	TX: 363720 bytes (1363 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1713808 tx=1701552
+--- uptime=319690.86 utc_s=1796006105
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 379976 bytes (1410 packets)
+	TX: 378570 bytes (1416 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1727428 tx=1715142
+--- uptime=319691.88 utc_s=1796006106
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 393930 bytes (1463 packets)
+	TX: 392322 bytes (1468 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1741316 tx=1728762
+--- uptime=319692.90 utc_s=1796006107
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 407550 bytes (1513 packets)
+	TX: 405942 bytes (1518 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1754936 tx=1742352
+--- uptime=319693.91 utc_s=1796006108
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 421438 bytes (1565 packets)
+	TX: 419562 bytes (1568 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1768824 tx=1755972
+--- uptime=319694.92 utc_s=1796006109
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 435058 bytes (1615 packets)
+	TX: 433182 bytes (1618 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1782444 tx=1769592
+--- uptime=319695.94 utc_s=1796006110
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 448946 bytes (1667 packets)
+	TX: 446868 bytes (1669 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1796332 tx=1783236
+--- uptime=319696.95 utc_s=1796006111
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 462566 bytes (1717 packets)
+	TX: 460554 bytes (1720 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1809952 tx=1796826
+--- uptime=319697.97 utc_s=1796006112
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 477816 bytes (1774 packets)
+	TX: 475536 bytes (1775 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1823840 tx=1810440
+--- uptime=319698.98 utc_s=1796006113
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 491436 bytes (1824 packets)
+	TX: 489222 bytes (1826 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1837460 tx=1824060
+--- uptime=319699.99 utc_s=1796006114
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 505324 bytes (1876 packets)
+	TX: 502842 bytes (1876 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1851348 tx=1837704
+--- uptime=319701.01 utc_s=1796006115
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 518944 bytes (1926 packets)
+	TX: 516462 bytes (1926 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1864968 tx=1851324
+--- uptime=319702.02 utc_s=1796006116
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 532832 bytes (1978 packets)
+	TX: 530148 bytes (1977 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1878856 tx=1864944
+--- uptime=319703.04 utc_s=1796006117
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 546452 bytes (2028 packets)
+	TX: 543834 bytes (2028 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1892476 tx=1878672
+--- uptime=319704.05 utc_s=1796006118
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 560340 bytes (2080 packets)
+	TX: 557454 bytes (2078 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1906364 tx=1892292
+--- uptime=319705.06 utc_s=1796006119
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 575322 bytes (2135 packets)
+	TX: 572436 bytes (2133 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1919984 tx=1905912
+--- uptime=319706.08 utc_s=1796006120
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 589210 bytes (2187 packets)
+	TX: 586122 bytes (2184 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1933872 tx=1919532
+--- uptime=319707.09 utc_s=1796006121
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 602830 bytes (2237 packets)
+	TX: 599874 bytes (2236 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1947492 tx=1933206
+--- uptime=319708.11 utc_s=1796006122
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 616718 bytes (2289 packets)
+	TX: 613494 bytes (2286 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1961380 tx=1946934
+--- uptime=319709.12 utc_s=1796006123
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 630338 bytes (2339 packets)
+	TX: 627114 bytes (2336 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1975000 tx=1960554
+--- uptime=319710.13 utc_s=1796006124
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 644226 bytes (2391 packets)
+	TX: 640932 bytes (2389 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=1988888 tx=1974174
+--- uptime=319711.15 utc_s=1796006125
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 657846 bytes (2441 packets)
+	TX: 654618 bytes (2440 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2002508 tx=1987956
+--- uptime=319712.16 utc_s=1796006126
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 671874 bytes (2495 packets)
+	TX: 669468 bytes (2493 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2016396 tx=2001630
+--- uptime=319713.18 utc_s=1796006127
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 686716 bytes (2548 packets)
+	TX: 683286 bytes (2546 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319714.19 utc_s=1796006128
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319715.20 utc_s=1796006129
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319716.22 utc_s=1796006130
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319717.23 utc_s=1796006131
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319718.24 utc_s=1796006132
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319719.26 utc_s=1796006133
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319720.27 utc_s=1796006134
+Not connected.
+wpa_state=DISCONNECTED
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319721.28 utc_s=1796006135
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319722.30 utc_s=1796006136
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319723.31 utc_s=1796006138
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319724.32 utc_s=1796006139
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319725.34 utc_s=1796006140
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319726.35 utc_s=1796006141
+Not connected.
+wpa_state=SCANNING
+address=0e:03:7f:12:41:41
+rx=2030016 tx=2015250
+--- uptime=319727.37 utc_s=1796006142
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 12570 bytes (47 packets)
+	TX: 12868 bytes (51 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2044240 tx=2028924
+--- uptime=319728.38 utc_s=1796006143
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 26524 bytes (100 packets)
+	TX: 26618 bytes (102 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2063618 tx=2048500
+--- uptime=319729.40 utc_s=1796006144
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 40144 bytes (150 packets)
+	TX: 40238 bytes (152 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2077238 tx=2062238
+--- uptime=319730.41 utc_s=1796006145
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 54032 bytes (202 packets)
+	TX: 53924 bytes (203 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2091126 tx=2075798
+--- uptime=319731.42 utc_s=1796006146
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 67652 bytes (252 packets)
+	TX: 67544 bytes (253 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2104746 tx=2089412
+--- uptime=319732.44 utc_s=1796006147
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 81540 bytes (304 packets)
+	TX: 81164 bytes (303 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2118634 tx=2103032
+--- uptime=319733.45 utc_s=1796006148
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 95160 bytes (354 packets)
+	TX: 94850 bytes (354 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2132254 tx=2116652
+--- uptime=319734.46 utc_s=1796006149
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 110344 bytes (410 packets)
+	TX: 109700 bytes (407 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2146142 tx=2130326
+--- uptime=319735.48 utc_s=1796006150
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 124030 bytes (461 packets)
+	TX: 123452 bytes (459 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2159762 tx=2143946
+--- uptime=319736.49 utc_s=1796006151
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 137918 bytes (513 packets)
+	TX: 137072 bytes (509 packets)
+	signal: -31 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2173650 tx=2171186
+--- uptime=319737.51 utc_s=1796006152
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 142382 bytes (535 packets)
+	TX: 141676 bytes (531 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2191734 tx=2175706
+--- uptime=319738.52 utc_s=1796006153
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 143190 bytes (547 packets)
+	TX: 142416 bytes (541 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2192542 tx=2176326
+--- uptime=319739.53 utc_s=1796006154
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 143998 bytes (559 packets)
+	TX: 143156 bytes (551 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2193350 tx=2176946
+--- uptime=319740.55 utc_s=1796006155
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 144538 bytes (569 packets)
+	TX: 143896 bytes (561 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2193890 tx=2177566
+--- uptime=319741.56 utc_s=1796006156
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 145412 bytes (582 packets)
+	TX: 144764 bytes (573 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2194710 tx=2178228
+--- uptime=319742.57 utc_s=1796006157
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 145574 bytes (585 packets)
+	TX: 144986 bytes (576 packets)
+	signal: -33 dBm
+	rx bitrate: 3809.6 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2194926 tx=2178476
+--- uptime=319743.59 utc_s=1796006158
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 145842 bytes (587 packets)
+	TX: 144986 bytes (576 packets)
+	signal: -20 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 3809.6 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+rx=2195194 tx=2178476
