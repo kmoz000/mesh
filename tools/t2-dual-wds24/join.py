@@ -36,13 +36,15 @@ def published(ssh, stage, name):
                f"if test -f {name}; then cat {name}; fi")
 
 
-def leaf_paths(sta, ap, front, upstream):
+def leaf_paths(sta, ap, front, upstream, independent_radio):
     peers = [front["a_bssid"], front["b_bssid"]]
     if len(set(peers)) != 2 or not all(MAC.fullmatch(v) for v in peers):
         raise ValueError("invalid front BSS pair")
     for key in ("a_ifname", "b_ifname"):
         if not re.fullmatch(r"ath(?:[4-9]|[12][0-9]|3[01])", front[key]):
             raise ValueError("invalid front AP name")
+    if independent_radio:
+        print(ap(f"sh {AP}/independent start"), flush=True)
     try:
         ap(f"sh {AP}/leaf-guard start {peers[0]} {peers[1]} 36")
         identity = wait_for(lambda: published(ap, AP, "state/leaf/identity"), 5)
@@ -57,9 +59,17 @@ def leaf_paths(sta, ap, front, upstream):
                 raise RuntimeError("leaf identity changed across forwarding probes")
             print(sta(f"sh {STA}/front-bss verify {side} {values[0]} {values[1]}"), flush=True)
             print(ap(f"sh {AP}/guard leaf-verify {side} {source} {values[1]}"), flush=True)
+        if ap(f"test ! -f {AP}/record-handoff || echo recording"):
+            trace = wait_for(lambda: published(ap, AP, "state/leaf/handoff.json"), 7)
+            print(trace, flush=True)
     finally:
-        ap(f"sh {AP}/leaf-guard stop")
-        wait_for(lambda: ap(f"test ! -f {AP}/state/leaf/restored || echo leaf_restored"), 10)
+        try:
+            ap(f"sh {AP}/leaf-guard stop")
+            wait_for(lambda: ap(f"test ! -d {AP}/state/leaf || test -f {AP}/state/leaf/restored || exit 0; echo leaf_restored"), 10)
+        finally:
+            if independent_radio:
+                ap(f"sh {AP}/independent stop")
+                wait_for(lambda: ap(f"test ! -f {AP}/state/independent5/restored || echo radio_restored"), 12)
 
 
 def main():
@@ -70,9 +80,12 @@ def main():
     front_mode = p.add_mutually_exclusive_group()
     front_mode.add_argument("--front-service", action="store_true", help="enable both leased protected front BSSs and verify one leaf via each")
     front_mode.add_argument("--front-pair", action="store_true", help="bounded DOWN-only AP pair admission on the joined 5 GHz station PHY")
+    p.add_argument("--independent-radio", action="store_true", help="lease the tested .39 QSDK 5 GHz repeater setting for the private leaf")
     p.add_argument("station")
     p.add_argument("ap")
     args = p.parse_args()
+    if args.independent_radio and not args.front_service:
+        p.error("--independent-radio requires --front-service")
     if args.station == args.ap:
         raise ValueError("station and AP must be distinct")
     def runner(alias, stage):
@@ -92,6 +105,12 @@ def main():
         run(f"test -d {path} && test -x {path}/guard && test ! -e {path}/run && "
             f"test ! -e {path}/state && test ! -e {path}/trial && test ! -e {path}/stop")
     if args.front_service:
+        if not args.independent_radio and ap("test ! -x /usr/sbin/cfg80211tool.1 || echo qsdk"):
+            raise RuntimeError("the QSDK cohosted leaf requires an explicit independent-radio lease")
+        if args.independent_radio:
+            ap(f"cd {AP} && test -x independent && test -x policy-write && "
+               "test ! -L independent5-opt-in && test \"$(stat -c '%u:%a' independent5-opt-in)\" = 0:600 && "
+               "test \"$(cat independent5-opt-in)\" = 1")
         for run, path, files in [(sta, STA, ["front", "front-bss", "ap-child", "root-ap", "cameshd"]), (ap, AP, ["leaf-guard", "leaf-hold"])]:
             run(f"cd {path} && test ! -L front-service && test \"$(cat front-service)\" = 1 && "
                 "test \"$(stat -c '%u:%a' front-service)\" = 0:600 && " + " && ".join(f"test -x {f}" for f in files))
@@ -161,7 +180,7 @@ def main():
         if args.front_pair or args.front_service:
             if args.front_service:
                 pub = wait_for(lambda: published(sta, STA, "run/front-service-ready"), 10)
-                leaf_paths(sta, ap, dict(line.split("=", 1) for line in pub.splitlines()), macs)
+                leaf_paths(sta, ap, dict(line.split("=", 1) for line in pub.splitlines()), macs, args.independent_radio)
             else:
                 print(sta(f"sh {STA}/guard front-check"), flush=True)
             sta(f"touch {STA}/run/front-stop")

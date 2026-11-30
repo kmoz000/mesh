@@ -3,7 +3,7 @@
 set -eu
 umask 077
 case "$0" in
-/tmp/camesh-split-wds-ap/guard|/tmp/camesh-split-wds-ap/leaf-guard) stage=/tmp/camesh-split-wds-ap; split=1; ssid=ca-split-wds;;
+/tmp/camesh-split-wds-ap/guard|/tmp/camesh-split-wds-ap/leaf-guard|/tmp/camesh-split-wds-ap/independent) stage=/tmp/camesh-split-wds-ap; split=1; ssid=ca-split-wds;;
 *) stage=/tmp/camesh-dual-wds24-ap; split=0; ssid=ca-wds24-up;;
 esac
 s=$stage/state
@@ -218,6 +218,9 @@ restore(){
 	exec 9>"$s/lock"; lock_fd 9 8 || exit 1
 	exec 8>"$s/hold.lock"; lock_fd 8 9 || exit 1
 	if [ "$split" = 1 ]; then exec 7>"$s/hold5.lock"; lock_fd 7 9 || exit 1; fi
+	if [ -f "$s/independent5/journal" ]; then
+		[ -f "$s/independent5/restored" ] || { private "$stage/independent" 700 && sh "$stage/independent" recover; } || return 1
+	fi
 	if [ -e "$stage/ready" ]; then mv "$stage/ready" "$s/ap.identity"; fi
 	if [ -e "$s/ap.identity" ]; then
 		for n in $(sed -n -e 's/^ifname=//p' -e 's/^five_ifname=//p' "$s/ap.identity"); do
