@@ -9,7 +9,7 @@ topology, traffic endpoints, raw samples, failures and rollback outcome.
 
 The current T2 backhaul sustained 2.077 Gbit/s from root to relay and 2.098 Gbit/s from relay to root in separate 30-second repeats. Each of these four runs met the 10 ms loaded p95 target. They used sender pacing on the two routers. [Sustained calibration](evidence/t2-root-parent-handover/sustained-directional-calibration/README.md)
 
-A [four-slot reverse TCP application test](evidence/t2-reverse-application-service/README.md) delivered 2.096 Gbit/s twice with all 320 requests completing within 80 ms, versus 55/320 in the stock controls. Loaded application p95 was 17.81 and 20.22 ms, with 844 and 362 bulk TCP retransmissions. The 2 Gbit/s and 10 ms application target remains open.
+A [four-slot reverse TCP application test](evidence/t2-reverse-application-service/README.md) delivered 2.096 Gbit/s twice with all 320 requests completing within 80 ms, versus 55/320 in the stock controls. Loaded application p95 was 17.81 and 20.22 ms, with 844 and 362 bulk TCP retransmissions. A subsequent [bounded rate search](evidence/t2-reverse-application-service/search/README.md) qualified 1.073 Gbit/s twice with application p95 of 9.58 and 9.28 ms and zero retransmissions. The 2 Gbit/s and 10 ms application target remains open.
 
 In a four-slot comparison with both T2s sending simultaneously, two 128 KiB write runs delivered at least 1.19696 Gbit/s each way, around 2.394 Gbit/s combined. Loaded p95 RTT was 9.070 and 8.757 ms with zero TCP retransmissions and all 320 probes returned. At the same sender offer the two 32 KiB runs exceeded 10 ms p95. [Simultaneous application write comparison](evidence/t2-balanced-write-size/README.md)
 
