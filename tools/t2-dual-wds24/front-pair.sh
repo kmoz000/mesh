@@ -1,3 +1,8 @@
+front_sleep(){
+	if command -v usleep >/dev/null 2>&1; then usleep "$1"; else
+		case "$1" in 100000) sleep 0.1;; 200000) sleep 0.2;; *) return 1;; esac
+	fi
+}
 front_private(){
 	[ ! -L "$1" ] && ls -ldn "$1" | awk -v mode="$2" 'NR==1 && $1==mode && $3==0 {ok=1} END {exit !ok}'
 }
@@ -18,7 +23,7 @@ front_owns()(
 	front_live || return 1
 	# NEW_INTERFACE and both receipt publications are separate kernel calls.
 	# Recheck briefly, then fail closed if the final pair never includes n.
-	for attempt in $(seq 10); do [ ! -e /sys/class/net/"$n" ] && return 0; [ -f "$fd/interfaces" ] && break; sleep .1; done
+	for attempt in $(seq 10); do [ ! -e /sys/class/net/"$n" ] && return 0; [ -f "$fd/interfaces" ] && break; front_sleep 100000; done
 	test -f "$fd/interfaces" && test "$(wc -l <"$fd/interfaces")" -eq 2 && grep -Fxq "$n" "$fd/interfaces" || return 1
 	d=/var/run/wmeshd-root-ap-$n
 	[ "$(cat "$d/owner")" = "$(basename "$(readlink /sys/class/net/wifi1/phy80211)"):$n" ] && [ "$(cat "$d/ifindex")" = "$(cat /sys/class/net/"$n"/ifindex)" ] &&
@@ -46,6 +51,7 @@ front_start(){
 	read -r b1 b2 due <"$s/join"
 	now=$(cut -d. -f1 /proc/uptime); left=$((due-now-3)); [ "$left" -ge 7 ] || return 1
 	[ "$left" -le 12 ] || left=12
+	front_sleep 100000 || return 1
 	idx=$(cat /sys/class/net/cawds25/ifindex)
 	fd=$(mktemp -d /tmp/run/wmeshd-ap-ready.XXXXXX) || return 1
 	echo "$fd" >"$s/run/front.dir"
@@ -61,11 +67,11 @@ front_start(){
 		fi
 	}
 	trap stop_front_child HUP INT TERM
-	for i in $(seq 45); do [ ! -f "$fd/interfaces" ] || break; kill -0 "$child" 2>/dev/null || break; sleep .1; done
+	for i in $(seq 45); do [ ! -f "$fd/interfaces" ] || break; kill -0 "$child" 2>/dev/null || break; front_sleep 100000; done
 	if front_check >"$s/run/front-seen"; then mv "$s/run/front-seen" "$s/run/front-active"; fi
-	while [ "$(cut -d. -f1 /proc/uptime)" -lt "$((now+left))" ] && kill -0 "$child" 2>/dev/null && [ ! -e "$s/run/front-stop" ] && [ ! -e "$s/stop" ]; do sleep .2; done
+	while [ "$(cut -d. -f1 /proc/uptime)" -lt "$((now+left))" ] && kill -0 "$child" 2>/dev/null && [ ! -e "$s/run/front-stop" ] && [ ! -e "$s/stop" ]; do front_sleep 200000; done
 	stop_front_child
-	for i in $(seq 12); do owned_front_child || break; sleep .1; done
+	for i in $(seq 12); do owned_front_child || break; front_sleep 100000; done
 	owned_front_child && kill -KILL "$child" 2>/dev/null || :
 	rc=0; wait "$child" || rc=$?
 	rmdir "$fd" || return 1
