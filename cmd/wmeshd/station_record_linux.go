@@ -31,7 +31,13 @@ func measuredInUseSurvey(ifindex int) *nlwifi.Survey {
 }
 
 func (m *measuredNeighbors) stationRecord(ifindex int, radio uint8, s nlwifi.Station, survey *nlwifi.Survey, flags uint8, now time.Time) wmproto.LinkRecord {
-	record := wmproto.LinkRecord{LocalRadio: radio, Peer: s.MAC, AgeMs: uint16(min(s.InactiveMs, 65535)), Confidence: 200, Flags: flags}
+	// The link record has no age presence bit. Saturate missing observations
+	// just as we saturate old ones so existing receivers exclude both.
+	ageMs := uint16(65535)
+	if s.HaveInactive {
+		ageMs = uint16(min(s.InactiveMs, 65535))
+	}
+	record := wmproto.LinkRecord{LocalRadio: radio, Peer: s.MAC, AgeMs: ageMs, Confidence: 200, Flags: flags}
 	if s.HaveSignal {
 		record.RSSI = s.SignalDBm
 	}

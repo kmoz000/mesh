@@ -115,6 +115,7 @@ const (
 	StationHasRXDuration
 	StationHasTXDuration
 	StationHasAirtimeWeight
+	StationHasInactive
 )
 
 const (
@@ -429,8 +430,9 @@ func parseStation(attrs []byte) (Station, bool, error) {
 				s.ConnectedSeconds = binary.NativeEndian.Uint32(payload)
 			}
 		case staInfoInactive:
-			if len(payload) >= 4 {
+			if len(payload) == 4 {
 				s.InactiveMs = binary.NativeEndian.Uint32(payload)
+				s.Have |= StationHasInactive
 			}
 		case staInfoSignal:
 			if len(payload) >= 1 {

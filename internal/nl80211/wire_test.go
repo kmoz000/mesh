@@ -81,7 +81,7 @@ func TestParseStation(t *testing.T) {
 	if s.RXBitrate100Kbps != 64350 || s.TXBitrate100Kbps != 38100 {
 		t.Fatalf("station rates: %+v", s)
 	}
-	wantHave := StationHasSignal | StationHasRXBitrate | StationHasTXBitrate
+	wantHave := StationHasInactive | StationHasSignal | StationHasRXBitrate | StationHasTXBitrate
 	if s.Have != wantHave {
 		t.Fatalf("Have=%#x want %#x", s.Have, wantHave)
 	}
@@ -294,5 +294,24 @@ func TestMalformedInputRejected(t *testing.T) {
 	binary.NativeEndian.PutUint32(bad[:4], uint32(nlHeaderLen+4))
 	if err := parseMessages(bad, func(message) error { return nil }); !errors.Is(err, ErrMalformed) {
 		t.Fatalf("parseMessages error=%v", err)
+	}
+}
+
+func TestStationInactivityPresence(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		have   bool
+		fields []attribute
+	}{
+		{"omitted", false, nil},
+		{"short", false, []attribute{{typ: staInfoInactive, data: []byte{0}}}},
+		{"oversized", false, []attribute{{typ: staInfoInactive, data: make([]byte, 5)}}},
+		{"zero", true, []attribute{u32attr(staInfoInactive, 0)}},
+	} {
+		attrs := encodedAttrs(t, attribute{typ: nl80211AttrMAC, data: []byte{2, 1, 2, 3, 4, 5}}, nestedAttr(nl80211AttrStaInfo, tc.fields...))
+		s, ok, err := parseStation(attrs)
+		if err != nil || !ok || (s.Have&StationHasInactive != 0) != tc.have || s.InactiveMs != 0 {
+			t.Fatalf("%s: station=%+v ok=%v err=%v", tc.name, s, ok, err)
+		}
 	}
 }

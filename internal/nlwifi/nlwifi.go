@@ -33,6 +33,7 @@ type Station struct {
 	RxDurationUS      uint64
 	TxDurationUS      uint64
 	AirtimeWeight     uint16
+	HaveInactive      bool
 	HaveSignal        bool
 	HaveRx            bool
 	HaveTx            bool
@@ -99,10 +100,11 @@ func convert(s nl80211.Station) Station {
 		MAC: s.MAC, SignalDBm: signal, RxBitrate100kbps: s.RXBitrate100Kbps,
 		TxBitrate100kbps: s.TXBitrate100Kbps, InactiveMs: s.InactiveMs,
 		AssocBootNS: s.AssocBootNS, ConnectedSeconds: s.ConnectedSeconds,
-		HaveSignal: s.Have&nl80211.StationHasSignal != 0,
-		HaveRx:     s.Have&nl80211.StationHasRXBitrate != 0,
-		HaveTx:     s.Have&nl80211.StationHasTXBitrate != 0,
-		RxBytes:    s.RXBytes, TxBytes: s.TXBytes,
+		HaveInactive: s.Have&nl80211.StationHasInactive != 0,
+		HaveSignal:   s.Have&nl80211.StationHasSignal != 0,
+		HaveRx:       s.Have&nl80211.StationHasRXBitrate != 0,
+		HaveTx:       s.Have&nl80211.StationHasTXBitrate != 0,
+		RxBytes:      s.RXBytes, TxBytes: s.TXBytes,
 		RxBytesBits: s.RXBytesBits, TxBytesBits: s.TXBytesBits,
 		RxPackets: s.RXPackets,
 		TxPackets: s.TXPackets, TxRetries: s.TXRetries, TxFailed: s.TXFailed,

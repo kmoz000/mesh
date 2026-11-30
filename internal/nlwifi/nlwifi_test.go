@@ -42,3 +42,9 @@ func TestConvertPreservesSignedRSSIAndUnknown(t *testing.T) {
 		})
 	}
 }
+
+func TestConvertInactivityPresence(t *testing.T) {
+	if convert(nl80211.Station{}).HaveInactive || !convert(nl80211.Station{Have: nl80211.StationHasInactive}).HaveInactive {
+		t.Fatal("lost distinction between zero and omitted inactivity")
+	}
+}
