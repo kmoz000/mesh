@@ -127,6 +127,10 @@ func verifyDisjointStations(ctx context.Context, cfg Config, allowDetachedPrimar
 	if err != nil || primaryPHY == standbyPHY {
 		return errors.New("dedicated fallback PHY is not disjoint")
 	}
+	return verifyStationLinks(ctx, cfg, allowDetachedPrimary)
+}
+
+func verifyStationLinks(ctx context.Context, cfg Config, allowDetachedPrimary bool) error {
 	for _, name := range []string{cfg.MLO, cfg.Single} {
 		link, err := stationLink(ctx, name)
 		if err != nil {

@@ -21,6 +21,7 @@ type ServicePolicy struct {
 	PrimarySource netip.Addr
 	Endpoint      netip.AddrPort
 	SamePHY       *SamePHYProof
+	PrimaryRepair *PrimaryRepairProof
 }
 
 func (p ServicePolicy) Validate(cfg Config) error {
@@ -36,6 +37,14 @@ func (p ServicePolicy) Validate(cfg Config) error {
 	if p.PrimarySource.IsValid() && (!p.PrimarySource.Is4() || !p.PrimarySource.IsGlobalUnicast() ||
 		p.PrimarySource == primary || p.PrimarySource == p.StandbySource || p.PrimarySource == p.Endpoint.Addr()) {
 		return errors.New("primary return source must be a distinct IPv4 address")
+	}
+	if p.PrimaryRepair != nil {
+		if p.SamePHY != nil || !p.PrimarySource.IsValid() {
+			return errors.New("primary MLD repair requires a disjoint fallback and independent primary source")
+		}
+		if err := p.PrimaryRepair.validate(cfg.MLO); err != nil {
+			return err
+		}
 	}
 	if p.SamePHY != nil {
 		proof := p.SamePHY
@@ -100,6 +109,13 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 	if err != nil {
 		return err
 	}
+	var bootID string
+	if p.PrimaryRepair != nil {
+		bootID, err = readKernelBootID()
+		if err != nil || bootID == "" {
+			return errors.New("primary repair cannot pin kernel boot identity")
+		}
+	}
 	verify := func(requirePrimary bool) func(context.Context, Config) error {
 		return func(ctx context.Context, cfg Config) error {
 			for _, station := range []struct {
@@ -116,24 +132,53 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 			if p.SamePHY != nil {
 				return verifySamePHY(ctx, cfg, *p.SamePHY, requirePrimary)
 			}
-			return verifyDisjointStations(ctx, cfg, !requirePrimary)
+			if err := verifyDisjointStations(ctx, cfg, !requirePrimary); err != nil {
+				return err
+			}
+			if requirePrimary && p.PrimaryRepair != nil {
+				return verifyPrimaryRepairIdentity(ctx, cfg.MLO, mlo, *p.PrimaryRepair)
+			}
+			return nil
 		}
 	}
 	label := "service_verified_on_disjoint_fallback"
 	if p.SamePHY != nil {
 		label = "service_verified_on_same_phy_fallback"
 	}
-	return m.runService(ctx, p, out, tcpService, verify(true), verify(false), label, 250*time.Millisecond, 2*time.Second, 5*time.Second)
+	var repair serviceRepair
+	if p.PrimaryRepair != nil {
+		var previousTarget string
+		repair = func(ctx context.Context) (bool, string, error) {
+			var attempted bool
+			var target string
+			err := m.reassociatePrimary(ctx, p, mlo, single, tcpService, verify(false), bootID, previousTarget, &attempted, &target)
+			if attempted {
+				previousTarget = target
+			}
+			return attempted, target, err
+		}
+	}
+	return m.runServiceWithRepair(ctx, p, out, tcpService, verify(true), verify(false), repair, label, 250*time.Millisecond, 2*time.Second, 5*time.Second)
 }
+
+type serviceRepair func(context.Context) (attempted bool, target string, err error)
 
 func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer, check serviceCheck,
 	associated, standby func(context.Context, Config) error, label string, probeInterval, retryInterval, returnHold time.Duration) error {
+	return m.runServiceWithRepair(ctx, p, out, check, associated, standby, nil, label, probeInterval, retryInterval, returnHold)
+}
+
+func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out io.Writer, check serviceCheck,
+	associated, standby func(context.Context, Config) error, repair serviceRepair, label string, probeInterval, retryInterval, returnHold time.Duration) error {
 	if err := p.Validate(m.cfg); err != nil {
 		return err
 	}
 	log := func(event string) { fmt.Fprintf(out, "%s %s\n", time.Now().UTC().Format(time.RFC3339Nano), event) }
 	var fallbackAt time.Time
 	var lastError time.Time
+	var lastRepair time.Time
+	primaryFailures := 0
+	repairAttempts := 0
 	for ctx.Err() == nil {
 		owner, err := m.InspectOwner()
 		if err != nil {
@@ -144,6 +189,8 @@ func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer
 		}
 		if owner == m.cfg.MLO {
 			fallbackAt = time.Time{}
+			primaryFailures = 0
+			repairAttempts = 0
 			err = standby(ctx, m.cfg)
 			if err == nil {
 				err = m.recoverServiceWithBaseline(ctx, p.StandbySource, p.Endpoint, out, check, standby, probeInterval, label, false)
@@ -169,6 +216,34 @@ func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer
 				}
 			}
 			if err == nil && p.PrimarySource.IsValid() && time.Since(fallbackAt) >= returnHold {
+				if repair != nil {
+					var primaryOK bool
+					primaryOK, err = check(ctx, m.cfg.MLO, p.PrimarySource, p.Endpoint)
+					if err != nil {
+						primaryFailures = 0
+					} else if primaryOK {
+						primaryFailures = 0
+					} else if err == nil {
+						primaryFailures++
+						if primaryFailures >= 3 && repairAttempts < 2 &&
+							(lastRepair.IsZero() || time.Since(lastRepair) >= 30*time.Second) {
+							var attempted bool
+							var target string
+							attempted, target, err = repair(ctx)
+							if attempted {
+								lastRepair = time.Now()
+								repairAttempts++
+								log("primary_mld_directed_roam_attempted bssid=" + target)
+							}
+							if err == nil {
+								log("primary_mld_directed_roam_acknowledged bssid=" + target)
+							}
+						}
+					}
+					if err != nil || !primaryOK {
+						goto retry
+					}
+				}
 				err = m.returnService(ctx, p.PrimarySource, p.Endpoint, check, associated, out)
 				if err == nil {
 					fallbackAt = time.Time{}
@@ -176,6 +251,7 @@ func (m *Manager) runService(ctx context.Context, p ServicePolicy, out io.Writer
 				}
 			}
 		}
+	retry:
 		if err != nil && (lastError.IsZero() || time.Since(lastError) >= 10*time.Second) {
 			lastError = time.Now()
 			log("service_route_observation_error: " + err.Error())

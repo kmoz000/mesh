@@ -173,6 +173,79 @@ func TestServiceWorkerHoldsAdoptedFallbackAcrossTicks(t *testing.T) {
 	}
 }
 
+func TestPrimaryRepairRequiresRepeatedCleanFailureAndHealthyFallback(t *testing.T) {
+	for _, healthy := range []bool{true, false} {
+		f := fallbackOps()
+		f.ownersByHost = map[string][]string{"10.98.99.3": {"wmbhmld0"}}
+		m := testManager(t, f)
+		p := testServicePolicy()
+		p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+		p.PrimaryRepair = &PrimaryRepairProof{ControlSocket: "/tmp/private/wmbhmld0", SSID: "sim-mlo", MLDAddress: "02:00:00:00:00:00"}
+		primaryChecks, repairs := 0, 0
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+		err := m.runServiceWithRepair(ctx, p, &bytes.Buffer{},
+			func(_ context.Context, dev string, src netip.Addr, _ netip.AddrPort) (bool, error) {
+				if dev == m.cfg.MLO {
+					primaryChecks++
+					return false, nil
+				}
+				return healthy && src.String() == "10.98.98.2", nil
+			}, func(context.Context, Config) error { return nil },
+			func(context.Context, Config) error { return nil },
+			func(context.Context) (bool, string, error) { repairs++; return true, "02:00:00:31:81:61", nil },
+			"fallback", time.Millisecond, time.Millisecond, 0)
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) || m.owned(m.cfg.Single) != nil || len(f.log) != 0 {
+			t.Fatalf("fallback disturbed: healthy=%v err=%v log=%v", healthy, err, f.log)
+		}
+		if healthy && (primaryChecks < 3 || repairs != 1) || !healthy && repairs != 0 {
+			t.Fatalf("repair eligibility wrong: healthy=%v checks=%d repairs=%d", healthy, primaryChecks, repairs)
+		}
+	}
+}
+
+func TestPrimaryRepairDoesNotTreatRouteErrorAsTCPFailure(t *testing.T) {
+	f := fallbackOps()
+	m := testManager(t, f)
+	p := testServicePolicy()
+	p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+	p.PrimaryRepair = &PrimaryRepairProof{ControlSocket: "/tmp/private/wmbhmld0", SSID: "sim-mlo", MLDAddress: "02:00:00:00:00:00"}
+	repairs := 0
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	err := m.runServiceWithRepair(ctx, p, &bytes.Buffer{},
+		func(_ context.Context, dev string, _ netip.Addr, _ netip.AddrPort) (bool, error) {
+			if dev == m.cfg.MLO {
+				return false, errors.New("unverified route")
+			}
+			return true, nil
+		}, func(context.Context, Config) error { return nil },
+		func(context.Context, Config) error { return nil },
+		func(context.Context) (bool, string, error) { repairs++; return true, "02:00:00:31:81:61", nil },
+		"fallback", time.Millisecond, time.Millisecond, 0)
+	if !errors.Is(err, context.DeadlineExceeded) || repairs != 0 || m.owned(m.cfg.Single) != nil {
+		t.Fatalf("route error caused repair or move: err=%v repairs=%d", err, repairs)
+	}
+}
+
+func TestPrimaryRepairRefusesUnownedFallback(t *testing.T) {
+	f := fallbackOps()
+	f.routes[0].Device = "eth0"
+	m := testManager(t, f)
+	p := testServicePolicy()
+	p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+	p.PrimaryRepair = &PrimaryRepairProof{ControlSocket: "/tmp/private/wmbhmld0", SSID: "sim-mlo", MLDAddress: "02:00:00:00:00:00"}
+	repairs := 0
+	err := m.runServiceWithRepair(context.Background(), p, &bytes.Buffer{},
+		func(context.Context, string, netip.Addr, netip.AddrPort) (bool, error) { return false, nil },
+		func(context.Context, Config) error { return nil }, func(context.Context, Config) error { return nil },
+		func(context.Context) (bool, string, error) { repairs++; return true, "02:00:00:31:81:61", nil },
+		"fallback", time.Millisecond, time.Millisecond, 0)
+	if err == nil || repairs != 0 || len(f.log) != 0 {
+		t.Fatalf("unowned fallback repaired or mutated: err=%v repairs=%d log=%v", err, repairs, f.log)
+	}
+}
+
 func TestVerifiedReturnAndFailedPostMoveRollback(t *testing.T) {
 	for _, postOK := range []bool{true, false} {
 		t.Run(map[bool]string{true: "return", false: "rollback"}[postOK], func(t *testing.T) {
