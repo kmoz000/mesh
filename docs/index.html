@@ -127,7 +127,6 @@ header.bar.hide{transform:translateY(-100%)}
 /* ---- hero ---- */
 .hero{border-bottom:1px solid var(--line);background:var(--ground)}
 .hero-in{max-width:var(--maxw);margin:0 auto;padding:clamp(98px,11vw,148px) var(--pad) clamp(44px,5.5vw,76px)}
-.hero-brand{margin:0 0 1rem;font:700 .84rem/1.4 var(--f-mono);color:var(--signal)}
 .hero h1{margin:0;max-width:26ch;font-size:clamp(2.15rem,1.25rem + 3.1vw,3.8rem);line-height:1.06;letter-spacing:-.045em;text-wrap:balance}
 .hero-sub{max-width:59ch;margin:1.05rem 0 1.5rem;font-size:clamp(1rem,.94rem + .28vw,1.18rem);line-height:1.55;color:var(--muted)}
 .cta{display:flex;flex-wrap:wrap;gap:12px}
@@ -619,7 +618,32 @@ html.anim .hero .reveal{opacity:1;transform:none}
   .readband .grid4{grid-template-columns:1fr}
   .stat,.stat:nth-child(even){border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:26px;padding-bottom:26px}
   .stat:first-child{border-top:none}
-  .cta{width:100%}.btn{flex:1;text-align:center}
+  .hero .cta{width:100%}.hero .btn{text-align:center}
+}
+/* Keep the header and measurement bands on the same content grid. */
+header.bar{padding-inline:max(var(--pad),calc((100% - var(--maxw))/2 + var(--pad)))}
+.hero .btn{display:inline-flex;align-items:center;justify-content:center;line-height:1.35}
+.perf-row>*{min-width:0}
+@media(min-width:901px) and (max-width:1120px){
+  .bar{gap:8px}.nav{gap:0}.nav a{padding-inline:7px}
+}
+@media(max-width:560px){
+  header.bar{gap:8px;padding-block:10px}
+  .bar .wordmark{gap:6px;font-size:.88rem}.bar .spacer{min-width:0}
+  .bar .nav a{padding:7px 9px}
+  .bar .theme-btn,.bar .menu-btn{width:36px;height:36px}
+  .hero-in{padding-top:92px;padding-bottom:36px}
+  .hero .cta{column-gap:8px;row-gap:8px}
+  .hero .btn{min-height:44px;padding:10px 14px;font-size:.81rem}
+  .readband .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .readband .stat:nth-child(n){padding:18px 10px 18px 0;border:0;min-width:0}
+  .readband .stat:nth-child(even){padding-left:12px;border-left:1px solid var(--line)}
+  .readband .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .readband .stat .k{margin-bottom:8px}.readband .stat .v{font-size:1.95rem}
+  .readband .stat .note{margin-top:6px}
+}
+@media(max-width:370px){
+  .bar .nav{display:none}.hero .cta{display:grid;grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -673,12 +697,11 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
 <section class="hero" id="top">
   <div class="hero-in">
-    <p class="hero-brand">CyberAntennas</p>
     <h1>AI-powered Wi-Fi mesh</h1>
     <p class="hero-sub">An open-source mesh protocol for OpenWrt routers with compatible wireless drivers. Deterministic rules recover links, and optional on-device AI learns from those decisions.</p>
     <div class="cta">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.7</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Release candidate</a>
     </div>
   </div>
 </section>
@@ -686,8 +709,8 @@ html.anim .hero .reveal{opacity:1;transform:none}
 <!-- 01 Readout band -->
 <section class="readband" id="backhaul" aria-label="Measured backhaul">
   <div class="grid4">
-    <div class="stat reveal"><div class="k">Backhaul band</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz · ch 129</div></div>
-    <div class="stat reveal"><div class="k">T2 backhaul TCP</div><div class="v num" data-count="2077">2077<small>Mbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">Root → relay · 2098 reverse · repeated 30 s TCP tests ↗</a></div></div>
+    <div class="stat reveal"><div class="k">Tested backhaul</div><div class="v num">6<small>GHz</small></div><div class="note">160 MHz on the test pair</div></div>
+    <div class="stat reveal"><div class="k">Backhaul TCP</div><div class="v num">2.08<small>Gbit/s</small></div><div class="note"><a href="validation/evidence/t2-root-parent-handover/sustained-directional-calibration/README.md">2.10 Gbit/s in reverse on T2 ↗</a></div></div>
     <div class="stat reveal"><div class="k">Wired failover cycles</div><div class="v num" data-count="10">10<small>/ 10</small></div><div class="note"><a href="validation/t2-production-air-client-root-2026-11-30.md">TCP connection survived each loss and restore ↗</a></div></div>
     <div class="stat reveal"><div class="k">Control plane</div><div class="v">Go<small>GPL-3.0</small></div><div class="note">no cgo · one binary</div></div>
   </div>
