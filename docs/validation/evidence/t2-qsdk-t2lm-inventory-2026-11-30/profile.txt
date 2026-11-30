@@ -1,0 +1,31 @@
+5.4.213
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+kmod-qca-wifi-unified-profile - 5.4.213+g9cb0f01-dirty-1
+qca-cfg80211 - g9cb0f01-dirty-1
+qca-cfg80211tool - g9cb0f01-dirty-1
+qca-hostap - g9cb0f01-dirty-1
+qca-hostapd-cli - g9cb0f01-dirty-1
+99e107ece08c778bc2e7ee841e38ce6807f03efd8ccbe146b10d1f8a2b5006c1  /usr/sbin/wlanconfig
+f29811c727b310f0cd77c4f00fa2ceedf5da5295ee6c8ad60e0dfe850cdf609e  /lib/modules/5.4.213/umac.ko
+#TID-to-link mapping
+# t2lm_enable:
+# value 0 - T2LM is not supported by the MLD
+# value 1 - MLD only supports the mapping of all TIDs to the same link set
+t2lm_enable=1
+# default_t2lm_resp:
+# value 0 - Accept STA Preference
+# value 1 - Use default mapping (mapping of all TIDs to same link set)
+default_t2lm_resp=0
+# allow_non_t2lm_sta_assoc:
+# value 0 - non-T2LM STA assoc is not allowed
+# value 1 - non-T2LM STA assoc is allowed
+allow_non_t2lm_sta_assoc=1
+2071:	config_get t2lm_enable qcawifi t2lm_enable
+2072:	[ -n "$t2lm_enable" ] && update_ini_file t2lm_enable "$t2lm_enable"
+2074:	config_get default_t2lm_resp qcawifi default_t2lm_resp
+2075:	[ -n "$default_t2lm_resp" ] && update_ini_file default_t2lm_resp "$default_t2lm_resp"
+2077:	config_get allow_non_t2lm_sta_assoc qcawifi allow_non_t2lm_sta_assoc
+2078:	[ -n "$allow_non_t2lm_sta_assoc" ] && update_ini_file allow_non_t2lm_sta_assoc "$allow_non_t2lm_sta_assoc"
+uci_t2lm_enable=unset
+uci_default_t2lm_resp=unset
+uci_allow_non_t2lm_sta_assoc=unset
