@@ -18,7 +18,7 @@ The evaluator uses the built-in frozen bundle, production feature extraction, th
 Run from the repository root with Python 3 and Go. No device or numerical Python package is required.
 
 ```sh
-python3 tools/predict-v2-training/current_rules.py > /tmp/causal-rule-simulation.json
+python3 tools/predict-v2-training/current_rules.py --student-version 2 > /tmp/causal-rule-simulation.json
 cmp /tmp/causal-rule-simulation.json docs/validation/evidence/causal-rule-simulation/result.json
 ```
 
