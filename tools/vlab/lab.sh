@@ -165,7 +165,7 @@ stop_proc() { in_ $1 sh -c "kill -9 \$(cat /tmp/run/$2.pid) 2>/dev/null; rm -f /
 
 case "${1:-}" in
 	client-roam) shift; exec sh /root/client-roam.sh "$@" ;;
-	parent-switch|parent-rollback|parent-service-gain|parent-service-loss) . /root/parent-switch.sh; parent_switch "$1" ;;
+	parent-switch|parent-rollback|parent-service-gain|parent-service-loss|parent-degraded-relay) . /root/parent-switch.sh; parent_switch "$1" ;;
 	up|down|view) "$1" ;;
 	in) shift; in_ "$@" ;;
 	wait) shift; wait_ "$@" ;;

@@ -315,7 +315,7 @@ def parent_journal_result(case, traffic, control, journal):
     if not all((opening, final, packets, terminal)):
         raise ValueError("missing reconciled parent, station proof or continuous probe result")
     before, target = opening.groups()
-    applied = case in ("parent-switch", "parent-service-gain")
+    applied = case in ("parent-switch", "parent-service-gain", "parent-degraded-relay")
     expected = target if applied else before
     outcome = 2 if applied else 3
     if final.group(1) != expected or terminal.group(2) != str(outcome) or terminal.group(3) != expected.replace(":", ""):
@@ -353,7 +353,7 @@ def parent_journal_result(case, traffic, control, journal):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "client-roam", "parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
@@ -403,13 +403,13 @@ def main():
                 lab("client-roam down", check=False)
         return
     try:
-        if a.cmd in ("parent-service-gain", "parent-service-loss"):
+        if a.cmd in ("parent-service-gain", "parent-service-loss", "parent-degraded-relay"):
             endpoint = os.path.join(DIR, "wmesh-measure-endpoint")
             env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
             subprocess.run(["go", "build", "-trimpath", "-o", endpoint, "./cmd/wmesh-measure-endpoint"], cwd=ROOT, env=env, check=True)
             with open(endpoint, "rb") as source:
                 vm("cat > /root/wmesh-measure-endpoint && chmod 755 /root/wmesh-measure-endpoint", stdin=source.read())
-        if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss"):
+        if a.cmd in ("parent-switch", "parent-rollback", "parent-service-gain", "parent-service-loss", "parent-degraded-relay"):
             traffic = lab(a.cmd)
             print(traffic)
             if a.json:

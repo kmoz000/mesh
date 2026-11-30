@@ -52,7 +52,7 @@ parent_switch() {
 	case_name=${1:-parent-switch}
 	measure_ip=
 	case "$case_name" in
-		parent-service-gain) measure_node=C; measure_ip=10.77.0.1 ;;
+		parent-service-gain|parent-degraded-relay) measure_node=C; measure_ip=10.77.0.1 ;;
 		parent-service-loss) measure_node=A; measure_ip=10.77.0.2 ;;
 	esac
 	down; mkdir -p "$LAB"; mount -t tmpfs -o size=96m tmpfs "$LAB" || return 1
@@ -67,11 +67,15 @@ parent_switch() {
 	relay_bss=$(in_ A cat /sys/class/net/wmbh1/address)
 	supplicant A; supplicant B; bridge_sta A; bridge_sta B
 	parent_agent A "$AID" "$KEY_A" wl-low "$root_bss"
-	parent_agent B "$BID" "$KEY_B" wl-high "$relay_bss" -parent-trial-experimental \
+	initial_bss=$relay_bss target_bss=$root_bss
+	if [ "$case_name" = parent-degraded-relay ]; then
+		initial_bss=$root_bss target_bss=$relay_bss
+	fi
+	parent_agent B "$BID" "$KEY_B" wl-high "$initial_bss" -parent-trial-experimental \
 		-parent-trial-discovered-target-experimental -parent-trial-source-ip 10.77.0.3 -parent-trial-root-ip 10.77.0.1
 	wait_ 25 reach B 10.77.0.1 || return 1
 	start=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
-	[ "$start" = "$relay_bss" ] || return 1
+	[ "$start" = "$initial_bss" ] || return 1
 	in_ B sh -ec '/usr/bin/ping -n -D -i 0.05 -I 10.77.0.3 -w 120 10.77.0.1 > /tmp/parent-pings 2>&1 &
 		echo $! >/tmp/parent-ping.pid'
 	wait_ 3 in_ B grep -q 'bytes from' /tmp/parent-pings || return 1
@@ -95,14 +99,26 @@ parent_switch() {
 			in_ C nft list chain inet parent_fault input | grep -q 'counter packets 0 bytes' || return 1
 		expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
 	fi
+	explore_flag=
 	if [ -n "$measure_ip" ]; then
 		# Shape both directions of the relay-to-root hop. The leaf reaches a
 		# root-hosted service more directly after switching, but a service
 		# hosted on its old relay now crosses the impaired hop.
 		port=$(in_ C bridge fdb show br br-mesh | awk -v mac="$sta" '$1==mac && /master br-mesh/{print $3}')
 		case "$port" in wmbh0.sta[0-9]*) ;; *) return 1 ;; esac
-		in_ C tc qdisc add dev "$port" root netem delay 4ms rate 30mbit &&
+		in_ C tc qdisc add dev "$port" root netem delay 4ms rate 30mbit || return 1
+		if [ "$case_name" = parent-degraded-relay ]; then
+			# In this case only the leaf's direct WDS port is rate limited.
+			# The hwsim debugfs write interprets the unsigned input as s32.
+			in_ C iw dev wmbh0 set txpower fixed 0 || return 1
+			echo 4294967211 > "/sys/kernel/debug/ieee80211/$1/hwsim/rx_rssi" || return 1
+			in_ B ping -c 1 -W 1 10.77.0.1 >/dev/null || return 1
+			in_ B iw dev wmbhsta0 link | awk '/signal:/ {print "initial_signal_dbm=" $2; ok=($2 <= -75)} END {exit !ok}' || return 1
+			expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
+			explore_flag=-auto-parent-degraded-explore-experimental
+		else
 			in_ A tc qdisc add dev wmbhsta0 root netem delay 4ms rate 30mbit || return 1
+		fi
 		in_ "$measure_node" sh -c "/root/wmesh-measure-endpoint -listen '$measure_ip:8191' -path /probe.bin -bytes 1048576 </dev/null >/tmp/service.log 2>&1 &"
 		if [ "$case_name" = parent-service-loss ]; then
 			expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
@@ -114,9 +130,9 @@ parent_switch() {
 		printf '%s\n' '{\"boot_id\":\"$boot\",\"stations\":[{\"node_id\":\"$BID\",\"station_mac\":\"$sta\"}]}' >/tmp/stations
 		WMESH_AP_MODE=root /root/cameshd controller -net '$NET' -id '$CID' -agents /etc/wmeshd/agents.txt \
 		-state /tmp/state -status /tmp/status.json -protocol-v3-experimental -auto-parent-experimental \
-		-remote-parent-proof-experimental -parent-stations-file /tmp/stations </dev/null >/tmp/wmeshd.log 2>&1 &
+		$explore_flag -remote-parent-proof-experimental -parent-stations-file /tmp/stations </dev/null >/tmp/wmeshd.log 2>&1 &
 		echo \$! >/tmp/run/wmeshd.pid"
-	echo "initial_parent=$start target=$root_bss station=$sta"
+	echo "initial_parent=$start target=$target_bss station=$sta"
 	wait_ 90 parent_reconciled || return 1
 	final=$(in_ B iw dev wmbhsta0 link | awk '/^Connected to/{print $3}')
 	if [ -n "$measure_ip" ]; then
@@ -136,7 +152,7 @@ parent_switch() {
 				if (!up || !down || !latency || !u2 || !d2 || !l2) exit 1
 				gain=(u2<d2?u2:d2)>1.10*(up<down?up:down)
 				accept=gain && u2>=0.9*up && d2>=0.9*down && l2<=1.10*latency
-				exit accept!=(mode=="parent-service-gain")
+				exit accept!=(mode!="parent-service-loss")
 			}' /tmp/wmeshd.log || return 1
 		outcome=2
 		[ "$case_name" != parent-service-loss ] || outcome=3
