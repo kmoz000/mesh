@@ -30,6 +30,7 @@ const (
 	ctrlAttrMcastGrpName    = 1
 	ctrlAttrMcastGrpID      = 2
 	nl80211CmdGetIf         = 5
+	nl80211CmdSetIf         = 6
 	nl80211CmdNewIf         = 7
 	nl80211CmdDelIf         = 8
 	nl80211CmdSetSta        = 18

@@ -308,6 +308,16 @@ func (c *Client) NewStationInterface(phy int, ifname string, fourAddr bool) erro
 	return c.newInterface(phy, ifname, nl80211IftypeStation, fourAddr)
 }
 
+// EnableStationFourAddr requests four-address operation on an existing VIF.
+// Callers own its lifetime and verify effective mode separately with GET_INTERFACE.
+func (c *Client) EnableStationFourAddr(ifindex int) error {
+	if ifindex <= 0 {
+		return ErrInvalid
+	}
+	return c.execute(c.family, nl80211CmdSetIf, 0, nlmFRequest|nlmFAck, false, true,
+		[]attribute{u32attr(nl80211AttrIfindex, uint32(ifindex)), u8attr(nl80211Attr4Addr, 1)}, nil)
+}
+
 // WiphyFeatures returns the standard 32-bit feature mask for one PHY.
 func (c *Client) WiphyFeatures(phy int) (uint32, error) {
 	const getWiphy, featureFlags = 1, 143
