@@ -9,10 +9,36 @@ from pathlib import Path
 from fit import features
 from native_demand import inputs, score, service_windows
 
+def verify_load(root, kinds):
+    receipts = set()
+    for n, kind in enumerate(kinds, 1):
+        phases = {"ramp": ["moderate","heavy"], "abrupt": ["heavy"], "decoy": ["moderate"]}[kind]
+        for phase in phases:
+            moderate = phase == "moderate"
+            ports = (5202,) if moderate else range(5202,5206)
+            for port in ports:
+                f = root / f"{n}-{phase}-{port}.json"
+                data = json.loads(f.read_bytes())
+                st = data["start"]["test_start"]
+                streams = 4 if moderate else 2
+                if ("error" in data or st["protocol"] != "TCP" or st["reverse"] != int(n in (1,4,5))
+                        or st["num_streams"] != streams or st["duration"] != (10 if moderate else 14)
+                        or data["start"].get("target_bitrate",0) != (150000000 if moderate else 0)
+                        or len(data["start"]["connected"]) != streams
+                        or any((c["local_host"],c["remote_host"],c["remote_port"]) != ("10.98.98.1","10.98.98.2",port)
+                               for c in data["start"]["connected"]) or data["end"]["sum_received"]["bytes"] <= 0):
+                    raise ValueError(f"invalid traffic receipt {f.name}")
+                receipts.add(f)
+    if receipts != set(root.glob("[0-9]-*-*.json")):
+        raise ValueError("unexpected traffic receipts")
+    return len(receipts)
+
+
 def evaluate(root, oracle_path, weights, baseline):
     model=json.loads(weights.read_bytes())
     rows, oracle, vectors=inputs(root/"rf.jsonl", oracle_path)
-    if (oracle["role"] != "holdout" or
+    if (oracle["service_sha256"] != hashlib.sha256((root/"service.jsonl").read_bytes()).hexdigest()
+            or oracle["role"] != "holdout" or
             any({oracle["service_sha256"],oracle["rf_sha256"]}.intersection(pair) for pair in model["training"])):
         raise ValueError("a fresh holdout independent of all training material is required")
     native=score(json.loads(baseline.read_bytes()),root/"rf.jsonl",oracle_path,
@@ -26,6 +52,7 @@ def evaluate(root, oracle_path, weights, baseline):
         if m:
             marks.append((int(m[1]),m[2],m[3],float(m[4])*1000))
     expected=["ramp","decoy","abrupt","decoy","abrupt","ramp"]
+    receipts = verify_load(root, expected)
     if [(n,k,e) for n,k,e,t in marks]!=[(n,k,e) for n,k in enumerate(expected,1) for e in ("start","end")]:
         raise ValueError("unverified block assignment")
     blocks=[(a[3],b[3],f"{a[0]}-{a[1]}") for a,b in zip(marks[::2],marks[1::2])]
@@ -64,7 +91,7 @@ def evaluate(root, oracle_path, weights, baseline):
         raise ValueError("coverage differs from incumbent independent evaluator")
     advance=(len(new["leads_ms"])>=max(1,len(old["leads_ms"])) and new["quiet_warnings"]<old["quiet_warnings"]
              and all(new["by_block"][k]<=old["by_block"][k] for k in ("2-decoy","4-decoy")))
-    return dict(shared_predictions=covered,rf_rows=len(rows),eligible_episodes=len(eligible),all_observed_onsets=oracle["service_onset_uptime_ms"],
+    return dict(verified_traffic_processes=receipts,shared_predictions=covered,rf_rows=len(rows),eligible_episodes=len(eligible),all_observed_onsets=oracle["service_onset_uptime_ms"],
                 eligible_onsets=sorted(eligible),positive_windows=positive,quiet_windows=quiet,heads=heads,passes_comparison=advance)
 
 if __name__=="__main__":
