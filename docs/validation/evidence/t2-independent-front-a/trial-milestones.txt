@@ -1,0 +1,36 @@
+1796080345 /tmp/camesh-split-wds-ap/stop
+1796080345 /tmp/camesh-split-wds-ap/state/closing
+1796080330 /tmp/camesh-split-wds-ap/state/leaf/a-service
+1796080336 /tmp/camesh-split-wds-ap/state/leaf/stop
+1796080327 /tmp/camesh-split-wds-ap/state/leaf/armed
+1796080326 /tmp/camesh-split-wds-ap/state/leaf/grant
+1796080336 /tmp/camesh-split-wds-ap/state/leaf/restored
+1796080325 /tmp/camesh-split-wds-ap/state/independent5/active
+1796080337 /tmp/camesh-split-wds-ap/state/independent5/stop
+1796080337 /tmp/camesh-split-wds-ap/state/independent5/closing
+1796080336 /tmp/camesh-split-wds-ap/state/independent5/restored
+1796080337 /tmp/camesh-split-wds-ap/state/independent5/primary.done
+1796080336 /tmp/camesh-split-wds-ap/state/independent5/backup.done
+ath1	get_athnewind:0
+
+.38 kernel
+[393901.752077] wlan: [0:I:CMN_MLME] vdev 1 cm_id 0xc010001: Connecting to ca-split-wds 06:03:7f:12:83:83 rssi: -20 freq: 2417 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[393901.982052] wlan: [0:I:CMN_MLME] vdev 3 cm_id 0xc030001: Connecting to ca-split-wds 06:03:7f:12:46:46 rssi: -26 freq: 5745 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[393902.132173] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (cawds25) 0e:03:7f:12:41:41 is up
+[393902.169713] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath1) 00:03:7f:12:41:41 is up
+[393906.812503] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath4) 12:03:7f:12:41:41 is up
+[393906.919047] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath5) 16:03:7f:12:41:41 is up
+[393923.902096] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (cawds25) 0e:03:7f:12:41:41 is down
+[393923.915241] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath1) 00:03:7f:12:41:41 is down
+[393923.937222] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath4) 12:03:7f:12:41:41 is down
+[393923.945429] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath5) 16:03:7f:12:41:41 is down
+
+.39 kernel
+[402808.920326] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath1) 00:03:7f:12:46:46 is up
+[402813.179719] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath4) 06:03:7f:12:46:46 is up
+[402813.814511] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (ath5) 06:03:7f:12:83:83 is up
+[402830.622756] wlan: [0:I:CMN_MLME] vdev 2 cm_id 0xc020001: Connecting to ca-split-wds 12:03:7f:12:41:41 rssi: -25 freq: 5745 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[402830.692866] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: VAP (cawds26) 0a:03:7f:12:46:46 is up
+[402836.532688] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (cawds26) 0a:03:7f:12:46:46 is down
+[402846.763760] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath5) 06:03:7f:12:83:83 is down
+[402846.860513] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: VAP (ath4) 06:03:7f:12:46:46 is down
