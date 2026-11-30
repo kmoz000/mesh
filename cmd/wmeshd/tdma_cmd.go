@@ -93,8 +93,8 @@ func tdmaPlan(args []string, apply bool) error {
 	plan := ptmp.Plan(previous, current, cfg)
 	fmt.Printf("enhanced PTMP plan: interfaces=%d stations=%d sample=%dms apply=%v\n", len(ifaces), len(plan), *sampleMs, apply)
 	for _, a := range plan {
-		fmt.Printf("  if=%s sta=%s weight=%d->%d active=%v demand=%d efficiency=%d reliability=%d\n",
-			a.Interface, ptmp.FormatMAC(a.MAC), a.OldWeight, a.Weight, a.Active, a.Demand, a.Efficiency, a.Reliability)
+		fmt.Printf("  if=%s sta=%s weight=%d->%d active=%v demand=%d efficiency=%d reliability=%d rate_source=%s rate_100kbps=%d\n",
+			a.Interface, ptmp.FormatMAC(a.MAC), a.OldWeight, a.Weight, a.Active, a.Demand, a.Efficiency, a.Reliability, a.EfficiencySource, a.EfficiencyRate100Kbps)
 	}
 	if apply && len(plan) > 0 {
 		writes, err := ptmp.Apply(plan)

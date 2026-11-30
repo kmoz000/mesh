@@ -64,6 +64,8 @@ func Collect(root string, names []string) ([]Sample, []Interface, error) {
 			}
 			samples = append(samples, Sample{
 				Interface: iface.Name, IfIndex: ifindex, MAC: mac,
+				AssocBootNS: st.AssocBootNS, ConnectedSeconds: st.ConnectedSeconds,
+				RXBytesBits: st.RxBytesBits, TXBytesBits: st.TxBytesBits,
 				SignalDBm: st.SignalDBm, InactiveMs: st.InactiveMs,
 				RXRate100Kbps: st.RxBitrate100kbps, TXRate100Kbps: st.TxBitrate100kbps,
 				RXBytes: st.RxBytes, TXBytes: st.TxBytes, TXPackets: st.TxPackets,

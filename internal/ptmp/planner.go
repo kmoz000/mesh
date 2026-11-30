@@ -4,6 +4,8 @@
 package ptmp
 
 import (
+	"math"
+	"math/bits"
 	"sort"
 )
 
@@ -52,42 +54,47 @@ func (c Config) normalized() Config {
 
 // Sample is a bounded station snapshot. Counters are cumulative kernel values.
 type Sample struct {
-	Interface     string
-	IfIndex       int
-	MAC           [6]byte
-	SignalDBm     int8
-	InactiveMs    uint32
-	RXRate100Kbps uint32
-	TXRate100Kbps uint32
-	RXBytes       uint64
-	TXBytes       uint64
-	TXPackets     uint32
-	TXRetries     uint32
-	TXFailed      uint32
-	RXDurationUS  uint64
-	TXDurationUS  uint64
-	CurrentWeight uint16
-	HaveBytes     bool
-	HaveTXPackets bool
-	HaveRetries   bool
-	HaveFailed    bool
-	HaveDuration  bool
-	HaveWeight    bool
-	Priority      uint16 // 256 is neutral; zero is treated as neutral
+	Interface                string
+	IfIndex                  int
+	AssocBootNS              uint64
+	ConnectedSeconds         uint32
+	RXBytesBits, TXBytesBits uint8
+	MAC                      [6]byte
+	SignalDBm                int8
+	InactiveMs               uint32
+	RXRate100Kbps            uint32
+	TXRate100Kbps            uint32
+	RXBytes                  uint64
+	TXBytes                  uint64
+	TXPackets                uint32
+	TXRetries                uint32
+	TXFailed                 uint32
+	RXDurationUS             uint64
+	TXDurationUS             uint64
+	CurrentWeight            uint16
+	HaveBytes                bool
+	HaveTXPackets            bool
+	HaveRetries              bool
+	HaveFailed               bool
+	HaveDuration             bool
+	HaveWeight               bool
+	Priority                 uint16 // 256 is neutral; zero is treated as neutral
 }
 
 // Allocation is the exact result to apply for one station.
 type Allocation struct {
-	Interface     string
-	IfIndex       int
-	MAC           [6]byte
-	Weight        uint16
-	OldWeight     uint16
-	HaveOldWeight bool
-	Active        bool
-	Demand        uint32
-	Efficiency    uint32
-	Reliability   uint32
+	Interface             string
+	IfIndex               int
+	MAC                   [6]byte
+	Weight                uint16
+	OldWeight             uint16
+	HaveOldWeight         bool
+	Active                bool
+	Demand                uint32
+	Efficiency            uint32
+	EfficiencySource      string
+	EfficiencyRate100Kbps uint32
+	Reliability           uint32
 }
 
 type key struct {
@@ -95,11 +102,56 @@ type key struct {
 	mac   [6]byte
 }
 
-func delta64(now, before uint64) uint64 {
-	if now < before {
-		return 0
+// Take byte-counter rollovers only when both reads have the same known
+// 32-bit width. A small backward step, or a change of width, starts a new
+// interval. Zero width preserves older monotonic snapshots.
+func byteProgress(before, now uint64, oldWidth, width uint8) (uint64, bool) {
+	if oldWidth != width || (width == 32 && max(before, now) > math.MaxUint32) {
+		return 0, false
 	}
-	return now - before
+	if now >= before {
+		return now - before, true
+	}
+	if width == 32 && before-now > 1<<31 {
+		return 1<<32 - before + now, true
+	}
+	return 0, false
+}
+
+// Read TX and RX over the same station generation. Use measured airtime
+// only when every direction which carried bytes also reported airtime.
+func epochTraffic(p, s Sample) (bytes, duration uint64, observedRate uint32) {
+	tx, txOK := byteProgress(p.TXBytes, s.TXBytes, p.TXBytesBits, s.TXBytesBits)
+	rx, rxOK := byteProgress(p.RXBytes, s.RXBytes, p.RXBytesBits, s.RXBytesBits)
+	if p.HaveBytes && s.HaveBytes && txOK && rxOK && tx <= math.MaxUint64-rx {
+		bytes = tx + rx
+	}
+	if !p.HaveDuration || !s.HaveDuration || s.TXDurationUS < p.TXDurationUS || s.RXDurationUS < p.RXDurationUS {
+		return bytes, 0, 0
+	}
+	txUS, rxUS := s.TXDurationUS-p.TXDurationUS, s.RXDurationUS-p.RXDurationUS
+	if txUS > math.MaxUint64-rxUS {
+		return bytes, 0, 0
+	}
+	duration = txUS + rxUS
+	if bytes == 0 || duration < 1000 || (tx > 0 && txUS == 0) || (rx > 0 && rxUS == 0) {
+		return bytes, duration, 0
+	}
+	// bytes * 80 / microseconds is in 100-kbit/s units. Widen the
+	// numerator before the division even for unusually long epochs.
+	hi, lo := bits.Mul64(bytes, 80)
+	if hi >= duration {
+		return bytes, duration, math.MaxUint32
+	}
+	rate, _ := bits.Div64(hi, lo, duration)
+	return bytes, duration, uint32(min(rate, uint64(math.MaxUint32)))
+}
+
+func phyRate(s Sample) uint32 {
+	if s.RXRate100Kbps == 0 || s.TXRate100Kbps == 0 {
+		return max(s.RXRate100Kbps, s.TXRate100Kbps)
+	}
+	return uint32((uint64(s.RXRate100Kbps) + uint64(s.TXRate100Kbps)) / 2)
 }
 
 func delta32(now, before uint32) uint32 {
@@ -119,7 +171,7 @@ func clamp32(v, lo, hi uint32) uint32 {
 	return v
 }
 
-// Plan computes stable proportional-fair scheduler weights. It rewards active,
+// Plan computes bounded relative airtime weights per AP interface. It rewards active,
 // efficient links, penalizes retry-heavy links, preserves a starvation floor,
 // and rate-limits every change. Results are sorted for deterministic actuation.
 func Plan(previous, current []Sample, cfg Config) []Allocation {
@@ -132,22 +184,25 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 		prev[key{s.Interface, s.MAC}] = s
 	}
 	type row struct {
-		s   Sample
-		a   Allocation
-		raw uint64
+		s       Sample
+		a       Allocation
+		airRate uint32
+		raw     uint64
 	}
 	rows := make([]row, 0, len(current))
 	rawSum := make(map[string]uint64)
-	activeCount := make(map[string]int)
+	type capacity struct {
+		active, measured       int
+		fastestAir, fastestPHY uint32
+	}
+	capacities := make(map[string]capacity)
 	for _, s := range current {
 		p, havePrev := prev[key{s.Interface, s.MAC}]
-		bytesDelta := uint64(0)
-		if havePrev && s.HaveBytes && p.HaveBytes {
-			bytesDelta = delta64(s.RXBytes, p.RXBytes) + delta64(s.TXBytes, p.TXBytes)
-		}
-		durationDelta := uint64(0)
-		if havePrev && s.HaveDuration && p.HaveDuration {
-			durationDelta = delta64(s.RXDurationUS, p.RXDurationUS) + delta64(s.TXDurationUS, p.TXDurationUS)
+		havePrev = havePrev && s.IfIndex == p.IfIndex && s.AssocBootNS == p.AssocBootNS && s.ConnectedSeconds >= p.ConnectedSeconds
+		var bytesDelta, durationDelta uint64
+		var airRate uint32
+		if havePrev {
+			bytesDelta, durationDelta, airRate = epochTraffic(p, s)
 		}
 		active := s.InactiveMs <= cfg.IdleAfterMs || bytesDelta > 0 || durationDelta > 0
 
@@ -157,30 +212,6 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 		} else if s.InactiveMs <= 250 {
 			demand = 512
 		}
-
-		rate := s.TXRate100Kbps
-		if s.RXRate100Kbps > 0 {
-			if rate == 0 {
-				rate = s.RXRate100Kbps
-			} else {
-				rate = (rate + s.RXRate100Kbps) / 2
-			}
-		}
-		efficiency := uint32(192)
-		if rate > 0 {
-			efficiency = 128 + clamp32(rate/8, 0, 256)
-		}
-		if s.SignalDBm != 0 {
-			switch {
-			case s.SignalDBm >= -55:
-				efficiency += 64
-			case s.SignalDBm < -78:
-				if efficiency > 64 {
-					efficiency -= 64
-				}
-			}
-		}
-		efficiency = clamp32(efficiency, 64, 448)
 
 		reliability := uint32(1024)
 		if havePrev && s.HaveTXPackets && p.HaveTXPackets {
@@ -200,31 +231,62 @@ func Plan(previous, current []Sample, cfg Config) []Allocation {
 			}
 			reliability = 1024 - clamp32(penalty, 0, 640)
 		}
-		priority := uint64(s.Priority)
-		if priority == 0 {
-			priority = 256
-		}
-		raw := uint64(demand) * uint64(efficiency) * uint64(reliability) * priority / (256 * 1024 * 256)
-		if raw == 0 {
-			raw = 1
-		}
 		old := s.CurrentWeight
 		if !s.HaveWeight || old == 0 {
 			old = cfg.BaseWeight
 		}
 		a := Allocation{Interface: s.Interface, IfIndex: s.IfIndex, MAC: s.MAC,
 			OldWeight: old, HaveOldWeight: s.HaveWeight && s.CurrentWeight != 0, Active: active,
-			Demand: demand, Efficiency: efficiency, Reliability: reliability}
-		rows = append(rows, row{s: s, a: a, raw: raw})
+			Demand: demand, Reliability: reliability}
+		rows = append(rows, row{s: s, a: a, airRate: airRate})
 		if active {
-			rawSum[s.Interface] += raw
-			activeCount[s.Interface]++
+			c := capacities[s.Interface]
+			c.active++
+			c.fastestPHY = max(c.fastestPHY, phyRate(s))
+			if airRate > 0 {
+				c.measured++
+				c.fastestAir = max(c.fastestAir, airRate)
+			}
+			capacities[s.Interface] = c
+		}
+	}
+
+	// Compare like with like: MCS-derived PHY and delivered bytes per
+	// airtime include different overhead. A mixed-visibility AP uses PHY
+	// for the whole active cohort until every peer has usable airtime.
+	for i := range rows {
+		r := &rows[i]
+		c := capacities[r.s.Interface]
+		rate, fastest, source := phyRate(r.s), c.fastestPHY, "phy"
+		if c.active > 0 && c.active == c.measured {
+			rate, fastest, source = r.airRate, c.fastestAir, "bytes_per_airtime"
+		}
+		efficiency := uint32(192)
+		if rate > 0 && fastest > 0 {
+			efficiency = 128 + uint32(256*uint64(min(rate, fastest))/uint64(fastest))
+		} else {
+			rate, source = 0, "unavailable"
+		}
+		switch {
+		case r.s.SignalDBm >= -55 && r.s.SignalDBm < 0:
+			efficiency += 64
+		case r.s.SignalDBm < -78:
+			efficiency -= 64
+		}
+		r.a.Efficiency, r.a.EfficiencySource, r.a.EfficiencyRate100Kbps = efficiency, source, rate
+		priority := uint64(r.s.Priority)
+		if priority == 0 {
+			priority = 256
+		}
+		r.raw = max(1, uint64(r.a.Demand)*uint64(efficiency)*uint64(r.a.Reliability)*priority/(256*1024*256))
+		if r.a.Active {
+			rawSum[r.s.Interface] += r.raw
 		}
 	}
 
 	for i := range rows {
 		iface := rows[i].a.Interface
-		budget := uint64(cfg.BaseWeight) * uint64(activeCount[iface])
+		budget := uint64(cfg.BaseWeight) * uint64(capacities[iface].active)
 		target := uint32(cfg.MinWeight)
 		if rows[i].a.Active && rawSum[iface] > 0 {
 			target = uint32(rows[i].raw * budget / rawSum[iface])

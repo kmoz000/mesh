@@ -71,3 +71,61 @@ func TestPlanNormalizesEachInterfaceIndependently(t *testing.T) {
 		t.Fatalf("cross-radio demand distorted local weights: %+v", plan)
 	}
 }
+
+func TestHighRatePeersUseComparableCapacityOnEachInterface(t *testing.T) {
+	before := []Sample{sample(1), sample(2)}
+	after := append([]Sample(nil), before...)
+	for i := range after {
+		after[i].TXBytes = 8_000_000
+		after[i].TXPackets = 6000
+	}
+	after[0].RXRate100Kbps, after[0].TXRate100Kbps = 24020, 24020
+	after[1].RXRate100Kbps, after[1].TXRate100Kbps = 6005, 6005
+	check := func(fast, slow int, source string) {
+		t.Helper()
+		plan := Plan(before, after, Config{})
+		if plan[fast].Weight <= plan[slow].Weight || plan[fast].Efficiency <= plan[slow].Efficiency ||
+			plan[fast].EfficiencySource != source || plan[slow].EfficiencySource != source {
+			t.Fatalf("capacity ranking (%s): %+v", source, plan)
+		}
+	}
+	check(0, 1, "phy")
+	// Same delivered bytes, but the radio advertising the faster PHY now
+	// takes four times as much airtime. A measured ranking should reverse.
+	after[0].TXDurationUS, after[1].TXDurationUS = 320000, 80000
+	check(1, 0, "bytes_per_airtime")
+	after[1].HaveDuration = false
+	check(0, 1, "phy")
+	after[1].HaveDuration = true
+	after[1].AssocBootNS = 100
+	check(0, 1, "phy")
+	after[1].AssocBootNS = 0
+	after[1].IfIndex++
+	check(0, 1, "phy")
+}
+
+func TestEpochTrafficWrapResetAndExtremeRates(t *testing.T) {
+	before, after := sample(1), sample(1)
+	before.TXBytesBits, after.TXBytesBits = 32, 32
+	before.TXBytes, after.TXBytes = (1<<32)-1000, 1000
+	after.TXDurationUS = 1000
+	if b, _, r := epochTraffic(before, after); b != 2000 || r != 160 {
+		t.Fatalf("32-bit rollover: bytes=%d rate=%d", b, r)
+	}
+	before.TXBytes = 1100
+	if b, _, r := epochTraffic(before, after); b != 0 || r != 0 {
+		t.Fatal("small reset accepted")
+	}
+	before.TXBytesBits = 64
+	if b, _, r := epochTraffic(before, after); b != 0 || r != 0 {
+		t.Fatal("counter-width change accepted")
+	}
+	before.TXBytes, after.TXBytesBits, after.TXBytes = 0, 64, ^uint64(0)
+	if _, _, r := epochTraffic(before, after); r != ^uint32(0) {
+		t.Fatalf("overflow produced rate %d", r)
+	}
+	after.RXRate100Kbps, after.TXRate100Kbps = ^uint32(0), ^uint32(0)-2
+	if got := phyRate(after); got != ^uint32(0)-1 {
+		t.Fatalf("averaging overflow: %d", got)
+	}
+}
