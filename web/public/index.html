@@ -29,7 +29,7 @@
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.2","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.2","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.3","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.3","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -628,7 +628,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
     </div>
     <div class="cta reveal">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
-      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.2"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.2</a>
+      <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.3"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.3</a>
     </div>
   </div>
   <div class="scroll-cue" aria-hidden="true"><span class="ln"></span>SCROLL TO TUNE</div>
@@ -888,6 +888,10 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <p class="heal-note">The externally provisioned multi-link AP lost forwarding when one member failed. In a later four-address
         fallback trial, a wireless client kept the same TCP connection through ten wired losses and restores.
         <a href="validation/t2-production-air-client-root-2026-11-30.md">Wired failover measurements</a>.</p>
+      <p class="heal-note">In a two-link Wi-Fi 7 simulation, RC3 moved a TCP service to a standby radio after one AP member failed.
+        The longest gap between ping replies was 2.30 seconds. After the member came back, the agent repaired the association
+        and returned the service to the primary. All 927 post-return probes succeeded.
+        <a href="validation/hwsim-service-host-fallback-2026-11-30.md">Simulation and packet traces</a>.</p>
       <p class="heal-note">A later <a href="validation/t2-eht320-guarded-trial-2026-11-28.md">guarded 320 MHz trial</a>
         associated but did not reach 2 Gbit/s and then lost the station. The validated release remains on 160 MHz.</p>
       <div class="cta">
