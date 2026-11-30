@@ -60,8 +60,8 @@ def replay(rows):
         'rx_bytes_per_second_min': min(rates) if rates else None,
         'rx_bytes_per_second_median': median(rates) if rates else None,
         'rx_bytes_per_second_max': max(rates) if rates else None,
-        'tx_raw_rows': tx_raw_rows,
-        'tx_direction_verified': tx_raw_rows == len(rows) and len(rows) > 1,
+        'top_level_tx_raw_rows': tx_raw_rows,
+        'top_level_tx_available': tx_raw_rows == len(rows) and len(rows) > 1,
     }
 
 
@@ -71,6 +71,9 @@ def verify_traffic(rows):
     mismatches = []
     unpaired = 0
     traffic_rows = 0
+    paired_deltas = {'tx': 0, 'rx': 0}
+    rates = {'tx': 0, 'rx': 0}
+    current_rx_crosschecks = 0
     for index, row in enumerate(rows):
         traffic = row.get('station_traffic')
         if not traffic:
@@ -93,14 +96,22 @@ def verify_traffic(rows):
                 continue
             delta = item['delta_bytes']
             checks += 1
+            rates[direction] += 1
             expected_bps = delta * 8_000_000_000 / interval
             if abs(item['bits_per_second'] - expected_bps) > max(1e-6, expected_bps * 1e-12):
                 mismatches.append(f'{index}:{direction}:rate')
-            previous = rows[index - 1].get('station_traffic', {}).get(direction) if index else None
+            if direction == 'rx' and 'rx_bytes' in row:
+                checks += 1
+                current_rx_crosschecks += 1
+                if item['counter_bytes'] != row['rx_bytes'] or item['counter_bits'] != row['rx_bytes_bits']:
+                    mismatches.append(f'{index}:rx:raw_counter')
+            prior_traffic = rows[index - 1].get('station_traffic') if index else None
+            previous = prior_traffic.get(direction) if prior_traffic else None
             if previous is None:
                 unpaired += 1
                 continue
             checks += 1
+            paired_deltas[direction] += 1
             if previous['counter_bits'] != item['counter_bits']:
                 mismatches.append(f'{index}:{direction}:width_changed')
                 continue
@@ -108,7 +119,8 @@ def verify_traffic(rows):
             if expected_delta is None or expected_delta != delta:
                 mismatches.append(f'{index}:{direction}:delta')
     return {'traffic_rows': traffic_rows, 'arithmetic_checks': checks,
-            'unpaired_first_directions': unpaired, 'mismatches': mismatches}
+            'unpaired_first_directions': unpaired, 'paired_deltas': paired_deltas,
+            'rate_checks': rates, 'current_rx_crosschecks': current_rx_crosschecks, 'mismatches': mismatches}
 
 
 def selftest():
@@ -122,7 +134,7 @@ def selftest():
     result = replay([sample(0, 0, 128), sample(10_000, 2000, 0)])
     assert result['rx_raw_positive_legacy_zero'] == 1
     assert result['legacy_rx_bucket_mismatches'] == 0
-    assert result['tx_direction_verified'] is False
+    assert result['top_level_tx_available'] is False
     r0 = sample(0, 0, 128)
     r1 = sample(10_000, 2000, 0)
     r1['station_traffic'] = {'interval_ns': 2_000_000_000,
