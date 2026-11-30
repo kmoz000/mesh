@@ -46,6 +46,8 @@ func (t *totals) record(delivered []uint64, minShare float64) {
 type peer struct {
 	phy        uint32 // 100 kbit/s
 	efficiency int    // percent of PHY delivered while scheduled
+	rxPHY      uint32 // set only in the directional game
+	txPercent  int    // TX fraction of the offered bytes, from the AP
 }
 
 func play(profiles [2][]peer, airtimeCounters, adaptive bool, t *totals) {
@@ -69,13 +71,15 @@ func play(profiles [2][]peer, airtimeCounters, adaptive bool, t *totals) {
 			share := float64(s.CurrentWeight) / float64(sum)
 			minShare = min(minShare, share)
 			us := uint64(share * 1e6)
-			bytes := us * uint64(link.phy) * uint64(link.efficiency) / 8000
-			delivered[i] += bytes
-			s.TXRate100Kbps = link.phy
-			s.TXBytes += bytes
-			s.TXPackets += uint32(bytes / 1500)
+			txBytes, rxBytes, txUS, rxUS := link.serve(us)
+			delivered[i] += txBytes + rxBytes
+			s.TXRate100Kbps, s.RXRate100Kbps = link.phy, link.rxPHY
+			s.TXBytes += txBytes
+			s.RXBytes += rxBytes
+			s.TXPackets += uint32(txBytes / 1500)
 			if airtimeCounters {
-				s.TXDurationUS += us
+				s.TXDurationUS += txUS
+				s.RXDurationUS += rxUS
 			}
 		}
 		if adaptive {
@@ -91,28 +95,18 @@ func play(profiles [2][]peer, airtimeCounters, adaptive bool, t *totals) {
 
 func main() {
 	seed := flag.Int64("seed", 261201, "synthetic radio scenario seed")
+	directional := flag.Bool("directional", false, "include independent TX/RX rates and TX-only, RX-only or mixed byte demand")
 	episodes := flag.Int("episodes", 1200, "independent episodes per counter profile")
 	flag.Parse()
 	if flag.NArg() != 0 || *episodes < 1 || *episodes > 10000 {
 		fmt.Fprintln(os.Stderr, "expected 1 to 10000 episodes")
 		os.Exit(2)
 	}
-	rng := rand.New(rand.NewSource(*seed))
-	rates := [...]uint32{2165, 6005, 12010, 24020, 28824, 57648, 115296}
-	results := map[string]*comparison{"phy_only": {}, "airtime_available": {}}
-	for episode := 0; episode < *episodes; episode++ {
-		n := 2 + rng.Intn(5)
-		var profiles [2][]peer
-		for half := range profiles {
-			profiles[half] = make([]peer, n)
-			for i := range profiles[half] {
-				profiles[half][i] = peer{rates[rng.Intn(len(rates))], 35 + rng.Intn(51)}
-			}
-		}
-		for name, r := range results {
-			play(profiles, name == "airtime_available", false, &r.Equal)
-			play(profiles, name == "airtime_available", true, &r.Planner)
-		}
+	var results map[string]*comparison
+	if *directional {
+		results = directionalGame(*seed, *episodes)
+	} else {
+		results = originalGame(*seed, *episodes)
 	}
 	for _, r := range results {
 		for _, t := range []*totals{&r.Equal, &r.Planner} {
@@ -130,4 +124,25 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+func originalGame(seed int64, episodes int) map[string]*comparison {
+	rng := rand.New(rand.NewSource(seed))
+	rates := [...]uint32{2165, 6005, 12010, 24020, 28824, 57648, 115296}
+	results := map[string]*comparison{"phy_only": {}, "airtime_available": {}}
+	for episode := 0; episode < episodes; episode++ {
+		n := 2 + rng.Intn(5)
+		var profiles [2][]peer
+		for half := range profiles {
+			profiles[half] = make([]peer, n)
+			for i := range profiles[half] {
+				profiles[half][i] = peer{phy: rates[rng.Intn(len(rates))], efficiency: 35 + rng.Intn(51)}
+			}
+		}
+		for name, r := range results {
+			play(profiles, name == "airtime_available", false, &r.Equal)
+			play(profiles, name == "airtime_available", true, &r.Planner)
+		}
+	}
+	return results
 }
