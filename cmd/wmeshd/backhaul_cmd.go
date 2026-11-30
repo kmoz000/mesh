@@ -33,9 +33,11 @@ import (
 // then prints the measured peer RSSI/rate read back over nl80211.
 func runBackhaul(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: backhaul <form|status|down|service-fallback> ...")
+		return errors.New("usage: backhaul <form|status|down|mlo-station-trial|service-fallback> ...")
 	}
 	switch args[0] {
+	case "mlo-station-trial":
+		return backhaulPrivateStationTrial(args[1:])
 	case "service-fallback":
 		return backhaulServiceFallback(args[1:])
 	case "form":
@@ -45,7 +47,7 @@ func runBackhaul(args []string) error {
 	case "down":
 		return backhaulDown(args[1:])
 	default:
-		return fmt.Errorf("unknown backhaul action %q (want form|status|down|service-fallback)", args[0])
+		return fmt.Errorf("unknown backhaul action %q (want form|status|down|mlo-station-trial|service-fallback)", args[0])
 	}
 }
 

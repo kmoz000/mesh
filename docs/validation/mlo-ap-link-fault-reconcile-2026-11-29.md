@@ -68,3 +68,24 @@ t2-mlo-parent-bridge-guard stop
 ```
 
 The BSS lease is bound to both the MLD and bridge ifindices. The guard rejects foreign bridge ports, unexpected global addresses, a default route through the trial bridge, a changed management route and physical radios shared with the fallback. The root trial requires separate relay association and source-bound traffic measurements to establish a two-link forwarding baseline. Remove only the owned temporary bridge after checking its original ifindex and empty port list. The root workflow was tested with Linux fixtures. Physical T2 operation remains unverified.
+
+### Relay station session
+
+Stage a root-owned 0600 station receipt from the provisioner that reserved the MLD and both station members. It contains the kernel `boot_id`, private test `ssid`, `sae_file` with the 64-hex credential, and the following radio records.
+
+| Field | Required values |
+| --- | --- |
+| `mld` | Retained parent `name`, `ifindex`, `mac` |
+| `members` | Two objects with local `name`, `ifindex`, `mac`, numeric `phy`, `frequency_mhz`, and the matching root link’s `ap_bssid` |
+| `fallback` | Same fields for the independently associated production station |
+| `fallback_ssid`, `fallback_source`, `fallback_peer` | Exact production SSID and reachable source-bound IPv4 endpoints |
+| `endpoint_ipv4_cidr` | Optional dedicated test IP already on the parent |
+
+```sh
+cameshd backhaul mlo-station-trial -spec "$STATION_RECEIPT" -check
+cameshd backhaul mlo-station-trial -spec "$STATION_RECEIPT" -duration 45s
+```
+
+The first invocation reads kernel state, checks supplicant vacancy and probes the live fallback. The second starts a private foreground supplicant on just the two reserved members. It checks the primary’s negotiated SAE/CCMP, both private PMF profiles, expected local and peer MACs, and both operating frequencies. The provisioner retains responsibility for its VIF lifetime. The command reports a cleanup error if the final station or fallback state differs. It never provisions or deletes an MLD. Use the private endpoint to measure separately whether traffic crosses the associated pair.
+
+Linux fixture tests cover receipt identity and channel conflicts, partial associations and the time-bounded private child reading the two unlinked configs. Actual association with the T2 vendor supplicant remains unverified.
