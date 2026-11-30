@@ -85,7 +85,7 @@ type maskedResult struct {
 	ByScenario             map[string]*gapScore `json:"by_scenario"`
 }
 
-func evaluateMaskedFallback(in io.Reader, out io.Writer) error {
+func evaluateMaskedFallback(in io.Reader, out io.Writer, cold predict.RuleStudent) error {
 	bundle, err := predict.BuiltinRuleStudentBundle()
 	if err != nil {
 		return err
@@ -94,7 +94,7 @@ func evaluateMaskedFallback(in io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	result := maskedResult{Version: predict.RuleStudentVersion, ByAge: make(map[string]*gapScore), ByScenario: make(map[string]*gapScore)}
+	result := maskedResult{Version: cold.Version(), ByAge: make(map[string]*gapScore), ByScenario: make(map[string]*gapScore)}
 	dec := json.NewDecoder(in)
 	var raw predict.ObservationV2
 	var truth, input []predict.ObservationV2
@@ -123,7 +123,7 @@ func evaluateMaskedFallback(in io.Reader, out io.Writer) error {
 			raw = predict.ObservationV2{}
 			truth = nil
 			input = nil
-			student = predict.RuleStudent{}
+			student = cold
 			result.Episodes++
 			if result.ByScenario[cause] == nil {
 				result.ByScenario[cause] = new(gapScore)

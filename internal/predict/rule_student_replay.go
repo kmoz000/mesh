@@ -93,8 +93,12 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 			return nil, errors.New("invalid rule student version")
 		}
 		if seen == 1 {
-			student.legacyPrior = row.RuleStudentVersion < RuleStudentVersion
-			alternate.legacyPrior = !student.legacyPrior
+			student.version = max(1, row.RuleStudentVersion)
+			// Keep old version 1/2 prior comparisons reproducible.
+			alternate.version = student.version - 1
+			if student.version == 1 {
+				alternate.version = 2
+			}
 		}
 		if row.LiveStudent != nil && (!row.LearnRules || !rf.Scored || row.Teacher == nil) {
 			return nil, errors.New("live student without a scored teacher window")
@@ -134,8 +138,8 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 			unlabelled++
 			if row.LearnRules {
 				// Missing rule observations discard the live per-peer residual.
-				student = RuleStudent{legacyPrior: student.legacyPrior}
-				alternate = RuleStudent{legacyPrior: alternate.legacyPrior}
+				student = RuleStudent{version: student.version}
+				alternate = RuleStudent{version: alternate.version}
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -152,8 +156,8 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 				return nil, errors.New("live student without eligible counters")
 			}
 			if row.LearnRules {
-				student = RuleStudent{legacyPrior: student.legacyPrior}
-				alternate = RuleStudent{legacyPrior: alternate.legacyPrior}
+				student = RuleStudent{version: student.version}
+				alternate = RuleStudent{version: alternate.version}
 				havePrior = false
 				detail.Student, detail.Persistence = nil, nil
 			}
@@ -195,11 +199,7 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 	}
 	var comparison *RulePriorComparison
 	if compare {
-		version := RuleStudentVersion
-		if alternate.legacyPrior {
-			version = 1
-		}
-		comparison = &RulePriorComparison{Version: version, Stats: alternate.Stats}
+		comparison = &RulePriorComparison{Version: alternate.version, Stats: alternate.Stats}
 	}
 	return &RuleStudentReplay{
 		Alternate: comparison, Boot: previous.Boot, Interface: previous.Interface, Peer: previous.RF.Peer,

@@ -49,7 +49,7 @@ func TestBoundedRulePriorAdaptsAcrossStrongFrozenMargins(t *testing.T) {
 	}
 	base := MLPV2{B3: [3]int16{-196, 1593, -879}}
 	var student RuleStudent
-	legacy := RuleStudent{legacyPrior: true}
+	legacy := RuleStudent{version: 1}
 	var features FeaturesV2
 	for _, teacher := range []uint8{0, 2, 1} {
 		for i := 0; i < 16; i++ {
@@ -62,5 +62,52 @@ func TestBoundedRulePriorAdaptsAcrossStrongFrozenMargins(t *testing.T) {
 		if c := legacy.Predict(&base, features); c != 1 {
 			t.Fatalf("historical pre-scaling result changed: %d", c)
 		}
+	}
+}
+
+func TestLocalRuleExamplesAreCausalBoundedAndSessionLocal(t *testing.T) {
+	var f FeaturesV2
+	for _, i := range []int{17, 22, 23, 24} {
+		f[i] = 256
+	}
+	base := &MLPV2{}
+	var s RuleStudent
+	s.Observe(base, f, SeverityDegrading)
+	if s.Stats.LastStudent != SeverityHealthy || s.localPrediction(f, SeverityHealthy) != SeverityDegrading {
+		t.Fatal("current label must become available only after scoring")
+	}
+	near, far := f, f
+	near[5], far[5] = 8, 9 // four times the failure-ratio distance
+	if s.localPrediction(near, SeverityFailing) != SeverityDegrading || s.localPrediction(far, SeverityFailing) != SeverityFailing {
+		t.Fatal("distance limit did not select the local example only within its radius")
+	}
+	s.Observe(base, f, SeverityFailing)
+	if s.Stats.LastStudent != SeverityDegrading || s.localPrediction(f, SeverityHealthy) != SeverityFailing {
+		t.Fatal("equal-distance examples must prefer the latest preceding label")
+	}
+	for _, channel := range []int{17, 22, 23, 24} {
+		incomplete := f
+		incomplete[channel] = 0
+		if s.localPrediction(incomplete, SeverityHealthy) != SeverityHealthy {
+			t.Fatalf("absence of channel %d used local labelled data", channel)
+		}
+	}
+	far[5] = 128
+	for range len(s.recent) {
+		s.Observe(base, far, SeverityHealthy)
+	}
+	if s.localPrediction(f, SeverityHealthy) != SeverityHealthy || s.count != len(s.recent) {
+		t.Fatal("expired local example affected a later decision")
+	}
+	old, err := NewRuleStudentVersion(2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Observe(base, f, SeverityFailing)
+	if old.count != 0 || old.localPrediction(f, SeverityHealthy) != SeverityHealthy {
+		t.Fatal("archived version accumulated new algorithm state")
+	}
+	if _, err := NewRuleStudentVersion(RuleStudentVersion + 1); err == nil {
+		t.Fatal("accepted unsupported algorithm")
 	}
 }

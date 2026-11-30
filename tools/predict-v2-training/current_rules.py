@@ -21,12 +21,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--masked-fallback", action="store_true",
                         help="score a held-back full-counter oracle during predefined missing-counter spans")
+    parser.add_argument("--seed", type=int, default=SEED, help="independent episode generation seed")
+    parser.add_argument("--student-version", type=int, help="replay a specific rule-student algorithm")
     args = parser.parse_args()
     digest = hashlib.sha256()
     command = ["go", "run", "./tools/predict-v2-training", "-masked-fallback" if args.masked_fallback else "-current-rules"]
+    if args.student_version is not None:
+        command.extend(["-student-version", str(args.student_version)])
     with subprocess.Popen(command, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         for episode in range(EPISODES):
-            for row in make_episode(SEED, episode, TICKS, include_raw=True):
+            for row in make_episode(args.seed, episode, TICKS, include_raw=True):
                 observation = {name: row["raw"][name] for name in FIELDS}
                 # Two MAC retry regimes per scenario. In the limited-retry
                 # cohort, p is the chance that a transmission needs retrying.
@@ -54,7 +58,7 @@ def main():
     else:
         validate_current(result)
     result.update(
-        seed=SEED, ticks_per_episode=TICKS, generator="tools/ai-game/simulate.py:make_episode",
+        seed=args.seed, ticks_per_episode=TICKS, generator="tools/ai-game/simulate.py:make_episode",
         observations_sha256=digest.hexdigest(),
         builtin_bundle_sha256=hashlib.sha256((ROOT / "internal/predict/rule_student.bundle").read_bytes()).hexdigest(),
         target="current CheckRules severity", class_order=["healthy", "degrading", "failing"],

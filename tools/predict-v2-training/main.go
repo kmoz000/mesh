@@ -78,15 +78,20 @@ func run() error {
 	pack := flag.String("pack", "", "read Q8.8 payload from this file and write a V2 bundle to stdout")
 	currentRules := flag.Bool("current-rules", false, "score current rule imitation on synthetic episode observations using the built-in V2 base")
 	maskedFallback := flag.Bool("masked-fallback", false, "evaluate read-only predictions during predefined synthetic failure-counter gaps")
+	studentVersion := flag.Int("student-version", predict.RuleStudentVersion, "rule student algorithm used for current-rule or masked-counter simulation")
 	flag.Parse()
 	if *currentRules || *maskedFallback {
 		if *bundlePath != "" || *pack != "" || *comparison != "" || (*currentRules && *maskedFallback) {
 			return fmt.Errorf("choose one rule evaluation and use its built-in bundle")
 		}
-		if *maskedFallback {
-			return evaluateMaskedFallback(os.Stdin, os.Stdout)
+		cold, err := predict.NewRuleStudentVersion(*studentVersion)
+		if err != nil {
+			return err
 		}
-		return evaluateCurrentRules(os.Stdin, os.Stdout)
+		if *maskedFallback {
+			return evaluateMaskedFallback(os.Stdin, os.Stdout, cold)
+		}
+		return evaluateCurrentRules(os.Stdin, os.Stdout, cold)
 	}
 	if *pack != "" {
 		payload, err := os.ReadFile(*pack)

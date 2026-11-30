@@ -1,9 +1,13 @@
 package predict
 
+import "fmt"
+
 // RuleStudent imitates current CheckRules severity within one radio/peer
 // session. It never changes the frozen network or estimates a future outcome.
 type RuleStudent struct {
-	legacyPrior bool // reproduce traces from versions before bounded prior scaling
+	version     int // zero selects the current algorithm
+	recent      [24]ruleExample
+	next, count int
 	delta       [OutputSize][Hidden2Size + 1]int16
 	Stats       RuleStudentStats
 }
@@ -18,7 +22,73 @@ type RuleStudentStats struct {
 	LastTeacher   uint8              `json:"last_teacher_class"`
 }
 
-const RuleStudentVersion = 2
+const RuleStudentVersion = 3
+
+// NewRuleStudentVersion starts a fresh learner for reproducible simulations
+// and archived traces. The zero value of RuleStudent runs the current version.
+func NewRuleStudentVersion(version int) (RuleStudent, error) {
+	if version < 1 || version > RuleStudentVersion {
+		return RuleStudent{}, fmt.Errorf("unknown rule student version %d", version)
+	}
+	return RuleStudent{version: version}, nil
+}
+
+// Version identifies the scoring algorithm, including for a zero-value student.
+func (s *RuleStudent) Version() int {
+	if s.version == 0 {
+		return RuleStudentVersion
+	}
+	return s.version
+}
+
+type ruleExample struct {
+	key   [6]int16
+	label uint8
+}
+
+// Match signal level, signal change, retries, failures, relative TX rate
+// change and inactivity. A retry that succeeds carries less evidence of
+// lost service than a failed frame. Scale changes in RSSI and rate down to
+// avoid penalizing normal between-poll movement as heavily as packet loss.
+func ruleKey(f FeaturesV2) [6]int16 {
+	return [6]int16{f[0], f[1] / 2, f[4], f[5], f[8] / 4, f[10]}
+}
+
+func (s *RuleStudent) hasLocalEvidence(f FeaturesV2) bool {
+	return s.Version() >= 3 && f[17] == 256 && f[22] == 256 && f[23] == 256 && f[24] == 256
+}
+
+// Use the nearest recent labelled sample within a weighted L1 radius of
+// one eighth of a Q8.8 unit. Equal distances select the newest example.
+// Out-of-range or missing-counter windows use the learned linear head.
+func (s *RuleStudent) localPrediction(f FeaturesV2, fallback uint8) uint8 {
+	if !s.hasLocalEvidence(f) {
+		return fallback
+	}
+	key := ruleKey(f)
+	best := q8one/8 + 1
+	prediction := fallback
+	for i := 0; i < s.count; i++ {
+		index := (s.next + len(s.recent) - 1 - i) % len(s.recent)
+		example := &s.recent[index]
+		distance := 0
+		for j, v := range key {
+			gap := int(v) - int(example.key[j])
+			magnitude := max(gap, -gap)
+			if j == 3 {
+				magnitude *= 4
+			}
+			distance += magnitude
+		}
+		if distance < best {
+			best, prediction = distance, example.label
+			if distance == 0 {
+				break
+			}
+		}
+	}
+	return prediction
+}
 
 // Center very large, uncalibrated base logits and compress their range to a
 // single Q8.8 unit. Rounding away from zero preserves the frozen winner even
@@ -42,7 +112,7 @@ func (s *RuleStudent) score(base *MLPV2, features FeaturesV2) (frozen, logits [O
 	h := base.hidden2(features)
 	frozen = base.output(h)
 	logits = frozen
-	if !s.legacyPrior {
+	if s.version != 1 {
 		logits = boundedRulePrior(logits)
 	}
 	scale := int16(256)
@@ -67,7 +137,7 @@ func (s *RuleStudent) Predict(base *MLPV2, features FeaturesV2) uint8 {
 		return SeverityHealthy
 	}
 	_, logits, _ := s.score(base, features)
-	return Argmax(logits)
+	return s.localPrediction(features, Argmax(logits))
 }
 
 // Observe predicts before the supplied label is used. The bounded multiclass
@@ -82,7 +152,12 @@ func (s *RuleStudent) Observe(base *MLPV2, features FeaturesV2, teacher uint8) {
 	for _, v := range x {
 		norm += v * v
 	}
-	f, student := Argmax(frozen), Argmax(logits)
+	f, student := Argmax(frozen), s.localPrediction(features, Argmax(logits))
+	if s.hasLocalEvidence(features) {
+		s.recent[s.next] = ruleExample{key: ruleKey(features), label: teacher}
+		s.next = (s.next + 1) % len(s.recent)
+		s.count = min(s.count+1, len(s.recent))
+	}
 	s.Stats.Examples[teacher]++
 	if f != teacher {
 		s.Stats.FrozenErrors[teacher]++

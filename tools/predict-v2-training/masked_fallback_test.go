@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"testing"
+
+	"wantasticmesh/internal/predict"
 )
 
 func TestMaskedFailureChangesOnlyOracle(t *testing.T) {
@@ -20,7 +22,7 @@ func TestMaskedFailureChangesOnlyOracle(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if err := evaluateMaskedFallback(&stream, &output); err != nil {
+		if err := evaluateMaskedFallback(&stream, &output, predict.RuleStudent{}); err != nil {
 			t.Fatal(err)
 		}
 		if err := json.Unmarshal(output.Bytes(), &runs[variant]); err != nil {

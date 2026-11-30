@@ -42,7 +42,7 @@ func TestImitationMaskAndEpisodeBoundaries(t *testing.T) {
 			}
 		}
 	}
-	if err := evaluateCurrentRules(&stream, &output); err != nil {
+	if err := evaluateCurrentRules(&stream, &output, predict.RuleStudent{}); err != nil {
 		t.Fatal(err)
 	}
 	var report struct{ Total imitationCounts }

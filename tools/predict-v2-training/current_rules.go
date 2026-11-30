@@ -42,7 +42,7 @@ func (c *imitationCounts) score(teacher, student, frozen, previous uint8, update
 	}
 }
 
-func evaluateCurrentRules(in io.Reader, out io.Writer) error {
+func evaluateCurrentRules(in io.Reader, out io.Writer, cold predict.RuleStudent) error {
 	bundle, err := predict.BuiltinRuleStudentBundle()
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func evaluateCurrentRules(in io.Reader, out io.Writer) error {
 			episodeClasses = [3]bool{}
 			counters = predict.ObservationV2{}
 			window = nil
-			learner = predict.RuleStudent{}
+			learner = cold
 			haveTeacher = false
 			if counts[cause] == nil {
 				counts[cause] = new(imitationCounts)
@@ -116,7 +116,7 @@ func evaluateCurrentRules(in io.Reader, out io.Writer) error {
 				group.Masked++
 			}
 			window = window[:0]
-			learner = predict.RuleStudent{}
+			learner = cold
 			haveTeacher = false
 			continue
 		}
@@ -162,5 +162,5 @@ func evaluateCurrentRules(in io.Reader, out io.Writer) error {
 		Total         imitationCounts             `json:"total"`
 		ByScenario    map[string]*imitationCounts `json:"by_scenario"`
 		ByRetryPolicy map[string]*imitationCounts `json:"by_retry_regime"`
-	}{predict.RuleStudentVersion, total, counts, policies})
+	}{cold.Version(), total, counts, policies})
 }
