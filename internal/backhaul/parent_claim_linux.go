@@ -4,6 +4,7 @@ package backhaul
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -34,14 +35,21 @@ func (p BackhaulOwnerMarkerProof) Verify(ifname string, ifindex int, networkID s
 	if err != nil || !dir.IsDir() || dir.Mode().Perm() != 0700 || !rootOwned(dir) {
 		return ErrParentTrialInvalid
 	}
-	f, err := os.Lstat(p.Path)
-	if err != nil || !f.Mode().IsRegular() || f.Mode().Perm() != 0600 ||
-		!rootOwned(f) || f.Size() > 256 || f.Size() == 0 ||
-		time.Since(f.ModTime()) < 0 || time.Since(f.ModTime()) > 30*time.Second {
+	// Open once so a concurrent replacement cannot supply different proof
+	// contents after we have checked the owner, permissions, and age.
+	f, err := os.OpenFile(p.Path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
 		return ErrParentTrialInvalid
 	}
-	data, err := os.ReadFile(p.Path)
-	if err != nil {
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Mode().Perm() != 0600 ||
+		!rootOwned(st) || st.Size() == 0 || st.Size() > 256 {
+		return ErrParentTrialInvalid
+	}
+	data, err := io.ReadAll(io.LimitReader(f, 257))
+	age := time.Since(st.ModTime())
+	if err != nil || int64(len(data)) != st.Size() || age < 0 || age > 30*time.Second {
 		return ErrParentTrialInvalid
 	}
 	want := fmt.Sprintf("ifname=%s\nifindex=%d\nnetwork_id=%s\nbssid=%s\n",

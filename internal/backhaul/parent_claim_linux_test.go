@@ -4,9 +4,12 @@ package backhaul
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"wantasticmesh/internal/hostapd"
 )
@@ -18,6 +21,46 @@ func (f fakeOwnerProof) Verify(ifname string, ifindex int, id string, a ParentAs
 		return nil
 	}
 	return ErrParentTrialInvalid
+}
+
+func TestOwnerMarkerVerifiesOpenedFile(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("owner proofs must belong to root")
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "owner")
+	if err := os.WriteFile(path, []byte("ifname=mesh0\nifindex=44\nnetwork_id=0\nbssid=02:01:02:03:04:05\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	verify := func(name string) error {
+		return (BackhaulOwnerMarkerProof{Path: name}).Verify("mesh0", 44, "0", oldParent)
+	}
+	if err := verify(path); err != nil {
+		t.Fatalf("fresh operator proof: %v", err)
+	}
+	link := filepath.Join(dir, "indirect")
+	if err := os.Symlink(path, link); err != nil {
+		t.Fatal(err)
+	}
+	fifo := filepath.Join(dir, "fifo")
+	if err := syscall.Mkfifo(fifo, 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{link, fifo} {
+		if verify(invalid) == nil {
+			t.Fatalf("accepted indirect or nonregular marker %s", invalid)
+		}
+	}
+	stale := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(path, stale, stale); err != nil {
+		t.Fatal(err)
+	}
+	if verify(path) == nil {
+		t.Fatal("accepted an expired proof")
+	}
 }
 
 func TestClaimAdoptedParentLinkRequiresExactRuntimeAndIndependentProof(t *testing.T) {
