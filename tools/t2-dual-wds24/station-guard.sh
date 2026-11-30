@@ -3,23 +3,56 @@
 # association is explicitly started. This gate never retunes the stock AP.
 set -eu
 umask 077
-s=/tmp/camesh-dual-wds24-sta
+case "$0" in
+/tmp/camesh-dual-wds24-sta/guard) split=0; extra=;;
+/tmp/camesh-split-wds-sta/guard) split=1; extra="wifi1 ath1 wmbh1 wmml1";;
+*) exit 1;;
+esac
+s=${0%/guard}
 [ "$0" = "$s/guard" ] && [ -d "$s" ] && [ ! -L "$s" ] && [ "$(stat -c '%u:%a' "$s")" = 0:700 ] || exit 1
 for f in "$s/guard" "$s/hold"; do
 	[ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c '%u:%a' "$f")" = 0:700 ] || exit 1
 done
-ctrl(){ hostapd_cli -p /var/run/hostapd-wifi0 -i ath0 "$@"; }
+tables_empty(){
+	rows=$(iw dev "$1" station dump) && [ -z "$rows" ] || return 1
+	rows=$(wlanconfig "$1" list sta) && printf '%s\n' "$rows" | awk 'NF{if (++n!=1 || $1!="ADDR" || $2!="AID") bad=1} END{exit n!=1 || bad}'
+}
+idle_ap(){
+	name=$1 sock=/var/run/hostapd-$2
+	st=$(hostapd_cli -p "$sock" -i "$name" status) || return 1
+	printf '%s\n' "$st" | grep -Fxq 'state=ENABLED' &&
+		printf '%s\n' "$st" | grep -Fxq "freq=$3" &&
+		printf '%s\n' "$st" | grep -Fxq 'num_sta[0]=0' &&
+		printf '%s\n' "$st" | grep -Fxq 'beacon_int=100' || return 1
+	iw dev "$name" info | grep -Fq "($3 MHz), width: $4 MHz, center1: $5 MHz" || return 1
+	rows=$(hostapd_cli -p "$sock" -i "$name" all_sta) && [ -z "$rows" ] && tables_empty "$name"
+}
+inventory(){
+	for f in /sys/class/net/*/phy80211; do
+		phy=$(basename "$(readlink "$f")")
+		case "$phy:$split" in phy0:*|phy2:1) ;; *) continue;; esac
+		name=${f%/phy80211}; name=${name##*/}
+		case "$name" in cawds24|cawds25) continue;; esac
+		printf '%s %s\n' "$phy" "$name"
+	done | sort
+}
 stock(){
 	[ "$(cat /sys/class/net/eth0/carrier)" = 1 ] || return 1
 	[ "$(basename "$(readlink /sys/class/net/ath0/master)")" = br-service ] || return 1
-	st=$(ctrl status) && printf '%s\n' "$st" | grep -Fxq 'state=ENABLED' &&
-		printf '%s\n' "$st" | grep -Fxq 'freq=2417' &&
-		printf '%s\n' "$st" | grep -Fxq 'num_sta[0]=0' &&
-		printf '%s\n' "$st" | grep -Fxq 'beacon_int=100' || return 1
-	iw dev ath0 info | grep -Fq '(2417 MHz), width: 20 MHz, center1: 2417 MHz' || return 1
-	rows=$(ctrl all_sta) && [ -z "$rows" ] || return 1
-	rows=$(iw dev ath0 station dump) && [ -z "$rows" ] || return 1
-	rows=$(wlanconfig ath0 list sta) && printf '%s\n' "$rows" | awk 'NF{if (++n!=1 || $1!="ADDR" || $2!="AID") bad=1} END{exit n!=1 || bad}' || return 1
+	idle_ap ath0 wifi0 2417 20 2417 || return 1
+	if [ "$split" = 1 ]; then
+		[ "$(basename "$(readlink /sys/class/net/ath1/master)")" = br-service ] || return 1
+		idle_ap ath1 wifi1 5745 80 5775 || return 1
+		for n in wmbh1 wmml1; do
+			if [ -S "/var/run/hostapd-wifi1/$n" ]; then
+				idle_ap "$n" wifi1 5745 80 5775 || return 1
+			else
+				[ "$(cat /sys/class/net/"$n"/carrier 2>/dev/null)" = 0 ] ||
+					[ "$(( $(cat /sys/class/net/"$n"/flags) & 1 ))" = 0 ] || return 1
+				tables_empty "$n" || return 1
+			fi
+		done
+	fi
 	ip -4 route get 192.168.24.252 from 192.168.24.250 | grep -q 'dev eth0' &&
 		ip -4 route get 10.98.98.2 from 10.98.98.1 | grep -q 'dev br-lan' &&
 		hostapd_cli -p /var/run/hostapd-wifi2 -i wmbh0 sta 00:03:7f:12:1b:1b | grep '^flags=' | grep -F '[MFP]' | grep -Fq '[AUTHORIZED]' &&
@@ -29,8 +62,11 @@ stock(){
 identity(){
 	cat /proc/sys/kernel/random/boot_id
 	sha256sum /etc/config/wireless
-	for n in eth0 ath0 wifi0 wmbh0; do
+	inventory
+	for n in eth0 ath0 wifi0 wmbh0 $extra; do
 		cat "/sys/class/net/$n/ifindex" "/sys/class/net/$n/address"
+		readlink "/sys/class/net/$n/master" || :
+		readlink "/sys/class/net/$n/phy80211" || :
 	done
 }
 empty(){
@@ -39,10 +75,11 @@ empty(){
 baseline(){
 	stock && empty && [ "$(cat /sys/class/net/wifi0/phy80211/index)" = 0 ] &&
 		[ "$(cat /sys/class/net/ath0/phy80211/index)" = 0 ] || return 1
-	for f in /sys/class/net/*/phy80211; do
-		[ "$(basename "$(readlink "$f")")" = phy0 ] || continue
-		case "${f%/phy80211}" in /sys/class/net/ath0|/sys/class/net/wifi0) ;; *) return 1;; esac
-	done
+	expected=$(printf 'phy0 ath0\nphy0 wifi0\n')
+	if [ "$split" = 1 ]; then
+		expected=$(printf '%s\nphy2 ath1\nphy2 wifi1\nphy2 wmbh1\nphy2 wmml1\n' "$expected")
+	fi
+	[ "$(inventory)" = "$expected" ]
 }
 case "${1:-}" in
 check) baseline && echo protected_baseline_ok;;
@@ -55,7 +92,9 @@ start)
 	;;
 supervise)
 	[ "$(identity)" = "$(cat "$s/run/before")" ] && baseline || exit 1
-	"$s/hold" "$$" phy0 pair >"$s/run/holder.log" 2>&1 & child=$!
+	set -- phy0 pair
+	[ "$split" = 0 ] || set -- phy0 split phy2
+	"$s/hold" "$$" "$@" >"$s/run/holder.log" 2>&1 & child=$!
 	trap 'touch "$s/stop"' HUP TERM INT
 	until ! kill -0 "$child" 2>/dev/null || [ -e "$s/stop" ]; do
 		if ! stock || [ "$(identity)" != "$(cat "$s/run/before")" ]; then

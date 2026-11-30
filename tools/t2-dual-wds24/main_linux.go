@@ -155,11 +155,11 @@ func prepare(c *nl80211.Client, r receipt) error {
 }
 
 func hold() error {
-	if len(os.Args) != 4 {
-		return errors.New("use hold PARENT_PID PHY pair")
+	if len(os.Args) != 4 && len(os.Args) != 5 {
+		return errors.New("use hold PARENT_PID PHY pair | split SECOND_PHY")
 	}
 	parent, err := strconv.Atoi(os.Args[1])
-	if err != nil || parent <= 1 || os.Args[3] != "pair" {
+	if err != nil || parent <= 1 || !((len(os.Args) == 4 && os.Args[3] == "pair") || (len(os.Args) == 5 && os.Args[3] == "split")) {
 		return errors.New("invalid invocation")
 	}
 	if _, _, e := syscall.Syscall6(syscall.SYS_PRCTL, 1, uintptr(syscall.SIGKILL), 0, 0, 0, 0); e != 0 {
@@ -171,6 +171,13 @@ func hold() error {
 	phy, err := strconv.Atoi(strings.TrimPrefix(os.Args[2], "phy"))
 	if err != nil || phy < 0 || os.Args[2] != fmt.Sprintf("phy%d", phy) {
 		return errors.New("invalid PHY")
+	}
+	secondPHY := phy
+	if len(os.Args) == 5 {
+		secondPHY, err = strconv.Atoi(strings.TrimPrefix(os.Args[4], "phy"))
+		if err != nil || secondPHY < 0 || phy == secondPHY || os.Args[4] != fmt.Sprintf("phy%d", secondPHY) {
+			return errors.New("second PHY must be distinct")
+		}
 	}
 	c, err := nl80211.Open()
 	if err != nil {
@@ -189,8 +196,9 @@ func hold() error {
 	}
 	var owned []receipt
 	// QSDK extracts the trailing numeric unit from the VAP name.
-	for _, name := range []string{"cawds24", "cawds25"} {
-		it, mac, err := c.NewOwnedFourAddrStation(phy, name)
+	for i, name := range []string{"cawds24", "cawds25"} {
+		stationPHY := [2]int{phy, secondPHY}[i]
+		it, mac, err := c.NewOwnedFourAddrStation(stationPHY, name)
 		if err != nil {
 			return fmt.Errorf("create %s: %w", name, err)
 		}
@@ -210,7 +218,7 @@ func hold() error {
 		}
 		known[r.mac.String()] = true
 		owned = append(owned, r)
-		fmt.Printf("created=%s ifindex=%d phy=%d mac=%s fouraddr=on admin=down\n", name, it.Ifindex, phy, r.mac)
+		fmt.Printf("created=%s ifindex=%d phy=%d mac=%s fouraddr=on admin=down\n", name, it.Ifindex, stationPHY, r.mac)
 	}
 	for _, r := range owned {
 		if err := verifyIdle(r); err != nil {
