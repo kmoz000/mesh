@@ -73,3 +73,29 @@ func TestQueueProbeRespectsBounds(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+func TestQueueSearchStopsOnlyAtRepeatedPayloadPlateau(t *testing.T) {
+	s := QueueSearch{Profile: "q", Min: 1800, Max: 3000, Resolution: 100, MaxRuns: 20}
+	point := func(ceiling, lo, hi uint64) *Measured {
+		return &Measured{Point: Point{Profile: "q", Unpaced: true, QdiscBPS: ceiling},
+			Runs: 2, safe: 2, Pass: 1, MinGoodput: lo, MaxGoodput: hi}
+	}
+	low, high := point(2000, 1750, 1800), point(2100, 1650, 1750)
+	check := func(action string) {
+		t.Helper()
+		p := nextQueueProbe(s, Limits{Repeats: 2}, []*Measured{low, high}, low.Runs+high.Runs)
+		if p.Action != action || (action == "stop" && p.Reason != "higher_queue_ceiling_delivered_no_gain") {
+			t.Fatalf("unexpected proposal %+v", p)
+		}
+	}
+	check("stop")
+	high.MaxGoodput++
+	check("measure")
+	high.MaxGoodput--
+	low.Runs, low.safe = 1, 1
+	low.Pass = 0
+	check("measure")
+	low.Runs, low.safe = 2, 2
+	high.Runs, high.safe, high.Pass = 1, 1, 0
+	check("measure")
+}

@@ -48,6 +48,8 @@ func nextQueueProbe(s QueueSearch, l Limits, points []*Measured, runs int) Probe
 			next = lo + (upper-lo)/2
 		}
 		reason = "narrow_queue_service_boundary"
+	case lower != 0 && queueGoodputPlateau(measured, lower, l.Repeats):
+		return stop("higher_queue_ceiling_delivered_no_gain")
 	case lower == s.Max:
 		return stop("maximum_requested_queue_ceiling_tested")
 	case lower != 0:
@@ -58,4 +60,19 @@ func nextQueueProbe(s QueueSearch, l Limits, points []*Measured, runs int) Probe
 		return stop("existing_queue_window_lacks_sufficient_evidence")
 	}
 	return Probe{Action: "measure", Profile: s.Profile, QdiscBPS: next, Reason: reason}
+}
+
+// Require independent repeats at both ceilings. One unusually fast low run or
+// one unusually slow high run is insufficient evidence to end the search.
+func queueGoodputPlateau(points map[uint64]*Measured, highest uint64, repeats int) bool {
+	high := points[highest]
+	if high.safe != high.Runs || high.Runs < repeats {
+		return false
+	}
+	for ceiling, low := range points {
+		if ceiling < highest && low.safe == low.Runs && low.Runs >= repeats && low.MinGoodput >= high.MaxGoodput {
+			return true
+		}
+	}
+	return false
 }
