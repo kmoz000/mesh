@@ -21,6 +21,8 @@ A T2 Wi-Fi client delivered 1.035 Gbit/s upload and 1.002 Gbit/s download throug
 
 On the existing 6 GHz, 160 MHz WPA3 backhaul, two T2 routers delivered **2.445 Gbit/s from AP to relay and 2.458 Gbit/s from relay to AP** in separate eight-stream TCP runs. Both routers distributed receive processing across spare CPU cores. Loaded p95 latency rose to **22.0 ms and 28.6 ms**, respectively. The original queue settings were restored after the trial. [Node-to-node TCP measurements](validation/t2-backhaul6-bilateral-rps-root-2026-11-30.md)
 
+With the same two routers and receive steering active, pacing each of eight TCP streams at 270 Mbit/s delivered **2.152 Gbit/s AP to relay and 2.150 Gbit/s relay to AP**, in separate runs. Loaded p95 round-trip latency was 10.506 ms and 9.991 ms respectively. All 81 scheduled probes in each paced window received replies. [Paced backhaul measurements](validation/t2-backhaul6-paced-root-2026-11-30.md)
+
 **Measured wired failover copy for the results section**
 
 On two CyberAntennas T2 routers, a WPA3 Wi-Fi client stayed on the same TCP connection through ten physical Ethernet outages and ten recoveries. With the published alpha.8 release, new connections received replies over the wireless backhaul within 0.777 seconds of every loss and over Ethernet within 4.847 seconds of every restore. The longest gap between replies on the established connection was 1.948 seconds. These measurements cover the tested two-node profile. [Hardware measurements and packet captures](validation/t2-production-air-client-root-2026-11-30.md)
