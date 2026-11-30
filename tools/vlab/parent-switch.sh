@@ -31,6 +31,9 @@ AP
 parent_agent() { # namespace, ID, pairwise key, radio, initial AP, extra CLI flags
 	n=$1 id=$2 key=$3 dev=$4 first=$5; shift 5
 	if [ "$n" = B ] && [ -n "${measure_ip:-}" ]; then
+		if [ "${service_budget_case:-}" = positive ]; then
+			set -- "$@" -parent-trial-service-budget-ms 5
+		fi
 		set -- "$@" -parent-trial-measure-experimental -parent-trial-measure-ip "$measure_ip" \
 			-parent-trial-measure-port 8191 -parent-trial-measure-path /probe.bin -parent-trial-measure-bytes 1048576
 	fi
@@ -44,12 +47,41 @@ parent_agent() { # namespace, ID, pairwise key, radio, initial AP, extra CLI fla
 		echo \$! > /tmp/run/wmeshd.pid" sh "$@"
 }
 
+# Sample the *connected* STA's real counters while the source-bound ping
+# is running. Noise is optional on hwsim, as in the production RF gate.
+parent_budget_rf() (
+	set -eu
+	peer=$1
+	old=$(in_ B iw dev wmbhsta0 station get "$peer")
+	old_pkts=$(echo "$old" | awk '/tx packets:/ {print $3}')
+	old_retries=$(echo "$old" | awk '/tx retries:/ {print $3}')
+	sleep 1
+	new=$(in_ B iw dev wmbhsta0 station get "$peer")
+	pkts=$(echo "$new" | awk '/tx packets:/ {print $3}')
+	retries=$(echo "$new" | awk '/tx retries:/ {print $3}')
+	rssi=$(echo "$new" | awk '/^[[:space:]]*signal:/ {print $2}')
+	noise=$(in_ B iw dev wmbhsta0 survey dump | awk '/frequency:/ {active=/in use/} active && /noise:/ {print $2}')
+	test -n "$pkts" && test -n "$retries" && test -n "$old_pkts" && test -n "$old_retries" && test -n "$rssi"
+	delta=$((pkts-old_pkts))
+	test "$delta" -ge 8 && test "$retries" -ge "$old_retries"
+	permil=$(((retries-old_retries)*1000/delta))
+	test "$permil" -lt 160 && test "$rssi" -gt -75 && test "$rssi" -lt 0
+	if [ -n "$noise" ]; then test "$noise" -lt 0 && test $((rssi-noise)) -ge 18; fi
+	printf 'incumbent_rssi_dbm=%s survey_noise_dbm=%s tx_packets_delta=%s retry_permil=%s\n' "$rssi" "${noise:-unreported}" "$delta" "$permil"
+)
+
 parent_reconciled() {
 	in_ C grep -Eq "parent-trial: reconciled id=[0-9]+ node=$BID( |$)" /tmp/wmeshd.log
 }
 
 parent_switch() {
 	case_name=${1:-parent-switch}
+	service_budget_case=
+	case "$case_name" in
+		parent-service-budget-positive|parent-service-budget-negative)
+			service_budget_case=${case_name##*-}
+			case_name=parent-handshake-gain ;;
+	esac
 	hide_readback=0
 	if [ "$case_name" = parent-proof-recovery ]; then
 		case_name=parent-degraded-relay
@@ -168,17 +200,25 @@ parent_switch() {
 				done
 				in_ C tc qdisc add dev "$port" parent 1:20 handle 30: netem delay 12ms || return 1
 				in_ C tc filter add dev "$port" protocol ip parent 1: prio 1 u32 match ip protocol 6 0xff match ip sport 8191 0xffff match u8 0x12 0x12 at 33 flowid 1:20 || return 1
-				in_ B sh -c 'tcpdump -s 100 -U -n -i br-mesh -w /tmp/handshakes.pcap "tcp port 8191 and tcp[tcpflags] & tcp-syn != 0" >/tmp/capture.log 2>&1 </dev/null & echo $! >/tmp/capture.pid'
+				capture_filter='tcp port 8191 and tcp[tcpflags] & tcp-syn != 0'
+				# The enabled leaf also opens empty health-probe connections.
+				# Keep bounded transfer headers to identify the four payload flows.
+				[ "$service_budget_case" != positive ] || capture_filter='tcp port 8191'
+				in_ B sh -c 'tcpdump --immediate-mode -s 120 -U -n -i br-mesh -w /tmp/handshakes.pcap "$1" >/tmp/capture.log 2>&1 </dev/null & echo $! >/tmp/capture.pid' sh "$capture_filter"
 				wait_ 3 in_ B grep -q listening /tmp/capture.log || return 1 ;;
 			*) in_ C tc qdisc add dev "$port" root netem delay 4ms rate 30mbit || return 1 ;;
 		esac
 		if [ "$case_name" = parent-degraded-relay ] || [ "${case_name#parent-handshake-}" != "$case_name" ]; then
 			# In this case only the leaf's direct WDS port is rate limited.
 			# The hwsim debugfs write interprets the unsigned input as s32.
-			in_ C iw dev wmbh0 set txpower fixed 0 || return 1
-			echo 4294967211 > "/sys/kernel/debug/ieee80211/$1/hwsim/rx_rssi" || return 1
-			in_ B ping -c 1 -W 1 10.77.0.1 >/dev/null || return 1
-			in_ B iw dev wmbhsta0 link | awk '/signal:/ {print "initial_signal_dbm=" $2; ok=($2 <= -75)} END {exit !ok}' || return 1
+			if [ -n "$service_budget_case" ]; then
+				parent_budget_rf "$root_bss" || return 1
+			else
+				in_ C iw dev wmbh0 set txpower fixed 0 || return 1
+				echo 4294967211 > "/sys/kernel/debug/ieee80211/$1/hwsim/rx_rssi" || return 1
+				in_ B ping -c 1 -W 1 10.77.0.1 >/dev/null || return 1
+				in_ B iw dev wmbhsta0 link | awk '/signal:/ {print "initial_signal_dbm=" $2; ok=($2 <= -75)} END {exit !ok}' || return 1
+			fi
 			expected_bss=$relay_bss proof_node=A proof_sock=$relay_ctrl proof_iface=wmbh1
 			explore_flag=-auto-parent-degraded-explore-experimental
 		else
@@ -230,7 +270,36 @@ parent_switch() {
 		echo "negative_control same_process=$cold_pid parent=$still reachable=1 parent_worker_absent=1"
 		return 0
 	fi
+	if [ "$service_budget_case" = negative ]; then
+		# Wait for both authenticated reports, a viable cached alternate,
+		# and source-bound service before starting the no-action period.
+		for id in "$AID" "$BID"; do
+			wait_ 25 in_ C sh -c "test -r /tmp/status.json && jsonfilter -i /tmp/status.json -e '@.nodes[*].id' | grep -Fxq '$id'" || return 1
+		done
+		wait_ 25 in_ B sh -c "wpa_cli -i wmbhsta0 scan_results | grep -Fiq '$relay_bss'" || return 1
+		in_ B /root/source-tcp 10.77.0.3 10.77.0.1:8191 10.77.0.1 || return 1
+		sleep 25
+		parent_budget_rf "$root_bss" || return 1
+		in_ C grep -q "parent-trial: queued" /tmp/wmeshd.log && return 1
+		in_ B iw dev wmbhsta0 link | grep -Fqi "Connected to $root_bss" || return 1
+		in_ C hostapd_cli -p "$root_ctrl" -i wmbh0 sta "$sta" | grep '^flags=' | grep -F '[MFP]' | grep -Fq '[AUTHORIZED]' || return 1
+		in_ B /root/source-tcp 10.77.0.3 10.77.0.1:8191 10.77.0.1 || return 1
+		sleep 1
+		in_ B sh -c 'kill -INT "$(cat /tmp/capture.pid)"'; sleep .2
+		in_ B tcpdump -tt -nn -r /tmp/handshakes.pcap 'tcp[tcpflags] & tcp-syn != 0' 2>/dev/null | awk '
+			$7=="[S]," {start[$3]=$1}
+			$7=="[S.]," {port=$5; sub(/:$/, "", port); if (!(port in start)) exit 1;
+				ms=1000*($1-start[port]); print "disabled_control_connect_ms=" ms; if (ms<11) exit 1; n++}
+			END {if(n<2)exit 1}' || return 1
+		echo "service_budget_disabled no_proposal_or_switch=25s current_parent=$root_bss cached_alternate=$relay_bss"
+		return 0
+	fi
 	wait_ 90 parent_reconciled || return 1
+	if [ "$service_budget_case" = positive ]; then
+		in_ C grep 'parent-trial: admission .*reason=slow_service ' /tmp/wmeshd.log || return 1
+		in_ C grep "parent-trial: reconciled .* node=$BID outcome=2 " /tmp/wmeshd.log || return 1
+		in_ A hostapd_cli -p "$relay_ctrl" -i wmbh1 sta "$sta" | grep '^flags=' | grep -F '[MFP]' | grep -F '[AUTHORIZED]' || return 1
+	fi
 	if [ "$case_name" = parent-service-rotation ]; then
 		in_ C hostapd_cli -p "/var/run/hostapd-$2" -i wmbh-rogue status | grep -q '^state=ENABLED' || return 1
 		in_ B wpa_cli -i wmbhsta0 scan_results | grep -qi "$rogue_bss" || return 1
@@ -275,10 +344,19 @@ parent_switch() {
 	case "$case_name" in
 		parent-handshake-*)
 			in_ B sh -c 'kill -INT "$(cat /tmp/capture.pid)"'
-			in_ B tcpdump -tt -nn -r /tmp/handshakes.pcap 2>/dev/null | awk '
-				$7=="[S]," {start[$3]=$1}
+			# Select the four connections that actually POST/GET the measured
+			# payload, excluding empty budget probes to the same service.
+			flows=
+			if [ "$service_budget_case" = positive ]; then
+				flows=$(in_ B tcpdump -nn -r /tmp/handshakes.pcap 'tcp dst port 8191 and (tcp[((tcp[12] & 0xf0) >> 2):4] = 0x47455420 or tcp[((tcp[12] & 0xf0) >> 2):4] = 0x504f5354)' 2>/dev/null | awk '{print $3}' | sort -u)
+				test "$(echo "$flows" | wc -w)" -eq 4 || return 1
+			fi
+			in_ B tcpdump -tt -nn -r /tmp/handshakes.pcap 'tcp[tcpflags] & tcp-syn != 0' 2>/dev/null | awk -v flows="$flows" '
+				BEGIN {split(flows,a); for (i in a) rpc[a[i]]=1}
+				$7=="[S]," && (flows=="" || $3 in rpc) {start[$3]=$1}
 				$7=="[S.]," {
 					port=$5; sub(/:$/, "", port)
+					if (flows!="" && !(port in rpc)) next
 					if (!(port in start)) exit 1
 					rtt[++n]=1000*($1-start[port]); delete start[port]
 				}

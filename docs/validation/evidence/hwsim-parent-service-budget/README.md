@@ -1,0 +1,9 @@
+# Parent trial under a measured service delay
+
+A three-node ARM64 OpenWrt 24.10.4 hwsim fixture ran the same executable on the root, alternate relay and leaf. The source was `7802567c`, ELF SHA-256 `90e6b7591442f7cb51492f2a39d112b970e7d45326fb77e965e689fa7066a2fb`. The root delayed only response SYN/ACKs from its service on the incumbent leaf's WDS port by 12 ms. Both transfer directions had the same 16 Mbit/s fixture pacing. Both trials used the existing controller exploration flag. The fixture applied no RF attenuation.
+
+With the 5 ms leaf connection budget disabled, both authenticated agents registered and the leaf saw the candidate BSSID. Across 25 seconds the leaf stayed on its authorized root association. Two independent source-bound HTTP connections to the service port had on-wire handshake times of 12.12 and 16.66 ms. The requests to the listener's unused root path received HTTP 404 responses. [Disabled control](disabled.txt)
+
+With `-parent-trial-service-budget-ms 5`, the controller recorded `reason=slow_service` and reconciled the leaf's move only after the independent alternate parent station proof. Both transfer directions and their packet-capture handshake times are in the enabled receipt. The incumbent was −14 dBm with zero reported retries per thousand. The hwsim survey exposed no noise floor and consequently supplies no measured SNR. [Enabled trial](enabled.txt)
+
+Stage the specified ARM64 executable at `/tmp/ca-handshake-binary` on the disposable guest with the parent-switch lab installed. Run `sh /root/lab.sh parent-service-budget-negative`, `sh /root/lab.sh parent-service-budget-positive` and `sh /root/lab.sh down`. The fixture exercises the protocol, supplicant, authenticated reports and source-bound traffic on simulated radios. Physical alternate-parent operation and deployed application performance require separate evidence.
