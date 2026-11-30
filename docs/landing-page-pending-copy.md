@@ -35,7 +35,9 @@ A managed T2 station completed all ten requested WPA3-protected handoffs between
 
 **On-device learning**
 
-Each relay learns from its own deterministic link-health rules. On a T2 relay, the adaptive model agreed with 16 of 17 healthy readings, up from zero for the frozen model. A local learning update took a median of 3.1 microseconds on that relay. In a separate congestion trial, a traffic counter gave the same two early warnings as the congestion model and fewer false alarms. The mesh uses deterministic rules for recovery. [On-device measurements](validation/t2-live-rule-prior-2026-11-30.md) · [Congestion forecasts](validation/t2-congestion-transfer-2026-11-30.md)
+Each relay learns from its own deterministic link-health rules. On a T2 relay, the adaptive model agreed with 16 of 17 healthy readings, up from zero for the frozen model. In alpha.15, a local learning update took a median of 3.1 microseconds on that relay. In a separate congestion trial, a traffic counter gave the same two early warnings as the congestion model and fewer false alarms. The mesh uses deterministic rules for recovery. [On-device measurements](validation/t2-live-rule-prior-2026-11-30.md) · [Congestion forecasts](validation/t2-congestion-transfer-2026-11-30.md)
+
+In 2,400 held-out simulated Wi-Fi mesh episodes, the revised learner matched the current link-health rule on 97.60% of eligible readings. Agreement on degrading links rose from 66.90% in alpha.15 to 77.63%. Those figures measure simulated link classification. On the two physical T2s, this comparison covered healthy readings only. [Simulation and live router results](validation/t2-local-rule-memory-2026-11-30.md)
 
 **Wi-Fi client throughput**
 
