@@ -14,7 +14,8 @@ from evaluate import congestion_coverage, read_bytes, validate_service
 from native_demand import ARCHIVED_FIXED_PROFILE, features
 
 
-def check(rf_path, service_path, ap_info_path, peer, source, destination):
+def check(rf_path, service_path, ap_info_path, peer, source, destination, *,
+          transfer=False, service_interface=None):
     rf_raw, service_raw = read_bytes(rf_path), read_bytes(service_path)
     rows = [json.loads(line) for line in rf_raw.splitlines() if line.strip()]
     if len(rows) < 8:
@@ -32,8 +33,15 @@ def check(rf_path, service_path, ap_info_path, peer, source, destination):
             re.search(rf"(?m)^\s*ifindex {ifindex}$", info) and
             re.search(r"(?m)^\s*type AP$", info)):
         raise ValueError("AP role/interface/ifindex not independently verified")
-    if not (re.search(r"channel 149 \(5745 MHz\), width: 80 MHz", info) and
-            re.search(r"limit speed\[1~10240\]: 30 Mbps", info)):
+    geometry = re.findall(r"(?m)^\s*channel \d+ \((\d+) MHz\), width: (\d+) MHz", info)
+    limits = re.findall(r"(?m)^\s*limit speed\[1~10240\]: (\d+) Mbps\s*$", info)
+    if len(geometry) != 1 or len(limits) != 1:
+        raise ValueError("ambiguous or missing radio geometry or scheduler evidence")
+    frequency, width = map(int, geometry[0])
+    limit = int(limits[0])
+    if not (frequency and width and 1 <= limit <= 10240):
+        raise ValueError("invalid observed radio profile")
+    if not transfer and (frequency, width, limit) != (5745, 80, 30):
         raise ValueError("frozen 5745/80 native 30 Mbps profile not verified")
     if not re.search(rf"(?m)^Station {re.escape(peer)} \(on {re.escape(interface)}\)$", info):
         raise ValueError("AP peer not independently verified")
@@ -74,16 +82,19 @@ def check(rf_path, service_path, ap_info_path, peer, source, destination):
             valid_intervals += 1
         previous = seq, now
     archived = hashlib.sha256(rf_raw).hexdigest() in ARCHIVED_FIXED_PROFILE
-    if not archived:
+    if transfer or not archived:
         for row in rows:
             context = row.get("native_context") or {}
-            if (context.get("ap") is not True or context.get("frequency_mhz") != 5745
-                    or context.get("width_mhz") != 80):
-                raise ValueError("per-sample native context did not verify the frozen AP channel/width")
+            if (context.get("ap") is not True or context.get("frequency_mhz") != frequency
+                    or context.get("width_mhz") != width):
+                raise ValueError("per-sample native context did not verify the observed AP channel/width")
+            advice = row.get("native_service_congestion_advisory")
+            if transfer and advice is not None and advice.get("local_scheduler_limit_mbps") != limit:
+                raise ValueError("emitted scheduler limit disagrees with independent AP readback")
     vectors = features(rows, archived=archived, strict=True)  # Checks each byte-derived rate and causal lag.
     if not vectors:
         raise ValueError("no warmed contiguous bidirectional native forecast rows")
-    probes = validate_service(service_raw, boot, interface, source, destination, congestion=True)
+    probes = validate_service(service_raw, boot, service_interface or interface, source, destination, congestion=True)
     if any(p["echo_ok"] and (not p.get("connected") or p.get("reply_bytes") != 1024)
            for p in probes):
         raise ValueError("successful service attempt lacks independent 1 KiB echo")
@@ -93,7 +104,8 @@ def check(rf_path, service_path, ap_info_path, peer, source, destination):
         raise ValueError("no same-boot 12-second independently observed service future")
     return {"status": "capable_for_frozen_native_demand_scoring", "role": "AP",
             "boot_id": boot, "interface": interface, "ifindex": ifindex,
-            "radio": radio, "peer": peer, "rf_rows": len(rows),
+            "frequency_mhz": frequency, "width_mhz": width, "local_scheduler_limit_mbps": limit,
+            "service_interface": service_interface or interface, "radio": radio, "peer": peer, "rf_rows": len(rows),
             "native_intervals": valid_intervals, "warmed_rows": len(vectors),
             "service_attempts": len(probes), "covered_warmed_rows": covered,
             "rf_sha256": hashlib.sha256(rf_raw).hexdigest(),
@@ -108,9 +120,12 @@ if __name__ == "__main__":
     p.add_argument("--peer", required=True)
     p.add_argument("--source", required=True)
     p.add_argument("--destination", required=True)
+    p.add_argument("--transfer", action="store_true", help="verify independently observed AP geometry for a transfer holdout")
+    p.add_argument("--service-interface", help="bound service device when the AP is bridged")
     args = p.parse_args()
     try:
         print(json.dumps(check(args.rf, args.service, args.ap_info,
-                               args.peer, args.source, args.destination), sort_keys=True))
+                               args.peer, args.source, args.destination, transfer=args.transfer,
+                               service_interface=args.service_interface), sort_keys=True))
     except (ValueError, KeyError, TypeError) as exc:
         p.exit(2, f"native capture refused: {exc}\n")
