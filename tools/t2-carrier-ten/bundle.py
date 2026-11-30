@@ -8,6 +8,8 @@ import subprocess
 
 TOOLS = Path(__file__).resolve().parent
 ELF_SHA = "f21fc9a711fa4c96bfd1e8e5fed1bf6579354b2181ae500d01be25edbebc9a32"
+WAKE_SHA = "e34594c331ec65d6527bdb16d7f0c747ecefffe08c4a1042a3749357a5a42eb8"
+WAKE_ARMS = {53124: ELF_SHA, 53125: WAKE_SHA, 53126: WAKE_SHA, 53127: ELF_SHA}
 STREAM_SHA = "b9a7473796414c9de71727ee4156c800a11c43032c5ce0acceae1bcad73fec56"
 HOSTS = {"38": ("/tmp/ca-roam10-38", "root@10.255.255.38"),
          "39": ("/tmp/ca-wired-rc4-flow-39", "root@192.168.24.252")}

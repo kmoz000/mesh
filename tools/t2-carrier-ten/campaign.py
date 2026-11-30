@@ -30,7 +30,7 @@ def baseline(n):
         checks='test ! -e /tmp/ca-eth-rc7-flow-guard; test ! -e /sys/class/net/wr3v; test ! -e /sys/class/net/wr3ctrl; ip -4 route get 192.168.24.250 | grep "dev eth0"; ssdk_sh port linkstatus get 1 | grep -F "[Status]:ENABLE"; ping -I 10.98.98.2 -c2 -W2 10.98.98.1 | grep "2 packets received"'
     return bundle.remote(n,guard+'test "$(cat /sys/class/net/eth0/carrier)" = 1; '+checks)
 
-def trial_run(root,index,diagnostic=False):
+def trial_run(root,index,diagnostic=False,wake_abba=False):
     trial=root/f"trial-{index:02}"
     trial.mkdir()
     port=(53123 if diagnostic else 53117)+index
@@ -50,7 +50,7 @@ def trial_run(root,index,diagnostic=False):
             time.sleep(.25)
         else:raise RuntimeError("management witness did not start")
         with (trial/"fixture.log").open("x") as log:
-            result=subprocess.run([sys.executable,str(bundle.TOOLS/"trial.py"),str(trial),str(port)]+(["--diagnostic"] if diagnostic else []),
+            result=subprocess.run([sys.executable,str(bundle.TOOLS/"trial.py"),str(trial),str(port)]+(["--diagnostic"] if diagnostic else [])+(["--wake-abba"] if wake_abba else []),
                                   stdout=log,stderr=subprocess.STDOUT,timeout=230)
     finally:
         (trial/"mgmt").mkdir(exist_ok=True)

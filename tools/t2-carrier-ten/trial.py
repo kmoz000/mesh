@@ -8,6 +8,11 @@ lab=pathlib.Path(sys.argv[1]).resolve()
 port=int(sys.argv[2])
 if not 53118 <= port <= 53127:
     raise SystemExit("trial source port out of range")
+expected_digest = bundle.ELF_SHA
+if "--wake-abba" in sys.argv[3:]:
+    if not diagnostic or port not in bundle.WAKE_ARMS:
+        raise SystemExit("unassigned wake diagnostic slot")
+    expected_digest = bundle.WAKE_ARMS[port]
 out=lab/'hardware'
 out.mkdir(exist_ok=False)
 hosts=dict(bundle.HOSTS)
@@ -46,7 +51,7 @@ try:
     hosts['39']=('/tmp/ca-rc7-carrier-wifi39','root@10.98.98.2')
     run('39','management','set -eu; set -- $SSH_CONNECTION; test "$1" = 10.98.98.1; test "$3" = 10.98.98.2; test "$4" = 22; echo wifi_authenticated; ip route get 10.98.98.1 from 10.98.98.2; iw dev wmbhsta0 link | head -1')
     run('39','stage-phy','umask 077; mkdir -m 700 '+pd+' && cd '+pd+' && cat >guard && chmod 700 guard && sh -n guard && sha256sum guard',binary=(bundle.TOOLS/'phy.sh').read_bytes());phystaged=True
-    run('39','executable','cd '+d('39')+' && sha256sum cameshd && test "$(sha256sum cameshd | cut -d\' \' -f1)" = f21fc9a711fa4c96bfd1e8e5fed1bf6579354b2181ae500d01be25edbebc9a32 && ./cameshd version')
+    run('39','executable','cd '+d('39')+' && sha256sum cameshd && test "$(sha256sum cameshd | cut -d\' \' -f1)" = '+expected_digest+' && ./cameshd version')
     active['38']=True
     guard('38','start','start',45)
     active['39']=True

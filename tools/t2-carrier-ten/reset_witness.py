@@ -2,7 +2,7 @@
 import shlex
 
 def expression(port):
-    if port not in (53124,53125,53126):
+    if port not in (53124,53125,53126,53127):
         raise ValueError("unassigned diagnostic port")
     return (f"ip and tcp and ((src host 198.18.210.2 and src port {port} and "
             f"dst host 198.18.213.1 and dst port 54210) or (src host 198.18.213.1 "
