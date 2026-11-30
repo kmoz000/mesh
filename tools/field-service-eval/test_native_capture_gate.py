@@ -1,6 +1,7 @@
 """Capability tests using the archived physical T2 capture, without refitting."""
 import gzip
 import json
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,6 +25,26 @@ class NativeCaptureGateTest(unittest.TestCase):
         self.assertEqual(result["rf_rows"], 76)
         self.assertEqual(result["service_attempts"], 1500)
         self.assertGreater(result["covered_warmed_rows"], 0)
+
+    def test_transfer_requires_readback_on_the_bridged_six_ghz_capture(self):
+        capture = ROOT / "docs/validation/evidence/t2-native-demand-6ghz-transfer/capture.tgz"
+        with tempfile.TemporaryDirectory() as directory, tarfile.open(capture) as archive:
+            paths = []
+            for name in ("rf.jsonl", "service.jsonl", "before"):
+                p = Path(directory) / name
+                p.write_bytes(archive.extractfile("raw/" + name).read())
+                paths.append(p)
+            args = (*paths, "00:03:7f:12:1b:1b", "10.98.98.1", "10.98.98.2:5206")
+            with self.assertRaisesRegex(ValueError, "frozen 5745"):
+                check(*args, service_interface="br-lan")
+            result = check(*args, transfer=True, service_interface="br-lan")
+            self.assertEqual((result["warmed_rows"], result["frequency_mhz"], result["width_mhz"],
+                              result["local_scheduler_limit_mbps"]), (87, 6595, 160, 5000))
+            with self.assertRaisesRegex(ValueError, "service identity"):
+                check(*args, transfer=True)
+            paths[-1].write_text(paths[-1].read_text().replace("5000 Mbps", "4999 Mbps"))
+            with self.assertRaisesRegex(ValueError, "scheduler limit"):
+                check(*args, transfer=True, service_interface="br-lan")
 
     def test_missing_ap_tx_cannot_be_substituted_by_phy_rate(self):
         rows = [json.loads(line) for line in gzip.decompress((HOLDOUT / "rf.jsonl.gz").read_bytes()).splitlines()]
