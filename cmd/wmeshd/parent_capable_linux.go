@@ -24,6 +24,18 @@ func runParentCapable(args []string) error {
 	fs := flag.NewFlagSet("parent-capable "+args[0], flag.ContinueOnError)
 	fs.SetOutput(discardFlagErrors{})
 	switch args[0] {
+	case "source":
+		root := fs.String("root-ip", "", "explicit root service IPv4")
+		ifname := fs.String("station-if", "", "intended live backhaul station")
+		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
+			return errors.New("invalid source discovery arguments")
+		}
+		source, err := discoverParentSource(context.Background(), *root, *ifname, liveParentSourceProbe())
+		if err != nil {
+			return err
+		}
+		fmt.Println(source)
+		return nil
 	case "root":
 		bindings := fs.String("bindings", "", "boot-scoped station binding file")
 		admin := fs.String("admin-bindings", "", "persistent administrative station binding file")

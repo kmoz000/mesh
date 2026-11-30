@@ -31,6 +31,7 @@ import ipaddress, json, os, stat, sys
 if len(sys.argv) > 1 and sys.argv[1] == 'parent-capable':
     role, args = sys.argv[2], sys.argv[3:]
     flags = dict(zip(args[::2], args[1::2]))
+    discovered = None
     try:
         if role == 'root':
             path = flags['-bindings'] or flags['-admin-bindings']
@@ -49,6 +50,12 @@ if len(sys.argv) > 1 and sys.argv[1] == 'parent-capable':
                 agents = open(flags['-agents']).read()
                 if any(row['node_id'] not in agents for row in doc['stations']):
                     raise ValueError('revoked agent')
+        elif role == 'source':
+            root = ipaddress.ip_address(flags['-root-ip'])
+            discovered = os.environ.get('TEST_DISCOVER_SOURCE', '')
+            source = ipaddress.ip_address(discovered)
+            if not flags['-station-if'] or root == source or root.version != 4 or source.version != 4:
+                raise ValueError('unowned root route')
         elif role == 'relay':
             source = ipaddress.ip_address(flags['-source-ip'])
             root = ipaddress.ip_address(flags['-root-ip'])
@@ -63,6 +70,8 @@ if len(sys.argv) > 1 and sys.argv[1] == 'parent-capable':
     except (KeyError, ValueError, OSError) as exc:
         print('preflight:', exc, file=sys.stderr)
         sys.exit(1)
+    if discovered:
+        print(discovered)
 sys.exit(0)
 ''')
         self.binary.chmod(0o755)
@@ -89,6 +98,7 @@ sys.exit(0)
         companion = self.base / 'argv.native_demand'
         companion.unlink(missing_ok=True)
         test_boot = changes.pop('_test_boot', 'fixture')
+        discovered_source = changes.pop('_discovered_source', '')
         cfg = shipped_config()
         cfg.update(enabled='1', daemon_bin=str(self.binary),
                    net='574d534801020304', id='c0000000000000000000000000000001',
@@ -122,7 +132,8 @@ procd_set_param() {
 '''
         script = self.base / 'startup.sh'
         script.write_text(wrapper + '\n' + service + '\nstart_service\n')
-        env = dict(os.environ, TEST_BIN=str(self.binary), TEST_ARGV=str(self.argv), TEST_BOOT_ID=test_boot)
+        env = dict(os.environ, TEST_BIN=str(self.binary), TEST_ARGV=str(self.argv), TEST_BOOT_ID=test_boot,
+                   TEST_DISCOVER_SOURCE=discovered_source)
         env.update({f'CFG_{k}': v for k, v in cfg.items()})
         result = subprocess.run(['/bin/sh', str(script)], env=env, capture_output=True, text=True)
         argv = self.argv.read_bytes().rstrip(b'\0').decode().split('\0') if self.argv.exists() else []
@@ -186,6 +197,26 @@ procd_set_param() {
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('-protocol-v3-experimental', argv)
         self.assertNotIn('-parent-trial-experimental', argv)
+
+    def test_capable_discovers_only_omitted_source_for_explicit_root(self):
+        ready = dict(backhaul_ssid='wmesh-bh', backhaul_radio='wifi2',
+                     parent_root_ip='10.77.0.1', parent_source_ip='')
+        result, argv = self.run_service(**dict(ready, _discovered_source='10.77.0.3'))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('-parent-trial-experimental', argv)
+        self.assertEqual(argv[argv.index('-parent-trial-source-ip')+1], '10.77.0.3')
+        for selected in ('', '10.77.0.1', 'not-an-ip'):
+            result, argv = self.run_service(**dict(ready, _discovered_source=selected))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('-parent-trial-experimental', argv)
+        # An explicit source bypasses discovery; explicit auto remains strict.
+        result, argv = self.run_service(**dict(ready, parent_source_ip='10.77.0.4',
+                                               _discovered_source='10.77.0.3'))
+        self.assertEqual(argv[argv.index('-parent-trial-source-ip')+1], '10.77.0.4')
+        result, argv = self.run_service(**dict(ready, parent_mode='auto',
+                                               _discovered_source='10.77.0.3'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(argv, [])
 
     def test_root_and_explicit_modes(self):
         root = dict(role='root', parent_station_bindings=str(self.bindings))
