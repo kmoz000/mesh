@@ -96,7 +96,7 @@ func (l *Link) attached() bool {
 // Form creates the vdev, adopts it into the running global supplicant, applies
 // the SAE network and waits up to timeout for association. On any failure it
 // rolls back what it created (network, interface adoption, vdev).
-func Form(cfg Config, timeout time.Duration) (*Link, error) {
+func Form(cfg Config, timeout time.Duration) (_ *Link, formErr error) {
 	cfg = cfg.withDefaults()
 	if cfg.IfName == "" || cfg.SSID == "" || cfg.SAEPassword == "" {
 		return nil, errors.New("backhaul: IfName, SSID and SAEPassword are required")
@@ -108,23 +108,62 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 		timeout = 15 * time.Second
 	}
 
-	// 1. Create the managed vdev and bring it up.
-	if err := createVdev(cfg.Phy, cfg.IfName, cfg.FourAddr); err != nil {
-		return nil, err
-	}
+	// 1. A normal WDS station outlives its netlink socket. Keep its actual
+	// creation receipt through setup; never substitute a new occupant of
+	// the configured name if bring-up or supplicant configuration fails.
 	l := &Link{cfg: cfg, ifpfx: "IFNAME=" + cfg.IfName + " "}
+	var created nl80211.Interface
+	var registrationAdded bool
+	var err error
+	if cfg.FourAddr {
+		l.g, err = hostapd.Open(cfg.GlobalCtrl)
+		if err != nil {
+			return nil, fmt.Errorf("backhaul: open global supplicant: %w", err)
+		}
+		registered, err := mloRegistered(l.g.Request, cfg.IfName)
+		if err != nil || registered {
+			l.Detach()
+			return nil, fmt.Errorf("backhaul: WDS supplicant slot %s unavailable", cfg.IfName)
+		}
+		created, err = nl80211.NewPersistentFourAddrStation(cfg.Phy, cfg.IfName)
+		if err != nil {
+			l.Detach()
+			return nil, fmt.Errorf("backhaul: create WDS station %s: %w", cfg.IfName, err)
+		}
+		l.ifindex = created.Ifindex
+		if err := nl80211.SetCreatedStationUp(created); err != nil {
+			l.Detach()
+			return nil, errors.Join(err, nl80211.RemoveIdleCreatedStation(created, true))
+		}
+	} else {
+		if err := createVdev(cfg.Phy, cfg.IfName); err != nil {
+			return nil, err
+		}
+	}
 	ok := false
 	defer func() {
 		if !ok {
-			l.Teardown()
+			if created.Ifindex > 0 {
+				formErr = errors.Join(formErr, l.rollbackCreatedWDS(created, registrationAdded))
+			} else {
+				l.Teardown()
+			}
 		}
 	}()
-
-	ifindex, err := nlwifi.IfIndex(cfg.IfName)
-	if err != nil {
-		return nil, fmt.Errorf("backhaul: resolve ifindex %s: %w", cfg.IfName, err)
+	if cfg.FourAddr {
+		current, err := nl80211.ReadCreatedStation(created)
+		if err != nil {
+			return nil, err
+		}
+		if !current.HaveFourAddr || current.InvalidFourAddr || !current.FourAddr {
+			return nil, errors.New("backhaul: WDS station lost four-address mode on bring-up")
+		}
+	} else {
+		l.ifindex, err = nlwifi.IfIndex(cfg.IfName)
+		if err != nil {
+			return nil, fmt.Errorf("backhaul: resolve ifindex %s: %w", cfg.IfName, err)
+		}
 	}
-	l.ifindex = ifindex
 
 	// Apply QSDK's native Multi-AP role only to the STA just created by
 	// this transaction. Other nl80211 drivers use the standard profile.
@@ -139,17 +178,23 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	}
 
 	// 2. Adopt the vdev into the running global supplicant.
-	g, err := hostapd.Open(cfg.GlobalCtrl)
-	if err != nil {
-		return nil, fmt.Errorf("backhaul: open global supplicant %s: %w", cfg.GlobalCtrl, err)
+	if l.g == nil {
+		l.g, err = hostapd.Open(cfg.GlobalCtrl)
+		if err != nil {
+			return nil, fmt.Errorf("backhaul: open global supplicant %s: %w", cfg.GlobalCtrl, err)
+		}
 	}
-	l.g = g
 	if err := l.requestOK(interfaceAddCmd(cfg.IfName, cfg.CtrlDir), 3*time.Second); err != nil {
-		// A pre-existing adoption answers with an error we tolerate; anything
-		// else is fatal. Probe with a STATUS to decide.
+		// Existing three-address deployments can find the interface already
+		// adopted. A fresh WDS formation requires an explicit successful ADD.
+		if cfg.FourAddr {
+			return nil, fmt.Errorf("backhaul: INTERFACE_ADD %s: %w", cfg.IfName, err)
+		}
 		if _, serr := l.Observe(); serr != nil {
 			return nil, fmt.Errorf("backhaul: INTERFACE_ADD %s: %w", cfg.IfName, err)
 		}
+	} else {
+		registrationAdded = true
 	}
 
 	// 3. Configure the SAE network over the interface (via the global socket).
@@ -554,8 +599,8 @@ func (l *Link) Teardown() error {
 
 // --- standard nl80211 operations ---
 
-func createVdev(phy int, ifname string, fourAddr bool) error {
-	if err := nl80211.NewStationInterface(phy, ifname, fourAddr); err != nil {
+func createVdev(phy int, ifname string) error {
+	if err := nl80211.NewStationInterface(phy, ifname, false); err != nil {
 		return fmt.Errorf("backhaul: create vdev %q on phy%d: %w", ifname, phy, err)
 	}
 	if err := nl80211.SetInterfaceUp(ifname); err != nil {
