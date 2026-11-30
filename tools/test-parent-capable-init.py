@@ -92,9 +92,11 @@ sys.exit(0)
                                        'a' * 32 + '","station_mac":"02:00:00:00:00:01"}]}\n')
         self.admin_bindings.chmod(0o600)
         self.argv = self.base / 'argv'
+        self.env_file = self.base / 'env'
 
     def run_service(self, **changes):
         self.argv.unlink(missing_ok=True)
+        self.env_file.unlink(missing_ok=True)
         companion = self.base / 'argv.native_demand'
         companion.unlink(missing_ok=True)
         test_boot = changes.pop('_test_boot', 'fixture')
@@ -125,14 +127,16 @@ config_get() {
 config_get_bool() { config_get "$@"; }
 procd_open_instance() { test_instance=$1; }
 procd_close_instance() { :; }
-procd_append_param() { :; }
+procd_append_param() {
+    if [ "$1" = env ]; then shift; printf '%s\\n' "$@" >> "$TEST_ENV"; fi
+}
 procd_set_param() {
     if [ "$1" = command ]; then shift; printf '%s\\0' "$@" > "$TEST_ARGV${test_instance:+.$test_instance}"; fi
 }
 '''
         script = self.base / 'startup.sh'
         script.write_text(wrapper + '\n' + service + '\nstart_service\n')
-        env = dict(os.environ, TEST_BIN=str(self.binary), TEST_ARGV=str(self.argv), TEST_BOOT_ID=test_boot,
+        env = dict(os.environ, TEST_BIN=str(self.binary), TEST_ARGV=str(self.argv), TEST_ENV=str(self.env_file), TEST_BOOT_ID=test_boot,
                    TEST_DISCOVER_SOURCE=discovered_source)
         env.update({f'CFG_{k}': v for k, v in cfg.items()})
         result = subprocess.run(['/bin/sh', str(script)], env=env, capture_output=True, text=True)
@@ -222,6 +226,26 @@ procd_set_param() {
                                                _discovered_source='10.77.0.3'))
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(argv, [])
+
+    def test_capable_defers_to_exclusive_route_service(self):
+        service = dict(backhaul_route_service='1',
+                       backhaul_route_addr='198.18.80.2/30',
+                       backhaul_route_gw='198.18.80.1',
+                       backhaul_route_mlo_if='private-mld',
+                       backhaul_route_single_if='private-sta',
+                       backhaul_route_service_target='198.18.80.1:5202',
+                       backhaul_route_standby_source='198.18.81.2',
+                       parent_root_ip='10.77.0.1', parent_source_ip='10.77.0.3')
+        result, argv = self.run_service(**service)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(argv[1], 'agent')
+        self.assertNotIn('-parent-trial-experimental', argv)
+        self.assertNotIn('-protocol-v3-experimental', argv)
+        self.assertIn('WMESH_BACKHAUL_ROUTE_SERVICE=1', self.env_file.read_text().splitlines())
+        result, argv = self.run_service(**dict(service, parent_mode='auto'))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(argv, [])
+        self.assertIn('cannot share route ownership', result.stderr)
 
     def test_root_and_explicit_modes(self):
         root = dict(role='root', parent_station_bindings=str(self.bindings))

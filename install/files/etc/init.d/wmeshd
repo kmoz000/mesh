@@ -149,6 +149,12 @@ start_service() {
 	local measure_ip measure_port measure_path measure_bytes
 	config_get parent_mode global parent_mode 'off'
 	capable_mode=0
+	# An externally owned dedicated route service has exclusive mutation
+	# authority. Capability detection must remain inert even when parent proof
+	# options are also present; explicit auto is rejected below.
+	if [ "$parent_mode" = capable ] && [ "$bh_route_service" = 1 ]; then
+		parent_mode=off
+	fi
 	if [ "$parent_mode" = capable ]; then
 		capable_mode=1
 		# The fresh-install template opts into capability detection. A legacy
