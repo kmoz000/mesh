@@ -313,6 +313,9 @@ func (r *LinuxRecovery) ReadState() (RecoveryState, error) {
 			s.Clients++
 			if !strings.HasPrefix(strings.ToLower(first), strings.ToLower(r.Spec.LeafMAC)+"\n") {
 				s.ForeignClients++
+			} else {
+				flags := exactLines([]byte(first))["flags"]
+				s.ProtectedLeaf[i] = strings.Contains(flags, "[AUTH]") && strings.Contains(flags, "[ASSOC]") && strings.Contains(flags, "[AUTHORIZED]") && strings.Contains(flags, "[MFP]")
 			}
 			next, err := r.ctrl(i, "STA-NEXT "+r.Spec.LeafMAC)
 			if err != nil || next != "" {

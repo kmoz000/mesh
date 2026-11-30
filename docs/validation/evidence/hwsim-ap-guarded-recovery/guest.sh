@@ -13,26 +13,58 @@ ns "$sta" ip route add table 211 198.18.80.0/30 dev mld0
 ns "$sta" ip route add table 211 198.18.87.1/32 via 198.18.80.1 dev mld0
 ns "$sta" /root/source-tcp 198.18.80.2 198.18.87.1:8080 vlab | tee "$d/ap-recovery-primary-before"
 head -c 32 /dev/urandom > "$d/ap-recovery.key"
-ns "$sta" env WMESH_BACKHAUL_ROUTE_ADDR=198.18.78.2/30 WMESH_BACKHAUL_ROUTE_GW=198.18.78.1 WMESH_BACKHAUL_ROUTE_METRIC=100 WMESH_BACKHAUL_ROUTE_SCOPE=service WMESH_BACKHAUL_ROUTE_SERVICE=1 WMESH_BACKHAUL_ROUTE_SERVICE_TARGET=198.18.87.1:8080 WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=198.18.79.2 WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=198.18.80.2 WMESH_BACKHAUL_ROUTE_MLO_IF=mld0 WMESH_BACKHAUL_ROUTE_SINGLE_IF=single0 WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL="$d/sta/mld0" WMESH_BACKHAUL_ROUTE_PRIMARY_SSID=sim-mlo WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS=02:00:00:00:00:00 /tmp/cameshd-ap-guarded agent -net 574d534801020304 -controller-id c0000000000000000000000000000001 -id b0000000000000000000000000000003 -key-file "$d/ap-recovery.key" -manage-aps=false -control-interface single0 -status "$d/ap-recovery-status.json" -duration 60 > "$d/ap-recovery-leaf.log" 2>&1 </dev/null &
+ns "$sta" env WMESH_BACKHAUL_ROUTE_ADDR=198.18.78.2/30 WMESH_BACKHAUL_ROUTE_GW=198.18.78.1 WMESH_BACKHAUL_ROUTE_METRIC=100 WMESH_BACKHAUL_ROUTE_SCOPE=service WMESH_BACKHAUL_ROUTE_SERVICE=1 WMESH_BACKHAUL_ROUTE_SERVICE_TARGET=198.18.87.1:8080 WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=198.18.79.2 WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=198.18.80.2 WMESH_BACKHAUL_ROUTE_MLO_IF=mld0 WMESH_BACKHAUL_ROUTE_SINGLE_IF=single0 WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL="$d/sta/mld0" WMESH_BACKHAUL_ROUTE_PRIMARY_SSID=sim-mlo WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS=02:00:00:00:00:00 "${AP_RECOVERY_LEAF:-/tmp/cameshd-ap-guarded}" agent -net 574d534801020304 -controller-id c0000000000000000000000000000001 -id b0000000000000000000000000000003 -key-file "$d/ap-recovery.key" -manage-aps=false -control-interface single0 -status "$d/ap-recovery-status.json" -duration 60 > "$d/ap-recovery-leaf.log" 2>&1 </dev/null &
 agent=$!
 sleep 2
 kill -0 "$agent"
 ns "$sta" /root/t2-probe -source 198.18.78.2 -target 198.18.87.1 -interval 50ms -duration 35s -wait 1s -output "$d/ap-recovery-probe.json" > "$d/ap-recovery-probe.log" 2>&1 &
 probe=$!
+start_controller() {
+ ip netns exec "$ap" "${AP_RECOVERY_CONTROLLER:-/tmp/cameshd-ap-guarded}" root-ap mlo-recover -spec "$d/ap-recovery.json" -guard "$d/ap-recovery-watch-$$" -duration 45s > "$d/ap-recovery-root.log" 2>&1 </dev/null &
+ controller=$!
+}
+expected=owned_mld_members_reset_verified
 case "${AP_FAULT_MEMBER:-0}" in
  0|1) member=${AP_FAULT_MEMBER:-0} ;;
+ both)
+  member=both
+  expected=owned_mld_members_enable_only_verified
+  start_controller
+  # Let the supervisor observe both authenticated links before presenting
+  # one snapshot with both down, independent of fixture command scheduling.
+  sleep 3
+  kill -STOP "$controller"
+  trap 'kill -CONT "$controller" 2>/dev/null || true' EXIT
+  ;;
  *) exit 2 ;;
 esac
 mark fault
-hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw DISABLE | tee "$d/ap-recovery-disable"
+if [ "$member" = both ]; then
+ for id in 1 0; do
+  hostapd_cli -p "$d/ctrl$id" -i "mld0_link$id" raw DISABLE | grep -x OK
+ done
+ for id in 0 1; do
+  hostapd_cli -p "$d/ctrl$id" -i "mld0_link$id" raw STATUS | grep -x 'state=DISABLED'
+ done
+else
+ hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw DISABLE | tee "$d/ap-recovery-disable"
+fi
 for i in $(seq 1 100); do grep -q verified_fallback_held "$d/ap-recovery-leaf.log" && break; sleep .1; done
 grep -q verified_fallback_held "$d/ap-recovery-leaf.log"
 mark fallback_selected
 ns "$sta" /root/source-tcp 198.18.78.2 198.18.87.1:8080 vlab | tee "$d/ap-recovery-fallback-service"
-ns "$ap" "${AP_RECOVERY_CONTROLLER:-/tmp/cameshd-ap-guarded}" root-ap mlo-recover -spec "$d/ap-recovery.json" -guard "$d/ap-recovery-watch-$$" -duration 45s > "$d/ap-recovery-root.log" 2>&1 </dev/null &
-controller=$!
+if [ "$member" = both ]; then
+ for proof in "$d/ap-recovery-primary-before" "$d/ap-recovery-fallback-service"; do
+  grep -F 'HTTP/1.0 200 OK' "$proof" >/dev/null
+ done
+ ns "$sta" ip route get 198.18.87.1 from 198.18.78.2 | grep 'dev single0 '
+ kill -CONT "$controller"
+ trap - EXIT
+else
+ start_controller
+fi
 for i in $(seq 1 50); do
- if grep -q owned_mld_members_reset_verified "$d/ap-recovery-root.log"; then break; fi
+ if grep -q "$expected" "$d/ap-recovery-root.log"; then break; fi
  if ! kill -0 "$controller" 2>/dev/null; then break; fi
  sleep .1
 done
@@ -66,7 +98,7 @@ ns "$sta" /root/source-tcp 198.18.79.2 198.18.87.1:8080 vlab | tee "$d/ap-recove
 for i in $(seq 1 250); do grep -q primary_service_verified_after_return "$d/ap-recovery-leaf.log" && break; sleep .1; done
 mark final
 if [ "${AP_VERIFY_FINAL:-0}" = 1 ]; then
- if [ "${AP_PARTIAL_CRASH:-0}" != 1 ]; then [ "$rc" = 0 ]; grep -qx owned_mld_members_reset_verified "$d/ap-recovery-root.log"; fi
+ if [ "${AP_PARTIAL_CRASH:-0}" != 1 ]; then [ "$rc" = 0 ]; grep -qx "$expected" "$d/ap-recovery-root.log"; fi
  grep -q primary_service_verified_after_return "$d/ap-recovery-leaf.log"
  for member in 0 1; do
   status=$(hostapd_cli -p "$d/ctrl$member" -i "mld0_link$member" raw STATUS)

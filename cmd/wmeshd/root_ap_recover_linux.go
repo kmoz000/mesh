@@ -56,12 +56,12 @@ func rootAPRecover(args []string, mode string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), *duration)
 	defer cancel()
-	err = mloap.RecoverMember(ctx, r, 250*time.Millisecond)
+	action, err := mloap.RecoverMemberAction(ctx, r, 250*time.Millisecond)
 	if errors.Is(err, context.DeadlineExceeded) {
 		return errors.New("no eligible member fault before deadline")
 	}
 	if err == nil {
-		fmt.Println("owned_mld_members_reset_verified")
+		fmt.Println(action)
 	}
 	return err
 }
