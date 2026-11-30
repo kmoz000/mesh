@@ -79,7 +79,8 @@ func hold() error {
 		known[d.HardwareAddr.String()] = true
 	}
 	var owned []receipt
-	for _, name := range []string{"ca24wa", "ca24wb"} {
+	// QSDK extracts the trailing numeric unit from the VAP name.
+	for _, name := range []string{"cawds24", "cawds25"} {
 		it, mac, err := c.NewOwnedFourAddrStation(phy, name)
 		if err != nil {
 			return fmt.Errorf("create %s: %w", name, err)

@@ -34,7 +34,7 @@ identity(){
 	done
 }
 empty(){
-	for n in ca24wa ca24wb; do [ ! -e "/sys/class/net/$n" ] && [ ! -e "/var/run/wpa_supplicant/$n" ] || return 1; done
+	for n in cawds24 cawds25; do [ ! -e "/sys/class/net/$n" ] && [ ! -e "/var/run/wpa_supplicant/$n" ] || return 1; done
 }
 baseline(){
 	stock && empty && [ "$(cat /sys/class/net/wifi0/phy80211/index)" = 0 ] &&
