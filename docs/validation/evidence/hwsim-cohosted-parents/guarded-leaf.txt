@@ -1,0 +1,32 @@
+agent=A uplink=causta parent=02:ca:77:42:00:0c
+agent=B uplink=cubsta parent=02:ca:77:42:00:1c
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+Not connected.
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+station=42:00:00:00:00:00 upstream_bss=wmbh0 bridge_source=02:ea:33:77:ed:d7 child=wmbh0.sta1 ifindex=8 reverse_source=198.18.56.1 reverse_peer=198.18.56.2 replies=2/2
+198.18.56.2 from 198.18.56.1 dev ca-c-end uid 0 
+2 packets transmitted, 2 received, 0% packet loss, time 211ms
+198.18.56.2 dev ca-c-end lladdr 02:ea:33:77:ed:d7 DELAY 
+02:ea:33:77:ed:d7 dev wmbh0.sta1 master br-c 
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+station=02:00:00:00:01:00 upstream_bss=wmbh1 bridge_source=02:ea:33:77:ed:d7 child=wmbh1.sta1 ifindex=9 reverse_source=198.18.56.1 reverse_peer=198.18.56.2 replies=2/2
+198.18.56.2 from 198.18.56.1 dev ca-c-end uid 0 
+2 packets transmitted, 2 received, 0% packet loss, time 203ms
+198.18.56.2 dev ca-c-end lladdr 02:ea:33:77:ed:d7 DELAY 
+02:ea:33:77:ed:d7 dev wmbh1.sta1 master br-c 
+stale_parent_path_rejected
+pre_set {name=cawds26 ifindex=11 phy=114 type=2 mac=02:00:00:00:03:00 fouraddr=on} admin=down unassociated=true
+post_verify {name=cawds26 ifindex=11 phy=114 type=2 mac=02:00:00:00:03:00 fouraddr=on} admin=down unassociated=true
+phase=a bssid=02:ca:77:42:00:0a station=02:00:00:00:03:00 forwarded=02:ea:33:77:ed:d7 source=198.18.56.2 destination=198.18.56.1 replies=2/2
+phase=b bssid=02:ca:77:42:00:0b station=02:00:00:00:03:00 forwarded=02:ea:33:77:ed:d7 source=198.18.56.2 destination=198.18.56.1 replies=2/2
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+leaf_stopped_with_foreground_frozen_both_upstreams_still_authorized
+
+OpenWrt 24.10.4 armsr/armv8, Linux 6.6.110, mac80211_hwsim
+Leaf ELF sha256 81ba3d869ea3b8fa461fa4236b3f731fe9b63d027844081ac68a9931be3a9606
+AP holder ELF sha256 2cbab05cb33a30ab24b04a7653ea1e954ae2ac0cace261e1f3ad3eb5e9651a06
+The separate extended AP-window guest checked 198.18.56.1 was on the private
+endpoint, then verified cleanup on a simulated stock client and on expiry
+after its active watcher was killed. No physical device was contacted.

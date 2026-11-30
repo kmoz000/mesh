@@ -6,17 +6,28 @@ umask 077; mkdir -m 700 "$apd/state"
 printf '1\n' >"$apd/front-service"; cp /root/bhpsk "$apd/sae"; chmod 600 "$apd/sae"
 cat /proc/sys/kernel/random/boot_id >"$apd/state/boot"
 echo "$(( $(cut -d. -f1 /proc/uptime)+90 ))" >"$apd/state/deadline"
-echo "five_ifname=$root_high" >"$apd/ready"
+printf 'ifname=%s\nfive_ifname=%s\n' "$root_low" "$root_high" >"$apd/ready"
+root_endpoint=$(ip netns pids cap4E | head -1)
+[ -n "$root_endpoint" ]
+host E ip link set endp name ca-c-end
 cat >"$apd/guard" <<CHECK
 DUAL_WDS_TEST_SOURCE_ONLY=1
 . "$apd/guard.source"
+br=br-c
+peer_net(){ nsenter -t "$root_endpoint" -n "\$@"; }
+hostapd_cli(){
+	case "\$2" in /var/run/hostapd-wifi0) shift 2; command hostapd_cli -p /var/run/hostapd-$q_up "\$@";;
+	/var/run/hostapd-wifi1) shift 2; command hostapd_cli -p /var/run/hostapd-$b_up_phy "\$@";;
+	*) command hostapd_cli "\$@";; esac
+}
 pair_live(){
 	hostapd_cli -p /var/run/hostapd-$q_up -i $root_low sta $a_sta | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[WDS]' | grep -F '[MFP]' >/dev/null &&
 	hostapd_cli -p /var/run/hostapd-$b_up_phy -i $root_high sta $b_sta | grep '^flags=' | grep -F '[AUTHORIZED]' | grep -F '[WDS]' | grep -F '[MFP]' >/dev/null
 }
+if [ "\${1:-}" = leaf-verify ]; then shift; verify_leaf "\$@"; fi
 CHECK
 chmod 700 "$apd/guard"
-host E ip addr add 198.18.56.1/30 dev endp
+host E ip addr add 198.18.56.1/30 dev ca-c-end
 leafcmd(){ rolecmd C "$apd/leaf-guard" "$@"; }
 leafcmd start "$a_bss" "$b_bss" 38
 await_leaf(){
@@ -32,11 +43,15 @@ for row in "a A $a_vif $root_low" "b B $b_vif $root_high"; do
 	[ "$phase" = a ] || leafcmd move
 	await_leaf "$phase-service"
 	authorized "$parent" "$p_front" "$front" "$lm"
-	host E ip route get 198.18.56.2 from 198.18.56.1 | grep -F 'dev endp'
+	upsta=$a_sta; [ "$phase" = a ] || upsta=$b_sta
+	rolecmd C /bin/sh "$apd/guard" leaf-verify "$phase" "$upsta" "$em"
+	host E ip route get 198.18.56.2 from 198.18.56.1 | grep -F 'dev ca-c-end'
 	host E ping -I 198.18.56.1 -c2 -i .2 -W1 198.18.56.2 | grep '0% packet loss'
 	host E ip -4 neigh show 198.18.56.2 | grep -F "$em"
 	host Q bridge fdb show br br-c | awk -v mac="$em" -v p="$upstream.sta" '$1==mac && index($3,p)==1 && /master br-c/ {n++; print} END{exit n!=1}'
 done
+if rolecmd C /bin/sh "$apd/guard" leaf-verify a "$a_sta" "$em"; then echo wrong_parent_accepted; exit 1; fi
+echo stale_parent_path_rejected
 cat "$apd/state/leaf/holder.log"
 # Freeze the foreground worker; only the independent watchdog can restore.
 read -r lp ticks <"$apd/state/leaf/worker"
