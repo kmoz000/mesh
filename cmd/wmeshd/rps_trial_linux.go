@@ -221,37 +221,77 @@ func (p rpsProbe) check(ctx context.Context) (time.Duration, error) {
 	return elapsed, nil
 }
 
+// Select the local probe address from the live route when the operator has
+// supplied only the remote service. The caller still checks the source-bound
+// route and the actual wireless bridge port before any queue change.
+func resolveRPSProbe(ctx context.Context, port, source, routeDev string, service netip.AddrPort, path parentSourceProbe) (rpsProbe, error) {
+	if !validDiscoveryPath(service.Addr(), port) || service.Port() == 0 {
+		return rpsProbe{}, errors.New("wireless interface and unicast IPv4 service required")
+	}
+	if source == "" {
+		lookup, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		destination := service.Addr().String()
+		route, err := path.run(lookup, "ip", "-4", "route", "get", destination)
+		if err != nil {
+			return rpsProbe{}, fmt.Errorf("service route lookup: %w", err)
+		}
+		local, device, err := parentRouteSource(string(route), destination)
+		if err != nil {
+			return rpsProbe{}, err
+		}
+		master, err := path.master(port)
+		if err != nil {
+			return rpsProbe{}, err
+		}
+		expected := port
+		if master != "" {
+			expected = master
+		}
+		if device != expected || (routeDev != "" && routeDev != device) {
+			return rpsProbe{}, errors.New("service route differs from the selected wireless interface or bridge")
+		}
+		addresses, err := path.run(lookup, "ip", "-4", "-o", "addr", "show", "dev", device)
+		if err != nil || !parentSourceIsLocal(string(addresses), local) {
+			return rpsProbe{}, errors.New("service route source is not assigned on the selected interface")
+		}
+		source, routeDev = local, device
+	}
+	src, err := netip.ParseAddr(source)
+	if err != nil || !src.Is4() || !src.IsGlobalUnicast() || src == service.Addr() {
+		return rpsProbe{}, errors.New("distinct local and remote unicast IPv4 addresses required")
+	}
+	if routeDev == "" {
+		routeDev = port
+	}
+	return rpsProbe{source: src, service: service, port: port, routeDev: routeDev}, nil
+}
+
 func radioRPSTrial(args []string) error {
 	fs := flag.NewFlagSet("radio rps-trial", flag.ContinueOnError)
 	window := fs.Duration("window", 6*time.Second, "live CPU sampling window")
 	duration := fs.Duration("duration", 20*time.Second, "maximum time with temporary queue steering (1s–2m)")
 	budget := fs.Duration("latency-budget", 0, "maximum TCP connection time for the service probe")
-	source := fs.String("source", "", "local IPv4 address on the service route")
+	source := fs.String("source", "", "local IPv4 address (default: discover from the service route)")
 	endpoint := fs.String("service", "", "peer service IPv4:port for independent TCP probes")
 	routeDev := fs.String("route-dev", "", "source interface, or bridge carrying the selected wireless port")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if fs.NArg() != 1 || *budget <= 0 || *budget > time.Second || *duration < time.Second || *duration > 2*time.Minute || os.Geteuid() != 0 {
-		return errors.New("supply an explicit latency budget, duration, source, service and wireless interface as root")
-	}
-	src, err := netip.ParseAddr(*source)
-	if err != nil {
-		return err
+		return errors.New("supply a valid latency budget, duration, service and wireless interface as root")
 	}
 	dst, err := netip.ParseAddrPort(*endpoint)
 	if err != nil {
 		return err
 	}
-	if !src.Is4() || !src.IsGlobalUnicast() || !dst.Addr().Is4() || !dst.Addr().IsGlobalUnicast() || src == dst.Addr() || dst.Port() == 0 {
-		return errors.New("distinct unicast IPv4 endpoints required")
-	}
 	name := fs.Arg(0)
-	if *routeDev == "" {
-		*routeDev = name
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	probe, err := resolveRPSProbe(ctx, name, *source, *routeDev, dst, liveParentSourceProbe())
+	if err != nil {
+		return err
+	}
 	p, err := rpsplan.PlanFor(ctx, name, *window)
 	if err != nil {
 		return err
@@ -262,7 +302,6 @@ func radioRPSTrial(args []string) error {
 	if p.Status != "candidate" {
 		return nil
 	}
-	probe := rpsProbe{src, dst, name, *routeDev}
 	// A pre-existing service outage cannot authorize an attribution to the VAP.
 	for i := 0; i < 3; i++ {
 		rtt, err := probe.check(ctx)
