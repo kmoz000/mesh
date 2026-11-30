@@ -81,7 +81,7 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
 	shadowActive := h.learnCurrentRules || h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
-		if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
+		if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; s.HaveSignal && st != nil {
 			// A missing read breaks the measured-rate baseline as well as the
 			// packet-delta window; it cannot become a zero-rate sample.
 			st.samples = st.samples[:0]
