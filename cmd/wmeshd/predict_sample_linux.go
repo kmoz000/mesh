@@ -32,6 +32,7 @@ type predictSampleRow struct {
 	LearnRules bool                      `json:"learn_rules,omitempty"`
 	Student    *predict.RuleStudentStats `json:"current_rule_student,omitempty"`
 	Advisory   *missingCounterAdvisory   `json:"advisory_missing_counter_fallback,omitempty"`
+	Demand     *demandAdvice             `json:"service_congestion_advisory,omitempty"`
 	InactiveMs uint32                    `json:"inactive_ms"`
 	RXBytes    uint64                    `json:"rx_bytes"`
 	RXWidth    uint8                     `json:"rx_bytes_bits"`
@@ -44,6 +45,7 @@ func runPredictSample(args []string, out io.Writer) error {
 	name := fs.String("interface", "", "associated station or AP interface")
 	address := fs.String("peer", "", "exact peer MAC")
 	model := fs.String("model", "", "verified V2 model bundle")
+	serviceDemand := fs.Bool("service-demand", false, "emit the bundled v1 service congestion advisory on compatible AP telemetry, marking the measured profile")
 	learnRules := fs.Bool("learn-rules", false, "report pre-update local rule learning and advisory estimates for up to 3 missing TX-failure samples within 6 seconds")
 	samples := fs.Int("samples", 30, "number of two-second samples (8 to 1800)")
 	continueMissing := fs.Bool("continue-on-missing", false, "record missing peer intervals and resume with a cold history")
@@ -51,9 +53,9 @@ func runPredictSample(args []string, out io.Writer) error {
 		return err
 	}
 	mac, err := net.ParseMAC(*address)
-	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules) || *samples < 8 || *samples > 1800 ||
+	if fs.NArg() != 0 || *name == "" || (*model == "" && !*learnRules && !*serviceDemand) || *samples < 8 || *samples > 1800 ||
 		err != nil || len(mac) != 6 || mac[0]&1 != 0 || [6]byte(mac) == [6]byte{} {
-		return errors.New("need an interface, unicast peer MAC, V2 model and 8 to 1800 samples")
+		return errors.New("need an interface, unicast peer MAC, -model, -learn-rules or -service-demand, and 8 to 1800 samples")
 	}
 	bundle, err := ruleStudentBundle(*model)
 	if err != nil {
@@ -76,6 +78,13 @@ func runPredictSample(args []string, out io.Writer) error {
 			return errors.New("service-congestion sampling uses independent service outcomes; use an RF model for -learn-rules")
 		}
 		version = predict.RuleStudentVersion
+	}
+	var demand *demandForecaster
+	if *serviceDemand {
+		demand, err = loadDemandForecaster()
+		if err != nil {
+			return err
+		}
 	}
 	var original nl80211.Interface
 	haveOriginal := false
@@ -196,10 +205,15 @@ func runPredictSample(args []string, out io.Writer) error {
 		if state != nil && state.student != nil {
 			student = &state.student.Stats
 		}
+		var serviceAdvice *demandAdvice
+		if demand != nil && state != nil {
+			serviceAdvice = demand.observe(current, station.MAC, i+1, now, state.v2Features,
+				predict.V2WindowReady(state.v2Samples), associationStamp{station.AssocBootNS, station.ConnectedSeconds})
+		}
 		err = encoder.Encode(predictSampleRow{
 			Boot: strings.TrimSpace(string(boot)), Interface: *name, Ifindex: current.Ifindex,
 			Index: i + 1, Uptime: rfUptime, ErrorMS: rfUncertainty, RF: trace.Bytes(), Rules: teacher,
-			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory,
+			Version: version, LearnRules: *learnRules, Student: student, Advisory: advisory, Demand: serviceAdvice,
 			InactiveMs: station.InactiveMs, RXBytes: station.RxBytes, RXWidth: station.RxBytesBits,
 		})
 		if err != nil {

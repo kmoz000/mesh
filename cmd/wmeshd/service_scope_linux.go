@@ -15,13 +15,14 @@ import (
 // The manifest describes one operator-measured profile for a frozen service
 // head. A matching profile permits an advisory score, never actuation.
 type serviceProfile struct {
-	Purpose   string  `json:"purpose"`
-	Weights   string  `json:"weights_sha256"`
-	Role      string  `json:"interface_role"`
-	Peer      string  `json:"peer_mac"`
-	Frequency uint32  `json:"frequency_mhz"`
-	Width     uint16  `json:"width_mhz"`
-	Presence  *uint16 `json:"feature_presence_mask"`
+	InterfaceName string  `json:"interface_name,omitempty"`
+	Purpose       string  `json:"purpose"`
+	Weights       string  `json:"weights_sha256"`
+	Role          string  `json:"interface_role"`
+	Peer          string  `json:"peer_mac"`
+	Frequency     uint32  `json:"frequency_mhz"`
+	Width         uint16  `json:"width_mhz"`
+	Presence      *uint16 `json:"feature_presence_mask"`
 }
 
 type serviceScope struct {
@@ -49,12 +50,17 @@ func loadServiceScope(path string, bundle *predict.ModelBundle, model *predict.M
 	if err != nil || len(raw) > 4096 {
 		return invalid
 	}
+	return decodeServiceScope(raw, fmt.Sprintf("%x", model.WeightsSHA256))
+}
+
+func decodeServiceScope(raw []byte, weights string) *serviceScope {
+	invalid := &serviceScope{unavailable: "service_profile_invalid"}
 	scope := &serviceScope{}
 	p := &scope.profile
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if dec.Decode(p) != nil || dec.Decode(new(any)) != io.EOF || p.Purpose != "service_congestion_advisory" ||
-		p.Weights != fmt.Sprintf("%x", model.WeightsSHA256) || p.Frequency == 0 || p.Width == 0 ||
+		p.Weights != weights || p.Frequency == 0 || p.Width == 0 ||
 		p.Presence == nil || *p.Presence > 1023 {
 		return invalid
 	}
@@ -78,7 +84,7 @@ func (s *serviceScope) reason(ch nl80211.Interface, phy uint8, ifindex int, name
 	if s.unavailable != "" {
 		return s.unavailable
 	}
-	if peer != s.peer {
+	if peer != s.peer || (s.profile.InterfaceName != "" && name != s.profile.InterfaceName) {
 		return "service_profile_mismatch"
 	}
 	if ifindex <= 0 || ch.Ifindex != ifindex || ch.Name != name || ch.Wiphy != int(phy) || !ch.HaveFreq || ch.WidthMHz == 0 {
