@@ -1,0 +1,17 @@
+# T2 protected managed-client roaming: ten requested moves
+
+On 2026-11-30, the exact published Linux ARM64 `v0.2.0-alpha.8` executable (SHA256 `f60b8a7f1dc14e44e7226d9fda8fe97b0f1d0b19f50306b02dd48b26ee9b3c66`) ran `managed-roam` for a disposable WPA3-SAE/required-PMF client on relay T2 `.39`. Root T2 `.38` provided two temporary BSSIDs, A `06:03:7f:12:15:15` and B `0a:03:7f:12:15:15`, on the same 2417 MHz physical radio and isolated `.88.1/30` bridge. The client `csta24`, source `.88.2`, was unpinned and used its own private supplicant. The root sent one protected 802.11v BTM invitation after each `managed-roam` command was armed. The 6 GHz production management link was untouched.
+
+This is real over-air protected **same-node, two-BSSID** roaming. The two T2s have no independent third same-band physical client radio available while preserving production management, so these data do not qualify cross-node AP roaming or everyday consumer roaming.
+
+## Result
+
+All **10/10 requested moves** (five A→B and five B→A) ended with the requested target authorized and the saved network policy unpinned. The relay's 100 ms source-bound TCP-connect stream to `.88.1:5201` recorded **1,376 successes in 1,500 attempts**. Its 124 misses formed exactly ten runs aligned with the ten invitations, with 11–17 missed attempts per move. The interval between last successful connect before a run and first successful connect after it was **1.200–1.801 s** (median 1.300 s). These are application-connect gaps, not packet-loss rates or exact association durations. There were no extra missed-connect runs in the 150 s sampled period. The 100 ms BSSID/state timeline recorded each intended transition; it ended during the tenth 4-way handshake, but the tenth command independently confirmed authorization and a later STATUS readback showed A `COMPLETED` after a 20 s hold.
+
+The root independently saw target authorization with PMF after every invitation, **794 matched client TCP SYN/SYN-ACK pairs on A and 687 on B**, zero capture drops, and root-observed per-handoff service gaps of **1.193–1.799 s**. Root authorization took **0.42–1.02 s** after request. The final A remained authorized 37.29 s after the last event. The root evidence is maintained by `target_runner` in its companion report/commit.
+
+No spontaneous return was observed in the sampled interval or final root hold. The test is a controlled same-channel pair with one managed router client; it does not establish a statistical spontaneous-roam rate in varied RF conditions.
+
+## Evidence and cleanup
+
+[Relay raw evidence](evidence/t2-roam10-alpha8-relay/) contains all ten command outputs, root invitation receipts, 1,500 TCP attempts, 1,500 BSSID/state samples, allowlisted supplicant event labels, and final boot/status/hashes. The private SAE file and raw supplicant debug log were excluded. Relay boot ID remained `ca6c9a17-1b59-4e82-9844-dee69d2c5a70`. The owned `csta24` and its `.88.2/30` address were removed after the final status receipt. Root removed both private APs and bridge after independent final authorization and traffic checks. Final relay readback showed stock `ath0` restored to 2462 MHz/20 MHz, `csta24` and private credentials/stage absent, and route to `10.98.98.1` via the original `wmbhsta0` 6 GHz link. A source-bound fallback ping passed 1/1 at 2.076 ms. [Final restoration receipt](evidence/t2-roam10-alpha8-relay/restore.txt).
