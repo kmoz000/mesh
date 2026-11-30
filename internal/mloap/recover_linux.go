@@ -324,21 +324,43 @@ func (r *LinuxRecovery) ReadState() (RecoveryState, error) {
 		}
 	}
 	// Kernel station enumeration independently catches a station omitted by a
-	// stale hostapd table. Any entry makes the reset ineligible.
+	// stale hostapd table. Preserve a protected association only when
+	// the kernel independently confirms that same associated PMF leaf.
 	stations, err := r.localCmd("iw", "dev", r.Spec.MLD, "station", "dump")
 	if err != nil {
 		return s, err
 	}
+	s.countKernelStations(stations, r.Spec.LeafMAC)
+	return s, nil
+}
+
+func (s *RecoveryState) countKernelStations(stations []byte, leaf string) {
+	var match, associated, authorized, pmf bool
+	count := 0
 	for _, line := range strings.Split(string(stations), "\n") {
 		fields := strings.Fields(line)
-		if len(fields) > 1 && fields[0] == "Station" {
+		if len(fields) < 2 {
+			continue
+		}
+		if fields[0] == "Station" {
 			s.Clients++
-			if !strings.EqualFold(fields[1], r.Spec.LeafMAC) {
+			count++
+			match = strings.EqualFold(fields[1], leaf)
+			if !match {
 				s.ForeignClients++
+			}
+		} else if match {
+			switch fields[0] {
+			case "associated:":
+				associated = fields[1] == "yes"
+			case "authorized:":
+				authorized = fields[1] == "yes"
+			case "MFP:":
+				pmf = fields[1] == "yes"
 			}
 		}
 	}
-	return s, nil
+	s.KernelProtectedLeaf = count == 1 && match && associated && authorized && pmf
 }
 
 func (r *LinuxRecovery) VerifyFallback() error {

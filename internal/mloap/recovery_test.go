@@ -63,7 +63,7 @@ func TestRecoverMemberOwnedZeroClientFault(t *testing.T) {
 	if err := RecoverMember(context.Background(), f, 100*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"owner", "state", "fallback", "owner", "state", "arm", "guard-verify", "owner", "state", "fallback", "member", "guard-verify", "owner", "fallback", "state", "disable", "enable", "owner", "state", "disarm"}
+	want := []string{"owner", "state", "fallback", "owner", "state", "arm", "fallback", "owner", "state", "guard-verify", "member", "fallback", "owner", "state", "guard-verify", "disable", "enable", "owner", "state", "disarm"}
 	if !reflect.DeepEqual(f.calls, want) {
 		t.Fatalf("calls %v", f.calls)
 	}
@@ -210,7 +210,7 @@ func TestPerMemberStopsOnChangedIdentityOrStaleReadback(t *testing.T) {
 }
 
 func TestObservedProtectedPairCollapseEnablesOnly(t *testing.T) {
-	up := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}}
+	up := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}, KernelProtectedLeaf: true}
 	down := RecoveryState{}
 	partial := RecoveryState{MemberEnabled: [2]bool{false, true}}
 	for _, tc := range []struct {
@@ -241,7 +241,7 @@ func TestObservedProtectedPairCollapseEnablesOnly(t *testing.T) {
 }
 
 func TestBothDownNeedsPriorProtectedPair(t *testing.T) {
-	up := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}}
+	up := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}, KernelProtectedLeaf: true}
 	onePeer := up
 	onePeer.ProtectedLeaf[1] = false
 	foreign := up
@@ -268,7 +268,7 @@ func TestBothDownNeedsPriorProtectedPair(t *testing.T) {
 }
 
 func TestCollapsedPairGuardRefusesChangedState(t *testing.T) {
-	up := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}}
+	up := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}, KernelProtectedLeaf: true}
 	down := RecoveryState{}
 	for _, tc := range []struct {
 		name       string
@@ -289,6 +289,77 @@ func TestCollapsedPairGuardRefusesChangedState(t *testing.T) {
 				if c == "member" || c == "disable" || (c == "enable" && !tc.guardArmed) {
 					t.Fatal(f.calls)
 				}
+			}
+		})
+	}
+}
+
+// Change actual observed state inside a forwarding check, independently of
+// the number or ordering of reads the supervisor performs.
+type recoveryDuringProbe struct {
+	recoveryFake
+	probes    int
+	atProbe   int
+	after     RecoveryState
+	loseOwner bool
+}
+
+func (f *recoveryDuringProbe) VerifyFallback() error {
+	f.probes++
+	if f.probes == f.atProbe {
+		f.states = []RecoveryState{f.after}
+		if f.loseOwner {
+			f.ownerErr = ErrTrial
+		}
+	}
+	return f.recoveryFake.VerifyFallback()
+}
+
+func TestRecoveryRechecksAfterForwardingProbe(t *testing.T) {
+	partial := RecoveryState{MemberEnabled: [2]bool{true, false}}
+	healthy := RecoveryState{MemberEnabled: [2]bool{true, true}, ProtectedLeaf: [2]bool{true, true}, KernelProtectedLeaf: true}
+	foreign := partial
+	foreign.ForeignClients = 1
+	onePeer := healthy
+	onePeer.ProtectedLeaf[1] = false
+	stale := onePeer
+	stale.KernelProtectedLeaf = false
+	for _, tc := range []struct {
+		name      string
+		probe     int
+		after     RecoveryState
+		loseOwner bool
+		action    string
+		commands  []string
+	}{
+		{"protected pair recovered before lock", 1, healthy, false, preservedProtectedPair, nil},
+		{"protected pair recovered during locked probe", 2, healthy, false, preservedProtectedPair, nil},
+		{"foreign client joined during locked probe", 2, foreign, false, "", nil},
+		{"new owner during locked probe", 2, partial, true, "", nil},
+		{"protected pair rejoined after individual enable", 3, healthy, false, preservedProtectedPair, []string{"member"}},
+		{"new owner before AP-wide reset", 3, healthy, true, "", []string{"member"}},
+		{"stale hostapd entry absent from kernel", 3, stale, false, "owned_mld_members_reset_verified", []string{"member", "disable", "enable"}},
+		{"only one protected member after enable", 3, onePeer, false, preservedProtectedMember, []string{"member"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &recoveryDuringProbe{recoveryFake: recoveryFake{states: []RecoveryState{partial}}, atProbe: tc.probe, after: tc.after, loseOwner: tc.loseOwner}
+			action, err := RecoverMemberAction(context.Background(), f, 100*time.Millisecond)
+			if action != tc.action || (err == nil) != (tc.action != "") {
+				t.Fatalf("action %q, err %v, calls %v", action, err, f.calls)
+			}
+			var commands []string
+			for _, call := range f.calls {
+				switch call {
+				case "member", "disable", "enable":
+					commands = append(commands, call)
+				}
+			}
+			if !reflect.DeepEqual(commands, tc.commands) {
+				t.Fatalf("commands %v; want %v", commands, tc.commands)
+			}
+			wantArmed := tc.action == "" && len(commands) != 0
+			if (f.guard != nil && f.guard.armed) != wantArmed {
+				t.Fatalf("unexpected guard state after %v", f.calls)
 			}
 		})
 	}
