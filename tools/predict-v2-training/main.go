@@ -77,10 +77,14 @@ func run() error {
 	comparison := flag.String("compare", "", "compare a second frozen model against -model and the deterministic teacher")
 	pack := flag.String("pack", "", "read Q8.8 payload from this file and write a V2 bundle to stdout")
 	currentRules := flag.Bool("current-rules", false, "score current rule imitation on synthetic episode observations using the built-in V2 base")
+	maskedFallback := flag.Bool("masked-fallback", false, "evaluate read-only predictions during predefined synthetic failure-counter gaps")
 	flag.Parse()
-	if *currentRules {
-		if *bundlePath != "" || *pack != "" || *comparison != "" {
-			return fmt.Errorf("-current-rules uses only the built-in rule-student bundle")
+	if *currentRules || *maskedFallback {
+		if *bundlePath != "" || *pack != "" || *comparison != "" || (*currentRules && *maskedFallback) {
+			return fmt.Errorf("choose one rule evaluation and use its built-in bundle")
+		}
+		if *maskedFallback {
+			return evaluateMaskedFallback(os.Stdin, os.Stdout)
 		}
 		return evaluateCurrentRules(os.Stdin, os.Stdout)
 	}

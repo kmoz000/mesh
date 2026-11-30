@@ -120,11 +120,7 @@ func evaluateCurrentRules(in io.Reader, out io.Writer) error {
 			haveTeacher = false
 			continue
 		}
-		if len(window) == 8 {
-			copy(window, window[1:])
-			window = window[:7]
-		}
-		window = append(window, obs)
+		window = pushObservation(window, obs)
 		if !predict.V2WindowReady(window) {
 			for _, group := range groups {
 				group.Warmup++
@@ -132,10 +128,6 @@ func evaluateCurrentRules(in io.Reader, out io.Writer) error {
 			continue
 		}
 		features := predict.ExtractV2(window)
-		var maxRate uint16
-		for _, v := range window {
-			maxRate = max(maxRate, v.TXRateKbps)
-		}
 		frozen := predict.Argmax(model.Forward(features))
 		student := learner.Predict(model, features)
 		// On cold start the existing replay uses the frozen class.
@@ -143,7 +135,7 @@ func evaluateCurrentRules(in io.Reader, out io.Writer) error {
 		if !haveTeacher {
 			persist = frozen
 		}
-		teacher := predict.CheckRules(obs.Observation, window[6].Observation, maxRate).Severity
+		teacher := currentSeverity(window)
 		updates := learner.Stats.Updates
 		learner.Observe(model, features, teacher)
 		if learner.Stats.LastStudent != student || learner.Stats.LastFrozen != frozen {
