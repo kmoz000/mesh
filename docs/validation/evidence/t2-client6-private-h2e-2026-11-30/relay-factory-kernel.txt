@@ -1,0 +1,12 @@
+[354492.051905] wlan: [7846:I:ANY] osifp_create_wlan_vap: VDEV Create 06:03:7f:12:1b:1b
+[354492.166482] dev:000000004d57e286, dev->name:csta6 osnetdev:00000000446d749f, allocated VP # 67
+[354492.596476] wlan: [7943:I:ANY] osif_pltfrm_delete_vap:
+[354492.620824] wlan: [7943:I:ANY] [UNSPECIFIED] vap-0(csta6):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2
+[354492.627023] wlan: [7943:I:ANY] [UNSPECIFIED] vap-0(csta6):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated
+[354492.638646] wlan: [7943:I:ANY] [UNSPECIFIED] vap-0(csta6):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated
+[354492.811052] wlan: [8001:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b
+[354493.001108] wlan: [8038:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:0a:0a
+[354501.536650] wlan: [7989:I:ANY] osif_pltfrm_delete_vap:
+[354501.976361] wlan: [7986:I:ANY] osif_pltfrm_delete_vap:
+[354502.192959] wlan: [8269:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b
+[354502.371091] wlan: [8304:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:0a:0a

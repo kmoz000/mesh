@@ -1,12 +1,12 @@
 #!/bin/sh
-# Bounded replacement of daemon-owned 6 GHz STA by one private, distinct STA.
+# Bounded replacement of daemon-owned 6 GHz STA by one private client role.
 set -eu
 umask 077
 stage=/tmp/ca-client6-vif
 old_if=wmbhsta0
 new_if=csta6
 old_mac=00:03:7f:12:1b:1b
-new_mac=06:03:7f:12:1b:1b
+native_mac=06:03:7f:12:1b:1b
 ap=02:03:7f:12:dd:df
 up() { awk '{print int($1)}' /proc/uptime; }
 identity() {
@@ -35,7 +35,6 @@ preflight() {
     [ ! -L "$stage" ] && [ ! -L "$0" ] &&
     wired && original && [ -n "$(pidof wmeshd)" ] &&
     [ ! -e /sys/class/net/$new_if ] &&
-    ! ip -o link show | grep -Fqi "$new_mac" &&
     ! ip -o -4 addr show | grep -Fq '198.18.96.2/30' &&
     [ "$(basename "$(readlink /sys/class/net/wifi2/phy80211)")" = phy3 ]
 }
@@ -56,7 +55,8 @@ remove_private() {
     wpa_cli -g /var/run/wpa_supplicantglobal interface_remove "$new_if" >/dev/null 2>&1 || :
     ip -o -4 addr show dev "$new_if" | grep -Fq 'inet 198.18.96.2/30 ' &&
         ip addr del 198.18.96.2/30 dev "$new_if" || :
-    iw dev "$new_if" del || :
+    /usr/sbin/wlanconfig "$new_if" destroy >/dev/null 2>&1 || :
+    [ ! -e /sys/class/net/$new_if ] || iw dev "$new_if" del || :
     [ ! -e /sys/class/net/$new_if ]
 }
 wait_original() {
@@ -81,9 +81,9 @@ restore() {
     else
         original || exit 3
     fi
-    : > "$stage/restored"
-    rm -f "$stage/active"
-    )
+    : > "$stage/restored" || exit 3
+    rm -f "$stage/active" || exit 3
+    ) || return $?
     echo original_service_restored
 }
 case "${1:-}" in
@@ -93,10 +93,10 @@ check)
 arm)
     set -- ${SSH_CONNECTION:-}
     [ "$#" = 4 ] && [ "$1" = 192.168.24.250 ] && [ "$3" = 192.168.24.252 ] && [ "$4" = 22 ] || exit 2
-    [ ! -e "$stage/active" ] && preflight
+    if [ -e "$stage/active" ] || ! preflight; then exit 2; fi
     identity > "$stage/identity"
     echo "$(cat /sys/class/net/$old_if/ifindex) $old_mac" > "$stage/original_station"
-    echo "$(( $(up) + 150 ))" > "$stage/due"
+    echo "$(( $(up) + 210 ))" > "$stage/due"
     : > "$stage/active"
     nohup sh "$0" watch </dev/null >"$stage/watch.log" 2>&1 & watcher=$!
     n=0
@@ -108,9 +108,9 @@ arm)
 apply)
     set -- ${SSH_CONNECTION:-}
     [ "$#" = 4 ] && [ "$1" = 192.168.24.250 ] && [ "$3" = 192.168.24.252 ] && [ "$4" = 22 ] || exit 2
-    [ -f "$stage/active" ] && [ ! -e "$stage/stop_intent" ] &&
-    [ "$(identity)" = "$(cat "$stage/identity")" ] && preflight &&
-    [ "$(up)" -lt "$(( $(cat "$stage/due") - 65 ))" ] || exit 2
+    if ! { [ -f "$stage/active" ] && [ ! -e "$stage/stop_intent" ] &&
+        [ "$(identity)" = "$(cat "$stage/identity")" ] && preflight &&
+        [ "$(up)" -lt "$(( $(cat "$stage/due") - 65 ))" ]; }; then exit 2; fi
     : > "$stage/stop_intent"
     /etc/init.d/wmeshd stop || { restore; exit 3; }
     n=0
@@ -126,21 +126,42 @@ apply)
         /usr/sbin/wmeshd backhaul down -if "$old_if" || { restore; exit 3; }
     fi
     [ ! -e /sys/class/net/$old_if ] && wired || { restore; exit 3; }
+    printf 'old_station_absent_uptime=%s\n' "$(up)"
+    sleep 3
+    [ ! -e /sys/class/net/$old_if ] && [ -z "$(pidof wmeshd)" ] && wired || { restore; exit 3; }
+    # The driver may allocate either enrolled lab address. No Linux MAC
+    # override is made; the firmware and netdev must independently agree.
+    previous_vdev=$(dmesg -s 262144 | grep -F 'VDEV Create' | tail -1)
+    previous_private_dev=$(dmesg -s 262144 | grep -F 'dev->name:csta6' | tail -1)
     : > "$stage/creation_intent"
     iw phy phy3 interface add "$new_if" type managed || { restore; exit 3; }
     cat /sys/class/net/$new_if/ifindex > "$stage/new_ifindex" || { restore; exit 3; }
     [ "$(cat "$stage/new_ifindex")" != "$(cut -d' ' -f1 "$stage/original_station")" ] || { restore; exit 3; }
     owned_private || { restore; exit 3; }
-    # The driver must accept and retain a distinct station address before any
-    # key derivation or authentication. A Linux-only alias is not evidence.
-    ip link set dev "$new_if" address "$new_mac" || { restore; exit 3; }
-    [ "$(cat /sys/class/net/$new_if/address)" = "$new_mac" ] || { restore; exit 3; }
+    # Require a new firmware VDEV receipt and a new csta6 device receipt;
+    # a stale VDEV line or Linux-only MAC alias is insufficient.
+    latest_vdev=$(dmesg -s 262144 | grep -F 'VDEV Create' | tail -1)
+    latest_private_dev=$(dmesg -s 262144 | grep -F 'dev->name:csta6' | tail -1)
+    [ "$latest_vdev" != "$previous_vdev" ] &&
+        [ "$latest_private_dev" != "$previous_private_dev" ] || { restore; exit 3; }
+    case "$latest_vdev" in
+        *"VDEV Create $old_mac") fw_mac=$old_mac ;;
+        *"VDEV Create $native_mac") fw_mac=$native_mac ;;
+        *) restore; exit 3 ;;
+    esac
+    linux_mac=$(cat /sys/class/net/$new_if/address)
+    [ "$fw_mac" = "$linux_mac" ] || { restore; exit 3; }
+    printf 'ifindex=%s firmware_mac=%s linux_mac=%s vdev=%s device=%s\n' \
+        "$(cat "$stage/new_ifindex")" "$fw_mac" "$linux_mac" "$latest_vdev" "$latest_private_dev" > "$stage/created_identity"
+    printf 'created_identity=%s\n' "$(cat "$stage/created_identity")"
+    [ ! -e /sys/class/net/$old_if ] && [ -z "$(pidof wmeshd)" ] || { restore; exit 3; }
+    cfg80211tool "$new_if" get_wds | grep -q 'get_wds:0' || { restore; exit 3; }
     ip link set dev "$new_if" up || { restore; exit 3; }
-    /tmp/ca-client6-vif/private-join join || { restore; exit 3; }
-    [ "$(cat /sys/class/net/$new_if/address)" = "$new_mac" ] && owned_private || { restore; exit 3; }
+    /tmp/ca-client6-vif/private-join join "$linux_mac" || { restore; exit 3; }
+    [ "$(cat /sys/class/net/$new_if/address)" = "$linux_mac" ] && owned_private || { restore; exit 3; }
     ip addr add 198.18.96.2/30 dev "$new_if" || { restore; exit 3; }
     ip route get 198.18.96.1 from 198.18.96.2 | grep -q " dev $new_if " || { restore; exit 3; }
-    echo "private_candidate_ready ifindex=$(cat "$stage/new_ifindex") mac=$new_mac bssid=$ap source=198.18.96.2 due=$(cat "$stage/due")"
+    echo "private_candidate_ready ifindex=$(cat "$stage/new_ifindex") mac=$linux_mac bssid=$ap source=198.18.96.2 due=$(cat "$stage/due")"
     ;;
 watch)
     echo "$$" > "$stage/watch.ready"

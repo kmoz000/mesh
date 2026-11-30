@@ -1,0 +1,27 @@
+[353531.233643] wlan: [1411:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b
+[353531.348812] dev:000000004d57e286, dev->name:csta6 osnetdev:00000000446d749f, allocated VP # 67
+[353531.598779] wlan: [0:I:CMN_MLME] vdev 0 cm_id 0xc000001: Connecting to wmesh-bh 02:03:7f:12:dd:df rssi: -48 freq: 6595 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[353531.642041] wlan: [0:I:ANY] [DEBUG] vap-0(csta6):ieee80211_get_vap_max_chwidth: VAP(0x000000007337912d) dest Phymode is AUTO
+[353531.642092] wlan: [0:I:ANY] [DEBUG] vap-0(csta6):ieee80211_get_vap_max_chwidth: VAP(0x000000007337912d) dest Phymode is AUTO
+[353534.688760] wlan: [0:I:ANY] wlan_mlme_external_auth_timer_fn: external auth timer expire
+[353537.728753] wlan: [0:I:ANY] wlan_mlme_external_auth_timer_fn: external auth timer expire
+[353537.751529] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: TX VAP (csta6) is down
+[353537.759578] wlan: [18191:I:ANY] [UNSPECIFIED] vap-0(csta6):osif_vap_xmit_queue: wbuf xmit failed
+[353538.038702] wlan: [0:I:CMN_MLME] vdev 0 cm_id 0xc000002: Connecting to wmesh-bh 02:03:7f:12:dd:df rssi: -47 freq: 6595 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[353538.082748] wlan: [0:I:ANY] [DEBUG] vap-0(csta6):ieee80211_get_vap_max_chwidth: VAP(0x000000007337912d) dest Phymode is AUTO
+[353538.082804] wlan: [0:I:ANY] [DEBUG] vap-0(csta6):ieee80211_get_vap_max_chwidth: VAP(0x000000007337912d) dest Phymode is AUTO
+[353541.168707] wlan: [0:I:ANY] wlan_mlme_external_auth_timer_fn: external auth timer expire
+[353544.208644] wlan: [0:I:ANY] wlan_mlme_external_auth_timer_fn: external auth timer expire
+[353544.231501] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: TX VAP (csta6) is down
+[353544.918630] wlan: [0:I:CMN_MLME] vdev 0 cm_id 0xc000003: Connecting to wmesh-bh 02:03:7f:12:dd:df rssi: -47 freq: 6595 akm 0x400 cipher: uc 0x8 mc 0x8, wps 0 osen 0 force RSN 0 CC:
+[353544.964615] wlan: [0:I:ANY] [DEBUG] vap-0(csta6):ieee80211_get_vap_max_chwidth: VAP(0x000000007337912d) dest Phymode is AUTO
+[353544.964670] wlan: [0:I:ANY] [DEBUG] vap-0(csta6):ieee80211_get_vap_max_chwidth: VAP(0x000000007337912d) dest Phymode is AUTO
+[353548.048589] wlan: [0:I:ANY] wlan_mlme_external_auth_timer_fn: external auth timer expire
+[353551.088554] wlan: [0:I:ANY] wlan_mlme_external_auth_timer_fn: external auth timer expire
+[353551.111382] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: TX VAP (csta6) is down
+[353551.449028] wlan: [23177:I:ANY] [UNSPECIFIED] vap-0(csta6):osif_vap_xmit_queue: wbuf xmit failed
+[353551.893414] wlan: [1723:I:ANY] [UNSPECIFIED] vap-0(csta6):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2
+[353551.899259] wlan: [1723:I:ANY] [UNSPECIFIED] vap-0(csta6):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated
+[353551.910828] wlan: [1723:I:ANY] [UNSPECIFIED] vap-0(csta6):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated
+[353552.068278] wlan: [1783:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b
+[353552.253320] wlan: [1814:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:0a:0a

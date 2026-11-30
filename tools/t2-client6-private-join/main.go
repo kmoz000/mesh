@@ -19,25 +19,27 @@ import (
 )
 
 const (
-	iface  = "csta6"
-	mac    = "06:03:7f:12:1b:1b"
-	ap     = "02:03:7f:12:dd:df"
-	global = "/var/run/wpa_supplicantglobal"
+	iface      = "csta6"
+	macFactory = "00:03:7f:12:1b:1b"
+	macNative  = "06:03:7f:12:1b:1b"
+	ap         = "02:03:7f:12:dd:df"
+	global     = "/var/run/wpa_supplicantglobal"
 )
 
 var decimal = regexp.MustCompile(`^[0-9]+$`)
 
 func main() {
-	if len(os.Args) != 2 || os.Args[1] != "join" {
+	if len(os.Args) != 3 || os.Args[1] != "join" ||
+		(os.Args[2] != macFactory && os.Args[2] != macNative) {
 		os.Exit(2)
 	}
-	if err := join(); err != nil {
+	if err := join(os.Args[2]); err != nil {
 		fmt.Fprintln(os.Stderr, "private station join:", err)
 		os.Exit(1)
 	}
 }
 
-func join() (err error) {
+func join(mac string) (err error) {
 	keyFile := "/etc/wmeshd/net.key"
 	st, err := os.Lstat(keyFile)
 	if err != nil {
@@ -101,11 +103,12 @@ func join() (err error) {
 	}
 	pwe = strings.TrimSpace(pwe)
 	fmt.Printf("private_sae_pwe_before=%s\n", pwe)
-	if pwe != "0" {
-		return errors.New("temporary station did not have the hypothesized missing H2E mode")
-	}
-	if reply, e := request("SET sae_pwe 2"); e != nil || strings.TrimSpace(reply) != "OK" {
-		return errors.New("temporary station rejected production H2E mode")
+	if pwe == "0" {
+		if reply, e := request("SET sae_pwe 2"); e != nil || strings.TrimSpace(reply) != "OK" {
+			return errors.New("temporary station rejected production H2E mode")
+		}
+	} else if pwe != "2" {
+		return errors.New("unexpected temporary SAE PWE mode")
 	}
 	if reply, e := request("GET sae_pwe"); e != nil || strings.TrimSpace(reply) != "2" {
 		return errors.New("temporary station H2E mode readback mismatch")

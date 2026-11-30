@@ -1,0 +1,18 @@
+[354206.970173] wlan: [0:I:CMN_MLME] mlme_ext_vap_down: TX VAP (wmbhsta0) is down
+[354206.982171] wlan: [4080:I:ANY] [UNSPECIFIED] vap-0(wmbhsta0):osif_vap_xmit_queue: wbuf xmit failed
+[354207.030696] wlan: [23177:I:ANY] [UNSPECIFIED] vap-0(wmbhsta0):osif_vap_xmit_queue: wbuf xmit failed
+[354207.180170] wlan: [5418:I:ANY] osif_pltfrm_delete_vap:
+[354207.204663] wlan: [5418:I:ANY] [UNSPECIFIED] vap-0(wmbhsta0):mlme_sta_swbmiss_timer_detach:disable bitmap is 0x2
+[354207.210638] wlan: [5418:I:ANY] [UNSPECIFIED] vap-0(wmbhsta0):mlme_sta_swbmiss_timer_detach:id 0 name (SCANNER) is still allocated
+[354207.222885] wlan: [5418:I:ANY] [UNSPECIFIED] vap-0(wmbhsta0):mlme_sta_swbmiss_timer_detach:id 1 name (tmp) is still allocated
+[354207.617011] wlan: [5534:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b
+[354207.834889] wlan: [5577:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:0a:0a
+[354226.089922] wlan: [6025:I:ANY] osif_pltfrm_delete_vap:
+[354226.239352] wlan: [5576:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b
+[354226.339963] dev:00000000eda5ef94, dev->name:wmbhsta0 osnetdev:000000008c879f1e, allocated VP # 67
+[354226.614471] wlan: [0:I:ANY] [DEBUG] vap-0(wmbhsta0):ieee80211_get_vap_max_chwidth: VAP(0x0000000048385de3) dest Phymode is AUTO
+[354226.614517] wlan: [0:I:ANY] [DEBUG] vap-0(wmbhsta0):ieee80211_get_vap_max_chwidth: VAP(0x0000000048385de3) dest Phymode is AUTO
+[354226.651731] wlan: [23177:I:ANY] wlan_cfg80211_external_auth: external auth status 0
+[354226.659959] wlan: [0:I:ANY] [DEBUG] vap-0(wmbhsta0):ieee80211_get_vap_max_chwidth: VAP(0x0000000048385de3) dest Phymode is AUTO
+[354226.660025] wlan: [0:I:ANY] [DEBUG] vap-0(wmbhsta0):ieee80211_get_vap_max_chwidth: VAP(0x0000000048385de3) dest Phymode is AUTO
+[354226.702179] wlan: [0:I:CMN_MLME] mlme_ext_vap_up: TX VAP (wmbhsta0) is up

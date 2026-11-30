@@ -1,0 +1,22 @@
+boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+uptime=354292.94
+guard_active=no
+guard_restored=yes
+daemon_pid=5520
+private_vif=absent
+old_mac=00:03:7f:12:1b:1b
+old_info=	ifindex 326
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+old_link=Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+old_status=bssid=02:03:7f:12:dd:df
+freq=6595
+id=0
+key_mgmt=SAE
+wpa_state=COMPLETED
+old_route=10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0
+    cache
+old_ping=2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 2.011/2.418/2.826 ms
+eth_carrier=1
