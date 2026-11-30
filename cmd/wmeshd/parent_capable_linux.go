@@ -3,10 +3,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
+	"os"
 
 	"wantasticmesh/internal/backhaul"
 	"wantasticmesh/internal/controller"
@@ -19,7 +21,7 @@ import (
 // still requires runtime forwarding, association and parent-side proof.
 func runParentCapable(args []string) error {
 	if len(args) == 0 {
-		return errors.New("parent-capable requires root or relay")
+		return errors.New("parent-capable requires root, relay, source or commission")
 	}
 	fs := flag.NewFlagSet("parent-capable "+args[0], flag.ContinueOnError)
 	fs.SetOutput(discardFlagErrors{})
@@ -36,7 +38,11 @@ func runParentCapable(args []string) error {
 		}
 		fmt.Println(source)
 		return nil
-	case "root":
+	case "root", "commission":
+		var install bool
+		if args[0] == "commission" {
+			fs.BoolVar(&install, "install", false, "publish the verified administrative binding on this root")
+		}
 		bindings := fs.String("bindings", "", "boot-scoped station binding file")
 		admin := fs.String("admin-bindings", "", "persistent administrative station binding file")
 		agents := fs.String("agents", "", "root authorized agent keystore")
@@ -45,7 +51,10 @@ func runParentCapable(args []string) error {
 		if err := fs.Parse(args[1:]); err != nil || fs.NArg() != 0 {
 			return errors.New("invalid root preflight arguments")
 		}
-		if (*bindings == "") == (*admin == "") {
+		if args[0] == "commission" && (*bindings != "" || *admin != "") {
+			return errors.New("commission takes station observations on stdin")
+		}
+		if args[0] == "root" && (*bindings == "") == (*admin == "") {
 			return errors.New("root preflight requires exactly one binding source")
 		}
 		if *bindings != "" {
@@ -65,6 +74,19 @@ func runParentCapable(args []string) error {
 			return err
 		}
 		if err := loadAgents(ctrl, *agents); err != nil {
+			return err
+		}
+		if args[0] == "commission" {
+			var mapping bytes.Buffer
+			if err := commissionRootStations(os.Stdin, &mapping, network, self, authorizedParentStations(ctrl), observeCommissionStation); err != nil {
+				return err
+			}
+			if install {
+				if err := installCommissionedBindings("/etc/wmeshd/admin-stations.json", mapping.Bytes()); err != nil {
+					return err
+				}
+			}
+			_, err = os.Stdout.Write(mapping.Bytes())
 			return err
 		}
 		_, err = loadAdminRootStationBindings(*admin, network, self, ctrl)
@@ -90,7 +112,7 @@ func runParentCapable(args []string) error {
 		}
 		return cfg.validateProbeConfig(*ifname)
 	default:
-		return errors.New("parent-capable requires root or relay")
+		return errors.New("parent-capable requires root, relay, source or commission")
 	}
 }
 

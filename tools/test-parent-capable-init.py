@@ -113,6 +113,7 @@ sys.exit(0)
             '. /lib/functions.sh': ':',
             'case "$BIN" in /usr/sbin/cameshd|/usr/sbin/wmeshd)': 'case "$BIN" in "$TEST_BIN")',
             '/etc/wmeshd/agents.txt': str(self.agents),
+            '/etc/wmeshd/admin-stations.json': str(self.base / 'commissioned.json'),
         }
         for old, new in replacements.items():
             self.assertIn(old, service)
@@ -341,6 +342,26 @@ procd_set_param() {
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertNotIn('-parent-trial-experimental', argv)
             self.assertIn('preflight failed', result.stderr)
+
+    def test_capable_discovers_commissioned_mapping(self):
+        commissioned = self.base / 'commissioned.json'
+        commissioned.write_bytes(self.admin_bindings.read_bytes())
+        commissioned.chmod(0o600)
+        result, argv = self.run_service(role='root')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(argv[argv.index('-parent-admin-stations-file') + 1], str(commissioned))
+        result, argv = self.run_service(role='root', parent_station_bindings=str(self.bindings))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('-parent-stations-file', argv)
+        self.assertNotIn('-parent-admin-stations-file', argv)
+        for mode in ('off', 'observe', None):
+            result, argv = self.run_service(role='root', parent_mode=mode)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn('-auto-parent-experimental', argv)
+        commissioned.chmod(0o644)
+        result, argv = self.run_service(role='root')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('-auto-parent-experimental', argv)
 
     def test_durable_admin_mapping_across_boots_and_revocation(self):
         root = dict(role='root', parent_admin_station_bindings=str(self.admin_bindings))

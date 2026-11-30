@@ -181,13 +181,17 @@ func loadAdminRootStationBindings(path string, network wmproto.NetworkID, root w
 	if err != nil {
 		return nil, err
 	}
+	return parseAdminRootStationBindings(data, network, root, authorizedParentStations(ctrl))
+}
+
+func authorizedParentStations(ctrl *controller.Controller) map[wmproto.NodeID]bool {
 	var ids [controller.MaxAgents]wmproto.NodeID
 	count := ctrl.Agents(ids[:])
 	authorized := make(map[wmproto.NodeID]bool, count)
 	for _, id := range ids[:count] {
 		authorized[id] = true
 	}
-	return parseAdminRootStationBindings(data, network, root, authorized)
+	return authorized
 }
 
 // rootHostapdReadback can verify only an AP hosted by this controller. Remote
@@ -198,21 +202,21 @@ type rootHostapdReadback struct {
 	sta  map[wmproto.NodeID][6]byte
 }
 
-func (r *rootHostapdReadback) CanObserve(node, parent wmproto.NodeID, bssid [6]byte) bool {
-	if r == nil || parent != r.root || !validPathMAC(bssid) ||
-		r.sta[node] == ([6]byte{}) {
-		return false
+func (r *rootHostapdReadback) ownedSocket(node, parent wmproto.NodeID, bssid [6]byte) (string, error) {
+	if r == nil || parent != r.root || !validPathMAC(bssid) || r.sta[node] == ([6]byte{}) {
+		return "", errors.New("no local binding for requested AP and station")
 	}
-	_, err := rootOwnedAPSocket(bssid)
+	return rootOwnedAPSocket(bssid)
+}
+
+func (r *rootHostapdReadback) CanObserve(node, parent wmproto.NodeID, bssid [6]byte) bool {
+	_, err := r.ownedSocket(node, parent, bssid)
 	return err == nil
 }
 
 func (r *rootHostapdReadback) Observe(node, parent wmproto.NodeID,
 	bssid [6]byte, _ time.Time) (time.Time, bool) {
-	if !r.CanObserve(node, parent, bssid) {
-		return time.Time{}, false
-	}
-	path, err := rootOwnedAPSocket(bssid)
+	path, err := r.ownedSocket(node, parent, bssid)
 	if err != nil {
 		return time.Time{}, false
 	}

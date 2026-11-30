@@ -51,7 +51,7 @@ config wmesh 'global'
 	# Root: private boot-scoped NodeID/STA bindings, optionally measured degraded-link trials.
 	option parent_station_bindings ''
 	# Durable, root-owned 0600 administrative NodeID/STA mapping in /etc/wmeshd.
-	# Use this OR the boot-scoped receipt above, never both.
+	# With both paths blank, capable mode checks /etc/wmeshd/admin-stations.json.
 	option parent_admin_station_bindings ''
 	option parent_degraded_trials '0'
 	# Relay: reachable root forwarding witness. In capable mode a blank source

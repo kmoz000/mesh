@@ -178,6 +178,13 @@ start_service() {
 	if [ "$parent_mode" = capable ] && [ "$bh_route_service" = 1 ]; then
 		parent_mode=off
 	fi
+	if [ "$role" = root ]; then
+		config_get bindings global parent_station_bindings ''
+		config_get admin_bindings global parent_admin_station_bindings ''
+		if [ "$parent_mode" = capable ] && [ -z "$bindings$admin_bindings" ] && [ -f /etc/wmeshd/admin-stations.json ]; then
+			admin_bindings=/etc/wmeshd/admin-stations.json
+		fi
+	fi
 	if [ "$parent_mode" = capable ]; then
 		capable_mode=1
 		# The fresh-install template opts into capability detection. A legacy
@@ -185,8 +192,6 @@ start_service() {
 		# strict validation below. Missing proof material must not stop a node.
 		parent_mode=off
 		if [ "$role" = root ]; then
-			config_get bindings global parent_station_bindings ''
-			config_get admin_bindings global parent_admin_station_bindings ''
 			if [ -n "$bindings" ] || [ -n "$admin_bindings" ]; then
 				if parent_reason=$("$BIN" parent-capable root -bindings "$bindings" -admin-bindings "$admin_bindings" \
 					-agents /etc/wmeshd/agents.txt -net "$net" -id "$nodeid" 2>&1); then
@@ -227,8 +232,6 @@ start_service() {
 	auto)
 		set -- "$@" -protocol-v3-experimental
 		if [ "$role" = root ]; then
-			config_get bindings global parent_station_bindings ''
-			config_get admin_bindings global parent_admin_station_bindings ''
 			if [ -n "$bindings" ]; then
 				[ -z "$admin_bindings" ] || { echo 'cameshd: configure only one root station binding source' >&2; return 1; }
 			else

@@ -189,7 +189,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  backhaul <form|status|down>  form/inspect/remove wmeshd's own WPA3-SAE wireless backhaul STA (form/down need root)")
 	fmt.Fprintln(os.Stderr, "  root-ap render              write a private hostapd SAE config from a pre-derived SAE file")
 	fmt.Fprintln(os.Stderr, "  root-ap mlo-preflight -spec PATH  read-only check of exact MLO VIF receipt, radio capabilities and fallback forwarding")
-	fmt.Fprintln(os.Stderr, "  parent-capable <root|relay>  read-only static proof preflight for capable OpenWrt startup")
+	fmt.Fprintln(os.Stderr, "  parent-capable <root|relay>  validate parent capabilities or commission directly associated relays")
 	fmt.Fprintln(os.Stderr, "  check <ethernet-frame-hex>   validate one IEEE 1905 frame")
 	fmt.Fprintln(os.Stderr, "  selftest                     verify the WantasticMesh v1 codec in-process")
 }
