@@ -11,6 +11,8 @@ Two physical T2s on their installed 6595 MHz, 160 MHz backhaul carried eight bul
 
 The bulk receiver ran on the root router. Each 18-second slot used four iperf3 processes with two streams each. The paced slots offered 2.10 Gbit/s in aggregate. The echo includes a fresh TCP connection, writing and reading the payload. Every scheduled attempt counts toward the percentile. In A1 one complete reply took longer than 80 ms and missed its deadline. The comparison changes both receive steering and pacing together. It cannot attribute the gain to one setting alone. Prior ICMP measurements on the pair are [published separately](../t2-root-parent-handover/sustained-directional-calibration/README.md).
 
+The root AP reported −43 to −44 dBm in all eight station snapshots surrounding the four slots. Its TX-failed and miscellaneous RX-drop counters stayed flat in every slot. With this same signal range the application returned between 27 and 160 on-time responses per slot. The snapshot PHY rate is the last observed radio rate in that direction. Receiver payload and deadline completion measure the sustained path. The archives include both station snapshots for each slot.
+
 All 44 independent Ethernet management checks succeeded, all eight receive queue masks returned to zero and the boot IDs, network and wireless configuration hashes matched on each endpoint. Both endpoints returned both post-test Wi-Fi pings. Run `python3 score.py` in this directory to recompute the [results](results.json) from the [first stock](a1.tgz), [first paced](b1.tgz), [second paced](b2.tgz) and [last stock](a2.tgz) captures.
 
 A subsequent [application-aware rate search](search/README.md) found a repeated 10 ms operating point at 1.073 Gbit/s.
