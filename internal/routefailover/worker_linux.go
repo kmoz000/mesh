@@ -114,31 +114,7 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 		if err != nil {
 			return err
 		}
-		check := serviceCheck(tcpService)
-		if p.MarkedWiredReturn {
-			path, err := pinWiredProbe(ctx, m, p)
-			if err != nil {
-				return fmt.Errorf("pin independent return path: %w", err)
-			}
-			fmt.Fprintln(out, "wired_return_probe_path_pinned")
-			check = func(ctx context.Context, iface string, src netip.Addr, dst netip.AddrPort) (bool, error) {
-				if m.Selected() != m.cfg.Single || iface != m.cfg.MLO || src != p.PrimarySource || dst != p.Endpoint {
-					return tcpService(ctx, iface, src, dst)
-				}
-				if err := verify(ctx, m.cfg); err != nil {
-					return false, err
-				}
-				ok, err := tcpService(ctx, iface, src, dst)
-				if err == nil {
-					return ok, nil
-				}
-				ok, err = path.probe(ctx)
-				if ok && err == nil {
-					fmt.Fprintln(out, "marked_wired_return_tcp_verified")
-				}
-				return ok, err
-			}
-		}
+		check := m.wiredReturnCheck(ctx, p, out, verify)
 		return m.runService(ctx, p, out, check, verify, verify, "service_verified_on_wireless_fallback", 250*time.Millisecond, 2*time.Second, 5*time.Second)
 	}
 	mlo, err := readStationDevice(m.cfg.MLO)

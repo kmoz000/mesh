@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/netip"
 	"os"
@@ -300,4 +301,35 @@ func (p wiredProbePath) probe(ctx context.Context) (ok bool, err error) {
 		return false, err
 	}
 	return true, nil
+}
+
+// A restart on the fallback has no healthy primary observation to pin. Keep
+// the ordinary route worker alive and abstain from marked probes in that epoch.
+func (m *Manager) wiredReturnCheck(ctx context.Context, p ServicePolicy, out io.Writer, verify func(context.Context, Config) error) serviceCheck {
+	if !p.MarkedWiredReturn {
+		return tcpService
+	}
+	path, err := pinWiredProbe(ctx, m, p)
+	if err != nil {
+		fmt.Fprintln(out, "wired_return_probe_unavailable:", err)
+		return tcpService
+	}
+	fmt.Fprintln(out, "wired_return_probe_path_pinned")
+	return func(ctx context.Context, iface string, src netip.Addr, dst netip.AddrPort) (bool, error) {
+		if m.Selected() != m.cfg.Single || iface != m.cfg.MLO || src != p.PrimarySource || dst != p.Endpoint {
+			return tcpService(ctx, iface, src, dst)
+		}
+		if err := verify(ctx, m.cfg); err != nil {
+			return false, err
+		}
+		ok, err := tcpService(ctx, iface, src, dst)
+		if err == nil {
+			return ok, nil
+		}
+		ok, err = path.probe(ctx)
+		if ok && err == nil {
+			fmt.Fprintln(out, "marked_wired_return_tcp_verified")
+		}
+		return ok, err
+	}
 }
