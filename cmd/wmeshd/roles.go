@@ -2273,6 +2273,32 @@ func runAgent(args []string) error {
 	}
 	var statusAt time.Time
 	var lastUplinkError time.Time
+	reconcileUplink := func(now time.Time, carrierLoss bool) {
+		if uplinkMgr == nil || bhMgr.parentTrialInProgress() {
+			return
+		}
+		reconcile := uplinkMgr.Reconcile
+		if carrierLoss {
+			reconcile = uplinkMgr.CarrierLoss
+		}
+		selected, changed, err := reconcile(bhMgr.up())
+		if err != nil {
+			if lastUplinkError.IsZero() || now.Sub(lastUplinkError) >= 10*time.Second {
+				lastUplinkError = now
+				fmt.Fprintln(os.Stderr, "agent uplink:", err)
+			}
+		} else if changed {
+			fmt.Printf("agent uplink: bridge %s now forwards via %s\n", uplinkMgr.Config().Bridge, selected)
+		}
+	}
+	if uplinkMgr != nil {
+		closeEvents, err := listenWiredLoss(loop, uplinkMgr.Config().Wired, func() { reconcileUplink(time.Now(), true) })
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "agent uplink carrier events unavailable, continuing with polling:", err)
+		} else {
+			defer closeEvents()
+		}
+	}
 	var lastRouteError time.Time
 	var statusRadios [wmproto.MaxRadios]wmproto.RadioRecord
 	var statusLinks [wmproto.MaxLinks]wmproto.LinkRecord
@@ -2313,17 +2339,7 @@ func runAgent(args []string) error {
 				}
 			}
 		}
-		if uplinkMgr != nil && !bhMgr.parentTrialInProgress() {
-			selected, changed, err := uplinkMgr.Reconcile(bhMgr.up())
-			if err != nil {
-				if lastUplinkError.IsZero() || now.Sub(lastUplinkError) >= 10*time.Second {
-					lastUplinkError = now
-					fmt.Fprintln(os.Stderr, "agent uplink:", err)
-				}
-			} else if changed {
-				fmt.Printf("agent uplink: bridge %s now forwards via %s\n", uplinkMgr.Config().Bridge, selected)
-			}
-		}
+		reconcileUplink(now, false)
 		// Re-probe on the slow cadence, and at once when the backhaul link
 		// changed: the radio's channel and width follow the link.
 		gen := bhMgr.generation()

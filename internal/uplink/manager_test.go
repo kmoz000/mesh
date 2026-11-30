@@ -391,3 +391,32 @@ func TestRejectsUnsafeNames(t *testing.T) {
 		}
 	}
 }
+
+func TestCarrierEventNoiseCannotAdvanceHealthyDebounce(t *testing.T) {
+	o := &healthOps{fakeOps: &fakeOps{carrier: true, master: map[string]string{"sta0": "br-lan"}}, healthy: true}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "sta0", WiredHealthTarget: "auto"}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < restoreSamples-1; i++ {
+		for j := 0; j < 20; j++ {
+			if _, changed, err := m.CarrierLoss(true); changed || err != nil {
+				t.Fatalf("event %d changed=%v err=%v", j, changed, err)
+			}
+		}
+		if selected, changed, err := m.Reconcile(true); selected != "sta0" || changed || err != nil {
+			t.Fatalf("early restoration: %q %v %v", selected, changed, err)
+		}
+	}
+	if o.checks != restoreSamples-1 {
+		t.Fatalf("event triggered %d unexpected health probes", o.checks-(restoreSamples-1))
+	}
+	if selected, changed, err := m.Reconcile(true); selected != "eth1" || !changed || err != nil {
+		t.Fatalf("missing restoration: %q %v %v", selected, changed, err)
+	}
+	o.master["eth1"] = "foreign"
+	o.carrier = false
+	if _, changed, err := m.CarrierLoss(true); changed || err == nil || o.master["eth1"] != "foreign" {
+		t.Fatalf("touched foreign port: changed=%v err=%v", changed, err)
+	}
+}

@@ -73,12 +73,25 @@ func New(cfg Config, ops Ops) (*Manager, error) {
 // Wired restoration waits for four consecutive healthy samples. It detaches
 // the old port before attaching the new one to avoid a bridge loop.
 func (m *Manager) Reconcile(meshReady bool) (selected string, changed bool, err error) {
+	return m.reconcile(meshReady, false)
+}
+
+// CarrierLoss checks a kernel notification against the live wired port. A
+// carrier-up read is ignored; only scheduled samples advance health debounce.
+func (m *Manager) CarrierLoss(meshReady bool) (string, bool, error) {
+	return m.reconcile(meshReady, true)
+}
+
+func (m *Manager) reconcile(meshReady, lossOnly bool) (selected string, changed bool, err error) {
 	if m == nil {
 		return "", false, nil
 	}
 	wiredUp, err := m.ops.Carrier(m.cfg.Wired)
 	if err != nil {
 		return m.selected, false, fmt.Errorf("uplink: wired carrier: %w", err)
+	}
+	if lossOnly && wiredUp {
+		return m.selected, false, nil
 	}
 	wiredMaster, err := m.ops.Master(m.cfg.Wired)
 	if err != nil {
