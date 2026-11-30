@@ -51,6 +51,7 @@
     }));
     v.querySelector('.atlas-play').addEventListener('click', () => { playing = !playing; playback(); });
   });
+  atlas.addEventListener('click', () => atlas.classList.add('atlas-interacted'), {once:true, capture:true});
   atlas.classList.add('atlas-ready'); menu.hidden = false;
   // Start in a stable state. Playback is explicitly requested, stays offscreen
   // when the page is hidden, and reduced motion suppresses interpolated travel.

@@ -96,3 +96,10 @@
  .atlas-axis,.atlas-barrow{grid-template-columns:74px 1fr}.atlas-axis{font-size:.6rem}
  .atlas-plot{padding-inline:15px}.atlas-stat span{font-size:.68rem}
 }
+@media(prefers-reduced-motion:no-preference){
+ .atlas-interacted .atlas-barrow.active .atlas-track i,.atlas-interacted .atlas-proberow.active .atlas-ticks{animation:atlas-measure .65s cubic-bezier(.16,.72,.2,1) both}
+ .atlas-interacted .atlas-binding .active{animation:atlas-verify .55s ease-out}
+ @keyframes atlas-measure{from{clip-path:inset(0 96% 0 0)}to{clip-path:inset(0)}}
+ @keyframes atlas-verify{from{transform:translateY(-4px);box-shadow:inset 0 -1px var(--atlas-blue)}to{transform:translateY(0);box-shadow:inset 0 -3px var(--atlas-blue)}}
+}
+.atlas-plate[data-stage="0"] .atlas-wire span,.atlas-plate[data-stage="1"] .atlas-wifi span,.atlas-plate[data-stage="2"] .atlas-wire span{text-decoration:underline;text-underline-offset:3px}
