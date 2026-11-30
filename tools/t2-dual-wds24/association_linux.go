@@ -76,7 +76,13 @@ func waitForJoin(ctx context.Context, c *nl80211.Client, owned []receipt) error 
 	if err := atomicValue("pair-ready", "ready"); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 65*time.Second)
+	maximumGrant := 32
+	overall := 65 * time.Second
+	if mode, err := privateValue(joinStage + "/front-service"); err == nil && mode == "1" {
+		maximumGrant = 82
+		overall = 120 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, overall)
 	defer cancel()
 	tick := time.NewTicker(150 * time.Millisecond)
 	defer tick.Stop()
@@ -102,7 +108,7 @@ func waitForJoin(ctx context.Context, c *nl80211.Client, owned []receipt) error 
 		}
 		deadline, e := strconv.Atoi(f[2])
 		now, ne := uptime()
-		if e != nil || ne != nil || deadline-now < 4 || deadline-now > 32 {
+		if e != nil || ne != nil || deadline-now < 4 || deadline-now > maximumGrant {
 			return errors.New("grant expired or out of bounds")
 		}
 		sub, end := context.WithTimeout(ctx, time.Duration(deadline-now)*time.Second)
@@ -132,7 +138,11 @@ func stopChild(cmd *exec.Cmd) {
 // directions use an actual forwarded MAC and the host firewall is untouched.
 // Terminating the namespace owner releases both ends of its veth pair.
 func startEndpoint(ctx context.Context, b *band, slot int) (*exec.Cmd, error) {
-	ns := exec.Command("/bin/sleep", "65")
+	lifetime := "65"
+	if mode, err := privateValue(joinStage + "/front-service"); err == nil && mode == "1" {
+		lifetime = "105"
+	}
+	ns := exec.Command("/bin/sleep", lifetime)
 	ns.SysProcAttr = &syscall.SysProcAttr{Cloneflags: syscall.CLONE_NEWNET, Pdeathsig: syscall.SIGKILL}
 	if err := ns.Start(); err != nil {
 		return nil, err

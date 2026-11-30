@@ -36,12 +36,40 @@ def published(ssh, stage, name):
                f"if test -f {name}; then cat {name}; fi")
 
 
+def leaf_paths(sta, ap, front, upstream):
+    peers = [front["a_bssid"], front["b_bssid"]]
+    if len(set(peers)) != 2 or not all(MAC.fullmatch(v) for v in peers):
+        raise ValueError("invalid front BSS pair")
+    for key in ("a_ifname", "b_ifname"):
+        if not re.fullmatch(r"ath(?:[4-9]|[12][0-9]|3[01])", front[key]):
+            raise ValueError("invalid front AP name")
+    try:
+        ap(f"sh {AP}/leaf-guard start {peers[0]} {peers[1]} 36")
+        identity = wait_for(lambda: published(ap, AP, "state/leaf/identity"), 5)
+        values = identity.split()
+        if len(values) != 2 or not all(MAC.fullmatch(v) for v in values) or len(set(peers + values + upstream)) != 8:
+            raise ValueError("leaf identities collide with the upstreams or BSSs")
+        sta(f"cd {STA}/run && test ! -e front-leaf && umask 077 && printf '%s %s\\n' {values[0]} {values[1]} >front-leaf")
+        for side, operation, source in [("a", "join", upstream[0]), ("b", "move", upstream[2])]:
+            ap(f"sh {AP}/leaf-guard {operation}")
+            observed = wait_for(lambda: published(ap, AP, f"state/leaf/{side}-service"), 12)
+            if observed.split() != values:
+                raise RuntimeError("leaf identity changed across forwarding probes")
+            print(sta(f"sh {STA}/front-bss verify {side} {values[0]} {values[1]}"), flush=True)
+            print(ap(f"sh {AP}/guard leaf-verify {side} {source} {values[1]}"), flush=True)
+    finally:
+        ap(f"sh {AP}/leaf-guard stop")
+        wait_for(lambda: ap(f"test ! -f {AP}/state/leaf/restored || echo leaf_restored"), 10)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("-F", required=True, dest="config")
     p.add_argument("--staged-nsenter", action="store_true",
                    help="use the verified private nsenter executable in each role's stage")
-    p.add_argument("--front-pair", action="store_true", help="bounded DOWN-only AP pair admission on the joined 5 GHz station PHY")
+    front_mode = p.add_mutually_exclusive_group()
+    front_mode.add_argument("--front-service", action="store_true", help="enable both leased protected front BSSs and verify one leaf via each")
+    front_mode.add_argument("--front-pair", action="store_true", help="bounded DOWN-only AP pair admission on the joined 5 GHz station PHY")
     p.add_argument("station")
     p.add_argument("ap")
     args = p.parse_args()
@@ -63,6 +91,10 @@ def main():
     for run, path in [(sta, STA), (ap, AP)] + [(ap, path) for path in CSAS]:
         run(f"test -d {path} && test -x {path}/guard && test ! -e {path}/run && "
             f"test ! -e {path}/state && test ! -e {path}/trial && test ! -e {path}/stop")
+    if args.front_service:
+        for run, path, files in [(sta, STA, ["front", "front-bss", "ap-child", "root-ap", "cameshd"]), (ap, AP, ["leaf-guard", "leaf-hold"])]:
+            run(f"cd {path} && test ! -L front-service && test \"$(cat front-service)\" = 1 && "
+                "test \"$(stat -c '%u:%a' front-service)\" = 0:600 && " + " && ".join(f"test -x {f}" for f in files))
     sta(f"sh {STA}/guard check")
     started_csa = []
     sta_started = ap_started = False
@@ -73,7 +105,8 @@ def main():
         for path in CSAS:
             # The guard receives the authenticated SSH_CONNECTION and owns a
             # separate router-local watchdog even if the host disappears.
-            command = f"sh {path}/guard start 75; rc=$?; echo $rc > {path}/finished"
+            seconds = 125 if args.front_service else 75
+            command = f"sh {path}/guard start {seconds}; rc=$?; echo $rc > {path}/finished"
             ap(f"umask 077; nohup sh -c {shlex.quote(command)} </dev/null >{path}/campaign.log 2>&1 &")
             started_csa.append(path)
         def aligned():
@@ -95,8 +128,8 @@ def main():
                       "echo $(( $(cat state/deadline) - $(cut -d. -f1 /proc/uptime) ))"))
         # This round trip establishes a conservative local grant, without
         # comparing clocks across routers. Refuse a slow delivery before use.
-        grant = min(27, int(left - (time.monotonic() - measured)) - 9)
-        if grant < 16:
+        grant = min(82 if args.front_service else 27, int(left - (time.monotonic() - measured)) - 9)
+        if grant < (66 if args.front_service else 16):
             raise TimeoutError("too little overlap in the two guarded windows")
         # Fetch the station's own monotonic time BEFORE issuing the grant. A
         # delayed SSH request can only consume time, never extend the grant.
@@ -115,15 +148,21 @@ def main():
         macs = result.split()
         if len(macs) != 4 or len(set(macs)) != 4 or not all(MAC.fullmatch(v) for v in macs):
             raise ValueError("invalid or repeated station/forwarded source")
-        if args.front_pair:
+        if args.front_pair or args.front_service:
+            if args.front_service:
+                sta(f"cd {STA}/run && test ! -e front-transmit && touch front-transmit")
             sta(f"cd {STA} && test -x cameshd && test -x front && "
                 f"nohup sh {STA}/guard front-start </dev/null >{STA}/run/front.log 2>&1 &")
             wait_for(lambda: published(sta, STA, "run/front-active"), 5)
         proof = ap(f"sh {AP}/guard verify " + " ".join(macs))
         if "split_upstream_forwarding=verified" not in proof.splitlines():
             raise RuntimeError("missing independent AP forwarding proof")
-        if args.front_pair:
-            print(sta(f"sh {STA}/guard front-check"), flush=True)
+        if args.front_pair or args.front_service:
+            if args.front_service:
+                pub = wait_for(lambda: published(sta, STA, "run/front-service-ready"), 10)
+                leaf_paths(sta, ap, dict(line.split("=", 1) for line in pub.splitlines()), macs)
+            else:
+                print(sta(f"sh {STA}/guard front-check"), flush=True)
             sta(f"touch {STA}/run/front-stop")
             if wait_for(lambda: sta(f"test ! -f {STA}/run/front-done || cat {STA}/run/front-done"), 4) != "0":
                 raise RuntimeError("front pair did not exit cleanly")

@@ -153,7 +153,9 @@ supervise)
 backup)
 	[ "$join" = 1 ] || exit 1
 	: >"$s/run/armed"
-	last=$(( $(cut -d. -f1 /proc/uptime) + 100 ))
+	life=100
+	if [ -f "$s/front-service" ] && [ "$(cat "$s/front-service")" = 1 ]; then life=145; fi
+	last=$(( $(cut -d. -f1 /proc/uptime) + life ))
 	while [ "$(cut -d. -f1 /proc/uptime)" -lt "$last" ] && [ ! -e "$s/stop" ] && [ ! -e "$s/restored" ]; do sleep 1; done
 	[ ! -e "$s/restored" ] || exit 0
 	: >"$s/stop"

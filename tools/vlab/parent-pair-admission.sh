@@ -41,6 +41,15 @@ sae_pwe=2
 sae_password=guest-calibration-only
 wds_sta=1
 EOF
+if [ -n "${CA_FRONT_BSS_DIR:-}" ]; then
+	cat >>"$s/ap.conf" <<EOF
+ieee80211n=1
+ieee80211ac=1
+ht_capab=[HT40+]
+vht_oper_chwidth=1
+vht_oper_centr_freq_seg0_idx=155
+EOF
+fi
 hostapd -B -P "$s/ap.pid" "$s/ap.conf" >"$s/ap.log" 2>&1
 cat >"$s/sta.conf" <<EOF
 ctrl_interface=$s/ctrl
@@ -101,4 +110,10 @@ if [ -n "${CA_FRONT_HELPER:-}" ]; then
 	for n in "$1" "$2"; do test ! -e "/sys/class/net/$n"; done
 	iw dev cawds25 link | grep -F 'Connected to 02:ca:32:51:01:01'
 	echo stopped_worker_released_on_guard_stop_station_still_associated
+fi
+
+if [ -n "${CA_FRONT_BSS_DIR:-}" ]; then
+	wpa_cli -p "$s/ctrl" -i cawds25 reconnect | grep -Fx OK
+	for i in $(seq 60); do wpa_cli -p "$s/ctrl" -i cawds25 status | grep -qx wpa_state=COMPLETED && break; sleep .2; done
+	sh "$CA_FRONT_BSS_DIR/parent-front-bss.sh" "$CA_FRONT_BSS_DIR" "$idx"
 fi
