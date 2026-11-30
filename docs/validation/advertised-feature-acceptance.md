@@ -15,6 +15,8 @@ In the first session with simultaneous traffic the T2 pair sustained at least 1.
 
 The dedicated TCP service returned to Ethernet within 4.466 seconds in both directions on all seven attempted physical carrier faults. Six connections delivered every record. Trial 7 reset after record 96. Two trials showed payload in both directions strictly during carrier zero, and one passed all criteria. The remaining three prespecified trials were unrun after the reset. [Seven-trial hardware evidence](evidence/t2-carrier-ten-physical/README.md) · [Initial timed return](evidence/t2-marked-return-hold-physical-2026-11-30/README.md)
 
+Three new diagnostic faults on the same candidate completed the original socket in both directions and resumed payload on Ethernet within five seconds in every trial. One passed the strict two-way Wi-Fi payload overlap gate. Five capture points recorded zero resets on the observed tuples. The previous reset remains unresolved. [Diagnostic results and packet captures](evidence/t2-wired-return-reset-diagnostics/README.md)
+
 On the existing 6 GHz backhaul the frozen congestion model warned before all three controlled load ramps, 8.7–9.8 seconds in advance, with zero warnings in 41 eligible quiet windows. [Prospective 6 GHz transfer](evidence/t2-native-demand-6ghz-transfer/README.md)
 
 On 5 GHz the frozen congestion model warned before 6 of 9 eligible slowdowns across three held-out controlled sessions on one pair. The rate rule warned before 4. Only the last session was prospective for the model. [Paired prediction results](evidence/t2-native-demand-paired/README.md)
