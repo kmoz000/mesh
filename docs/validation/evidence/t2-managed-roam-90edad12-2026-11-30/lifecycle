@@ -1,0 +1,8 @@
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+ENDPOINT iface=capdmfdennd1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crb7b93f788
+ENDPOINT iface=capikoeoahl1 src=198.18.88.1 dst=198.18.88.2 bssid=0a:03:7f:12:15:15 device=crb7b93f788
+ROAM_READY bridge=crb7b93f788 mac=02:af:7b:93:f7:88
+ENDPOINT iface=capdmfdennd1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crb7b93f788
+ENDPOINT iface=capikoeoahl1 src=198.18.88.1 dst=198.18.88.2 bssid=0a:03:7f:12:15:15 device=crb7b93f788
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+restored=stock,backhaul,bridge,prefix

@@ -1,0 +1,3 @@
+attempt,source,target,invite_uptime_s,hostapd_accepted,target_authorized_mfp_after_s,last_source_synack_utc,first_target_synack_utc,root_synack_gap_s,target_pairs_before_next_invite
+1,a,b,349798.50,True,1.37,1796036213.192935,1796036215.355387,2.162452,514
+2,b,a,349850.96,True,1.38,1796036265.693246,1796036267.759010,2.065764,244
