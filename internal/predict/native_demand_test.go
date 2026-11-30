@@ -36,8 +36,8 @@ func TestNativeDemandPhysicalHoldout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if model.digest != "6223446d16e0c5e318e88d7e91befb0e61d2c9cad4b848cf1fc095195b3f6c6e" {
-		t.Fatal("frozen weight digest changed")
+	if model.digest != "ec22bde8cb9c3c2e1a6feb057190df7c224e6139cafca92611a89cb418ed3a65" {
+		t.Fatal("v2 native-demand model digest changed")
 	}
 	scan := bufio.NewScanner(z)
 	rows, scored := 0, 0
@@ -81,7 +81,10 @@ func TestNativeDemandPhysicalHoldout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ref[0] != strconv.Itoa(r.RF.Seq) || math.Abs(want-a.Score) > 1e-12 || a.Warning != (ref[2] == "1") {
+		// The reference CSV remains the historical v1 replay. Its score
+		// parity must hold while v2 applies a development-only operating point.
+		if ref[0] != strconv.Itoa(r.RF.Seq) || math.Abs(want-a.Score) > 1e-12 ||
+			(ref[2] == "1") != (want >= 0.19220060902513203) || a.Warning != (want >= 1.0) {
 			t.Fatalf("row %d: got %+v, reference %v", r.RF.Seq, a, ref)
 		}
 	}

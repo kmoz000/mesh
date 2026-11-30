@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-//go:embed native_demand_v1.json
+//go:embed native_demand_v2.json
 var nativeDemandWeights []byte
 
 // NativeDemandLink identifies one AP-to-station observation stream.
@@ -62,7 +62,7 @@ func NewNativeDemandForecaster() (*NativeDemandForecaster, error) {
 	if err := json.Unmarshal(nativeDemandWeights, &d.model); err != nil {
 		return nil, err
 	}
-	if d.model.Version != 1 || len(d.model.Coefficients) != 4 ||
+	if d.model.Version != 2 || len(d.model.Coefficients) != 4 ||
 		math.IsNaN(d.model.NativeLoadThresholdMbps) || math.IsInf(d.model.NativeLoadThresholdMbps, 0) ||
 		d.model.NativeLoadThresholdMbps <= 0 {
 		return nil, fmt.Errorf("invalid native demand model")
