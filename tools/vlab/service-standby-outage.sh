@@ -28,13 +28,23 @@ node "$ap" ip neigh del 198.18.78.2 dev br-svc 2>/dev/null || true
 service() { node "$sta" /root/source-tcp "$1" 198.18.87.1:8080 vlab; }
 service 198.18.78.2
 service 198.18.80.2
-standby_mac=$(node "$sta" cat /sys/class/net/single0/address)
-node "$ap" nft add table inet standbytest
-node "$ap" nft 'add chain inet standbytest input { type filter hook input priority -5; policy accept; }'
-node "$ap" nft add rule inet standbytest input ether saddr "$standby_mac" ip daddr 198.18.87.1 tcp dport 8080 counter drop
+case ${2:-tcp} in
+    tcp)
+        standby_mac=$(node "$sta" cat /sys/class/net/single0/address)
+        node "$ap" nft add table inet standbytest
+        node "$ap" nft 'add chain inet standbytest input { type filter hook input priority -5; policy accept; }'
+        node "$ap" nft add rule inet standbytest input ether saddr "$standby_mac" ip daddr 198.18.87.1 tcp dport 8080 counter drop
+        node "$ap" nft list chain inet standbytest input
+        ;;
+    disconnect)
+        wpa_cli -p "$d/backup-sta" -i single0 disconnect | grep -qx OK
+        node "$sta" iw dev single0 link | grep -Fx 'Not connected.'
+        node "$sta" ip route get 198.18.87.1 from 198.18.78.2 | grep 'dev single0'
+        ;;
+    *) exit 2 ;;
+esac
 if service 198.18.78.2; then echo "standby fault ineffective"; exit 1; fi
 service 198.18.80.2
-node "$ap" nft list chain inet standbytest input
 head -c 32 /dev/urandom > "$d/standby.key"
 node "$sta" env WMESH_BACKHAUL_ROUTE_ADDR=198.18.78.2/30 WMESH_BACKHAUL_ROUTE_GW=198.18.78.1 \
     WMESH_BACKHAUL_ROUTE_SCOPE=service WMESH_BACKHAUL_ROUTE_SERVICE=1 WMESH_BACKHAUL_ROUTE_METRIC=100 \

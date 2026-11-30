@@ -137,21 +137,35 @@ func verifyStationLinks(ctx context.Context, cfg Config, allowDetachedPrimary bo
 	return verifyStationLink(ctx, cfg.Single, false, false)
 }
 
+// Only a pinned, managed single-link interface with an explicit kernel
+// disassociation may report this result. Lookup and identity errors stay distinct.
+var errStandbyDetached = errors.New("standby station is disconnected")
+
+func verifyManagedStation(ctx context.Context, name string) error {
+	read, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	info, err := exec.CommandContext(read, "iw", "dev", name, "info").Output()
+	if err != nil || !strings.Contains("\n"+string(info)+"\n", "\n\ttype managed\n") {
+		return fmt.Errorf("cannot verify detached station type on %s", name)
+	}
+	return nil
+}
+
 func verifyStationLink(ctx context.Context, name string, isMLD, allowDetached bool) error {
 	link, err := stationLink(ctx, name)
 	if err != nil {
 		return err
 	}
-	if isMLD && allowDetached && strings.TrimSpace(link) == "Not connected." {
-		// An AP can also report no peer. Verify this is the configured
-		// managed station before accepting a detached primary.
-		read, cancel := context.WithTimeout(ctx, time.Second)
-		info, err := exec.CommandContext(read, "iw", "dev", name, "info").Output()
-		cancel()
-		if err != nil || !strings.Contains("\n"+string(info), "\n\ttype managed\n") {
-			return errors.New("detached primary is not a managed station")
+	if strings.TrimSpace(link) == "Not connected." {
+		if err := verifyManagedStation(ctx, name); err != nil {
+			return err
 		}
-		return nil
+		if !isMLD {
+			return errStandbyDetached
+		}
+		if allowDetached {
+			return nil
+		}
 	}
 	hasAffiliatedLinks := false
 	for _, line := range strings.Split(link, "\n") {

@@ -143,13 +143,16 @@ func (m *Manager) RunService(ctx context.Context, p ServicePolicy, out io.Writer
 			if p.SamePHY != nil {
 				return verifySamePHY(ctx, cfg, *p.SamePHY, requirePrimary)
 			}
-			if err := verifyDisjointStations(ctx, cfg, !requirePrimary); err != nil {
-				return err
+			linkErr := verifyDisjointStations(ctx, cfg, !requirePrimary)
+			if linkErr != nil && !(requirePrimary && errors.Is(linkErr, errStandbyDetached)) {
+				return linkErr
 			}
 			if requirePrimary && p.PrimaryRepair != nil {
-				return verifyPrimaryRepairIdentity(ctx, cfg.MLO, mlo, *p.PrimaryRepair)
+				if err := verifyPrimaryRepairIdentity(ctx, cfg.MLO, mlo, *p.PrimaryRepair); err != nil {
+					return err
+				}
 			}
-			return nil
+			return linkErr
 		}
 	}
 	label := "service_verified_on_disjoint_fallback"
@@ -223,7 +226,13 @@ func (m *Manager) runServiceWithRepair(ctx context.Context, p ServicePolicy, out
 			}
 			var standbyOK bool
 			err = standby(ctx, m.cfg)
-			if err == nil {
+			switch {
+			case errors.Is(err, errStandbyDetached):
+				// No source-bound dial is possible. The exact station still
+				// owns the service address and the independently checked primary
+				// can become the return path after sustained association loss.
+				err = nil
+			case err == nil:
 				standbyOK, err = check(ctx, m.cfg.Single, netip.MustParsePrefix(m.cfg.Address).Addr(), p.Endpoint)
 			}
 			if err != nil {
@@ -304,7 +313,7 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	if err != nil || len(owners) != 1 || owners[0] != m.cfg.MLO {
 		return errors.New("independent return source is not exclusively on the primary")
 	}
-	if err := associated(ctx, m.cfg); err != nil {
+	if err := associated(ctx, m.cfg); err != nil && !errors.Is(err, errStandbyDetached) {
 		return err
 	}
 	for i := 0; i < 3; i++ {
@@ -325,7 +334,7 @@ func (m *Manager) returnService(ctx context.Context, source netip.Addr, dst neti
 	if err := m.owned(m.cfg.Single); err != nil {
 		return err
 	}
-	if err := associated(ctx, m.cfg); err != nil {
+	if err := associated(ctx, m.cfg); err != nil && !errors.Is(err, errStandbyDetached) {
 		return err
 	}
 	if err := ctx.Err(); err != nil {

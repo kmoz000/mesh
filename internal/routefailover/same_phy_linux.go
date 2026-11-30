@@ -110,7 +110,16 @@ func verifySamePHY(ctx context.Context, cfg Config, p SamePHYProof, requirePrima
 		return errors.New("primary MLD identity changed or its baseline is not associated")
 	}
 	standby, err := stationLink(ctx, cfg.Single)
-	if err != nil || !independentSingleLink(standby, p.BSSID) {
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(standby) == "Not connected." {
+		if err := verifyManagedStation(ctx, cfg.Single); err != nil {
+			return err
+		}
+		return errStandbyDetached
+	}
+	if !independentSingleLink(standby, p.BSSID) {
 		return errors.New("single-link standby BSSID is not associated")
 	}
 	iface, err := net.InterfaceByName(cfg.Single)

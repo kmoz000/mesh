@@ -100,3 +100,53 @@ func TestSelectedFallbackOutageNeedsThreeCleanMissesAndVerifiedPrimary(t *testin
 		})
 	}
 }
+
+func TestDetachedStandbyCanReturnOnlyToVerifiedPrimary(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		standby, target error
+		wantMove        bool
+	}{
+		{"pinned standby disconnected", errStandbyDetached, errStandbyDetached, true},
+		{"standby identity changed", errors.New("replaced station"), errStandbyDetached, false},
+		{"primary identity changed", errStandbyDetached, errors.New("wrong primary"), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				p := testServicePolicy()
+				p.PrimarySource = netip.MustParseAddr("10.98.99.3")
+				f := fallbackOps()
+				f.ownersByHost = map[string][]string{p.PrimarySource.String(): {"wmbhmld0"}}
+				m := testManager(t, f)
+				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				defer cancel()
+				checks, primaryProbes := 0, 0
+				check := func(_ context.Context, dev string, src netip.Addr, _ netip.AddrPort) (bool, error) {
+					if dev == m.cfg.Single || checks < 3 || !tc.wantMove {
+						t.Fatalf("unexpected dial on %s after %d standby checks", dev, checks)
+					}
+					if src == p.PrimarySource {
+						primaryProbes++
+					} else {
+						if primaryProbes < 3 {
+							t.Fatal("route moved without independent return-source verification")
+						}
+						cancel()
+					}
+					return true, nil
+				}
+				target := func(context.Context, Config) error { return tc.target }
+				standby := func(context.Context, Config) error { checks++; return tc.standby }
+				repair := func(context.Context) (bool, string, error) {
+					t.Fatal("radio repair attempted with a detached standby")
+					return false, "", nil
+				}
+				err := m.runServiceWithRepair(ctx, p, io.Discard, check, target, standby, repair, "fallback",
+					time.Millisecond, 100*time.Millisecond, time.Minute)
+				if err == nil || (m.owned(m.cfg.MLO) == nil) != tc.wantMove {
+					t.Fatalf("unexpected route outcome: wantMove=%v err=%v", tc.wantMove, err)
+				}
+			})
+		})
+	}
+}
