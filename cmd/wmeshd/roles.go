@@ -851,12 +851,24 @@ func (m *backhaulManager) work() {
 	link := m.link
 	m.mu.Unlock()
 	if link != nil {
-		if ok, _ := link.Matches(); ok {
+		status, err := link.Observe()
+		if err == nil && status.Matches {
 			up = true
 			m.mu.Lock()
 			m.downAt = time.Time{}
 			m.mu.Unlock()
 			return // still healthy
+		}
+		gone := false
+		if err != nil {
+			var down bool
+			gone, down = link.CarrierAfterStatusError()
+			if !gone && !down {
+				// A missing control reply alone cannot revoke a forwarding link.
+				up = true // retry at the normal cadence
+				return
+			}
+			status.Reconnecting = down // allow the ordinary reassociation grace
 		}
 		m.mu.Lock()
 		if m.downAt.IsZero() {
@@ -865,11 +877,11 @@ func (m *backhaulManager) work() {
 		}
 		owned, since := m.owned, time.Since(m.downAt)
 		m.mu.Unlock()
-		if busy, err := link.Reconnecting(); err == nil && busy && since < backhaulGrace {
+		if status.Reconnecting && since < backhaulGrace {
 			up = true // not up, but being handled: look again next tick without backing off
 			return
 		}
-		if owned {
+		if owned && !gone {
 			_ = link.Teardown()
 		} else {
 			link.Detach() // an adopted platform vdev is never removed by this daemon

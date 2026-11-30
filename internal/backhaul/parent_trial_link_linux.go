@@ -51,7 +51,7 @@ type OwnedLinkParentTrial struct {
 
 func NewOwnedLinkParentTrial(l *Link, network ParentNetworkGuard, forward ParentForwardVerifier,
 	promote func(oldLink, newLink *Link) error) (*OwnedLinkParentTrial, error) {
-	if l == nil || l.netID == "" || l.g == nil || l.cfg.SSID == "" || l.cfg.SAEPassword == "" ||
+	if l == nil || l.netID == "" || !l.attached() || l.cfg.SSID == "" || l.cfg.SAEPassword == "" ||
 		network == nil || forward == nil || promote == nil {
 		return nil, ErrParentTrialInvalid
 	}
@@ -207,11 +207,11 @@ func (o *OwnedLinkParentTrial) Join(ctx context.Context, target ParentAssociatio
 		if err != nil {
 			return err
 		}
-		oldFP, err := readParentProfile(o.link.g, o.link.ifpfx, o.oldID)
+		oldFP, err := readParentProfile(o.link.request, o.link.ifpfx, o.oldID)
 		if err != nil {
 			return err
 		}
-		newFP, err := readParentProfile(o.link.g, o.link.ifpfx, o.targetID)
+		newFP, err := readParentProfile(o.link.request, o.link.ifpfx, o.targetID)
 		if err != nil {
 			return err
 		}

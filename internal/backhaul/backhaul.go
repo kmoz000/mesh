@@ -33,12 +33,13 @@ import (
 // Link is a formed (or forming) backhaul STA link. It keeps the global-socket
 // connection and the interface name so the link can be queried and torn down.
 type Link struct {
-	cfg     Config
-	ifindex int
-	netID   string
-	ifpfx   string     // "IFNAME=<if> " — routes a command to the iface over the global socket
-	mu      sync.Mutex // serializes control requests with Detach/Teardown
-	g       *hostapd.Conn
+	cfg       Config
+	ifindex   int
+	netID     string
+	ifpfx     string     // "IFNAME=<if> " — routes a command to the iface over the global socket
+	mu        sync.Mutex // serializes control requests with Detach/Teardown
+	g         *hostapd.Conn
+	retryPath string // pending reconnect after an ambiguous control request
 }
 
 var errDetached = errors.New("backhaul: link is detached")
@@ -49,22 +50,47 @@ func (l *Link) request(cmd string, timeout time.Duration) (string, error) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.requestLocked(cmd, timeout)
+}
+
+func (l *Link) requestLocked(cmd string, timeout time.Duration) (string, error) {
 	if l.g == nil {
-		return "", errDetached
+		if l.retryPath == "" {
+			return "", errDetached
+		}
+		g, err := hostapd.Open(l.retryPath)
+		if err != nil {
+			return "", err
+		}
+		l.g, l.retryPath = g, ""
 	}
-	return l.g.Request(cmd, timeout)
+	reply, err := l.g.Request(cmd, timeout)
+	if err != nil {
+		// Supplicant datagrams have no request IDs. Abandon this local
+		// address so a late reply cannot acknowledge a different command.
+		// The original command may have succeeded and must not be replayed.
+		l.retryPath = l.g.Path()
+		l.g.Close()
+		l.g = nil
+	}
+	return reply, err
 }
 
 func (l *Link) requestOK(cmd string, timeout time.Duration) error {
-	if l == nil {
-		return errDetached
+	reply, err := l.request(cmd, timeout)
+	if err != nil {
+		return err
 	}
+	if strings.TrimSpace(reply) != "OK" {
+		return fmt.Errorf("%w: command not acknowledged", hostapd.ErrRequest)
+	}
+	return nil
+}
+
+func (l *Link) attached() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.g == nil {
-		return errDetached
-	}
-	return l.g.RequestOK(cmd, timeout)
+	return l.g != nil || l.retryPath != ""
 }
 
 // Form creates the vdev, adopts it into the running global supplicant, applies
@@ -118,27 +144,27 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 		return nil, fmt.Errorf("backhaul: open global supplicant %s: %w", cfg.GlobalCtrl, err)
 	}
 	l.g = g
-	if err := g.RequestOK(interfaceAddCmd(cfg.IfName, cfg.CtrlDir), 3*time.Second); err != nil {
+	if err := l.requestOK(interfaceAddCmd(cfg.IfName, cfg.CtrlDir), 3*time.Second); err != nil {
 		// A pre-existing adoption answers with an error we tolerate; anything
 		// else is fatal. Probe with a STATUS to decide.
-		if _, serr := g.Request(l.ifpfx+"STATUS", 2*time.Second); serr != nil {
+		if _, serr := l.Observe(); serr != nil {
 			return nil, fmt.Errorf("backhaul: INTERFACE_ADD %s: %w", cfg.IfName, err)
 		}
 	}
 
 	// 3. Configure the SAE network over the interface (via the global socket).
 	if qsdkMesh != "" {
-		if err := g.RequestOK(l.ifpfx+"SET sae_pwe 1", 2*time.Second); err != nil {
+		if err := l.requestOK(l.ifpfx+"SET sae_pwe 1", 2*time.Second); err != nil {
 			return nil, fmt.Errorf("backhaul: enable H2E on owned Multi-AP station: %w", err)
 		}
-		pwe, err := g.Request(l.ifpfx+"GET sae_pwe", 2*time.Second)
+		pwe, err := l.request(l.ifpfx+"GET sae_pwe", 2*time.Second)
 		if err != nil || strings.TrimSpace(pwe) != "1" {
 			return nil, errors.New("backhaul: owned Multi-AP station did not confirm H2E")
 		}
 	} else {
-		_ = g.RequestOK(l.ifpfx+"SET sae_pwe 2", 2*time.Second)
+		_ = l.requestOK(l.ifpfx+"SET sae_pwe 2", 2*time.Second)
 	}
-	reply, err := g.Request(l.ifpfx+"ADD_NETWORK", 3*time.Second)
+	reply, err := l.request(l.ifpfx+"ADD_NETWORK", 3*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("backhaul: ADD_NETWORK: %w", err)
 	}
@@ -148,7 +174,7 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	}
 	l.netID = netID
 	for _, cmd := range netCommands(cfg, netID) {
-		if err := g.RequestOK(l.ifpfx+cmd, 2*time.Second); err != nil {
+		if err := l.requestOK(l.ifpfx+cmd, 2*time.Second); err != nil {
 			return nil, fmt.Errorf("backhaul: configure owned supplicant network: %w", err)
 		}
 	}
@@ -214,6 +240,21 @@ func (l *Link) Observe() (LinkStatus, error) {
 		return LinkStatus{}, err
 	}
 	return observeStatus(l.cfg, st)
+}
+
+// CarrierAfterStatusError checks the identity and carrier of the original
+// station when the supplicant cannot answer. A reused name belongs to a
+// different netdev and must be detached from the manager without teardown.
+func (l *Link) CarrierAfterStatusError() (gone, down bool) {
+	if l == nil || l.ifindex <= 0 {
+		return false, false
+	}
+	carrier, err := os.ReadFile("/sys/class/net/" + l.cfg.IfName + "/carrier")
+	idx, idxErr := nlwifi.IfIndex(l.cfg.IfName)
+	if os.IsNotExist(idxErr) || (idxErr == nil && idx != l.ifindex) {
+		return true, false
+	}
+	return false, idxErr == nil && err == nil && strings.TrimSpace(string(carrier)) == "0"
 }
 
 // Reconnecting reports whether the supplicant is itself working to bring the
@@ -470,6 +511,7 @@ func (l *Link) Detach() {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.retryPath = ""
 	if l.g != nil {
 		l.g.Close()
 		l.g = nil
@@ -490,15 +532,18 @@ func (l *Link) Teardown() error {
 		}
 	}
 	l.mu.Lock()
-	if l.g != nil {
+	if l.g != nil || l.retryPath != "" {
 		// Remove any configured networks on the interface, then de-adopt it from
 		// the global supplicant. "all" covers both a link we formed (known netID)
 		// and one we merely Attach-ed to. Results are best-effort: the interface
 		// or networks may already be gone.
-		_, _ = l.g.Request(l.ifpfx+"REMOVE_NETWORK all", 2*time.Second)
-		_, _ = l.g.Request("INTERFACE_REMOVE "+l.cfg.IfName, 2*time.Second)
-		l.g.Close()
-		l.g = nil
+		_, _ = l.requestLocked(l.ifpfx+"REMOVE_NETWORK all", 2*time.Second)
+		_, _ = l.requestLocked("INTERFACE_REMOVE "+l.cfg.IfName, 2*time.Second)
+		if l.g != nil {
+			l.g.Close()
+			l.g = nil
+		}
+		l.retryPath = ""
 	}
 	l.mu.Unlock()
 	if err := delVdevByName(l.cfg.IfName); err != nil {

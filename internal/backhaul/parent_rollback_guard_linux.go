@@ -83,7 +83,7 @@ func (s ParentRollbackSpec) validAt(now time.Duration) bool {
 		s.DeadlineUptime > now && s.DeadlineUptime-now <= 125*time.Second
 }
 
-func readParentProfile(conn *hostapd.Conn, pfx, id string) (parentProfileFingerprint, error) {
+func readParentProfile(request func(string, time.Duration) (string, error), pfx, id string) (parentProfileFingerprint, error) {
 	var fp parentProfileFingerprint
 	for _, field := range []struct {
 		name string
@@ -92,7 +92,7 @@ func readParentProfile(conn *hostapd.Conn, pfx, id string) (parentProfileFingerp
 		{"ssid", &fp.SSID}, {"key_mgmt", &fp.KeyMgmt},
 		{"ieee80211w", &fp.PMF}, {"bssid", &fp.BSSID},
 	} {
-		value, err := conn.Request(pfx+"GET_NETWORK "+id+" "+field.name, 2*time.Second)
+		value, err := request(pfx+"GET_NETWORK "+id+" "+field.name, 2*time.Second)
 		if err != nil || strings.HasPrefix(strings.TrimSpace(value), "FAIL") {
 			return parentProfileFingerprint{}, ErrParentTrialInvalid
 		}
@@ -116,11 +116,11 @@ func guardReadback(s ParentRollbackSpec, requireOld bool) (string, error) {
 	}
 	defer conn.Close()
 	pfx := "IFNAME=" + s.IfName + " "
-	oldFP, err := readParentProfile(conn, pfx, s.OldID)
+	oldFP, err := readParentProfile(conn.Request, pfx, s.OldID)
 	if err != nil || oldFP != s.OldProfile {
 		return "", ErrParentTrialInvalid
 	}
-	newFP, err := readParentProfile(conn, pfx, s.TargetID)
+	newFP, err := readParentProfile(conn.Request, pfx, s.TargetID)
 	if err != nil || newFP != s.NewProfile {
 		return "", ErrParentTrialInvalid
 	}

@@ -62,7 +62,7 @@ func rootOwned(info os.FileInfo) bool {
 // Link. The caller must hold its manager work gate, atomically swap the link,
 // and mark ownership only after this function succeeds.
 func ClaimAdoptedParentLink(l *Link, proof ParentOwnershipProof) (*Link, error) {
-	if l == nil || proof == nil || l.g == nil || l.netID != "" || l.ifindex <= 0 ||
+	if l == nil || proof == nil || !l.attached() || l.netID != "" || l.ifindex <= 0 ||
 		l.cfg.SSID == "" || l.cfg.SAEPassword == "" {
 		return nil, ErrParentTrialInvalid
 	}
