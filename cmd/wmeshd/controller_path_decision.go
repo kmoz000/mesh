@@ -81,7 +81,11 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		if !active || trial.Directive != p.Directive || trial.AgentBoot != p.Boot {
 			return coord.ScheduleReconcileRequired
 		}
-		if trial.FirstIssuedAt.IsZero() && a.control.ExpireUnissuedPathDirective(p.Node, p.Boot, p.Directive.ID, now) {
+		// A queued directive occupies the shared slot, but only a directive
+		// issued to the child can disrupt its link and start its hold-down.
+		if !trial.FirstIssuedAt.IsZero() {
+			a.lastAttempt[p.Node] = trial.FirstIssuedAt
+		} else if a.control.ExpireUnissuedPathDirective(p.Node, p.Boot, p.Directive.ID, now) {
 			a.pending = nil
 			return coord.ScheduleNoEligibleProposal
 		}
@@ -182,7 +186,6 @@ func (a *controllerPathActor) Tick(local trustedRootPathAPs, nodes []controller.
 		return coord.ScheduleNoEligibleProposal
 	}
 	a.pending = &decision
-	a.lastAttempt[decision.Node] = now
 	a.nextID++
 	return coord.ScheduleReady
 }

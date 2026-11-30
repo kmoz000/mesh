@@ -469,3 +469,50 @@ func TestAutomaticParentReleasesNeverIssuedCommand(t *testing.T) {
 		t.Fatal("expired unsent directive retained the mesh-wide slot or reused its ID")
 	}
 }
+
+func TestUnissuedParentTrialAllowsFreshProposalAfterExpiry(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	policy.ExploreDegraded = true
+	policy.HoldDown = 30 * time.Second
+	nodes[1].Links[0].RetryPermil = 180
+	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
+	control := &fakePathControl{}
+	actor := newControllerPathActor(root, control, proof, policy)
+	if status := actor.Tick(local, nodes, applied, now); status != coord.ScheduleReady {
+		t.Fatal(status)
+	}
+	control.trial.FirstIssuedAt = time.Time{}
+	next := now.Add(11 * time.Second)
+	actor.Tick(local, nodes, applied, next)
+	local.ObservedAt = next
+	for i := range nodes {
+		nodes[i].LastReport = next
+		nodes[i].Sequence++
+		parent := applied[nodes[i].ID]
+		parent.SeenAt = next
+		applied[nodes[i].ID] = parent
+	}
+	if status := actor.Tick(local, nodes, applied, next); status != coord.ScheduleReady || control.armed.Directive.ID != 2 {
+		t.Fatalf("fresh degraded path suppressed after unsent directive expired: %s id=%d", status, control.armed.Directive.ID)
+	}
+}
+
+func TestParentHoldDownStartsAtFirstIssue(t *testing.T) {
+	root, local, nodes, applied, proof, now, policy := pathDecisionFixture()
+	policy.ExploreDegraded = true
+	policy.HoldDown = 30 * time.Second
+	nodes[1].Links[0].RetryPermil = 180
+	nodes[1].PathTelemetry.TrialReadiness.ServiceMeasureReady = true
+	control := &fakePathControl{}
+	actor := newControllerPathActor(root, control, proof, policy)
+	if status := actor.Tick(local, nodes, applied, now); status != coord.ScheduleReady {
+		t.Fatal(status)
+	}
+	issued := now.Add(5 * time.Second)
+	control.trial.FirstIssuedAt = issued
+	actor.Tick(local, nodes, applied, issued.Add(time.Second))
+	if actor.parentTrialAllowed(control.armed, issued.Add(policy.HoldDown-time.Nanosecond)) ||
+		!actor.parentTrialAllowed(control.armed, issued.Add(policy.HoldDown)) {
+		t.Fatal("child hold-down must run for the complete interval from first issue")
+	}
+}
