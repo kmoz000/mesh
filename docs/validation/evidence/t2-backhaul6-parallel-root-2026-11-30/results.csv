@@ -1,0 +1,5 @@
+mode,direction,receiver_bytes,whole_window_s,whole_window_Mbps,sum_receiver_Mbps,tcp_retrans,rtt_samples,rtt_timeouts,rtt_p95_ms,max_rtt_ms,root_core_busy_pct_0_1_2_3,root_core_softirq_pct_0_1_2_3,iperf_process_local_cpu_pct,iperf_process_remote_cpu_pct
+singleP8,up,1382874752,8.06,1372.580,1382.503,1,62,0,4.756,5.458,19.9/11.1/98.5/15.0,6.3/3.9/96.5/4.5,6.3,48.6
+singleP8,down,1413633168,8.18,1382.526,1413.628,0,65,0,6.41,11.7,74.4/14.8/97.7/11.7,9.2/5.1/96.7/0.2,62.9,4.8
+multi,up,1681491448,8.05,1671.047,1680.159,0,63,0,5.202,6.248,15.2/17.8/96.6/12.7,6.7/5.9/94.9/3.2,1.9/1.9/1.2/1.9,16.5/15.7/7.1/14.2
+multi,down,1512644512,8.17,1481.170,1512.627,0,60,0,8.078,14.056,35.7/32.9/97.9/40.5,7.4/8.3/96.7/3.4,18.5/16.0/13.2/18.7,1.4/1.2/1.0/1.4
