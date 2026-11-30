@@ -2,7 +2,7 @@
 
 The public landing page at `aiwifimesh.wantastic.app` describes the T2 v0.1.0
 single-link backhaul as measured and labels AI prediction, MLO, roaming and
-wired failover experimental. A later release may remove an experimental label
+wired failover experimental. The regular agent recovered a dedicated routed service during both a running outage and a cold-start outage in an [OpenWrt multi-link simulation](evidence/agent-service-route-2026-11-30/README.md). A later release may remove an experimental label
 only when the corresponding gate below passes on a fixed source digest. Each
 result must include hardware/firmware, actual radio capabilities and channel,
 topology, traffic endpoints, raw samples, failures and rollback outcome.

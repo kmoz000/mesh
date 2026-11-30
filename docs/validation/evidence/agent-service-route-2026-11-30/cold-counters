@@ -1,0 +1,7 @@
+table netdev ca_service {
+	chain primary {
+		type filter hook ingress device "mld0" priority filter; policy accept;
+		tcp dport 8080 tcp flags & (syn | ack) == syn counter packets 4 bytes 240 drop
+		ip saddr 198.18.78.2 icmp type echo-request counter packets 42 bytes 1512 drop
+	}
+}

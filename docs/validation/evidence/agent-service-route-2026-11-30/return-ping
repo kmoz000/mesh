@@ -1,0 +1,5 @@
+PING 198.18.78.1 (198.18.78.1) from 198.18.78.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2051ms
+rtt min/avg/max/mdev = 0.053/0.093/0.131/0.031 ms

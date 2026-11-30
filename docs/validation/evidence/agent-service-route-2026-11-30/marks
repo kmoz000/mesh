@@ -1,0 +1,11 @@
+loss 2540.77
+fallback 2543.21
+stopped 2546.10
+held 2551.23
+restored 2551.29
+returned 2552.74
+cold_stop 2554.92
+cold_loss 2554.92
+cold_fallback 2557.08
+cold_restored 2559.15
+cold_returned 2563.68
