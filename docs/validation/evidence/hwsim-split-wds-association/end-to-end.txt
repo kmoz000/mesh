@@ -1,19 +1,19 @@
 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
 Station 02:00:00:00:00:00 (on ap24)
-2 packets transmitted, 2 received, 0% packet loss, time 1057ms
+2 packets transmitted, 2 received, 0% packet loss, time 1062ms
 0a:ca:37:01:00:01 dev ap24.sta1 master br-c24w 
 flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
 Station 02:00:00:00:02:00 (on ap5)
-2 packets transmitted, 2 received, 0% packet loss, time 1029ms
+2 packets transmitted, 2 received, 0% packet loss, time 1032ms
 0a:ca:37:02:00:01 dev ap5.sta1 master br-c24w 
-pre_set {name=cawds24 ifindex=31 phy=2 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
-post_verify {name=cawds24 ifindex=31 phy=2 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
-created=cawds24 ifindex=31 phy=2 mac=02:00:00:00:00:00 fouraddr=on admin=down
-pre_set {name=cawds25 ifindex=32 phy=4 type=2 mac=02:00:00:00:02:00 fouraddr=on} admin=down unassociated=true
-post_verify {name=cawds25 ifindex=32 phy=4 type=2 mac=02:00:00:00:02:00 fouraddr=on} admin=down unassociated=true
-created=cawds25 ifindex=32 phy=4 mac=02:00:00:00:02:00 fouraddr=on admin=down
-simultaneous {name=cawds24 ifindex=31 phy=2 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
-simultaneous {name=cawds25 ifindex=32 phy=4 type=2 mac=02:00:00:00:02:00 fouraddr=on} admin=down unassociated=true
+pre_set {name=cawds24 ifindex=38 phy=2 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+post_verify {name=cawds24 ifindex=38 phy=2 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+created=cawds24 ifindex=38 phy=2 mac=02:00:00:00:00:00 fouraddr=on admin=down
+pre_set {name=cawds25 ifindex=39 phy=4 type=2 mac=02:00:00:00:02:00 fouraddr=on} admin=down unassociated=true
+post_verify {name=cawds25 ifindex=39 phy=4 type=2 mac=02:00:00:00:02:00 fouraddr=on} admin=down unassociated=true
+created=cawds25 ifindex=39 phy=4 mac=02:00:00:00:02:00 fouraddr=on admin=down
+simultaneous {name=cawds24 ifindex=38 phy=2 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+simultaneous {name=cawds25 ifindex=39 phy=4 type=2 mac=02:00:00:00:02:00 fouraddr=on} admin=down unassociated=true
 held_pair=ready
 protected_association peer=02:00:00:00:01:00 station=02:00:00:00:00:00 bridge=br-a24w bridge_mac=02:ca:37:01:00:01 forwarded_source=0a:ca:37:01:00:01 service=198.18.54.2->198.18.54.1
 protected_association peer=02:00:00:00:03:00 station=02:00:00:00:02:00 bridge=br-b24w bridge_mac=02:ca:37:02:00:01 forwarded_source=0a:ca:37:02:00:01 service=198.18.55.2->198.18.55.1
