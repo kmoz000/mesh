@@ -128,3 +128,24 @@ func TestApplicationBudgetAndLegacyTier(t *testing.T) {
 		t.Fatal("pooled distinct transaction kinds")
 	}
 }
+
+func TestApplicationSearchRelativeFloor(t *testing.T) {
+	offer := uint64(10000)
+	fast := uint64(9800)
+	zero := float64(0)
+	l := Limits{Application: &ApplicationBudget{"tcp_echo", 80}, P95: 10, Loss: &zero, Samples: 20, Repeats: 2, MinOfferedDeliveryPct: 98}
+	m := Measured{}
+	r := Window{Receiver: &fast, Point: Point{Profile: "paced", OfferedBPS: &offer}, Application: appTrial(20)}
+	for i := 0; i < 2; i++ {
+		if err := m.observe(r, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !m.Qualified {
+		t.Fatal("exact delivery floor failed")
+	}
+	fast--
+	if err := m.observe(r, l); err != nil || m.Qualified || m.Fail != 1 || m.overBudget != 0 {
+		t.Fatalf("goodput shortfall %+v: %v", m, err)
+	}
+}

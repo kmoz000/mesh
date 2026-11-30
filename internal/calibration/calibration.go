@@ -49,14 +49,15 @@ type Window struct {
 }
 
 type Limits struct {
-	Application   *ApplicationBudget `json:"application_probe,omitempty"`
-	RetransPerGiB *float64           `json:"max_tcp_retransmits_per_gib,omitempty"`
-	P95           float64            `json:"max_p95_ms"`
-	Loss          *float64           `json:"max_loss_pct"`
-	Samples       int                `json:"min_probes"`
-	Repeats       int                `json:"min_repeats"`
-	Floor         uint64             `json:"min_receiver_bps"`
-	Gain          float64            `json:"min_gain_pct"`
+	MinOfferedDeliveryPct float64            `json:"min_offered_delivery_pct,omitempty"`
+	Application           *ApplicationBudget `json:"application_probe,omitempty"`
+	RetransPerGiB         *float64           `json:"max_tcp_retransmits_per_gib,omitempty"`
+	P95                   float64            `json:"max_p95_ms"`
+	Loss                  *float64           `json:"max_loss_pct"`
+	Samples               int                `json:"min_probes"`
+	Repeats               int                `json:"min_repeats"`
+	Floor                 uint64             `json:"min_receiver_bps"`
+	Gain                  float64            `json:"min_gain_pct"`
 }
 
 type Search struct {
@@ -239,7 +240,8 @@ func (m *Measured) observe(r Window, l Limits) error {
 		m.Incomplete++
 	default:
 		m.safe++
-		if goodput == 0 || goodput < l.Floor {
+		belowOffer := r.OfferedBPS != nil && float64(goodput)/float64(*r.OfferedBPS)*100 < l.MinOfferedDeliveryPct
+		if goodput == 0 || goodput < l.Floor || belowOffer {
 			m.Fail++
 		} else {
 			m.Pass++
@@ -258,6 +260,9 @@ func (m *Measured) observe(r Window, l Limits) error {
 
 func Evaluate(c Campaign) (map[string]Result, error) {
 	l := c.Limits
+	if math.IsNaN(l.MinOfferedDeliveryPct) || l.MinOfferedDeliveryPct < 0 || l.MinOfferedDeliveryPct > 100 {
+		return nil, errors.New("minimum offered delivery percentage must be between 0 and 100")
+	}
 	if l.Application != nil && (!l.Application.valid() || l.P95 > l.Application.DeadlineMS) {
 		return nil, errors.New("application probe requires a supported transaction and a finite deadline at least as large as the p95 budget")
 	}
