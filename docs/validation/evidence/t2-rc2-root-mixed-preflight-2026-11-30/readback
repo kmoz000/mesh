@@ -1,0 +1,20 @@
+before_pid=5242
+59e9b2e64d237c167b34d3267c8c6f12ea889db7d8acab631739a7302b25d1c1  /etc/config/wmesh
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+a3f0ce8e57ea63b843c9f94b72d7e7f8a5389354008509550e8b0486c96e35f1  /etc/init.d/wmeshd
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+351640.16 1376954.72
+cameshd v0.2.0-rc.2
+file=binding.json rc=0 output=
+file=real.json rc=0 output=
+file=synthetic.json rc=1 output=wmeshd parent-capable: controller: no authorized administrative station bindings
+/usr/sbin/wmeshd
+after_pid=5242
+keystore_config_daemon_unchanged
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+connected_time=4581
+1
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+351640.35 1376955.27
