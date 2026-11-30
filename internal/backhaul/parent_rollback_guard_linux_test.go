@@ -3,6 +3,7 @@
 package backhaul
 
 import (
+	"context"
 	"net"
 	"os"
 	"path/filepath"
@@ -36,6 +37,9 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 	current := "0"
 	selectOld := 0
 	removeCalls := 0
+	oldProfileBSSID := formatCandidateMAC(oldParent.BSSID)
+	rejoinedCandidate := false
+	roams := 0
 	targetProfileBSSID := formatCandidateMAC(newParent.BSSID)
 	go func() {
 		var buf [512]byte
@@ -52,7 +56,9 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 			}
 			switch cmd {
 			case "STATUS":
-				if current == "0" {
+				if current == "0" && rejoinedCandidate {
+					reply = "id=0\nssid=mesh\nbssid=" + formatCandidateMAC(newParent.BSSID) + "\nfreq=5955\nwpa_state=COMPLETED\n"
+				} else if current == "0" {
 					reply = "id=0\nssid=mesh\nbssid=" + formatCandidateMAC(oldParent.BSSID) + "\nfreq=5180\nwpa_state=COMPLETED\n"
 				} else if current == "" {
 					reply = "wpa_state=SCANNING\n"
@@ -68,9 +74,13 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 			case "GET_NETWORK 0 ieee80211w", "GET_NETWORK 1 ieee80211w":
 				reply = "2\n"
 			case "GET_NETWORK 0 bssid":
-				reply = formatCandidateMAC(oldParent.BSSID) + "\n"
+				reply = oldProfileBSSID + "\n"
 			case "GET_NETWORK 1 bssid":
 				reply = targetProfileBSSID + "\n"
+			case "ROAM " + formatCandidateMAC(oldParent.BSSID):
+				rejoinedCandidate = false
+				roams++
+				reply = "OK\n"
 			case "SELECT_NETWORK 0":
 				current, selectOld, reply = "0", selectOld+1, "OK\n"
 			}
@@ -147,6 +157,30 @@ func TestDetachedGuardRestoresOnExpiryWithoutDaemon(t *testing.T) {
 		t.Fatal("unassociated target did not restore original profile")
 	}
 
+	// The daemon re-selected the old wildcard profile before dying. The
+	// supplicant picked the failed candidate while keeping that old ID.
+	mu.Lock()
+	oldProfileBSSID = "any"
+	mu.Unlock()
+	spec.OldProfile.BSSID = "any"
+	spec.DeadlineUptime = deadline()
+	wildcard, err := startDetachedParentGuardWith(exe, []string{"-test.run=^TestDetachedGuardHelperProcess$"}, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	rejoinedCandidate = true
+	mu.Unlock()
+	if err := wildcard.cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	exact := !rejoinedCandidate && roams == 1 && selectOld == 2 && removeCalls == 0
+	mu.Unlock()
+	if !exact {
+		t.Fatal("guard accepted old network ID while still on failed candidate")
+	}
+
 	// Reuse the fake supplicant for another expiry. A foreign actor replacing
 	// the target profile ID must prevent the detached guard from selecting or
 	// deleting any profile.
@@ -178,5 +212,20 @@ func TestGuardRejectsAmbiguousSelection(t *testing.T) {
 		if onlyGuardTargetSelected(foreign, s) {
 			t.Fatalf("accepted %q", foreign)
 		}
+	}
+}
+
+func TestParentReturnRequiresOriginalBSS(t *testing.T) {
+	foreign := "id=0\nssid=mesh\nbssid=02:00:00:00:77:00\nfreq=5180\nwpa_state=COMPLETED\n"
+	read := func(cmd string, timeout time.Duration) (string, error) {
+		if cmd != "STATUS" {
+			t.Fatalf("unexpected action on unrelated AP: %q", cmd)
+		}
+		return foreign, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	if err := awaitParentReturn(ctx, read, "", "0", oldParent, "1", newParent); err == nil {
+		t.Fatal("accepted a different AP on the original network ID")
 	}
 }

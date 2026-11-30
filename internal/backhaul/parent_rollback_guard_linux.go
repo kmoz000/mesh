@@ -3,6 +3,7 @@
 package backhaul
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -223,10 +224,54 @@ func guardStatusMatches(status string, a ParentAssociation) bool {
 		strings.EqualFold(statusField(status, "bssid"), formatCandidateMAC(a.BSSID))
 }
 
+// SELECT_NETWORK can reconnect an unpinned source profile to the very BSS
+// whose forwarding failed. Steer that association back once, preserving the
+// original profile policy. Only the exact completed source association ends
+// recovery, including when the daemon selected the old ID before it died.
+func awaitParentReturn(ctx context.Context, request func(string, time.Duration) (string, error),
+	pfx, oldID string, old ParentAssociation, failedID string, failed ParentAssociation) error {
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	steered := false
+	for ctx.Err() == nil {
+		status, err := request(pfx+"STATUS", 2*time.Second)
+		if err == nil && statusComplete(status) && statusField(status, "id") == oldID {
+			if guardStatusMatches(status, old) {
+				return ctx.Err()
+			}
+			if !steered && failedID != "" && guardStatusMatches(status, failed) {
+				source, err := readParentProfile(request, pfx, oldID)
+				if err != nil || source.BSSID != "any" || !source.matchesAssociation(old) {
+					return ErrParentTrialInvalid
+				}
+				target, err := readParentProfile(request, pfx, failedID)
+				if err != nil || target.BSSID == "any" || !target.matchesAssociation(failed) {
+					return ErrParentTrialInvalid
+				}
+				// Fingerprinting takes several socket reads. Verify the current
+				// profile and BSS again immediately before the one-shot command.
+				current, err := request(pfx+"STATUS", 2*time.Second)
+				if err == nil && ctx.Err() == nil && statusComplete(current) &&
+					statusField(current, "id") == oldID && guardStatusMatches(current, failed) {
+					steered = true
+					// A timeout can follow a successful command. Only STATUS
+					// proves completion; never replay an ambiguous request.
+					_, _ = request(pfx+"ROAM "+formatCandidateMAC(old.BSSID), 2*time.Second)
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+		}
+	}
+	return ctx.Err()
+}
+
 // RunParentRollbackGuard is invoked by a detached copy of wmeshd. It signals
 // readiness only after independently verifying old association, both exact
 // profiles, interface index, and router boot. On expiry it may SELECT only the
-// old profile; it never deletes any network or changes addresses/routes.
+// old profile and steer it back to its previous BSS after a wildcard rejoin.
 func RunParentRollbackGuard(encoded string, ready io.Writer) error {
 	var s ParentRollbackSpec
 	now, err := parentGuardUptime()
@@ -250,9 +295,9 @@ func RunParentRollbackGuard(encoded string, ready io.Writer) error {
 			break // Already armed. Attempt the ownership-checked restore immediately.
 		}
 	}
-	// Recheck all ownership evidence immediately before the sole mutation.
+	// Recheck ownership before restoring the selected profile.
 	id, err := guardReadback(s, false)
-	if err != nil || id == s.OldID {
+	if err != nil {
 		return err
 	}
 	conn, err := hostapd.Open(s.GlobalCtrl)
@@ -260,19 +305,15 @@ func RunParentRollbackGuard(encoded string, ready io.Writer) error {
 		return err
 	}
 	defer conn.Close()
-	if err := conn.RequestOK("IFNAME="+s.IfName+" SELECT_NETWORK "+s.OldID, 2*time.Second); err != nil {
-		return err
-	}
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		status, err := conn.Request("IFNAME="+s.IfName+" STATUS", 2*time.Second)
-		if err == nil && statusField(status, "id") == s.OldID &&
-			statusComplete(status) && guardStatusMatches(status, s.Old) {
-			return nil
+	pfx := "IFNAME=" + s.IfName + " "
+	if id != s.OldID {
+		if err := conn.RequestOK(pfx+"SELECT_NETWORK "+s.OldID, 2*time.Second); err != nil {
+			return err
 		}
-		time.Sleep(200 * time.Millisecond)
 	}
-	return errors.New("backhaul: detached guard could not confirm old parent")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return awaitParentReturn(ctx, conn.Request, pfx, s.OldID, s.Old, s.TargetID, s.Target)
 }
 
 // DetachedParentGuard is a separate process, not a goroutine in the daemon.

@@ -31,21 +31,22 @@ type ParentForwardVerifier interface {
 // Only a link created by Form has a known network ID and may use this backend.
 // The manager must exclude its self-heal worker for the whole transaction.
 type OwnedLinkParentTrial struct {
-	link             *Link
-	network          ParentNetworkGuard
-	forward          ParentForwardVerifier
-	promote          func(oldLink, newLink *Link) error
-	mu               sync.Mutex
-	oldID            string
-	targetID         string
-	oldConfig        Config
-	oldNetwork       ParentNetworkState
-	oldAssociation   ParentAssociation
-	expectedOldBSSID [6]byte
-	guardDeadline    time.Duration
-	detachedGuard    *DetachedParentGuard
-	newLink          *Link
-	promoted         bool
+	link              *Link
+	network           ParentNetworkGuard
+	forward           ParentForwardVerifier
+	promote           func(oldLink, newLink *Link) error
+	mu                sync.Mutex
+	oldID             string
+	targetID          string
+	oldConfig         Config
+	oldNetwork        ParentNetworkState
+	targetAssociation ParentAssociation
+	oldAssociation    ParentAssociation
+	expectedOldBSSID  [6]byte
+	guardDeadline     time.Duration
+	detachedGuard     *DetachedParentGuard
+	newLink           *Link
+	promoted          bool
 }
 
 func NewOwnedLinkParentTrial(l *Link, network ParentNetworkGuard, forward ParentForwardVerifier,
@@ -179,6 +180,7 @@ func (o *OwnedLinkParentTrial) Join(ctx context.Context, target ParentAssociatio
 	if id == "" || id == o.oldID {
 		return ErrParentTrialInvalid
 	}
+	o.targetAssociation = target
 	o.targetID = id // rollback removes even a partially configured profile
 	cfg := o.oldConfig
 	cfg.BSSID = formatCandidateMAC(target.BSSID)
@@ -304,7 +306,7 @@ func (o *OwnedLinkParentTrial) Restore(ctx context.Context, snap ParentTrialSnap
 		if first == nil {
 			first = err
 		}
-	} else if err := o.waitExact(ctx, snap.Association, o.oldID); err != nil {
+	} else if err := awaitParentReturn(ctx, o.link.request, o.link.ifpfx, o.oldID, snap.Association, o.targetID, o.targetAssociation); err != nil {
 		if first == nil {
 			first = err
 		}
