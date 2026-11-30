@@ -1,5 +1,4 @@
 """Fit a peer-direction invariant challenger from verified previous field campaigns."""
-import hashlib
 import json
 import math
 import sys
@@ -9,7 +8,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from native_demand import inputs, service_windows
-from causal_demand import raw
 
 def features(a):
     tx, rx, prior, change = a
