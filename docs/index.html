@@ -936,7 +936,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
       In a three-node OpenWrt simulation, the relay saw a strong −14&nbsp;dBm signal while service connections exceeded its 5&nbsp;ms budget. It switched parents after three slow connections. TCP setup fell from 14–15&nbsp;ms to 0.10–0.12&nbsp;ms. The longest gap between ping replies was 422&nbsp;ms.
       <a href="validation/evidence/t2-root-parent-handover/durable/README.md">Two-router hardware deployment</a> ·
       <a href="validation/evidence/hwsim-parent-service-budget/README.md">Three-node simulation and disabled control</a> ·
-      <a href="validation/evidence/hwsim-split-uplink-parents/README.md">Four-role handoff across two bands</a> · <a href="validation/evidence/t2-split-wds-upstreams/README.md">Simultaneous protected forwarding on the two T2s at 2.4 and 5 GHz</a>.</p>
+      <a href="validation/evidence/hwsim-split-uplink-parents/README.md">Four-role handoff across two bands</a> · <a href="validation/evidence/t2-split-wds-upstreams/README.md">Simultaneous protected forwarding on the two T2s at 2.4 and 5 GHz</a>. QSDK also allocated two additional 5 GHz AP interfaces beside the connected station while both upstreams continued forwarding. Both new interfaces stayed down during this check. <a href="validation/evidence/t2-front-pair-admission/README.md">Physical AP interface admission</a>.</p>
   </div>
   <figure class="plate reveal" style="margin-bottom:20px">
     <div class="cap"><span>PLATE A · <b>Mesh topology</b></span><span>controller · agents · 6 GHz backhaul</span></div>
