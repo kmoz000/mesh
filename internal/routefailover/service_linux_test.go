@@ -96,6 +96,20 @@ func TestLinuxManagersExcludeCompetingRouteOwner(t *testing.T) {
 	b.Close()
 }
 
+func TestLinuxManagersExcludeSameServiceHostAcrossDifferentAddresses(t *testing.T) {
+	aCfg := Config{MLO: "mld0", Single: "sta0", Address: "198.18.20.2/30", Gateway: "198.18.20.1", ServiceHost: "198.18.30.1"}
+	bCfg := Config{MLO: "mld1", Single: "sta1", Address: "198.18.21.2/30", Gateway: "198.18.21.1", ServiceHost: "198.18.30.1"}
+	a, err := NewLinuxOwner(aCfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if b, err := NewLinuxOwner(bCfg); err == nil {
+		b.Close()
+		t.Fatal("competing service host owner admitted")
+	}
+}
+
 func TestServiceFallbackLeavesHealthyPrimaryAlone(t *testing.T) {
 	f := initialOps()
 	m := testManager(t, f)

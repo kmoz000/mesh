@@ -25,6 +25,9 @@ type ServicePolicy struct {
 
 func (p ServicePolicy) Validate(cfg Config) error {
 	primary := netip.MustParsePrefix(cfg.Address).Addr()
+	if cfg.ServiceHost != "" && p.Endpoint.Addr().String() != cfg.ServiceHost {
+		return errors.New("service endpoint must match the dedicated service host route")
+	}
 	if !p.StandbySource.Is4() || !p.Endpoint.Addr().Is4() || p.Endpoint.Port() == 0 ||
 		!p.StandbySource.IsGlobalUnicast() || !p.Endpoint.Addr().IsGlobalUnicast() ||
 		primary == p.StandbySource || primary == p.Endpoint.Addr() || p.StandbySource == p.Endpoint.Addr() {

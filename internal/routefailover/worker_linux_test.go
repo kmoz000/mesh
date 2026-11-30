@@ -19,6 +19,18 @@ func testServicePolicy() ServicePolicy {
 	}
 }
 
+func TestServiceHostRequiresExactProbeEndpoint(t *testing.T) {
+	cfg := Config{Address: "10.98.98.2/30", ServiceHost: "10.98.98.1"}
+	p := testServicePolicy()
+	if err := p.Validate(cfg); err != nil {
+		t.Fatalf("matching endpoint rejected: %v", err)
+	}
+	p.Endpoint = netip.MustParseAddrPort("198.18.20.1:8080")
+	if err := p.Validate(cfg); err == nil {
+		t.Fatal("mismatched service endpoint accepted")
+	}
+}
+
 func fallbackOps() *fakeOps {
 	return &fakeOps{addr: map[string]bool{"wmbhsta0": true},
 		routes: []Route{{Gateway: "10.98.98.1", Device: "wmbhsta0", Metric: 100}}}

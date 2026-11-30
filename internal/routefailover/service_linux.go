@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/netip"
 	"os/exec"
+	"sort"
 	"strings"
 	"syscall"
 	"time"
@@ -26,12 +27,31 @@ func NewLinuxOwner(cfg Config) (*Manager, error) {
 		return nil, err
 	}
 	ip := netip.MustParsePrefix(m.cfg.Address).Addr()
-	c, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: "@cameshd-route-" + ip.String(), Net: "unixgram"})
-	if err != nil {
-		return nil, fmt.Errorf("routefailover: acquire dedicated address %s: %w", ip, err)
+	keys := []string{"@cameshd-route-" + ip.String()}
+	if m.cfg.ServiceHost != "" {
+		keys = append(keys, "@cameshd-route-host-"+m.cfg.ServiceHost)
 	}
-	m.lease = c
+	sort.Strings(keys)
+	var leases routeLeases
+	for _, key := range keys {
+		c, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: key, Net: "unixgram"})
+		if err != nil {
+			_ = leases.Close()
+			return nil, fmt.Errorf("routefailover: acquire dedicated route %s: %w", key, err)
+		}
+		leases = append(leases, c)
+	}
+	m.lease = leases
 	return m, nil
+}
+
+type routeLeases []io.Closer
+
+func (leases routeLeases) Close() error {
+	for _, lease := range leases {
+		_ = lease.Close()
+	}
+	return nil
 }
 
 func (m *Manager) Close() {
