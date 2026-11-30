@@ -19,12 +19,17 @@ requests arriving without that mark were dropped. The pretrial drop counter
 was zero. Thus the rollback arm tested a candidate-only service failure while
 the original path remained usable.
 
-The stronger-candidate variant attempted to set relay AP power lower and
-required an actual leaf scan with root RSSI at least 15 dB stronger than
-relay before starting the controller. That guest stopped answering SSH at the
-banner stage before it produced a validated scan/outcome receipt. The variant
-is retained in the reproducer, but **no stronger-candidate rollback claim**
-is made from that aborted attempt.
+The stronger-candidate variant lowered only the simulated relay AP's
+transmit power and required an actual leaf scan with root RSSI at least
+15 dB stronger before starting the controller. Its first attempt made the
+guest stop answering SSH at the banner stage. After a disposable guest
+restart, the bounded retry reached the scan gate but exited before
+`SCAN_ROOT_STRONGER`, before the candidate fault, and before a controller
+trial. The leaf was still on the old relay at −50 dBm. The scan's exact
+two-RSSI values were not captured, so this is a failed setup rather than a
+measured stronger-candidate rollback. Both attempts were torn down; the
+second abort receipt is archived. **No stronger-candidate rollback claim**
+is made.
 
 ## Reproduce
 
@@ -36,9 +41,10 @@ the controller and leaf logs/readbacks, and runs `lab down` in a `finally`
 block. The stronger arm refuses to proceed without both BSSIDs in the leaf's
 scan and a measured signal gap of at least 15 dB.
 
-The three completed raw receipts are in
+The three completed raw receipts and one aborted setup receipt are in
 `evidence/parent-unpinned-admission-2026-11-30/*.json.gz`. The first two
 receipts predate the runner's later extra `leaf_root_ping` field; their
 setup output itself records `STAGE_leaf_reach` and the returned wait time.
 All three runs finished with the lab down before the next run. The aborted
 stronger arm required terminating its unresponsive disposable QEMU guest.
+The bounded retry ran `lab down` and left `/lab/phys` absent.
