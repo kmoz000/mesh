@@ -131,7 +131,16 @@ func replayRuleStudent(base *MLPV2, input io.Reader, includeRows, compare bool) 
 		previous = row
 		detail := RuleStudentReplayRow{Sequence: seen, UnixMS: rf.UnixMS, UptimeMS: row.Uptime, UptimeErrorMS: row.ErrorMS, PresenceMask: rf.Presence, Scored: rf.Scored}
 		if !rf.Scored {
-			if seen > 7 {
+			// Scoped service inference can explicitly abstain at any sample.
+			// Preserve the row as unscored without generating a pseudo-label.
+			scoped := false
+			if rf.Purpose == "service_congestion_advisory" && !row.LearnRules && rf.Predicted == nil && len(rf.Logits) == 0 {
+				switch rf.ScoreReason {
+				case "service_profile_unavailable", "service_profile_invalid", "service_profile_mismatch", "service_profile_telemetry_unavailable", "service_profile_warmup":
+					scoped = true
+				}
+			}
+			if seen > 7 && !scoped {
 				return nil, errors.New("window break inside recorded session")
 			}
 			if includeRows {

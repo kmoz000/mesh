@@ -54,6 +54,7 @@ const (
 	nl80211AttrPSState       = 93
 	nl80211AttrFrameType     = 101
 	nl80211AttrDontWaitAck   = 142 // NL80211_ATTR_DONT_WAIT_FOR_ACK
+	nl80211AttrChannelWidth  = 159
 	nl80211AttrAirtimeWeight = 274 // NL80211_ATTR_AIRTIME_WEIGHT (273 is PEER_MEASUREMENTS)
 
 	nl80211IftypeStation   = 2
@@ -182,7 +183,8 @@ type Survey struct {
 // Interface is the channel and type snapshot returned by GET_INTERFACE.
 // HaveFreq distinguishes an unreported channel from a zero-MHz value.
 type Interface struct {
-	FourAddr bool // true only when GET_INTERFACE reports four-address mode enabled
+	WidthMHz uint16 // contiguous operating width from GET_INTERFACE, zero when unknown
+	FourAddr bool   // true only when GET_INTERFACE reports four-address mode enabled
 	Ifindex  int
 	Name     string
 	Wiphy    int
@@ -379,6 +381,14 @@ func parseInterface(attrs []byte) (Interface, bool, error) {
 			if len(payload) >= 4 {
 				iface.Type = binary.NativeEndian.Uint32(payload)
 				haveType = true
+			}
+		case nl80211AttrChannelWidth:
+			if len(payload) == 4 {
+				// nl80211_chan_width. 80+80 is distinct from contiguous 160.
+				widths := [...]uint16{20, 20, 40, 80, 0, 160, 5, 10, 1, 2, 4, 8, 16, 320}
+				if width := binary.NativeEndian.Uint32(payload); width < uint32(len(widths)) {
+					iface.WidthMHz = widths[width]
+				}
 			}
 		case nl80211Attr4Addr:
 			iface.FourAddr = len(payload) == 1 && payload[0] == 1

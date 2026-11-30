@@ -69,8 +69,12 @@ func runPredictSample(args []string, out io.Writer) error {
 	}
 	var trace bytes.Buffer
 	tracker := linkHealthTracker{shadow: bundle, shadowModel: network, shadowTrace: &trace, learnCurrentRules: *learnRules, ruleBase: network}
+	tracker.serviceScope = loadServiceScope(*model, bundle, network)
 	version := 0
 	if *learnRules {
+		if tracker.serviceScope != nil {
+			return errors.New("service-congestion sampling uses independent service outcomes; use an RF model for -learn-rules")
+		}
 		version = predict.RuleStudentVersion
 	}
 	var original nl80211.Interface
@@ -171,7 +175,7 @@ func runPredictSample(args []string, out io.Writer) error {
 			return err
 		}
 		trace.Reset()
-		tracker.observeStationGeneration(uint8(current.Wiphy), station, sv, now, *name, current.Ifindex)
+		tracker.observeStationOnChannel(uint8(current.Wiphy), station, sv, now, *name, current.Ifindex, current)
 		if !json.Valid(trace.Bytes()) {
 			return fmt.Errorf("missing RF trace at sample %d", i+1)
 		}

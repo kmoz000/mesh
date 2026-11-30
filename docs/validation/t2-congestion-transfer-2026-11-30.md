@@ -10,7 +10,7 @@ Reproduce the model from the repository root with Go, Python and NumPy.
 
 ```sh
 d=docs/validation/evidence/t2-backhaul6-ai-congestion-root-2026-11-30
-python3 tools/predict-v2-training/fit_congestion.py \
+python3 tools/predict-v2-training/fit_congestion.py --legacy-bundle \
   --rf "$d/raw/rf.jsonl" --service "$d/raw/service.jsonl" \
   --model docs/validation/evidence/v2-trained/synthetic.bundle \
   --service-interface br-lan --source 10.98.98.1 --destination 10.98.98.2:5206 \
@@ -42,3 +42,9 @@ python3 tools/field-service-eval/compare_congestion.py --score /tmp/cameshd-hold
   --rf "$d/rf.jsonl.gz" --markers "$d/markers.gz" \
   --reference-model docs/validation/evidence/v2-trained/synthetic.bundle
 ```
+
+## Live advisory scope
+
+For live use, install the service bundle with its adjacent `<bundle>.scope.json` file. Both the agent's V2 shadow trace and `cameshd predict-sample` check the weights digest, observed peer, interface role, frequency, contiguous channel width and telemetry presence mask. Eight consecutive in-profile samples are required. Out-of-profile or unavailable inputs emit `score_available=false` and a reason. The example records the single measured AP-to-peer setup. An operator can supply a different scope based on measurements for the same weights. [Measured scope](evidence/t2-congestion-transfer-2026-11-30/congestion.bundle.scope.json)
+
+New outputs from the congestion trainer carry an explicit service-advisory purpose in the V2 header. The daemon also recognizes the historical untyped bundle by its weight digest. Other untyped V2 bundles retain the trace purpose `unprofiled_v2_shadow`. A profile match describes the observed operating inputs; independent validation is still required to estimate accuracy on those inputs. [5 GHz cross-profile result](t2-crossband-service-head-2026-11-30.md)

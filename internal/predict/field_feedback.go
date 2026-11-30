@@ -52,19 +52,21 @@ type feedbackSample struct {
 		Triggered *uint8 `json:"Triggered"`
 	} `json:"local_rules"`
 	RF struct {
-		Type      string  `json:"type"`
-		Version   int     `json:"trace_version"`
-		Schema    string  `json:"schema_hash"`
-		Weights   string  `json:"model_sha256"`
-		Sequence  int     `json:"trace_sequence"`
-		UnixMS    int64   `json:"unix_ms"`
-		Presence  uint16  `json:"presence_mask"`
-		Radio     *uint8  `json:"radio"`
-		Peer      string  `json:"peer"`
-		Features  []int16 `json:"features_q8_8"`
-		Scored    bool    `json:"score_available"`
-		Predicted *uint8  `json:"predicted_class"`
-		Logits    []int32 `json:"logits_q8_8"`
+		Purpose     string  `json:"model_purpose"`
+		ScoreReason string  `json:"score_reason"`
+		Type        string  `json:"type"`
+		Version     int     `json:"trace_version"`
+		Schema      string  `json:"schema_hash"`
+		Weights     string  `json:"model_sha256"`
+		Sequence    int     `json:"trace_sequence"`
+		UnixMS      int64   `json:"unix_ms"`
+		Presence    uint16  `json:"presence_mask"`
+		Radio       *uint8  `json:"radio"`
+		Peer        string  `json:"peer"`
+		Features    []int16 `json:"features_q8_8"`
+		Scored      bool    `json:"score_available"`
+		Predicted   *uint8  `json:"predicted_class"`
+		Logits      []int32 `json:"logits_q8_8"`
 	} `json:"rf"`
 }
 

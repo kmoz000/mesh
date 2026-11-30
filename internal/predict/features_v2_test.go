@@ -147,6 +147,16 @@ func TestV2BundleRejectionsAndV1Isolation(t *testing.T) {
 	if err != nil || parsed.Version != 2 || parsed.V1 != nil || len(parsed.V2Weights) != v2WeightBytes {
 		t.Fatalf("v2 parse: %+v %v", parsed, err)
 	}
+	typed := append([]byte(nil), v2...)
+	binary.LittleEndian.PutUint16(typed[14:16], 1)
+	service, err := ParseModelBundle(typed)
+	if parsed.ServiceAdvisory || err != nil || !service.ServiceAdvisory {
+		t.Fatal("V2 model purpose not distinguished")
+	}
+	binary.LittleEndian.PutUint16(typed[14:16], 2)
+	if _, err := ParseModelBundle(typed); err == nil {
+		t.Fatal("unknown V2 purpose enabled")
+	}
 	path := filepath.Join(t.TempDir(), "model.wmesh")
 	if err := os.WriteFile(path, v2, 0o600); err != nil {
 		t.Fatal(err)
@@ -165,7 +175,7 @@ func TestV2BundleRejectionsAndV1Isolation(t *testing.T) {
 		{"unknown schema", corruptAt(v2, 16)},
 		{"wrong feature count", corruptAt(v2, 10)},
 		{"wrong weight count", corruptAt(v2, 12)},
-		{"reserved", corruptAt(v2, 14)},
+		{"reserved", corruptAt(v2, 15)},
 		{"payload", corruptAt(v2, v2HeaderLen)},
 		{"truncated", v2[:len(v2)-1]},
 		{"unknown version", corruptAt(v2, 8)},

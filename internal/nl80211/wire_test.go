@@ -33,17 +33,17 @@ func TestParseInterfaceChannelAndType(t *testing.T) {
 	attrs := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
 		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP),
-		u32attr(nl80211AttrWiphyFreq, 5580), u8attr(nl80211Attr4Addr, 1))
+		u32attr(nl80211AttrWiphyFreq, 5580), u32attr(nl80211AttrChannelWidth, 3), u8attr(nl80211Attr4Addr, 1))
 	iface, ok, err := parseInterface(attrs)
 	if err != nil || !ok || iface.Ifindex != 27 || iface.Name != "ath1" ||
-		!iface.FourAddr || iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 {
+		!iface.FourAddr || iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 || iface.WidthMHz != 80 {
 		t.Fatalf("AP interface parse: %+v ok=%t err=%v", iface, ok, err)
 	}
 	noFreq := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
 		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP))
 	iface, ok, err = parseInterface(noFreq)
-	if err != nil || !ok || iface.HaveFreq || iface.FourAddr {
+	if err != nil || !ok || iface.HaveFreq || iface.FourAddr || iface.WidthMHz != 0 {
 		t.Fatalf("unknown AP channel not preserved: %+v ok=%t err=%v", iface, ok, err)
 	}
 	missingPhy := encodedAttrs(t,

@@ -40,10 +40,11 @@ const (
 // ModelBundle carries a verified schema tag. V2Weights has no inference API
 // and is intentionally never passed to the production V1 predictor.
 type ModelBundle struct {
-	Version    uint16
-	SchemaHash [32]byte
-	V1         *MLP
-	V2Weights  []byte
+	ServiceAdvisory bool // explicit V2 service-outcome purpose, distinct from the RF/rule model
+	Version         uint16
+	SchemaHash      [32]byte
+	V1              *MLP
+	V2Weights       []byte
 }
 
 func V2SchemaHash() [32]byte { return sha256.Sum256([]byte(SchemaV2Descriptor)) }
@@ -85,7 +86,7 @@ func ParseModelBundle(data []byte) (*ModelBundle, error) {
 		}
 		return &ModelBundle{Version: bundleVersion, V1: decodeWeights(data[bundleHeaderLen:])}, nil
 	case v2BundleVersion:
-		if len(data) != v2HeaderLen+v2WeightBytes || binary.LittleEndian.Uint16(data[10:12]) != V2InputSize || binary.LittleEndian.Uint16(data[12:14]) != v2WeightCount || binary.LittleEndian.Uint16(data[14:16]) != 0 {
+		if len(data) != v2HeaderLen+v2WeightBytes || binary.LittleEndian.Uint16(data[10:12]) != V2InputSize || binary.LittleEndian.Uint16(data[12:14]) != v2WeightCount || binary.LittleEndian.Uint16(data[14:16]) > 1 {
 			return nil, errors.New("predict: invalid v2 model layout")
 		}
 		hash := V2SchemaHash()
@@ -96,7 +97,10 @@ func ParseModelBundle(data []byte) (*ModelBundle, error) {
 		if string(data[48:80]) != string(digest[:]) {
 			return nil, errors.New("predict: v2 checksum mismatch")
 		}
-		return &ModelBundle{Version: v2BundleVersion, SchemaHash: hash, V2Weights: append([]byte(nil), data[v2HeaderLen:]...)}, nil
+		// The first field-fitted service head predates the typed bundle header.
+		// Recognize its immutable payload even when the file is renamed.
+		service := binary.LittleEndian.Uint16(data[14:16]) == 1 || fmt.Sprintf("%x", digest) == "293ebaa571b75aa69e741f79cc7f53198d0ac4b9fa1bf9bd446ee0ae85bee421"
+		return &ModelBundle{Version: v2BundleVersion, ServiceAdvisory: service, SchemaHash: hash, V2Weights: append([]byte(nil), data[v2HeaderLen:]...)}, nil
 	default:
 		return nil, fmt.Errorf("predict: unsupported model bundle version %d", version)
 	}

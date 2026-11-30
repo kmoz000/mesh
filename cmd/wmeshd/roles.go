@@ -2038,15 +2038,21 @@ func runAgent(args []string) error {
 				return fmt.Errorf("agent shadow model: %w", err)
 			}
 			health.shadowModel = shadowModel
+			health.serviceScope = loadServiceScope(path, bundle, shadowModel)
 		}
 	}
 	if envEnabled("WMESH_PREDICT_RULE_STUDENT") {
-		health.ruleBase = health.shadowModel
+		if health.serviceScope == nil {
+			health.ruleBase = health.shadowModel
+		}
 		path := os.Getenv("WMESH_PREDICT_RULE_MODEL")
 		if path != "" || health.ruleBase == nil {
 			bundle, err := ruleStudentBundle(path)
 			if err != nil {
 				return fmt.Errorf("current-rule shadow model: %w", err)
+			}
+			if bundle != nil && bundle.ServiceAdvisory {
+				return errors.New("current-rule base weights must have RF model purpose")
 			}
 			health.ruleBase, err = predict.DecodeV2Shadow(bundle)
 			if err != nil {

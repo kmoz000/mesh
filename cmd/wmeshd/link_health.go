@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/backhaul"
+	"wantasticmesh/internal/nl80211"
 	"wantasticmesh/internal/nlwifi"
 	"wantasticmesh/internal/predict"
 	"wantasticmesh/internal/wmproto"
@@ -18,6 +19,7 @@ import (
 // linkHealthTracker keeps a short, bounded history for measured backhaul
 // stations. A classifier verdict is telemetry only: it never restarts a link.
 type linkHealthTracker struct {
+	serviceScope      *serviceScope
 	parentActions     *backhaul.ParentActionJournal
 	model             *predict.MLP
 	shadow            *predict.ModelBundle
@@ -39,23 +41,25 @@ type linkHealthKey struct {
 }
 
 type linkHealthState struct {
-	advisory       advisoryState
-	samples        []predict.Observation
-	ruleRates      []uint32 // full-width TX rates, aligned with samples
-	lastRules      predict.RuleResult
-	v2Samples      []predict.ObservationV2
-	v2Features     predict.FeaturesV2
-	student        *predict.RuleStudent
-	studentIface   string
-	studentIfindex int
-	studentSamples uint8
-	model          predict.Predictor
-	last           time.Time
-	bad            uint8
-	good           uint8
-	candidate      uint8
-	class          uint8
-	full           uint8 // consecutive samples with all neural-model counters
+	serviceProfileSamples uint8
+	serviceIfindex        int
+	advisory              advisoryState
+	samples               []predict.Observation
+	ruleRates             []uint32 // full-width TX rates, aligned with samples
+	lastRules             predict.RuleResult
+	v2Samples             []predict.ObservationV2
+	v2Features            predict.FeaturesV2
+	student               *predict.RuleStudent
+	studentIface          string
+	studentIfindex        int
+	studentSamples        uint8
+	model                 predict.Predictor
+	last                  time.Time
+	bad                   uint8
+	good                  uint8
+	candidate             uint8
+	class                 uint8
+	full                  uint8 // consecutive samples with all neural-model counters
 }
 
 const linkHealthWindow = 8
@@ -74,6 +78,21 @@ func (h *linkHealthTracker) observeOnInterface(radio uint8, s nlwifi.Station, su
 }
 
 func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time, ifname string, ifindex int) uint8 {
+	var current nl80211.Interface
+	if h.serviceScope != nil && h.serviceScope.unavailable == "" && s.MAC == h.serviceScope.peer && h.shadowTrace != nil {
+		if interfaces, err := nl80211.Interfaces(); err == nil {
+			for _, iface := range interfaces {
+				if iface.Ifindex == ifindex {
+					current = iface
+					break
+				}
+			}
+		}
+	}
+	return h.observeStationOnChannel(radio, s, survey, now, ifname, ifindex, current)
+}
+
+func (h *linkHealthTracker) observeStationOnChannel(radio uint8, s nlwifi.Station, survey *nlwifi.Survey, now time.Time, ifname string, ifindex int, channel nl80211.Interface) uint8 {
 	// Invalid signal and missing packet counters cannot support the rules or
 	// the learned model. They must not be interpreted as a zero RSSI or zero
 	// failure rate. Duration and survey fields can be absent; the model remains
@@ -81,17 +100,17 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 	rulesReady := s.HaveSignal && s.HaveTx && s.HaveTxPackets && s.HaveTxRetries && s.HaveTxFailed
 	shadowActive := h.learnCurrentRules || h.shadowTrace != nil || h.evidenceTrace != nil || (h.shadow != nil && h.shadow.Version == 2)
 	if !s.HaveSignal || (!rulesReady && !shadowActive) {
-		if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; s.HaveSignal && st != nil {
-			// A missing read breaks the measured-rate baseline as well as the
-			// packet-delta window; it cannot become a zero-rate sample.
-			st.samples = st.samples[:0]
-			st.ruleRates = st.ruleRates[:0]
-			st.lastRules = predict.RuleResult{}
-			st.model.MaxTXRate = 0
-			st.bad, st.good, st.candidate, st.class, st.full = 0, 0, 0, 0, 0
-		}
-		if h.learnCurrentRules {
-			if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
+		if st := h.links[linkHealthKey{radio: radio, peer: s.MAC}]; st != nil {
+			st.serviceProfileSamples = 0
+			if s.HaveSignal {
+				// Break the measured baseline when a rate or rule counter vanishes.
+				st.samples = st.samples[:0]
+				st.ruleRates = st.ruleRates[:0]
+				st.lastRules = predict.RuleResult{}
+				st.model.MaxTXRate = 0
+				st.bad, st.good, st.candidate, st.class, st.full = 0, 0, 0, 0, 0
+			}
+			if h.learnCurrentRules {
 				st.forgetRuleStudent()
 			}
 		}
@@ -236,14 +255,40 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 			if h.shadowModel != nil {
 				modelSHA = fmt.Sprintf("%x", h.shadowModel.WeightsSHA256)
 				scoreReason = "window_not_ready"
-				if predict.V2WindowReady(state.v2Samples) {
+				ready := predict.V2WindowReady(state.v2Samples)
+				if scope := h.serviceScope; scope != nil {
+					reason := scope.reason(channel, radio, ifindex, ifname, s.MAC, presence)
+					if reason != "" || state.serviceIfindex != ifindex || elapsed > 10*time.Second {
+						state.serviceProfileSamples = 0
+					}
+					state.serviceIfindex = ifindex
+					if reason == "" && state.serviceProfileSamples < linkHealthWindow {
+						state.serviceProfileSamples++
+					}
+					if reason != "" {
+						scoreReason = reason
+						ready = false
+					} else if state.serviceProfileSamples < linkHealthWindow {
+						scoreReason = "service_profile_warmup"
+						ready = false
+					}
+				}
+				if ready {
 					result := h.shadowModel.Forward(state.v2Features)
 					class := predict.Argmax(result)
 					logits, predicted = &result, &class
 					scoreReason = ""
 				}
 			}
+			purpose := ""
+			if h.shadowModel != nil {
+				purpose = "unprofiled_v2_shadow"
+			}
+			if h.serviceScope != nil {
+				purpose = "service_congestion_advisory"
+			}
 			_ = json.NewEncoder(h.shadowTrace).Encode(struct {
+				ModelPurpose   string                     `json:"model_purpose,omitempty"`
 				Type           string                     `json:"type"`
 				TraceVersion   uint16                     `json:"trace_version"`
 				SchemaVersion  uint16                     `json:"schema_version"`
@@ -259,7 +304,7 @@ func (h *linkHealthTracker) observeStationGeneration(radio uint8, s nlwifi.Stati
 				ScoreReason    string                     `json:"score_reason,omitempty"`
 				Logits         *[predict.OutputSize]int32 `json:"logits_q8_8,omitempty"`
 				Predicted      *uint8                     `json:"predicted_class,omitempty"`
-			}{"predict_v2_shadow", 3, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
+			}{purpose, "predict_v2_shadow", 3, 2, fmt.Sprintf("%x", predict.V2SchemaHash()), h.shadowRows, now.UnixMilli(), radio, fmt.Sprintf("%02x:%02x:%02x:%02x:%02x:%02x", s.MAC[0], s.MAC[1], s.MAC[2], s.MAC[3], s.MAC[4], s.MAC[5]), state.v2Features, presence, modelSHA, logits != nil, scoreReason, logits, predicted})
 		}
 	}
 	state.last = now

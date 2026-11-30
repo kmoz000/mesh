@@ -62,6 +62,8 @@ def main():
     for name in ("source", "destination", "service-interface"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--service-stop-uptime-ms", type=float)
+    parser.add_argument("--legacy-bundle", action="store_true",
+                        help="reproduce the original untyped field experiment archive")
     args = parser.parse_args()
     paths = [p.resolve() for p in (args.rf, args.service, args.model)]
     if args.output.resolve() in paths:
@@ -96,6 +98,9 @@ def main():
         weights.write_bytes(trained)
         bundle = subprocess.check_output(["go", "run", "./tools/predict-v2-training",
                                           "-pack", str(weights)], cwd=ROOT)
+        if not args.legacy_bundle:
+            # V2 header flags, little endian: service head requires measured scope.
+            bundle = bundle[:14] + (1).to_bytes(2, "little") + bundle[16:]
         with args.output.open("xb") as out:
             out.write(bundle)
     print(json.dumps({"base_weights_sha256": report["model_sha256"], "rf_sha256": report["rf_sha256"],
