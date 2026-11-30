@@ -1,0 +1,31 @@
+OpenWrt 24.10.4 ARM64; mac80211_hwsim WPA3-SAE; separate AP namespace and authenticated controller; root forwarding IP 198.18.241.1, source 198.18.241.2
+888305f49516ee53e6c98871f9df182529f52c9a66a805455496855ee42504de guard
+a5e2844c1fde33f14541dce7e434921a041ea5fa2e4bb749f425b7995d9f0658 ci
+c3b2f7ad43dfdfb18126ff89b929a4e3ae9cde15d4f5c1dee5e84af134a018a8 /usr/sbin/wmeshd
+case=nomarker
+2026-11-30T16:57:11.272813246Z watchdog_armed
+2026-11-30T16:57:11.296946234Z launcher_bound
+2026-11-30T16:57:11.302796805Z stock_term_requested
+2026-11-30T16:57:17.048536692Z candidate_verified pid=32716 start=2485427 status=fresh registration=original
+2026-11-30T16:57:17.105343088Z rollback_started
+2026-11-30T16:57:17.105684877Z launcher_unmounted
+2026-11-30T16:57:17.120501699Z candidate_term_requested
+2026-11-30T16:57:22.909700148Z stock_restored pid=318 start=2486011 status=fresh registration=original
+case=marker
+2026-11-30T16:57:51.948970642Z watchdog_armed
+2026-11-30T16:57:51.973820873Z launcher_bound
+2026-11-30T16:57:51.9845319Z stock_term_requested
+2026-11-30T16:57:57.812415878Z candidate_verified pid=516 start=2489498 status=fresh registration=original
+2026-11-30T16:58:27.040318317Z rollback_started
+2026-11-30T16:58:27.041275142Z launcher_unmounted
+2026-11-30T16:58:27.169213804Z candidate_term_requested
+2026-11-30T16:58:33.079553287Z stock_restored pid=791 start=2493018 status=fresh registration=original
+expired_marker_refused_without_handover=true
+stock_pid_after_both_cases=791
+stock_process_executable=/usr/sbin/wmeshd
+legacy_mount_count=0
+final_backhaul_path=single
+final_controller_alive=true
+3 packets transmitted, 3 received, 0% packet loss, time 2071ms
+rtt min/avg/max/mdev = 0.197/0.259/0.336/0.057 ms
+The upstream hwsim driver has no QSDK mldphy_name. These real process and forwarding checks used the explicitly selected single-only relay profile. A separate ARM64 unit test accepted the complete 15-key QSDK profile and rejected a missing MLO setting or mismatched IPv4 source. The manually staged guest marker exercised admission of the optional path. Hardware commissioning is a separate operation. These trials did not exercise a parent change or an MLO transfer.
