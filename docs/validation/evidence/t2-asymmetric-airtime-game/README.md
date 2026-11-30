@@ -15,6 +15,17 @@ Each fixed seed generated 2,400 independent radio episodes. The same set of 2–
 
 The minimum airtime fraction across all revised PHY-only runs was 5.53%, compared with 5.62% across the previous runs. The weakest-client column is the per-episode sorted minimum, averaged over the seed. Only mean aggregate throughput consistently rose. The simulation gives the scheduler ideal control of a common uplink/downlink time budget. Hardware support for directional scheduling, observed MCS/NSS, retransmissions and queueing delay require independent field evidence.
 
+## On-device check of the estimator
+
+A temporary ARM64 build of `cameshd` from revision ad7a6397 sampled the existing T2 root AP and enrolled 6 GHz peer through the normal `tdma plan -interfaces wmbh0 -sample-ms 1500` command. Each check ran during a separate 32 Mbit/s TCP transfer. The installed daemon kept its stock settings. The planner observed one active station and kept its neutral weight at 256. [Exact inputs and on-device decisions](t2-plan.txt) · [Root sending](field-plan-tx.json.gz) · [Relay sending](field-plan-rx.json.gz)
+
+| Traffic at root | Measured TX / RX bytes | Reported TX / RX PHY (Gbit/s) | Previous arithmetic estimate | New traffic-weighted estimate |
+|---|---:|---:|---:|---:|
+| Predominantly TX | 6,305,588 / 26,598 | 4.2112 / 1.9872 | 3.0992 | 4.1914 |
+| Predominantly RX | 79,992 / 6,305,588 | 6.3760 / 1.9872 | 4.1816 | 2.0044 |
+
+The independent replay of total bytes divided by the estimated directional airtime matched both router outputs in integer units of 100 kbit/s. These are PHY estimates for the observed traffic mix. The 4,800-group simulation measures the scheduling effect with competing peers. Competition on a physical multi-station AP remains unmeasured.
+
 ## Reproduction
 
 Use the exact simulator source at 90aca857 with planner 81e73760 for the arithmetic baseline and 30329d2a for the traffic-weighted fallback. For each planner, run the commands below. When replaying the old revision use a disposable checkout and copy only `tools/airtime-game/{main.go,directional.go,directional_test.go}` from 90aca857. Neither comparison modifies planner code. The original seed/default invocation also produced byte-identical output before and after the simulator extension on both revisions.
