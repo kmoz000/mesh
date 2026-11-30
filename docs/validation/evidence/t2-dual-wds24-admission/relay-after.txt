@@ -1,0 +1,16 @@
+Mon Nov 30 21:02:27 UTC 2026
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=1.776 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=1.914 ms
+64 bytes from 10.98.98.1: seq=2 ttl=64 time=3.388 ms
+
+--- 10.98.98.1 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.776/2.359/3.388 ms
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+192.168.24.250 47850 192.168.24.252 22
+state=ENABLED
+freq=2462
+num_sta[0]=0
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
