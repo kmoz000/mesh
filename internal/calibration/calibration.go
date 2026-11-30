@@ -58,11 +58,12 @@ type Limits struct {
 }
 
 type Search struct {
-	Profile    string `json:"profile"`
-	Min        uint64 `json:"min_offered_bps"`
-	Max        uint64 `json:"max_offered_bps"`
-	Resolution uint64 `json:"resolution_bps"`
-	MaxRuns    int    `json:"max_runs_per_direction"`
+	Profile    string  `json:"profile"`
+	Start      *uint64 `json:"initial_offered_bps,omitempty"`
+	Min        uint64  `json:"min_offered_bps"`
+	Max        uint64  `json:"max_offered_bps"`
+	Resolution uint64  `json:"resolution_bps"`
+	MaxRuns    int     `json:"max_runs_per_direction"`
 }
 
 type QueueSearch struct {
@@ -216,6 +217,9 @@ func Evaluate(c Campaign) (map[string]Result, error) {
 	}
 	if strings.TrimSpace(c.Condition) == "" || len(c.Directions) == 0 || l.P95 <= 0 || l.Loss == nil || *l.Loss < 0 || *l.Loss > 100 || l.Samples < 20 || l.Repeats < 2 || l.Gain < 0 {
 		return nil, errors.New("require a matched condition, directions, positive p95 budget, loss budget 0..100, at least 20 probes and 2 repeats, and nonnegative gain margin")
+	}
+	if s := c.Search; s != nil && s.Start != nil && (*s.Start < s.Min || *s.Start > s.Max) {
+		return nil, errors.New("initial offered rate must be inside the search bounds")
 	}
 	if s := c.Search; s != nil && (strings.TrimSpace(s.Profile) == "" || s.Min == 0 || s.Max < s.Min || s.Resolution == 0 || s.MaxRuns <= 0) {
 		return nil, errors.New("invalid search profile, offer bounds, resolution or run budget")

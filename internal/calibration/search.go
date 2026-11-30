@@ -82,6 +82,9 @@ func nextProbe(s Search, l Limits, points []*Measured, runs int) Probe {
 		reason = "explore_above_confirmed_offer"
 	default:
 		next = s.Min
+		if s.Start != nil {
+			next = *s.Start
+		}
 		if unpaced != nil && unpaced.MinGoodput > 0 {
 			next = max(s.Min, min(s.Max, unpaced.MinGoodput))
 			reason = "seed_from_unpaced_receiver_rate"

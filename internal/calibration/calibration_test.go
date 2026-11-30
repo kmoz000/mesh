@@ -238,3 +238,28 @@ func TestBalancedBothSendersMustMeetTCPBudget(t *testing.T) {
 		t.Fatal("accepted an unpaired window")
 	}
 }
+
+func TestInitialOfferCanBackOffAfterLoss(t *testing.T) {
+	c := fixture(t, "t2-backhaul")
+	start := uint64(800e6)
+	c.Search.Min, c.Search.Max, c.Search.Start = 200e6, 1250e6, &start
+	d := c.Directions["up"]
+	r := d.Runs[0]
+	d.Runs = nil
+	c.Directions = map[string]Direction{"up": d}
+	if got := evaluate(t, c)["up"].Next; got.OfferedBPS != start {
+		t.Fatal(got)
+	}
+	r.Point = Point{Profile: c.Search.Profile, OfferedBPS: &start}
+	received := r.Sent - 1
+	r.Received = &received
+	d.Runs = []Window{r}
+	c.Directions["up"] = d
+	if got := evaluate(t, c)["up"].Next; got.OfferedBPS != 500e6 {
+		t.Fatal(got)
+	}
+	start = 10
+	if _, err := Evaluate(c); err == nil {
+		t.Fatal("accepted initial offer below lower bound")
+	}
+}
