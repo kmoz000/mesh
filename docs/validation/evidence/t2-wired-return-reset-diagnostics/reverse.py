@@ -1,5 +1,6 @@
 """Replay reverse application offers and egress on the two service-side veths."""
 import csv
+from datetime import datetime
 import gzip
 import json
 from pathlib import Path
@@ -45,7 +46,25 @@ def measure(folder, port):
     assert all(p[3] == first_wifi_data[3] for p in wire_attempts)
     records = [int(row[1]) for row in csv.reader(read(hardware / "39-client.csv").splitlines())
                if row[0] == "rx" and start < int(row[2]) / 1e9 < end]
+    anchors = []
+    for name in ("39-clock-before-fault", "39-clock-after-recover"):
+        anchors.append([float(x) for x in read(hardware / name).splitlines()[1].split()])
+    anchor_min = min(wall-uptime-.010 for wall,uptime,_ in anchors)
+    anchor_max = max(wall-uptime for _,uptime,wall in anchors)
+    down_min = observed["carrier"]["last_prior_one"] + anchor_min
+    down_max = observed["carrier"]["first_zero"] + anchor_max
+    def event(label):
+        return datetime.fromisoformat(next(line.split()[0] for line in observed["agent"]
+                                          if line.endswith(" " + label))).timestamp()
+    withdrawn = event("wired_carrier_down_service_route_withdrawn")
+    verified = event("service_verified_on_wireless_fallback")
+    local_air = packets(hardware / "39-wmbhsta0.frames", port)
+    first_local = next(p[0] for p in local_air if not p[1] and p[2])
     return dict(root_strict_zero_seconds=round(end-start, 3),
+                carrier_drop_to_verified_withdrawal_ms=[
+                    round((withdrawn-down_max)*1000, 1), round((withdrawn-down_min)*1000, 1)],
+                verified_withdrawal_to_verified_wifi_ms=round((verified-withdrawn)*1000, 1),
+                first_relay_wifi_data_relative_to_verified_withdrawal_ms=round((first_local-withdrawn)*1000, 1),
                 root_records_timestamped_before_write=[min(records), max(records), len(records)],
                 wired_data_attempts_in_zero=len(wire_attempts),
                 same_tcp_range=first_wifi_data[3],

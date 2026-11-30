@@ -1,6 +1,12 @@
 {
   "D1": {
     "root_strict_zero_seconds": 1.929,
+    "carrier_drop_to_verified_withdrawal_ms": [
+      81.0,
+      202.2
+    ],
+    "verified_withdrawal_to_verified_wifi_ms": 130.8,
+    "first_relay_wifi_data_relative_to_verified_withdrawal_ms": 47.5,
     "root_records_timestamped_before_write": [
       50,
       68,
@@ -15,6 +21,12 @@
   },
   "D2": {
     "root_strict_zero_seconds": 2.033,
+    "carrier_drop_to_verified_withdrawal_ms": [
+      46.0,
+      172.7
+    ],
+    "verified_withdrawal_to_verified_wifi_ms": 118.3,
+    "first_relay_wifi_data_relative_to_verified_withdrawal_ms": -15.4,
     "root_records_timestamped_before_write": [
       52,
       71,
@@ -29,6 +41,12 @@
   },
   "D3": {
     "root_strict_zero_seconds": 2.034,
+    "carrier_drop_to_verified_withdrawal_ms": [
+      118.7,
+      244.8
+    ],
+    "verified_withdrawal_to_verified_wifi_ms": 90.2,
+    "first_relay_wifi_data_relative_to_verified_withdrawal_ms": 385.1,
     "root_records_timestamped_before_write": [
       56,
       75,
