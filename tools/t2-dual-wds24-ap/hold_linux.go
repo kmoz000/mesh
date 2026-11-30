@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -13,9 +14,10 @@ import (
 	"time"
 )
 
-const stage = "/tmp/camesh-dual-wds24-ap"
+const singleStage = "/tmp/camesh-dual-wds24-ap"
+const splitStage = "/tmp/camesh-split-wds-ap"
 
-func allowed() bool {
+func allowed(stage string) bool {
 	for _, f := range []string{stage + "/stop", stage + "/state/closing"} {
 		if _, err := os.Lstat(f); !os.IsNotExist(err) {
 			return false
@@ -44,7 +46,22 @@ func allowed() bool {
 func run() error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	f, err := os.OpenFile(stage+"/state/hold.lock", os.O_RDWR|syscall.O_NOFOLLOW, 0)
+	stage := filepath.Dir(os.Args[0])
+	if stage != singleStage && stage != splitStage {
+		return fmt.Errorf("unexpected AP owner directory")
+	}
+	lock, radio, band, width, channel, center, ssid := "hold.lock", "wifi0", "2g", "20", "2", "2", "ca-wds24-up"
+	if stage == splitStage {
+		ssid = "ca-split-wds"
+		if len(os.Args) == 2 && os.Args[1] == "5g" {
+			lock, radio, band, width, channel, center = "hold5.lock", "wifi1", "5g", "80", "149", "155"
+		} else if len(os.Args) != 1 {
+			return fmt.Errorf("unknown AP owner role")
+		}
+	} else if len(os.Args) != 1 {
+		return fmt.Errorf("unexpected AP owner role")
+	}
+	f, err := os.OpenFile(stage+"/state/"+lock, os.O_RDWR|syscall.O_NOFOLLOW, 0)
 	if err != nil {
 		return err
 	}
@@ -52,14 +69,14 @@ func run() error {
 	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return err
 	}
-	if !allowed() {
+	if !allowed(stage) {
 		return fmt.Errorf("trial window closed")
 	}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT)
 	defer signal.Stop(signals)
 	cmd := exec.Command("/bin/sh", stage+"/wmeshd-root-ap")
-	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "WMESH_ROOT_AP_BIN=" + stage + "/cameshd", "WMESH_ROOT_AP_RADIO=wifi0", "WMESH_ROOT_AP_BAND=2g", "WMESH_ROOT_AP_WIDTH_MHZ=20", "WMESH_ROOT_AP_CHANNEL=2", "WMESH_ROOT_AP_CENTER=2", "WMESH_ROOT_AP_IF=auto-ath", "WMESH_ROOT_AP_BRIDGE=br-c24w", "WMESH_ROOT_AP_MANAGE_ADDRESS=0", "WMESH_ROOT_AP_WDS=1", "WMESH_ROOT_AP_MULTI_AP=1", "WMESH_ROOT_AP_SSID=ca-wds24-up", "WMESH_ROOT_AP_SAE_FILE=" + stage + "/sae"}
+	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "WMESH_ROOT_AP_BIN=" + stage + "/cameshd", "WMESH_ROOT_AP_RADIO=" + radio, "WMESH_ROOT_AP_BAND=" + band, "WMESH_ROOT_AP_WIDTH_MHZ=" + width, "WMESH_ROOT_AP_CHANNEL=" + channel, "WMESH_ROOT_AP_CENTER=" + center, "WMESH_ROOT_AP_IF=auto-ath", "WMESH_ROOT_AP_BRIDGE=br-c24w", "WMESH_ROOT_AP_MANAGE_ADDRESS=0", "WMESH_ROOT_AP_WDS=1", "WMESH_ROOT_AP_MULTI_AP=1", "WMESH_ROOT_AP_SSID=" + ssid, "WMESH_ROOT_AP_SAE_FILE=" + stage + "/sae"}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err = cmd.Start(); err != nil {
@@ -69,7 +86,7 @@ func run() error {
 	go func() { done <- cmd.Wait() }()
 	tick := time.NewTicker(250 * time.Millisecond)
 	defer tick.Stop()
-	for allowed() {
+	for allowed(stage) {
 		select {
 		case err := <-done:
 			return err
