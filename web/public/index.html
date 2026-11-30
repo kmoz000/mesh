@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CyberAntennas | AI-Powered Wi-Fi Mesh Protocol</title>
-<meta name="description" content="Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.">
+<meta name="description" content="An open-source Wi-Fi mesh protocol for compatible OpenWrt routers. Explore on-device AI, link recovery, roaming simulations and measured throughput under load.">
 <link rel="canonical" href="https://aiwifimesh.wantastic.app/">
 <meta name="author" content="kmoz000">
-<meta name="keywords" content="AI-powered Wi-Fi mesh research, AI-ready Wi-Fi 7 mesh, open-source Wi-Fi mesh protocol, Qualcomm QSDK T2, OpenWrt mesh, 6 GHz backhaul, WPA3-SAE, wmeshd">
+<meta name="keywords" content="AI-powered Wi-Fi mesh, open-source Wi-Fi mesh protocol, OpenWrt mesh networking, wireless backhaul, on-device AI">
 <meta name="robots" content="index, follow">
 <meta name="theme-color" content="#eef0ea" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0e13" media="(prefers-color-scheme: dark)">
@@ -16,20 +16,20 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CyberAntennas">
 <meta property="og:title" content="CyberAntennas | AI-Powered Wi-Fi Mesh Protocol">
-<meta property="og:description" content="Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.">
+<meta property="og:description" content="An open-source Wi-Fi mesh protocol for compatible OpenWrt routers. Explore on-device AI, link recovery, roaming simulations and measured throughput under load.">
 <meta property="og:url" content="https://aiwifimesh.wantastic.app/">
 <meta property="og:image" content="https://aiwifimesh.wantastic.app/og.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
+<meta property="og:image:alt" content="CyberAntennas AI-powered Wi-Fi mesh for compatible OpenWrt routers">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="CyberAntennas | AI-Powered Wi-Fi Mesh Protocol">
-<meta name="twitter:description" content="Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.">
+<meta name="twitter:description" content="An open-source Wi-Fi mesh protocol for compatible OpenWrt routers. Explore on-device AI, link recovery, roaming simulations and measured throughput under load.">
 <meta name="twitter:image" content="https://aiwifimesh.wantastic.app/og.png">
-<meta name="twitter:image:alt" content="A spectrum trace locked on the 6 GHz band of the wmeshd backhaul">
+<meta name="twitter:image:alt" content="CyberAntennas AI-powered Wi-Fi mesh for compatible OpenWrt routers">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"Explore cameshd, an open-source Wi-Fi mesh protocol for Qualcomm QSDK routers with on-device AI advisories. See Wi-Fi 7 throughput, latency and wired failover measured on T2 hardware.","softwareVersion":"0.2.0-rc.7","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7","author":{"@type":"Person","name":"kmoz000"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"CyberAntennas cameshd","description":"An open-source Wi-Fi mesh protocol for compatible OpenWrt routers. Explore on-device AI, link recovery, roaming simulations and measured throughput under load.","softwareVersion":"0.2.0-rc.7","applicationCategory":"NetworkManagementApplication","programmingLanguage":"Go","operatingSystem":"OpenWrt (aarch64/musl)","license":"https://spdx.org/licenses/GPL-3.0-only.html","url":"https://aiwifimesh.wantastic.app/","downloadUrl":"https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7","author":{"@type":"Person","name":"kmoz000"}}
 </script>
 
 <!-- Self-hosted fonts, preloaded so they are ready at first paint (no swap reflow, no third party). -->
@@ -573,7 +573,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
       <circle cx="26" cy="25" r="2.6" fill="var(--ink)"/>
       <path d="M16 6 6 25M16 6l10 19M6 25h20" stroke="var(--ink)" stroke-width="1.4"/>
     </svg>
-    cameshd
+    CyberAntennas
   </a>
   <span class="spacer"></span>
   <nav class="nav" aria-label="Primary">
@@ -593,9 +593,9 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
 <section class="hero" id="top">
   <div class="hero-in">
-    <p class="hero-brand">CyberAntennas / cameshd</p>
+    <p class="hero-brand">CyberAntennas</p>
     <h1>AI-powered Wi-Fi mesh</h1>
-    <p class="hero-sub">An open-source mesh protocol for Qualcomm QSDK routers. Deterministic rules recover links. The release candidate adds on-device AI for link-health advice.</p>
+    <p class="hero-sub">An open-source mesh protocol for OpenWrt routers with compatible wireless drivers. Deterministic rules recover links, and optional on-device AI learns from those decisions.</p>
     <div class="cta">
       <a class="btn primary" href="install/"><span class="fill" aria-hidden="true"></span>Install the stable release</a>
       <a class="btn ghost" href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7"><span class="fill" aria-hidden="true"></span>Get cameshd v0.2.0-rc.7</a>
@@ -1047,7 +1047,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
         <button type="button" data-orbit="35deg 66deg 100%">3/4</button>
         <button type="button" data-orbit="0deg 112deg 100%">Ports</button>
       </div>
-      <span class="stage-tag mono">LIVE 3D · DRAG TO ROTATE</span>
+      <span class="stage-tag mono">Drag to rotate</span>
     </div>
     <div class="product-spec reveal">
       <h3>T2 Relay</h3>
@@ -1143,7 +1143,7 @@ html.anim .hero .reveal{opacity:1;transform:none}
 
 <footer>
   <div class="foot-in">
-    <p class="foot-mark">wmesh<em>d</em></p>
+    <p class="foot-mark">CyberAntennas</p>
     <div class="foot-row">
       <a href="papers/WantasticMesh-T2-Technical-Paper.pdf">Technical paper ↓</a>
       <a href="#backhaul">Measurements</a>
