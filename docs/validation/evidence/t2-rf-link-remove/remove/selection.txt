@@ -1,0 +1,1 @@
+selected_frequency=2412 carried_link=0 survivor_link=1
