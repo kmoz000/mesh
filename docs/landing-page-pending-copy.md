@@ -16,3 +16,5 @@ In a 5 GHz, 80 MHz test with two Cyber Antennas T2 routers, the station sent 1.3
 **Measured wired failover copy for the results section**
 
 On two CyberAntennas T2 routers, a WPA3 Wi-Fi client stayed on the same TCP connection through ten physical Ethernet outages and ten recoveries. With the published alpha.8 release, new connections received replies over the wireless backhaul within 0.777 seconds of every loss and over Ethernet within 4.847 seconds of every restore. The longest gap between replies on the established connection was 1.948 seconds. These measurements cover the tested two-node profile. [Hardware measurements and packet captures](validation/t2-production-air-client-root-2026-11-30.md)
+
+A separate full-size TCP run used the native links’ 1,500-byte MTU. A real Wi-Fi client reached 29.69 Mbit/s up and 30.07 Mbit/s down across wireless backhaul with the 2.4 GHz fronthaul capped at 30 Mbit/s. [Default-MSS throughput](validation/t2-production-air-client-mtu-root-2026-11-30.md)
