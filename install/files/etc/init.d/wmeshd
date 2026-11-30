@@ -169,12 +169,13 @@ start_service() {
 	# Configure the supported v3 roles through normal procd startup.
 	# Only switching nodes need a local forwarding and rollback witness.
 	local parent_mode parent_reason bindings admin_bindings root_ip source_ip owner_marker degraded capable_mode
-	local measure_ip measure_port measure_path measure_bytes
+	local measure_ip measure_port measure_path measure_bytes service_budget
 	config_get parent_mode global parent_mode 'off'
 	capable_mode=0
 	# An externally owned dedicated route service has exclusive mutation
 	# authority. Capability detection must remain inert even when parent proof
 	# options are also present; explicit auto is rejected below.
+	config_get service_budget global parent_service_budget_ms '0'
 	if [ "$parent_mode" = capable ] && [ "$bh_route_service" = 1 ]; then
 		parent_mode=off
 	fi
@@ -214,7 +215,7 @@ start_service() {
 				config_get measure_bytes global parent_measure_bytes '1048576'
 				if parent_reason=$("$BIN" parent-capable relay -source-ip "$source_ip" -root-ip "$root_ip" \
 					-station-if "$bh_sta_if" -measure-ip "$measure_ip" -measure-port "$measure_port" \
-					-measure-path "$measure_path" -measure-bytes "$measure_bytes" 2>&1); then
+					-measure-path "$measure_path" -measure-bytes "$measure_bytes" -service-budget-ms "$service_budget" 2>&1); then
 					parent_mode=auto
 				else
 					echo "cameshd: capable relay preflight failed: $parent_reason; continuing without parent switching" >&2
@@ -263,6 +264,7 @@ start_service() {
 			fi
 			config_get owner_marker global parent_owner_marker ''
 			[ -n "$owner_marker" ] && set -- "$@" -parent-trial-owner-marker "$owner_marker"
+			[ "$service_budget" = 0 ] || set -- "$@" -parent-trial-service-budget-ms "$service_budget"
 			config_get measure_ip global parent_measure_ip ''
 			if [ -n "$measure_ip" ]; then
 				config_get measure_port global parent_measure_port '8080'

@@ -286,3 +286,61 @@ func TestParentServiceSamplerConfigAndDeadline(t *testing.T) {
 		t.Fatal(fmt.Sprintf("unexpected byte count %d", s.bytes))
 	}
 }
+
+func TestParentReadinessConnect(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		post  int
+		ok    bool
+		dials int
+	}{
+		{"verified", 0, true, 1}, {"association changed", 1, false, 1}, {"route changed", 2, false, 1}, {"missing source", 3, false, 0}, {"bridge changed", 4, false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, a, _, _ := testParentSampler(t, rangeResponse)
+			reads := 0
+			s.observe = func(context.Context) (ParentAssociation, error) {
+				reads++
+				b := *a
+				if tc.post == 1 && reads == 2 {
+					b.BSSID[5]++
+				}
+				return b, nil
+			}
+			netstate := s.networkState
+			s.networkState = func(ctx context.Context, name string) (ParentNetworkState, error) {
+				state, err := netstate(ctx, name)
+				if tc.post == 3 {
+					state.Addresses = nil
+				}
+				if tc.post == 4 && reads == 2 {
+					state.BridgeMaster = "br-test"
+				}
+				return state, err
+			}
+			route := s.route
+			s.route = func(ctx context.Context) (string, error) {
+				if tc.post == 2 && reads == 2 {
+					return "192.0.2.1 dev eth0 src 192.0.2.10", nil
+				}
+				return route(ctx)
+			}
+			dials := 0
+			s.dial = func(ctx context.Context, src, dst netip.Addr, port uint16) (net.Conn, error) {
+				dials++
+				if src != s.source || dst != s.destination || port != s.port {
+					t.Fatal("wrong dial tuple")
+				}
+				conn, peer := net.Pipe()
+				t.Cleanup(func() { peer.Close() })
+				// Writing even one byte would block this handshake-only call.
+				conn.SetWriteDeadline(time.Now().Add(200 * time.Millisecond))
+				return conn, nil
+			}
+			got, err := s.SampleConnect(context.Background(), *a, "")
+			if (err == nil) != tc.ok || (got > 0) != tc.ok || dials != tc.dials {
+				t.Fatalf("connect %s err %v dials %d", got, err, dials)
+			}
+		})
+	}
+}

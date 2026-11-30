@@ -83,7 +83,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	// standalone sample from extending beyond the parent-trial probe budget.
 	probeCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if err := s.attest(probeCtx, association, true); err != nil {
+	if err := s.attest(probeCtx, association, true, nil); err != nil {
 		return PathServiceSample{}, err
 	}
 	var connectNS atomic.Int64
@@ -91,18 +91,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 		MaxResponseHeaderBytes: 8 << 10,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 			start := time.Now()
-			var conn net.Conn
-			var err error
-			if s.dial != nil {
-				conn, err = s.dial(ctx, s.source, s.destination, s.port)
-			} else {
-				family := "tcp4"
-				if s.source.Is6() {
-					family = "tcp6"
-				}
-				d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IP(s.source.AsSlice())}}
-				conn, err = d.DialContext(ctx, family, net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port))))
-			}
+			conn, err := s.connect(ctx)
 			if err == nil {
 				connectNS.Store(time.Since(start).Nanoseconds())
 			}
@@ -141,7 +130,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 		n != 0 || bodyErr != io.EOF || ackElapsed <= 0 {
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
-	if err := s.attest(probeCtx, association, false); err != nil {
+	if err := s.attest(probeCtx, association, false, nil); err != nil {
 		return PathServiceSample{}, err
 	}
 	req, err := http.NewRequestWithContext(probeCtx, http.MethodGet, url, nil)
@@ -169,7 +158,7 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 		return PathServiceSample{}, ErrParentTrialInvalid
 	}
 	elapsed := time.Since(start)
-	if err := s.attest(probeCtx, association, false); err != nil {
+	if err := s.attest(probeCtx, association, false, nil); err != nil {
 		return PathServiceSample{}, err
 	}
 	connectRTT := time.Duration(connectNS.Load())
@@ -186,6 +175,46 @@ func (s *LinuxParentServiceSampler) Sample(ctx context.Context, association Pare
 	return PathServiceSample{UploadBps: uploadBps, DownloadBps: downloadBps, RTT: connectRTT, UploadConnect: uploadConnect}, nil
 }
 
+func (s *LinuxParentServiceSampler) connect(ctx context.Context) (net.Conn, error) {
+	if s.dial != nil {
+		return s.dial(ctx, s.source, s.destination, s.port)
+	}
+	family := "tcp4"
+	if s.source.Is6() {
+		family = "tcp6"
+	}
+	d := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.IP(s.source.AsSlice())}}
+	return d.DialContext(ctx, family, net.JoinHostPort(s.destination.String(), strconv.Itoa(int(s.port))))
+}
+
+// SampleConnect times one fresh TCP handshake without writing application
+// bytes. Both path checks must succeed without issuing any solicitation.
+func (s *LinuxParentServiceSampler) SampleConnect(ctx context.Context, a ParentAssociation, bridge string) (time.Duration, error) {
+	probe, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	if err := s.attest(probe, a, false, &bridge); err != nil {
+		return 0, err
+	}
+	dial, stop := context.WithTimeout(probe, time.Second)
+	start := time.Now()
+	conn, err := s.connect(dial)
+	elapsed := time.Since(start)
+	stop()
+	if err != nil {
+		return 0, err
+	}
+	if err := conn.Close(); err != nil {
+		return 0, err
+	}
+	if err := s.attest(probe, a, false, &bridge); err != nil {
+		return 0, err
+	}
+	if err := probe.Err(); err != nil {
+		return 0, err
+	}
+	return elapsed, nil
+}
+
 type zeroSampleReader struct{}
 
 func (zeroSampleReader) Read(p []byte) (int, error) {
@@ -193,7 +222,7 @@ func (zeroSampleReader) Read(p []byte) (int, error) {
 	return len(p), nil
 }
 
-func (s *LinuxParentServiceSampler) attest(ctx context.Context, association ParentAssociation, allowSolicitation bool) error {
+func (s *LinuxParentServiceSampler) attest(ctx context.Context, association ParentAssociation, allowSolicitation bool, bridge *string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -202,7 +231,7 @@ func (s *LinuxParentServiceSampler) attest(ctx context.Context, association Pare
 		return ErrParentTrialInvalid
 	}
 	state, err := s.networkState(ctx, s.ifname)
-	if err != nil || !sampleSourcePresent(state, s.source) {
+	if err != nil || state.Interface != s.ifname || (bridge != nil && state.BridgeMaster != *bridge) || !sampleSourcePresent(state, s.source) {
 		return ErrParentTrialInvalid
 	}
 	var route string

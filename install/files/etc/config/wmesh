@@ -61,6 +61,8 @@ config wmesh 'global'
 	option parent_owner_marker ''
 	# Optional endpoint for bidirectional comparisons (port 8080, /probe.bin, 1 MiB).
 	option parent_measure_ip ''
+	# Optional successful TCP connect budget in milliseconds (1-998, zero disables).
+	option parent_service_budget_ms '0'
 
 	# --- optional wireless backhaul (leave backhaul_ssid empty to disable) ---
 	option backhaul_ssid ''

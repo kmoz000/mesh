@@ -5,6 +5,7 @@ package backhaul
 import (
 	"context"
 	"errors"
+	"net"
 	"strconv"
 	"sync"
 	"time"
@@ -112,11 +113,41 @@ func (o *OwnedLinkParentTrial) ObserveForSample(ctx context.Context) (ParentAsso
 	return a, ctx.Err()
 }
 
+// ObserveCurrentParentForService refuses to wait behind a mutating supplicant
+// operation and checks that the named netdev is still the owned ifindex.
+func (l *Link) ObserveCurrentParentForService(ctx context.Context) (ParentAssociation, error) {
+	if l == nil || !l.mu.TryLock() {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	defer l.mu.Unlock()
+	iface, err := net.InterfaceByName(l.cfg.IfName)
+	if err != nil || iface.Index != l.ifindex {
+		return ParentAssociation{}, ErrParentTrialInvalid
+	}
+	request := func(cmd string, timeout time.Duration) (string, error) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		if deadline, ok := ctx.Deadline(); ok {
+			timeout = min(timeout, time.Until(deadline))
+			if timeout <= 0 {
+				return "", context.DeadlineExceeded
+			}
+		}
+		return l.requestLocked(cmd, timeout)
+	}
+	return l.readParentAssociation(l.netID, request)
+}
+
 func (l *Link) associationForProfile(profileID string) (ParentAssociation, error) {
+	return l.readParentAssociation(profileID, l.request)
+}
+
+func (l *Link) readParentAssociation(profileID string, request func(string, time.Duration) (string, error)) (ParentAssociation, error) {
 	if profileID == "" || l.cfg.SSID == "" || l.cfg.SAEPassword == "" {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
-	status, err := l.request(l.ifpfx+"STATUS", 2*time.Second)
+	status, err := request(l.ifpfx+"STATUS", 2*time.Second)
 	if err != nil || !statusComplete(status) || statusField(status, "id") != profileID {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}
@@ -129,7 +160,7 @@ func (l *Link) associationForProfile(profileID string) (ParentAssociation, error
 	// The trial backend can reproduce only an SAE, PMF-required profile. A
 	// completed association alone is insufficient if another actor has edited
 	// the selected supplicant network since ownership was established.
-	profile, err := readParentProfile(l.request, l.ifpfx, profileID)
+	profile, err := readParentProfile(request, l.ifpfx, profileID)
 	if err != nil || !profile.matchesAssociation(a) {
 		return ParentAssociation{}, ErrParentTrialInvalid
 	}

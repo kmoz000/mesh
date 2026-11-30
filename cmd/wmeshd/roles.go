@@ -1914,6 +1914,7 @@ func runAgent(args []string) error {
 	parentMeasureIP := fs.String("parent-trial-measure-ip", "", "explicit LAN measurement endpoint IP")
 	parentMeasurePort := fs.Int("parent-trial-measure-port", 0, "explicit LAN measurement endpoint TCP port")
 	parentMeasurePath := fs.String("parent-trial-measure-path", "", "immutable HTTP range resource on measurement endpoint")
+	parentServiceBudget := fs.Int("parent-trial-service-budget-ms", 0, "explore measured parent alternatives after repeated TCP connects over this budget (1–998 ms; 0 disables)")
 	parentMeasureBytes := fs.Uint("parent-trial-measure-bytes", 0, "response bytes for each baseline and candidate measurement (1–64 MiB)")
 	statusPath := fs.String("status", "", "optional file to write the machine-readable status (JSON) for a management agent")
 	seconds := fs.Int("duration", 0, "stop after this many seconds (0 runs until terminated)")
@@ -1937,7 +1938,7 @@ func runAgent(args []string) error {
 	}
 	defer airtime.close()
 	if !*parentMeasure && (*parentMeasureIP != "" || *parentMeasurePort != 0 ||
-		*parentMeasurePath != "" || *parentMeasureBytes != 0) {
+		*parentMeasurePath != "" || *parentMeasureBytes != 0 || *parentServiceBudget != 0) {
 		return errors.New("parent trial measurement endpoint requires -parent-trial-measure-experimental")
 	}
 	if *parentDiscoverSource && (!*parentTrial || *parentSourceIP != "") {
@@ -2124,7 +2125,7 @@ func runAgent(args []string) error {
 		TargetNode:     targetNode, TargetBSSID: parseMAC(*parentTargetBSSID),
 		RootIP: *parentRootIP, SourceIP: *parentSourceIP, DiscoverSource: *parentDiscoverSource,
 		OwnerMarker: *parentOwnerMarker,
-		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure,
+		Measure: parentTrialMeasureConfig{Enabled: *parentMeasure, BudgetMS: *parentServiceBudget,
 			Destination: *parentMeasureIP, Port: uint16(*parentMeasurePort),
 			Resource: *parentMeasurePath, Bytes: uint32(*parentMeasureBytes)},
 	}

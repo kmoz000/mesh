@@ -40,6 +40,7 @@ type parentTrialRuntimeConfig struct {
 // missing endpoint keeps legacy recovery trials unchanged; enabling it adds a
 // measured-improvement gate before the target association can be committed.
 type parentTrialMeasureConfig struct {
+	BudgetMS    int
 	Enabled     bool
 	Destination string
 	Port        uint16
@@ -144,6 +145,9 @@ func (cfg parentTrialRuntimeConfig) validateProbeConfig(ifname string) error {
 		source = v.Source
 	}
 	m := cfg.Measure
+	if m.BudgetMS < 0 || m.BudgetMS > 998 || m.BudgetMS > 0 && !m.Enabled {
+		return errors.New("parent service connect budget requires measurement and must be 1–998ms, or 0 to disable")
+	}
 	if m.Enabled {
 		dst, err := netip.ParseAddr(m.Destination)
 		if err != nil || dst.Is4() != root.Is4() || dst == source ||
@@ -206,6 +210,10 @@ func startParentReadinessWorker(w *agent.PathTrialWorker, cfg parentTrialRuntime
 
 func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManager, discovery *parentDiscovery) (pathtelemetry.TrialReadiness, cachedCandidate) {
 	var absent pathtelemetry.TrialReadiness
+	// A failed readiness prerequisite breaks the sequence, even if the next
+	// iteration returns to the same parent.
+	prior := discovery.slow
+	discovery.slow = slowConnectWindow{}
 	if manager == nil || !cfg.Enabled {
 		return absent, cachedCandidate{}
 	}
@@ -245,6 +253,15 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 	if err != nil {
 		return absent, cachedCandidate{}
 	}
+	if cfg.Measure.BudgetMS > 0 && time.Since(discovery.lastServiceProbe) >= time.Second {
+		discovery.lastServiceProbe = time.Now()
+		destination, err := netip.ParseAddr(cfg.Measure.Destination)
+		if err == nil {
+			path := parentServicePath{link: link, association: current, source: forward.Source, destination: netip.AddrPortFrom(destination, cfg.Measure.Port), bridge: state.BridgeMaster}
+			prior.sample(manager, path, cfg.Measure, linkCfg.IfName)
+			discovery.slow = prior
+		}
+	}
 	candidates, err := link.CachedCandidates(linkCfg.SSID, 3*time.Second)
 	if err != nil {
 		return absent, cachedCandidate{}
@@ -274,7 +291,7 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 				}
 				return pathtelemetry.TrialReadiness{Present: true, Radio: target.Radio,
 					CurrentBSSID: current.BSSID, TargetBSSID: target.BSSID, FrequencyMHz: target.FrequencyMHz,
-					ServiceMeasureReady: cfg.Measure.Enabled}, cachedCandidate{radio: target.Radio, candidate: raw}
+					ServiceMeasureReady: cfg.Measure.Enabled, SlowService: discovery.slow.evidence(time.Now())}, cachedCandidate{radio: target.Radio, candidate: raw}
 			}
 		}
 	}
@@ -288,10 +305,12 @@ func runtimeParentReadiness(cfg parentTrialRuntimeConfig, manager *backhaulManag
 // cache misses, scan one channel at a time and leave forwarding intervals
 // between scans. The driver supplies channels for dedicated station radios.
 type parentDiscovery struct {
-	next           time.Time
-	cursor         int
-	currentTurn    bool
-	lastReadyBSSID [6]byte
+	lastServiceProbe time.Time
+	slow             slowConnectWindow
+	next             time.Time
+	cursor           int
+	currentTurn      bool
+	lastReadyBSSID   [6]byte
 }
 
 func (d *parentDiscovery) refresh(manager *backhaulManager, expected *backhaul.Link, current, phy int, now time.Time) {

@@ -95,6 +95,7 @@ func runParentCapable(args []string) error {
 		source := fs.String("source-ip", "", "backhaul source IP")
 		root := fs.String("root-ip", "", "root service IP")
 		ifname := fs.String("station-if", "", "backhaul station interface")
+		budget := fs.Int("service-budget-ms", 0, "optional TCP connect budget in ms")
 		measure := fs.String("measure-ip", "", "optional service measurement IP")
 		port := fs.Int("measure-port", 8080, "service measurement port")
 		path := fs.String("measure-path", "/probe.bin", "immutable measurement path")
@@ -107,7 +108,7 @@ func runParentCapable(args []string) error {
 		}
 		cfg := parentTrialRuntimeConfig{
 			RootIP: *root, SourceIP: *source, DiscoverSource: *source == "",
-			Measure: parentTrialMeasureConfig{Enabled: *measure != "", Destination: *measure, Port: uint16(*port),
+			Measure: parentTrialMeasureConfig{Enabled: *measure != "", BudgetMS: *budget, Destination: *measure, Port: uint16(*port),
 				Resource: *path, Bytes: uint32(*bytes)},
 		}
 		return cfg.validateProbeConfig(*ifname)

@@ -91,6 +91,9 @@ func TestParentCapableWaitsForLocalSource(t *testing.T) {
 		func(c *parentTrialRuntimeConfig) { c.RootIP = "127.0.0.1" },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Destination = "2001:db8::2" },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Port = 0 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.BudgetMS = -1 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.BudgetMS = 999 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Enabled = false; c.Measure.BudgetMS = 10 },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Bytes = 8 },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Resource = "other" },
 	} {
@@ -212,6 +215,9 @@ func TestRuntimeParentMeasurementRequiresExplicitBoundedEndpoint(t *testing.T) {
 	for _, change := range []func(*parentTrialRuntimeConfig){
 		func(c *parentTrialRuntimeConfig) { c.Measure.Destination = "" },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Port = 0 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.BudgetMS = -1 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.BudgetMS = 999 },
+		func(c *parentTrialRuntimeConfig) { c.Measure.Enabled = false; c.Measure.BudgetMS = 10 },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Resource = "http://other/" },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Bytes = 0 },
 		func(c *parentTrialRuntimeConfig) { c.Measure.Bytes = backhaul.MaxParentSampleBytes + 1 },
