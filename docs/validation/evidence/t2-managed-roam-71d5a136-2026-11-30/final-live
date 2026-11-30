@@ -1,0 +1,10 @@
+a capimpknhkj1 06:03:7f:12:15:15
+b capooficpmo1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=33
+ext_capab=04000f00000000400040000000
+      624 capimpknhkj1.packets
+     1084 capooficpmo1.packets
+     1708 total
+348900.73 1366272.41

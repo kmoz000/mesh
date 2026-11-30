@@ -1,0 +1,8 @@
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+ROAM_READY bridge=crbaa3e0b77 mac=02:af:aa:3e:0b:77
+a.log:ENDPOINT iface=capimpknhkj1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crbaa3e0b77
+b.log:ENDPOINT iface=capooficpmo1 src=198.18.88.1 dst=198.18.88.2 bssid=0a:03:7f:12:15:15 device=crbaa3e0b77
+observer_ready
+0a:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=0a037f121515af49000051020706030002000301ff
+06:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=06037f121515af49000051020706030002000301ff
+348784.38 1365849.56
