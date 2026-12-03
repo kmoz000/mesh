@@ -256,12 +256,18 @@ case "$action" in
     [[ -e $state ]] || exit 0
     state_ok || fail state_invalid
     [[ -f $pending ]] || exit 0
+    pending_valid || fail pending_invalid
+    # Candidate and rollback starts on the original boot hold FD9 while
+    # systemctl starts this unit. They need no rescue write and must not
+    # recurse into the transaction lock from ExecStartPre.
+    [[ $(field "$pending" boot) != "$(boot)" ]] || exit 0
+    # A rollback transaction may have already restored old bytes while it
+    # holds FD9 and starts the tenant. Exact old bytes need no rescue write.
+    [[ $(sha "$installed") != "$old_sha" ]] || exit 0
     lock_take || fail lock_busy
     if ! pending_valid || ! backup_valid; then lock_drop; fail pending_or_backup_invalid; fi
-    if [[ $(field "$pending" boot) != "$(boot)" ]]; then
-      install_old || { lock_drop; fail boot_restore_failed; }
-      printf 'boot=%s\nold_sha=%s\n' "$(boot)" "$old_sha" | atomic_file "$state/boot-restored" 0600
-    fi
+    install_old || { lock_drop; fail boot_restore_failed; }
+    printf 'boot=%s\nold_sha=%s\n' "$(boot)" "$old_sha" | atomic_file "$state/boot-restored" 0600
     lock_drop
     ;;
   watch)
