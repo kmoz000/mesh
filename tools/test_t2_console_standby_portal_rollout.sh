@@ -27,7 +27,7 @@ case "$1:$2" in
     [[ $(cat "$PORTAL_ROLLOUT_TEST_ROOT/run/tenant-state") == active ]];;
   show:--property=ExecStartPre) printf 'ExecStartPre=%s boot-rescue\n' "$PORTAL_ROLLOUT_TEST_SCRIPT";;
   show:--property=ExecStart)
-    case "$3" in
+    case "$4" in
       wantastic-tenant-portal-rollout-start) printf 'ExecStart=%s start-transaction\n' "$PORTAL_ROLLOUT_TEST_SCRIPT";;
       wantastic-tenant-portal-rollout-rollback) printf 'ExecStart=%s rollback-transaction\n' "$PORTAL_ROLLOUT_TEST_SCRIPT";;
       *) exit 2;;
