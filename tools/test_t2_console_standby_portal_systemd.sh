@@ -16,7 +16,13 @@ for unit in "${units[@]}"; do
   fi
 done
 cleanup() {
+  local rc=$?
   set +e
+  if ((rc != 0)); then
+    systemctl --no-pager --full status "${units[@]}" 2>&1 | tail -80
+    journalctl --no-pager -n 80 -u wantastic-tenant -u wantastic-tenant-portal-rollout-watch \
+      -u wantastic-tenant-portal-rollout-start -u wantastic-tenant-portal-rollout-rollback 2>&1 | tail -100
+  fi
   systemctl stop wantastic-tenant-portal-rollout-watch wantastic-tenant-portal-rollout-start wantastic-tenant-portal-rollout-rollback wantastic-tenant >/dev/null 2>&1
   systemctl disable wantastic-tenant-portal-rollout-watch >/dev/null 2>&1
   for unit in "${units[@]}"; do rm -f "$unit_dir/$unit"; rm -rf "$unit_dir/$unit.d"; done

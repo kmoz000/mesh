@@ -8,7 +8,7 @@ Branch/worktree: `test/portal-rollout-ci` at `build/portal-rollout-ci-worktree`.
 | --- | --- |
 | Rollout script | `4b633aaf2479e5fd0059ec09dd900fb9ab9bd1e786f4fe59b34322b49c1ad74c` |
 | Local mock test | `2cf39ff7619c7bfc9b2c3badfdec3b42156e068c63b2dffcb2b9e85ca2e3c7b8` |
-| Disposable systemd fault test | `9a7896319b84b24dc531e3c146086dd05132bab3f0eac8fd04d9afd96b1735ec` |
+| Disposable systemd fault test | `9f0e9c4195f7d596cf9782cb6f57beb54a2d09adcb33b17a9e66a9c3a2456810` |
 | Start service template | `b8e5511301c300d80e80971fab3357a0912bad128e35862ba115f86a9866389e` |
 | Rollback service template | `c9801060b4b349d90f26b55f584bd1fcfe82ded7a052c3b56ce19b5cad8f2d83` |
 | Watch service template | `e8a57a4036a430a60b30ca29df9e7d86aafd849d56c60d0fcf6462e0d4089615` |
