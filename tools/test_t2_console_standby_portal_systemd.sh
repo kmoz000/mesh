@@ -149,8 +149,10 @@ reset_fixture
 touch "$root/run/slow-copy"
 systemctl start wantastic-tenant-portal-rollout-start > "$root/start-client.log" 2>&1 & caller=$!
 wait_for test -f "$root/run/copy-started"
-control=$(systemctl show --property=ControlPID --value wantastic-tenant-portal-rollout-start)
-[[ $control =~ ^[1-9][0-9]*$ ]] || { echo no_transaction_pid >&2; exit 1; }
+control=$(systemctl show --property=MainPID --value wantastic-tenant-portal-rollout-start)
+[[ $control =~ ^[1-9][0-9]*$ && -r /proc/$control/cmdline ]] || { echo no_transaction_pid >&2; exit 1; }
+cmdline=$(tr '\0' ' ' < "/proc/$control/cmdline")
+[[ $cmdline == *"$script start-transaction"* ]] || { echo foreign_transaction_pid >&2; exit 1; }
 kill -KILL "$control"
 wait "$caller" 2>/dev/null || :
 touch "$root/run/release-copy"
