@@ -235,6 +235,9 @@ case "$action" in
     [[ $(sha "$next") == "$new_sha" ]] || { rm -f "$next"; fail candidate_stage_hash; }
     bounded_publish "$next" "$installed" || fail candidate_publish_failed
     bounded_service start || fail candidate_start_failed
+    attempts=15
+    [[ ${PORTAL_ROLLOUT_VM_TEST:-} != 1 ]] || attempts=4
+    for ((i=0;i<attempts;i++)); do new_health && break; sleep 1; done
     new_health || fail candidate_or_both_hosts_unhealthy
     watch_alive || fail watchdog_stopped
     lock_drop

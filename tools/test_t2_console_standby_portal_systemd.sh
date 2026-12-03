@@ -19,6 +19,9 @@ cleanup() {
   local rc=$?
   set +e
   if ((rc != 0)); then
+    printf 'fixture_installed_sha='; sha256sum "$root/opt/wantastic/bin/wantastic-tenant" 2>/dev/null | awk '{print $1}'
+    printf 'fixture_active_sha='; cat "$root/run/active-sha" 2>/dev/null || :
+    printf 'fixture_pending='; test -f "$root/opt/wantastic/rollouts/portal-standby-20261203/pending" && echo yes || echo no
     systemctl --no-pager --full status "${units[@]}" 2>&1 | tail -80
     journalctl --no-pager -n 80 -u wantastic-tenant -u wantastic-tenant-portal-rollout-watch \
       -u wantastic-tenant-portal-rollout-start -u wantastic-tenant-portal-rollout-rollback 2>&1 | tail -100

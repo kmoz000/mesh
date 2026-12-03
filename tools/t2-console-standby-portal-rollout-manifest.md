@@ -6,9 +6,9 @@ Branch/worktree: `test/portal-rollout-ci` at `build/portal-rollout-ci-worktree`.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| Rollout script | `04af34d89e9a635aafa8b1d41c2c522947958494714ce77556aced0e29f4058a` |
+| Rollout script | `9d85a5d070782d73af20fa2be2366435d185f2bfdbff535b3a69d9c0bc481e21` |
 | Local mock test | `2cf39ff7619c7bfc9b2c3badfdec3b42156e068c63b2dffcb2b9e85ca2e3c7b8` |
-| Disposable systemd fault test | `3d089696f76c637dd1fd7a8d7ba7b9ee3882452e03c48d4aa805fd0578d19db2` |
+| Disposable systemd fault test | `1de42d1916789fedbf579ac09228a55ad657abd80be25d571b62a2372950d8d2` |
 | Start service template | `b8e5511301c300d80e80971fab3357a0912bad128e35862ba115f86a9866389e` |
 | Rollback service template | `c9801060b4b349d90f26b55f584bd1fcfe82ded7a052c3b56ce19b5cad8f2d83` |
 | Watch service template | `e8a57a4036a430a60b30ca29df9e7d86aafd849d56c60d0fcf6462e0d4089615` |
