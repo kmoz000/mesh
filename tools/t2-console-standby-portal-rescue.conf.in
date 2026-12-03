@@ -1,0 +1,2 @@
+[Service]
+ExecStartPre=@ABSOLUTE_ROLLOUT_SCRIPT@ boot-rescue

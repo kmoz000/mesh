@@ -1,0 +1,20 @@
+name: Portal rollout systemd fault test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disposable-systemd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm disposable systemd runner
+        run: |
+          test -d /run/systemd/system
+          systemctl list-units --type=service --no-pager >/dev/null
+      - name: Exercise portal rollback faults
+        run: sudo GITHUB_ACTIONS=true bash tools/test_t2_console_standby_portal_systemd.sh tools/t2-console-standby-portal-rollout.sh

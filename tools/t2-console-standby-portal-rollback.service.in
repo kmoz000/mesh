@@ -1,0 +1,9 @@
+[Unit]
+Description=Wantastic tenant portal rollback transaction
+
+[Service]
+Type=oneshot
+ExecStart=@ABSOLUTE_ROLLOUT_SCRIPT@ rollback-transaction
+KillMode=control-group
+TimeoutStartSec=120s
+

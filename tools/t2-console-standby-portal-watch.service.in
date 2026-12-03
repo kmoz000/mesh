@@ -1,0 +1,14 @@
+[Unit]
+Description=Wantastic tenant portal rollout recovery watchdog
+After=wantastic-tenant.service
+
+[Service]
+Type=simple
+ExecStart=@ABSOLUTE_ROLLOUT_SCRIPT@ watch
+Restart=always
+RestartSec=2s
+KillMode=control-group
+TimeoutStopSec=5s
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Wantastic tenant portal rollout transaction
+Requires=wantastic-tenant-portal-rollout-watch.service
+After=wantastic-tenant-portal-rollout-watch.service
+
+[Service]
+Type=oneshot
+ExecStart=@ABSOLUTE_ROLLOUT_SCRIPT@ start-transaction
+KillMode=control-group
+TimeoutStartSec=120s
+
