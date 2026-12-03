@@ -175,7 +175,7 @@ preflight() {
   systemctl is-active --quiet "$watch_unit" || fail watchdog_not_active
   watch_alive || fail watchdog_not_ready
   # The drop-in invokes boot-rescue before the tenant's ExecStart on reboot.
-  grep -Fqx "ExecStartPre=$0 boot-rescue" "$test_root/etc/systemd/system/$unit.service.d/90-portal-rollout-rescue.conf" || fail boot_rescue_hook_missing
+  grep -Fqx "ExecStartPre=$0 boot-rescue" "$test_root/etc/systemd/system/$unit.service.d/zz-portal-rollout-rescue.conf" || fail boot_rescue_hook_missing
   systemctl show --property=ExecStartPre --value "$unit" | grep -Fq "$0 boot-rescue" || fail boot_rescue_not_loaded
   systemctl show --property=ExecStart --value "$start_unit" | grep -Fq "$0 start-transaction" || fail start_unit_not_loaded
   systemctl show --property=ExecStart --value "$rollback_unit" | grep -Fq "$0 rollback-transaction" || fail rollback_unit_not_loaded

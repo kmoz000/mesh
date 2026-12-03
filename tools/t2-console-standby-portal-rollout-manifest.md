@@ -6,9 +6,9 @@ Branch/worktree: `test/portal-rollout-ci` at `build/portal-rollout-ci-worktree`.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| Rollout script | `9d85a5d070782d73af20fa2be2366435d185f2bfdbff535b3a69d9c0bc481e21` |
-| Local mock test | `8e38f740c8f065cfa69fe19f20220034f8ec6d833ce85ad80b9a1fccd1c59c5a` |
-| Disposable systemd fault test | `1de42d1916789fedbf579ac09228a55ad657abd80be25d571b62a2372950d8d2` |
+| Rollout script | `5dff2892f5ac88e9a1e71329479f1ba3c3c42f75f37c6936b578b3b76742b33d` |
+| Local mock test | `25044aba3abe59229b0ec8ff97a89ccf8c0d2164e9f696cf759183c5b6c29894` |
+| Disposable systemd fault test | `2b400404a3f53b6e7665f9a37bf2c76336d1f693c109f87feb7118c0748d9e02` |
 | Start service template | `b8e5511301c300d80e80971fab3357a0912bad128e35862ba115f86a9866389e` |
 | Rollback service template | `c9801060b4b349d90f26b55f584bd1fcfe82ded7a052c3b56ce19b5cad8f2d83` |
 | Watch service template | `e8a57a4036a430a60b30ca29df9e7d86aafd849d56c60d0fcf6462e0d4089615` |
@@ -19,4 +19,4 @@ The script pins the current tenant binary SHA `9c17c7d8...`, final standby-only 
 
 For mutations, a fixed `Type=oneshot` start or rollback unit owns the whole command tree with `KillMode=control-group`; the watchdog is a separate enabled service and invokes the rollback unit on deadline, reboot, or failed start. The tenant's `ExecStartPre` drop-in restores old binary bytes before service startup when a pending transaction crosses boots. FD9 remains inherited by mutating children, so flock cannot be taken by another writer before systemd drains the transaction cgroup. The disposable Ubuntu test specifically kills the transaction main while an `install` child is blocked, releases that child late, and requires no late candidate publish plus verified old service and assets. It also tests loss of the initiating client, watchdog retry, and boot-order simulation.
 
-Mac test suites and VM work were deferred because swap was above 1 GB under the user's resource rules. `bash -n` passed. Hosted Ubuntu systemd run [47225506185](https://github.com/kmoz000/mesh/actions/runs/47225506185) passed normal watchdog rollback, SIGKILL of the start-unit main while `install` was blocked with no late publish, initiating caller loss, and simulated reboot order with exact old process/asset health. The fixture refuses any pre-existing Wantastic systemd unit or unit directory before registering cleanup. The next isolated CI run adds the local transaction mocks as a separate sequential step. Independent reviewer signoff and production-specific staging checks are still required before deployment.
+Mac test suites and VM work were deferred because swap was above 1 GB under the user's resource rules. `bash -n` passed. Hosted Ubuntu combined run [47225869655](https://github.com/kmoz000/mesh/actions/runs/47225869655) passed transaction mocks and normal watchdog rollback, SIGKILL of the start-unit main while `install` was blocked with no late publish, initiating caller loss, and simulated reboot order with exact old process/asset health. The fixture refuses any pre-existing Wantastic systemd unit or unit directory before registering cleanup. Production's existing `runtime.conf` resets `ExecStartPre` after a `90-` drop-in, so this revision names the rescue drop-in `zz-portal-rollout-rescue.conf` and the disposable systemd fixture includes an explicit runtime reset. Independent reviewer signoff and production-specific staging checks are still required before deployment.

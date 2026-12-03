@@ -17,7 +17,7 @@ old_asset=$(printf old-js | sha256sum | awk '{print $1}')
 new_asset=$(printf new-js | sha256sum | awk '{print $1}')
 printf '%s\n' "$old" > "$root/run/active-sha"
 printf active > "$root/run/tenant-state"
-printf 'ExecStartPre=%s boot-rescue\n' "$script" > "$root/etc/systemd/system/wantastic-tenant.service.d/90-portal-rollout-rescue.conf"
+printf 'ExecStartPre=%s boot-rescue\n' "$script" > "$root/etc/systemd/system/wantastic-tenant.service.d/zz-portal-rollout-rescue.conf"
 cat > "$root/mock/systemctl" <<'MOCK'
 #!/bin/bash
 set -eu

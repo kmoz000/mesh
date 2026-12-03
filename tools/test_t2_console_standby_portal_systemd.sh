@@ -107,8 +107,9 @@ for kind in watch start rollback; do
   printf '[Service]\nEnvironmentFile=%s/env\n' "$root" > "$unit_dir/$unit.d/90-ci-env.conf"
 done
 mkdir -p "$unit_dir/wantastic-tenant.service.d"
-sed "s|@ABSOLUTE_ROLLOUT_SCRIPT@|$script|g" "$(dirname "$script")/t2-console-standby-portal-rescue.conf.in" > "$unit_dir/wantastic-tenant.service.d/90-portal-rollout-rescue.conf"
-cp "$unit_dir/wantastic-tenant.service.d/90-portal-rollout-rescue.conf" "$root/etc/systemd/system/wantastic-tenant.service.d/90-portal-rollout-rescue.conf"
+printf '[Service]\nExecStartPre=\nExecStartPre=/bin/true\n' > "$unit_dir/wantastic-tenant.service.d/runtime.conf"
+sed "s|@ABSOLUTE_ROLLOUT_SCRIPT@|$script|g" "$(dirname "$script")/t2-console-standby-portal-rescue.conf.in" > "$unit_dir/wantastic-tenant.service.d/zz-portal-rollout-rescue.conf"
+cp "$unit_dir/wantastic-tenant.service.d/zz-portal-rollout-rescue.conf" "$root/etc/systemd/system/wantastic-tenant.service.d/zz-portal-rollout-rescue.conf"
 systemctl daemon-reload
 systemctl enable wantastic-tenant-portal-rollout-watch >/dev/null
 export PORTAL_ROLLOUT_VM_TEST=1 PORTAL_ROLLOUT_TEST_ROOT="$root" PORTAL_ROLLOUT_TEST_SCRIPT="$script"
