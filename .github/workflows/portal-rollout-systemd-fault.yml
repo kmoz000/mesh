@@ -19,5 +19,7 @@ jobs:
         run: |
           test -d /run/systemd/system
           systemctl list-units --type=service --no-pager >/dev/null
+      - name: Exercise portal transaction mocks
+        run: bash tools/test_t2_console_standby_portal_rollout.sh tools/t2-console-standby-portal-rollout.sh
       - name: Exercise portal rollback faults
         run: sudo GITHUB_ACTIONS=true bash tools/test_t2_console_standby_portal_systemd.sh tools/t2-console-standby-portal-rollout.sh
