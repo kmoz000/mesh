@@ -1,6 +1,9 @@
 name: Portal rollout systemd fault test
 
 on:
+  push:
+    branches:
+      - test/portal-rollout-ci
   workflow_dispatch:
 
 permissions:

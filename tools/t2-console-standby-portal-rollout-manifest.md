@@ -2,7 +2,7 @@
 
 **NO-GO for production.** This branch contains a design for the FD9/orphan-child problem and a disposable systemd fault test. The systemd test has not run; source review and its result are required before staging or deploying anything.
 
-Branch/worktree: `test/portal-rollout-ci` at `build/portal-rollout-ci-worktree`. The GitHub Actions workflow is `workflow_dispatch` only. It has not been pushed or triggered.
+Branch/worktree: `test/portal-rollout-ci` at `build/portal-rollout-ci-worktree`. The GitHub Actions workflow runs only on pushes to that isolated branch; manual dispatch remains available if the workflow later reaches the default branch. It has no production credentials or targets.
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -13,7 +13,7 @@ Branch/worktree: `test/portal-rollout-ci` at `build/portal-rollout-ci-worktree`.
 | Rollback service template | `c9801060b4b349d90f26b55f584bd1fcfe82ded7a052c3b56ce19b5cad8f2d83` |
 | Watch service template | `e8a57a4036a430a60b30ca29df9e7d86aafd849d56c60d0fcf6462e0d4089615` |
 | Tenant rescue drop-in template | `f582a6b47a449cf85191fcb937a9ec86c1a1f3605acc528cb5211dc19c746d56` |
-| Manual-only GitHub Actions workflow | `eddaaa0ca22fca96aa4d988ca4499fc71eddc11937167f83a8ee9d5540dfd35c` |
+| Isolated-branch GitHub Actions workflow | `add836f443f86b2ed64ef0a2465588115ac3bf0d5f648c5c189362faf32e291a` |
 
 The script pins the current tenant binary SHA `9c17c7d8...`, final standby-only packed candidate SHA `25bc1f54...`, old Devices asset SHA `f4d6edec...`, and new `Devices-BgDTZs6X.js` SHA `db284c6b...`. Both Host headers must serve HTML whose entry chunk names the exact Devices asset; the asset bytes and process hash are checked. External proof is bound to boot, transaction ID, candidate hash, and new asset hash. A same-filesystem `pending` → `committed` rename is the sole commit boundary.
 
