@@ -83,8 +83,8 @@ cat > "$root/mock/iptables" <<'MOCK'
 MOCK
 cat > "$root/mock/ubus" <<'MOCK'
 #!/bin/sh
-[ "$*" = '-S call service list {"name":"wmeshd"}' ] || exit 2
 [ "${MOCK_REAL_PROCD:-0}" != 1 ] || exec /bin/ubus "$@"
+[ "$*" = '-S call service list {"name":"wmeshd"}' ] || exit 2
 [ ! -f "$DUAL_RECOVERY_TEST_ROOT/run/ubus-read-fail" ] || exit 2
 if [ -f "$DUAL_RECOVERY_TEST_ROOT/run/procd-running" ]; then
   echo '{"wmeshd":{"instances":{"instance1":{"running":true,"pid":99999}}}}'
