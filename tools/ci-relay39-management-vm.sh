@@ -5,11 +5,29 @@ set -Eeuo pipefail
 repo_root=$(cd "$(dirname "$0")/.." && pwd)
 vm_dir=$(mktemp -d)
 vm_pidfile=$vm_dir/qemu.pid
+vm_start_ticks=
+same_vm() {
+  local pid=$1 current state
+  [[ -n $vm_start_ticks && -r /proc/$pid/stat ]] || return 1
+  current=$(awk '{print $22}' "/proc/$pid/stat" 2>/dev/null) || return 1
+  state=$(awk '{print $3}' "/proc/$pid/stat" 2>/dev/null) || return 1
+  [[ $current == "$vm_start_ticks" && $state != Z && $state != X ]]
+}
 cleanup() {
   if [[ -s $vm_pidfile ]]; then
     vm_pid=$(cat "$vm_pidfile")
-    kill "$vm_pid" 2>/dev/null || true
-    wait "$vm_pid" 2>/dev/null || true
+    # The QEMU PID belongs to this fresh directory only. Give the guest a
+    # bounded orderly shutdown, then drain the exact original host process.
+    if same_vm "$vm_pid"; then
+      timeout --signal=TERM --kill-after=3s 8s ssh -p 2222 \
+        -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no \
+        -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
+        root@127.0.0.1 poweroff >/dev/null 2>&1 || true
+      for _ in $(seq 1 5); do same_vm "$vm_pid" || break; sleep 1; done
+      if same_vm "$vm_pid"; then kill -TERM "$vm_pid" 2>/dev/null || true; fi
+      for _ in $(seq 1 5); do same_vm "$vm_pid" || break; sleep 1; done
+      if same_vm "$vm_pid"; then kill -KILL "$vm_pid" 2>/dev/null || true; fi
+    fi
   fi
   [[ ! -f $vm_dir/serial.log ]] || cp "$vm_dir/serial.log" "$repo_root/vm-serial.log"
   rm -rf "$vm_dir"
@@ -39,6 +57,9 @@ qemu-system-aarch64 \
   -netdev 'user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22' \
   -device virtio-net-pci,netdev=n0 -serial "file:$vm_dir/serial.log" \
   -daemonize -pidfile "$vm_pidfile"
+vm_pid=$(cat "$vm_pidfile")
+vm_start_ticks=$(awk '{print $22}' "/proc/$vm_pid/stat")
+[[ $vm_start_ticks =~ ^[0-9]+$ ]] || { echo qemu_identity_unreadable >&2; exit 1; }
 
 ssh_opts=(-p 2222 -o BatchMode=yes -o ConnectTimeout=3 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 ready=0
@@ -83,6 +104,16 @@ for name in "${sources[@]}"; do
   guest_sha=$(ssh "${ssh_opts[@]}" root@127.0.0.1 "sha256sum /tmp/$name" | awk '{print $1}')
   [[ $guest_sha == "$local_sha" ]] || { echo "staged_hash_mismatch=$name" >&2; exit 1; }
 done
-timeout 1200 ssh "${ssh_opts[@]}" root@127.0.0.1 \
+set +e
+timeout --signal=TERM --kill-after=10s 1200s ssh "${ssh_opts[@]}" root@127.0.0.1 \
   'touch /tmp/management-trial-vm-authorized; trap "rm -f /tmp/management-trial-vm-authorized" EXIT; sh /tmp/test_t2_relay39_5g_management_trial_vm.sh /tmp/t2-relay39-5g-management-trial.sh /tmp/t2-relay39-5g-management-boot-rescue.sh /tmp/t2-relay39-5g-management-guard.sh /tmp/t2-relay39-5g-management-rescue.init' \
   2>&1 | tee "$repo_root/vm-test.log"
+suite_rc=${PIPESTATUS[0]}
+set -e
+if (( suite_rc != 0 )); then
+  echo "suite_rc=$suite_rc" >> "$repo_root/vm-test.log"
+  timeout --signal=TERM --kill-after=3s 8s ssh "${ssh_opts[@]}" root@127.0.0.1 \
+    'for name in arm.inprogress watch.ready watch.log start.intent start.owner cleanup.intent stop.request quarantined; do file=/tmp/run/wmesh-relay39-5g-management-trial/$name; if [ -f "$file" ]; then echo "present=$name"; case "$name" in watch.log) tail -n 12 "$file";; esac; fi; done; ubus call service list '\''{"name":"wmesh-relay39-management-rescue"}'\'' 2>/dev/null | head -c 1000' \
+    > "$repo_root/vm-diagnostics.log" 2>&1 || echo diagnostic_unavailable >> "$repo_root/vm-diagnostics.log"
+  exit "$suite_rc"
+fi

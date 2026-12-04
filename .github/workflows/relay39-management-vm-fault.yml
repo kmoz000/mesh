@@ -41,5 +41,6 @@ jobs:
           path: |
             vm-prerequisites.log
             vm-test.log
+            vm-diagnostics.log
             vm-serial.log
           if-no-files-found: warn
