@@ -72,7 +72,7 @@ ssh "${ssh_opts[@]}" root@127.0.0.1 \
   'cat /etc/openwrt_release | grep DESCRIPTION; command -v sha256sum; command -v ip; command -v uci' \
   | tee "$repo_root/vm-prerequisites.log"
 ssh "${ssh_opts[@]}" root@127.0.0.1 \
-  'ip route replace default via 192.168.1.2; mkdir -p /tmp/resolv.conf.d; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/tmp/wmesh-ci-opkg-update.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-update.log; exit 1; }; opkg install coreutils-nohup flock >/tmp/wmesh-ci-opkg-install.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-install.log; exit 1; }; test -x /usr/bin/nohup; test -x /usr/bin/flock; command -v nohup; command -v flock; opkg list-installed | grep -E "^(coreutils-nohup|flock) "' \
+  'ip route replace default via 192.168.1.2; mkdir -p /tmp/resolv.conf.d; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/tmp/wmesh-ci-opkg-update.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-update.log; exit 1; }; opkg install coreutils-nohup flock coreutils-stat >/tmp/wmesh-ci-opkg-install.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-install.log; exit 1; }; test -x /usr/bin/nohup; test -x /usr/bin/flock; command -v nohup; command -v flock; command -v stat; test "$(stat -c "%u:%a" /tmp/run)" = 0:755; opkg list-installed | grep -E "^(coreutils-nohup|flock|coreutils-stat) "' \
   | tee -a "$repo_root/vm-prerequisites.log"
 
 sources=(
