@@ -1,0 +1,41 @@
+name: Relay39 disposable management OpenWrt fault
+
+on:
+  push:
+    branches: [test/relay39-management-vm-ci]
+    paths:
+      - .github/workflows/relay39-management-vm-fault.yml
+      - tools/ci-relay39-management-vm.sh
+      - tools/t2-relay39-5g-management-trial.sh
+      - tools/test_t2_relay39_5g_management_trial_vm.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay39-management-vm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fault:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install disposable VM tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils openssh-client curl
+      - name: Boot pinned OpenWrt and run management faults
+        run: bash tools/ci-relay39-management-vm.sh
+      - name: Upload VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay39-management-vm-evidence
+          path: |
+            vm-prerequisites.log
+            vm-test.log
+            vm-serial.log
+          if-no-files-found: warn
