@@ -54,15 +54,35 @@ ssh "${ssh_opts[@]}" root@127.0.0.1 \
   'ip route replace default via 192.168.1.2; mkdir -p /tmp/resolv.conf.d; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/tmp/wmesh-ci-opkg-update.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-update.log; exit 1; }; opkg install coreutils-nohup flock >/tmp/wmesh-ci-opkg-install.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-install.log; exit 1; }; test -x /usr/bin/nohup; test -x /usr/bin/flock; command -v nohup; command -v flock; opkg list-installed | grep -E "^(coreutils-nohup|flock) "' \
   | tee -a "$repo_root/vm-prerequisites.log"
 
-actor="$repo_root/tools/t2-relay39-5g-management-trial.sh"
-fixture="$repo_root/tools/test_t2_relay39_5g_management_trial_vm.sh"
+sources=(
+  t2-relay39-5g-management-trial.sh
+  t2-relay39-5g-management-boot-rescue.sh
+  t2-relay39-5g-management-rescue.init
+  t2-relay39-5g-management-guard.sh
+  t2-relay39-5g-persistent-assoc.sh
+  test_t2_relay39_5g_management_trial_vm.sh
+)
+expected=(
+  9177621598623871f710c218d2180939199868c23a459635d301f3f9b86c20a7
+  96714349410851dd65da607d87a95f609a3cd94676f7012d80649d3861f2ff40
+  a25402d18e776b5fd9f58dfba2e00ea68e8f85caa47009d6d4e64fb462952371
+  3f8d390343b0a0acb623c73d4a739732fc1dbaa209db990a3b40b32582822648
+  6fe61ba305917ab1fe9046eaedf2311caf9b8d4d894ee45fed1c97986916cfbd
+  94d1f9e9a729f4b8d5bf33766a71260813571f29a5883352b63a6c062e4b9073
+)
+for i in "${!sources[@]}"; do
+  local_sha=$(sha256sum "$repo_root/tools/${sources[$i]}" | awk '{print $1}')
+  [[ $local_sha == "${expected[$i]}" ]] || { echo "source_hash_mismatch=${sources[$i]}" >&2; exit 1; }
+done
 scp_opts=(-O -q -P 2222 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
-scp "${scp_opts[@]}" "$actor" "$fixture" root@127.0.0.1:/tmp/
-for name in "${actor##*/}" "${fixture##*/}"; do
+stage_paths=()
+for name in "${sources[@]}"; do stage_paths+=("$repo_root/tools/$name"); done
+scp "${scp_opts[@]}" "${stage_paths[@]}" root@127.0.0.1:/tmp/
+for name in "${sources[@]}"; do
   local_sha=$(sha256sum "$repo_root/tools/$name" | awk '{print $1}')
   guest_sha=$(ssh "${ssh_opts[@]}" root@127.0.0.1 "sha256sum /tmp/$name" | awk '{print $1}')
   [[ $guest_sha == "$local_sha" ]] || { echo "staged_hash_mismatch=$name" >&2; exit 1; }
 done
 timeout 1200 ssh "${ssh_opts[@]}" root@127.0.0.1 \
-  'touch /tmp/management-trial-vm-authorized; trap "rm -f /tmp/management-trial-vm-authorized" EXIT; sh /tmp/test_t2_relay39_5g_management_trial_vm.sh /tmp/t2-relay39-5g-management-trial.sh' \
+  'touch /tmp/management-trial-vm-authorized; trap "rm -f /tmp/management-trial-vm-authorized" EXIT; sh /tmp/test_t2_relay39_5g_management_trial_vm.sh /tmp/t2-relay39-5g-management-trial.sh /tmp/t2-relay39-5g-management-boot-rescue.sh /tmp/t2-relay39-5g-management-guard.sh /tmp/t2-relay39-5g-management-rescue.init' \
   2>&1 | tee "$repo_root/vm-test.log"

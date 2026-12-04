@@ -7,6 +7,10 @@ on:
       - .github/workflows/relay39-management-vm-fault.yml
       - tools/ci-relay39-management-vm.sh
       - tools/t2-relay39-5g-management-trial.sh
+      - tools/t2-relay39-5g-management-boot-rescue.sh
+      - tools/t2-relay39-5g-management-rescue.init
+      - tools/t2-relay39-5g-management-guard.sh
+      - tools/t2-relay39-5g-persistent-assoc.sh
       - tools/test_t2_relay39_5g_management_trial_vm.sh
   workflow_dispatch:
 

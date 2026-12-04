@@ -44,9 +44,10 @@ bridge_alarm() {
 	# the existing boot-bound 20-second create window and with no L3 state.
 	intent=/tmp/run/wmesh-relay39-5g-assoc-persistent/create.started
 	[ -f "$intent" ] && [ ! -L "$intent" ] || { : > "$state/quarantined"; return 0; }
-	read -r create_boot create_time < "$intent" || { : > "$state/quarantined"; return 0; }
+	read -r create_boot create_time creator_pid creator_start < "$intent" || { : > "$state/quarantined"; return 0; }
 	now=$(date +%s)
-	number "$create_time" && [ "$create_boot" = "$boot" ] && [ "$create_time" -le "$now" ] && [ "$now" -le "$((create_time + 20))" ] || { : > "$state/quarantined"; return 0; }
+	number "$create_time" && number "$creator_pid" && number "$creator_start" &&
+	[ "$create_boot" = "$boot" ] && [ "$create_time" -le "$now" ] && [ "$now" -le "$((create_time + 20))" ] || { : > "$state/quarantined"; return 0; }
 	a4=$(ip -o -4 addr show dev wmbhsta1) && a6=$(ip -o -6 addr show dev wmbhsta1) &&
 	r4=$(ip -4 route show table all dev wmbhsta1) && r6=$(ip -6 route show table all dev wmbhsta1) || { : > "$state/quarantined"; return 0; }
 	[ -z "$a4$a6$r4$r6" ] || { : > "$state/quarantined"; return 0; }
@@ -140,6 +141,7 @@ preflight() {
 	[ ! -e "$state" ] && [ ! -L "$state" ] && [ ! -e "$pending" ] && [ ! -L "$pending" ] || die prior_trial
 	[ -x /etc/init.d/wmesh-relay39-management-rescue ] || die boot_rescue_missing
 	/etc/init.d/wmesh-relay39-management-rescue enabled >/dev/null 2>&1 || die boot_rescue_disabled
+	/usr/libexec/wmesh-relay39-5g-management-boot-rescue status >/dev/null || die same_boot_guardian_not_alive
 	no_legacy || die legacy_service_or_route_active
 	routes4=$(ip -4 route show table all) || die route4_read_failed
 	routes6=$(ip -6 route show table all) || die route6_read_failed
@@ -240,18 +242,31 @@ arm)
 	case "$0" in /*) :;; *) die absolute_path_required;; esac
 	preflight
 	mkdir -m 0700 "$state" || die state_create_failed
+	printf '%s\n' "$(seconds)" > "$state/arm.inprogress"
 	printf '%s %s %s\n' "$boot" "$role" "$trial" > "$state/owner"
 	printf '%s %s %s\n' "$boot" "$role" "$trial" > "$pending"
 	chmod 0600 "$pending"
 	sync "$pending" 2>/dev/null || sync
 	limit=120; [ "$role" = root ] && limit=240
 	printf '%s\n' "$(($(seconds) + limit))" > "$state/deadline"
-	nohup sh "$0" "$role" watch "$trial" </dev/null >/dev/null 2>&1 &
+	nohup sh "$0" "$role" watch "$trial" </dev/null > "$state/watch.log" 2>&1 &
 	watch_pid=$!
 	watch_start=$(awk '{print $22}' "/proc/$watch_pid/stat" 2>/dev/null || :)
 	i=0
 	while [ "$i" -lt 5 ]; do watch_alive && break; sleep 1; i=$((i+1)); done
 	if ! watch_alive; then
+		# The receipt contains no credentials. Keep a bounded launch diagnosis
+		# before any failed-arm cleanup so hosted faults can distinguish an
+		# exited watcher from a slow QEMU start.
+		printf 'watch_launch_pid=%s watch_launch_start=%s watch_launch_alive=%s state_mode=%s pending_mode=%s owner=%s pending=%s ready=%s\n' \
+			"$watch_pid" "${watch_start:-missing}" \
+			"$(number "$watch_start" && same_process "$watch_pid" "$watch_start" && echo yes || echo no)" \
+			"$(stat -c '%u:%a' "$state" 2>/dev/null || echo unreadable)" \
+			"$(stat -c '%u:%a' "$pending" 2>/dev/null || echo unreadable)" \
+			"$(cat "$state/owner" 2>/dev/null || echo unreadable)" \
+			"$(cat "$pending" 2>/dev/null || echo unreadable)" \
+			"$([ -f "$state/watch.ready" ] && cat "$state/watch.ready" || echo absent)" >&2
+		[ ! -f "$state/watch.log" ] || tail -n 8 "$state/watch.log" >&2
 		# No network mutation has begun. Reap an exact starter child before
 		# clearing the pending receipt; otherwise quarantine for boot rescue.
 		if number "$watch_start" && same_process "$watch_pid" "$watch_start"; then
@@ -262,11 +277,13 @@ arm)
 			: > "$state/quarantined"
 			die watchdog_start_ambiguous
 		fi
-		rm "$pending" "$state/owner" "$state/deadline"
+		rm "$pending" "$state/owner" "$state/deadline" "$state/arm.inprogress"
 		[ ! -e "$state/watch.ready" ] || rm "$state/watch.ready"
+		rm -f "$state/watch.log"
 		rmdir "$state" || die arm_state_cleanup_failed
 		die watchdog_not_ready
 	fi
+	rm "$state/arm.inprogress"
 	echo management_trial_armed=yes
 	;;
 start)
@@ -342,6 +359,23 @@ stop)
 	: > "$state/stop.request"
 	echo management_trial_stop_requested=yes
 	;;
+bridge_check)
+	owner || die unarmed
+	[ "$role" = relay ] || exit 0
+	if bridge_alarm; then
+		: > "$state/stop.request"
+		die bridge_master_alarm
+	fi
+	;;
+rescue)
+	owner || die unarmed
+	watch_alive && die watcher_still_alive
+	if [ -f "$state/start.intent" ] || [ -f "$state/cleanup.intent" ]; then
+		drain_start || { : > "$state/quarantined"; die worker_not_drained; }
+		rm -f "$state/start.owner" "$state/start.intent" "$state/cleanup.intent"
+	fi
+	supervise_cleanup || die rescue_retry
+	;;
 cleanup_worker)
 	owner && [ -f "$state/cleanup.intent" ] && [ -n "${WMESH_MGMT_START_TAG:-}" ] || die cleanup_intent_missing
 	i=0
@@ -362,5 +396,5 @@ status)
 	echo "watch=$([ -f "$state/watch.ready" ] && watch_alive && echo live || echo absent)"
 	echo "started=$([ -f "$state/started" ] && echo yes || echo no)"
 	;;
-*) die usage_arm_start_watch_stop_status ;;
+*) die usage_arm_start_watch_stop_rescue_status ;;
 esac
