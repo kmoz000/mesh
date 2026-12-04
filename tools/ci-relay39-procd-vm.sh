@@ -50,6 +50,11 @@ done
 ssh "${ssh_opts[@]}" root@127.0.0.1 \
   'command -v ubus; command -v jsonfilter; command -v flock; command -v hexdump; command -v sha256sum' \
   | tee "$repo_root/vm-prerequisites.log"
+# Match the existing local vlab setup: stock BusyBox sleep in this image
+# rejects the 0.1-second polling interval used by the fault fixtures.
+ssh "${ssh_opts[@]}" root@127.0.0.1 \
+  'ip route replace default via 192.168.1.2; mkdir -p /tmp/resolv.conf.d; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/tmp/wmesh-ci-opkg-update.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-update.log; exit 1; }; opkg install coreutils-sleep >/tmp/wmesh-ci-opkg-install.log 2>&1 || { tail -n 12 /tmp/wmesh-ci-opkg-install.log; exit 1; }; sleep 0.1; command -v sleep' \
+  | tee -a "$repo_root/vm-prerequisites.log"
 
 scp_opts=(-O -q -P 2222 -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 scp "${scp_opts[@]}" \
