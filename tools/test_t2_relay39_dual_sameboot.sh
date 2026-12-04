@@ -351,8 +351,8 @@ echo dual_sameboot_exact_orphan_reap=passed
 # TERM-delayed worker exits; the actor must keep FD8 and its durable stop
 # receipt until both the instance and exact worker PID have disappeared.
 [ ! -e "$fixture_unit" ] && [ "$(/bin/ubus -S call service list '{"name":"wmeshd"}')" = '{}' ] || { echo real_procd_fixture_collision >&2; exit 1; }
-cat > "$root/mock/procd-worker" <<'MOCK'
-#!/bin/sh
+printf '#!/bin/sh\nDUAL_RECOVERY_TEST_ROOT=%s\nMOCK_REAL_PROCD_TERM_DELAY_S=3\n' "$root" > "$root/mock/procd-worker"
+cat >> "$root/mock/procd-worker" <<'MOCK'
 event() { printf 'mono=%s event=%s pid=%s\n' "$(cut -d' ' -f1 /proc/uptime)" "$1" "$$" >> "$DUAL_RECOVERY_TEST_ROOT/run/real-procd-events"; }
 start=$(awk '{print $22}' "/proc/$$/stat")
 printf '%s %s\n' "$$" "$start" > "$DUAL_RECOVERY_TEST_ROOT/run/candidate-pid"
@@ -368,8 +368,6 @@ USE_PROCD=1
 start_service() {
   procd_open_instance
   procd_set_param command /bin/sh $root/mock/procd-worker
-  procd_set_param env DUAL_RECOVERY_TEST_ROOT=$root
-  procd_set_param env MOCK_REAL_PROCD_TERM_DELAY_S=3
   procd_set_param term_timeout 40
   procd_close_instance
 }
@@ -388,6 +386,8 @@ i=0; while [ ! -f "$root/run/candidate-pid" ] && [ "$i" -lt 200 ]; do sleep 0.1;
     "$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.pid' 2>/dev/null || echo unknown)" \
     "$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.running' 2>/dev/null || echo unknown)" \
     "$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.term_timeout' 2>/dev/null || echo unknown)" >&2
+  service_pid=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.pid' 2>/dev/null || :)
+  case "$service_pid" in ''|*[!0-9]*) :;; *) printf 'procd_proc_state=%s exe=%s\n' "$(awk '{print $3}' "/proc/$service_pid/stat" 2>/dev/null || echo unknown)" "$(readlink "/proc/$service_pid/exe" 2>/dev/null || echo unknown)" >&2;; esac
   logread -e wmeshd 2>/dev/null | tail -n 8 >&2 || :
   exit 1
 }
@@ -418,7 +418,7 @@ echo dual_sameboot_real_procd_stop_serialized=passed
 # settle window. Timeout must retain the exact stop receipt, forbid a second
 # stop or old-binary publication, and permit retry only after PID/instance
 # cessation is independently observed.
-sed -i 's/MOCK_REAL_PROCD_TERM_DELAY_S=3/MOCK_REAL_PROCD_TERM_DELAY_S=28/' "$fixture_unit"
+sed -i 's/MOCK_REAL_PROCD_TERM_DELAY_S=3/MOCK_REAL_PROCD_TERM_DELAY_S=28/' "$root/mock/procd-worker"
 echo maintenance_verified > "$root/tmp/run/wmesh-relay39-dual-recovery/stage"
 printf 'candidate-binary\n' > "$root/usr/sbin/wmeshd"
 rm -f "$root/run/old-running" "$root/run/candidate-running" "$root/run/candidate-pid" "$root/run/procd-term" "$root/run/procd-late" "$root/run/real-stop-branch"
