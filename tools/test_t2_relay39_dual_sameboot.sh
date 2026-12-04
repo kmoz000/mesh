@@ -405,7 +405,18 @@ done
 printf 'mono=%s event=instance_ready pid=%s\n' "$(cut -d' ' -f1 /proc/uptime)" "$ready_pid" >> "$root/run/real-procd-events"
 env $common_env MOCK_REAL_PROCD=1 DUAL_RECOVERY_VM_PROCD_WAIT_S=25 sh "$actor" recover > "$root/real-procd.log" 2>&1 & holder=$!
 i=0; while [ ! -f "$root/run/procd-term" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-[ -f "$root/run/procd-term" ] || { echo real_procd_stop_not_sent >&2; cat "$root/run/real-procd-events" >&2; cat "$root/real-procd.log" >&2; exit 1; }
+[ -f "$root/run/procd-term" ] || {
+  echo real_procd_stop_not_sent >&2
+  cat "$root/run/real-procd-events" >&2
+  cat "$root/run/init-stop-output" >&2
+  cat "$root/real-procd.log" >&2
+  if /bin/ubus -S call service delete '{"name":"wmeshd"}' > "$root/run/direct-delete-output" 2>&1; then direct_rc=0; else direct_rc=$?; fi
+  printf 'diagnostic_direct_delete_rc=%s\n' "$direct_rc" >&2
+  cat "$root/run/direct-delete-output" >&2
+  i=0; while [ ! -f "$root/run/procd-term" ] && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i+1)); done
+  printf 'diagnostic_term_after_direct_delete=%s\n' "$([ -f "$root/run/procd-term" ] && echo yes || echo no)" >&2
+  exit 1
+}
 [ -f "$root/tmp/run/wmesh-relay39-dual-recovery/candidate.stop.owner" ] || { echo real_procd_receipt_missing >&2; exit 1; }
 if recover MOCK_REAL_PROCD=1 > "$root/real-procd-overlap.log" 2>&1; then echo real_procd_second_writer_accepted >&2; exit 1; fi
 wait "$holder" || { cat "$root/run/real-procd-events" >&2; cat "$root/real-procd.log" >&2; echo real_procd_recovery_failed >&2; exit 1; }
