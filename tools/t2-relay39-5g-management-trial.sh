@@ -55,29 +55,39 @@ bridge_alarm() {
 	: > "$state/quarantined"
 	return 0
 }
-# Only processes with this transaction tag AND the inherited trial lock may
-# be signalled. An unknown holder leaves the trial quarantined, not "clean".
+# A helper can close the inherited lock before a delayed child mutates state.
+# Drain every process carrying this transaction's 128-bit tag, then require
+# the lock to be free. Never consume the pending receipt on uncertain cleanup.
 drain_start() {
 	start_owner || return 1
 	i=0
+	clear=0
 	while [ "$i" -lt 10 ]; do
+		found=no
 		for proc in /proc/[0-9]*; do
 			pid=${proc#/proc/}
-			[ "$(readlink "$proc/fd/8" 2>/dev/null)" = "$state/lock" ] || continue
 			tr '\000' '\n' < "$proc/environ" 2>/dev/null | grep -Fqx "WMESH_MGMT_START_TAG=$start_tag" || continue
+			found=yes
+			tagged_drain_seen=yes
 			start=$(awk '{print $22}' "$proc/stat" 2>/dev/null) || continue
 			[ "$(awk '{print $22}' "$proc/stat" 2>/dev/null)" = "$start" ] || continue
-			[ "$(readlink "$proc/fd/8" 2>/dev/null)" = "$state/lock" ] || continue
+			tr '\000' '\n' < "$proc/environ" 2>/dev/null | grep -Fqx "WMESH_MGMT_START_TAG=$start_tag" || continue
 			if [ "$i" -lt 2 ]; then kill -TERM "$pid" 2>/dev/null || :; else kill -KILL "$pid" 2>/dev/null || :; fi
 		done
+		if [ "$found" = no ] && start_lock_free; then
+			clear=$((clear+1))
+			[ "$clear" -ge 2 ] && return 0
+		else
+			clear=0
+		fi
 		sleep 1
-		start_lock_free && return 0
 		i=$((i+1))
 	done
 	return 1
 }
 supervise_start() {
 	[ ! -e "$state/start.owner" ] && [ ! -e "$state/start.intent" ] || return 1
+	tagged_drain_seen=no
 	: > "$state/start.intent"
 	start_tag=$(hexdump -n 16 -e '16/1 "%02x"' /dev/urandom) || return 1
 	WMESH_MGMT_START_TAG=$start_tag; export WMESH_MGMT_START_TAG
@@ -100,11 +110,12 @@ supervise_start() {
 		drain_start || { : > "$state/quarantined"; return 1; }
 	fi
 	wait "$start_pid" 2>/dev/null || :
-	late_child=no
-	if ! start_lock_free; then
-		late_child=yes
-		drain_start || { : > "$state/quarantined"; return 1; }
-	fi
+	# A descendant may have closed FD8, so scan the transaction tag even when
+	# flock is already free. Its existence makes this admission inconclusive.
+	late_child=$tagged_drain_seen
+	if ! start_lock_free; then late_child=yes; fi
+	drain_start || { : > "$state/quarantined"; return 1; }
+	[ "$tagged_drain_seen" = no ] || late_child=yes
 	rm -f "$state/start.owner" "$state/start.intent"
 	[ "$late_child" = no ] || return 1
 	[ -f "$state/started" ] && [ ! -e "$state/stop.request" ] && isolation
@@ -221,10 +232,8 @@ supervise_cleanup() {
 	fi
 	wait "$cleanup_pid" 2>/dev/null || :
 	late_child=no
-	if ! start_lock_free; then
-		late_child=yes
-		drain_start || { : > "$state/quarantined"; return 1; }
-	fi
+	if ! start_lock_free; then late_child=yes; fi
+	drain_start || { : > "$state/quarantined"; return 1; }
 	rm -f "$state/start.owner" "$state/cleanup.intent"
 	[ "$late_child" = no ] && [ -f "$state/cleanup.done" ] || { : > "$state/quarantined"; return 1; }
 	# The pending receipt is consumed only after the exact stop worker and all

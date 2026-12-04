@@ -82,14 +82,14 @@ start)
   case "$MGMT_TEST_MODE" in
   hang) : > "$MGMT_TEST_DIR/start-entered"; exec sleep 600;;
   stopped) : > "$MGMT_TEST_DIR/stopped-entered"; kill -STOP $$; : > "$MGMT_TEST_DIR/stopped-late";;
-  late) ( trap '' TERM; sleep 8; : > "$MGMT_TEST_DIR/late-mutation" ) & exit 0;;
+  late) ( exec 8>&-; trap '' TERM; sleep 8; : > "$MGMT_TEST_DIR/late-mutation" ) & exit 0;;
   esac;;
 stop)
   if [ "$MGMT_TEST_MODE" = cleanup_hang ] && [ ! -f "$MGMT_TEST_DIR/release-stop" ]; then
     : > "$MGMT_TEST_DIR/stop-entered"; exec sleep 600
   fi
   if [ "$MGMT_TEST_MODE" = cleanup_late ]; then
-    ( trap '' TERM; sleep 8; : > "$MGMT_TEST_DIR/cleanup-late-mutation" ) &
+    ( exec 8>&-; trap '' TERM; sleep 8; : > "$MGMT_TEST_DIR/cleanup-late-mutation" ) &
   fi
   rm -rf /tmp/run/wmesh-relay39-5g-root-persistent;;
 *) exit 2;; esac
@@ -202,8 +202,8 @@ sleep 30
 wait_clean
 echo management_hung_cleanup_quarantine_retry=passed
 
-# A stop helper may return while a child still holds the transaction lock.
-# The watcher must drain that child before it consumes the pending receipt.
+# A stop helper may return while a delayed child closes FD8 and retains the
+# transaction tag. The watcher must drain it before consuming pending.
 MGMT_TEST_MODE=cleanup_late; export MGMT_TEST_MODE
 sh "$actor" root arm late_stop >/dev/null
 sh "$actor" root start late_stop >/dev/null
