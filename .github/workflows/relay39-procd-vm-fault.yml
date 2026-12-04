@@ -1,0 +1,43 @@
+name: Relay39 disposable OpenWrt procd fault
+
+on:
+  push:
+    branches: [test/relay39-procd-vm-ci]
+    paths:
+      - .github/workflows/relay39-procd-vm-fault.yml
+      - tools/ci-relay39-procd-vm.sh
+      - tools/test_t2_relay39_dual_sameboot.sh
+      - tools/test_t2_relay39_dual_procd_vm.sh
+      - tools/t2-relay39-dual-route-sameboot-rescue.sh
+      - tools/t2-relay39-dual-route-boot-rescue.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: relay39-procd-vm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fault:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install disposable VM tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils openssh-client curl
+      - name: Boot checksum-verified OpenWrt and run procd faults
+        run: bash tools/ci-relay39-procd-vm.sh
+      - name: Upload VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay39-procd-vm-evidence
+          path: |
+            vm-prerequisites.log
+            vm-test.log
+            vm-serial.log
+          if-no-files-found: warn
