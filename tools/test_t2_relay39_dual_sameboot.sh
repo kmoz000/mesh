@@ -16,6 +16,8 @@ cleanup() {
       [ "$(awk '{print $22}' "/proc/$cleanup_pid/stat" 2>/dev/null)" != "$cleanup_start" ] || kill -KILL "$cleanup_pid" 2>/dev/null || :
     fi
     "$fixture_unit" stop >/dev/null 2>&1 || :
+    i=0
+    while [ "$(/bin/ubus -S call service list '{"name":"wmeshd"}' 2>/dev/null)" != '{}' ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i+1)); done
     if [ "$(/bin/ubus -S call service list '{"name":"wmeshd"}' 2>/dev/null)" != '{}' ]; then
       echo real_procd_fixture_cleanup_pending >&2
       return 1
@@ -378,18 +380,28 @@ echo maintenance_verified > "$root/tmp/run/wmesh-relay39-dual-recovery/stage"
 printf 'candidate-binary\n' > "$root/usr/sbin/wmeshd"
 rm -f "$root/run/old-running" "$root/run/candidate-running" "$root/run/candidate-pid" "$root/run/procd-term" "$root/run/procd-late"
 "$fixture_unit" start
-i=0; while [ ! -f "$root/run/candidate-pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
-[ -f "$root/run/candidate-pid" ] || { echo real_procd_worker_missing >&2; exit 1; }
+i=0; while [ ! -f "$root/run/candidate-pid" ] && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i+1)); done
+[ -f "$root/run/candidate-pid" ] || {
+  echo real_procd_worker_missing >&2
+  service_json=$(/bin/ubus -S call service list '{"name":"wmeshd"}' 2>/dev/null || :)
+  printf 'procd_pid=%s running=%s term_timeout=%s\n' \
+    "$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.pid' 2>/dev/null || echo unknown)" \
+    "$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.running' 2>/dev/null || echo unknown)" \
+    "$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.term_timeout' 2>/dev/null || echo unknown)" >&2
+  logread -e wmeshd 2>/dev/null | tail -n 8 >&2 || :
+  exit 1
+}
 read -r ready_pid ready_start < "$root/run/candidate-pid"
 i=0
-while [ "$i" -lt 50 ]; do
+while [ "$i" -lt 200 ]; do
   service_json=$(/bin/ubus -S call service list '{"name":"wmeshd"}') || { echo real_procd_service_read_failed >&2; exit 1; }
   service_pid=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.pid' 2>/dev/null || :)
   service_running=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.running' 2>/dev/null || :)
-  [ "$service_pid" = "$ready_pid" ] && [ "$service_running" = true ] && break
+  service_term_timeout=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.term_timeout' 2>/dev/null || :)
+  [ "$service_pid" = "$ready_pid" ] && [ "$service_running" = true ] && [ "$service_term_timeout" = 40 ] && break
   sleep 0.1; i=$((i+1))
 done
-[ "$i" -lt 50 ] || { echo real_procd_instance_not_ready >&2; exit 1; }
+[ "$i" -lt 200 ] || { echo real_procd_instance_not_ready >&2; exit 1; }
 printf 'mono=%s event=instance_ready pid=%s\n' "$(cut -d' ' -f1 /proc/uptime)" "$ready_pid" >> "$root/run/real-procd-events"
 env $common_env MOCK_REAL_PROCD=1 DUAL_RECOVERY_VM_PROCD_WAIT_S=25 sh "$actor" recover > "$root/real-procd.log" 2>&1 & holder=$!
 i=0; while [ ! -f "$root/run/procd-term" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
@@ -412,17 +424,18 @@ printf 'candidate-binary\n' > "$root/usr/sbin/wmeshd"
 rm -f "$root/run/old-running" "$root/run/candidate-running" "$root/run/candidate-pid" "$root/run/procd-term" "$root/run/procd-late" "$root/run/real-stop-branch"
 "$fixture_unit" start
 i=0
-while [ "$i" -lt 50 ]; do
+while [ "$i" -lt 200 ]; do
   if [ -f "$root/run/candidate-pid" ]; then
     read -r ready_pid ready_start < "$root/run/candidate-pid"
     service_json=$(/bin/ubus -S call service list '{"name":"wmeshd"}') || { echo long_procd_service_read_failed >&2; exit 1; }
     service_pid=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.pid' 2>/dev/null || :)
     service_running=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.running' 2>/dev/null || :)
-    [ "$service_pid" = "$ready_pid" ] && [ "$service_running" = true ] && break
+    service_term_timeout=$(printf '%s\n' "$service_json" | jsonfilter -e '@.wmeshd.instances.*.term_timeout' 2>/dev/null || :)
+    [ "$service_pid" = "$ready_pid" ] && [ "$service_running" = true ] && [ "$service_term_timeout" = 40 ] && break
   fi
   sleep 0.1; i=$((i+1))
 done
-[ "$i" -lt 50 ] || { echo long_procd_instance_not_ready >&2; exit 1; }
+[ "$i" -lt 200 ] || { echo long_procd_instance_not_ready >&2; exit 1; }
 before=$(wc -l < "$root/run/stop-count")
 if recover MOCK_REAL_PROCD=1 DUAL_RECOVERY_VM_PROCD_WAIT_S=25 > "$root/real-procd-long.log" 2>&1; then echo long_procd_timeout_accepted >&2; exit 1; fi
 [ "$(cat "$root/tmp/run/wmesh-relay39-dual-recovery/stage")" = maintenance_verified ] &&
@@ -436,6 +449,7 @@ recover MOCK_REAL_PROCD=1 DUAL_RECOVERY_VM_PROCD_WAIT_S=25 >/dev/null
 [ ! -f "$root/tmp/run/wmesh-relay39-dual-recovery/candidate.stop.owner" ] &&
 [ "$(sha256sum "$root/usr/sbin/wmeshd" | awk '{print $1}')" = "$old" ] || { echo long_procd_retry_not_restored >&2; exit 1; }
 echo dual_sameboot_real_procd_timeout_quarantine_retry=passed
+tail -n 18 "$root/run/real-procd-events"
 rm -f "$fixture_unit"
 fixture_owned=0
 
