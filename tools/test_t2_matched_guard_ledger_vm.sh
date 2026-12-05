@@ -1,0 +1,219 @@
+#!/bin/sh
+# Source-only disposable procd interleaving fixture. No T2 use.
+set -eu
+umask 077
+proto=$1; out=$2
+[ -f /tmp/wmesh-disposable-vm-authorized ] && [ ! -L /tmp/wmesh-disposable-vm-authorized ] || exit 2
+[ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
+mkdir -m 0700 "$out"
+ip -o link show > "$out/network-before.links" || exit 2
+ip -4 -o addr show > "$out/network-before.addr" || exit 2
+ip -4 route show table all > "$out/network-before.routes" || exit 2
+fail() { echo "ledger_fixture_error=$1" >&2; exit 2; }
+num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
+pair() {
+    [ -e "/proc/$1" ] || return 1
+    line=$(cat "/proc/$1/stat") || return 1
+    case "$line" in "$1 "*') '*) :;; *) return 1;; esac
+    tail=${line##*) }; set -- $tail
+    [ "$#" -ge 20 ] && num "${20}" || return 1
+    printf '%s %s\n' "$1" "${20}"
+}
+gone() {
+    [ -e "/proc/$1" ] || return 0
+    value=$(pair "$1") || return 1
+    read -r status start <<EOF
+$value
+EOF
+    [ "$start" != "$2" ] || [ "$status" = Z ] || [ "$status" = X ]
+}
+service_absent() {
+    [ "$(ubus -S call service list "{\"name\":\"$service\"}")" = '{}' ]
+}
+ready() {
+    [ -f "$state/watch.ready" ] && [ ! -L "$state/watch.ready" ] || return 1
+    read -r rb rn seq pid start < "$state/watch.ready" || return 1
+    [ "$rn" = "$trial" ] && num "$pid" && num "$start" || return 1
+    value=$(pair "$pid") || return 1
+    read -r status actual <<EOF
+$value
+EOF
+    [ "$actual" = "$start" ] && [ "$status" != Z ] && [ "$status" != X ]
+}
+wait_for() {
+    label=$1; shift
+    i=0
+    until "$@"; do i=$((i+1)); [ "$i" -le 20 ] || fail "$label"; sleep 1; done
+}
+archive_active() {
+    label=$1
+    ready || fail archive_ready
+    listing=$(ubus -S call service list "{\"name\":\"$service\"}") || fail archive_service_read
+    printf '%s\n' "$listing" > "$out/$trial-$label.service.json" || fail archive_service_write
+    service_pid=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.pid") || fail archive_pid_read
+    [ "$service_pid" = "$pid" ] || fail archive_pid_mismatch
+    cat "/proc/$pid/stat" > "$out/$trial-$label.proc.stat" || fail archive_proc_write
+    cp "$state/watch.ready" "$out/$trial-$label.ready" || fail archive_ready_write
+    cp "$state/watch.gen.$seq" "$out/$trial-$label.generation" || fail archive_generation_write
+}
+archive_terminal() {
+    label=$1
+    ubus -S call service list "{\"name\":\"$service\"}" \
+        > "$out/$trial-$label.service.json" || fail terminal_service_archive
+    [ "$(cat "$out/$trial-$label.service.json")" = '{}' ] || fail terminal_service_not_absent
+    for gen in "$state"/watch.gen.*; do
+        [ -e "$gen" ] || continue
+        read -r gb gn gs gp gt < "$gen" || fail terminal_generation_read
+        gone "$gp" "$gt" || fail terminal_generation_live
+        if [ -e "/proc/$gp" ]; then
+            [ -r "/proc/$gp/stat" ] || fail terminal_proc_unreadable
+            cat "/proc/$gp/stat" > "$out/$trial-$label.$gp.stat" || fail terminal_proc_archive
+        else
+            printf 'absent\n' > "$out/$trial-$label.$gp.stat" || fail terminal_proc_archive
+        fi
+    done
+    [ -e "$state/watch.freeze" ] && [ -e "$state/disarmed" ] &&
+        [ ! -e "$state/quarantine" ] || fail terminal_marker
+}
+prepare() {
+    trial=$1; state=/tmp/run/wmesh-pilot-ledger-vm-$trial
+    service=wmesh-pilot-ledger-vm-$trial; init=/etc/init.d/$service
+    [ ! -e "$state" ] && [ ! -L "$state" ] && [ ! -e "$init" ] && [ ! -L "$init" ] &&
+        service_absent || fail prior_case
+    /bin/sh "$proto" init "$trial" > "$out/$trial-init.txt" || fail init
+    cat > "$init" <<EOF
+#!/bin/sh /etc/rc.common
+USE_PROCD=1
+START=99
+start_service() {
+    procd_open_instance instance1
+    procd_set_param command /bin/sh "$proto" watch "$trial"
+    procd_set_param respawn 1 1 5
+    procd_close_instance
+}
+EOF
+    chmod 0700 "$init"
+}
+start() {
+    "$init" start || fail procd_start
+    wait_for ready ready
+    first_pid=$pid; first_start=$start
+    archive_active initial
+}
+stop_and_disarm() {
+    /bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" || fail stop
+    "$init" stop || fail procd_stop
+    wait_for service_absent service_absent
+    gone "$first_pid" "$first_start" || fail watcher_not_gone
+    /bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" || fail disarm
+    [ -f "$state/watch.freeze" ] && [ -f "$state/disarmed" ] &&
+        [ ! -e "$state/quarantine" ] && service_absent || fail terminal
+    archive_terminal terminal
+    tar -cf "$out/$trial-state.tar" -C /tmp/run "wmesh-pilot-ledger-vm-$trial" || fail archive
+}
+
+trial=11111111111111111111111111111111
+prepare "$trial"; start
+kill -KILL "$first_pid" || fail watcher_kill
+old_pid=$first_pid; old_start=$first_start
+respawned() { ready && [ "$pid" != "$old_pid" ] && gone "$old_pid" "$old_start"; }
+wait_for respawned respawned
+second_pid=$pid; second_start=$start
+archive_active respawned
+/bin/sh "$proto" launch "$trial" > "$out/$trial-launch.txt" || fail launch_after_respawn
+stop_and_disarm
+gone "$second_pid" "$second_start" &&
+    [ -f "$state/watch.gen.000001" ] && [ -f "$state/watch.gen.000002" ] &&
+    [ ! -e "$state/watch.gen.000003" ] || fail two_generation_terminal
+echo ledger_procd_respawn_terminal=passed
+
+trial=22222222222222222222222222222222
+prepare "$trial"
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop-first.txt" || fail stop_first
+"$init" start || fail stop_first_procd_start
+sleep 2
+[ ! -e "$state/watch.gen.000001" ] && [ ! -e "$state/launch.intent" ] || fail stop_first_late_generation
+"$init" stop || fail stop_first_procd_stop
+wait_for service_absent service_absent
+bad_target=/tmp/wmesh-pilot-ledger-vm-never-create
+[ ! -e "$bad_target" ] && [ ! -L "$bad_target" ] || fail bad_target_collision
+ln -s "$bad_target" "$state/quarantine" || fail symlink_fault_setup
+if /bin/sh "$proto" disarm "$trial" > "$out/$trial-symlink-disarm.txt" 2>&1; then
+    fail broken_symlink_quarantine_accepted
+fi
+[ ! -e "$bad_target" ] && [ -L "$state/quarantine" ] || fail symlink_fault_modified
+rm "$state/quarantine" || fail symlink_fault_cleanup
+/bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" || fail stop_first_disarm
+[ -f "$state/watch.freeze" ] && [ -f "$state/disarmed" ] &&
+    [ ! -e "$state/watch.gen.000001" ] && [ ! -e "$state/watch.initial" ] &&
+    [ ! -e "$state/watch.ready" ] && [ ! -e "$state/active" ] &&
+    [ ! -e "$state/quarantine" ] || fail zero_generation_terminal
+archive_terminal zero-terminal
+echo ledger_stop_before_watch_no_generation=passed
+
+trial=33333333333333333333333333333333
+prepare "$trial"
+touch /tmp/wmesh-pilot-ledger-vm-pause-before-gen
+"$init" start || fail paused_procd_start
+paused() { [ -f "$state/pause-before-gen.entered" ]; }
+wait_for paused paused
+/bin/sh "$proto" stop "$trial" > "$out/$trial-contended-stop.txt" 2>&1 & stop_pid=$!
+sleep 1
+[ ! -e "$state/stop.request" ] && [ ! -e "$state/watch.gen.000001" ] || fail stop_crossed_lock
+rm /tmp/wmesh-pilot-ledger-vm-pause-before-gen
+wait "$stop_pid" || fail contended_stop
+wait_for ready ready
+first_pid=$pid; first_start=$start
+"$init" stop || fail contended_procd_stop
+wait_for service_absent service_absent
+gone "$first_pid" "$first_start" || fail contended_watcher_alive
+/bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" || fail contended_disarm
+[ -f "$state/watch.gen.000001" ] && [ ! -e "$state/watch.gen.000002" ] || fail contended_generation_count
+echo ledger_registration_stop_serialized=passed
+
+trial=44444444444444444444444444444444
+prepare "$trial"; start
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" || fail freeze_stop
+"$init" stop || fail freeze_procd_stop
+wait_for service_absent service_absent
+gone "$first_pid" "$first_start" || fail freeze_watcher_alive
+touch /tmp/wmesh-pilot-ledger-vm-pause-after-freeze
+/bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" 2>&1 & disarm_pid=$!
+frozen() { [ -e "$state/pause-after-freeze.entered" ] && [ -e "$state/watch.freeze" ]; }
+wait_for frozen frozen
+/bin/sh "$proto" watch "$trial" > "$out/$trial-late-watch.txt" 2>&1 & late_pid=$!
+sleep 1
+[ ! -e "$state/watch.gen.000002" ] && [ ! -e "$state/disarmed" ] || fail freeze_interleaving
+rm /tmp/wmesh-pilot-ledger-vm-pause-after-freeze
+wait "$disarm_pid" || fail freeze_disarm
+wait "$late_pid" || fail late_watcher_rejected
+[ ! -e "$state/watch.gen.000002" ] && [ -f "$state/disarmed" ] &&
+    [ ! -e "$state/quarantine" ] || fail late_generation_after_disarm
+echo ledger_freeze_registration_serialized=passed
+
+for case_trial in 11111111111111111111111111111111 22222222222222222222222222222222 \
+                  33333333333333333333333333333333 44444444444444444444444444444444; do
+    case_service=wmesh-pilot-ledger-vm-$case_trial
+    [ "$(ubus -S call service list "{\"name\":\"$case_service\"}")" = '{}' ] || fail terminal_service
+    case_state=/tmp/run/$case_service
+    case_init=/etc/init.d/$case_service
+    for gen in "$case_state"/watch.gen.*; do
+        [ -e "$gen" ] || continue
+        read -r gb gn gs gp gt < "$gen" || fail terminal_generation_read
+        gone "$gp" "$gt" || fail terminal_generation_live
+    done
+    [ -f "$case_init" ] && [ ! -L "$case_init" ] && [ "$(stat -c '%u:%a' "$case_init")" = 0:700 ] || fail terminal_init_identity
+    for link in /etc/rc.d/*"$case_service"; do [ ! -e "$link" ] && [ ! -L "$link" ] || fail unexpected_boot_link; done
+    tar -cf "$out/$case_trial-final-state.tar" -C /tmp/run "$case_service" || fail terminal_archive
+    rm "$case_init" || fail init_cleanup
+    rm -r "$case_state" || fail state_cleanup
+    [ ! -e "$case_init" ] && [ ! -e "$case_state" ] || fail cleanup_readback
+done
+ip -o link show > "$out/network-after.links" || fail network_after
+ip -4 -o addr show > "$out/network-after.addr" || fail network_after
+ip -4 route show table all > "$out/network-after.routes" || fail network_after
+cmp "$out/network-before.links" "$out/network-after.links" >/dev/null || fail network_links_changed
+cmp "$out/network-before.addr" "$out/network-after.addr" >/dev/null || fail network_addr_changed
+cmp "$out/network-before.routes" "$out/network-after.routes" >/dev/null || fail network_routes_changed
+echo ledger_network_restored=passed
+echo ledger_fixture=passed
