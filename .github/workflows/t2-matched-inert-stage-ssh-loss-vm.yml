@@ -35,8 +35,8 @@ jobs:
           c5ba9f5d9c4b0a625b927484fe352dd282273287639b16341def6bb0ad9ba37c  tools/t2-matched-service-inert-stage-host.py
           b067349c4c49f71ea4a37423c950eecccde8ac2cc96b893d1f07e7d310c1e93b  tools/t2-matched-service-inert-stage-vm-generate.py
           def7c59958922a6656116a486fb598720706bb5b141bf2605ba295e8330d32fe  tools/t2-matched-service-inert-stage-ssh-loss-generate.py
-          5d5b897e8e7919dec603f242f5eac45332bfe8fc3f3a0ee42f9d66524183876f  tools/test_t2_matched_service_inert_stage_ssh_loss_host.py
-          bb7d9636bdb0be98d1df28ce8de0b30f13f63bf8f626791f521900b648d28a44  tools/test_t2_matched_service_inert_stage_ssh_loss_pure.py
+          241a3272311d5bb2898563899e22d11046e00119f8d050a2f943438c757ead2c  tools/test_t2_matched_service_inert_stage_ssh_loss_host.py
+          6ba66f70770d986f9ffd0271e49383d8ff27457981f738bc6812d0bb3910a0c0  tools/test_t2_matched_service_inert_stage_ssh_loss_pure.py
           PINS
           sha256sum -c vm-artifacts/source-pins.txt
           python3 -B - <<'PY'

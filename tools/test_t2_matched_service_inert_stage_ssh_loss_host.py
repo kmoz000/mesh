@@ -157,6 +157,31 @@ sh /tmp/vm-render/inventory.sh
 """
 
 
+def release_command(*, if_absent: bool = False) -> str:
+    path = shlex.quote(RELEASE)
+    if if_absent:
+        return (f"set -eu; umask 077; test ! -L {path}; "
+                f"if test ! -e {path}; then printf 'release\\n' > {path}; fi")
+    return (f"set -eu; umask 077; test ! -e {path} && test ! -L {path}; "
+            f"printf 'release\\n' > {path}; "
+            f"test \"$(stat -c '%u:%a:%h' {path})\" = 0:600:1")
+
+
+def marker_cleanup_command(*, require_all: bool) -> str:
+    command = "set -eu\n"
+    for marker_path in (READY, RELEASE, COMPLETED):
+        path = shlex.quote(marker_path)
+        if require_all:
+            command += f"test -f {path} && test ! -L {path}\n"
+        command += (f"if test -e {path} || test -L {path}; then\n"
+                    f"  test -f {path} && test ! -L {path}\n"
+                    f"  test \"$(stat -c '%u:%a:%h' {path})\" = 0:600:1\n"
+                    f"  rm {path}\n"
+                    "fi\n"
+                    f"test ! -e {path} && test ! -L {path}\n")
+    return command
+
+
 def run(out: Path) -> None:
     if out.exists() or out.is_symlink():
         raise RuntimeError("output_exists")
@@ -175,6 +200,9 @@ def run(out: Path) -> None:
                                              stdout=stdout, stderr=stderr)
         (out / "caller-owner.txt").write_text(f"{caller.pid} {caller_start}\n")
         completed = False
+        remote_drained = False
+        guest_pid = 0
+        guest_start = 0
         try:
             marker = ""
             for attempt in range(15):
@@ -211,7 +239,7 @@ def run(out: Path) -> None:
             if close < 0 or len(fields) < 20 or not fields[19].isdigit() or \
                     int(fields[19]) != guest_start or fields[0] in {"Z", "X"}:
                 raise RuntimeError("guest_actor_identity_drift")
-            trial.remote("release", f"set -eu; test ! -e {RELEASE}; printf 'release\\n' > {RELEASE}")
+            trial.remote("release", release_command())
             completion = ""
             for attempt in range(12):
                 completion = trial.remote(f"completion-poll-{attempt}",
@@ -241,16 +269,9 @@ def run(out: Path) -> None:
                 time.sleep(1)
             else:
                 raise RuntimeError("remote_actor_not_drained")
+            remote_drained = True
             trial.remote("retire", "sh /tmp/vm-render/retire.sh")
-            markers = (READY, RELEASE, COMPLETED)
-            cleanup = "set -eu\n"
-            for marker_path in markers:
-                cleanup += (f"test -f {shlex.quote(marker_path)} && "
-                            f"test ! -L {shlex.quote(marker_path)} && "
-                            f"test \"$(stat -c '%u:%a:%h' {shlex.quote(marker_path)})\" = 0:600:1\n"
-                            f"rm {shlex.quote(marker_path)}\n"
-                            f"test ! -e {shlex.quote(marker_path)} && test ! -L {shlex.quote(marker_path)}\n")
-            trial.remote("marker-cleanup", cleanup)
+            trial.remote("marker-cleanup", marker_cleanup_command(require_all=True))
             service_json = shlex.quote(json.dumps({"name": SERVICE}, separators=(",", ":")))
             terminal = f"""set -eu
 test ! -e {shlex.quote(STAGE)} && test ! -L {shlex.quote(STAGE)}
@@ -269,8 +290,11 @@ printf 'ssh_loss_terminal=verified\\n'
             if not completed:
                 # Best effort cannot convert a failed fault into pass.
                 try:
-                    trial.remote("finally-release", f"test -e {RELEASE} || printf 'release\\n' > {RELEASE}", allow_fail=True)
+                    trial.remote("finally-release", release_command(if_absent=True), allow_fail=True)
                     trial.remote("finally-retire", "sh /tmp/vm-render/retire.sh", allow_fail=True)
+                    if remote_drained:
+                        trial.remote("finally-marker-cleanup", marker_cleanup_command(
+                            require_all=False), allow_fail=True)
                 except Exception as error:
                     trial.event(f"finally_cleanup_unproven:{type(error).__name__}")
         if completed:
