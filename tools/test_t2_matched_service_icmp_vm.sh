@@ -94,15 +94,21 @@ target=$(target_ns)
 "$logger" probe A "$nonce" "$brindex" "$target" \
     > "$stage/normal.csv" 2> "$stage/normal.err" & active=$!
 ready "$stage/normal.csv"
-ip netns exec "$ns" ping -I t26r -c 1 -W 1 198.18.6.1 \
-    > "$stage/wrong-tuple-ping.txt" 2>&1
+ip netns exec "$ns" "$injector" one t26r 198.18.6.1 \
+    > "$stage/wrong-tuple-inject.txt" 2>&1
 ping -I t2br -c 1 -W 1 198.18.6.2 \
     > "$stage/wrong-nonce-ping.txt" 2>&1
 status_wait 0
 receipt_ok "$stage/normal.csv" "$stage/normal.err"
-grep -q 'invalid=[1-9]' "$stage/normal.err"
+awk '{
+    for (i=1; i<=NF; i++)
+        if ($i ~ /^invalid=/) {
+            split($i, parts, "=");
+            if (parts[2] >= 2) good=1;
+        }
+} END {exit !good}' "$stage/normal.err"
 awk -F, 'NR>2 && $8=="ok" {n++} END {exit n<598}' "$stage/normal.csv"
-echo raw_socket_tuple_nonce=passed
+echo raw_socket_valid_and_aggregate_invalid=passed
 
 target=$(target_ns)
 "$logger" probe B "$nonce" "$brindex" "$target" \

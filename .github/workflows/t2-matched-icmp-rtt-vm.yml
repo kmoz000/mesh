@@ -27,8 +27,8 @@ jobs:
           echo '630de0c4668a54a07030f78fe9545c1481478fe05019734d2e9e2d0d8421f1ea  tools/t2-matched-service-icmp-rtt.c' | sha256sum -c -
           echo '1aa84447764cdfc16cdfd56e84c3ca7e54444c0fe49f604fd4a59815a46f437f  tools/t2_matched_service_icmp_analysis.py' | sha256sum -c -
           echo '32a61ff45a5927d521696f82471a6dd25ee8d460caa5f589b4868e4bcebbaa2c  tools/test_t2_matched_service_icmp_analysis.py' | sha256sum -c -
-          echo 'e231cba3a8fd8415d005fe1a5039a3e0f0e78638f6aacf5e1bbc80155e97487e  tools/test_t2_matched_service_icmp_inject.c' | sha256sum -c -
-          echo 'a15243a1cdeb42105ae0f43e0bb52584d2238cd2959730d13d69ff653792f59a  tools/test_t2_matched_service_icmp_vm.sh' | sha256sum -c -
+          echo 'f0fde1d6f6356c358a9a724db4f7c5475e5ce11e4cd7f2bfde3cf8c49519b8d2  tools/test_t2_matched_service_icmp_inject.c' | sha256sum -c -
+          echo '5d6aa835f1bbbfe74e1ed9a8b5daa5da0aadedb8350674aa9ee90829d1367148  tools/test_t2_matched_service_icmp_vm.sh' | sha256sum -c -
           sh -n tools/test_t2_matched_service_icmp_vm.sh
           PYTHONDONTWRITEBYTECODE=1 python3 tools/test_t2_matched_service_icmp_analysis.py -q 2>&1 | tee vm-artifacts/pure-tests.txt
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o binaries/icmp-production tools/t2-matched-service-icmp-rtt.c
@@ -74,7 +74,7 @@ jobs:
           set -e
           timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -cf - -C /tmp t2-matched-icmp-fixture' | tar -xf - -C vm-artifacts || true
           test "$fixture_status" -eq 0
-          for marker in disposable_namespace raw_socket_tuple_nonce flood_terminal_inconclusive slip_no_burst signal_terminal_inconclusive blocked_stdout_exact_watchdog fixture; do
+          for marker in disposable_namespace raw_socket_valid_and_aggregate_invalid flood_terminal_inconclusive slip_no_burst signal_terminal_inconclusive blocked_stdout_exact_watchdog fixture; do
             grep -qx "$marker=passed" vm-artifacts/vm-results.txt
           done
       - name: Preserve raw VM evidence

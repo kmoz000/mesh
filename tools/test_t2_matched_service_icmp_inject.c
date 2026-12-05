@@ -44,7 +44,8 @@ int main(int argc, char **argv) {
         close(fd);
         return 0;
     }
-    if (argc != 4 || strcmp(argv[1], "flood")) return 2;
+    if (argc != 4 ||
+        (strcmp(argv[1], "flood") && strcmp(argv[1], "one"))) return 2;
     int fd = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
     if (fd < 0 || setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE,
                              argv[2], strlen(argv[2]) + 1)) return 2;
@@ -53,7 +54,8 @@ int main(int argc, char **argv) {
     uint8_t packet[72] = {8};
     memcpy(packet + 8, "INVALID-VM-FLOOD", 16);
     struct timespec gap = {.tv_nsec = 250000L};
-    for (unsigned i = 0; i < 12000; ++i) {
+    unsigned count = strcmp(argv[1], "one") == 0 ? 1U : 12000U;
+    for (unsigned i = 0; i < count; ++i) {
         packet[2] = packet[3] = 0;
         packet[6] = (uint8_t)(i >> 8); packet[7] = (uint8_t)i;
         uint16_t c = sum(packet, sizeof(packet));
