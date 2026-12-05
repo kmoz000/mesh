@@ -654,13 +654,15 @@ cat > "$out/fail-ubus/ubus" <<'MOCK_UBUS'
 exec "$REAL_UBUS" -s "$ABSENT_SOCKET" "$@"
 MOCK_UBUS
 chmod 0700 "$out/fail-ubus/ubus"
-if REAL_UBUS="$real_ubus" ABSENT_SOCKET="$absent_socket" \
-   PATH="$out/fail-ubus:$PATH" ubus -S call service list \
-   "{\"name\":\"$service\"}" \
-   > "$out/$trial-disconnected.stdout" 2> "$out/$trial-disconnected.stderr"; then
-    fail disconnected_ubus_succeeded
-fi
-grep -Eiq 'connect|socket' "$out/$trial-disconnected.stderr" || fail disconnected_ubus_reason
+disconnect_rc=0
+REAL_UBUS="$real_ubus" ABSENT_SOCKET="$absent_socket" \
+    PATH="$out/fail-ubus:$PATH" ubus -S call service list \
+    "{\"name\":\"$service\"}" \
+    > "$out/$trial-disconnected.stdout" 2> "$out/$trial-disconnected.stderr" || disconnect_rc=$?
+[ "$disconnect_rc" -ne 0 ] || fail disconnected_ubus_succeeded
+[ ! -e "$absent_socket" ] && [ ! -L "$absent_socket" ] || fail disconnected_socket_appeared
+printf 'socket=%s rc=%s\n' "$absent_socket" "$disconnect_rc" \
+    > "$out/$trial-disconnected.rc" || fail disconnected_rc_receipt
 owner_receipt "$state/watch.ready" "$trial" && live "$receipt_pid" "$receipt_start" &&
     owner_receipt "$state/child.6.owner" "$trial" &&
     live "$receipt_pid" "$receipt_start" || fail disconnected_active_identity
