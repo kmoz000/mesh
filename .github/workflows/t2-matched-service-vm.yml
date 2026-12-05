@@ -1,0 +1,113 @@
+name: T2 matched service disposable ARM VM
+
+on:
+  push:
+    branches:
+      - test/t2-matched-service-vm-20261205
+    paths:
+      - .github/workflows/t2-matched-service-vm.yml
+      - tools/t2-matched-service-udp.c
+      - tools/test_t2_matched_service_udp.c
+      - tools/test_t2_matched_service_inject.c
+      - tools/test_t2_matched_service_vm.sh
+
+permissions:
+  contents: read
+
+jobs:
+  matched-service-vm:
+    if: github.ref == 'refs/heads/test/t2-matched-service-vm-20261205'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pins and compile production, VM and pure vectors
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts binaries
+          sha256sum tools/t2-matched-service-udp.c tools/test_t2_matched_service_udp.c \
+            tools/test_t2_matched_service_inject.c tools/test_t2_matched_service_vm.sh \
+            | tee vm-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-service-udp.c | cut -d' ' -f1)" = d20e793cdd2f2b9c9f7f4576e2a36178b46f0bf6f5569cecc33c532c9b33a2a2
+          test "$(sha256sum tools/test_t2_matched_service_udp.c | cut -d' ' -f1)" = fd7dd153a0b41ac7eac5dc28e36aa2b4fe2c10524819a9d41232891f897aba7a
+          test "$(sha256sum tools/test_t2_matched_service_inject.c | cut -d' ' -f1)" = cff79a9bd643230c73bd6f9599320eacbeba703b1f2e8a72fa202fd607f1185c
+          test "$(sha256sum tools/test_t2_matched_service_vm.sh | cut -d' ' -f1)" = 499c48aec6d2280488804727f9e9db760caf7a6fc230a2dd7f48cbeeb6eebc51
+          sh -n tools/test_t2_matched_service_vm.sh
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o binaries/t2-matched-service-production tools/t2-matched-service-udp.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DT2_ABC_VM_FIXTURE \
+            -o binaries/t2-matched-service-vm tools/t2-matched-service-udp.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -static \
+            -o binaries/t2-matched-service-unit tools/test_t2_matched_service_udp.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Wno-unused-function -static \
+            -o binaries/t2-matched-service-inject-vm tools/test_t2_matched_service_inject.c
+          test "$(sha256sum binaries/t2-matched-service-production | cut -d' ' -f1)" != \
+               "$(sha256sum binaries/t2-matched-service-vm | cut -d' ' -f1)"
+          binaries/t2-matched-service-unit | tee vm-artifacts/pure-vectors.txt
+          file binaries/* | tee vm-artifacts/binary-types.txt
+          sha256sum binaries/* | tee vm-artifacts/binary-sha256.txt
+      - name: Run disposable OpenWrt namespaces
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full kmod-veth coreutils-stat coreutils-timeout >/dev/null; command -v timeout >/dev/null'
+          tar -cf - binaries tools/test_t2_matched_service_vm.sh |
+            ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'sha256sum /tmp/binaries/*' | tee vm-artifacts/vm-binary-sha256.txt
+          awk '{print $1}' vm-artifacts/binary-sha256.txt > vm-artifacts/host-digests.txt
+          awk '{print $1}' vm-artifacts/vm-binary-sha256.txt > vm-artifacts/vm-digests.txt
+          diff -u vm-artifacts/host-digests.txt vm-artifacts/vm-digests.txt
+          set +e
+          timeout 300 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_matched_service_vm.sh /tmp/binaries/t2-matched-service-vm /tmp/binaries/t2-matched-service-inject-vm /tmp/binaries/t2-matched-service-unit /tmp/t2-matched-service-fixture' \
+            2>&1 | tee vm-artifacts/vm-results.txt
+          fixture_status=${PIPESTATUS[0]}
+          set -e
+          timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'tar -cf - -C /tmp t2-matched-service-fixture' |
+            tar -xf - -C vm-artifacts || true
+          test "$fixture_status" -eq 0
+          for marker in pure_scheduler_parser wrong_ifindex_refused arm_A_bounded \
+            arm_B_bounded arm_C_bounded c_half_split \
+            nonce_path_tuple_duplicate_late blocked_output_exact_termination fixture; do
+            grep -qx "$marker=passed" vm-artifacts/vm-results.txt
+          done
+      - name: Preserve VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-service-vm
+          path: vm-artifacts/
+          if-no-files-found: error
