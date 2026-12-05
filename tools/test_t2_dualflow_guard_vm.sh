@@ -1,6 +1,7 @@
 #!/bin/sh
 # SOURCE ONLY. Disposable OpenWrt QEMU fault fixture; never run on T2.
 set -eu
+fail() { echo "dualflow_vm_error=$1" >&2; exit 1; }
 helper=$1
 guard_src=$2
 init_src=$3
@@ -124,7 +125,8 @@ printf 'br_path=%s\nbr_ifindex=%s\neth0_ifindex=%s\neth0_master=%s\naddresses=%s
     > "$out/bridge-before.txt"
 cp "$helper" "$stage/t2-dualflow-udp"
 hash=$(sha256sum "$stage/t2-dualflow-udp"); hash=${hash%% *}
-sed "s/UNBUILT_SOURCE_ONLY/$hash/" "$guard_src" > "$stage/guard.sh"
+grep -qx "expected_sha=$hash" "$guard_src" || fail production_guard_pin
+cp "$guard_src" "$stage/guard.sh"
 cp "$init_src" "$stage/$service"
 chmod 755 "$stage/t2-dualflow-udp" "$stage/guard.sh" "$stage/$service"
 ip link add wmbhsta0 type veth peer name dual6p
@@ -226,7 +228,8 @@ echo dualflow_stopped_watcher_external_recovery=passed
 # wins before the final launched acknowledgement. No TX row may be emitted.
 mkdir -m 0700 "$root_stage"
 cp "$helper" "$root_stage/t2-dualflow-udp"
-sed "s/UNBUILT_SOURCE_ONLY/$hash/" "$guard_src" > "$root_stage/guard.sh"
+grep -qx "expected_sha=$hash" "$guard_src" || fail production_guard_pin
+cp "$guard_src" "$root_stage/guard.sh"
 cp "$root_init_src" "$root_stage/$root_service"
 chmod 755 "$root_stage/t2-dualflow-udp" "$root_stage/guard.sh" \
     "$root_stage/$root_service"

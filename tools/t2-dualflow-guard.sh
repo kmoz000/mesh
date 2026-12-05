@@ -12,8 +12,9 @@ state=/tmp/run/wmesh-dualflow-$role
 service=wmesh-dualflow-$role-watch
 helper=$stage/t2-dualflow-udp
 init=$stage/$service
-# Replace only after a reviewed production ARM build and hash-pinned VM run.
-expected_sha=UNBUILT_SOURCE_ONLY
+# Pinned production ARM64 artifact from hosted run 47539347151. This copy is
+# isolated for review; the main-workspace guard remains inert.
+expected_sha=12984c03cdccac0630966bacdb89a3bcae9bd6d5c774c0ee915b68f6edfffc85
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 1
 
 fail() { echo "dualflow_error=$1" >&2; exit 1; }

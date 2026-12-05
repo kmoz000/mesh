@@ -1,0 +1,32 @@
+{
+  "artifact_run": "https://github.com/kmoz000/mesh/actions/runs/47539347151",
+  "helper_source_sha256": "2c28fe33087874c5d05d593022940216ce05d39a55ebb62ddff17ffca5a318ca",
+  "helper": {
+    "path": "/Users/kimo/wantasticmesh/docs/validation/evidence/t2-dualflow-production-arm64-run47539347151/t2-dualflow-production-arm64/binaries/t2-dualflow-production",
+    "sha256": "12984c03cdccac0630966bacdb89a3bcae9bd6d5c774c0ee915b68f6edfffc85"
+  },
+  "guard": {
+    "path": "/private/tmp/t2-dualflow-host-20261205/tools/t2-dualflow-guard.sh",
+    "sha256": "f844b884ab2f392b8c30aa7fc13ba004564165c696553c1e4b9c6a8100ed8e94"
+  },
+  "root_init": {
+    "path": "/private/tmp/t2-dualflow-host-20261205/tools/t2-dualflow-root-init.sh",
+    "sha256": "f5223267718a6cbdeb678f2a145011d422848e5b28ce95efdd87707f97c4fb6f"
+  },
+  "relay_init": {
+    "path": "/private/tmp/t2-dualflow-host-20261205/tools/t2-dualflow-relay-init.sh",
+    "sha256": "54f4fd0b16628f89920291e9f91dcf4b02b7abf251e8a66efc8be5ccbe13d2ec"
+  },
+  "host": {
+    "path": "/private/tmp/t2-dualflow-host-20261205/tools/t2-dualflow-host.py",
+    "sha256": "8cf952f84f2e6711c4e27ee6cc7a2b7f05d71f3dda9abd8ac2c02c647eaef434"
+  },
+  "readback_host": {
+    "path": "/private/tmp/t2-dualflow-host-20261205/tools/t2-dualflow-readback-host.py",
+    "sha256": "d9956237bfe8a1ca55a091c839f94951a1b948daa789865639bb78acae038086"
+  },
+  "live_readback": {
+    "path": "/private/tmp/t2-dualflow-host-20261205/tools/t2-dualflow-live-readback.sh",
+    "sha256": "538cd58a46b9f94e53fa67efc28f47d37c88d7276dc0a280007677017e18a926"
+  }
+}
