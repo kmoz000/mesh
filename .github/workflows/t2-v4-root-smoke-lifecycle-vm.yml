@@ -1,0 +1,97 @@
+name: T2 v4 root smoke disposable lifecycle VM
+
+on:
+  push:
+    branches:
+      - test/t2-v4-root-smoke-vm-20261205
+    paths:
+      - .github/workflows/t2-v4-root-smoke-lifecycle-vm.yml
+      - tools/test_t2_v4_root_smoke_lifecycle_vm.sh
+      - tools/test_t2_v4_root_smoke_vm_leaf.c
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle-vm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compile and exercise non-network lifecycle faults in disposable OpenWrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts
+          sha256sum tools/t2-v4-root-smoke-supervisor.c tools/test_t2_v4_root_smoke_vm_leaf.c tools/test_t2_v4_root_smoke_lifecycle_vm.sh | tee vm-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-v4-root-smoke-supervisor.c | cut -d' ' -f1)" = 633153661df7d7a5abab9d41b223675d54fd24c5504f57dffff30cdcbe9a59ef
+          test "$(sha256sum tools/test_t2_v4_root_smoke_vm_leaf.c | cut -d' ' -f1)" = 307a8ae65feee117a571920d7c30e4c12f5b89612c76a576aebe5935bbb37ee2
+          test "$(sha256sum tools/test_t2_v4_root_smoke_lifecycle_vm.sh | cut -d' ' -f1)" = 46c51defd7170e58cc3e8e65e9c1804fb7404c18ad280c38fbefea29b7c365f3
+          sh -n tools/test_t2_v4_root_smoke_lifecycle_vm.sh
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-smoke-supervisor.c -o vm-artifacts/supervisor
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_root_smoke_vm_leaf.c -o vm-artifacts/mock-leaf
+          sha256sum vm-artifacts/supervisor vm-artifacts/mock-leaf | tee vm-artifacts/binary-sha256.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -netdev user,id=n1,net=172.19.0.0/24 -device virtio-net-pci,netdev=n1 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_opts='-p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes'
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh $ssh_opts root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh $ssh_opts root@127.0.0.1 \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install coreutils-stat >/dev/null; ip link set eth1 name wmbh1; ip link set wmbh1 up; ip link show wmbh1' \
+            | tee vm-artifacts/guest-setup.txt
+          ssh $ssh_opts root@127.0.0.1 'mkdir -p /tmp/tools'
+          tar -cf - tools/test_t2_v4_root_smoke_lifecycle_vm.sh | ssh $ssh_opts root@127.0.0.1 'tar -xf - -C /tmp'
+          scp -O -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes \
+            vm-artifacts/supervisor vm-artifacts/mock-leaf root@127.0.0.1:/tmp/tools/
+          ssh $ssh_opts root@127.0.0.1 \
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized /tmp/tools/supervisor /tmp/tools/mock-leaf; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chmod 0700 /tmp/tools/supervisor /tmp/tools/mock-leaf'
+          set +e
+          timeout 180 ssh $ssh_opts root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_v4_root_smoke_lifecycle_vm.sh /tmp/tools/supervisor /tmp/tools/mock-leaf' \
+            2>&1 | tee vm-artifacts/vm-results.txt
+          vm_rc=$?
+          set -e
+          ssh $ssh_opts root@127.0.0.1 'tar -cf - -C /tmp t2-v4-root-smoke-vm-evidence 2>/dev/null' > vm-artifacts/guest-evidence.tar || true
+          test "$vm_rc" -eq 0
+          for marker in \
+            v4_root_vm_normal_terminal=passed \
+            v4_root_vm_guard_descendant_quarantine=passed \
+            v4_root_vm_worker_stop_deadline=passed \
+            v4_root_vm_parent_hup_cleanup=passed \
+            v4_root_vm_parent_kill_cleanup=passed \
+            v4_root_vm_guard_hang_quarantine=passed \
+            v4_root_vm_watchdog_stop_no_false_terminal=passed \
+            v4_root_vm_watchdog_kill_no_false_terminal=passed; do
+            grep -qx "$marker" vm-artifacts/vm-results.txt
+          done
+      - name: Preserve VM evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: t2-v4-root-smoke-lifecycle-vm
+          path: vm-artifacts/
+          if-no-files-found: warn
