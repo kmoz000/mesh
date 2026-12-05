@@ -106,7 +106,7 @@ def main() -> int:
     if len(sys.argv) != 6:
         raise RuntimeError("args")
     leaf, udp, rtt, guard, template = sys.argv[1:]
-    artifact = Path("vm-artifacts/ssh-loss")
+    artifact = Path("target-artifacts/ssh-loss")
     artifact.mkdir(parents=True, exist_ok=True)
     setup = (
         f"sh /tmp/tools/test_t2_matched_clock_target_vm.sh {leaf} {udp} "
@@ -163,7 +163,7 @@ def main() -> int:
 
 
 def failure_cleanup() -> None:
-    artifact = Path("vm-artifacts/ssh-loss")
+    artifact = Path("target-artifacts/ssh-loss")
     artifact.mkdir(parents=True, exist_ok=True)
     commands = (
         ("cleanup-stop", f"test -x {STAGE}/guardian.sh && {STAGE}/guardian.sh stop root {NONCE}"),

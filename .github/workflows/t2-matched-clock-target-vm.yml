@@ -1,0 +1,161 @@
+name: T2 matched target clock guardian disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-matched-clock-target-guardian-20261205
+    paths:
+      - .github/workflows/t2-matched-clock-target-vm.yml
+      - tools/t2-matched-clock-guardian-target.sh
+      - tools/t2-matched-clock-guardian-target.init
+      - tools/test_t2_matched_clock_target_vm.sh
+      - tools/test_t2_matched_clock_target_ssh_loss_vm.py
+      - tools/t2-matched-clock-target-guardian-plan.md
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: t2-matched-clock-target-vm-20261205
+  cancel-in-progress: false
+
+jobs:
+  target-clock-faults:
+    if: github.ref == 'refs/heads/test/t2-matched-clock-target-guardian-20261205'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare failure-safe receipt
+        shell: bash
+        run: |
+          mkdir -p target-artifacts
+          printf 'run=%s\ncommit=%s\nscope=disposable-qemu-only\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > target-artifacts/layout.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: t2-matched-clock-leaf-vm
+          run-id: 47577444744
+          github-token: ${{ github.token }}
+          path: inputs/leaf
+      - uses: actions/download-artifact@v4
+        with:
+          name: t2-matched-udp-clock-arm
+          run-id: 47574439106
+          github-token: ${{ github.token }}
+          path: inputs/udp
+      - uses: actions/download-artifact@v4
+        with:
+          name: t2-matched-service-static-arm64-47557622192
+          run-id: 47557622192
+          github-token: ${{ github.token }}
+          path: inputs/rtt
+      - name: Pin exact binaries and source
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inputs/bin
+          cp inputs/leaf/clock-leaf inputs/bin/leaf
+          cp inputs/udp/t2-matched-service-udp-clock inputs/bin/udp-clock
+          cp inputs/rtt/binaries/t2-matched-service-icmp-rtt inputs/bin/icmp-rtt
+          sha256sum inputs/bin/* | tee target-artifacts/binary-sha256.txt
+          test "$(sha256sum inputs/bin/leaf | cut -d' ' -f1)" = 156d1f5b86b344b7295babf0e0bcb386434911b70acf414d2df367df7e89d946
+          test "$(sha256sum inputs/bin/udp-clock | cut -d' ' -f1)" = adfa144d027adeac886eeac2d877bf39a0133db883cb13c3983676dd30505e84
+          test "$(sha256sum inputs/bin/icmp-rtt | cut -d' ' -f1)" = f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b
+          sha256sum tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init \
+            tools/test_t2_matched_clock_target_vm.sh tools/test_t2_matched_clock_target_ssh_loss_vm.py \
+            tools/t2-matched-clock-target-guardian-plan.md | tee target-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-clock-guardian-target.sh | cut -d' ' -f1)" = 56290f88a86d6f5700123cb32bc677c05b86e673efaf0a8f461291d978538594
+          test "$(sha256sum tools/t2-matched-clock-guardian-target.init | cut -d' ' -f1)" = 645d896138d821fe4a810cf318298b14d9689cddd730c63e4ec041c4e803bf72
+          test "$(sha256sum tools/test_t2_matched_clock_target_vm.sh | cut -d' ' -f1)" = 07e7172fd213a21044e8e400503e6ccca87abc2230d8e867837e10c9ca9b3c80
+          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 49e5522547f11f0dc183342aee577e7a30d923071ca2a8ad86e8a0b0fafe1d5c
+          test "$(sha256sum tools/t2-matched-clock-target-guardian-plan.md | cut -d' ' -f1)" = a9c0e28628f554e681b49cf93dd0753001dc6f7499ad4e3da58c0c6aae2ad502
+          sh -n tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init tools/test_t2_matched_clock_target_vm.sh
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          ast.parse(Path('tools/test_t2_matched_clock_target_ssh_loss_vm.py').read_text())
+          PY
+          file inputs/bin/* > target-artifacts/binary-file.txt
+          grep -q 'ARM aarch64' target-artifacts/binary-file.txt
+      - name: Official OpenWrt QEMU no-traffic faults
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > target-artifacts/openwrt-sha256.txt
+          test "$(wc -l < target-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c target-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 -serial file:target-artifacts/serial.log \
+            -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          tar -cf - inputs/bin tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init tools/test_t2_matched_clock_target_vm.sh | \
+            ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'chown -R 0:0 /tmp/inputs /tmp/tools; chmod 700 /tmp/inputs/bin/*; sh -n /tmp/tools/t2-matched-clock-guardian-target.sh /tmp/tools/t2-matched-clock-guardian-target.init /tmp/tools/test_t2_matched_clock_target_vm.sh; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
+          set +e
+          timeout 360 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_matched_clock_target_vm.sh /tmp/inputs/bin/leaf /tmp/inputs/bin/udp-clock /tmp/inputs/bin/icmp-rtt /tmp/tools/t2-matched-clock-guardian-target.sh /tmp/tools/t2-matched-clock-guardian-target.init /tmp/clock-target-vm-fixture' \
+            > target-artifacts/guest.stdout 2> target-artifacts/guest.stderr
+          guest_rc=$?
+          set -e
+          printf '%s\n' "$guest_rc" > target-artifacts/guest.exit
+          if [ "$guest_rc" -eq 0 ]; then
+            set +e
+            timeout 180 python3 tools/test_t2_matched_clock_target_ssh_loss_vm.py \
+              /tmp/inputs/bin/leaf /tmp/inputs/bin/udp-clock /tmp/inputs/bin/icmp-rtt \
+              /tmp/tools/t2-matched-clock-guardian-target.sh /tmp/tools/t2-matched-clock-guardian-target.init \
+              > target-artifacts/ssh-loss.stdout 2> target-artifacts/ssh-loss.stderr
+            ssh_rc=$?
+            set -e
+          else
+            ssh_rc=99
+          fi
+          printf '%s\n' "$ssh_rc" > target-artifacts/ssh-loss.exit
+          set +e
+          timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'cd /tmp; set -- clock-target-vm-fixture; [ ! -d clock-target-ssh-fixture ] || set -- "$@" clock-target-ssh-fixture; for d in wmesh-matched-clock-target-*; do [ ! -e "$d" ] || set -- "$@" "$d"; done; tar -cf - "$@"' \
+            > target-artifacts/guest-stages.tar 2> target-artifacts/guest-stages.stderr
+          archive_rc=$?
+          set -e
+          printf '%s\n' "$archive_rc" > target-artifacts/guest-stage-archive.exit
+          test "$guest_rc" -eq 0
+          test "$ssh_rc" -eq 0
+          test "$archive_rc" -eq 0
+          for marker in clock_target_root_normal clock_target_relay_normal clock_target_stop_before_start \
+            clock_target_sigstop_quarantine clock_target_unknown_proc_quarantine \
+            clock_target_replacement_refused clock_target_blocked_stop_no_late_delete \
+            clock_target_network_unchanged clock_target_vm_fixture; do
+            grep -qx "$marker=passed" target-artifacts/guest.stdout
+          done
+          grep -qx 'clock_target_ssh_caller_loss=passed' target-artifacts/ssh-loss.stdout
+          grep -qx 'clock_target_ssh_stage_ready=passed' target-artifacts/ssh-loss/setup.txt
+          printf '%s\n' 'VM-only pass; target ABI, bounded external reads and QSDK /tmp space remain unproven.' > target-artifacts/scope.txt
+      - name: Preserve raw evidence on pass or failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-clock-target-vm
+          path: target-artifacts/
+          if-no-files-found: error
