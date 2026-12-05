@@ -1,0 +1,106 @@
+name: T2 eth5 endpoint observer disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-eth5-endpoint-observer-20261205
+    paths:
+      - .github/workflows/t2-eth5-endpoint-observer-vm.yml
+      - tools/t2-eth5-endpoint-observer.c
+      - tools/test_t2_eth5_endpoint_observer.c
+      - tools/test_t2_eth5_endpoint_udp.c
+      - tools/test_t2_eth5_endpoint_observer_vm.sh
+
+permissions:
+  contents: read
+
+jobs:
+  observer-vm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin sources and compile ARM fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts binaries
+          sha256sum \
+            tools/t2-eth5-endpoint-observer.c \
+            tools/test_t2_eth5_endpoint_observer.c \
+            tools/test_t2_eth5_endpoint_udp.c \
+            tools/test_t2_eth5_endpoint_observer_vm.sh | tee vm-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-eth5-endpoint-observer.c | cut -d' ' -f1)" = dfe491d078345a3552be99da59b87f09450139957123862af9bfa83869dd51e7
+          test "$(sha256sum tools/test_t2_eth5_endpoint_observer.c | cut -d' ' -f1)" = 4e53ea673446db96b50a09359089bbea3411f125ee507a71792ae5c9539a66b7
+          test "$(sha256sum tools/test_t2_eth5_endpoint_udp.c | cut -d' ' -f1)" = 7763dda4a5fdf103676d72c57b3c33685c0696fe72e3afffb665540e056318c1
+          test "$(sha256sum tools/test_t2_eth5_endpoint_observer_vm.sh | cut -d' ' -f1)" = f58fa4dff03ceb5437ea976aa3441f1664ba576f6b92534de354c6dbdf6d836c
+          sh -n tools/test_t2_eth5_endpoint_observer_vm.sh
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o binaries/t2-eth5-endpoint-observer tools/t2-eth5-endpoint-observer.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o binaries/t2-eth5-parser-test tools/test_t2_eth5_endpoint_observer.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o binaries/t2-eth5-udp-peer tools/test_t2_eth5_endpoint_udp.c
+          file binaries/* | tee vm-artifacts/binary-types.txt
+          sha256sum binaries/* | tee vm-artifacts/binary-sha256.txt
+      - name: Run parser and packet observer in disposable ARM OpenWrt VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_opts=(-p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes)
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh "${ssh_opts[@]}" root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full kmod-veth coreutils-stat >/dev/null'
+          tar -cf - binaries tools/test_t2_eth5_endpoint_observer_vm.sh |
+            ssh "${ssh_opts[@]}" root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'sha256sum /tmp/binaries/*' | tee vm-artifacts/vm-binary-sha256.txt
+          awk '{print $1}' vm-artifacts/binary-sha256.txt > vm-artifacts/host-binary-digests.txt
+          awk '{print $1}' vm-artifacts/vm-binary-sha256.txt > vm-artifacts/vm-binary-digests.txt
+          diff -u vm-artifacts/host-binary-digests.txt vm-artifacts/vm-binary-digests.txt
+          timeout 20 ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            '/tmp/binaries/t2-eth5-parser-test' | tee vm-artifacts/parser-results.txt
+          timeout 90 ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_eth5_endpoint_observer_vm.sh /tmp/binaries/t2-eth5-endpoint-observer /tmp/binaries/t2-eth5-udp-peer /tmp/t2-eth5-observer-fixture' \
+            2>&1 | tee vm-artifacts/vm-results.txt
+          grep -qx fixture_passed vm-artifacts/vm-results.txt
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'tar -cf - -C /tmp t2-eth5-observer-fixture' |
+            tar -xf - -C vm-artifacts
+          grep -q '^capture_summary reason=deadline ' vm-artifacts/t2-eth5-observer-fixture/capture.err
+          grep -q 'matched=2 egress=1 ingress=1 local_port=39001 exit=0' vm-artifacts/t2-eth5-observer-fixture/capture.err
+      - name: Preserve VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-eth5-observer-vm-${{ github.run_id }}
+          path: vm-artifacts/
+          if-no-files-found: error
