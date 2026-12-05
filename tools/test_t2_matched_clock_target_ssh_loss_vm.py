@@ -11,7 +11,7 @@ import time
 
 PORT = "2222"
 NONCE = "00000000000000000000000000000006"
-STAGE = f"/tmp/wmesh-matched-clock-target-{NONCE}"
+STAGE = f"/tmp/wmesh-matched-clock-abi-{NONCE}"
 SERVICE = f"wmesh-clock-abi-root-{NONCE}-watch"
 OUT = "/tmp/clock-target-ssh-fixture"
 SSH = [
@@ -155,7 +155,7 @@ def main() -> int:
                  "terminal.child.root-udp.proc", "terminal.child.root-rtt.proc"):
         (artifact / name).write_bytes(must(f"cat {STAGE}/{name}", name))
     must(f"test -f {STAGE}/disarmed; test ! -e {STAGE}/quarantine", "terminal")
-    state_tar = must(f"tar -cf - -C /tmp wmesh-matched-clock-target-{NONCE}", "state_tar")
+    state_tar = must(f"tar -cf - -C /tmp wmesh-matched-clock-abi-{NONCE}", "state_tar")
     (artifact / "stage.tar").write_bytes(state_tar)
     must(f"rm {STAGE}/{SERVICE}; rm -r {STAGE}; test ! -e {STAGE}", "retire")
     print("clock_target_ssh_caller_loss=passed")
@@ -169,7 +169,7 @@ def failure_cleanup() -> None:
         ("cleanup-stop", f"test -x {STAGE}/guardian.sh && {STAGE}/guardian.sh stop root {NONCE}"),
         ("cleanup-disarm", f"test -x {STAGE}/guardian.sh && {STAGE}/guardian.sh disarm root {NONCE}"),
         ("cleanup-service", f"ubus -S call service list '{{\"name\":\"{SERVICE}\"}}'"),
-        ("cleanup-stage", f"test ! -e {STAGE} || tar -cf - -C /tmp wmesh-matched-clock-target-{NONCE}"),
+        ("cleanup-stage", f"test ! -e {STAGE} || tar -cf - -C /tmp wmesh-matched-clock-abi-{NONCE}"),
     )
     for label, command in commands:
         try:

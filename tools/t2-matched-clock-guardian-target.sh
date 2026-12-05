@@ -10,7 +10,7 @@ nonce=${3:-}
 case "$role" in root|relay) :;; *) exit 2;; esac
 [ "${#nonce}" -eq 32 ] || exit 2
 case "$nonce" in *[!0-9a-f]*) exit 2;; esac
-stage=/tmp/wmesh-matched-clock-target-$nonce
+stage=/tmp/wmesh-matched-clock-abi-$nonce
 service=wmesh-clock-abi-$role-$nonce-watch
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 2
 

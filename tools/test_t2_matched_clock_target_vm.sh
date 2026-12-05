@@ -16,6 +16,9 @@ for dev in wmbhsta0 wmbhsta1 wmbh0 wmbh1 eth5; do
     [ ! -e "/sys/class/net/$dev" ] || fail t2_interface
 done
 case "$(ip -4 -o addr show)" in *10.98.99.*|*10.99.99.*) fail t2_address;; esac
+for prior in /tmp/wmesh-matched-clock-abi-* /tmp/wmesh-matched-clock-target-*; do
+    [ ! -e "$prior" ] && [ ! -L "$prior" ] || fail prior_namespace
+done
 [ ! -e "$out" ] && [ ! -L "$out" ] || fail prior_output
 mkdir -m 0700 "$out" || fail output_create
 ip -o link show > "$out/network-before.links" || fail network
@@ -80,7 +83,7 @@ archive() {
 }
 setup() {
     role=$1; nonce=$(printf '%032d' "$2"); seconds=${3:-45}
-    stage=/tmp/wmesh-matched-clock-target-$nonce
+    stage=/tmp/wmesh-matched-clock-abi-$nonce
     service=wmesh-clock-abi-$role-$nonce-watch
     [ ! -e "$stage" ] && [ ! -L "$stage" ] || fail stage_collision
     [ "$(service_json)" = '{}' ] || fail service_collision
@@ -120,7 +123,7 @@ retire() {
         gone "$cp" "$cs" || fail retained_child
     done
     if [ -e "$stage/watch.ready" ]; then watch_id && gone "$wp" "$ws" || fail retained_watcher; fi
-    tar -cf "$out/$nonce-state.tar" -C /tmp "wmesh-matched-clock-target-$nonce" || fail archive_state
+    tar -cf "$out/$nonce-state.tar" -C /tmp "wmesh-matched-clock-abi-$nonce" || fail archive_state
     rm "$stage/$service" || fail init_remove
     rm -r "$stage" || fail stage_remove
 }

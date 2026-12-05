@@ -67,11 +67,11 @@ jobs:
           sha256sum tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init \
             tools/test_t2_matched_clock_target_vm.sh tools/test_t2_matched_clock_target_ssh_loss_vm.py \
             tools/t2-matched-clock-target-guardian-plan.md | tee target-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-clock-guardian-target.sh | cut -d' ' -f1)" = 56290f88a86d6f5700123cb32bc677c05b86e673efaf0a8f461291d978538594
-          test "$(sha256sum tools/t2-matched-clock-guardian-target.init | cut -d' ' -f1)" = 645d896138d821fe4a810cf318298b14d9689cddd730c63e4ec041c4e803bf72
-          test "$(sha256sum tools/test_t2_matched_clock_target_vm.sh | cut -d' ' -f1)" = 07e7172fd213a21044e8e400503e6ccca87abc2230d8e867837e10c9ca9b3c80
-          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 49e5522547f11f0dc183342aee577e7a30d923071ca2a8ad86e8a0b0fafe1d5c
-          test "$(sha256sum tools/t2-matched-clock-target-guardian-plan.md | cut -d' ' -f1)" = a9c0e28628f554e681b49cf93dd0753001dc6f7499ad4e3da58c0c6aae2ad502
+          test "$(sha256sum tools/t2-matched-clock-guardian-target.sh | cut -d' ' -f1)" = cb2a3cfeee763080ca93a1545f4b3c2274b3d9c94d8b4517745127c713e1affb
+          test "$(sha256sum tools/t2-matched-clock-guardian-target.init | cut -d' ' -f1)" = ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740
+          test "$(sha256sum tools/test_t2_matched_clock_target_vm.sh | cut -d' ' -f1)" = be2cd21b7fcb6675f8325f17ba2b329d2f3510742b1536c62b686c02b30dfae1
+          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 175188ce10b3fb19faa317bae4ac8165da118ea72fe00cf4ebd13a1ffb599cb6
+          test "$(sha256sum tools/t2-matched-clock-target-guardian-plan.md | cut -d' ' -f1)" = 46e95714a2c26112df892d02bb0aca2f80201602a1757d9beed8d9fc5028fde5
           sh -n tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init tools/test_t2_matched_clock_target_vm.sh
           python3 - <<'PY'
           import ast
@@ -135,7 +135,7 @@ jobs:
           printf '%s\n' "$ssh_rc" > target-artifacts/ssh-loss.exit
           set +e
           timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
-            'cd /tmp; set -- clock-target-vm-fixture; [ ! -d clock-target-ssh-fixture ] || set -- "$@" clock-target-ssh-fixture; for d in wmesh-matched-clock-target-*; do [ ! -e "$d" ] || set -- "$@" "$d"; done; tar -cf - "$@"' \
+            'cd /tmp; set -- clock-target-vm-fixture; [ ! -d clock-target-ssh-fixture ] || set -- "$@" clock-target-ssh-fixture; for d in wmesh-matched-clock-abi-*; do [ ! -e "$d" ] || set -- "$@" "$d"; done; tar -cf - "$@"' \
             > target-artifacts/guest-stages.tar 2> target-artifacts/guest-stages.stderr
           archive_rc=$?
           set -e
