@@ -563,6 +563,9 @@ disarm)
     printf '%s %s %s %s\n' "$rb2" "$rn2" "$rp2" "$rs2" > "$state/watch.post-stop"
     [ -e "$state/stopped" ] && [ ! -e "$state/active" ] &&
         [ ! -e "$state/quarantine" ] && children_gone || fail terminal_changed
+    [ ! -L "$state/disarmed" ] || fail disarmed_receipt_symlink
+    : > "$state/disarmed" || fail disarmed_receipt_write
+    file_owned "$state/disarmed" 600 || fail disarmed_receipt_identity
     echo matched_service=disarmed;;
 status)
     owned
