@@ -94,6 +94,16 @@ cat > "$mock/netstat" <<'MOCK'
 #!/bin/sh
 echo 'tcp 0 0 0.0.0.0:22001 0.0.0.0:* LISTEN'
 MOCK
+cat > "$mock/flock" <<'MOCK'
+#!/bin/sh
+f=${RESCUE_VM_MOCK:?}
+if [ "$1" = -n ] && [ "$2" = 8 ]; then
+  /usr/bin/flock "$@" && exit 0
+  [ ! -f "$f/expect-contention" ] || : > "$f/flock-contention"
+  exit 1
+fi
+exec /usr/bin/flock "$@"
+MOCK
 cat > "$mock/sh" <<'MOCK'
 #!/bin/sh
 f=${RESCUE_VM_MOCK:?}
@@ -107,7 +117,7 @@ case " $* " in
 esac
 exec /bin/sh "$@"
 MOCK
-chmod 700 "$mock/iptables" "$mock/ip" "$mock/netstat" "$mock/sh"
+chmod 700 "$mock/iptables" "$mock/ip" "$mock/netstat" "$mock/flock" "$mock/sh"
 awk -v mock="$mock" '{print} /procd_set_param command / {
   print "  procd_set_param env PATH=" mock ":/usr/sbin:/usr/bin:/sbin:/bin RESCUE_VM_MOCK=" mock
 }' "$init_source" > "$init"
@@ -160,6 +170,9 @@ new_ready() {
 stopped() { [ -f "$state/stopped" ] && [ ! -f "$state/quarantined" ] && [ ! -f "$mock/rule-live" ]; }
 quarantined() { [ -f "$state/quarantined" ] && [ ! -f "$state/stopped" ]; }
 open_lock_held() { [ -f "$mock/open-lock-held" ]; }
+flock_contended() { [ -f "$mock/flock-contention" ]; }
+before_receipt_entered() { [ -f "$mock/before-receipt-entered" ] && [ ! -f "$state/insert.pid" ]; }
+delete_entered() { [ -f "$mock/delete-entered" ]; }
 reset_state() {
   [ ! -e "$state" ] || exit 1
   mkdir -m 0700 "$state"
@@ -224,17 +237,24 @@ wait_for ready
   exec 8> "$state/tx.lock"
   flock -n 8 || exit 1
   : > "$mock/open-lock-held"
-  sleep 1
+  while [ ! -f "$mock/open-lock-release" ]; do sleep 0.1; done
   flock -u 8
 ) & lock_holder=$!
 wait_for open_lock_held
-"$actor" stop >/dev/null
+: > "$mock/expect-contention"
+"$actor" stop >/dev/null & stopper=$!
+wait_for flock_contended
+[ ! -f "$state/stop.request" ] && kill -0 "$stopper" 2>/dev/null || {
+  echo stop_wrote_request_while_open_lock_held >&2; exit 1;
+}
+: > "$mock/open-lock-release"
+wait "$stopper"
 wait "$lock_holder"
 [ -f "$state/stop.request" ] || { echo stop_did_not_wait_for_open_lock >&2; exit 1; }
 wait_for stopped
 stop_service
 clear_state
-rm -f "$mock/open-lock-held"
+rm -f "$mock/open-lock-held" "$mock/open-lock-release" "$mock/expect-contention" "$mock/flock-contention"
 echo rescue_vm_open_lock_before_stop=passed
 
 # Kill the exact watcher with an active mock rule; procd must respawn and
