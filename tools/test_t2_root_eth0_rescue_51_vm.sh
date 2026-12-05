@@ -122,7 +122,18 @@ same_proc() {
 }
 wait_for() {
   i=0
-  until "$1"; do i=$((i+1)); [ "$i" -lt 150 ] || { echo "timeout_$1" >&2; exit 1; }; sleep 0.1; done
+  until "$1"; do
+    i=$((i+1))
+    if [ "$i" -ge 150 ]; then
+      echo "timeout_$1" >&2
+      ls -la "$state" "$mock" 2>&1 | tail -24 >&2 || :
+      ubus -S call service list '{"name":"wmesh-root-eth0-rescue-51-watch"}' 2>&1 | head -4 >&2 || :
+      logread 2>/dev/null | tail -18 >&2 || :
+      command -v flock >&2 || :
+      exit 1
+    fi
+    sleep 0.1
+  done
 }
 ready() {
   [ -f "$state/watch.ready" ] || return 1
