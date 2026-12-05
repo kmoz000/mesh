@@ -1,7 +1,12 @@
 # Disposable BusyBox qualification for inert-stage host
 
-Status: **design only; no hosted run or T2 staging.** The pure host suite checks
-transaction decisions, but does not execute the generated shell on OpenWrt.
+Status: **fixture source drafted, unrun; no hosted run or T2 staging.** The pure
+host suite checks transaction decisions, but does not execute the generated
+shell on OpenWrt. `tools/t2-matched-service-inert-stage-vm-generate.py` renders
+the exact production shell from the pinned harness for the guest boot ID;
+`tools/test_t2_matched_service_inert_stage_busybox_vm.sh` executes the cases.
+The generator's pause additions are VM-only and require exact source-shape
+matches before rendering.
 
 Use the previously pinned official ARM64 OpenWrt QEMU image on a hosted Ubuntu
 runner. The fixture must prove it is in QEMU (`virtio`/DMI plus a guest-only
@@ -19,12 +24,12 @@ the production binaries to a T2 as part of this qualification.
    count1. Stream a small test payload through `transfer_script`, then run
    `inspect_script` and `retire_script`. Prove no path, symlink, procd instance,
    process, route or firewall change remains.
-2. **Lost SSH receipt after owner commit:** In a VM-only copy of the generated
-   create script, pause immediately before the final path `printf` after owner
-   validation. Kill the localhost SSH caller, then independently read the
-   deterministic path and exact owner. Call exact retire and prove absence.
-   The host pure test must still classify the interrupted transaction as
-   inconclusive. Release the pause and prove no late recreation.
+2. **Local lost-reply surrogates:** Complete `create_script` on the guest while
+   discarding its stdout, then independently read deterministic path/owner and
+   retire. Separately pause a VM-only copy after owner validation but before
+   final path `printf`, kill its exact guest shell, retire, release its pause
+   marker and prove no late recreation. These cases exercise owner recovery
+   and shell ordering; they do **not** prove SSH transport loss.
 3. **Crash before owner commit:** Pause after exclusive `mkdir` but before the
    owner write, then SIGKILL. Exact retire must reject the ownerless directory;
    the fixture may remove it only after recording quarantine and verifying it
@@ -49,3 +54,7 @@ failed cleanup into `verified_inert_stage_retired`. The current harness has no
 device-local cleanup actor; its deterministic path permits exact recovery only
 after `.owner` is committed. This fixture is required before any live staging
 review, and a passing fixture would still require fresh T2 read-only gates.
+**Separate live GO gate:** a hosted localhost SSH fault must kill the actual
+SSH caller after the remote owner receipt commits but before stdout delivery,
+then independently inspect the guest path, retire only exact ownership, and
+prove no late remote recreation. This has not been implemented or run.

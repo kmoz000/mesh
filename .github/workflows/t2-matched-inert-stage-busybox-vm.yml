@@ -1,0 +1,144 @@
+name: T2 matched inert-stage BusyBox disposable VM
+
+on:
+  push:
+    branches: [test/t2-matched-inert-stage-host-20261205]
+    paths:
+      - .github/workflows/t2-matched-inert-stage-busybox-vm.yml
+      - tools/t2-matched-service-inert-stage-host.py
+      - tools/t2-matched-service-inert-stage-vm-generate.py
+      - tools/test_t2_matched_service_inert_stage_busybox_vm.sh
+      - tools/t2-matched-service-inert-stage-busybox-fault-plan.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-matched-inert-stage-busybox-vm
+  cancel-in-progress: false
+
+jobs:
+  busybox-vm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin source and prepare evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts
+          cat > vm-artifacts/source-pins.txt <<'PINS'
+          c5ba9f5d9c4b0a625b927484fe352dd282273287639b16341def6bb0ad9ba37c  tools/t2-matched-service-inert-stage-host.py
+          b067349c4c49f71ea4a37423c950eecccde8ac2cc96b893d1f07e7d310c1e93b  tools/t2-matched-service-inert-stage-vm-generate.py
+          3187172438bd104c962b91d43c444973f4ec7b3beb82049c73e2e16a73af5680  tools/test_t2_matched_service_inert_stage_busybox_vm.sh
+          98c747e7eeb49b0a1372926b33ecd4d891581e4289f065df2118b96048964494  tools/t2-matched-service-inert-stage-busybox-fault-plan.md
+          PINS
+          sha256sum -c vm-artifacts/source-pins.txt
+          sh -n tools/test_t2_matched_service_inert_stage_busybox_vm.sh
+          python3 -B - <<'PY'
+          import ast
+          from pathlib import Path
+          ast.parse(Path('tools/t2-matched-service-inert-stage-vm-generate.py').read_text())
+          PY
+      - name: Execute generated shell in disposable ARM OpenWrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_vm=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1)
+          ready=no
+          for i in $(seq 1 120); do
+            if "${ssh_vm[@]}" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          "${ssh_vm[@]}" 'set -eu; ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full coreutils-stat >/dev/null'
+          "${ssh_vm[@]}" 'cat /proc/sys/kernel/random/boot_id' > vm-artifacts/guest-boot.txt
+          guest_boot=$(cat vm-artifacts/guest-boot.txt)
+          [[ "$guest_boot" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+          python3 -B tools/t2-matched-service-inert-stage-vm-generate.py \
+            tools/t2-matched-service-inert-stage-host.py "$guest_boot" vm-render
+          (cd vm-render && sha256sum ./*) > vm-artifacts/rendered-sha256.txt
+          tar -cf - vm-render tools/test_t2_matched_service_inert_stage_busybox_vm.sh |
+            "${ssh_vm[@]}" 'tar -xf - -C /tmp'
+          "${ssh_vm[@]}" 'sha256sum /tmp/vm-render/*' > vm-artifacts/guest-rendered-sha256.txt
+          awk '{print $1}' vm-artifacts/rendered-sha256.txt > vm-artifacts/host-rendered-digests.txt
+          awk '{print $1}' vm-artifacts/guest-rendered-sha256.txt > vm-artifacts/guest-rendered-digests.txt
+          diff -u vm-artifacts/host-rendered-digests.txt vm-artifacts/guest-rendered-digests.txt
+          "${ssh_vm[@]}" 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          "${ssh_vm[@]}" 'set -eu; ip -4 -o addr show; ip -4 route show table all' > vm-artifacts/network-before.txt
+          set +e
+          timeout 180 "${ssh_vm[@]}" \
+            'sh /tmp/tools/test_t2_matched_service_inert_stage_busybox_vm.sh /tmp/vm-render /tmp/t2-matched-inert-stage-fixture' \
+            2>&1 | tee vm-artifacts/vm-results.txt
+          fixture_status=("${PIPESTATUS[@]}")
+          timeout 15 "${ssh_vm[@]}" \
+            'tar -cf - -C /tmp t2-matched-inert-stage-fixture' |
+            tar -xf - -C vm-artifacts
+          archive_status=("${PIPESTATUS[@]}")
+          timeout 15 "${ssh_vm[@]}" 'set -eu; ip -4 -o addr show; ip -4 route show table all' > vm-artifacts/network-after.txt
+          network_rc=$?
+          timeout 15 "${ssh_vm[@]}" 'set -eu; stage=/tmp/wmesh-matched-inert.0123456789abcdef01234567.root; test ! -e "$stage" && test ! -L "$stage"; test ! -e /tmp/run/wmesh-matched-service-v1-root-trial-watch; test ! -e /tmp/wmesh-inert-vm-after-owner.ready; test ! -e /tmp/wmesh-inert-vm-before-owner.ready; listing=$(ubus -S call service list "{\"name\":\"wmesh-matched-service-v1-root-vm-watch\"}"); test "$listing" = "{}"; printf "terminal=verified\n"' > vm-artifacts/terminal.txt 2> vm-artifacts/terminal.err
+          terminal_rc=$?
+          set -e
+          printf '%s %s\n' "${fixture_status[0]}" "${fixture_status[1]}" > vm-artifacts/fixture.rc
+          printf '%s %s\n' "${archive_status[0]}" "${archive_status[1]}" > vm-artifacts/archive.rc
+          printf '%s\n' "$network_rc" > vm-artifacts/network.rc
+          printf '%s\n' "$terminal_rc" > vm-artifacts/terminal.rc
+          test "${fixture_status[0]}" -eq 0
+          test "${fixture_status[1]}" -eq 0
+          test "${archive_status[0]}" -eq 0
+          test "${archive_status[1]}" -eq 0
+          test "$network_rc" -eq 0
+          test "$terminal_rc" -eq 0
+          diff -u vm-artifacts/network-before.txt vm-artifacts/network-after.txt
+          grep -qx 'terminal=verified' vm-artifacts/terminal.txt
+          for marker in \
+            inert_busybox_normal \
+            inert_busybox_local_discarded_reply \
+            inert_busybox_local_kill_after_owner \
+            inert_busybox_preowner_quarantine \
+            inert_busybox_foreign_preserved \
+            inert_busybox_retained_guard_rejected \
+            inert_busybox_active_procd_rejected \
+            inert_busybox_boot_ubus_rejected; do
+            grep -qx "$marker=passed" vm-artifacts/vm-results.txt
+          done
+          grep -qx 'inert_busybox_vm=passed' vm-artifacts/t2-matched-inert-stage-fixture/RESULT.txt
+      - name: Save artifact hashes
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p vm-artifacts
+          (cd vm-artifacts && find . -type f ! -name SHA256SUMS -print0 |
+            sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - name: Upload raw VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-inert-stage-busybox-vm
+          path: vm-artifacts/
+          if-no-files-found: error
