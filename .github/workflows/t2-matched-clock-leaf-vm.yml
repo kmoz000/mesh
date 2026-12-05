@@ -33,12 +33,15 @@ jobs:
           mkdir -p leaf-artifacts binaries
           sha256sum tools/t2-matched-clock-leaf.c tools/test_t2_matched_clock_child_vm.c \
             tools/test_t2_matched_clock_leaf_vm.sh | tee leaf-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-clock-leaf.c | cut -d' ' -f1)" = 180ba88b0fcac85da1fae4caee2e552982a42b23b6bf4f59c129cd99e75d6bbb
+          test "$(sha256sum tools/t2-matched-clock-leaf.c | cut -d' ' -f1)" = c628b7c1484c572ba3b99a38214af4860580e742d7ca337474b9aca5745eee67
           test "$(sha256sum tools/test_t2_matched_clock_child_vm.c | cut -d' ' -f1)" = 0d4e693854886603f23f1983eedeb957028ee4e20c1e15f12156d0a98b187067
           test "$(sha256sum tools/test_t2_matched_clock_leaf_vm.sh | cut -d' ' -f1)" = ed3e2577d256c24d30d9b88b303299e86d6879c48ab618ba45755ca10021aee5
           sh -n tools/test_t2_matched_clock_leaf_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o binaries/clock-leaf tools/t2-matched-clock-leaf.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DCLOCK_LEAF_VM_DIAG \
+            -o binaries/clock-leaf-vm-diag tools/t2-matched-clock-leaf.c
+          test "$(sha256sum binaries/clock-leaf | cut -d' ' -f1)" = a00bf7b99ca7f2c50553f8426a36b7acda7cf86b61f9e1df1070df543eccb310
           for entry in normal:0 flood:1 hang:2 resistant:3; do
             name=${entry%%:*}; mode=${entry#*:}
             gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DMOCK_MODE="$mode" \
@@ -53,8 +56,11 @@ jobs:
           ! grep -q NEEDED leaf-artifacts/dynamic.txt
           sha256sum binaries/* > leaf-artifacts/binary-sha256.txt
           cp binaries/clock-leaf leaf-artifacts/clock-leaf
+          cp binaries/clock-leaf-vm-diag leaf-artifacts/clock-leaf-vm-diag
           test "$(sha256sum leaf-artifacts/clock-leaf | cut -d' ' -f1)" = \
                "$(sha256sum binaries/clock-leaf | cut -d' ' -f1)"
+          test "$(sha256sum leaf-artifacts/clock-leaf-vm-diag | cut -d' ' -f1)" = \
+               "$(sha256sum binaries/clock-leaf-vm-diag | cut -d' ' -f1)"
       - name: Official OpenWrt QEMU leaf fault fixture
         shell: bash
         run: |
@@ -90,10 +96,10 @@ jobs:
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
           ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
             'chown -R 0:0 /tmp/binaries /tmp/tools/test_t2_matched_clock_leaf_vm.sh; chmod 700 /tmp/binaries/*; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
-          leaf_sha=$(sha256sum binaries/clock-leaf | cut -d' ' -f1)
+          leaf_sha=$(sha256sum binaries/clock-leaf-vm-diag | cut -d' ' -f1)
           set +e
           timeout 90 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
-            "sh /tmp/tools/test_t2_matched_clock_leaf_vm.sh /tmp/binaries/clock-leaf /tmp/binaries/mock-normal /tmp/binaries/mock-flood /tmp/binaries/mock-hang /tmp/binaries/mock-resistant $leaf_sha" \
+            "sh /tmp/tools/test_t2_matched_clock_leaf_vm.sh /tmp/binaries/clock-leaf-vm-diag /tmp/binaries/mock-normal /tmp/binaries/mock-flood /tmp/binaries/mock-hang /tmp/binaries/mock-resistant $leaf_sha" \
             > leaf-artifacts/guest.stdout 2> leaf-artifacts/guest.stderr
           guest_rc=$?
           set -e
@@ -105,6 +111,11 @@ jobs:
           archive_rc=$?
           set -e
           printf '%s\n' "$archive_rc" > leaf-artifacts/guest-stage-archive.exit
+          if test "$archive_rc" -eq 0; then
+            tar -xOf leaf-artifacts/guest-stages.tar \
+              wmesh-matched-clock-abi-00000000000000000000000000000001/guardian.stderr \
+              > leaf-artifacts/first-guardian.stderr 2> leaf-artifacts/first-guardian-extract.stderr || true
+          fi
           test "$guest_rc" -eq 0
           test "$archive_rc" -eq 0
           for marker in vm_guard normal_clock output_cap interruptible_hang_alarm \

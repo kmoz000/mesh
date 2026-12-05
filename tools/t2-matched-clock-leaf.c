@@ -110,52 +110,62 @@ static int default_signal(int number) {
     return sigprocmask(SIG_UNBLOCK, &unblock, NULL);
 }
 
+#ifdef CLOCK_LEAF_VM_DIAG
+static int vm_fail(unsigned phase, int saved_errno) {
+    dprintf(STDERR_FILENO, "vm_leaf_pre_owner phase=%u errno=%d\n", phase, saved_errno);
+    return 2;
+}
+#define PRE_OWNER_FAIL(phase) return vm_fail((phase), errno)
+#else
+#define PRE_OWNER_FAIL(phase) return 2
+#endif
+
 int main(int argc, char **argv) {
-    if (argc != 7 || geteuid() != 0 || getuid() != 0 || !boot36(argv[2]) || !hex32(argv[3])) return 2;
+    if (argc != 7 || geteuid() != 0 || getuid() != 0 || !boot36(argv[2]) || !hex32(argv[3])) PRE_OWNER_FAIL(1);
     const char *helper = NULL;
     if (!strcmp(argv[4], "root-udp") || !strcmp(argv[4], "relay-udp")) helper = "udp-clock";
     else if (!strcmp(argv[4], "root-rtt") || !strcmp(argv[4], "relay-rtt")) helper = "icmp-rtt";
-    else return 2;
+    else PRE_OWNER_FAIL(2);
     char expected_stage[PATH_MAX];
     if (snprintf(expected_stage, sizeof(expected_stage), "/tmp/wmesh-matched-clock-abi-%s", argv[3]) >=
-        (int)sizeof(expected_stage) || strcmp(argv[1], expected_stage)) return 2;
+        (int)sizeof(expected_stage) || strcmp(argv[1], expected_stage)) PRE_OWNER_FAIL(3);
     unsigned long long parent_number, expected_start;
     if (decimal(argv[5], &parent_number) || decimal(argv[6], &expected_start) ||
-        parent_number > INT_MAX || (pid_t)parent_number != getppid()) return 2;
+        parent_number > INT_MAX || (pid_t)parent_number != getppid()) PRE_OWNER_FAIL(4);
     pid_t parent = (pid_t)parent_number;
-    if (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != parent) return 2;
+    if (prctl(PR_SET_PDEATHSIG, SIGKILL) || getppid() != parent) PRE_OWNER_FAIL(5);
     unsigned long long start;
-    if (proc_start(parent, &start) || start != expected_start) return 2;
+    if (proc_start(parent, &start) || start != expected_start) PRE_OWNER_FAIL(6);
     struct stat gate;
-    if (fstat(3, &gate) || !S_ISFIFO(gate.st_mode)) return 2;
+    if (fstat(3, &gate) || !S_ISFIFO(gate.st_mode)) PRE_OWNER_FAIL(7);
     char boot[37];
-    if (read_boot(boot) || strcmp(boot, argv[2])) return 2;
+    if (read_boot(boot) || strcmp(boot, argv[2])) PRE_OWNER_FAIL(8);
     int dirfd = open(argv[1], O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     struct stat dir;
     if (dirfd < 0 || fstat(dirfd, &dir) || !S_ISDIR(dir.st_mode) ||
-        dir.st_uid != 0 || (dir.st_mode & 07777) != 0700) return 2;
+        dir.st_uid != 0 || (dir.st_mode & 07777) != 0700) PRE_OWNER_FAIL(9);
     int helperfd = openat(dirfd, helper, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (helperfd < 0 || checked_file(helperfd, &dir, 0700)) return 2;
+    if (helperfd < 0 || checked_file(helperfd, &dir, 0700)) PRE_OWNER_FAIL(10);
     int self = open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
     struct stat selfst;
     if (self < 0 || fstat(self, &selfst) || (selfst.st_mode & (S_ISUID | S_ISGID)) ||
-        no_caps(self)) return 2;
+        no_caps(self)) PRE_OWNER_FAIL(11);
     close(self);
-    if (default_signal(SIGALRM) || default_signal(SIGXFSZ) || default_signal(SIGTERM)) return 2;
+    if (default_signal(SIGALRM) || default_signal(SIGXFSZ) || default_signal(SIGTERM)) PRE_OWNER_FAIL(12);
     struct rlimit cpu = {.rlim_cur = 1, .rlim_max = 1};
     struct rlimit file = {.rlim_cur = OUTPUT_BYTES, .rlim_max = OUTPUT_BYTES};
     struct rlimit core = {.rlim_cur = 0, .rlim_max = 0};
     if (setrlimit(RLIMIT_CPU, &cpu) || setrlimit(RLIMIT_FSIZE, &file) ||
-        setrlimit(RLIMIT_CORE, &core)) return 2;
+        setrlimit(RLIMIT_CORE, &core)) PRE_OWNER_FAIL(13);
     alarm(CLOCK_WALL_SECONDS);
     int out = output(dirfd, &dir, argv[4], "stdout");
     int err = output(dirfd, &dir, argv[4], "stderr");
     int owner = output(dirfd, &dir, argv[4], "owner");
-    if (out < 0 || err < 0 || owner < 0) return 2;
+    if (out < 0 || err < 0 || owner < 0) PRE_OWNER_FAIL(14);
     unsigned long long child_start;
     if (proc_start(getpid(), &child_start) ||
         dprintf(owner, "%s %s %ld %llu\n", argv[2], argv[3], (long)getpid(), child_start) < 0 ||
-        fsync(owner) || fsync(dirfd)) return 2;
+        fsync(owner) || fsync(dirfd)) PRE_OWNER_FAIL(15);
     char release = 0;
     if (read(3, &release, 1) != 1 || release != 'G' ||
         getppid() != parent || proc_start(parent, &start) || start != expected_start ||
