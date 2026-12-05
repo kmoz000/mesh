@@ -66,6 +66,9 @@ jobs:
           ! grep -q INTERP clock-artifacts/program-headers.txt
           ! grep -q NEEDED clock-artifacts/dynamic.txt
           sha256sum binaries/* > clock-artifacts/binary-sha256.txt
+          cp binaries/t2-matched-service-udp-clock clock-artifacts/t2-matched-service-udp-clock
+          test "$(sha256sum clock-artifacts/t2-matched-service-udp-clock | cut -d' ' -f1)" = \
+               "$(sha256sum binaries/t2-matched-service-udp-clock | cut -d' ' -f1)"
       - name: Official OpenWrt disposable QEMU clock smoke
         shell: bash
         run: |
