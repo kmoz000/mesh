@@ -27,7 +27,9 @@ root_service=wmesh-dualflow-root-watch
 [ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
 [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
 [ ! -e /sys/class/net/wmbhsta0 ] && [ ! -e /sys/class/net/wmbhsta1 ] &&
-[ ! -e /sys/class/net/br-lan ] && [ ! -e "$root_stage" ] &&
+[ -d /sys/class/net/br-lan/bridge ] &&
+[ ! -e /sys/class/net/br-lan/master ] &&
+[ ! -e "$root_stage" ] &&
 [ ! -e "$root_state" ] &&
 [ ! -e "$stage" ] && [ ! -e "$state" ] &&
 { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
@@ -37,6 +39,25 @@ ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 &&
 [ -f "$root_init_src" ] || {
     echo disposable_qemu_preflight_failed >&2; exit 2;
 }
+baseline_br_addr=$(ip -4 -o addr show dev br-lan) || {
+    echo disposable_bridge_read_failed >&2; exit 2;
+}
+baseline_br_path=$(readlink -f /sys/class/net/br-lan) || exit 2
+baseline_eth0_master=$(readlink -f /sys/class/net/eth0/master) || exit 2
+[ "$baseline_eth0_master" = "$baseline_br_path" ] || {
+    echo disposable_eth0_bridge_identity_failed >&2; exit 2;
+}
+baseline_br_idx=$(cat /sys/class/net/br-lan/ifindex) || exit 2
+baseline_eth0_idx=$(cat /sys/class/net/eth0/ifindex) || exit 2
+case "$baseline_br_addr" in *' inet 192.168.1.1/24 '*) :;;
+    *) echo disposable_management_address_missing >&2; exit 2;; esac
+baseline_mgmt_route=$(ip -4 route get 192.168.1.2 from 192.168.1.1) || exit 2
+case "$baseline_mgmt_route" in *' dev br-lan '*) :;;
+    *) echo disposable_management_route_changed >&2; exit 2;; esac
+if printf '%s\n' "$baseline_br_addr" |
+   grep -Eq ' inet 10\.98\.99\.1/| inet 10\.99\.99\.1/'; then
+    echo disposable_bridge_alias_collision >&2; exit 2
+fi
 
 num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
 pair() {
@@ -90,12 +111,17 @@ cleanup() {
     [ ! -e "$initial_pause" ] || rm "$initial_pause"
     [ ! -e "$launch_pause" ] || rm "$launch_pause"
     [ ! -e "$pause" ] || rm "$pause"
-    [ ! -e /sys/class/net/br-lan ] || ip link del br-lan 2>/dev/null || :
+    [ "${alias6_added:-no}" != yes ] || ip addr del 10.98.99.1/30 dev br-lan 2>/dev/null || :
+    [ "${alias5_added:-no}" != yes ] || ip addr del 10.99.99.1/30 dev br-lan 2>/dev/null || :
     [ ! -e /sys/class/net/wmbhsta0 ] || ip link del wmbhsta0 2>/dev/null || :
     [ ! -e /sys/class/net/wmbhsta1 ] || ip link del wmbhsta1 2>/dev/null || :
 }
 trap cleanup EXIT INT TERM
 mkdir -m 0700 "$out" "$stage"
+printf 'br_path=%s\nbr_ifindex=%s\neth0_ifindex=%s\neth0_master=%s\naddresses=%s\nroute=%s\n' \
+    "$baseline_br_path" "$baseline_br_idx" "$baseline_eth0_idx" \
+    "$baseline_eth0_master" "$baseline_br_addr" "$baseline_mgmt_route" \
+    > "$out/bridge-before.txt"
 cp "$helper" "$stage/t2-dualflow-udp"
 hash=$(sha256sum "$stage/t2-dualflow-udp"); hash=${hash%% *}
 sed "s/UNBUILT_SOURCE_ONLY/$hash/" "$guard_src" > "$stage/guard.sh"
@@ -204,10 +230,10 @@ sed "s/UNBUILT_SOURCE_ONLY/$hash/" "$guard_src" > "$root_stage/guard.sh"
 cp "$root_init_src" "$root_stage/$root_service"
 chmod 755 "$root_stage/t2-dualflow-udp" "$root_stage/guard.sh" \
     "$root_stage/$root_service"
-ip link add br-lan type bridge
 ip addr add 10.98.99.1/30 dev br-lan
+alias6_added=yes
 ip addr add 10.99.99.1/30 dev br-lan
-ip link set br-lan up
+alias5_added=yes
 root_idx=$(cat /sys/class/net/br-lan/ifindex)
 root_guard=$root_stage/guard.sh
 "$root_guard" arm root "$boot" "$nonce4" "$root_idx" "$root_idx" > "$out/root-arm.txt"
@@ -230,4 +256,34 @@ cp "$root_state/watch.initial" "$out/root-watch.initial"
 cp "$root_state/watch.pre-stop" "$out/root-watch.pre-stop"
 cp "$root_state/watch.post-stop" "$out/root-watch.post-stop"
 echo dualflow_root_launch_stop_serialized=passed
+
+# Exact cleanup is a result gate; EXIT trap is only a fallback on failure.
+[ "${alias6_added:-no}" = yes ] &&
+    ip addr del 10.98.99.1/30 dev br-lan || {
+        echo trial_alias6_removal_failed >&2; exit 1;
+    }
+alias6_added=no
+[ "${alias5_added:-no}" = yes ] &&
+    ip addr del 10.99.99.1/30 dev br-lan || {
+        echo trial_alias5_removal_failed >&2; exit 1;
+    }
+alias5_added=no
+after_br_addr=$(ip -4 -o addr show dev br-lan) || exit 1
+if printf '%s\n' "$after_br_addr" |
+   grep -Eq ' inet 10\.98\.99\.1/| inet 10\.99\.99\.1/'; then
+    echo trial_alias_remains >&2; exit 1
+fi
+after_br_path=$(readlink -f /sys/class/net/br-lan) || exit 1
+after_eth0_master=$(readlink -f /sys/class/net/eth0/master) || exit 1
+after_br_idx=$(cat /sys/class/net/br-lan/ifindex) || exit 1
+after_eth0_idx=$(cat /sys/class/net/eth0/ifindex) || exit 1
+after_mgmt_route=$(ip -4 route get 192.168.1.2 from 192.168.1.1) || exit 1
+printf 'br_path=%s\nbr_ifindex=%s\neth0_ifindex=%s\neth0_master=%s\naddresses=%s\nroute=%s\n' \
+    "$after_br_path" "$after_br_idx" "$after_eth0_idx" \
+    "$after_eth0_master" "$after_br_addr" "$after_mgmt_route" \
+    > "$out/bridge-after.txt"
+cmp -s "$out/bridge-before.txt" "$out/bridge-after.txt" || {
+    echo stock_bridge_not_restored >&2; exit 1;
+}
+echo dualflow_stock_bridge_restored=passed
 echo fixture=passed

@@ -34,7 +34,7 @@ jobs:
           test "$(sha256sum tools/t2-dualflow-guard.sh | cut -d' ' -f1)" = 13537415d5da930c9eccf521d302230f721e0c0da838157e308669559d71335b
           test "$(sha256sum tools/t2-dualflow-root-init.sh | cut -d' ' -f1)" = f5223267718a6cbdeb678f2a145011d422848e5b28ce95efdd87707f97c4fb6f
           test "$(sha256sum tools/t2-dualflow-relay-init.sh | cut -d' ' -f1)" = 54f4fd0b16628f89920291e9f91dcf4b02b7abf251e8a66efc8be5ccbe13d2ec
-          test "$(sha256sum tools/test_t2_dualflow_guard_vm.sh | cut -d' ' -f1)" = 080301637151ad25e089460b609dddcb1d298495f94f92d0ae8243626ffefa29
+          test "$(sha256sum tools/test_t2_dualflow_guard_vm.sh | cut -d' ' -f1)" = e47f05cc2edd40d4b1c6f72074500bbed530a04314581d4b88c9f62cc5b3aec8
           sh -n tools/t2-dualflow-guard.sh tools/t2-dualflow-root-init.sh \
             tools/t2-dualflow-relay-init.sh tools/test_t2_dualflow_guard_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
@@ -99,7 +99,8 @@ jobs:
             dualflow_missing_receipt_quarantine \
             dualflow_normal_dual_receiver_ready \
             dualflow_stopped_watcher_external_recovery \
-            dualflow_root_launch_stop_serialized fixture; do
+            dualflow_root_launch_stop_serialized \
+            dualflow_stock_bridge_restored fixture; do
             grep -qx "$marker=passed" vm-artifacts/vm-results.txt
           done
       - name: Preserve VM evidence
