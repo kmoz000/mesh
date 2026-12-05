@@ -1,21 +1,22 @@
 #!/bin/sh
 # Disposable QEMU/OpenWrt only: exercise the bounded 60 s logger with mocked network tools.
 set -eu
+guard_fail() { echo "logger_vm_guard=$1" >&2; exit 2; }
 sentinel=/tmp/wmesh-disposable-vm-authorized
 [ -f "$sentinel" ] && [ ! -L "$sentinel" ] &&
  [ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
- [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] || exit 2
+ [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] || guard_fail sentinel
 { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
-  tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; } || exit 2
-ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 || exit 2
-for device in wmbhsta0 wmbhsta1 eth5; do [ ! -e "/sys/class/net/$device" ] || exit 2; done
-if lsmod | grep -Eq '^(wifi_3_0|qca_ol)[[:space:]]'; then exit 2; fi
+  tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; } || guard_fail model
+ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 || guard_fail virtio
+for device in wmbhsta0 wmbhsta1 eth5; do [ ! -e "/sys/class/net/$device" ] || guard_fail t2_interface; done
+if lsmod | grep -Eq '^(wifi_3_0|qca_ol)[[:space:]]'; then guard_fail t2_module; fi
 logger=${1:?pass staged logger source}
-[ -f "$logger" ] && [ ! -L "$logger" ] && [ "$(stat -c '%u:%a' "$logger")" = 0:700 ] || exit 2
+[ -f "$logger" ] && [ ! -L "$logger" ] && [ "$(stat -c '%u:%a' "$logger")" = 0:700 ] || guard_fail logger_file_mode
 boot=$(cat /proc/sys/kernel/random/boot_id)
 sha=$(sha256sum "$logger" | awk '{print $1}')
 state=/tmp/wmesh-icmp-route-v2-vm-test
-[ ! -e "$state" ] || exit 2
+[ ! -e "$state" ] || guard_fail state_collision
 mock=/tmp/wmesh-icmp-route-v2-vm-mock
 mkdir -m 700 "$mock"
 trap 'rm -rf "$mock" "$state"' EXIT

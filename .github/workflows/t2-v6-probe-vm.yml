@@ -34,7 +34,7 @@ jobs:
           test "$(sha256sum tools/t2-third-primary-probe-loss-v6.sh | cut -d' ' -f1)" = ba18e47111b10c34af0b68011bc0aa444b83f946dd34b9362af31afc770338dd
           test "$(sha256sum tools/t2-third-primary-probe-watch-v6.init | cut -d' ' -f1)" = 78867223f1a10c99262937338ea0ed025536688100f7872dd56fc634dc7f4e79
           test "$(sha256sum tools/t2-icmp-route-stream-v2.sh | cut -d' ' -f1)" = d39c188e5c7c011fec9d2c0bd5c01816dc91cc83bed8a95b40e2b93bb4b7fa32
-          test "$(sha256sum tools/test_t2_icmp_route_stream_v2_vm.sh | cut -d' ' -f1)" = 605b3193c5aaf2db2192c9399ea5d303575d62e0058811f9bae226b5bc6ea597
+          test "$(sha256sum tools/test_t2_icmp_route_stream_v2_vm.sh | cut -d' ' -f1)" = 62806a50010d7096a4ffcff955b0398333a98d4fd08096b2e2f1855a34a91501
           test "$(sha256sum tools/t2-third-primary-v6-host-runner.py | cut -d' ' -f1)" = 5a8c2b9a17c2f34d8ebac48739abf61cd2b15034826810fcc9489c50553e62bf
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
