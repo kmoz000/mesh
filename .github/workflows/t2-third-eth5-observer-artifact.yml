@@ -1,0 +1,119 @@
+name: Relay51 eth5 observer pinned ARM artifact
+
+on:
+  push:
+    branches:
+      - test/t2-third-dual-radio-vm-20261205
+    paths:
+      - .github/workflows/t2-third-eth5-observer-artifact.yml
+      - tools/t2-eth5-endpoint-observer.c
+      - tools/t2-third-eth5-observer-guard.sh
+      - tools/t2-third-eth5-observer-init.sh
+      - tools/test_t2_third_eth5_observer_guard_vm.sh
+
+permissions:
+  contents: read
+
+jobs:
+  static-arm-artifact:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build reviewed source and pin executable
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum tools/t2-eth5-endpoint-observer.c | cut -d' ' -f1)" = 2822f81065fb67acaa2fd9695f8e5912f6290d45f7bdc2c6277a812d30aa85f6
+          test "$(sha256sum tools/t2-third-eth5-observer-guard.sh | cut -d' ' -f1)" = 813e062fb6393bde9befb029657799799b488973ee511376d5ec7bfdf2dbabbf
+          test "$(sha256sum tools/t2-third-eth5-observer-init.sh | cut -d' ' -f1)" = 679ecf2fa793e187e9c0d089e61ff885d27184be12eace80c60f7dc78775deab
+          test "$(sha256sum tools/test_t2_third_eth5_observer_guard_vm.sh | cut -d' ' -f1)" = b932ba3b9896524e240392b66c383a131ff34b0da8e9f3663e0e326df89b7fa1
+          sh -n tools/t2-third-eth5-observer-guard.sh
+          sh -n tools/t2-third-eth5-observer-init.sh
+          sh -n tools/test_t2_third_eth5_observer_guard_vm.sh
+          mkdir -p artifact
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o artifact/t2-eth5-endpoint-observer tools/t2-eth5-endpoint-observer.c
+          test "$(sha256sum artifact/t2-eth5-endpoint-observer | cut -d' ' -f1)" = a7009528360792d6e0a161080a6cad960cd03c7244e429f2d239d7efb8eafea9
+          file artifact/t2-eth5-endpoint-observer
+          sha256sum artifact/t2-eth5-endpoint-observer > artifact/SHA256SUMS
+      - name: Preserve exact executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay51-eth5-observer-${{ github.run_id }}
+          path: artifact/
+          if-no-files-found: error
+      - name: Run exact procd and child fault fixture in disposable OpenWrt VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_opts=(-p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes)
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh "${ssh_opts[@]}" root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full kmod-veth coreutils-stat >/dev/null'
+          tar -cf - artifact/t2-eth5-endpoint-observer \
+            tools/t2-third-eth5-observer-guard.sh \
+            tools/t2-third-eth5-observer-init.sh \
+            tools/test_t2_third_eth5_observer_guard_vm.sh |
+            ssh "${ssh_opts[@]}" root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'sha256sum /tmp/artifact/t2-eth5-endpoint-observer /tmp/tools/t2-third-eth5-observer-guard.sh /tmp/tools/t2-third-eth5-observer-init.sh /tmp/tools/test_t2_third_eth5_observer_guard_vm.sh' |
+            tee vm-artifacts/vm-source-sha256.txt
+          set +e
+          timeout 180 ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_third_eth5_observer_guard_vm.sh /tmp/artifact/t2-eth5-endpoint-observer /tmp/tools/t2-third-eth5-observer-guard.sh /tmp/tools/t2-third-eth5-observer-init.sh /tmp/t2-third-eth5-observer-faults' \
+            2>&1 | tee vm-artifacts/vm-results.txt
+          fixture_rc=${PIPESTATUS[0]}
+          set -e
+          if ssh "${ssh_opts[@]}" root@127.0.0.1 \
+               'tar -cf - -C /tmp t2-third-eth5-observer-faults' |
+               tar -xf - -C vm-artifacts; then
+            echo guest_archive=collected
+          else
+            echo guest_archive=unavailable >&2
+          fi
+          test "$fixture_rc" -eq 0
+          for marker in eth5_observer_file_limit=passed \
+                        eth5_observer_normal_deadline=passed \
+                        eth5_observer_late_child_after_watcher_kill=passed \
+                        eth5_observer_watcher_sigkill_respawn=passed \
+                        eth5_observer_hung_child_killed=passed \
+                        eth5_observer_terminal_isolation=passed; do
+            grep -qx "$marker" vm-artifacts/vm-results.txt
+          done
+      - name: Preserve disposable VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relay51-eth5-observer-procd-vm-${{ github.run_id }}
+          path: vm-artifacts/
+          if-no-files-found: warn
