@@ -385,16 +385,11 @@ func usableReportedBackhaul(l wmproto.LinkRecord) bool {
 		l.Flags&wmproto.LinkApprox == 0 && l.Confidence > 32
 }
 
-// meshConnected reports whether every non-stale node can reach every other
-// non-stale node through links. It builds an undirected adjacency graph so
-// the result is order-independent: if node A reports a link whose peer MAC
-// matches node B, an edge is added in both directions.
-//
-// Matching assumes that deriveNodeID places the node's MAC in NodeID[:6]; an
-// operator-supplied -id that does not follow this convention will not match.
-// On hardware where nl80211 reports radio MACs that differ from the Ethernet
-// MAC used by deriveNodeID, links will not resolve to nodes and the check
-// will under-report connectivity.
+// meshConnected reports whether active agents share a fresh reported backhaul
+// graph. A shared backhaul AP is a virtual vertex: the controller's own AP
+// does not appear in the agent node list, but two agents linked to that BSSID
+// are connected through it. This is RF-report connectivity, not a data-plane
+// forwarding probe. Radio MACs are preferred over synthetic node IDs.
 func meshConnected(nodes []controller.Node) bool {
 	// Collect non-stale node indices.
 	active := make([]int, 0, len(nodes))
@@ -406,24 +401,55 @@ func meshConnected(nodes []controller.Node) bool {
 	if len(active) <= 1 {
 		return true
 	}
-	// Map the first 6 bytes of each active NodeID to the node's index.
 	type mac6 = [6]byte
-	macToIdx := make(map[mac6]int, len(active))
+	macToIdx := make(map[mac6]int, len(active)*2)
 	for _, idx := range active {
+		if nodes[idx].TelemetryStale {
+			continue
+		}
 		var m mac6
 		copy(m[:], nodes[idx].ID[:6])
-		macToIdx[m] = idx
+		if m != (mac6{}) {
+			macToIdx[m] = idx
+		}
+		for j := 0; j < nodes[idx].NumRadios; j++ {
+			m = nodes[idx].Radios[j].MAC
+			if m != (mac6{}) {
+				macToIdx[m] = idx
+			}
+		}
 	}
-	// Build undirected adjacency: if node i has a link to node j's MAC,
-	// add edges i->j and j->i so BFS works regardless of report direction.
 	adj := make(map[int][]int, len(active))
+	sharedAP := make(map[mac6]int, len(active))
+	connect := func(a, b int) {
+		if a == b {
+			return
+		}
+		adj[a] = append(adj[a], b)
+		adj[b] = append(adj[b], a)
+	}
 	for _, idx := range active {
 		nd := &nodes[idx]
+		if nd.TelemetryStale {
+			continue
+		}
 		for j := 0; j < nd.NumLinks; j++ {
-			peer := nd.Links[j].Peer
+			link := nd.Links[j]
+			// AgeMs is nl80211 station inactivity, not the age of this
+			// authenticated report. A quiet associated link can be older.
+			if link.Flags&(wmproto.LinkBackhaul|wmproto.LinkBidirectional) !=
+				wmproto.LinkBackhaul|wmproto.LinkBidirectional ||
+				link.Flags&wmproto.LinkApprox != 0 || link.Confidence <= 32 ||
+				link.Peer == (mac6{}) {
+				continue
+			}
+			peer := link.Peer
 			if pidx, ok := macToIdx[peer]; ok && pidx != idx {
-				adj[idx] = append(adj[idx], pidx)
-				adj[pidx] = append(adj[pidx], idx)
+				connect(idx, pidx)
+			} else if first, ok := sharedAP[peer]; ok {
+				connect(idx, first)
+			} else {
+				sharedAP[peer] = idx
 			}
 		}
 	}
@@ -634,6 +660,7 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	}
 	w.close(']')
 	w.flag("mesh_connected", meshConnected(nodes))
+	w.str("mesh_connected_basis", "fresh_bidirectional_backhaul_reports")
 	w.num("stale_count", staleNodes)
 	w.num("active_count", activeNodes)
 	w.close('}')

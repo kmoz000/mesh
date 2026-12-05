@@ -125,9 +125,10 @@ func TestControllerStatusJSON(t *testing.T) {
 				MLO           bool   `json:"mlo"`
 				Approximate   bool   `json:"approximate"`
 			} `json:"edges"`
-			MeshConnected bool `json:"mesh_connected"`
-			StaleCount    int  `json:"stale_count"`
-			ActiveCount   int  `json:"active_count"`
+			MeshConnected bool   `json:"mesh_connected"`
+			Basis         string `json:"mesh_connected_basis"`
+			StaleCount    int    `json:"stale_count"`
+			ActiveCount   int    `json:"active_count"`
 		} `json:"topology"`
 		Environment struct {
 			Bands []struct {
@@ -208,6 +209,9 @@ func TestControllerStatusJSON(t *testing.T) {
 	if !doc.Topology.MeshConnected {
 		t.Fatalf("mesh_connected: got false, want true (1 active node)")
 	}
+	if doc.Topology.Basis != "fresh_bidirectional_backhaul_reports" {
+		t.Fatalf("mesh_connected basis: %q", doc.Topology.Basis)
+	}
 	if doc.Topology.StaleCount != 1 || doc.Topology.ActiveCount != 1 {
 		t.Fatalf("topology counts: stale=%d active=%d", doc.Topology.StaleCount, doc.Topology.ActiveCount)
 	}
@@ -225,6 +229,56 @@ func TestControllerStatusJSON(t *testing.T) {
 	}
 	if doc.Environment.ChannelConflicts != 0 {
 		t.Fatalf("channel_conflicts: got %d, want 0", doc.Environment.ChannelConflicts)
+	}
+}
+
+func TestMeshConnectedThroughSharedControllerAP(t *testing.T) {
+	peer := [6]byte{2, 3, 0x7f, 0x12, 0xfe, 0xf0}
+	flags := wmproto.LinkBackhaul | wmproto.LinkBidirectional
+	nodes := []controller.Node{{ID: wmproto.NodeID{0x39}}, {ID: wmproto.NodeID{0x51}}}
+	for i := range nodes {
+		nodes[i].Links[0] = wmproto.LinkRecord{Peer: peer, Flags: flags, Confidence: 200}
+		nodes[i].NumLinks = 1
+	}
+	if !meshConnected(nodes) {
+		t.Fatal("two active agents on the same controller AP must be connected")
+	}
+	nodes[1].Links[0].Peer[5]++
+	if meshConnected(nodes) {
+		t.Fatal("different, unreported backhaul peers must not be joined")
+	}
+	nodes[1].Links[0].Peer = peer
+	nodes[1].Links[0].Flags = wmproto.LinkBackhaul | wmproto.LinkApprox
+	if meshConnected(nodes) {
+		t.Fatal("an approximate one-way observation must not establish connectivity")
+	}
+	nodes[1].Links[0].Flags = flags
+	nodes[1].Links[0].AgeMs = 10_001
+	if !meshConnected(nodes) {
+		t.Fatal("station inactivity must not make a fresh associated report stale")
+	}
+	nodes[1].Links[0].Confidence = 32
+	if meshConnected(nodes) {
+		t.Fatal("a low-confidence observation must not establish connectivity")
+	}
+	nodes[1].Links[0].Confidence = 90
+	nodes[1].TelemetryStale = true
+	if meshConnected(nodes) {
+		t.Fatal("stale telemetry must not establish connectivity")
+	}
+}
+
+func TestMeshConnectedRejectsStalePeerIdentity(t *testing.T) {
+	peer := [6]byte{2, 3, 0x7f, 0x12, 0x51, 0x51}
+	nodes := []controller.Node{{ID: wmproto.NodeID{0x39}}, {ID: wmproto.NodeID{0x51}, TelemetryStale: true}}
+	nodes[0].Links[0] = wmproto.LinkRecord{
+		Peer: peer, Flags: wmproto.LinkBackhaul | wmproto.LinkBidirectional, Confidence: 200,
+	}
+	nodes[0].NumLinks = 1
+	nodes[1].Radios[0].MAC = peer
+	nodes[1].NumRadios = 1
+	if meshConnected(nodes) {
+		t.Fatal("a fresh direct report cannot join a telemetry-stale peer")
 	}
 }
 

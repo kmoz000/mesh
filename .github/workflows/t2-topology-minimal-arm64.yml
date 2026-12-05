@@ -1,0 +1,35 @@
+name: T2 topology minimal ARM64
+
+on:
+  push:
+    branches: [ci/t2-topology-minimal-20261205]
+
+permissions:
+  contents: read
+
+jobs:
+  focused:
+    runs-on: ubuntu-24.04-arm
+    env:
+      GOFLAGS: -p=4
+      GOCACHE: ${{ runner.temp }}/wmesh-topology-gocache
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.3'
+      - name: Focused graph and status tests
+        run: go test ./cmd/wmeshd -run '^Test(ControllerStatusJSON|MeshConnectedThroughSharedControllerAP|MeshConnectedRejectsStalePeerIdentity)$' -count=1
+      - name: Build static ARM64 candidate
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$RUNNER_TEMP/wmeshd-topology-minimal-arm64" ./cmd/wmeshd
+          file "$RUNNER_TEMP/wmeshd-topology-minimal-arm64"
+          sha256sum "$RUNNER_TEMP/wmeshd-topology-minimal-arm64"
+          "$RUNNER_TEMP/wmeshd-topology-minimal-arm64" selftest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: t2-topology-minimal-arm64
+          path: ${{ runner.temp }}/wmeshd-topology-minimal-arm64
+      - name: Remove build cache
+        if: always()
+        run: rm -rf "$GOCACHE"
