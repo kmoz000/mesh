@@ -1,0 +1,89 @@
+name: T2 v4 packet timing disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-v4-packet-vm-*
+    paths:
+      - .github/workflows/t2-v4-packet-vm.yml
+      - tools/t2-v4-root-packet-timing.c
+      - tools/test_t2_v4_root_packet_timing.c
+      - tools/test_t2_v4_packet_sender.c
+      - tools/test_t2_v4_packet_timing_vm.sh
+
+permissions:
+  contents: read
+
+jobs:
+  packet-timing:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Compile and test in disposable QEMU OpenWrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts
+          sha256sum tools/t2-v4-root-packet-timing.c tools/test_t2_v4_root_packet_timing.c tools/test_t2_v4_packet_sender.c tools/test_t2_v4_packet_timing_vm.sh | tee vm-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-v4-root-packet-timing.c | cut -d' ' -f1)" = 0b05e54dfe3ff05c40919d5536ec4831dbc22059bbec65ea153e9fc69ce21d74
+          test "$(sha256sum tools/test_t2_v4_root_packet_timing.c | cut -d' ' -f1)" = 7c495e46b275abe7fcc50ec998f315cd7889065296d10062c15f2c68c1d77d63
+          test "$(sha256sum tools/test_t2_v4_packet_sender.c | cut -d' ' -f1)" = e8cca1cd35f1ce9b33ad3584d177ff7092ef8e2e181f79427ae94fe39eceda0e
+          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = cb38c88ae129693702db726e14aed36d969511f8028a97f7e1b8fd3dc14bebf3
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-packet-timing.c -o vm-artifacts/t2-v4-packet-probe
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_packet_sender.c -o vm-artifacts/t2-v4-packet-sender
+          gcc -std=c11 -O2 -Wall -Wextra -Werror tools/test_t2_v4_root_packet_timing.c -o vm-artifacts/test-classifier
+          vm-artifacts/test-classifier | tee vm-artifacts/classifier-results.txt
+          grep -qx 'v4_packet_classifier=passed' vm-artifacts/classifier-results.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_opts='-p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes'
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh $ssh_opts root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh $ssh_opts root@127.0.0.1 'mkdir -p /tmp/tools'
+          tar -cf - tools/test_t2_v4_packet_timing_vm.sh | ssh $ssh_opts root@127.0.0.1 'tar -xf - -C /tmp'
+          scp -O -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes vm-artifacts/t2-v4-packet-probe vm-artifacts/t2-v4-packet-sender root@127.0.0.1:/tmp/tools/
+          ssh $ssh_opts root@127.0.0.1 \
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chmod 0700 /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender; sleep 0.1'
+          set +e
+          timeout 120 ssh $ssh_opts root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_v4_packet_timing_vm.sh /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender' \
+            2>&1 | tee vm-artifacts/vm-results.txt
+          vm_rc=$?
+          set -e
+          ssh $ssh_opts root@127.0.0.1 \
+            'tar -cf - -C /tmp t2-v4-packet-vm 2>/dev/null' > vm-artifacts/guest-evidence.tar || true
+          test "$vm_rc" -eq 0
+          grep -qx 'v4_vm_good_order_kernel_timing=passed' vm-artifacts/vm-results.txt
+          grep -qx 'v4_vm_bad_order_rejected=passed' vm-artifacts/vm-results.txt
+          grep -qx 'v4_vm_empty_self_exit=passed' vm-artifacts/vm-results.txt
+      - name: Preserve VM evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: t2-v4-packet-vm
+          path: vm-artifacts/
+          if-no-files-found: warn
