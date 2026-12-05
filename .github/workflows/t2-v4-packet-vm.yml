@@ -29,7 +29,7 @@ jobs:
           test "$(sha256sum tools/t2-v4-root-packet-timing.c | cut -d' ' -f1)" = 0b05e54dfe3ff05c40919d5536ec4831dbc22059bbec65ea153e9fc69ce21d74
           test "$(sha256sum tools/test_t2_v4_root_packet_timing.c | cut -d' ' -f1)" = 7c495e46b275abe7fcc50ec998f315cd7889065296d10062c15f2c68c1d77d63
           test "$(sha256sum tools/test_t2_v4_packet_sender.c | cut -d' ' -f1)" = e8cca1cd35f1ce9b33ad3584d177ff7092ef8e2e181f79427ae94fe39eceda0e
-          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = cb38c88ae129693702db726e14aed36d969511f8028a97f7e1b8fd3dc14bebf3
+          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = 01ec748714d7a48959ebbf278485714fa673c01374f9423057dda2b4c5413b4b
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-packet-timing.c -o vm-artifacts/t2-v4-packet-probe
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_packet_sender.c -o vm-artifacts/t2-v4-packet-sender
           gcc -std=c11 -O2 -Wall -Wextra -Werror tools/test_t2_v4_root_packet_timing.c -o vm-artifacts/test-classifier
@@ -67,7 +67,7 @@ jobs:
           tar -cf - tools/test_t2_v4_packet_timing_vm.sh | ssh $ssh_opts root@127.0.0.1 'tar -xf - -C /tmp'
           scp -O -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes vm-artifacts/t2-v4-packet-probe vm-artifacts/t2-v4-packet-sender root@127.0.0.1:/tmp/tools/
           ssh $ssh_opts root@127.0.0.1 \
-            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chmod 0700 /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender; sleep 0.1'
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chmod 0700 /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender'
           set +e
           timeout 120 ssh $ssh_opts root@127.0.0.1 \
             'sh /tmp/tools/test_t2_v4_packet_timing_vm.sh /tmp/tools/t2-v4-packet-probe /tmp/tools/t2-v4-packet-sender' \

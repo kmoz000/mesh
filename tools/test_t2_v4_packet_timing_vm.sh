@@ -35,8 +35,8 @@ ready() { grep -q '^# ready=1 ' "$work/$1.csv" 2>/dev/null; }
 wait_ready() {
   n=0
   while ! ready "$1"; do
-    [ "$n" -lt 100 ] || { echo ready_timeout >&2; exit 1; }
-    sleep 0.1
+    [ "$n" -lt 20 ] || { echo ready_timeout >&2; exit 1; }
+    sleep 1
     n=$((n+1))
   done
 }
