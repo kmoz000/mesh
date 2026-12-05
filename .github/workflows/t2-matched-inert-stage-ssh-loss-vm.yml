@@ -1,0 +1,137 @@
+name: T2 matched inert-stage localhost SSH loss VM
+
+on:
+  push:
+    branches: [test/t2-matched-inert-stage-host-20261205]
+    paths:
+      - .github/workflows/t2-matched-inert-stage-ssh-loss-vm.yml
+      - tools/t2-matched-service-inert-stage-host.py
+      - tools/t2-matched-service-inert-stage-vm-generate.py
+      - tools/t2-matched-service-inert-stage-ssh-loss-generate.py
+      - tools/test_t2_matched_service_inert_stage_ssh_loss_host.py
+      - tools/test_t2_matched_service_inert_stage_ssh_loss_pure.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-matched-inert-stage-ssh-loss-vm
+  cancel-in-progress: false
+
+jobs:
+  ssh-loss-vm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts
+          cat > vm-artifacts/source-pins.txt <<'PINS'
+          c5ba9f5d9c4b0a625b927484fe352dd282273287639b16341def6bb0ad9ba37c  tools/t2-matched-service-inert-stage-host.py
+          b067349c4c49f71ea4a37423c950eecccde8ac2cc96b893d1f07e7d310c1e93b  tools/t2-matched-service-inert-stage-vm-generate.py
+          def7c59958922a6656116a486fb598720706bb5b141bf2605ba295e8330d32fe  tools/t2-matched-service-inert-stage-ssh-loss-generate.py
+          8a32ebdfa1cab1d00e0e095880f48dadaa61ba6fc06ece517fe4471e1f3fb842  tools/test_t2_matched_service_inert_stage_ssh_loss_host.py
+          5a7394c87ea509bd38eb67c7f16e79e9545e4c99c7b15fdb56b38d24352c132f  tools/test_t2_matched_service_inert_stage_ssh_loss_pure.py
+          PINS
+          sha256sum -c vm-artifacts/source-pins.txt
+          python3 -B - <<'PY'
+          import ast
+          from pathlib import Path
+          for name in ('tools/t2-matched-service-inert-stage-vm-generate.py',
+                       'tools/t2-matched-service-inert-stage-ssh-loss-generate.py',
+                       'tools/test_t2_matched_service_inert_stage_ssh_loss_host.py'):
+              ast.parse(Path(name).read_text())
+          PY
+          python3 -B -m unittest tools/test_t2_matched_service_inert_stage_ssh_loss_pure.py -v 2>&1 | tee vm-artifacts/pure-fault-test.log
+      - name: Exercise real localhost SSH caller loss in disposable ARM OpenWrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_vm=(ssh -F /dev/null -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1)
+          ready=no
+          for i in $(seq 1 120); do
+            if "${ssh_vm[@]}" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          "${ssh_vm[@]}" 'set -eu; ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full coreutils-stat >/dev/null'
+          "${ssh_vm[@]}" 'cat /proc/sys/kernel/random/boot_id' > vm-artifacts/guest-boot.txt
+          guest_boot=$(cat vm-artifacts/guest-boot.txt)
+          [[ "$guest_boot" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+          python3 -B tools/t2-matched-service-inert-stage-vm-generate.py \
+            tools/t2-matched-service-inert-stage-host.py "$guest_boot" vm-render
+          python3 -B tools/t2-matched-service-inert-stage-ssh-loss-generate.py \
+            tools/t2-matched-service-inert-stage-host.py "$guest_boot" vm-render
+          for script in vm-render/*.sh; do sh -n "$script"; done
+          (cd vm-render && sha256sum ./*) > vm-artifacts/rendered-sha256.txt
+          tar -cf - vm-render | "${ssh_vm[@]}" 'tar -xf - -C /tmp'
+          "${ssh_vm[@]}" 'sha256sum /tmp/vm-render/*' > vm-artifacts/guest-rendered-sha256.txt
+          awk '{print $1}' vm-artifacts/rendered-sha256.txt > vm-artifacts/host-rendered-digests.txt
+          awk '{print $1}' vm-artifacts/guest-rendered-sha256.txt > vm-artifacts/guest-rendered-digests.txt
+          diff -u vm-artifacts/host-rendered-digests.txt vm-artifacts/guest-rendered-digests.txt
+          "${ssh_vm[@]}" 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          "${ssh_vm[@]}" 'set -eu; ip -4 -o addr show; ip -4 route show table all' > vm-artifacts/network-before.txt
+          set +e
+          timeout 120 python3 -B tools/test_t2_matched_service_inert_stage_ssh_loss_host.py vm-artifacts/ssh-loss \
+            2>&1 | tee vm-artifacts/fault-run.log
+          fault_status=("${PIPESTATUS[@]}")
+          timeout 15 "${ssh_vm[@]}" 'set -eu; stage=/tmp/wmesh-matched-inert.0123456789abcdef01234567.root; for p in "$stage" /tmp/wmesh-inert-vm-ssh-owner.ready /tmp/wmesh-inert-vm-ssh-owner.release /tmp/wmesh-inert-vm-ssh-owner.completed; do if test -e "$p" || test -L "$p"; then stat -c "%F:%u:%a:%h:%i %n" "$p"; test ! -f "$p" || cat "$p"; else printf "absent %s\n" "$p"; fi; done; ubus -S call service list "{\"name\":\"wmesh-matched-service-v1-root-vm-watch\"}"' > vm-artifacts/guest-postflight.txt 2> vm-artifacts/guest-postflight.err
+          guest_snapshot_rc=$?
+          timeout 15 "${ssh_vm[@]}" 'set -eu; ip -4 -o addr show; ip -4 route show table all' > vm-artifacts/network-after.txt
+          network_rc=$?
+          set -e
+          printf '%s %s\n' "${fault_status[0]}" "${fault_status[1]}" > vm-artifacts/fault.rc
+          printf '%s\n' "$guest_snapshot_rc" > vm-artifacts/guest-postflight.rc
+          printf '%s\n' "$network_rc" > vm-artifacts/network.rc
+          test "${fault_status[0]}" -eq 0
+          test "${fault_status[1]}" -eq 0
+          test "$guest_snapshot_rc" -eq 0
+          test "$network_rc" -eq 0
+          diff -u vm-artifacts/network-before.txt vm-artifacts/network-after.txt
+          grep -qx 'inert_ssh_loss=passed' vm-artifacts/ssh-loss/RESULT.txt
+          grep -q 'ssh_loss_fault=passed' vm-artifacts/ssh-loss/events.log
+          grep -qx 'absent /tmp/wmesh-matched-inert.0123456789abcdef01234567.root' vm-artifacts/guest-postflight.txt
+          grep -qx 'absent /tmp/wmesh-inert-vm-ssh-owner.ready' vm-artifacts/guest-postflight.txt
+          grep -qx 'absent /tmp/wmesh-inert-vm-ssh-owner.release' vm-artifacts/guest-postflight.txt
+          grep -qx 'absent /tmp/wmesh-inert-vm-ssh-owner.completed' vm-artifacts/guest-postflight.txt
+          grep -qx '{}' vm-artifacts/guest-postflight.txt
+      - name: Save hashes
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p vm-artifacts
+          (cd vm-artifacts && find . -type f ! -name SHA256SUMS -print0 |
+            sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-inert-stage-ssh-loss-vm
+          path: vm-artifacts/
+          if-no-files-found: error
