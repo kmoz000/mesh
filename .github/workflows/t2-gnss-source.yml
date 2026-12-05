@@ -1,0 +1,42 @@
+name: T2 GNSS quality source
+
+on:
+  push:
+    branches:
+      - test/t2-v2-probe-vm-*
+    paths:
+      - .github/workflows/t2-gnss-source.yml
+      - internal/gnss/gnss.go
+      - internal/gnss/gnss_test.go
+
+permissions:
+  contents: read
+
+jobs:
+  gnss:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test quality-qualified GPS parser
+        shell: bash
+        env:
+          GOFLAGS: -p=4
+        run: |
+          set -euo pipefail
+          mkdir -p gnss-artifacts
+          sha256sum internal/gnss/gnss.go internal/gnss/gnss_test.go | tee gnss-artifacts/source-sha256.txt
+          export GOCACHE="$(mktemp -d)"
+          trap 'rm -rf "$GOCACHE"' EXIT
+          go test -count=1 -v ./internal/gnss | tee gnss-artifacts/test-output.txt
+      - name: Preserve test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-gnss-source-${{ github.run_id }}
+          path: gnss-artifacts/
+          if-no-files-found: warn
