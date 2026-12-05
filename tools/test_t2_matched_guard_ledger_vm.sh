@@ -30,6 +30,21 @@ EOF
 service_absent() {
     [ "$(ubus -S call service list "{\"name\":\"$service\"}")" = '{}' ]
 }
+no_watcher_process() {
+    target_trial=$1
+    for procdir in /proc/[0-9]*; do
+        [ -e "$procdir" ] || continue
+        if [ -r "$procdir/cmdline" ]; then
+            command=$(tr '\000' ' ' < "$procdir/cmdline") || {
+                [ ! -e "$procdir" ] && continue
+                return 1
+            }
+            [ "$command" != "/bin/sh $proto watch $target_trial " ] || return 1
+        elif [ -e "$procdir" ]; then
+            return 1
+        fi
+    done
+}
 ready() {
     [ -f "$state/watch.ready" ] && [ ! -L "$state/watch.ready" ] || return 1
     read -r rb rn seq pid start < "$state/watch.ready" || return 1
@@ -143,6 +158,20 @@ if /bin/sh "$proto" disarm "$trial" > "$out/$trial-symlink-disarm.txt" 2>&1; the
 fi
 [ ! -e "$bad_target" ] && [ -L "$state/quarantine" ] || fail symlink_fault_modified
 rm "$state/quarantine" || fail symlink_fault_cleanup
+ln -s "$bad_target" "$state/child.6.owner" || fail child_symlink_setup
+if /bin/sh "$proto" disarm "$trial" > "$out/$trial-child-symlink-disarm.txt" 2>&1; then
+    fail zero_generation_child_accepted
+fi
+[ ! -e "$bad_target" ] && [ -L "$state/child.6.owner" ] &&
+    [ -f "$state/quarantine" ] && [ ! -L "$state/quarantine" ] || fail child_symlink_fault_readback
+rm "$state/child.6.owner" "$state/quarantine" || fail child_symlink_cleanup
+ln -s "$bad_target" "$state/launch.5.intent" || fail intent_symlink_setup
+if /bin/sh "$proto" disarm "$trial" > "$out/$trial-intent-symlink-disarm.txt" 2>&1; then
+    fail zero_generation_intent_accepted
+fi
+[ ! -e "$bad_target" ] && [ -L "$state/launch.5.intent" ] &&
+    [ -f "$state/quarantine" ] && [ ! -L "$state/quarantine" ] || fail intent_symlink_fault_readback
+rm "$state/launch.5.intent" "$state/quarantine" || fail intent_symlink_cleanup
 /bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" || fail stop_first_disarm
 [ -f "$state/watch.freeze" ] && [ -f "$state/disarmed" ] &&
     [ ! -e "$state/watch.gen.000001" ] && [ ! -e "$state/watch.initial" ] &&
@@ -195,6 +224,7 @@ for case_trial in 11111111111111111111111111111111 22222222222222222222222222222
                   33333333333333333333333333333333 44444444444444444444444444444444; do
     case_service=wmesh-pilot-ledger-vm-$case_trial
     [ "$(ubus -S call service list "{\"name\":\"$case_service\"}")" = '{}' ] || fail terminal_service
+    no_watcher_process "$case_trial" || fail terminal_orphan_watcher
     case_state=/tmp/run/$case_service
     case_init=/etc/init.d/$case_service
     for gen in "$case_state"/watch.gen.*; do

@@ -180,6 +180,9 @@ disarm)
         [ ! -e "$state/watch.initial" ] && [ ! -L "$state/watch.initial" ] &&
             [ ! -e "$state/watch.ready" ] && [ ! -L "$state/watch.ready" ] &&
             [ ! -e "$state/launch.intent" ] && [ ! -L "$state/launch.intent" ] || die zero_generation_partial
+        for path in "$state"/child.*.owner "$state"/launch.*.intent; do
+            [ ! -e "$path" ] && [ ! -L "$path" ] || die zero_generation_partial
+        done
     fi
     for file in "$state"/watch.gen.*; do
         [ -e "$file" ] || [ -L "$file" ] || continue
