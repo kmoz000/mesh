@@ -1,0 +1,33 @@
+name: T2 shadow worst path source test
+
+on:
+  push:
+    branches:
+      - test/t2-shadow-blocks-20261205
+
+jobs:
+  shadow-blocks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Verify source pins and run focused tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/t2-shadow-pins <<'EOF'
+          40add81f86c57f8f050f88cc413fa11c8236ff7e59615d467a924c1630eab9ca  internal/coord/parent_shadow.go
+          d68d07e79c257dcfff3b58d546b18053ae942ac7976edf9228f4d2d7864cfe60  internal/coord/parent_shadow_test.go
+          b6e7fb2087c0de53772c2135b97c7b8f14ce1e951d2a6788a34a720c345461e0  internal/coord/parent_shadow_blocks.go
+          d60a9582afab72b1841553a057edcd0e08a50c0c0fd31d600151fda0ae8ab4c9  internal/coord/parent_shadow_blocks_test.go
+          EOF
+          sha256sum -c /tmp/t2-shadow-pins
+          task_gocache=$(mktemp -d)
+          trap 'rm -rf "$task_gocache" /tmp/t2-shadow-pins' EXIT
+          export GOCACHE="$task_gocache"
+          export GOFLAGS=-p=4
+          go test -count=1 -v ./internal/coord -run '^TestShadow'
