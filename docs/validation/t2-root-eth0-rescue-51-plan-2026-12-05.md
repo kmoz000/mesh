@@ -1,9 +1,12 @@
 # Root eth0 SSH rescue through relay .51 — one-shot trial completed
 
 The reviewed one-shot trial completed and restored its baseline on 5 December;
-see `docs/validation/evidence/root-eth0-rescue51-live-2026-12-05/README.md`.
-This plan remains the source and preflight record. A persistent rule or
-repeat trial requires separate review.
+see the [live evidence](evidence/root-eth0-rescue51-live-2026-12-05/README.md).
+Its command output was transcribed from this session, not tee'd as an
+original terminal capture. A persistent rule, repeat trial and claim of
+root-RF-independent recovery remain **NO-GO** without separate review:
+the test proved the final `.51` eth5 → root eth0 hop while both mesh radios
+and `.51` management were healthy.
 
 ## Read-only baseline, 5 December
 
