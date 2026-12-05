@@ -77,7 +77,7 @@ jobs:
             | tee vm-artifacts/guest-preflight.txt
           set +e
           timeout 180 ssh $ssh_opts root@127.0.0.1 \
-            'sh -x /tmp/tools/test_t2_v4_root_smoke_lifecycle_vm.sh /tmp/tools/supervisor /tmp/tools/mock-leaf /tmp/tools/pause' \
+            'sh /tmp/tools/test_t2_v4_root_smoke_lifecycle_vm.sh /tmp/tools/supervisor /tmp/tools/mock-leaf /tmp/tools/pause' \
             2>&1 | tee vm-artifacts/vm-results.txt
           vm_rc=$?
           set -e
