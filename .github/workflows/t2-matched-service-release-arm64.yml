@@ -1,0 +1,81 @@
+name: T2 matched service static ARM64 release artifacts
+on:
+  push:
+    branches: [test/t2-matched-release-arm64-20261205]
+    paths:
+      - .github/workflows/t2-matched-service-release-arm64.yml
+      - tools/t2-matched-service-udp.c
+      - tools/t2-matched-service-icmp-rtt.c
+permissions:
+  contents: read
+jobs:
+  static-arm64:
+    if: github.ref == 'refs/heads/test/t2-matched-release-arm64-20261205'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin sources and build static production binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifact/binaries
+          test "$(uname -m)" = aarch64
+          sha256sum tools/t2-matched-service-udp.c tools/t2-matched-service-icmp-rtt.c | tee artifact/source-sha256.txt
+          echo '9d42845e4a981a3149f2c67e4e124f342d95e79d6275339cd28075216bdfef4b  tools/t2-matched-service-udp.c' | sha256sum -c -
+          echo '630de0c4668a54a07030f78fe9545c1481478fe05019734d2e9e2d0d8421f1ea  tools/t2-matched-service-icmp-rtt.c' | sha256sum -c -
+          { uname -a; gcc --version | head -n 1; ld --version | head -n 1; ldd --version | head -n 1; printf '%s\n' 'compiler=Ubuntu-24.04-arm-hosted-gcc-static-glibc' 'flags=-std=c11 -O2 -Wall -Wextra -Werror -static'; } > artifact/build-host.txt
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o artifact/binaries/t2-matched-service-udp tools/t2-matched-service-udp.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o artifact/binaries/t2-matched-service-icmp-rtt tools/t2-matched-service-icmp-rtt.c
+          file artifact/binaries/* | tee artifact/binary-types.txt
+          test "$(grep -Ec 'ELF 64-bit .*ARM aarch64.*statically linked' artifact/binary-types.txt)" -eq 2
+          for name in t2-matched-service-udp t2-matched-service-icmp-rtt; do
+            readelf -h "artifact/binaries/$name" > "artifact/$name-elf-header.txt"
+            readelf -l "artifact/binaries/$name" > "artifact/$name-program-headers.txt"
+            readelf -d "artifact/binaries/$name" > "artifact/$name-dynamic.txt"
+            grep -q 'Machine:.*AArch64' "artifact/$name-elf-header.txt"
+            ! grep -q INTERP "artifact/$name-program-headers.txt"
+            ! grep -q NEEDED "artifact/$name-dynamic.txt"
+          done
+          sha256sum artifact/binaries/t2-matched-service-udp artifact/binaries/t2-matched-service-icmp-rtt | tee artifact/binary-sha256.txt
+      - name: Smoke both binaries in official OpenWrt ARMv8 QEMU
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > artifact/openwrt-sha256.txt
+          test "$(wc -l < artifact/openwrt-sha256.txt)" -eq 2
+          sha256sum -c artifact/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 -display none -kernel "$kernel" -append 'root=/dev/vda rootwait console=ttyAMA0' -drive file=disk.img,format=raw,if=virtio -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 -device virtio-net-pci,netdev=n0 -serial file:artifact/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          tar -cf - -C artifact/binaries t2-matched-service-udp t2-matched-service-icmp-rtt | timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'grep -qi openwrt /etc/os-release && test ! -e /sys/class/net/wmbhsta0 && test ! -e /sys/class/net/wmbhsta1 && sha256sum /tmp/t2-matched-service-udp /tmp/t2-matched-service-icmp-rtt' | tee artifact/vm-binary-sha256.txt
+          awk '{print $1}' artifact/binary-sha256.txt > artifact/host-digests.txt
+          awk '{print $1}' artifact/vm-binary-sha256.txt > artifact/vm-digests.txt
+          diff -u artifact/host-digests.txt artifact/vm-digests.txt
+          timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'set +e; /tmp/t2-matched-service-udp >/tmp/udp.out 2>/tmp/udp.err; rc=$?; set -e; test "$rc" -eq 2; grep -q "^usage:" /tmp/udp.err; /tmp/t2-matched-service-icmp-rtt clock' | tee artifact/vm-smoke.txt
+          tail -n 1 artifact/vm-smoke.txt | grep -Eq '^[0-9]+$'
+          test "$(tail -n 1 artifact/vm-smoke.txt)" -gt 0
+          printf 'vm_abi_smoke=passed\n' | tee artifact/RESULT.txt
+      - name: Preserve release binaries and raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-service-static-arm64-${{ github.run_id }}
+          path: artifact/
+          if-no-files-found: error
