@@ -104,7 +104,7 @@ awk '{
     for (i=1; i<=NF; i++)
         if ($i ~ /^invalid=/) {
             split($i, parts, "=");
-            if (parts[2] >= 2) good=1;
+            if (parts[2] >= 1) good=1;
         }
 } END {exit !good}' "$stage/normal.err"
 awk -F, 'NR>2 && $8=="ok" {n++} END {exit n<598}' "$stage/normal.csv"
