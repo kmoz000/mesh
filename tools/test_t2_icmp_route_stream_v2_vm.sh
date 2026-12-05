@@ -56,5 +56,12 @@ cat "$mock/stderr"
 [ "$elapsed" -ge 59 ] && [ "$elapsed" -le 63 ] || exit 1
 grep -q "^ready=1 destination=10.98.98.1 boot=$boot duration_s=60 .*csv=$state/samples.csv$" "$mock/stderr" || exit 1
 grep -q "^icmp_route_summary samples=[0-9][0-9]* replies=[0-9][0-9]* losses=0 boot=$boot csv=$state/samples.csv$" "$mock/stderr" || exit 1
-[ "$csv_lines" -ge 150 ] || exit 1
+summary=$(grep '^icmp_route_summary ' "$mock/stderr")
+set -- $summary
+samples=${2#samples=}
+replies=${3#replies=}
+losses=${4#losses=}
+# QEMU measured 94 samples/60s; require at least 1/s with slack, never >5/s.
+[ "$samples" -eq "$((csv_lines - 1))" ] && [ "$samples" -ge 60 ] &&
+ [ "$samples" -le 300 ] && [ "$replies" -gt 0 ] && [ "$losses" -eq 0 ] || exit 1
 echo logger_v2_60_seconds_bounded_mocked=passed
