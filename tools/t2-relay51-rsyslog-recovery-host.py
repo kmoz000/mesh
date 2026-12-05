@@ -71,6 +71,8 @@ def ssh_argv(key: Path, known_hosts: Path, command: str) -> list[str]:
               "-o", "BatchMode=yes", "-o", "PasswordAuthentication=no",
               "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known_hosts}",
               "-o", "ControlMaster=no", "-o", "ControlPath=none",
+              "-o", "HostKeyAlgorithms=+ssh-rsa",
+              "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa",
               "-o", "ConnectTimeout=5", "-p", "22001"]
     root = [*common, "-o", f"HostKeyAlias={ROOT_ALIAS}", ROOT]
     proxy = shlex.join([*root, "nc 192.168.24.245 22001"])
