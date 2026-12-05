@@ -25,9 +25,9 @@ jobs:
           set -euo pipefail
           mkdir -p vm-artifacts
           sha256sum tools/t2-third-dual-radio-probe-loss.sh tools/t2-third-dual-radio-probe-watch.init tools/test_t2_third_dual_radio_probe_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-third-dual-radio-probe-loss.sh | cut -d' ' -f1)" = 5fd328e76417e644ccfccfed7e4745620d7ff7d4a7e56c6301e47e0609bbe322
+          test "$(sha256sum tools/t2-third-dual-radio-probe-loss.sh | cut -d' ' -f1)" = e4af106448af5a4dce3b077e57401dab1cd67a6d2712fe23633e18551ed72320
           test "$(sha256sum tools/t2-third-dual-radio-probe-watch.init | cut -d' ' -f1)" = dc05dc6da5a8f3f0d21bbda11179ab23df0a023b52d9a3a250dc4ddf6889ad0b
-          test "$(sha256sum tools/test_t2_third_dual_radio_probe_vm.sh | cut -d' ' -f1)" = bb1da3471012952b67ea64c36283a852662eddacaa5d6717c9689d4a7f1f48e0
+          test "$(sha256sum tools/test_t2_third_dual_radio_probe_vm.sh | cut -d' ' -f1)" = 51d61ad829a37a4c69c6f4bc9ffcbfc72ec1a6a528de4e01269a510617e0f9be
           for file in tools/t2-third-dual-radio-probe-loss.sh tools/t2-third-dual-radio-probe-watch.init tools/test_t2_third_dual_radio_probe_vm.sh; do sh -n "$file"; done
       - name: Run exact actor under disposable OpenWrt procd
         shell: bash

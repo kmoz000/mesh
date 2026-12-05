@@ -205,14 +205,11 @@ policy_ok() {
     rules6=$(ip -6 rule show) || return 1
     # A default-only policy is expected on this relay. No fwmark, UID,
     # alternate table or policy source rule may silently redirect the TUN.
-    printf '%s\n' "$rules4" | grep -Eq '^0:[[:space:]]+from all lookup local$' || return 1
-    printf '%s\n' "$rules4" | grep -Eq '^32766:[[:space:]]+from all lookup main$' || return 1
-    printf '%s\n' "$rules4" | grep -Eq '^32767:[[:space:]]+from all lookup default$' || return 1
-    [ "$(printf '%s\n' "$rules4" | wc -l | tr -d ' ')" = 3 ] || return 1
-    printf '%s\n' "$rules6" | grep -Eq '^0:[[:space:]]+from all lookup local$' || return 1
-    printf '%s\n' "$rules6" | grep -Eq '^32766:[[:space:]]+from all lookup main$' || return 1
-    printf '%s\n' "$rules6" | grep -Eq '^32767:[[:space:]]+from all lookup default$' || return 1
-    [ "$(printf '%s\n' "$rules6" | wc -l | tr -d ' ')" = 3 ] || return 1
+    rules4=$(printf '%s\n' "$rules4" | sed 's/[[:blank:]]*$//') || return 1
+    rules6=$(printf '%s\n' "$rules6" | sed 's/[[:blank:]]*$//') || return 1
+    expected4=$(printf '0:\tfrom all lookup local\n32766:\tfrom all lookup main\n32767:\tfrom all lookup default')
+    expected6=$(printf '0:\tfrom all lookup local\n32766:\tfrom all lookup main')
+    [ "$rules4" = "$expected4" ] && [ "$rules6" = "$expected6" ] || return 1
     ip -4 route show table all >/dev/null || return 1
     ip -6 route show table all >/dev/null || return 1
     marks=$(iptables -w 2 -t mangle -S) || return 1

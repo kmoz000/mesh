@@ -3,7 +3,7 @@
 set -eu
 actor_source=${1:?actor path}
 init_source=${2:?init path}
-actor_sha=5fd328e76417e644ccfccfed7e4745620d7ff7d4a7e56c6301e47e0609bbe322
+actor_sha=e4af106448af5a4dce3b077e57401dab1cd67a6d2712fe23633e18551ed72320
 init_sha=dc05dc6da5a8f3f0d21bbda11179ab23df0a023b52d9a3a250dc4ddf6889ad0b
 sentinel=/tmp/wmesh-disposable-vm-authorized
 [ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
@@ -112,14 +112,15 @@ cat > "$fixture/ip" <<'MOCK'
 #!/bin/sh
 case "$*" in
 '-4 rule show')
-    echo '0: from all lookup local'
-    [ ! -f "$DUAL_VM_FIXTURE/extra-rule" ] || echo '100: from all fwmark 0x1 lookup 100'
-    echo '32766: from all lookup main'
-    echo '32767: from all lookup default';;
+    [ ! -f "$DUAL_VM_FIXTURE/fail-rule4" ] || exit 2
+    printf '0:\tfrom all lookup local \n'
+    [ ! -f "$DUAL_VM_FIXTURE/extra-rule4" ] || printf '100:\tfrom all fwmark 0x1 lookup 100 \n'
+    printf '32766:\tfrom all lookup main \n32767:\tfrom all lookup default \n';;
 '-6 rule show')
-    echo '0: from all lookup local'
-    echo '32766: from all lookup main'
-    echo '32767: from all lookup default';;
+    [ ! -f "$DUAL_VM_FIXTURE/fail-rule6" ] || exit 2
+    printf '0:\tfrom all lookup local \n'
+    [ ! -f "$DUAL_VM_FIXTURE/extra-rule6" ] || printf '100:\tfrom all fwmark 0x1 lookup 100 \n'
+    printf '32766:\tfrom all lookup main \n';;
 '-4 route show table all'|'-6 route show table all') :;;
 *) exit 2;;
 esac
@@ -286,9 +287,11 @@ CALLER
 chmod 700 "$fixture/policy-caller"
 PATH="$fixture:$PATH" DUAL_VM_FIXTURE="$fixture" "$fixture/policy-caller" ||
     { echo baseline_policy_rejected >&2; exit 1; }
-: > "$fixture/extra-rule"
-PATH="$fixture:$PATH" DUAL_VM_FIXTURE="$fixture" "$fixture/policy-caller" >/dev/null 2>&1 &&
-    { echo foreign_policy_rule_accepted >&2; exit 1; }
-rm -f "$fixture/extra-rule"
+for mutation in extra-rule4 extra-rule6 fail-rule4 fail-rule6; do
+    : > "$fixture/$mutation"
+    PATH="$fixture:$PATH" DUAL_VM_FIXTURE="$fixture" "$fixture/policy-caller" >/dev/null 2>&1 &&
+        { echo "policy_mutation_accepted=$mutation" >&2; exit 1; }
+    rm -f "$fixture/$mutation"
+done
 echo dual_vm_policy_rule_mismatch_rejected=passed
 exit 0
