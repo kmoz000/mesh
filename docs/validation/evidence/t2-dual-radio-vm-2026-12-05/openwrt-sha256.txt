@@ -1,0 +1,2 @@
+d448813d12bc9b6bb54bcc6fb599dd1aa73ac55fa446163d65100bed8b8bf8ab *openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+5175c026ad2fb75ef7db7e6b61889e9304ad444081bb972831f451cc58f974b2 *openwrt-24.10.4-armsr-armv8-generic-kernel.bin

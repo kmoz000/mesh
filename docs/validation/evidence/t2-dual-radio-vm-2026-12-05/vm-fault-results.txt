@@ -1,0 +1,9 @@
+Warning: Permanently added '[127.0.0.1]:2222' (ED25519) to the list of known hosts.
+dual_vm_real_iptables_roundtrip=passed
+dual_vm_stop_before_start=passed
+dual_vm_arm_expiry_rejects_inject=passed
+dual_vm_partial_first_insert=passed
+dual_vm_watcher_sigkill_two_tags=passed
+dual_vm_late_second_insert_drained=passed
+dual_vm_hung_second_delete_retry=passed
+dual_vm_policy_rule_mismatch_rejected=passed

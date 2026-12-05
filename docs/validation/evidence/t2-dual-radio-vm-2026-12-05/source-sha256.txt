@@ -1,0 +1,3 @@
+5fd328e76417e644ccfccfed7e4745620d7ff7d4a7e56c6301e47e0609bbe322  tools/t2-third-dual-radio-probe-loss.sh
+dc05dc6da5a8f3f0d21bbda11179ab23df0a023b52d9a3a250dc4ddf6889ad0b  tools/t2-third-dual-radio-probe-watch.init
+bb1da3471012952b67ea64c36283a852662eddacaa5d6717c9689d4a7f1f48e0  tools/test_t2_third_dual_radio_probe_vm.sh
