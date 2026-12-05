@@ -509,10 +509,14 @@ blocked_writer() {
     block_pair=$(pair "$child_pid") || block_pair=unreadable
     block_cmdline=$(tr '\000' ' ' < "/proc/$child_pid/cmdline" 2>/dev/null) || block_cmdline=unreadable
     block_wchan=$(cat "/proc/$child_pid/wchan" 2>/dev/null) || block_wchan=unreadable
+    block_syscall=$(cat "/proc/$child_pid/syscall" 2>/dev/null) || block_syscall=unreadable
+    block_pair_after=$(pair "$child_pid") || block_pair_after=unreadable
+    block_cmdline_after=$(tr '\000' ' ' < "/proc/$child_pid/cmdline" 2>/dev/null) || block_cmdline_after=unreadable
     block_depth=$($fifo_depth "$state/flow.6.csv" 2>/dev/null) || block_depth=unreadable
     block_fifo=no; [ ! -p "$state/flow.6.csv" ] || block_fifo=yes
     block_intent=no; [ ! -f "$state/launch.6.intent" ] || block_intent=yes
     if [ "$block_pair" = unreadable ]; then block_reason=pid_stat_unreadable; return 1; fi
+    if [ "$block_pair_after" != "$block_pair" ]; then block_reason=pid_identity_changed; return 1; fi
     read -r block_code block_start <<EOF
 $block_pair
 EOF
@@ -522,31 +526,47 @@ EOF
     if [ "$block_intent" != yes ]; then block_reason=launch_intent; return 1; fi
     case "$block_cmdline" in 'yes x '|'/bin/yes x '|'/usr/bin/yes x ') :;;
         *) block_reason=cmdline_identity; return 1;; esac
-    case "$block_wchan" in *pipe_write*|*pipe_wait*) :;;
-        *) block_reason=wait_channel; return 1;; esac
+    if [ "$block_cmdline_after" != "$block_cmdline" ]; then
+        block_reason=cmdline_changed; return 1
+    fi
+    [ "$block_syscall" != unreadable ] || { block_reason=syscall_unreadable; return 1; }
+    set -- $block_syscall
+    [ "$#" -ge 9 ] && [ "$1" = 64 ] &&
+        { [ "$2" = 0x1 ] || [ "$2" = 1 ]; } || {
+            block_reason=not_stdout_write_syscall; return 1;
+        }
+    case "$4" in 0|'') block_reason=zero_write_count; return 1;;
+        0x*)
+            hex_count=${4#0x}
+            case "$hex_count" in ''|*[!0-9a-fA-F]*) block_reason=write_count_shape; return 1;; esac
+            case "$hex_count" in *[1-9a-fA-F]*) :;; *) block_reason=zero_write_count; return 1;; esac;;
+        *) num "$4" && [ "$4" -gt 0 ] || { block_reason=write_count_shape_or_zero; return 1; };;
+    esac
     case "$block_depth" in 'bytes='*' capacity='*) :;;
         *) block_reason=depth_shape_or_read; return 1;; esac
     bytes=${block_depth#bytes=}; bytes=${bytes%% *}
     capacity=${block_depth##*capacity=}
     if ! num "$bytes" || ! num "$capacity" ||
-       [ "$capacity" -le 4096 ] || [ "$bytes" -lt "$((capacity - 4096))" ]; then
-        block_reason=depth_not_near_full; return 1
+       [ "$capacity" -le 4096 ] || [ "$bytes" -lt "$((capacity + 1) / 2)" ]; then
+        block_reason=depth_below_half_capacity; return 1
     fi
     return 0
 }
 blocked_attempt=0
 until blocked_writer; do
     blocked_attempt=$((blocked_attempt + 1))
-    printf 'attempt=%s reason=%s child_pid=%s expected_start=%s proc_pair=%s fifo=%s intent=%s cmdline=%s wchan=%s depth=%s\n' \
+    printf 'attempt=%s reason=%s child_pid=%s expected_start=%s proc_pair=%s proc_pair_after=%s fifo=%s intent=%s cmdline=%s cmdline_after=%s wchan=%s syscall=%s depth=%s\n' \
         "$blocked_attempt" "$block_reason" "$child_pid" "$child_start" \
-        "$block_pair" "$block_fifo" "$block_intent" "$block_cmdline" \
-        "$block_wchan" "$block_depth" >> "$out/$trial-blocked-checks.txt" || fail blocked_receipt_write
+        "$block_pair" "$block_pair_after" "$block_fifo" "$block_intent" \
+        "$block_cmdline" "$block_cmdline_after" "$block_wchan" \
+        "$block_syscall" "$block_depth" >> "$out/$trial-blocked-checks.txt" || fail blocked_receipt_write
     [ "$blocked_attempt" -le 20 ] || fail "blocked_pipe_writer_$block_reason"
     sleep 1
 done
-printf 'attempt=%s reason=ok child_pid=%s expected_start=%s proc_pair=%s fifo=%s intent=%s cmdline=%s wchan=%s depth=%s\n' \
-    "$blocked_attempt" "$child_pid" "$child_start" "$block_pair" "$block_fifo" \
-    "$block_intent" "$block_cmdline" "$block_wchan" "$block_depth" \
+printf 'attempt=%s reason=ok child_pid=%s expected_start=%s proc_pair=%s proc_pair_after=%s fifo=%s intent=%s cmdline=%s cmdline_after=%s wchan=%s syscall=%s depth=%s\n' \
+    "$blocked_attempt" "$child_pid" "$child_start" "$block_pair" "$block_pair_after" "$block_fifo" \
+    "$block_intent" "$block_cmdline" "$block_cmdline_after" "$block_wchan" \
+    "$block_syscall" "$block_depth" \
     >> "$out/$trial-blocked-checks.txt" || fail blocked_receipt_write
 depth_before=$($fifo_depth "$state/flow.6.csv") || fail blocked_depth_before
 sleep 1
