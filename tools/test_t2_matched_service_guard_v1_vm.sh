@@ -531,7 +531,8 @@ EOF
     fi
     [ "$block_syscall" != unreadable ] || { block_reason=syscall_unreadable; return 1; }
     set -- $block_syscall
-    [ "$#" -ge 9 ] && [ "$1" = 64 ] &&
+    # ARM64 write(64) uses a byte count; writev(66) uses an iovec count.
+    [ "$#" -ge 9 ] && { [ "$1" = 64 ] || [ "$1" = 66 ]; } &&
         { [ "$2" = 0x1 ] || [ "$2" = 1 ]; } || {
             block_reason=not_stdout_write_syscall; return 1;
         }
