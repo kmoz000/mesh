@@ -29,8 +29,8 @@ jobs:
           sha256sum tools/t2-matched-service-udp.c tools/test_t2_matched_service_udp.c \
             tools/test_t2_matched_service_inject.c tools/test_t2_matched_service_vm.sh \
             | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-service-udp.c | cut -d' ' -f1)" = d20e793cdd2f2b9c9f7f4576e2a36178b46f0bf6f5569cecc33c532c9b33a2a2
-          test "$(sha256sum tools/test_t2_matched_service_udp.c | cut -d' ' -f1)" = fd7dd153a0b41ac7eac5dc28e36aa2b4fe2c10524819a9d41232891f897aba7a
+          test "$(sha256sum tools/t2-matched-service-udp.c | cut -d' ' -f1)" = 9d42845e4a981a3149f2c67e4e124f342d95e79d6275339cd28075216bdfef4b
+          test "$(sha256sum tools/test_t2_matched_service_udp.c | cut -d' ' -f1)" = bd1ed87ce7dd821e5bddcc31ee95b8539e22f37df858c6b1f5baae8894d2f7b7
           test "$(sha256sum tools/test_t2_matched_service_inject.c | cut -d' ' -f1)" = cff79a9bd643230c73bd6f9599320eacbeba703b1f2e8a72fa202fd607f1185c
           test "$(sha256sum tools/test_t2_matched_service_vm.sh | cut -d' ' -f1)" = 499c48aec6d2280488804727f9e9db760caf7a6fc230a2dd7f48cbeeb6eebc51
           sh -n tools/test_t2_matched_service_vm.sh

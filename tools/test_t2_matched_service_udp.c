@@ -28,6 +28,33 @@ int main(void) {
                       !valid_schedule(1000, MAX_INTERVAL_NS), "schedule_caps");
     failures += check(fidelity_met(95, 100) && !fidelity_met(94, 100) &&
                       !fidelity_met(101, 100), "fidelity");
+    const int64_t t = 1000000000LL;
+    failures += check(minimum_gap_ns(100000000LL) == 95000000LL &&
+                      planned_epoch_ns(t + 100000000LL, t + 4000000LL,
+                                       100000000LL) == t + 100000000LL &&
+                      epoch_sendable(t + 101000000LL, t + 100000000LL,
+                                     t + 4000000LL, 100000000LL),
+                      "global_target_no_cumulative_drift");
+    failures += check(epoch_sendable(t + 105000000LL, t + 100000000LL,
+                                     t + 10000000LL, 100000000LL) &&
+                      !epoch_sendable(t + 105000001LL, t + 100000000LL,
+                                      t + 10000000LL, 100000000LL) &&
+                      !epoch_sendable(t + 104000000LL, t + 100000000LL,
+                                      t + 10000000LL, 100000000LL),
+                      "hundred_ms_late_and_gap_boundary");
+    failures += check(minimum_gap_ns(50000LL) == 47500LL &&
+                      epoch_sendable(t, t, t - 47500LL, 50000LL) &&
+                      !epoch_sendable(t, t, t - 47499LL, 50000LL) &&
+                      epoch_sendable(t + 5000000LL, t, t + 5000000LL - 47500LL,
+                                     50000LL) &&
+                      !epoch_sendable(t + 5000001LL, t, t + 5000001LL - 47500LL,
+                                      50000LL), "fifty_us_no_burst_and_late_boundary");
+    failures += check(!epoch_sendable(t + 5000001LL, t, -1, 100000000LL) &&
+                      planned_epoch_ns(t + 100000000LL, t - 100000000LL,
+                                       100000000LL) == t + 100000000LL &&
+                      epoch_sendable(t + 100000000LL, t + 100000000LL,
+                                     t - 100000000LL, 100000000LL),
+                      "late_skip_then_global_phase_resume");
 
     struct settings s = {.arm = 'C', .path = 6, .epochs = 5};
     for (unsigned i = 0; i < 16; i++) s.nonce[i] = (uint8_t)i;

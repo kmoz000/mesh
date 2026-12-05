@@ -126,6 +126,22 @@ static int valid_schedule(unsigned epochs, int64_t interval_ns) {
 static int fidelity_met(unsigned sent, unsigned epochs) {
     return epochs != 0 && sent <= epochs && sent * 100U >= epochs * 95U;
 }
+static int64_t minimum_gap_ns(int64_t interval_ns) {
+    // A late wake may recover phase, but actual sends never exceed the
+    // requested packet rate by more than about 5% over one epoch.
+    return interval_ns - (interval_ns + 19) / 20;
+}
+static int64_t planned_epoch_ns(int64_t target_ns, int64_t last_ns,
+                                int64_t interval_ns) {
+    int64_t earliest = last_ns < 0 ? target_ns :
+                       last_ns + minimum_gap_ns(interval_ns);
+    return earliest > target_ns ? earliest : target_ns;
+}
+static int epoch_sendable(int64_t now_ns, int64_t target_ns, int64_t last_ns,
+                          int64_t interval_ns) {
+    return now_ns >= target_ns && now_ns - target_ns <= MAX_LATE_NS &&
+           (last_ns < 0 || now_ns - last_ns >= minimum_gap_ns(interval_ns));
+}
 static const char *root_ip(unsigned path) { return path == 6 ? ROOT6_IP : ROOT5_IP; }
 static const char *relay_ip(unsigned path) { return path == 6 ? RELAY6_IP : RELAY5_IP; }
 static uint16_t root_port(unsigned path) { return path == 6 ? 52160 : 52161; }
@@ -287,9 +303,7 @@ static int transmit(struct settings *s) {
     int64_t first = -1, last = -1;
     for (unsigned k = 0; k < s->epochs; k++) {
         int64_t target = s->target_ns + (int64_t)k * s->interval_ns;
-        int64_t planned = target;
-        if (last >= 0 && planned < last + s->interval_ns)
-            planned = last + s->interval_ns; // never catch up in a burst
+        int64_t planned = planned_epoch_ns(target, last, s->interval_ns);
         struct timespec ts = ns_time(planned);
         int rc;
         do { rc = clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL); }
@@ -299,9 +313,10 @@ static int transmit(struct settings *s) {
         if (now < 0 || now - s->target_ns >= MAX_WINDOW_NS)
             return summary(s, sent5, sent6, 0, 0, 0, 0, skipped, first, last, 2);
         unsigned path = assigned_path(s->arm, k);
-        if (now - target > MAX_LATE_NS) {
+        if (!epoch_sendable(now, target, last, s->interval_ns)) {
             skipped++;
-            if (printf("skip,%c,%u,%u,late\n", s->arm, k, path) < 0)
+            if (printf("skip,%c,%u,%u,%s\n", s->arm, k, path,
+                       now - target > MAX_LATE_NS ? "late" : "gap") < 0)
                 return 2;
             continue;
         }
