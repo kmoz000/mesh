@@ -1,0 +1,42 @@
+name: T2 parent choice shadow evaluator
+
+on:
+  push:
+    branches:
+      - test/t2-v2-probe-vm-*
+    paths:
+      - .github/workflows/t2-parent-shadow.yml
+      - internal/coord/parent_shadow.go
+      - internal/coord/parent_shadow_test.go
+
+permissions:
+  contents: read
+
+jobs:
+  parent-shadow:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Test guarded advisory parent choice
+        shell: bash
+        env:
+          GOFLAGS: -p=4
+        run: |
+          set -euo pipefail
+          mkdir -p parent-shadow-artifacts
+          sha256sum internal/coord/parent_shadow.go internal/coord/parent_shadow_test.go | tee parent-shadow-artifacts/source-sha256.txt
+          export GOCACHE="$(mktemp -d)"
+          trap 'rm -rf "$GOCACHE"' EXIT
+          go test -count=1 -v ./internal/coord -run '^TestEvaluateShadowParent' | tee parent-shadow-artifacts/test-output.txt
+      - name: Preserve test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-parent-shadow-${{ github.run_id }}
+          path: parent-shadow-artifacts/
+          if-no-files-found: warn
