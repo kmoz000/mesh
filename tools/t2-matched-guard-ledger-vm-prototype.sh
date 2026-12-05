@@ -32,22 +32,31 @@ line_exact() {
     file_ok "$1" && [ "$(wc -l < "$1" 9>&-)" -eq 1 ] &&
         [ "$(wc -c < "$1" 9>&-)" -eq "$((${#2}+1))" ]
 }
-pair() {
+line_content() {
+    line_exact "$1" "$2" || return 1
+    IFS= read -r checked_line < "$1" || return 1
+    [ "$checked_line" = "$2" ]
+}
+pair_builtin() {
+    # VM-only injection: model a live removal child whose /proc read is unknown.
+    if [ -e /tmp/wmesh-pilot-ledger-vm-force-remove-proc-unknown ] &&
+       [ -e "$state/active.remove.owner" ]; then return 1; fi
     num "$1" && [ -e "/proc/$1" ] && [ -r "/proc/$1/stat" ] || return 1
-    line=$(cat "/proc/$1/stat" 9>&-) || return 1
-    case "$line" in "$1 "*') '*) :;; *) return 1;; esac
-    tail=${line##*) }; set -- $tail
+    IFS= read -r proc_line < "/proc/$1/stat" || return 1
+    case "$proc_line" in "$1 "*') '*) :;; *) return 1;; esac
+    proc_tail=${proc_line##*) }; set -- $proc_tail
     [ "$#" -ge 20 ] && num "${20}" || return 1
-    printf '%s %s\n' "$1" "${20}"
+    pair_status=$1; pair_start=${20}
+}
+pair() {
+    pair_builtin "$1" || return 1
+    printf '%s %s\n' "$pair_status" "$pair_start"
 }
 gone() {
     num "$1" && num "$2" || return 1
     [ -e "/proc/$1" ] || return 0
-    value=$(pair "$1") || return 1
-    read -r status start <<EOF
-$value
-EOF
-    [ "$start" != "$2" ] || [ "$status" = Z ] || [ "$status" = X ]
+    pair_builtin "$1" || return 1
+    [ "$pair_start" != "$2" ] || [ "$pair_status" = Z ] || [ "$pair_status" = X ]
 }
 lock_take() {
     [ -d "$state" ] && [ ! -L "$state" ] &&
@@ -109,6 +118,92 @@ exclusive_line() {
     set +C
     line_exact "$1" "$2" && [ "$(cat "$1" 9>&-)" = "$2" ]
 }
+remove_owner() {
+    file_ok "$state/active.remove.owner" || return 1
+    IFS=' ' read -r ob ot remove_pid remove_start < "$state/active.remove.owner" || return 1
+    [ "$ob" = "$boot" ] && [ "$ot" = "$trial" ] &&
+        num "$remove_pid" && num "$remove_start" &&
+        line_content "$state/active.remove.owner" "$boot $trial $remove_pid $remove_start"
+}
+remove_child_exit() {
+    # Only the direct child can execute /bin/rm. It closes FD9 before any command.
+    grace=${1:-3}
+    i=0
+    until gone "$remove_pid" "$remove_start"; do
+        i=$((i+1)); [ "$i" -le "$grace" ] || break
+        sleep 1 9>&-
+    done
+    if ! gone "$remove_pid" "$remove_start"; then
+        pair_builtin "$remove_pid" || die active_remove_proc_unknown
+        [ "$pair_start" = "$remove_start" ] || die active_remove_identity_drift
+        : > "$state/active.remove.term" || die active_remove_term_receipt
+        kill -TERM "$remove_pid" || die active_remove_term
+        sleep 1 9>&-
+    fi
+    if ! gone "$remove_pid" "$remove_start"; then
+        pair_builtin "$remove_pid" || die active_remove_proc_unknown
+        [ "$pair_start" = "$remove_start" ] || die active_remove_identity_drift
+        : > "$state/active.remove.kill" || die active_remove_kill_receipt
+        kill -KILL "$remove_pid" || die active_remove_kill
+        sleep 1 9>&-
+    fi
+    gone "$remove_pid" "$remove_start" || die active_remove_child_live
+}
+bounded_active_remove() {
+    [ ! -L "$state/active" ] || die active_symlink
+    if [ -e "$state/active.remove.done" ] || [ -L "$state/active.remove.done" ]; then
+        remove_owner || die active_remove_owner_invalid
+        line_content "$state/active.remove.done" "$boot $trial $remove_pid $remove_start" || die active_remove_done_invalid
+        gone "$remove_pid" "$remove_start" || die active_remove_child_live
+        [ ! -e "$state/active" ] && [ ! -L "$state/active" ] || die active_still_present
+        return 0
+    fi
+    if [ -e "$state/active.remove.intent" ] || [ -L "$state/active.remove.intent" ]; then
+        line_content "$state/active.remove.intent" "$boot $trial" || die active_remove_intent_invalid
+        remove_owner || die active_remove_owner_missing
+    else
+        [ ! -e "$state/active.remove.owner" ] && [ ! -L "$state/active.remove.owner" ] || die active_remove_foreign_owner
+        file_ok "$state/active" || die active_foreign_or_missing
+        exclusive_line "$state/active.remove.intent" "$boot $trial" || die active_remove_intent
+        (
+            exec 9>&-
+            IFS= read -r self_stat < /proc/self/stat || exit 2
+            self_pid=${self_stat%% *}; self_tail=${self_stat##*) }
+            set -- $self_tail
+            [ "$#" -ge 20 ] && num "$self_pid" && num "${20}" || exit 2
+            [ ! -e /tmp/wmesh-pilot-ledger-vm-pause-before-remove-owner ] || {
+                exclusive_line "$state/active.remove.before-owner" "$boot $trial $self_pid ${20}" || exit 2
+                while [ -e /tmp/wmesh-pilot-ledger-vm-pause-before-remove-owner ]; do sleep 1; done
+            }
+            exclusive_line "$state/active.remove.owner" "$boot $trial $self_pid ${20}" || exit 2
+            [ ! -e /tmp/wmesh-pilot-ledger-vm-pause-active-rm ] || {
+                : > "$state/active.remove.entered" || exit 2
+                while [ -e /tmp/wmesh-pilot-ledger-vm-pause-active-rm ]; do sleep 1; done
+            }
+            exec /bin/rm "$state/active"
+        ) & spawned_pid=$!
+        if pair_builtin "$spawned_pid"; then
+            spawned_start=$pair_start
+        else
+            remove_owner || die active_remove_spawn_unknown
+            spawned_start=$remove_start
+        fi
+        i=0
+        until remove_owner; do
+            i=$((i+1)); [ "$i" -le 3 ] || break
+            sleep 1 9>&-
+        done
+        if ! remove_owner; then
+            remove_pid=$spawned_pid; remove_start=$spawned_start
+            remove_child_exit 0
+            die active_remove_owner_missing
+        fi
+        [ "$remove_pid" = "$spawned_pid" ] || die active_remove_child_mismatch
+    fi
+    remove_child_exit
+    [ ! -e "$state/active" ] && [ ! -L "$state/active" ] || die active_still_present
+    exclusive_line "$state/active.remove.done" "$boot $trial $remove_pid $remove_start" || die active_remove_done
+}
 
 case "$action" in
 init)
@@ -161,9 +256,7 @@ stop)
     [ ! -L "$state/stop.request" ] || die stop_symlink
     : > "$state/stop.request"
     [ -e "$state/active.closed" ] || exclusive_line "$state/active.closed" "$boot $trial" || die active_close
-    [ ! -L "$state/active" ] || die active_symlink
-    if [ -e "$state/active" ]; then rm "$state/active" 9>&- || die active_remove; fi
-    [ ! -e "$state/active" ] && [ ! -L "$state/active" ] || die active_still_present
+    bounded_active_remove
     lock_drop
     echo ledger_vm=stop_requested;;
 disarm)
@@ -191,6 +284,10 @@ disarm)
         gone "$4" "$5" || die watcher_live
     done
     listing=$(ubus -S call service list "{\"name\":\"$service\"}" 9>&-) || die service_read
+    remove_owner || die active_remove_owner_invalid
+    line_content "$state/active.remove.intent" "$boot $trial" &&
+        line_content "$state/active.remove.done" "$boot $trial $remove_pid $remove_start" &&
+        gone "$remove_pid" "$remove_start" || die active_remove_unsettled
     [ "$listing" = '{}' ] && line_exact "$state/active.closed" "$boot $trial" &&
         [ ! -e "$state/active" ] && [ ! -L "$state/active" ] &&
         [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] || die terminal_state

@@ -220,8 +220,136 @@ wait "$late_pid" || fail late_watcher_rejected
     [ ! -e "$state/quarantine" ] || fail late_generation_after_disarm
 echo ledger_freeze_registration_serialized=passed
 
+# Removal child is stalled before its ownership receipt. Stop must bound and
+# drain it, retain quarantine, and never claim terminal after release.
+trial=55555555555555555555555555555555
+prepare "$trial"
+touch /tmp/wmesh-pilot-ledger-vm-pause-before-remove-owner
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" 2>&1 & stop_pid=$!
+before_owner() { [ -f "$state/active.remove.before-owner" ]; }
+wait_for before_owner before_owner
+read -r rb rn rp rs < "$state/active.remove.before-owner" || fail before_owner_read
+[ "$rb" = "$(cat /proc/sys/kernel/random/boot_id)" ] && [ "$rn" = "$trial" ] &&
+    num "$rp" && num "$rs" || fail before_owner_identity
+if wait "$stop_pid"; then fail preowner_stop_succeeded; fi
+gone "$rp" "$rs" || fail preowner_child_live
+rm /tmp/wmesh-pilot-ledger-vm-pause-before-remove-owner || fail preowner_release
+sleep 1
+[ -f "$state/stop.request" ] && [ -f "$state/quarantine" ] &&
+    [ -f "$state/active" ] && [ ! -e "$state/active.remove.owner" ] &&
+    [ ! -e "$state/active.remove.done" ] || fail preowner_false_terminal
+if /bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" 2>&1; then
+    fail preowner_disarm_succeeded
+fi
+tar -cf "$out/$trial-quarantine-state.tar" -C /tmp/run "wmesh-pilot-ledger-vm-$trial" || fail preowner_archive
+rm "$init" || fail preowner_init_cleanup
+rm -r "$state" || fail preowner_state_cleanup
+echo ledger_remove_preowner_quarantine=passed
+
+# Child has a complete receipt but cannot respond to TERM. KILL must drain it
+# within the stop bound; active and quarantine must remain fail-closed.
+trial=66666666666666666666666666666666
+prepare "$trial"
+touch /tmp/wmesh-pilot-ledger-vm-pause-active-rm
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" 2>&1 & stop_pid=$!
+remove_entered() { [ -f "$state/active.remove.entered" ] && [ -f "$state/active.remove.owner" ]; }
+wait_for remove_entered remove_entered
+read -r rb rn rp rs < "$state/active.remove.owner" || fail hung_owner_read
+[ "$rn" = "$trial" ] && num "$rp" && num "$rs" || fail hung_owner_identity
+kill -STOP "$rp" || fail hung_child_stop
+if wait "$stop_pid"; then fail hung_remove_stop_succeeded; fi
+gone "$rp" "$rs" || fail hung_remove_child_live
+rm /tmp/wmesh-pilot-ledger-vm-pause-active-rm || fail hung_remove_release
+[ -f "$state/active.remove.term" ] && [ -f "$state/active.remove.kill" ] &&
+    [ -f "$state/active" ] && [ -f "$state/quarantine" ] &&
+    [ ! -e "$state/active.remove.done" ] || fail hung_remove_false_terminal
+if /bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" 2>&1; then
+    fail hung_remove_disarm_succeeded
+fi
+tar -cf "$out/$trial-quarantine-state.tar" -C /tmp/run "wmesh-pilot-ledger-vm-$trial" || fail hung_remove_archive
+rm "$init" || fail hung_remove_init_cleanup
+rm -r "$state" || fail hung_remove_state_cleanup
+echo ledger_remove_hung_child_quarantine=passed
+
+# Parent death after owner receipt releases FD9; the exact child may finish
+# late, but stop.request blocks registration/launch and retry settles it.
+trial=77777777777777777777777777777777
+prepare "$trial"
+touch /tmp/wmesh-pilot-ledger-vm-pause-active-rm
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" 2>&1 & stop_pid=$!
+wait_for remove_entered remove_entered
+read -r rb rn rp rs < "$state/active.remove.owner" || fail late_owner_read
+[ "$rn" = "$trial" ] && num "$rp" && num "$rs" || fail late_owner_identity
+stop_value=$(pair "$stop_pid") || fail late_stop_proc
+read -r stop_status stop_start <<EOF
+$stop_value
+EOF
+kill -KILL "$stop_pid" || fail late_stop_kill
+if wait "$stop_pid"; then fail killed_stop_succeeded; fi
+gone "$stop_pid" "$stop_start" || fail killed_stop_live
+[ -f "$state/stop.request" ] && [ ! -e "$state/active.remove.done" ] || fail late_stop_false_terminal
+rm /tmp/wmesh-pilot-ledger-vm-pause-active-rm || fail late_remove_release
+late_removed() { gone "$rp" "$rs" && [ ! -e "$state/active" ]; }
+wait_for late_remove late_removed
+/bin/sh "$proto" stop "$trial" > "$out/$trial-retry-stop.txt" || fail late_retry_stop
+[ -f "$state/active.remove.done" ] && [ ! -e "$state/quarantine" ] || fail late_retry_terminal
+/bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" || fail late_retry_disarm
+archive_terminal late-terminal
+echo ledger_remove_parent_kill_late_retry=passed
+
+# Parent dies before owner receipt; child still owns only the single late
+# unlink, and a retry must reconcile it under the same stop intent.
+trial=88888888888888888888888888888888
+prepare "$trial"
+touch /tmp/wmesh-pilot-ledger-vm-pause-before-remove-owner
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" 2>&1 & stop_pid=$!
+wait_for before_owner before_owner
+read -r rb rn rp rs < "$state/active.remove.before-owner" || fail early_owner_read
+[ "$rn" = "$trial" ] && num "$rp" && num "$rs" || fail early_owner_identity
+stop_value=$(pair "$stop_pid") || fail early_stop_proc
+read -r stop_status stop_start <<EOF
+$stop_value
+EOF
+kill -KILL "$stop_pid" || fail early_stop_kill
+if wait "$stop_pid"; then fail killed_early_stop_succeeded; fi
+gone "$stop_pid" "$stop_start" || fail killed_early_stop_live
+[ -f "$state/stop.request" ] && [ -f "$state/active" ] &&
+    [ ! -e "$state/active.remove.owner" ] && [ ! -e "$state/active.remove.done" ] || fail early_false_terminal
+rm /tmp/wmesh-pilot-ledger-vm-pause-before-remove-owner || fail early_remove_release
+wait_for early_late_remove late_removed
+/bin/sh "$proto" stop "$trial" > "$out/$trial-retry-stop.txt" || fail early_retry_stop
+[ -f "$state/active.remove.done" ] && [ ! -e "$state/quarantine" ] || fail early_retry_terminal
+/bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" || fail early_retry_disarm
+archive_terminal early-terminal
+echo ledger_remove_parent_kill_preowner_retry=passed
+
+# The owner exists, but the parent's exact /proc read becomes unknown. Stop
+# must quarantine; releasing the child later cannot make disarm succeed.
+trial=99999999999999999999999999999999
+prepare "$trial"
+touch /tmp/wmesh-pilot-ledger-vm-pause-active-rm
+touch /tmp/wmesh-pilot-ledger-vm-force-remove-proc-unknown
+/bin/sh "$proto" stop "$trial" > "$out/$trial-stop.txt" 2>&1 & stop_pid=$!
+wait_for remove_entered remove_entered
+read -r rb rn rp rs < "$state/active.remove.owner" || fail unknown_owner_read
+[ "$rn" = "$trial" ] && num "$rp" && num "$rs" || fail unknown_owner_identity
+if wait "$stop_pid"; then fail unknown_proc_stop_succeeded; fi
+[ -f "$state/quarantine" ] && [ -f "$state/active" ] &&
+    [ ! -e "$state/active.remove.done" ] || fail unknown_proc_false_terminal
+rm /tmp/wmesh-pilot-ledger-vm-force-remove-proc-unknown \
+   /tmp/wmesh-pilot-ledger-vm-pause-active-rm || fail unknown_proc_release
+wait_for unknown_late_remove late_removed
+if /bin/sh "$proto" disarm "$trial" > "$out/$trial-disarm.txt" 2>&1; then
+    fail unknown_proc_disarm_succeeded
+fi
+tar -cf "$out/$trial-quarantine-state.tar" -C /tmp/run "wmesh-pilot-ledger-vm-$trial" || fail unknown_archive
+rm "$init" || fail unknown_init_cleanup
+rm -r "$state" || fail unknown_state_cleanup
+echo ledger_remove_unknown_proc_quarantine=passed
+
 for case_trial in 11111111111111111111111111111111 22222222222222222222222222222222 \
-                  33333333333333333333333333333333 44444444444444444444444444444444; do
+                  33333333333333333333333333333333 44444444444444444444444444444444 \
+                  77777777777777777777777777777777 88888888888888888888888888888888; do
     case_service=wmesh-pilot-ledger-vm-$case_trial
     [ "$(ubus -S call service list "{\"name\":\"$case_service\"}")" = '{}' ] || fail terminal_service
     no_watcher_process "$case_trial" || fail terminal_orphan_watcher
