@@ -30,7 +30,13 @@ cat > "$mock/ping" <<'MOCK'
 [ "$1" = '-I' ] && [ "$2" = wmbhsta0 ] || exit 2
 echo '64 bytes from 10.98.98.1: seq=0 ttl=64 time=1.0 ms'
 MOCK
-chmod 700 "$mock/ip" "$mock/ping"
+cat > "$mock/usleep" <<'MOCK'
+#!/bin/sh
+[ "$*" = 200000 ] || exit 2
+sleep 0.2
+MOCK
+chmod 700 "$mock/ip" "$mock/ping" "$mock/usleep"
+sleep 0.2 || guard_fail fractional_sleep
 set +e
 PATH="$mock:/usr/sbin:/usr/bin:/sbin:/bin" sh "$logger" "$boot" "$sha" 61 "$state" > "$mock/rejected.out" 2>&1
 rejected=$?
@@ -38,7 +44,10 @@ set -e
 [ "$rejected" -ne 0 ] && grep -q 'duration_out_of_range' "$mock/rejected.out" && [ ! -e "$state" ] || exit 1
 echo logger_v2_rejects_61_seconds=passed
 before=$(awk '{print int($1)}' /proc/uptime)
-PATH="$mock:/usr/sbin:/usr/bin:/sbin:/bin" sh "$logger" "$boot" "$sha" 60 "$state" > "$mock/stdout" 2> "$mock/stderr"
+if ! PATH="$mock:/usr/sbin:/usr/bin:/sbin:/bin" sh "$logger" "$boot" "$sha" 60 "$state" > "$mock/stdout" 2> "$mock/stderr"; then
+    cat "$mock/stderr" >&2
+    guard_fail logger_run
+fi
 after=$(awk '{print int($1)}' /proc/uptime)
 elapsed=$((after - before))
 [ "$elapsed" -ge 59 ] && [ "$elapsed" -le 63 ] || exit 1
