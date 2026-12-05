@@ -1,0 +1,41 @@
+name: T2 matched-service pilot ramp pure tests
+
+on:
+  push:
+    branches:
+      - test/t2-matched-ramp-pure-20261205
+    paths:
+      - .github/workflows/t2-matched-ramp-pure.yml
+      - tools/t2-matched-service-pilot-ramp-v1.py
+      - tools/test_t2_matched_service_pilot_ramp_v1.py
+      - tools/t2-matched-service-pilot-host-v1.py
+
+jobs:
+  pure-schedule:
+    if: github.ref == 'refs/heads/test/t2-matched-ramp-pure-20261205'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin inert sources and run pure schedule cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          sha256sum tools/t2-matched-service-pilot-ramp-v1.py \
+            tools/test_t2_matched_service_pilot_ramp_v1.py \
+            tools/t2-matched-service-pilot-host-v1.py | tee artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-service-pilot-ramp-v1.py | cut -d' ' -f1)" = d51f150fc5b635a620740630cb9aa863632eb1933d373c1e940c5319afb673be
+          test "$(sha256sum tools/test_t2_matched_service_pilot_ramp_v1.py | cut -d' ' -f1)" = 8810ef9c65eda4bfe31aebf3376542c0feb739a38ceb252d1f2f92e8bfdfbbc3
+          test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = f461ea8efa987f8b4c363ed49ee287dbb7d27e1edb4a61b2fe335da9ff204ecf
+          timeout 60s python3 tools/test_t2_matched_service_pilot_ramp_v1.py -v \
+            2>&1 | tee artifacts/pure-tests.txt
+          grep -q '^Ran 5 tests' artifacts/pure-tests.txt
+          grep -qx 'OK' artifacts/pure-tests.txt
+      - name: Preserve pure test receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-ramp-pure
+          path: artifacts/
+          if-no-files-found: error
