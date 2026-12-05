@@ -1,4 +1,9 @@
-# Root eth0 SSH rescue through relay .51 — draft, live NO-GO
+# Root eth0 SSH rescue through relay .51 — one-shot trial completed
+
+The reviewed one-shot trial completed and restored its baseline on 5 December;
+see `docs/validation/evidence/root-eth0-rescue51-live-2026-12-05/README.md`.
+This plan remains the source and preflight record. A persistent rule or
+repeat trial requires separate review.
 
 ## Read-only baseline, 5 December
 
@@ -90,18 +95,18 @@ changed. If a future persistent allow is wanted, use a separate reviewed
 UCI transaction with a fresh byte-for-byte backup; the November .39 backup
 does not represent current state.
 
-**Live NO-GO until** reviewer audits the frozen actor, local and disposable
-OpenWrt tests cover killed starter, late insert, blocked delete, watcher
-SIGKILL/procd respawn, SSH loss and exact cleanup, and an independent root
-management path plus verified `.51` to root authentication are in place.
+The initial live gate required independent review, disposable OpenWrt fault
+tests and a fresh exact root/.51 preflight. Those gates were met for one
+bounded trial. A persistent rule, a replay or a fault-injected live trial
+remains outside this authorization.
 The 25-second deadline is a removal trigger, not a guarantee against a
 blocked kernel operation; quarantine requires operator recovery.
 
-The source-only `tools/test_t2_root_eth0_rescue_51_vm.sh` pins the actor and
+The `tools/test_t2_root_eth0_rescue_51_vm.sh` fixture pins the actor and
 init hashes, requires a disposable OpenWrt/QEMU identity and root-owned VM
 sentinel, and uses real procd with mocked iptables. It covers watcher
 SIGKILL/respawn, a pre-receipt child released after opener death, and a
-TERM-ignoring first delete. It has passed shell syntax only; Mac swap was
-above the 1 GB resource gate, so it has **not** run. The local five-case
-chain mock passed. A real stop/open interleaving, SSH loss and boot behavior
-also remain to be exercised before live use.
+TERM-ignoring first delete. Hosted OpenWrt run 47513559267 passed all six
+fault markers and the local five-case chain mock passed. The HUP case is a
+caller surrogate, and the lock-order case uses a synthetic FD8 holder;
+neither is a claim of real transport-loss or reboot survival.

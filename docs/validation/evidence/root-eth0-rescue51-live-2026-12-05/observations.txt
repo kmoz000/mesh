@@ -1,0 +1,73 @@
+Transcription of nonsecret tool outputs from the live session.
+These outputs were displayed by exec_command and copied here afterward;
+the original terminal stdout/stderr was not simultaneously tee'd to disk.
+The commands were run once. No rule replay was used to create this file.
+
+PRE (device root date -u: Sat Dec  5 11:20:20 UTC 2026)
+root boot: a01ba42e-d416-4c67-aec6-740f261a75d2
+root /etc/config/firewall SHA256: c53d9d8f9b64e49c9303984d39315e73fd87c448d29f843e90c284015ab84c63
+root iptables -w 2 -S zone_wan_input SHA256: aba97dfe56085b3c94cb3a2e269708a123810dd8089d860799b6da4558648eae
+root iptables -m mac -h rc=0
+root eth0: 192.168.24.250/24
+root neigh .245: 192.168.24.245 lladdr 00:03:7f:ba:db:af STALE
+root route get .245 from .250: 192.168.24.245 from 192.168.24.250 dev eth0 uid 0
+root default: default via 192.168.24.1 dev eth0 proto static src 192.168.24.250
+root netstat: tcp 0 0 0.0.0.0:22001 0.0.0.0:* LISTEN
+root eth0_unbridged_rc=0 stage_absent_rc=0 state_absent_rc=0
+root rescue ubus service list: {}
+root root_ap running: true; wmbh0 AP channel129 6595MHz width160MHz
+root probe rc: .51 eth5=0; 1.1.1.1=0; .39 primary=0; .51 primary=0
+.51 boot: 93863bf9-8cc2-4707-9277-6dede153739b
+.51 eth5 MAC: 00:03:7f:ba:db:af; address 192.168.24.245/24
+.51 route get .250 from .245: 192.168.24.250 from 192.168.24.245 dev eth5 uid 0
+.51 defaults: metric100 via 10.98.99.1 wmbhsta0; metric300 via 10.99.99.1 wmbhsta1; metric500 via 192.168.24.1 eth5
+.51 wmbhsta0: bssid=02:03:7f:12:fe:f0 freq=6595 wpa_state=COMPLETED
+.51 wmbhsta1: bssid=06:03:7f:12:37:37 freq=5745 wpa_state=COMPLETED
+
+STAGE/ARM/OPEN (device open UTC time was not separately captured)
+stage/stat: 0:700; trial.sh 0:755; watcher init 0:755
+trial.sh SHA256: fc720a8092382ccfa32cdcf8c14b398f3241ecd1e72ad9a5255f7ca15ea49549
+watch init SHA256: 23b1e8ad9fcfc1231ddea51a95a2384045932f94341281e039d188738946cfea
+rescue=preflight_ok
+rescue=armed
+rule=absent
+watch=yes
+stopped=no
+watch.ready: a01ba42e-d416-4c67-aec6-740f261a75d2 24237 21234887
+rescue=open
+deadline monotonic seconds: 212385
+iptables -S zone_wan_input line 2:
+-A zone_wan_input -m comment --comment "!fw3: Custom wan input rule chain" -j input_wan_rule
+iptables -S zone_wan_input line 3 (position 2):
+-A zone_wan_input -s 192.168.24.245/32 -d 192.168.24.250/32 -i eth0 -p tcp -m mac --mac-source 00:03:7F:BA:DB:AF -m tcp --dport 22001 -m conntrack --ctstate NEW -m comment --comment wmesh-root-eth0-rescue-51-20261205 -j ACCEPT
+iptables -L zone_wan_input tagged counter:
+2        1    60 ACCEPT tcp -- eth0 * 192.168.24.245 192.168.24.250 MAC 00:03:7F:BA:DB:AF tcp dpt:22001 ctstate NEW /* wmesh-root-eth0-rescue-51-20261205 */
+Mac tunnel authenticated root SSH_CONNECTION:
+SSH_CONNECTION=192.168.24.245 42182 192.168.24.250 22001
+rescue=stop_requested
+Immediate verify result: rescue_error=not_stopped
+Immediate disarm result: rescue_error=not_stopped
+Immediate status: rule=present watch=yes stopped=no
+After a 2-second wait: rule=absent watch=yes stopped=yes
+rescue=verified_stopped
+rescue=disarmed
+Mac SSH control exit: Exit request sent.; ctl_removed_rc=0
+
+POST (device root date -u: Sat Dec  5 11:22:59 UTC 2026)
+root /etc/config/firewall SHA256: c53d9d8f9b64e49c9303984d39315e73fd87c448d29f843e90c284015ab84c63
+root iptables -w 2 -S zone_wan_input SHA256: aba97dfe56085b3c94cb3a2e269708a123810dd8089d860799b6da4558648eae
+tag_present_rc=1
+rescue ubus service list: {}
+status: rule=absent watch=no stopped=yes
+quarantine_absent_rc=0
+insert.pid=exited_or_reused delete.pid=exited_or_reused open.owner=exited_or_reused watch.ready=exited_or_reused
+root eth0_unbridged_rc=0; root_ap running=true; wmbh0 AP channel129 6595MHz width160MHz
+root default: default via 192.168.24.1 dev eth0 proto static src 192.168.24.250
+root probe rc: .51 eth5=0; 1.1.1.1=0; .39 primary=0; .51 primary=0
+.51 defaults: metric100 wmbhsta0; metric300 wmbhsta1; metric500 eth5
+.51 wmbhsta0: bssid=02:03:7f:12:fe:f0 freq=6595 wpa_state=COMPLETED
+.51 wmbhsta1: bssid=06:03:7f:12:37:37 freq=5745 wpa_state=COMPLETED
+.51 unbridged_eth5_rc=0 unbridged_wmbhsta0_rc=0 unbridged_wmbhsta1_rc=0
+.39 default: default via 10.98.98.1 dev wmbhsta0 metric 100
+.39 wmbhsta0: bssid=02:03:7f:12:fe:f0 freq=6595 wpa_state=COMPLETED
+.39 primary_unbridged_rc=0
