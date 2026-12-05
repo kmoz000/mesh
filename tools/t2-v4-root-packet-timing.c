@@ -183,6 +183,32 @@ int main(int argc, char **argv) {
             msg.msg_namelen < sizeof(from)) {
             reason = "packet_truncated"; result = 3; break;
         }
+#ifdef V4_VM_DIAG
+        // VM diagnosis only: bounded header metadata, never packet payload.
+        if (scanned <= 8) {
+            size_t ihl = size > 0 ? (size_t)(packet[0] & 15) * 4 : 0;
+            unsigned sport = 0, dport = 0, udplen = 0;
+            if (size >= 28 && ihl >= 20 && ihl + 8 <= (size_t)size) {
+                sport = u16(packet + ihl);
+                dport = u16(packet + ihl + 2);
+                udplen = u16(packet + ihl + 4);
+            }
+            if (printf("# observed ifindex=%d pkttype=%u protocol=%u n=%zd version=%u ipproto=%u src=%u.%u.%u.%u dst=%u.%u.%u.%u frag=%u total=%u sport=%u dport=%u udplen=%u\n",
+                       from.sll_ifindex, (unsigned)from.sll_pkttype,
+                       (unsigned)ntohs(from.sll_protocol), size,
+                       size > 0 ? (unsigned)(packet[0] >> 4) : 0U,
+                       size > 9 ? (unsigned)packet[9] : 0U,
+                       size > 19 ? (unsigned)packet[12] : 0U, size > 19 ? (unsigned)packet[13] : 0U,
+                       size > 19 ? (unsigned)packet[14] : 0U, size > 19 ? (unsigned)packet[15] : 0U,
+                       size > 19 ? (unsigned)packet[16] : 0U, size > 19 ? (unsigned)packet[17] : 0U,
+                       size > 19 ? (unsigned)packet[18] : 0U, size > 19 ? (unsigned)packet[19] : 0U,
+                       size > 7 ? (unsigned)u16(packet + 6) : 0U,
+                       size > 3 ? (unsigned)u16(packet + 2) : 0U, sport, dport, udplen) < 0 ||
+                fflush(stdout) || ferror(stdout)) {
+                reason = "output_error"; result = 2; break;
+            }
+        }
+#endif
         unsigned source_port = 0, ip_bytes = 0;
         int kind = classify(&c, packet, (size_t)size, &from, &source_port, &ip_bytes);
         if (!kind) continue;
