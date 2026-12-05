@@ -1,0 +1,52 @@
+name: T2 root UDP ingress capture ARM build
+
+on:
+  push:
+    branches:
+      - test/t2-v2-probe-vm-*
+    paths:
+      - .github/workflows/t2-root-udp-ingress-capture.yml
+      - tools/t2-root-udp-ingress-capture.c
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-gate:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile native static aarch64 capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p capture-artifacts
+          cc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o capture-artifacts/t2-root-udp-ingress-capture tools/t2-root-udp-ingress-capture.c
+          file capture-artifacts/t2-root-udp-ingress-capture | tee capture-artifacts/file.txt
+          sha256sum tools/t2-root-udp-ingress-capture.c capture-artifacts/t2-root-udp-ingress-capture \
+            | tee capture-artifacts/sha256.txt
+      - name: Fail closed on invalid bounds and boot
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +e
+          capture-artifacts/t2-root-udp-ingress-capture 61 x 1 2 3 \
+            >capture-artifacts/invalid-duration.stdout 2>capture-artifacts/invalid-duration.stderr
+          duration_rc=$?
+          capture-artifacts/t2-root-udp-ingress-capture 2 wrong-boot 1 2 3 \
+            >capture-artifacts/wrong-boot.stdout 2>capture-artifacts/wrong-boot.stderr
+          boot_rc=$?
+          set -e
+          test "$duration_rc" -eq 2
+          test "$boot_rc" -eq 2
+          ! grep -q 'ready=1' capture-artifacts/invalid-duration.stdout
+          ! grep -q 'ready=1' capture-artifacts/wrong-boot.stdout
+      - name: Preserve build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-root-udp-ingress-capture-${{ github.run_id }}
+          path: capture-artifacts/
+          if-no-files-found: warn
