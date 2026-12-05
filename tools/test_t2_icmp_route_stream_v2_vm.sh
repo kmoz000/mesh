@@ -5,9 +5,11 @@ sentinel=/tmp/wmesh-disposable-vm-authorized
 [ -f "$sentinel" ] && [ ! -L "$sentinel" ] &&
  [ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
  [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] || exit 2
-grep -qi qemu /sys/class/dmi/id/product_name 2>/dev/null || grep -qi qemu /proc/device-tree/model 2>/dev/null || exit 2
+{ cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
+  tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; } || exit 2
 ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 || exit 2
 for device in wmbhsta0 wmbhsta1 eth5; do [ ! -e "/sys/class/net/$device" ] || exit 2; done
+if lsmod | grep -Eq '^(wifi_3_0|qca_ol)[[:space:]]'; then exit 2; fi
 logger=${1:?pass staged logger source}
 [ -f "$logger" ] && [ ! -L "$logger" ] && [ "$(stat -c '%u:%a' "$logger")" = 0:700 ] || exit 2
 boot=$(cat /proc/sys/kernel/random/boot_id)
