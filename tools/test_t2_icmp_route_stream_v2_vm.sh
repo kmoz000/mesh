@@ -1,0 +1,45 @@
+#!/bin/sh
+# Disposable QEMU/OpenWrt only: exercise the bounded 60 s logger with mocked network tools.
+set -eu
+sentinel=/tmp/wmesh-disposable-vm-authorized
+[ -f "$sentinel" ] && [ ! -L "$sentinel" ] &&
+ [ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
+ [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] || exit 2
+grep -qi qemu /sys/class/dmi/id/product_name 2>/dev/null || grep -qi qemu /proc/device-tree/model 2>/dev/null || exit 2
+ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 || exit 2
+for device in wmbhsta0 wmbhsta1 eth5; do [ ! -e "/sys/class/net/$device" ] || exit 2; done
+logger=${1:?pass staged logger source}
+[ -f "$logger" ] && [ ! -L "$logger" ] && [ "$(stat -c '%u:%a' "$logger")" = 0:700 ] || exit 2
+boot=$(cat /proc/sys/kernel/random/boot_id)
+sha=$(sha256sum "$logger" | awk '{print $1}')
+state=/tmp/wmesh-icmp-route-v2-vm-test
+[ ! -e "$state" ] || exit 2
+mock=/tmp/wmesh-icmp-route-v2-vm-mock
+mkdir -m 700 "$mock"
+trap 'rm -rf "$mock" "$state"' EXIT
+cat > "$mock/ip" <<'MOCK'
+#!/bin/sh
+[ "$*" = '-4 route get 10.98.98.1' ] || exit 2
+echo '10.98.98.1 via 10.98.99.1 dev wmbhsta0 src 10.98.99.2'
+MOCK
+cat > "$mock/ping" <<'MOCK'
+#!/bin/sh
+[ "$1" = '-I' ] && [ "$2" = wmbhsta0 ] || exit 2
+echo '64 bytes from 10.98.98.1: seq=0 ttl=64 time=1.0 ms'
+MOCK
+chmod 700 "$mock/ip" "$mock/ping"
+set +e
+PATH="$mock:/usr/sbin:/usr/bin:/sbin:/bin" sh "$logger" "$boot" "$sha" 61 "$state" > "$mock/rejected.out" 2>&1
+rejected=$?
+set -e
+[ "$rejected" -ne 0 ] && grep -q 'duration_out_of_range' "$mock/rejected.out" && [ ! -e "$state" ] || exit 1
+echo logger_v2_rejects_61_seconds=passed
+before=$(awk '{print int($1)}' /proc/uptime)
+PATH="$mock:/usr/sbin:/usr/bin:/sbin:/bin" sh "$logger" "$boot" "$sha" 60 "$state" > "$mock/stdout" 2> "$mock/stderr"
+after=$(awk '{print int($1)}' /proc/uptime)
+elapsed=$((after - before))
+[ "$elapsed" -ge 59 ] && [ "$elapsed" -le 63 ] || exit 1
+grep -q "^ready=1 destination=10.98.98.1 boot=$boot duration_s=60 .*csv=$state/samples.csv$" "$mock/stderr" || exit 1
+grep -q "^icmp_route_summary samples=[0-9][0-9]* replies=[0-9][0-9]* losses=0 boot=$boot csv=$state/samples.csv$" "$mock/stderr" || exit 1
+[ "$(wc -l < "$state/samples.csv")" -ge 150 ] || exit 1
+echo logger_v2_60_seconds_bounded_mocked=passed
