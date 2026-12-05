@@ -218,6 +218,18 @@ clear_state() {
 	fi
 	rm -rf "$state"
 }
+disarm_or_diagnose() {
+	if PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" sh "$actor" disarm > "$fixture/disarm.out" 2>&1; then return 0; fi
+	cat "$fixture/disarm.out" >&2
+	ubus -S call service list '{"name":"wmesh-third-primary-probe-watch-v4"}' >&2 || :
+	if [ -f "$state/watch.ready" ]; then
+		cat "$state/watch.ready" >&2
+		read -r diag_boot diag_pid diag_start < "$state/watch.ready" || :
+		[ ! -r "/proc/$diag_pid/stat" ] || awk '{print "watch_proc_state=" $3 " start=" $22}' "/proc/$diag_pid/stat" >&2
+	fi
+	echo vm_disarm_failed >&2
+	exit 1
+}
 
 # 1. A killed watcher must respawn, drain a known insert receipt, then clean.
 reset_state
@@ -407,7 +419,7 @@ set -e
 	[ ! -f "$state/insert.intent" ] && [ ! -f "$fixture/rule-live" ] || {
 	echo expired_inject_not_rejected >&2; exit 1;
 }
-PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" sh "$actor" disarm >/dev/null
+disarm_or_diagnose
 wait_for service_absent
 clear_state
 echo v4_arm_expired_late_inject_rejected=passed
@@ -418,7 +430,7 @@ start_watch
 PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" sh "$actor" stop >/dev/null
 wait_for watch_idle
 PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" sh "$actor" verify_idle >/dev/null
-PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" sh "$actor" disarm >/dev/null
+disarm_or_diagnose
 wait_for service_absent
 clear_state
 echo v4_stop_before_insert_clean=passed

@@ -407,12 +407,17 @@ disarm)
 	read -r disarm_boot disarm_pid disarm_start < "$state/watch.ready" || fail watcher_receipt_unreadable
 	"$watch_init" stop || fail watcher_service_stop_failed
 	i=0
-	while [ "$i" -lt 5 ]; do
+	while [ "$i" -lt 15 ]; do
 		[ "$(watch_snapshot)" = '{}' ] && ! same_proc "$disarm_pid" "$disarm_start" && break
 		sleep 1; i=$((i+1))
 	done
-	[ "$i" -lt 5 ] && [ "$(watch_snapshot)" = '{}' ] &&
-	! same_proc "$disarm_pid" "$disarm_start" || fail watcher_service_or_process_still_alive
+	if [ "$i" -ge 15 ] || [ "$(watch_snapshot)" != '{}' ] || same_proc "$disarm_pid" "$disarm_start"; then
+		printf 'disarm_unresolved service=%s pid=%s expected_start=%s observed_start=%s observed_state=%s\n' \
+			"$(watch_snapshot 2>/dev/null || echo unreadable)" "$disarm_pid" "$disarm_start" \
+			"$(proc_start "$disarm_pid")" \
+			"$(awk '{print $3}' "/proc/$disarm_pid/stat" 2>/dev/null || echo absent)" >&2
+		fail watcher_service_or_process_still_alive
+	fi
 	echo primary_probe_loss=disarmed
 	;;
 status)

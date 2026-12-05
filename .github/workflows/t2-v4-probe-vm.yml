@@ -27,8 +27,8 @@ jobs:
           sudo apt-get install -y -qq qemu-system-arm qemu-utils
           mkdir -p vm-artifacts
           sha256sum tools/t2-third-primary-probe-loss-v4.sh tools/t2-third-primary-probe-watch-v4.init tools/test_t2_third_primary_probe_loss_v4_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/test_t2_third_primary_probe_loss_v4_vm.sh | cut -d' ' -f1)" = f9ab9e3e7895dfc1aed469bb0b5084226cfa8db1e79c02854288d0a032df6f7d
-          test "$(sha256sum tools/t2-third-primary-probe-loss-v4.sh | cut -d' ' -f1)" = bb14da6bed018ae71fa5dc3c85bf00c3d49dc27043e57f96fb9d49c04442f9bb
+          test "$(sha256sum tools/test_t2_third_primary_probe_loss_v4_vm.sh | cut -d' ' -f1)" = 39bcb6d84270be1f5fb35cf45b453f3798607e2ae1bfed5bf7454f084dbb56e3
+          test "$(sha256sum tools/t2-third-primary-probe-loss-v4.sh | cut -d' ' -f1)" = c44d887f58a26f46fe25441d4dc5f03c778b6bf8a9589dd9238623f833d77afa
           test "$(sha256sum tools/t2-third-primary-probe-watch-v4.init | cut -d' ' -f1)" = 711362e2db9a5d3b10594a1cb734a08de8cd612570cd369dde325decafe9345e
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
