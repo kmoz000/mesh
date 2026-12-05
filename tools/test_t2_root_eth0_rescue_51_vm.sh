@@ -130,6 +130,18 @@ wait_for() {
       ubus -S call service list '{"name":"wmesh-root-eth0-rescue-51-watch"}' 2>&1 | head -4 >&2 || :
       logread 2>/dev/null | tail -18 >&2 || :
       command -v flock >&2 || :
+      iptables -w 2 -S zone_wan_input | sha256sum >&2 || :
+      sed '/^case "$action" in$/,$d' "$actor" > "$mock/functions.sh"
+      (
+        . "$mock/functions.sh"
+        set +e
+        owned; echo "diag_owned=$?" >&2
+        rule_state; echo "diag_rule_state_rc=$?" >&2
+        chain_baseline; echo "diag_chain_baseline_rc=$?" >&2
+        exec 8> "$state/tx.lock"
+        flock -n 8; echo "diag_flock_rc=$?" >&2
+        flock -u 8
+      ) >&2 || :
       exit 1
     fi
     sleep 0.1

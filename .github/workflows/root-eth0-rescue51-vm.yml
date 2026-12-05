@@ -28,7 +28,7 @@ jobs:
           sha256sum tools/t2-root-eth0-rescue-51.sh tools/t2-root-eth0-rescue-51-watch.init tools/test_t2_root_eth0_rescue_51_vm.sh tools/test_t2_root_eth0_rescue_51.py | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-root-eth0-rescue-51.sh | cut -d' ' -f1)" = fc720a8092382ccfa32cdcf8c14b398f3241ecd1e72ad9a5255f7ca15ea49549
           test "$(sha256sum tools/t2-root-eth0-rescue-51-watch.init | cut -d' ' -f1)" = 23b1e8ad9fcfc1231ddea51a95a2384045932f94341281e039d188738946cfea
-          test "$(sha256sum tools/test_t2_root_eth0_rescue_51_vm.sh | cut -d' ' -f1)" = 791da0fd73303e38ca47010bc7a387083e145c903c16ad5314e861fb9a3a1be8
+          test "$(sha256sum tools/test_t2_root_eth0_rescue_51_vm.sh | cut -d' ' -f1)" = f7d45ed8b74b9ab88f1dd0c934d6a521079d8fa70a6bc40714a72c2886257d38
           test "$(sha256sum tools/test_t2_root_eth0_rescue_51.py | cut -d' ' -f1)" = 295f9df471fbff63fef0ff5ac631ceaedbc8f0a42202879dcbff8a002df10d37
           for script in tools/t2-root-eth0-rescue-51.sh tools/t2-root-eth0-rescue-51-watch.init tools/test_t2_root_eth0_rescue_51_vm.sh; do sh -n "$script"; done
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest tools.test_t2_root_eth0_rescue_51 -q
