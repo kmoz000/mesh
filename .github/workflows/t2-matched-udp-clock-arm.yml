@@ -103,7 +103,7 @@ jobs:
             'chown 0:0 /tmp/binaries/t2-matched-service-udp-clock /tmp/tools/test_t2_matched_service_udp_clock_vm.sh; chmod 700 /tmp/binaries/t2-matched-service-udp-clock; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
           expected=$(sha256sum binaries/t2-matched-service-udp-clock | cut -d' ' -f1)
           set +e
-          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
             "sh /tmp/tools/test_t2_matched_service_udp_clock_vm.sh /tmp/binaries/t2-matched-service-udp-clock $expected" \
             > clock-artifacts/guest.stdout 2> clock-artifacts/guest.stderr
           guest_rc=$?
