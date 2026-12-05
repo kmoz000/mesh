@@ -1,4 +1,5 @@
 // Tiny bounded pause for the disposable OpenWrt fixture; stock BusyBox omits usleep.
+#define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <stdlib.h>
 #include <time.h>

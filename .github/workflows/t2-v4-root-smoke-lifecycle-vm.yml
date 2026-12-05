@@ -27,7 +27,7 @@ jobs:
           sha256sum tools/t2-v4-root-smoke-supervisor.c tools/test_t2_v4_root_smoke_vm_leaf.c tools/test_t2_v4_root_smoke_vm_pause.c tools/test_t2_v4_root_smoke_lifecycle_vm.sh | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-v4-root-smoke-supervisor.c | cut -d' ' -f1)" = 633153661df7d7a5abab9d41b223675d54fd24c5504f57dffff30cdcbe9a59ef
           test "$(sha256sum tools/test_t2_v4_root_smoke_vm_leaf.c | cut -d' ' -f1)" = 307a8ae65feee117a571920d7c30e4c12f5b89612c76a576aebe5935bbb37ee2
-          test "$(sha256sum tools/test_t2_v4_root_smoke_vm_pause.c | cut -d' ' -f1)" = 99efd62112d3fd8e0765e511f78aa1e616c358befd4b5fa17f5db6be6302bcd0
+          test "$(sha256sum tools/test_t2_v4_root_smoke_vm_pause.c | cut -d' ' -f1)" = d8fbfb528e05ea45ae2bff7f4dcd8f1e1d65c05355c9b53ca4b71a88a2e679b8
           test "$(sha256sum tools/test_t2_v4_root_smoke_lifecycle_vm.sh | cut -d' ' -f1)" = bda14654ced484bb2d5124aa88896dd3d2cb09eac8c66f9c2ee76ba87fcb25f2
           sh -n tools/test_t2_v4_root_smoke_lifecycle_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-smoke-supervisor.c -o vm-artifacts/supervisor
