@@ -30,10 +30,10 @@ jobs:
             tools/test_t2_eth5_endpoint_observer.c \
             tools/test_t2_eth5_endpoint_udp.c \
             tools/test_t2_eth5_endpoint_observer_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-eth5-endpoint-observer.c | cut -d' ' -f1)" = dfe491d078345a3552be99da59b87f09450139957123862af9bfa83869dd51e7
+          test "$(sha256sum tools/t2-eth5-endpoint-observer.c | cut -d' ' -f1)" = 2822f81065fb67acaa2fd9695f8e5912f6290d45f7bdc2c6277a812d30aa85f6
           test "$(sha256sum tools/test_t2_eth5_endpoint_observer.c | cut -d' ' -f1)" = 4e53ea673446db96b50a09359089bbea3411f125ee507a71792ae5c9539a66b7
           test "$(sha256sum tools/test_t2_eth5_endpoint_udp.c | cut -d' ' -f1)" = 7763dda4a5fdf103676d72c57b3c33685c0696fe72e3afffb665540e056318c1
-          test "$(sha256sum tools/test_t2_eth5_endpoint_observer_vm.sh | cut -d' ' -f1)" = f58fa4dff03ceb5437ea976aa3441f1664ba576f6b92534de354c6dbdf6d836c
+          test "$(sha256sum tools/test_t2_eth5_endpoint_observer_vm.sh | cut -d' ' -f1)" = f4cc4a6f3ed3b336ba6d8a10ceb76bf4ad017a2593690ffd041a5953436d751b
           sh -n tools/test_t2_eth5_endpoint_observer_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o binaries/t2-eth5-endpoint-observer tools/t2-eth5-endpoint-observer.c

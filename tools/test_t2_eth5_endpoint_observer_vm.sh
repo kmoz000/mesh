@@ -71,4 +71,10 @@ grep -q ',ingress,' "$stage/capture.csv"
 grep -q 'matched=2 egress=1 ingress=1 local_port=39001 exit=0' "$stage/capture.err"
 test "$(grep -c ',540$' "$stage/capture.csv")" = 2
 ! grep -q 'WMO1' "$stage/capture.csv"
+elapsed_ms=$(sed -n 's/.* elapsed_ms=\([0-9][0-9]*\) .*/\1/p' "$stage/capture.err")
+cpu_user_us=$(sed -n 's/.* cpu_user_us=\([0-9][0-9]*\) .*/\1/p' "$stage/capture.err")
+cpu_sys_us=$(sed -n 's/.* cpu_sys_us=\([0-9][0-9]*\)$/\1/p' "$stage/capture.err")
+[ -n "$elapsed_ms" ] && [ "$elapsed_ms" -ge 20000 ] && [ "$elapsed_ms" -le 23000 ]
+[ -n "$cpu_user_us" ] && [ -n "$cpu_sys_us" ] &&
+[ "$((cpu_user_us + cpu_sys_us))" -le 2000000 ]
 printf '%s\n' fixture_passed

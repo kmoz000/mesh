@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/socket.h>
 #include <time.h>
 #include <unistd.h>
@@ -157,6 +158,7 @@ int main(int argc, char **argv) {
     if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
         perror("clock_gettime"); close(fd); return 2;
     }
+    const int64_t start_ns = nanoseconds(&now);
     const int64_t deadline = nanoseconds(&now) +
                              (int64_t)DURATION_SECONDS * 1000000000LL;
     if (setvbuf(stdout, NULL, _IOLBF, 0) ||
@@ -252,8 +254,22 @@ int main(int argc, char **argv) {
     }
     close(fd);
     if (fflush(stdout) || ferror(stdout)) { reason = "output_error"; result = 2; }
-    fprintf(stderr, "capture_summary reason=%s scanned=%u scanned_bytes=%zu matched=%u egress=%u ingress=%u local_port=%u exit=%d\n",
+    struct rusage usage;
+    int64_t elapsed_ms = -1, cpu_user_us = -1, cpu_sys_us = -1;
+    if (clock_gettime(CLOCK_MONOTONIC, &now) == 0)
+        elapsed_ms = (nanoseconds(&now) - start_ns) / 1000000LL;
+    if (getrusage(RUSAGE_SELF, &usage) == 0) {
+        cpu_user_us = (int64_t)usage.ru_utime.tv_sec * 1000000LL +
+                      usage.ru_utime.tv_usec;
+        cpu_sys_us = (int64_t)usage.ru_stime.tv_sec * 1000000LL +
+                     usage.ru_stime.tv_usec;
+    }
+    if (elapsed_ms < 0 || cpu_user_us < 0 || cpu_sys_us < 0) {
+        reason = "accounting_error";
+        result = 2;
+    }
+    fprintf(stderr, "capture_summary reason=%s scanned=%u scanned_bytes=%zu matched=%u egress=%u ingress=%u local_port=%u exit=%d elapsed_ms=%" PRId64 " cpu_user_us=%" PRId64 " cpu_sys_us=%" PRId64 "\n",
             reason, scanned, scanned_bytes, matched, egress, ingress,
-            ep.local_port, result);
+            ep.local_port, result, elapsed_ms, cpu_user_us, cpu_sys_us);
     return result;
 }
