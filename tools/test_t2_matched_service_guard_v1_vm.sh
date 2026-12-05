@@ -547,7 +547,7 @@ EOF
     bytes=${block_depth#bytes=}; bytes=${bytes%% *}
     capacity=${block_depth##*capacity=}
     if ! num "$bytes" || ! num "$capacity" ||
-       [ "$capacity" -le 4096 ] || [ "$bytes" -lt "$((capacity + 1) / 2)" ]; then
+       [ "$capacity" -le 4096 ] || [ "$bytes" -lt "$(( (capacity + 1) / 2 ))" ]; then
         block_reason=depth_below_half_capacity; return 1
     fi
     return 0
