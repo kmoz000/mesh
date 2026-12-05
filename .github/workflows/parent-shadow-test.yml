@@ -1,0 +1,32 @@
+name: Parent shadow ranker test
+
+on:
+  push:
+    branches:
+      - 'test/parent-shadow-*'
+    paths:
+      - '.github/workflows/parent-shadow-test.yml'
+      - 'internal/coord/parent_shadow*.go'
+
+permissions:
+  contents: read
+
+jobs:
+  parent-shadow:
+    if: startsWith(github.ref, 'refs/heads/test/parent-shadow-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test shadow parent ranking
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_gocache="$(mktemp -d)"
+          trap 'rm -rf "$task_gocache"' EXIT
+          export GOCACHE="$task_gocache"
+          export GOFLAGS='-p=4'
+          go test ./internal/coord -run '^TestEvaluateShadowParent' -count=1 -v
