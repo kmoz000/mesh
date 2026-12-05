@@ -31,7 +31,23 @@ ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 &&
     echo disposable_qemu_preflight_failed >&2; exit 2;
 }
 rx6= rx5= tx6= tx5= watch=
+matches_pid() {
+    [ -r "/proc/$1/stat" ] && [ -r "/proc/$1/cmdline" ] &&
+    [ "$(awk '{print $22}' "/proc/$1/stat")" = "$2" ] &&
+    [ "$(tr '\000' ' ' < "/proc/$1/cmdline")" = "$3" ]
+}
 cleanup() {
+    if [ -n "${wrapper_start:-}" ]; then
+        if [ -n "${blocked_pid:-}" ] &&
+           matches_pid "$blocked_pid" "$blocked_start" "$cmdline"; then
+            kill -TERM "$blocked_pid" 2>/dev/null || :
+        fi
+        if [ -n "$rx6" ] && [ "$rx6" != "${blocked_pid:-}" ] &&
+           matches_pid "$rx6" "$wrapper_start" "$wrapper_cmdline"; then
+            kill -TERM "$rx6" 2>/dev/null || :
+        fi
+        rx6=
+    fi
     for pid in "$watch" "$tx5" "$tx6" "$rx5" "$rx6"; do
         [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
     done
@@ -194,28 +210,78 @@ case "$cmdline" in
     *) echo blocked_pid_not_helper >&2; exit 1 ;;
 esac
 blocked_start=$(awk '{print $22}' "/proc/$blocked_pid/stat")
+wrapper_start=$(awk '{print $22}' "/proc/$rx6/stat")
+wrapper_cmdline=$(tr '\000' ' ' < "/proc/$rx6/cmdline")
 (
-    sleep 6
-    if [ -r "/proc/$blocked_pid/stat" ] &&
-       [ "$(awk '{print $22}' "/proc/$blocked_pid/stat")" = "$blocked_start" ] &&
-       { tr '\000' ' ' < "/proc/$blocked_pid/cmdline" |
-         grep -q "t2-dualflow-vm rx 6 $nonce $idx6"; }; then
-        cat "/proc/$blocked_pid/wchan" > "$stage/blocked-wchan.txt"
-        kill -TERM "$blocked_pid" 2>/dev/null || :
+    observed=0
+    attempt=0
+    while [ "$attempt" -lt 12 ]; do
+        attempt=$((attempt + 1))
+        if matches_pid "$blocked_pid" "$blocked_start" "$cmdline"; then
+            if cat "/proc/$blocked_pid/wchan" > "$stage/blocked-wchan.txt" 2>/dev/null &&
+               grep -q 'pipe' "$stage/blocked-wchan.txt" &&
+               matches_pid "$blocked_pid" "$blocked_start" "$cmdline"; then
+                observed=1
+                break
+            fi
+        fi
+        sleep 1
+    done
+    [ "$observed" = 1 ] || { echo pipe_not_observed > "$stage/blocked-watch.txt"; exit 1; }
+    matches_pid "$blocked_pid" "$blocked_start" "$cmdline" &&
+    matches_pid "$rx6" "$wrapper_start" "$wrapper_cmdline" ||
+        { echo tracked_process_changed > "$stage/blocked-watch.txt"; exit 1; }
+    kill -TERM "$blocked_pid" ||
+        { echo helper_term_failed > "$stage/blocked-watch.txt"; exit 1; }
+    if [ "$rx6" != "$blocked_pid" ]; then
+        matches_pid "$rx6" "$wrapper_start" "$wrapper_cmdline" &&
+        kill -TERM "$rx6" ||
+            { echo wrapper_term_failed > "$stage/blocked-watch.txt"; exit 1; }
     fi
+    echo 'blocked_pipe_observed=passed term_receipt=passed' > "$stage/blocked-watch.txt"
 ) & watch=$!
 "$helper" tx 6 "$nonce" "$brindex" \
     > "$stage/blocked-tx.csv" 2> "$stage/blocked-tx.err" & tx6=$!
-if wait "$rx6"; then echo blocked_stdout_not_guarded >&2; exit 1; fi
+set +e
+wait "$watch"; watch_status=$?
+set -e
+watch=
+[ "$watch_status" = 0 ] || { echo blocked_watcher_failed >&2; exit 1; }
+grep -qx 'blocked_pipe_observed=passed term_receipt=passed' "$stage/blocked-watch.txt"
+# Only wait after the exact wrapper is gone or a readable zombie; otherwise fail.
+attempt=0
+while [ "$attempt" -lt 3 ] && [ -e "/proc/$rx6" ]; do
+    [ -r "/proc/$rx6/stat" ] || { echo wrapper_proc_unreadable >&2; exit 1; }
+    [ "$(awk '{print $22}' "/proc/$rx6/stat")" = "$wrapper_start" ] ||
+        { echo wrapper_pid_changed >&2; exit 1; }
+    [ "$(awk '{print $3}' "/proc/$rx6/stat")" = Z ] && break
+    attempt=$((attempt + 1))
+    sleep 1
+done
+if [ -e "/proc/$rx6" ]; then
+    [ -r "/proc/$rx6/stat" ] || { echo wrapper_proc_unreadable >&2; exit 1; }
+    [ "$(awk '{print $22}' "/proc/$rx6/stat")" = "$wrapper_start" ] &&
+    [ "$(awk '{print $3}' "/proc/$rx6/stat")" = Z ] ||
+        { echo blocked_wrapper_survived >&2; exit 1; }
+fi
+set +e
+wait "$rx6"; blocked_status=$?
+set -e
+[ "$blocked_status" = 143 ] || { echo blocked_exit_not_term >&2; exit 1; }
 rx6=
 wait "$tx6" || :
 tx6=
-wait "$watch" || :
-watch=
 grep -q 'pipe' "$stage/blocked-wchan.txt"
-if [ -r "/proc/$blocked_pid/stat" ] &&
-   [ "$(awk '{print $22}' "/proc/$blocked_pid/stat")" = "$blocked_start" ]; then
-    echo exact_observer_pid_survived >&2; exit 1
+if [ -e "/proc/$blocked_pid" ]; then
+    [ -r "/proc/$blocked_pid/stat" ] || { echo helper_proc_unreadable >&2; exit 1; }
+    helper_stat=$(awk 'NF >= 22 {print $22 ":" $3}' "/proc/$blocked_pid/stat") ||
+        { echo helper_proc_unreadable >&2; exit 1; }
+    helper_seen_start=${helper_stat%%:*}
+    helper_seen_state=${helper_stat#*:}
+    case "$helper_seen_start" in ''|*[!0-9]*) echo helper_proc_malformed >&2; exit 1;; esac
+    case "$helper_seen_state" in [A-Za-z]) : ;; *) echo helper_proc_malformed >&2; exit 1;; esac
+    [ "$helper_seen_start" != "$blocked_start" ] ||
+        { echo exact_observer_pid_survived >&2; exit 1; }
 fi
 exec 9>&-
 echo stdout_hang_watchdog=passed

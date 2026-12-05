@@ -28,7 +28,7 @@ jobs:
             tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-dualflow-udp.c | cut -d' ' -f1)" = 4866ca84cd3323c5f75e4a31a9dede9d21a365db279863d60f36fc6ca8617e25
           test "$(sha256sum tools/test_t2_dualflow_probe.c | cut -d' ' -f1)" = a9b2dfd86ac1805d9b5bfaf112e4ca42197ea4da24f9df013fa0d50cfc7bf50d
-          test "$(sha256sum tools/test_t2_dualflow_vm.sh | cut -d' ' -f1)" = 6276ecb9393da4f0bd3b66a4a8c67ea17364fbb89acc1c303afca5d4e384795d
+          test "$(sha256sum tools/test_t2_dualflow_vm.sh | cut -d' ' -f1)" = 964670ef3b400766b3ee4e7e8b018d71583c994a0f76028a0847e874294e9fa6
           sh -n tools/test_t2_dualflow_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o binaries/t2-dualflow-production tools/t2-dualflow-udp.c
