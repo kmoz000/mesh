@@ -28,7 +28,7 @@ jobs:
           echo '1aa84447764cdfc16cdfd56e84c3ca7e54444c0fe49f604fd4a59815a46f437f  tools/t2_matched_service_icmp_analysis.py' | sha256sum -c -
           echo '32a61ff45a5927d521696f82471a6dd25ee8d460caa5f589b4868e4bcebbaa2c  tools/test_t2_matched_service_icmp_analysis.py' | sha256sum -c -
           echo '300f3552580f3fe89d790e011d62f7878ffbfe006fc9304e0c52a6ac834387b8  tools/test_t2_matched_service_icmp_inject.c' | sha256sum -c -
-          echo '9f84628e4f209c90aab4be7ec0ccd4d376ad7c153a622407e07bf8ad62638cf4  tools/test_t2_matched_service_icmp_vm.sh' | sha256sum -c -
+          echo 'a0900d8484e3fc1f746658038ad12e13309c52e6c32bd0ac553cdd9542378b18  tools/test_t2_matched_service_icmp_vm.sh' | sha256sum -c -
           sh -n tools/test_t2_matched_service_icmp_vm.sh
           PYTHONDONTWRITEBYTECODE=1 python3 tools/test_t2_matched_service_icmp_analysis.py -q 2>&1 | tee vm-artifacts/pure-tests.txt
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o binaries/icmp-production tools/t2-matched-service-icmp-rtt.c

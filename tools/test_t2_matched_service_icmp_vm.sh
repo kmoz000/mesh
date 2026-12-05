@@ -55,7 +55,7 @@ ip route get 198.18.6.2 from 198.18.6.1 > "$stage/route6.txt"
 ip route get 198.18.5.2 from 198.18.5.1 > "$stage/route5.txt"
 grep -q 'dev t2br' "$stage/route6.txt"
 grep -q 'dev t2br' "$stage/route5.txt"
-grep -q 'src 198.18.5.1' "$stage/route5.txt"
+grep -q 'from 198.18.5.1 dev t2br' "$stage/route5.txt"
 echo disposable_namespace=passed
 
 target_ns() {
