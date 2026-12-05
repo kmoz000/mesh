@@ -1,5 +1,6 @@
 // Read-only nl80211 GET_INTERFACE dump for one exact T2 VIF/phy identity.
 // Sends only CTRL_CMD_GETFAMILY and NL80211_CMD_GET_INTERFACE.
+#define _POSIX_C_SOURCE 200809L
 #include <errno.h>
 #include <linux/genetlink.h>
 #include <linux/netlink.h>

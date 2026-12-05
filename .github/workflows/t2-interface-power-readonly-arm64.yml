@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           mkdir -p evidence/binaries
           sha256sum tools/t2_nl80211_interface_power_readonly.c | tee evidence/source-sha256.txt
-          test "$(cut -d' ' -f1 evidence/source-sha256.txt)" = a69aa97788f1389863b851726ff7985bbc040c5814fd8642dbcd74382cd0cc70
+          test "$(cut -d' ' -f1 evidence/source-sha256.txt)" = 4c83c989f235d6d1de8428249a236e5327d5491f82b6b04c6a88f2b8014314dc
           test "$(uname -m)" = aarch64
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o evidence/binaries/t2-interface-power-readonly tools/t2_nl80211_interface_power_readonly.c
