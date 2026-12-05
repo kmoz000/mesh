@@ -1,0 +1,198 @@
+#!/bin/sh
+# Disposable ARM/OpenWrt QEMU only. Never stage on a T2.
+set -eu
+helper=$1
+probe=$2
+stage=$3
+sentinel=/tmp/wmesh-disposable-vm-authorized
+ns=t2df$$
+nonce=0123456789abcdeffedcba9876543210
+overlap_ns() {
+    start=$1
+    [ "$3" -le "$start" ] || start=$3
+    end=$2
+    [ "$4" -ge "$end" ] || end=$4
+    echo "$((end - start))"
+}
+[ "$(overlap_ns 100 200 300 400)" -le 0 ] ||
+    { echo disjoint_overlap_bug >&2; exit 2; }
+[ "$(overlap_ns 100 400 200 500)" = 200 ] ||
+    { echo overlap_math_bug >&2; exit 2; }
+[ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
+[ -f "$sentinel" ] && [ ! -L "$sentinel" ] &&
+[ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
+[ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
+[ ! -e /sys/class/net/wmbhsta0 ] && [ ! -e /sys/class/net/t2br ] &&
+[ ! -e "$stage" ] && [ ! -e "/var/run/netns/$ns" ] &&
+{ cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
+  tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; } &&
+ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 &&
+[ -x "$helper" ] && [ -x "$probe" ] || {
+    echo disposable_qemu_preflight_failed >&2; exit 2;
+}
+rx6= rx5= tx6= tx5= watch=
+cleanup() {
+    for pid in "$watch" "$tx5" "$tx6" "$rx5" "$rx6"; do
+        [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
+    done
+    ip netns del "$ns" 2>/dev/null || :
+    ip link del t2br 2>/dev/null || :
+    ip link del t26p 2>/dev/null || :
+    ip link del t25p 2>/dev/null || :
+}
+trap cleanup EXIT INT TERM
+mkdir -m 0700 "$stage"
+ip netns add "$ns"
+ip link add t2br type bridge
+ip link add t26p type veth peer name t26r
+ip link add t25p type veth peer name t25r
+ip link set t26r netns "$ns"
+ip link set t25r netns "$ns"
+ip link set t26p master t2br
+ip link set t25p master t2br
+ip addr add 198.18.6.1/30 dev t2br
+ip addr add 198.18.5.1/30 dev t2br
+ip link set t2br up
+ip link set t26p up
+ip link set t25p up
+ip -n "$ns" addr add 198.18.6.2/30 dev t26r
+ip -n "$ns" addr add 198.18.5.2/30 dev t25r
+ip -n "$ns" link set lo up
+ip -n "$ns" link set t26r up
+ip -n "$ns" link set t25r up
+# VM-only: avoid ARP flux between two unbridged relay interfaces.
+ip netns exec "$ns" sh -c 'echo 1 > /proc/sys/net/ipv4/conf/all/arp_ignore'
+brindex=$(cat /sys/class/net/t2br/ifindex)
+idx6=$(ip netns exec "$ns" cat /sys/class/net/t26r/ifindex)
+idx5=$(ip netns exec "$ns" cat /sys/class/net/t25r/ifindex)
+ip route get 198.18.6.2 from 198.18.6.1 > "$stage/route6.txt"
+ip route get 198.18.5.2 from 198.18.5.1 > "$stage/route5.txt"
+grep -q 'dev t2br' "$stage/route6.txt"
+grep -q 'dev t2br' "$stage/route5.txt"
+
+if ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx5" \
+    > "$stage/wrong-ifindex.out" 2> "$stage/wrong-ifindex.err"; then
+    echo wrong_ifindex_accepted >&2; exit 1
+fi
+! grep -q 'ready=1' "$stage/wrong-ifindex.out"
+echo wrong_ifindex_refused=passed
+
+ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx6" \
+    > "$stage/rx6.csv" 2> "$stage/rx6.err" & rx6=$!
+ip netns exec "$ns" "$helper" rx 5 "$nonce" "$idx5" \
+    > "$stage/rx5.csv" 2> "$stage/rx5.err" & rx5=$!
+sleep 1
+grep -q 'ready=1 role=rx flow=6' "$stage/rx6.csv"
+grep -q 'ready=1 role=rx flow=5' "$stage/rx5.csv"
+echo dual_distinct_ip_same_port_bind=passed
+"$helper" tx 6 "$nonce" "$brindex" > "$stage/tx6.csv" 2> "$stage/tx6.err" & tx6=$!
+"$helper" tx 5 "$nonce" "$brindex" > "$stage/tx5.csv" 2> "$stage/tx5.err" & tx5=$!
+wait "$tx6"; tx6=
+wait "$tx5"; tx5=
+wait "$rx6"; rx6=
+wait "$rx5"; rx5=
+for band in 6 5; do
+    grep -q "flow=$band ifindex=.* exit=0" "$stage/rx$band.err" ||
+        grep -q "flow=$band ifindex=.* packets=.* exit=0" "$stage/rx$band.err"
+    rx_count=$(sed -n 's/.* packets=\([0-9][0-9]*\) bytes=.*/\1/p' "$stage/rx$band.err")
+    tx_count=$(sed -n 's/.* packets=\([0-9][0-9]*\) bytes=.*/\1/p' "$stage/tx$band.err")
+    test -n "$rx_count" && test -n "$tx_count"
+    [ "$rx_count" -ge 4000 ] && [ "$rx_count" -le 4167 ]
+    [ "$tx_count" -ge 4000 ] && [ "$tx_count" -le 4167 ]
+    [ "$((rx_count * 100))" -ge "$((tx_count * 99))" ]
+    test "$(grep -c "^rx,$band," "$stage/rx$band.csv")" = "$rx_count"
+done
+awk -F, -v i="$idx6" '$1=="rx" && $5 != i {exit 1}' "$stage/rx6.csv"
+awk -F, -v i="$idx5" '$1=="rx" && $5 != i {exit 1}' "$stage/rx5.csv"
+first6=$(sed -n 's/.* first_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/rx6.err")
+last6=$(sed -n 's/.* last_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/rx6.err")
+first5=$(sed -n 's/.* first_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/rx5.err")
+last5=$(sed -n 's/.* last_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/rx5.err")
+test -n "$first6" && test -n "$last6" && test -n "$first5" && test -n "$last5"
+[ "$(overlap_ns "$first6" "$last6" "$first5" "$last5")" -ge 8000000000 ]
+for band in 6 5; do
+    first=$(sed -n 's/.* first_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/tx$band.err")
+    last=$(sed -n 's/.* last_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/tx$band.err")
+    test -n "$first" && test -n "$last"
+    [ "$((last - first))" -ge 9000000000 ]
+    [ "$((last - first))" -lt 10000000000 ]
+done
+echo dual_ingress_ifindex_and_payload=passed
+
+# A valid payload from the wrong UDP source port must be rejected.
+ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx6" \
+    > "$stage/wrong-source.csv" 2> "$stage/wrong-source.err" & rx6=$!
+sleep 1
+grep -q 'ready=1' "$stage/wrong-source.csv"
+"$probe" wrong "$nonce"
+if wait "$rx6"; then echo wrong_source_accepted >&2; exit 1; fi
+rx6=
+grep -q 'packets=0 .*rejected=1 .*exit=3' "$stage/wrong-source.err"
+echo wrong_source_refused=passed
+
+# Receiver must keep listening after all 4167 packets and catch a duplicate.
+ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx6" \
+    > "$stage/late-duplicate.csv" 2> "$stage/late-duplicate.err" & rx6=$!
+sleep 1
+"$helper" tx 6 "$nonce" "$brindex" \
+    > "$stage/late-tx.csv" 2> "$stage/late-tx.err" & tx6=$!
+wait "$tx6"; tx6=
+grep -q '^rx,6,0,' "$stage/late-duplicate.csv"
+"$probe" duplicate "$nonce"
+if wait "$rx6"; then echo late_duplicate_accepted >&2; exit 1; fi
+rx6=
+grep -q 'duplicates=1 .*exit=3' "$stage/late-duplicate.err"
+echo late_duplicate_refused=passed
+
+# Invalid datagrams must exhaust the receiver scan cap.
+ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx6" \
+    > "$stage/scan-cap.csv" 2> "$stage/scan-cap.err" & rx6=$!
+sleep 1
+"$probe" flood "$nonce"
+if wait "$rx6"; then echo scan_cap_accepted >&2; exit 1; fi
+rx6=
+grep -q '^dualflow_scan_cap=hit' "$stage/scan-cap.err"
+grep -q 'scanned=12000 .*exit=3' "$stage/scan-cap.err"
+echo scan_cap_refused=passed
+
+# A pipe with no reader may block stdout. Exact-PID watcher must stop it.
+mkfifo "$stage/blocked.fifo"
+exec 9<>"$stage/blocked.fifo"
+ip netns exec "$ns" sh -c 'echo "$$" > "$1"; exec "$2" rx 6 "$3" "$4"' \
+    sh "$stage/blocked-helper.pid" "$helper" "$nonce" "$idx6" \
+    > "$stage/blocked.fifo" 2> "$stage/blocked.err" & rx6=$!
+sleep 1
+blocked_pid=$(cat "$stage/blocked-helper.pid")
+case "$blocked_pid" in ''|*[!0-9]*) echo bad_blocked_pid >&2; exit 1;; esac
+cmdline=$(tr '\000' ' ' < "/proc/$blocked_pid/cmdline")
+case "$cmdline" in
+    *"t2-dualflow-vm rx 6 $nonce $idx6"*) : ;;
+    *) echo blocked_pid_not_helper >&2; exit 1 ;;
+esac
+blocked_start=$(awk '{print $22}' "/proc/$blocked_pid/stat")
+(
+    sleep 6
+    if [ -r "/proc/$blocked_pid/stat" ] &&
+       [ "$(awk '{print $22}' "/proc/$blocked_pid/stat")" = "$blocked_start" ] &&
+       { tr '\000' ' ' < "/proc/$blocked_pid/cmdline" |
+         grep -q "t2-dualflow-vm rx 6 $nonce $idx6"; }; then
+        cat "/proc/$blocked_pid/wchan" > "$stage/blocked-wchan.txt"
+        kill -TERM "$blocked_pid" 2>/dev/null || :
+    fi
+) & watch=$!
+"$helper" tx 6 "$nonce" "$brindex" \
+    > "$stage/blocked-tx.csv" 2> "$stage/blocked-tx.err" & tx6=$!
+if wait "$rx6"; then echo blocked_stdout_not_guarded >&2; exit 1; fi
+rx6=
+wait "$tx6" || :
+tx6=
+wait "$watch" || :
+watch=
+grep -q 'pipe' "$stage/blocked-wchan.txt"
+if [ -r "/proc/$blocked_pid/stat" ] &&
+   [ "$(awk '{print $22}' "/proc/$blocked_pid/stat")" = "$blocked_start" ]; then
+    echo exact_observer_pid_survived >&2; exit 1
+fi
+exec 9>&-
+echo stdout_hang_watchdog=passed
+echo fixture=passed
