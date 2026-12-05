@@ -3,6 +3,7 @@
 set -eu
 supervisor=$1
 mock_leaf=$2
+pause=$3
 sentinel=/tmp/wmesh-disposable-vm-authorized
 if [ "$(id -u)" != 0 ] || ! grep -qi openwrt /etc/os-release ||
    [ ! -f "$sentinel" ] || [ -L "$sentinel" ] ||
@@ -16,12 +17,11 @@ if [ "$(id -u)" != 0 ] || ! grep -qi openwrt /etc/os-release ||
    ! ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1; then
   echo disposable_openwrt_vm_sentinel_required >&2; exit 1
 fi
-for binary in "$supervisor" "$mock_leaf"; do
+for binary in "$supervisor" "$mock_leaf" "$pause"; do
   [ -f "$binary" ] && [ ! -L "$binary" ] &&
   [ "$(stat -c '%u:%a' "$binary")" = 0:700 ] || exit 1
 done
-command -v usleep >/dev/null
-usleep 100000
+"$pause" 100000
 boot=$(cat /proc/sys/kernel/random/boot_id)
 bridge_index=$(cat /sys/class/net/br-lan/ifindex)
 [ -e /sys/class/net/wmbh1/ifindex ] || { echo vm_fake_wmbh1_missing >&2; exit 1; }
@@ -67,7 +67,7 @@ wait_file() {
   n=0
   while [ ! -s "$target" ]; do
     [ "$n" -lt 100 ] || { echo "vm_wait_file_timeout=$target" >&2; exit 1; }
-    usleep 100000
+    "$pause" 100000
     n=$((n+1))
   done
 }
@@ -75,7 +75,7 @@ wait_terminal() {
   n=0
   while ! grep -q '^terminal=' "$case_dir/watchdog.txt" 2>/dev/null; do
     [ "$n" -lt 100 ] || { echo "vm_terminal_timeout=$case_dir" >&2; exit 1; }
-    usleep 100000
+    "$pause" 100000
     n=$((n+1))
   done
 }
@@ -119,7 +119,7 @@ wait_exact_exit() {
   n=0
   until exited_exact "$target_pid" "$target_start"; do
     [ "$n" -lt 20 ] || { echo "vm_exact_exit_timeout=$target_pid" >&2; exit 1; }
-    usleep 100000
+    "$pause" 100000
     n=$((n+1))
   done
 }
@@ -233,7 +233,7 @@ watchdog=$role_pid
 watchdog_start=$role_start
 kill -KILL "$watchdog"
 wait "$parent" 2>/dev/null || :
-usleep 500000
+"$pause" 500000
 ! grep -q '^terminal=verified ' "$case_dir/watchdog.txt"
 exited_exact "$watchdog" "$watchdog_start"
 check_receipted_exits worker capture guard_before

@@ -8,6 +8,7 @@ on:
       - .github/workflows/t2-v4-root-smoke-lifecycle-vm.yml
       - tools/test_t2_v4_root_smoke_lifecycle_vm.sh
       - tools/test_t2_v4_root_smoke_vm_leaf.c
+      - tools/test_t2_v4_root_smoke_vm_pause.c
 
 permissions:
   contents: read
@@ -23,14 +24,16 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p vm-artifacts
-          sha256sum tools/t2-v4-root-smoke-supervisor.c tools/test_t2_v4_root_smoke_vm_leaf.c tools/test_t2_v4_root_smoke_lifecycle_vm.sh | tee vm-artifacts/source-sha256.txt
+          sha256sum tools/t2-v4-root-smoke-supervisor.c tools/test_t2_v4_root_smoke_vm_leaf.c tools/test_t2_v4_root_smoke_vm_pause.c tools/test_t2_v4_root_smoke_lifecycle_vm.sh | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-v4-root-smoke-supervisor.c | cut -d' ' -f1)" = 633153661df7d7a5abab9d41b223675d54fd24c5504f57dffff30cdcbe9a59ef
           test "$(sha256sum tools/test_t2_v4_root_smoke_vm_leaf.c | cut -d' ' -f1)" = 307a8ae65feee117a571920d7c30e4c12f5b89612c76a576aebe5935bbb37ee2
-          test "$(sha256sum tools/test_t2_v4_root_smoke_lifecycle_vm.sh | cut -d' ' -f1)" = 46c51defd7170e58cc3e8e65e9c1804fb7404c18ad280c38fbefea29b7c365f3
+          test "$(sha256sum tools/test_t2_v4_root_smoke_vm_pause.c | cut -d' ' -f1)" = 99efd62112d3fd8e0765e511f78aa1e616c358befd4b5fa17f5db6be6302bcd0
+          test "$(sha256sum tools/test_t2_v4_root_smoke_lifecycle_vm.sh | cut -d' ' -f1)" = bda14654ced484bb2d5124aa88896dd3d2cb09eac8c66f9c2ee76ba87fcb25f2
           sh -n tools/test_t2_v4_root_smoke_lifecycle_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-smoke-supervisor.c -o vm-artifacts/supervisor
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_root_smoke_vm_leaf.c -o vm-artifacts/mock-leaf
-          sha256sum vm-artifacts/supervisor vm-artifacts/mock-leaf | tee vm-artifacts/binary-sha256.txt
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_root_smoke_vm_pause.c -o vm-artifacts/pause
+          sha256sum vm-artifacts/supervisor vm-artifacts/mock-leaf vm-artifacts/pause | tee vm-artifacts/binary-sha256.txt
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-arm qemu-utils
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
@@ -66,15 +69,15 @@ jobs:
           ssh $ssh_opts root@127.0.0.1 'mkdir -p /tmp/tools'
           tar -cf - tools/test_t2_v4_root_smoke_lifecycle_vm.sh | ssh $ssh_opts root@127.0.0.1 'tar -xf - -C /tmp'
           scp -O -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes \
-            vm-artifacts/supervisor vm-artifacts/mock-leaf root@127.0.0.1:/tmp/tools/
+            vm-artifacts/supervisor vm-artifacts/mock-leaf vm-artifacts/pause root@127.0.0.1:/tmp/tools/
           ssh $ssh_opts root@127.0.0.1 \
-            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized /tmp/tools/supervisor /tmp/tools/mock-leaf; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chmod 0700 /tmp/tools/supervisor /tmp/tools/mock-leaf'
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized /tmp/tools/supervisor /tmp/tools/mock-leaf /tmp/tools/pause; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chmod 0700 /tmp/tools/supervisor /tmp/tools/mock-leaf /tmp/tools/pause'
           ssh $ssh_opts root@127.0.0.1 \
-            'printf "stat="; command -v stat || :; printf "usleep="; command -v usleep || :; ls -ldn /tmp/wmesh-disposable-vm-authorized /tmp/tools/supervisor /tmp/tools/mock-leaf; cat /proc/device-tree/model 2>/dev/null || :' \
+            'printf "stat="; command -v stat || :; ls -ldn /tmp/wmesh-disposable-vm-authorized /tmp/tools/supervisor /tmp/tools/mock-leaf /tmp/tools/pause; cat /proc/device-tree/model 2>/dev/null || :' \
             | tee vm-artifacts/guest-preflight.txt
           set +e
           timeout 180 ssh $ssh_opts root@127.0.0.1 \
-            'sh -x /tmp/tools/test_t2_v4_root_smoke_lifecycle_vm.sh /tmp/tools/supervisor /tmp/tools/mock-leaf' \
+            'sh -x /tmp/tools/test_t2_v4_root_smoke_lifecycle_vm.sh /tmp/tools/supervisor /tmp/tools/mock-leaf /tmp/tools/pause' \
             2>&1 | tee vm-artifacts/vm-results.txt
           vm_rc=$?
           set -e
