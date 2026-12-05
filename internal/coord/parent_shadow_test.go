@@ -12,26 +12,27 @@ func shadowNode(b byte) wmproto.NodeID { return wmproto.NodeID{b} }
 func shadowTrial() ShadowParentInput {
 	now := time.Unix(1_800_000_000, 0)
 	root, a, b := shadowNode(1), shadowNode(2), shadowNode(3)
-	edge := func(child, parent wmproto.NodeID) ShadowParentEdge {
-		return ShadowParentEdge{Child: child, Parent: parent, ObservedAt: now.Add(-time.Minute), APIdentityVerified: true,
+	edge := func(child, parent wmproto.NodeID, window string) ShadowParentEdge {
+		return ShadowParentEdge{Child: child, Parent: parent, WindowID: window,
+			ObservedAt: now.Add(-time.Minute), APIdentityVerified: true,
 			BidirectionalForwarding: true, L2Isolated: true}
 	}
-	path := func(node wmproto.NodeID, low, high, p95low, p95high, lossLow, lossHigh uint32) ShadowPathMetric {
-		return ShadowPathMetric{Node: node, ObservedAt: now.Add(-time.Minute),
+	path := func(node wmproto.NodeID, window string, low, high, p95low, p95high, lossLow, lossHigh uint32) ShadowPathMetric {
+		return ShadowPathMetric{Node: node, WindowID: window, ObservedAt: now.Add(-time.Minute),
 			OfferedKbps: 600_000, Samples: 1_000, ConfidencePermille: 990, GoodputLowKbps: low,
 			GoodputHighKbps: high, P95LowUS: p95low, P95HighUS: p95high,
 			LossLowPPM: lossLow, LossHighPPM: lossHigh}
 	}
 	return ShadowParentInput{
 		Root: root, Now: now,
-		Current: ShadowParentTree{CohortID: "matched-load-1",
-			Edges: []ShadowParentEdge{edge(a, root), edge(b, root)},
-			Paths: []ShadowPathMetric{path(a, 500_000, 510_000, 4_000, 4_500, 100, 200),
-				path(b, 400_000, 410_000, 6_000, 6_500, 200, 300)}},
-		Challenger: ShadowParentTree{CohortID: "matched-load-1",
-			Edges: []ShadowParentEdge{edge(a, root), edge(b, a)},
-			Paths: []ShadowPathMetric{path(a, 500_000, 510_000, 4_000, 4_500, 100, 200),
-				path(b, 450_000, 460_000, 5_000, 5_500, 100, 200)}},
+		Current: ShadowParentTree{CohortID: "matched-load-1", WindowID: "star-block-1",
+			Edges: []ShadowParentEdge{edge(a, root, "star-block-1"), edge(b, root, "star-block-1")},
+			Paths: []ShadowPathMetric{path(a, "star-block-1", 500_000, 510_000, 4_000, 4_500, 100, 200),
+				path(b, "star-block-1", 400_000, 410_000, 6_000, 6_500, 200, 300)}},
+		Challenger: ShadowParentTree{CohortID: "matched-load-1", WindowID: "chain-block-1",
+			Edges: []ShadowParentEdge{edge(a, root, "chain-block-1"), edge(b, a, "chain-block-1")},
+			Paths: []ShadowPathMetric{path(a, "chain-block-1", 500_000, 510_000, 4_000, 4_500, 100, 200),
+				path(b, "chain-block-1", 450_000, 460_000, 5_000, 5_500, 100, 200)}},
 		Recovery: []ShadowRecovery{{Node: b, VerifiedAt: now.Add(-time.Minute),
 			IndependentManagement: true, RollbackArmed: true, RollbackTested: true}},
 		Policy: ShadowParentPolicy{MaxAge: 5 * time.Minute, MinSamples: 1_000, MinConfidencePermille: 990,
@@ -56,6 +57,15 @@ func TestEvaluateShadowParentAbstainsWithoutProof(t *testing.T) {
 		{"candidate edge observation is stale", func(in *ShadowParentInput) {
 			in.Challenger.Edges[1].ObservedAt = in.Now.Add(-time.Hour)
 		}, "invalid_challenger_tree"},
+		{"same window reused for both trees", func(in *ShadowParentInput) {
+			in.Challenger.WindowID = in.Current.WindowID
+		}, "invalid_measurement_window"},
+		{"candidate edge from another window", func(in *ShadowParentInput) {
+			in.Challenger.Edges[1].WindowID = in.Current.WindowID
+		}, "invalid_challenger_tree"},
+		{"candidate path from another window", func(in *ShadowParentInput) {
+			in.Challenger.Paths[1].WindowID = in.Current.WindowID
+		}, "challenger_measurement_incomplete"},
 		{"candidate link enters a bridge", func(in *ShadowParentInput) {
 			in.Challenger.Edges[1].L2Isolated = false
 		}, "invalid_challenger_tree"},
