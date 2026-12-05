@@ -19,7 +19,7 @@ init=$stage/$service
 # VM-compiled ARM64 is pinned here; live stage still requires separate ABI,
 # guard-fault, health and RTT review. This script is source-only.
 expected_sha=ebbd495c67080febbd9e56ff071dc2068165dd6060b02f29a72f19326206069b
-expected_rtt_sha=UNBUILT_SOURCE_ONLY
+expected_rtt_sha=f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 1
 
 fail() { echo "matched_service_error=$1" >&2; exit 1; }
@@ -56,6 +56,73 @@ lock_take() {
     done
 }
 lock_drop() { exec 9>&-; }
+ledger_scan() {
+    generation=0; last_watcher=
+    for entry in "$state"/watch.gen.*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        generation=$((generation+1))
+        sequence=$(printf '%06d' "$generation") || return 1
+        [ "$entry" = "$state/watch.gen.$sequence" ] &&
+            [ -f "$entry" ] && [ ! -L "$entry" ] &&
+            [ "$(stat -c '%u:%a:%h' "$entry" 9>&-)" = 0:600:1 ] || return 1
+        IFS= read -r line < "$entry" || return 1
+        [ "$(wc -l < "$entry" 9>&-)" -eq 1 ] &&
+            [ "$(wc -c < "$entry" 9>&-)" -eq "$((${#line}+1))" ] || return 1
+        set -- $line
+        [ "$#" -eq 5 ] && [ "$1" = "$boot" ] &&
+            [ "$2" = "$(cat "$state/nonce" 9>&-)" ] &&
+            [ "$3" = "$sequence" ] && num "$4" && num "$5" &&
+            [ "$line" = "$1 $2 $3 $4 $5" ] || return 1
+        if [ "$generation" -eq 1 ]; then
+            [ ! -e "$state/watch.initial" ] ||
+                [ "$(cat "$state/watch.initial" 9>&-)" = "$1 $2 $4 $5" ] || return 1
+        else
+            exact_gone "$previous_pid" "$previous_start" || return 1
+        fi
+        previous_pid=$4; previous_start=$5
+        last_watcher="$1 $2 $4 $5"
+    done
+}
+ledger_ready() {
+    ledger_scan && [ "$generation" -gt 0 ] &&
+        file_owned "$state/watch.ready" 600 &&
+        [ "$(cat "$state/watch.ready" 9>&-)" = "$last_watcher" ]
+}
+ledger_register() {
+    lock_take || return 1
+    if [ -e "$state/watch.freeze" ] || [ -e "$state/stop.request" ] ||
+       [ -e "$state/disarmed" ] || ! ledger_scan; then
+        lock_drop; return 1
+    fi
+    if [ "$generation" -gt 0 ]; then
+        exact_gone "$previous_pid" "$previous_start" || { lock_drop; return 1; }
+    else
+        [ ! -e "$state/watch.initial" ] && [ ! -L "$state/watch.initial" ] || {
+            lock_drop; return 1;
+        }
+    fi
+    [ ! -L "$state/watch.ready" ] || { lock_drop; return 1; }
+    [ ! -e "$state/watch.ready" ] || file_owned "$state/watch.ready" 600 || {
+        lock_drop; return 1;
+    }
+    generation=$((generation+1))
+    [ "$generation" -le 999999 ] || { lock_drop; return 1; }
+    sequence=$(printf '%06d' "$generation") || { lock_drop; return 1; }
+    entry=$state/watch.gen.$sequence
+    [ ! -e "$entry" ] && [ ! -L "$entry" ] || { lock_drop; return 1; }
+    # The exclusive create is the durable same-boot commit. An interrupted
+    # write leaves a malformed entry and prevents a later watcher launching.
+    ( set -C; printf '%s %s %s %s %s\n' "$boot" "$(cat "$state/nonce" 9>&-)" \
+        "$sequence" "$$" "$1" > "$entry" ) || { lock_drop; return 1; }
+    ledger_scan && [ "$last_watcher" = "$boot $(cat "$state/nonce" 9>&-) $$ $1" ] || {
+        lock_drop; return 1;
+    }
+    if [ "$generation" -eq 1 ]; then
+        printf '%s\n' "$last_watcher" > "$state/watch.initial" || { lock_drop; return 1; }
+    fi
+    printf '%s\n' "$last_watcher" > "$state/watch.ready" || { lock_drop; return 1; }
+    lock_drop
+}
 admission_lock() {
     path=/tmp/run/wmesh-matched-service-v1-$role-admission.lock
     [ ! -L "$path" ] || return 1
@@ -113,11 +180,26 @@ prior_idle() {
         [ -d "$prior" ] && [ ! -L "$prior" ] &&
             [ "$(stat -c '%u:%a' "$prior")" = 0:700 ] &&
             [ -f "$prior/disarmed" ] && [ -f "$prior/stopped" ] &&
-            [ ! -e "$prior/quarantine" ] &&
+            file_owned "$prior/watch.freeze" 600 &&
+            [ ! -e "$prior/active" ] && [ ! -L "$prior/active" ] &&
+            [ ! -e "$prior/quarantine" ] && [ ! -L "$prior/quarantine" ] &&
             [ "$(cat "$prior/boot")" = "$boot" ] || return 1
         previous=${prior##*/wmesh-matched-service-v1-$role-}
         [ "${#previous}" -eq 32 ] || return 1
         case "$previous" in *[!0-9a-f]*) return 1;; esac
+        original_state=$state; state=$prior
+        ledger_scan && [ "$generation" -gt 0 ] || { state=$original_state; return 1; }
+        for entry in "$prior"/watch.gen.*; do
+            read -r eb en es ep et < "$entry" || { state=$original_state; return 1; }
+            exact_gone "$ep" "$et" || { state=$original_state; return 1; }
+        done
+        file_owned "$prior/active.remove.intent" 600 &&
+            file_owned "$prior/active.remove.done" 600 &&
+            remove_owner && exact_gone "$remove_pid" "$remove_start" &&
+            [ "$(cat "$prior/active.remove.done")" = "$boot $previous $remove_pid $remove_start" ] || {
+                state=$original_state; return 1;
+            }
+        state=$original_state
         [ "$(ubus -S call service list "{\"name\":\"wmesh-matched-service-v1-$role-$previous-watch\"}")" = '{}' ] || return 1
         for prior_receipt in "$prior"/watch.ready; do
             [ -f "$prior_receipt" ] && [ ! -L "$prior_receipt" ] || return 1
@@ -214,11 +296,81 @@ EOF
     done
     children_gone
 }
+remove_owner() {
+    file_owned "$state/active.remove.owner" 600 || return 1
+    read -r rb rn remove_pid remove_start < "$state/active.remove.owner" || return 1
+    [ "$rb" = "$boot" ] && [ "$rn" = "$(cat "$state/nonce")" ] &&
+        num "$remove_pid" && num "$remove_start" &&
+        [ "$(cat "$state/active.remove.owner")" = "$rb $rn $remove_pid $remove_start" ]
+}
+bounded_active_remove() {
+    [ ! -L "$state/active" ] && [ ! -L "$state/active.remove.intent" ] &&
+        [ ! -L "$state/active.remove.owner" ] &&
+        [ ! -L "$state/active.remove.done" ] || return 1
+    if [ -e "$state/active.remove.done" ]; then
+        remove_owner && exact_gone "$remove_pid" "$remove_start" &&
+            [ ! -e "$state/active" ] || return 1
+        return 0
+    fi
+    if [ -e "$state/active.remove.intent" ]; then
+        file_owned "$state/active.remove.intent" 600 &&
+            [ "$(cat "$state/active.remove.intent")" = "$boot $(cat "$state/nonce")" ] &&
+            remove_owner || return 1
+    else
+        [ -e "$state/active" ] && file_owned "$state/active" 600 &&
+            [ ! -e "$state/active.remove.owner" ] || return 1
+        printf '%s %s\n' "$boot" "$(cat "$state/nonce")" > "$state/active.remove.intent" || return 1
+        sh -c '
+            state=$1; boot=$2; nonce=$3
+            p=$$; line=$(cat "/proc/$p/stat") || exit 2
+            tail=${line##*) }; set -- $tail
+            [ "$#" -ge 20 ] || exit 2
+            start=${20}
+            case "$start" in ""|*[!0-9]*) exit 2;; esac
+            printf "%s %s %s %s\n" "$boot" "$nonce" "$p" "$start" > "$state/active.remove.owner" || exit 2
+            exec /bin/rm "$state/active"
+        ' _ "$state" "$boot" "$(cat "$state/nonce")" &
+        spawned=$!
+        i=0
+        until remove_owner; do
+            i=$((i+1)); [ "$i" -le 3 ] || return 1
+            sleep 1
+        done
+        [ "$remove_pid" = "$spawned" ] || return 1
+    fi
+    i=0
+    until exact_gone "$remove_pid" "$remove_start"; do
+        i=$((i+1)); [ "$i" -le 3 ] || break
+        sleep 1
+    done
+    if ! exact_gone "$remove_pid" "$remove_start"; then
+        pair=$(proc_pair "$remove_pid") || return 1
+        read -r code current_start <<EOF
+$pair
+EOF
+        [ "$current_start" = "$remove_start" ] || return 1
+        kill -TERM "$remove_pid" 2>/dev/null || :
+        sleep 1
+    fi
+    if ! exact_gone "$remove_pid" "$remove_start"; then
+        pair=$(proc_pair "$remove_pid") || return 1
+        read -r code current_start <<EOF
+$pair
+EOF
+        [ "$current_start" = "$remove_start" ] || return 1
+        kill -KILL "$remove_pid" 2>/dev/null || :
+        sleep 1
+    fi
+    exact_gone "$remove_pid" "$remove_start" &&
+        [ ! -e "$state/active" ] && [ ! -L "$state/active" ] || return 1
+    printf '%s %s %s %s\n' "$boot" "$(cat "$state/nonce")" \
+        "$remove_pid" "$remove_start" > "$state/active.remove.done" || return 1
+}
 finish() {
     owned
     stop_children || return 1
     [ ! -e "$state/quarantine" ] || rm -f "$state/quarantine"
-    rm -f "$state/active"
+    bounded_active_remove || return 1
     : > "$state/stopped"
 }
 identity_ok() {
@@ -240,6 +392,7 @@ identity_ok() {
     done
 }
 watch_registered() {
+    ledger_ready || return 1
     listing=$(ubus -S call service list "{\"name\":\"$service\"}") || return 1
     running=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.running") || return 1
     pid=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.pid") || return 1
@@ -307,7 +460,9 @@ child_launch() {
 }
 reserve_launch() {
     lock_take || return 1
-    if [ ! -e "$state/active" ] || [ -e "$state/stop.request" ] ||
+    if ! ledger_ready || [ -e "$state/watch.freeze" ] || [ -L "$state/watch.freeze" ] ||
+       [ ! -e "$state/active" ] || [ -L "$state/active" ] ||
+       [ -e "$state/stop.request" ] ||
        [ -e "$state/stopped" ] || [ -e "$state/launch.5.intent" ] ||
        [ -e "$state/launch.6.intent" ] || [ -e "$state/launch.0.intent" ] ||
        [ -e "$state/launch.rtt.intent" ] ||
@@ -328,20 +483,12 @@ EOF
         : > "$state/initial.pause.entered"
         while [ -e "$pause" ]; do sleep 1; done
     fi
-    if [ ! -e "$state/watch.initial" ] && [ ! -L "$state/watch.initial" ]; then
-        temp=$state/watch.initial.$$
-        [ ! -e "$temp" ] && [ ! -L "$temp" ] || fail initial_temp_exists
-        printf '%s %s %s %s\n' "$boot" "$(cat "$state/nonce")" "$$" "$start" > "$temp"
-        if ! ln "$temp" "$state/watch.initial"; then
-            file_owned "$state/watch.initial" 600 || fail initial_receipt_collision
-        fi
-        rm -f "$temp"
-    fi
+    ledger_register "$start" || fail watcher_generation
     file_owned "$state/watch.initial" 600 || fail initial_receipt
     read -r ib in ip is < "$state/watch.initial" || fail initial_receipt
     [ "$ib" = "$boot" ] && [ "$in" = "$(cat "$state/nonce")" ] &&
         num "$ip" && num "$is" || fail initial_receipt
-    printf '%s %s %s %s\n' "$boot" "$(cat "$state/nonce")" "$$" "$start" > "$state/watch.ready"
+    ledger_ready || fail watcher_ledger
     deadline=$(cat "$state/deadline") || fail deadline_read
     num "$deadline" || fail deadline_invalid
     if [ -e "$state/launch.5.intent" ] || [ -e "$state/launch.6.intent" ] ||
@@ -530,6 +677,12 @@ disarm)
     owned
     [ -e "$state/stopped" ] && [ ! -e "$state/active" ] &&
         [ ! -e "$state/quarantine" ] && children_gone || fail not_terminal
+    file_owned "$state/active.remove.intent" 600 &&
+        [ "$(cat "$state/active.remove.intent")" = "$boot $(cat "$state/nonce")" ] &&
+        file_owned "$state/active.remove.done" 600 &&
+        remove_owner && exact_gone "$remove_pid" "$remove_start" &&
+        [ "$(cat "$state/active.remove.done")" = "$boot $(cat "$state/nonce") $remove_pid $remove_start" ] ||
+        fail active_remove_unverified
     file_owned "$state/watch.initial" 600 || fail arm_watcher_receipt
     read -r ib in ip is < "$state/watch.initial" || fail arm_watcher_receipt
     [ "$ib" = "$boot" ] && [ "$in" = "$(cat "$state/nonce")" ] &&
@@ -557,6 +710,17 @@ disarm)
     done
     listing=$(ubus -S call service list "{\"name\":\"$service\"}") || fail service_read
     [ "$listing" = '{}' ] || fail service_still_registered
+    lock_take || fail freeze_lock
+    ledger_scan && [ "$generation" -gt 0 ] || { lock_drop; fail generation_ledger; }
+    for entry in "$state"/watch.gen.*; do
+        read -r eb en es ep et < "$entry" || { lock_drop; fail generation_read; }
+        exact_gone "$ep" "$et" || { lock_drop; fail generation_alive; }
+    done
+    [ ! -e "$state/watch.freeze" ] && [ ! -L "$state/watch.freeze" ] || {
+        lock_drop; fail freeze_preexisting;
+    }
+    : > "$state/watch.freeze" || { lock_drop; fail freeze_write; }
+    lock_drop
     read -r rb2 rn2 rp2 rs2 < "$state/watch.ready" || fail watcher_receipt
     [ "$rb2" = "$boot" ] && [ "$rn2" = "$(cat "$state/nonce")" ] &&
         exact_gone "$rp2" "$rs2" || fail respawned_watcher_alive
