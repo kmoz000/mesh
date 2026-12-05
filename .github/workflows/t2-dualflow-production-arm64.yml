@@ -1,0 +1,92 @@
+name: T2 dual-flow production ARM64 artifact
+
+on:
+  push:
+    branches:
+      - test/t2-dualflow-prod-build-20261205
+    paths:
+      - .github/workflows/t2-dualflow-production-arm64.yml
+      - tools/t2-dualflow-udp.c
+
+permissions:
+  contents: read
+
+jobs:
+  production-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin source and build static production helper
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/binaries
+          sha256sum tools/t2-dualflow-udp.c | tee evidence/source-sha256.txt
+          test "$(cut -d' ' -f1 evidence/source-sha256.txt)" = 2c28fe33087874c5d05d593022940216ce05d39a55ebb62ddff17ffca5a318ca
+          test "$(uname -m)" = aarch64
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o evidence/binaries/t2-dualflow-production tools/t2-dualflow-udp.c
+          file evidence/binaries/t2-dualflow-production | tee evidence/binary-type.txt
+          grep -Eq 'ELF 64-bit .*ARM aarch64.*statically linked' evidence/binary-type.txt
+          readelf -l evidence/binaries/t2-dualflow-production > evidence/program-headers.txt
+          ! grep -q INTERP evidence/program-headers.txt
+          sha256sum evidence/binaries/t2-dualflow-production | tee evidence/binary-sha256.txt
+          { uname -a; gcc --version | head -n 1; } > evidence/build-host.txt
+      - name: Smoke production clock in disposable ARM64 OpenWrt VM
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > evidence/openwrt-sha256.txt
+          test "$(wc -l < evidence/openwrt-sha256.txt)" -eq 2
+          sha256sum -c evidence/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:evidence/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then
+              ready=yes; break
+            fi
+            sleep 1
+          done
+          test "$ready" = yes
+          tar -cf - -C evidence/binaries t2-dualflow-production |
+            timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no \
+              -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+              'tar -xf - -C /tmp'
+          timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o BatchMode=yes root@127.0.0.1 \
+            'sha256sum /tmp/t2-dualflow-production' | tee evidence/vm-binary-sha256.txt
+          test "$(cut -d' ' -f1 evidence/vm-binary-sha256.txt)" = \
+               "$(cut -d' ' -f1 evidence/binary-sha256.txt)"
+          clock=$(timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no \
+            -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            '/tmp/t2-dualflow-production clock')
+          printf '%s\n' "$clock" | tee evidence/vm-clock.txt
+          printf '%s\n' "$clock" | grep -Eq '^[0-9]+$'
+          test "$clock" -gt 0
+          printf 'vm_clock_smoke=passed\n' | tee evidence/RESULT.txt
+      - name: Preserve exact build and VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-dualflow-production-arm64
+          path: evidence/
+          if-no-files-found: error
