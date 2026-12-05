@@ -2,64 +2,43 @@ name: T2 matched load pilot guard disposable VM
 
 on:
   push:
-    branches:
-      - test/t2-matched-load-pilot-20261206
+    branches: [test/t2-matched-load-pilot-20261206]
     paths:
       - .github/workflows/t2-matched-load-pilot-vm.yml
+      - tools/t2-matched-service-guard-v1.sh
       - tools/t2-matched-service-pilot-host-v1.py
       - tools/test_t2_matched_load_pilot_source.py
-      - tools/t2-matched-service-guard-v1.sh
+      - tools/test_t2_matched_load_guard_vm.sh
       - tools/t2-matched-service-v1-root.init
-      - tools/t2-matched-service-v1-relay.init
-      - tools/t2-matched-service-fifo-depth-vm.c
-      - tools/test_t2_matched_service_guard_v1_vm.sh
-      - tools/t2_matched_pilot_guard_contract.py
-      - tools/test_t2_matched_pilot_guard_contract.py
-      - tools/test_t2_matched_pilot_guard_vm_archive.py
 
 permissions:
   contents: read
 
 jobs:
   procd-faults:
-    if: github.ref == 'refs/heads/test/t2-matched-load-pilot-20261206'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Pin source and build disposable FIFO observer
+      - name: Pin source and run host parser faults
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p vm-artifacts binaries
+          mkdir -p vm-artifacts
           sha256sum tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-pilot-host-v1.py \
             tools/test_t2_matched_load_pilot_source.py \
-            tools/t2-matched-service-v1-root.init \
-            tools/t2-matched-service-v1-relay.init \
-            tools/t2-matched-service-fifo-depth-vm.c \
-            tools/test_t2_matched_service_guard_v1_vm.sh \
-            tools/t2_matched_pilot_guard_contract.py \
-            tools/test_t2_matched_pilot_guard_contract.py \
-            tools/test_t2_matched_pilot_guard_vm_archive.py | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 3254ecacc17cf125c624d9e17a7b7bafc06b7c99743ad36f17894d8ce548f87a
-          test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
-          test "$(sha256sum tools/t2-matched-service-v1-relay.init | cut -d' ' -f1)" = f2d6c01c7d55b01bdbfa49ae70cd02c93582dfef6e261b81d39daca0e008c02e
-          test "$(sha256sum tools/t2-matched-service-fifo-depth-vm.c | cut -d' ' -f1)" = 199d5389ac2cb5228f9679607815fb008579715686624e19723659e030859238
-          test "$(sha256sum tools/test_t2_matched_service_guard_v1_vm.sh | cut -d' ' -f1)" = b4e0d21bd389af063640c7f191c4aa6919393f509428158134b9fe8beea61233
-          test "$(sha256sum tools/t2_matched_pilot_guard_contract.py | cut -d' ' -f1)" = 08e54bacaf4503c7d8c344a10ec362ad8e90cde357ec5ad05b5b55f9c84e7f91
-          test "$(sha256sum tools/test_t2_matched_pilot_guard_contract.py | cut -d' ' -f1)" = 709b0b3fff19bbad713c151bb01cb54a53e8f587322faa0a16724b567bce29a3
-          test "$(sha256sum tools/test_t2_matched_pilot_guard_vm_archive.py | cut -d' ' -f1)" = fdc0d8ae9d21bca19e6dc7600d8caf51486f795db6520233d15df456f36ae1f1
-          sh -n tools/t2-matched-service-guard-v1.sh \
-            tools/t2-matched-service-v1-root.init \
-            tools/t2-matched-service-v1-relay.init \
-            tools/test_t2_matched_service_guard_v1_vm.sh
-          PYTHONPATH=tools PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q test_t2_matched_pilot_guard_contract
+            tools/test_t2_matched_load_guard_vm.sh \
+            tools/t2-matched-service-v1-root.init | tee vm-artifacts/source-sha256.txt
+          awk 'NR==1 && $1=="3254ecacc17cf125c624d9e17a7b7bafc06b7c99743ad36f17894d8ce548f87a" {n++}
+               NR==2 && $1=="e4f97a511fe5f9db50a4636c4c8ccfbf20e42d2f14f326bc3b493e7a7c589219" {n++}
+               NR==3 && $1=="720a738efb342f41ca8a5485ae783e6f965837dda3da3a5f802eb52be81ad6cc" {n++}
+               NR==4 && $1=="6dcfee7af5262e31c7e68a64f29c4491d94424a9f9e895df54cf5d6a7340e739" {n++}
+               NR==5 && $1=="9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892" {n++}
+               END {exit n==5 ? 0 : 1}' vm-artifacts/source-sha256.txt
+          sh -n tools/t2-matched-service-guard-v1.sh tools/test_t2_matched_load_guard_vm.sh
           PYTHONDONTWRITEBYTECODE=1 python3 tools/test_t2_matched_load_pilot_source.py
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
-            -o binaries/fifo-depth-vm tools/t2-matched-service-fifo-depth-vm.c
-          sha256sum binaries/fifo-depth-vm | tee vm-artifacts/binary-sha256.txt
-      - name: Run bounded localhost QEMU fixture
+      - name: Run bounded localhost QEMU fault fixture
         shell: bash
         run: |
           set -euo pipefail
@@ -91,58 +70,30 @@ jobs:
           done
           test "$ready" = yes
           ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full kmod-veth coreutils-stat >/dev/null'
-          tar -cf - binaries/fifo-depth-vm \
-            tools/t2-matched-service-guard-v1.sh \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full coreutils-stat >/dev/null'
+          tar -cf - tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-v1-root.init \
-            tools/t2-matched-service-v1-relay.init \
-            tools/test_t2_matched_service_guard_v1_vm.sh | \
+            tools/test_t2_matched_load_guard_vm.sh | \
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
           ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'for script in /tmp/tools/test_t2_matched_service_guard_v1_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-relay.init /tmp/tools/t2-matched-service-v1-root.init; do sh -n "$script" || exit; done'
-          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/binaries/fifo-depth-vm; chmod 0700 /tmp/binaries/fifo-depth-vm; sha256sum /tmp/binaries/fifo-depth-vm' | tee vm-artifacts/vm-binary-sha256.txt
-          test "$(cut -d' ' -f1 vm-artifacts/binary-sha256.txt)" = "$(cut -d' ' -f1 vm-artifacts/vm-binary-sha256.txt)"
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
           set +e
-          timeout 360 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'sh /tmp/tools/test_t2_matched_service_guard_v1_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-relay.init /tmp/tools/t2-matched-service-v1-root.init /tmp/binaries/fifo-depth-vm /tmp/t2-matched-service-guard-fixture' \
+          timeout 180 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_matched_load_guard_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/t2-matched-load-guard-fixture' \
             2>&1 | tee vm-artifacts/vm-results.txt
           fixture_status=${PIPESTATUS[0]}
           timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'tar -cf - -C /tmp t2-matched-service-guard-fixture' | tar -xf - -C vm-artifacts
+            'tar -cf - -C /tmp t2-matched-load-guard-fixture' | tar -xf - -C vm-artifacts
           retrieval_status=("${PIPESTATUS[@]}")
           set -e
           printf 'fixture_status=%s retrieval_ssh=%s retrieval_tar=%s\n' "$fixture_status" "${retrieval_status[0]}" "${retrieval_status[1]}" | tee vm-artifacts/guest-status.txt
           test "${retrieval_status[0]}" -eq 0
           test "${retrieval_status[1]}" -eq 0
           test "$fixture_status" -eq 0
-          for marker in normal_stop normal_c_two_receivers watcher_respawn \
-            late_child_receipt stopped_watcher_recovery stop_launch_serialized \
-            launch_then_stop blocked_output_terminated term_resistant_child_drained \
-            pre_initial_respawn active_child_ubus_disconnect_recovered \
-            pid_start_stop_signal_preserved pid_start_identity \
-            failed_proc_read_rejected all_exact_terminal_receipts vm_network_restored; do
+          for marker in foreign_service_rejected three_generations \
+            stopped_watcher_no_false_terminal bounded_unlink_terminal load_guard_vm; do
             grep -qx "$marker=passed" vm-artifacts/vm-results.txt
           done
-          grep -qx 'fixture=passed' vm-artifacts/vm-results.txt
-          grep -qx 'pilot_three_generation_archive=passed' vm-artifacts/vm-results.txt
-          grep -qx 'snapshot_unreadable_proc_rejected=passed' vm-artifacts/vm-results.txt
-          PYTHONPATH=tools PYTHONDONTWRITEBYTECODE=1 python3 \
-            tools/test_t2_matched_pilot_guard_vm_archive.py \
-            vm-artifacts/t2-matched-service-guard-fixture/223344556677889900aabbccddeeff11-pilot-generations \
-            | tee vm-artifacts/pilot-archive-result.txt
-          grep -qx 'pilot_guard_vm_archive=passed' vm-artifacts/pilot-archive-result.txt
-          mutation=$(mktemp -d)
-          cp -a vm-artifacts/t2-matched-service-guard-fixture/223344556677889900aabbccddeeff11-pilot-generations/. "$mutation/"
-          printf 'malformed proc stat\n' > "$mutation/B.proc.stat"
-          if PYTHONPATH=tools PYTHONDONTWRITEBYTECODE=1 python3 \
-              tools/test_t2_matched_pilot_guard_vm_archive.py "$mutation" \
-              > vm-artifacts/pilot-malformed-proc.txt 2>&1; then
-            echo 'malformed_proc_false_accept' >&2
-            exit 1
-          fi
-          rm -rf "$mutation"
-          echo 'pilot_malformed_proc_rejected=passed' | tee vm-artifacts/pilot-mutation-result.txt
       - name: Preserve guest evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4

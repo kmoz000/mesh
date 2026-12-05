@@ -37,6 +37,7 @@ class FakeRun:
         self.foreign = False
         self.ssh_loss = False
         self.live_child = False
+        self.stopped_watcher = False
         self.history = [owner(41, 110), owner(42, 120)]
         self.files = {
             "watch.initial": self.history[0], "watch.ready": self.history[-1],
@@ -70,6 +71,8 @@ class FakeRun:
             return proc(pid, start, "T")
         if self.terminal or pid == 41:
             return "absent\n"
+        if self.stopped_watcher and pid == 42:
+            return proc(pid, start, "T")
         return proc(pid, start)
 
     def call(self, role, name, command, *, cleanup=False):
@@ -125,6 +128,12 @@ class SourceFaults(unittest.TestCase):
         run.live_child = True
         with self.assertRaisesRegex(pilot.TrialError, "terminal_process_live"):
             run.capture_guard("root", "terminal", terminal=True)
+
+    def test_stopped_watcher_blocks_active(self):
+        run = FakeRun()
+        run.stopped_watcher = True
+        with self.assertRaisesRegex(pilot.TrialError, "watcher_not_alive"):
+            run.capture_guard("root", "armed", terminal=False)
 
     def test_late_child_receipt_blocks_terminal(self):
         run = FakeRun(terminal=True)

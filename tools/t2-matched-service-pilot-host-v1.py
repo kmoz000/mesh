@@ -84,9 +84,7 @@ def owner_line(raw: bytes, boot: str, trial: str) -> tuple[int, int]:
     return int(match[1]), int(match[2])
 
 
-def proc_exact_exit(raw: str, pid: int, start: int) -> bool:
-    if raw == "absent\n":
-        return True
+def proc_state(raw: str, pid: int) -> tuple[str, int]:
     if not raw.endswith("\n") or raw.count("\n") != 1 or not raw.startswith(f"{pid} ("):
         raise TrialError("proc_stat_shape")
     end = raw.rfind(") ")
@@ -97,8 +95,14 @@ def proc_exact_exit(raw: str, pid: int, start: int) -> bool:
         raise TrialError("proc_stat_fields")
     if not fields[19].isdigit():
         raise TrialError("proc_stat_start")
-    actual_start = int(fields[19])
-    return actual_start != start or fields[0] in ("Z", "X", "x")
+    return fields[0], int(fields[19])
+
+
+def proc_exact_exit(raw: str, pid: int, start: int) -> bool:
+    if raw == "absent\n":
+        return True
+    state, actual_start = proc_state(raw, pid)
+    return actual_start != start or state in ("Z", "X", "x")
 
 
 def ledger_lines(entries: dict[str, bytes], boot: str, trial: str) -> tuple[bytes, ...]:
@@ -459,6 +463,8 @@ class Run:
             for name in ("watch.pre-stop", "watch.post-stop"):
                 raw = self.checked_state_file(role, name, tag, cleanup=True)
                 owner_line(raw, self.boots[role], self.trial)
+                if name == "watch.post-stop" and raw != ready:
+                    raise TrialError("post_stop_watcher_mismatch")
             remove_intent = self.checked_state_file(role, "active.remove.intent", tag,
                                                     cleanup=True)
             remove_owner = self.checked_state_file(role, "active.remove.owner", tag,
@@ -493,7 +499,9 @@ class Run:
             if (set(listing) != {self.service(role)} or instance.get("running") is not True or
                     instance.get("pid") != pid or instance.get("command") != expected_cmd):
                 raise TrialError("watcher_procd_identity")
-            if proc_exact_exit(self.proc_receipt(role, tag, pid, start), pid, start):
+            state, observed_start = proc_state(
+                self.proc_receipt(role, tag, pid, start), pid)
+            if observed_start != start or state not in ("R", "S", "D", "I"):
                 raise TrialError("watcher_not_alive")
             for prior_pid, prior_start in owners[:-1]:
                 if not proc_exact_exit(self.proc_receipt(role, tag, prior_pid, prior_start),
