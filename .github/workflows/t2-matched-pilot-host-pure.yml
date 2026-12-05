@@ -1,0 +1,48 @@
+name: T2 matched service pilot host pure tests
+
+on:
+  push:
+    branches:
+      - test/t2-matched-pilot-host-ci-20261205
+    paths:
+      - .github/workflows/t2-matched-pilot-host-pure.yml
+      - tools/t2-matched-service-pilot-host-v1.py
+      - tools/test_t2_matched_service_pilot_host_v1.py
+      - tools/t2_matched_service_icmp_analysis.py
+
+permissions:
+  contents: read
+
+jobs:
+  pure-receipts:
+    if: github.ref == 'refs/heads/test/t2-matched-pilot-host-ci-20261205'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact source pins and run pure receipt mutations
+        shell: bash
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+          PYTHONNOUSERSITE: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p pilot-host-artifacts
+          sha256sum tools/t2-matched-service-pilot-host-v1.py \
+            tools/test_t2_matched_service_pilot_host_v1.py \
+            tools/t2_matched_service_icmp_analysis.py |
+            tee pilot-host-artifacts/source-sha256.txt
+          echo '3c1dafc9bf94d3d761be9addf1c84518090c1a9f395f526322c3f42645f4a733  tools/t2-matched-service-pilot-host-v1.py' | sha256sum -c -
+          echo 'bb14885392ddd4d3a0338a26cd7ae168a0ae8c3771e7422bd7c5eaef6bf64b43  tools/test_t2_matched_service_pilot_host_v1.py' | sha256sum -c -
+          echo '1aa84447764cdfc16cdfd56e84c3ca7e54444c0fe49f604fd4a59815a46f437f  tools/t2_matched_service_icmp_analysis.py' | sha256sum -c -
+          timeout 120s python3 tools/test_t2_matched_service_pilot_host_v1.py -q \
+            2>&1 | tee pilot-host-artifacts/test-output.txt
+          echo pilot_host_pure_receipts=passed | tee pilot-host-artifacts/result.txt
+          sha256sum -c pilot-host-artifacts/source-sha256.txt
+      - name: Preserve source pins and test receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-pilot-host-pure
+          path: pilot-host-artifacts/
+          if-no-files-found: error
