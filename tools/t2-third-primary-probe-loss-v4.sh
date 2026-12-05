@@ -175,7 +175,7 @@ preflight() {
 	ping -c 1 -W 1 -I wmbhsta1 1.1.1.1 >/dev/null 2>&1 || fail standby_upstream_unreachable
 }
 
-watch_snapshot() { ubus call service list '{"name":"wmesh-third-primary-probe-watch-v4"}'; }
+watch_snapshot() { ubus -S call service list '{"name":"wmesh-third-primary-probe-watch-v4"}'; }
 watch_registered() {
 	watch_json=$(watch_snapshot) || return 1
 	run=$(jsonfilter -s "$watch_json" -e '@["wmesh-third-primary-probe-watch-v4"].instances.instance1.running') || return 1

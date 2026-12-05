@@ -249,8 +249,13 @@ done
 : > "$state/stop.request"
 wait_for watch_stopped
 stop_watch
+awk '/^watch_snapshot\(\) \{/ {print; exit}' "$actor" > "$fixture/watch-snapshot.function"
+PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" sh -c '. "$PROBE_VM_FIXTURE/watch-snapshot.function"; [ "$(watch_snapshot)" = "{}" ]' || {
+	echo compact_empty_watch_snapshot_failed >&2; exit 1;
+}
 clear_state
 echo v4_watcher_sigkill_procd_respawn=passed
+echo v4_compact_empty_watch_snapshot=passed
 
 # Exercise the exact spawn_xtables body without the actor's preflight, which
 # would otherwise inspect real QSDK interfaces absent from this VM.

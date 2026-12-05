@@ -27,8 +27,8 @@ jobs:
           sudo apt-get install -y -qq qemu-system-arm qemu-utils
           mkdir -p vm-artifacts
           sha256sum tools/t2-third-primary-probe-loss-v4.sh tools/t2-third-primary-probe-watch-v4.init tools/test_t2_third_primary_probe_loss_v4_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/test_t2_third_primary_probe_loss_v4_vm.sh | cut -d' ' -f1)" = 39bcb6d84270be1f5fb35cf45b453f3798607e2ae1bfed5bf7454f084dbb56e3
-          test "$(sha256sum tools/t2-third-primary-probe-loss-v4.sh | cut -d' ' -f1)" = c44d887f58a26f46fe25441d4dc5f03c778b6bf8a9589dd9238623f833d77afa
+          test "$(sha256sum tools/test_t2_third_primary_probe_loss_v4_vm.sh | cut -d' ' -f1)" = bc1cdf4e2180652f79ead3ef3e0f0fb72f92ca2d816dd2bfafd84e6bbf8780ab
+          test "$(sha256sum tools/t2-third-primary-probe-loss-v4.sh | cut -d' ' -f1)" = 1e2e452c054e6016cdf264ae5898bf535da6794d50f68005d451e3252380f611
           test "$(sha256sum tools/t2-third-primary-probe-watch-v4.init | cut -d' ' -f1)" = 711362e2db9a5d3b10594a1cb734a08de8cd612570cd369dde325decafe9345e
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
@@ -70,6 +70,7 @@ jobs:
             'sh /tmp/tools/test_t2_third_primary_probe_loss_v4_vm.sh /tmp/tools/t2-third-primary-probe-loss-v4.sh /tmp/tools/t2-third-primary-probe-watch-v4.init' \
             2>&1 | tee vm-artifacts/vm-fault-results.txt
           grep -q '^v4_watcher_sigkill_procd_respawn=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^v4_compact_empty_watch_snapshot=passed$' vm-artifacts/vm-fault-results.txt
           grep -q '^v4_pre_receipt_caller_sigkill=passed$' vm-artifacts/vm-fault-results.txt
           grep -q '^v4_late_insert_child_receipt=passed$' vm-artifacts/vm-fault-results.txt
           grep -q '^v4_hung_delete_quarantine_cleanup=passed$' vm-artifacts/vm-fault-results.txt
