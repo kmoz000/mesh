@@ -429,8 +429,11 @@ echo v4_stop_before_insert_clean=passed
 real_flock=$(command -v flock) || { echo flock_missing >&2; exit 1; }
 cat > "$fixture/flock" <<'MOCK'
 #!/bin/sh
-"${REAL_FLOCK:?}" "$@" || exit 1
-if [ "$1" = -w ] && [ -n "${PROBE_HOLD:-}" ]; then
+if ! "${REAL_FLOCK:?}" "$@"; then
+	[ "$1" != -n ] || : > "$PROBE_VM_FIXTURE/contended"
+	exit 1
+fi
+if [ "$1" = -n ] && [ -n "${PROBE_HOLD:-}" ]; then
 	: > "$PROBE_VM_FIXTURE/lock-held"
 	while [ ! -f "$PROBE_VM_FIXTURE/release-lock" ]; do sleep 0.1; done
 fi
@@ -452,11 +455,13 @@ esac
 CALLER
 chmod 700 "$fixture/decision-caller"
 test_lock_held() { [ -f "$fixture/lock-held" ]; }
+test_contended() { [ -f "$fixture/contended" ]; }
 
 reset_state
 PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" REAL_FLOCK="$real_flock" PROBE_HOLD=stop "$fixture/decision-caller" stop > "$fixture/stop-first.out" & first=$!
 wait_for test_lock_held
 PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" REAL_FLOCK="$real_flock" "$fixture/decision-caller" inject > "$fixture/inject-second.out" 2>&1 & second=$!
+wait_for test_contended
 : > "$fixture/release-lock"
 wait "$first" || { echo first_stop_failed >&2; exit 1; }
 set +e
@@ -470,12 +475,13 @@ set -e
 	echo stop_first_interleaving_failed >&2; exit 1;
 }
 rm -rf "$state"
-rm -f "$fixture/lock-held" "$fixture/release-lock"
+rm -f "$fixture/lock-held" "$fixture/contended" "$fixture/release-lock"
 
 reset_state
 PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" REAL_FLOCK="$real_flock" PROBE_HOLD=inject "$fixture/decision-caller" inject > "$fixture/inject-first.out" 2>&1 & first=$!
 wait_for test_lock_held
 PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" PROBE_VM_FIXTURE="$fixture" REAL_FLOCK="$real_flock" "$fixture/decision-caller" stop > "$fixture/stop-second.out" 2>&1 & second=$!
+wait_for test_contended
 : > "$fixture/release-lock"
 wait "$first" || { echo first_inject_failed >&2; exit 1; }
 wait "$second" || { echo second_stop_failed >&2; exit 1; }
@@ -485,7 +491,7 @@ wait "$second" || { echo second_stop_failed >&2; exit 1; }
 }
 [ ! -f "$fixture/rule-live" ] && service_absent || { echo unexpected_decision_test_mutation >&2; exit 1; }
 rm -rf "$state"
-rm -f "$fixture/lock-held" "$fixture/release-lock" "$fixture/flock"
+rm -f "$fixture/lock-held" "$fixture/contended" "$fixture/release-lock" "$fixture/flock"
 echo v4_stop_inject_decision_interleavings=passed
 
 exit 0

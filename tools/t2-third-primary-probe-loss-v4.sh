@@ -29,7 +29,12 @@ uptime_s() {
 }
 decision_lock() {
 	exec 8> "$state/decision.lock" || return 1
-	flock -w 2 8 || { exec 8>&-; return 1; }
+	lock_tries=0
+	while ! flock -n 8; do
+		[ "$lock_tries" -lt 2 ] || { exec 8>&-; return 1; }
+		sleep 1
+		lock_tries=$((lock_tries + 1))
+	done
 }
 decision_unlock() {
 	flock -u 8 && exec 8>&-

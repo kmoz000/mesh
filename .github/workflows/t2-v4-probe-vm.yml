@@ -27,8 +27,8 @@ jobs:
           sudo apt-get install -y -qq qemu-system-arm qemu-utils
           mkdir -p vm-artifacts
           sha256sum tools/t2-third-primary-probe-loss-v4.sh tools/t2-third-primary-probe-watch-v4.init tools/test_t2_third_primary_probe_loss_v4_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/test_t2_third_primary_probe_loss_v4_vm.sh | cut -d' ' -f1)" = 175666cb6572b8da0a3130c371378387558fa0e7712c050c5c58c9eab3749173
-          test "$(sha256sum tools/t2-third-primary-probe-loss-v4.sh | cut -d' ' -f1)" = d1f1c5cbb4a612faca7ad7ebcc7f15310062309610954e4985baaa2bb23846b7
+          test "$(sha256sum tools/test_t2_third_primary_probe_loss_v4_vm.sh | cut -d' ' -f1)" = f9ab9e3e7895dfc1aed469bb0b5084226cfa8db1e79c02854288d0a032df6f7d
+          test "$(sha256sum tools/t2-third-primary-probe-loss-v4.sh | cut -d' ' -f1)" = bb14da6bed018ae71fa5dc3c85bf00c3d49dc27043e57f96fb9d49c04442f9bb
           test "$(sha256sum tools/t2-third-primary-probe-watch-v4.init | cut -d' ' -f1)" = 711362e2db9a5d3b10594a1cb734a08de8cd612570cd369dde325decafe9345e
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
@@ -64,7 +64,7 @@ jobs:
           ssh "${ssh_opts[@]}" root@127.0.0.1 \
             'id -u; grep -i openwrt /etc/os-release; ls -ld /tmp/wmesh-disposable-vm-authorized; stat -c "%u:%a" /tmp/wmesh-disposable-vm-authorized; cat /tmp/wmesh-disposable-vm-authorized; ls /sys/bus/virtio/devices/virtio*; command -v flock; flock --help 2>&1' \
             2>&1 | tee vm-artifacts/guard-preflight.txt
-          grep -q -- '-w' vm-artifacts/guard-preflight.txt
+          grep -q -- '-n' vm-artifacts/guard-preflight.txt
           grep -q -- '-u' vm-artifacts/guard-preflight.txt
           timeout 180 ssh "${ssh_opts[@]}" root@127.0.0.1 \
             'sh /tmp/tools/test_t2_third_primary_probe_loss_v4_vm.sh /tmp/tools/t2-third-primary-probe-loss-v4.sh /tmp/tools/t2-third-primary-probe-watch-v4.init' \
