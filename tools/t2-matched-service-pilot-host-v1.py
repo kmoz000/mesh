@@ -93,7 +93,8 @@ def proc_state(raw: str, pid: int) -> tuple[str, int]:
     fields = raw[end + 2:].split()
     if len(fields) < 20 or fields[0] not in ("R", "S", "D", "I", "T", "t", "Z", "X", "x"):
         raise TrialError("proc_stat_fields")
-    if not fields[19].isdigit():
+    if (not fields[19].isdigit() or
+            any(not re.fullmatch(r"-?[0-9]+", value) for value in fields[1:])):
         raise TrialError("proc_stat_start")
     return fields[0], int(fields[19])
 
@@ -455,16 +456,27 @@ class Run:
                 raise TrialError("service_still_registered")
             expected = ("0", "rtt") if role == "root" else (("6",) if self.arm == "A" else
                         ("5",) if self.arm == "B" else ("6", "5"))
+            namespace = self.call(role, f"{tag}-child-namespace",
+                                  "set -eu; state=" + shlex.quote(state) + "; "
+                                  "for file in \"$state\"/launch.*.intent \"$state\"/child.*.owner; do "
+                                  "test -e \"$file\" || test -L \"$file\" || continue; "
+                                  "basename \"$file\"; done", cleanup=True).splitlines()
+            if set(namespace) != ({f"launch.{band}.intent" for band in expected} |
+                                  {f"child.{band}.owner" for band in expected}):
+                raise TrialError("terminal_child_namespace")
             for band in expected:
                 raw = self.checked_state_file(role, f"child.{band}.owner", tag,
                                               cleanup=True)
                 owners.append(owner_line(raw, self.boots[role], self.trial))
-                self.checked_state_file(role, f"exit.{band}.status", tag, cleanup=True)
+                exit_status = self.checked_state_file(role, f"exit.{band}.status", tag,
+                                                      cleanup=True)
+                if not re.fullmatch(rb"[0-9]+\n", exit_status):
+                    raise TrialError("child_exit_status_shape")
             for name in ("watch.pre-stop", "watch.post-stop"):
                 raw = self.checked_state_file(role, name, tag, cleanup=True)
                 owner_line(raw, self.boots[role], self.trial)
-                if name == "watch.post-stop" and raw != ready:
-                    raise TrialError("post_stop_watcher_mismatch")
+                if raw != ready:
+                    raise TrialError("stop_watcher_mismatch")
             remove_intent = self.checked_state_file(role, "active.remove.intent", tag,
                                                     cleanup=True)
             remove_owner = self.checked_state_file(role, "active.remove.owner", tag,

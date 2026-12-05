@@ -94,6 +94,8 @@ class FakeRun:
         if name.endswith("markers"):
             return ("active=absent\nquarantine=absent\nstopped=present\n"
                     "disarmed=present\nwatch.freeze=present")
+        if name.endswith("child-namespace"):
+            return "launch.0.intent\nlaunch.rtt.intent\nchild.0.owner\nchild.rtt.owner"
         raise AssertionError(name)
 
     def event(self, *args, **kwargs):

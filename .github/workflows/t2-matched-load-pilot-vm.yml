@@ -31,8 +31,8 @@ jobs:
             tools/test_t2_matched_load_guard_vm.sh \
             tools/t2-matched-service-v1-root.init | tee vm-artifacts/source-sha256.txt
           awk 'NR==1 && $1=="3254ecacc17cf125c624d9e17a7b7bafc06b7c99743ad36f17894d8ce548f87a" {n++}
-               NR==2 && $1=="e4f97a511fe5f9db50a4636c4c8ccfbf20e42d2f14f326bc3b493e7a7c589219" {n++}
-               NR==3 && $1=="720a738efb342f41ca8a5485ae783e6f965837dda3da3a5f802eb52be81ad6cc" {n++}
+               NR==2 && $1=="24b812e2f6351ae0565a3fbdf145625075b7754cbf7aec5313aadd2b422d9dc2" {n++}
+               NR==3 && $1=="cde9b8af6dff502e42a50254cb9e9ad2968fe6d209b909c50963d1839df02811" {n++}
                NR==4 && $1=="6dcfee7af5262e31c7e68a64f29c4491d94424a9f9e895df54cf5d6a7340e739" {n++}
                NR==5 && $1=="9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892" {n++}
                END {exit n==5 ? 0 : 1}' vm-artifacts/source-sha256.txt
