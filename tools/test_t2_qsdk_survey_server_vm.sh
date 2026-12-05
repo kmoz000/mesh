@@ -3,6 +3,7 @@
 set -eu
 actor_source=${1:?actor source}
 init_source=${2:?6g init source}
+init5g_source=${3:?5g init source}
 sentinel=/tmp/wmesh-disposable-vm-authorized
 if [ "$(id -u)" != 0 ] || ! grep -qi openwrt /etc/os-release ||
    [ ! -f "$sentinel" ] || [ -L "$sentinel" ] ||
@@ -18,13 +19,14 @@ if [ -e /sys/class/net/wmbhsta0 ] || [ -e /sys/class/net/wmbhsta1 ] ||
    ! ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1; then
   echo virtual_hardware_not_verified >&2; exit 1
 fi
-[ -f "$actor_source" ] && [ -f "$init_source" ] || exit 1
+[ -f "$actor_source" ] && [ -f "$init_source" ] && [ -f "$init5g_source" ] || exit 1
 command -v ubus >/dev/null && command -v procd >/dev/null &&
 command -v jsonfilter >/dev/null && command -v flock >/dev/null || exit 1
 sleep 0.1 >/dev/null 2>&1 || exit 1
 stage=/tmp/wmesh-qsdk-survey-server
 state=/tmp/run/wmesh-qsdk-survey-server-6g
 service=wmesh-qsdk-survey-watch-6g
+band=6g
 actor=$stage/server.sh
 init=$stage/$service
 fixture=$stage/mock
@@ -34,6 +36,7 @@ fixture=$stage/mock
 }
 real_awk=$(command -v awk)
 real_nohup=$(command -v nohup)
+real_iperf=$(command -v iperf3)
 mkdir -m 700 "$stage"
 mkdir -m 700 "$fixture"
 cp "$actor_source" "$actor"
@@ -45,11 +48,19 @@ REAL_AWK="$real_awk" REAL_NOHUP="$real_nohup" awk -v mock="$fixture" '
   /procd_set_param command / { print "\tprocd_set_param env PATH=" mock ":/usr/sbin:/usr/bin:/sbin:/bin SURVEY_VM_FIXTURE=" mock " REAL_AWK=" ENVIRON["REAL_AWK"] " REAL_NOHUP=" ENVIRON["REAL_NOHUP"] }
 ' "$init_source" > "$init"
 chmod 755 "$init"
+init5g=$stage/wmesh-qsdk-survey-watch-5g
+REAL_AWK="$real_awk" REAL_NOHUP="$real_nohup" awk -v mock="$fixture" '
+  { print }
+  /procd_set_param command / { print "\tprocd_set_param env PATH=" mock ":/usr/sbin:/usr/bin:/sbin:/bin SURVEY_VM_FIXTURE=" mock " REAL_AWK=" ENVIRON["REAL_AWK"] " REAL_NOHUP=" ENVIRON["REAL_NOHUP"] }
+' "$init5g_source" > "$init5g"
+chmod 755 "$init5g"
 cat > "$fixture/ip" <<'MOCK'
 #!/bin/sh
 case "$*" in
 '-o -4 addr show dev wmbhsta0') echo '3: wmbhsta0 inet 10.98.99.2/30 brd 10.98.99.3 scope global wmbhsta0';;
+'-o -4 addr show dev wmbhsta1') echo '4: wmbhsta1 inet 10.99.99.2/30 brd 10.99.99.3 scope global wmbhsta1';;
 '-4 route get 10.98.99.1 from 10.98.99.2') echo '10.98.99.1 from 10.98.99.2 dev wmbhsta0';;
+'-4 route get 10.99.99.1 from 10.99.99.2') echo '10.99.99.1 from 10.99.99.2 dev wmbhsta1';;
 '-4 route show default')
   echo 'default via 10.98.99.1 dev wmbhsta0 metric 100'
   echo 'default via 10.99.99.1 dev wmbhsta1 metric 300'
@@ -61,6 +72,7 @@ MOCK
 cat > "$fixture/iptables" <<'MOCK'
 #!/bin/sh
 [ "$*" = '-w 2 -S INPUT' ] || exit 2
+: >> "$SURVEY_VM_FIXTURE/iptables-calls"
 echo '-P INPUT ACCEPT'
 MOCK
 cat > "$fixture/awk" <<'MOCK'
@@ -89,7 +101,11 @@ exec "$REAL_NOHUP" "$@"
 MOCK
 cat > "$fixture/iperf3" <<'MOCK'
 #!/bin/sh
-case "$*" in *'-s -1 -J -B 10.98.99.2 --bind-dev wmbhsta0 -p 5201'*) :;; *) exit 2;; esac
+case "$*" in
+*'-s -1 -J -B 10.98.99.2 --bind-dev wmbhsta0 -p 5201'*) :;;
+*'-s -1 -J -B 10.99.99.2 --bind-dev wmbhsta1 -p 5201'*) :;;
+*) exit 2;;
+esac
 printf '%s %s\n' "$$" "$(sed 's/^.*) //' /proc/$$/stat | "$REAL_AWK" '{print $20}')" > "$SURVEY_VM_FIXTURE/listener"
 if [ -f "$SURVEY_VM_FIXTURE/ignore-term" ]; then
   trap '' TERM
@@ -101,6 +117,16 @@ rm -f "$SURVEY_VM_FIXTURE/listener"
 echo '{"end":{"sum_received":{"sender":false,"bytes":1,"packets":1,"lost_packets":0}}}'
 MOCK
 chmod 700 "$fixture/ip" "$fixture/iptables" "$fixture/awk" "$fixture/nohup" "$fixture/iperf3"
+guard_stub=/usr/libexec/wmesh-third-5g-uplink-guard
+[ ! -e "$guard_stub" ] && [ ! -L "$guard_stub" ] || { echo vm_guard_collision >&2; exit 1; }
+mkdir -p /usr/libexec
+cat > "$guard_stub" <<'MOCK'
+#!/bin/sh
+[ "$1" = verify ] || exit 2
+: >> "$SURVEY_VM_FIXTURE/guard-calls"
+[ ! -f "$SURVEY_VM_FIXTURE/guard-deny" ]
+MOCK
+chmod 700 "$guard_stub"
 export PATH="$fixture:/usr/sbin:/usr/bin:/sbin:/bin" SURVEY_VM_FIXTURE="$fixture" REAL_AWK="$real_awk" REAL_NOHUP="$real_nohup"
 receipt_exited() {
   [ -f "$1" ] && [ ! -L "$1" ] || return 1
@@ -141,9 +167,15 @@ ready() {
   tr '\000' '\n' < "/proc/$ready_pid/environ" | grep -Fxq "PATH=$fixture:/usr/sbin:/usr/bin:/sbin:/bin" &&
   sh "$actor" status 6g | grep -Fq 'watch_owned=yes'
 }
-stopped() { sh "$actor" verify 6g >/dev/null 2>&1; }
+stopped() { sh "$actor" verify "$band" >/dev/null 2>&1; }
 cleanup() {
   [ ! -e "$init" ] || "$init" stop >/dev/null 2>&1 || :
+  if [ -n "${real_server_pid:-}" ] && [ -n "${real_server_start:-}" ] &&
+     [ -r "/proc/$real_server_pid/stat" ] &&
+     [ "$($real_awk '{print $22}' "/proc/$real_server_pid/stat")" = "$real_server_start" ]; then
+    kill -TERM "$real_server_pid" 2>/dev/null || :
+  fi
+  [ ! -e "$guard_stub" ] || rm -f "$guard_stub"
   if [ -f "$state/server.pid" ] && ! receipt_exited "$state/server.pid"; then
     echo vm_server_unresolved_at="$stage" >&2; return
   fi
@@ -223,3 +255,67 @@ receipt_exited "$state/server.pid" || { echo hung_server_not_killed >&2; exit 1;
 sh "$actor" disarm 6g >/dev/null
 service_absent || exit 1
 echo survey_vm_pid_guard_and_hung_server=passed
+rm -rf "$state"
+# 5G admission must invoke its owner guard; a refused guard cannot create state.
+state=/tmp/run/wmesh-qsdk-survey-server-5g
+service=wmesh-qsdk-survey-watch-5g
+band=5g
+init=$init5g
+: > "$fixture/guard-deny"
+if sh "$actor" preflight 5g > "$fixture/guard-denied.out" 2>&1; then
+  echo vm_5g_guard_failed_open >&2; exit 1
+fi
+[ ! -e "$state" ] && [ ! -f "$fixture/listener" ] || exit 1
+rm -f "$fixture/guard-deny" "$fixture/complete" "$fixture/ignore-term"
+sh "$actor" start 5g > "$fixture/start5g.out" 2>&1
+before_guard=$(wc -l < "$fixture/guard-calls")
+before_iptables=$(wc -l < "$fixture/iptables-calls")
+sleep 2
+[ "$(wc -l < "$fixture/guard-calls")" = "$before_guard" ] &&
+[ "$(wc -l < "$fixture/iptables-calls")" = "$before_iptables" ] || {
+  echo vm_5g_watcher_polled_xtables >&2; exit 1;
+}
+: > "$fixture/complete"
+natural_start=$($real_awk '{printf "%.0f",$1*1000}' /proc/uptime)
+natural_child_exited() { receipt_exited "$state/server.pid"; }
+wait_for natural_child_exited
+natural_end=$($real_awk '{printf "%.0f",$1*1000}' /proc/uptime)
+[ "$((natural_end - natural_start))" -lt 3000 ] || {
+  echo vm_5g_mock_json_exit_slow >&2; exit 1;
+}
+sh "$actor" stop 5g >/dev/null
+wait_for stopped
+sh "$actor" disarm 5g >/dev/null
+service_absent && [ ! -f "$fixture/listener" ] || exit 1
+grep -Fq '"sum_received"' "$state/server.log" || exit 1
+echo survey_vm_5g_guard_no_poll_natural_cleanup=passed
+# Real iperf3 in the VM must produce sender and receiver JSON and release a
+# loopback one-shot listener promptly. This checks the installed VM version,
+# not the T2 firmware's 3.10.1 build or its radio driver.
+"$real_iperf" --version | head -n 1 > "$fixture/real-iperf-version"
+"$real_iperf" -s -1 -J -B 127.0.0.1 --bind-dev lo -p 52151 > "$fixture/real-server.json" 2> "$fixture/real-server.err" &
+real_server_pid=$!
+real_server_start=$($real_awk '{print $22}' "/proc/$real_server_pid/stat")
+sleep 1
+"$real_iperf" -c 127.0.0.1 -B 127.0.0.1 --bind-dev lo -u -b 1M -l 1200 -t 2 -p 52151 -J > "$fixture/real-client.json" 2> "$fixture/real-client.err"
+real_start=$($real_awk '{printf "%.0f",$1*1000}' /proc/uptime)
+real_server_done() {
+  [ ! -r "/proc/$real_server_pid/stat" ] && return 0
+  case "$($real_awk '{print $3}' "/proc/$real_server_pid/stat")" in Z|X) return 0;; esac
+  return 1
+}
+wait_for real_server_done
+real_end=$($real_awk '{printf "%.0f",$1*1000}' /proc/uptime)
+[ "$((real_end - real_start))" -lt 3000 ] || { echo vm_real_iperf_json_exit_slow >&2; exit 1; }
+wait "$real_server_pid"
+[ "$(jsonfilter -i "$fixture/real-client.json" -e '@.end.sum_sent.sender')" = true ] &&
+[ "$(jsonfilter -i "$fixture/real-server.json" -e '@.end.sum_received.sender')" = false ] || {
+  echo vm_real_iperf_json_fields_missing >&2; exit 1;
+}
+received=$(jsonfilter -i "$fixture/real-server.json" -e '@.end.sum_received.bytes')
+case "$received" in ''|*[!0-9]*) echo vm_real_iperf_bytes_invalid >&2; exit 1;; esac
+[ "$received" -gt 0 ] || exit 1
+if "$real_awk" '$2 ~ /:CBB7$/ && $4 == "0A" {found=1} END {exit !found}' /proc/net/tcp; then
+  echo vm_real_iperf_listener_remains >&2; exit 1
+fi
+echo "survey_vm_real_iperf_loopback_json=passed version=$(cat "$fixture/real-iperf-version")"

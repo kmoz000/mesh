@@ -1,4 +1,4 @@
-name: T2 6G survey server disposable VM
+name: T2 6G/5G survey server disposable VM
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - .github/workflows/t2-survey-server-vm.yml
       - tools/t2-third-qsdk-survey-server.sh
       - tools/t2-qsdk-survey-watch-6g.init
+      - tools/t2-qsdk-survey-watch-5g.init
       - tools/test_t2_qsdk_survey_server_vm.sh
 
 permissions:
@@ -26,10 +27,11 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq qemu-system-arm qemu-utils
           mkdir -p vm-artifacts
-          sha256sum tools/t2-third-qsdk-survey-server.sh tools/t2-qsdk-survey-watch-6g.init tools/test_t2_qsdk_survey_server_vm.sh | tee vm-artifacts/source-sha256.txt
+          sha256sum tools/t2-third-qsdk-survey-server.sh tools/t2-qsdk-survey-watch-6g.init tools/t2-qsdk-survey-watch-5g.init tools/test_t2_qsdk_survey_server_vm.sh | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-third-qsdk-survey-server.sh | cut -d' ' -f1)" = 401b0a209d231ac6e438d55c97d26e9327440d77aec256d5edddc92ca0729973
           test "$(sha256sum tools/t2-qsdk-survey-watch-6g.init | cut -d' ' -f1)" = bb44a840d636919ae464ab14e75c859761be3b56324c599c133e260f1a267051
-          test "$(sha256sum tools/test_t2_qsdk_survey_server_vm.sh | cut -d' ' -f1)" = dac4522fa3ff78824e350d8408cb5c9384b862cfaa3cdee5645693d54d9352b4
+          test "$(sha256sum tools/t2-qsdk-survey-watch-5g.init | cut -d' ' -f1)" = 0631ae04f3406b0dd447e8f05bee44a72527ab60cfbf0f23b8a6c707ce5daf81
+          test "$(sha256sum tools/test_t2_qsdk_survey_server_vm.sh | cut -d' ' -f1)" = 43283469761fd9a1aaf92ef4bee4965ab84f6098bc0e7bc3050367286891343c
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
           rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
@@ -57,17 +59,19 @@ jobs:
           done
           test "$ready" = yes
           ssh "${ssh_opts[@]}" root@127.0.0.1 \
-            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install coreutils-sleep coreutils-stat coreutils-nohup >/dev/null; command -v nohup; sleep 0.1'
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install coreutils-sleep coreutils-stat coreutils-nohup iperf3 >/dev/null; command -v nohup; command -v iperf3; sleep 0.1'
           ssh "${ssh_opts[@]}" root@127.0.0.1 'mkdir -p /tmp/tools'
-          tar -cf - tools/t2-third-qsdk-survey-server.sh tools/t2-qsdk-survey-watch-6g.init tools/test_t2_qsdk_survey_server_vm.sh | ssh "${ssh_opts[@]}" root@127.0.0.1 'tar -xf - -C /tmp'
+          tar -cf - tools/t2-third-qsdk-survey-server.sh tools/t2-qsdk-survey-watch-6g.init tools/t2-qsdk-survey-watch-5g.init tools/test_t2_qsdk_survey_server_vm.sh | ssh "${ssh_opts[@]}" root@127.0.0.1 'tar -xf - -C /tmp'
           ssh "${ssh_opts[@]}" root@127.0.0.1 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
           timeout 180 ssh "${ssh_opts[@]}" root@127.0.0.1 \
-            'sh /tmp/tools/test_t2_qsdk_survey_server_vm.sh /tmp/tools/t2-third-qsdk-survey-server.sh /tmp/tools/t2-qsdk-survey-watch-6g.init' \
+            'sh /tmp/tools/test_t2_qsdk_survey_server_vm.sh /tmp/tools/t2-third-qsdk-survey-server.sh /tmp/tools/t2-qsdk-survey-watch-6g.init /tmp/tools/t2-qsdk-survey-watch-5g.init' \
             2>&1 | tee vm-artifacts/vm-fault-results.txt
           grep -q '^survey_vm_stop_before_launch=passed$' vm-artifacts/vm-fault-results.txt
           grep -q '^survey_vm_late_child_cleanup=passed$' vm-artifacts/vm-fault-results.txt
           grep -q '^survey_vm_watcher_sigkill_respawn=passed$' vm-artifacts/vm-fault-results.txt
           grep -q '^survey_vm_pid_guard_and_hung_server=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_vm_5g_guard_no_poll_natural_cleanup=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_vm_real_iperf_loopback_json=passed ' vm-artifacts/vm-fault-results.txt
       - name: Preserve VM evidence
         if: always()
         uses: actions/upload-artifact@v5
