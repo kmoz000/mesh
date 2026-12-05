@@ -1,0 +1,181 @@
+"""Pure admission and receipt checks; no SSH or T2 access."""
+import importlib.util
+import io
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+SOURCE = Path(__file__).with_name("t2-matched-clock-host-v1.py")
+spec = importlib.util.spec_from_file_location("clock_host", SOURCE)
+host = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(host)
+
+BOOT = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+NONCE = "0123456789abcdef0123456789abcdef"
+
+class Contract(unittest.TestCase):
+    def test_live_admission_precedes_any_resource_or_network(self):
+        self.assertFalse(host.LIVE_ADMISSION)
+        with mock.patch.object(host, "ssh_argv", side_effect=AssertionError("network")):
+            with self.assertRaisesRegex(host.ClockError, "live_admission_disabled"):
+                host.Run(object())
+
+    def test_owner_exact_identity(self):
+        raw = f"{BOOT} {NONCE} 312 90123 wmesh-clock-abi-root-{NONCE}-watch\n".encode()
+        self.assertEqual(host.parse_owner(raw, BOOT, NONCE,
+                         f"wmesh-clock-abi-root-{NONCE}-watch"), (312, 90123))
+        for bad in (raw.replace(b"90123", b"0"), raw + b"other\n", raw.replace(b"312", b"-312")):
+            with self.assertRaises(host.ClockError):
+                host.parse_owner(bad, BOOT, NONCE,
+                                 f"wmesh-clock-abi-root-{NONCE}-watch")
+
+    def test_proc_terminal_rejects_same_live_and_unreadable(self):
+        # /proc/PID/stat fields 3..22 after the last closing parenthesis.
+        fields = ["S"] + ["0"] * 18 + ["90123"]
+        live = f"312 (name with ) parenthesis) {' '.join(fields)}\n".encode()
+        self.assertFalse(host.proc_terminal(live, 312, 90123))
+        self.assertTrue(host.proc_terminal(b"absent\n", 312, 90123))
+        self.assertTrue(host.proc_terminal(live.replace(b"90123", b"90124"), 312, 90123))
+        with self.assertRaises(host.ClockError):
+            host.proc_terminal(b"unreadable\n", 312, 90123)
+
+    def test_route_and_direct_39_shapes(self):
+        self.assertEqual(host.exact_defaults((host.ROOT_DEFAULT + "\n").encode(), "root"),
+                         (host.ROOT_DEFAULT,))
+        with self.assertRaises(host.ClockError):
+            host.exact_defaults((host.ROOT_DEFAULT + "\n" + host.ROOT_DEFAULT + "\n").encode(), "root")
+        good = (f"boot={BOOT}\ndefault=default via 10.98.98.1 dev wmbhsta0 metric 100\n"
+                "carrier=0\n1 packets received\n").encode()
+        host.validate_39(good, BOOT)
+        with self.assertRaises(host.ClockError):
+            host.validate_39(good.replace(b"metric 100\n", b"metric 100\ndefault=default via x\n"), BOOT)
+
+    def test_tmp_headroom_gate_parser(self):
+        row = b"Filesystem 1024-blocks Used Available Capacity Mounted on\ntmpfs 900000 799716 100284 89% /tmp\n"
+        self.assertEqual(host.tmp_available_kib(row), 100284)
+        with self.assertRaises(host.ClockError):
+            host.tmp_available_kib(row.replace(b"/tmp", b"/var"))
+
+    def test_wired_path_and_stage_allowlist(self):
+        host.wired_route(b"192.168.24.245 from 192.168.24.250 dev eth0 uid 0 \n    cache \n")
+        host.wired_ssh_connection(b"192.168.24.250 49152 192.168.24.245 22001\n")
+        for bad in (b"192.168.24.245 from 192.168.24.250 dev wmbh0\n",
+                    b"192.168.24.245 from 192.168.24.250 dev eth0\ncache\nforeign\n"):
+            with self.assertRaises(host.ClockError):
+                host.wired_route(bad)
+        with self.assertRaises(host.ClockError):
+            host.wired_ssh_connection(b"10.98.99.1 49152 192.168.24.245 22001\n")
+        names = host.stage_allowlist("relay", "wmesh-clock-abi-relay-" + NONCE + "-watch")
+        self.assertIn("gate.relay-udp", names)
+        self.assertIn("terminal.child.relay-rtt.proc", names)
+        self.assertNotIn("vm.pause", names)
+        self.assertNotIn("foreign", names)
+
+    def test_archived_leaf_exact_stage_namespace(self):
+        run = host.Run.__new__(host.Run)
+        run.nonce = NONCE
+        self.assertEqual(run.stage_path(), "/tmp/wmesh-matched-clock-abi-" + NONCE)
+        source = SOURCE.read_text()
+        self.assertIn("/tmp/wmesh-matched-clock-target-*", source)
+        self.assertIn("/tmp/wmesh-matched-clock-abi-*", source)
+
+    def test_every_ssh_failure_drains_exact_local_group(self):
+        for failure in (subprocess_timeout(), OSError("fsync"), KeyboardInterrupt(), host.SignalAbort("TERM")):
+            with self.subTest(failure=type(failure).__name__), tempfile.TemporaryDirectory() as directory:
+                run = host.Run.__new__(host.Run)
+                run.out = Path(directory)
+                run.seq = 0
+                run.io_lock = threading.Lock()
+                run.active_lock = threading.Lock()
+                run.spawn_lock = threading.Lock()
+                run.active_processes = {}
+                run.local_owners = {}
+                run.unresolved_local = {}
+                run.key = run.hosts = run.hosts39 = Path("/dev/null")
+                run.event = mock.Mock()
+                child = mock.Mock(pid=123456, stdin=io.BytesIO(), returncode=0)
+                if isinstance(failure, OSError):
+                    child.communicate.return_value = (b"", b"")
+                else:
+                    child.communicate.side_effect = failure
+                with mock.patch.object(host, "ssh_argv", return_value=["mock-ssh"]), \
+                     mock.patch.object(host.subprocess, "Popen", return_value=child), \
+                     mock.patch.object(host, "local_start_receipt", return_value="Sat Dec  6 06:30:44 2026"), \
+                     mock.patch.object(host, "drain_local_group") as drain, \
+                     mock.patch.object(host.os, "fsync", side_effect=failure if isinstance(failure, OSError) else None):
+                    with self.assertRaises(type(failure)):
+                        run.call("root", "failure", "true")
+                drain.assert_called_once_with(child)
+                self.assertEqual(run.active_processes, {})
+
+    def test_group_drain_requires_live_matching_leader(self):
+        child = mock.Mock(pid=123456, stdin=io.BytesIO())
+        child.poll.return_value = None
+        with mock.patch.object(host.os, "getpgid", return_value=123456), \
+             mock.patch.object(host.os, "killpg") as kill, \
+             mock.patch.object(host, "group_gone", return_value=True):
+            host.drain_local_group(child)
+        kill.assert_called_once_with(123456, host.signal.SIGKILL)
+        child.poll.return_value = 0
+        with mock.patch.object(host, "group_gone", return_value=False), \
+             mock.patch.object(host.os, "killpg") as kill:
+            with self.assertRaisesRegex(host.ClockError, "unowned_after_leader_exit"):
+                host.drain_local_group(child)
+        kill.assert_not_called()
+
+    def test_signal_unmask_occurs_after_active_registration(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = host.Run.__new__(host.Run)
+            run.out, run.seq = Path(directory), 0
+            run.io_lock, run.active_lock, run.spawn_lock = (threading.Lock(), threading.Lock(), threading.Lock())
+            run.active_processes = {}
+            run.local_owners = {}
+            run.unresolved_local = {}
+            run.key = run.hosts = run.hosts39 = Path("/dev/null")
+            run.event = mock.Mock()
+            child = mock.Mock(pid=123456, stdin=io.BytesIO(), returncode=None)
+            child.communicate.side_effect = host.SignalAbort("TERM")
+            transitions = []
+            def mask(how, _signals):
+                transitions.append(how)
+                if how == host.signal.SIG_SETMASK:
+                    self.assertIs(run.active_processes[123456], child)
+                return set()
+            with mock.patch.object(host, "ssh_argv", return_value=["mock-ssh"]), \
+                 mock.patch.object(host.subprocess, "Popen", return_value=child), \
+                 mock.patch.object(host, "local_start_receipt", return_value="Sat Dec  6 06:30:44 2026"), \
+                 mock.patch.object(host.signal, "pthread_sigmask", side_effect=mask), \
+                 mock.patch.object(host, "drain_local_group"):
+                with self.assertRaises(host.SignalAbort):
+                    run.call("root", "signal", "true")
+            self.assertEqual(transitions, [host.signal.SIG_BLOCK, host.signal.SIG_SETMASK])
+            self.assertEqual(run.active_processes, {})
+
+    def test_unresolved_group_needs_independent_terminal_readback(self):
+        run = host.Run.__new__(host.Run)
+        run.active_lock = threading.Lock()
+        run.unresolved_local = {123456: {"pid": 123456, "pgid": 123456,
+                                          "start_lstart": "Sat Dec  6 06:30:44 2026"}}
+        run.event = mock.Mock()
+        with mock.patch.object(host, "local_group_members", return_value=(123457,)), \
+             mock.patch.object(host, "group_gone", return_value=False), \
+             mock.patch.object(host.time, "sleep", return_value=None), \
+             mock.patch.object(host.time, "monotonic", side_effect=[0, 1, 2, 4]):
+            with self.assertRaisesRegex(host.ClockError, "local_ssh_group_quarantine"):
+                run.audit_local_terminal("before_stage")
+        self.assertIn(123456, run.unresolved_local)
+        with mock.patch.object(host, "local_group_members", return_value=()), \
+             mock.patch.object(host, "group_gone", return_value=True), \
+             mock.patch.object(host.time, "sleep", return_value=None), \
+             mock.patch.object(host.time, "monotonic", side_effect=[0, 1, 2, 4]):
+            run.audit_local_terminal("later")
+        self.assertEqual(run.unresolved_local, {})
+
+def subprocess_timeout():
+    import subprocess
+    return subprocess.TimeoutExpired(["mock-ssh"], 1)
+
+if __name__ == "__main__":
+    unittest.main()

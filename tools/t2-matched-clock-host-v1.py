@@ -1,0 +1,913 @@
+#!/usr/bin/env python3
+"""One-shot no-traffic T2 clock ABI transaction. Source-only: live admission off."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import signal
+import stat
+import subprocess
+import time
+import secrets
+import threading
+
+LIVE_ADMISSION = False
+LEAF_SHA = "156d1f5b86b344b7295babf0e0bcb386434911b70acf414d2df367df7e89d946"
+UDP_SHA = "adfa144d027adeac886eeac2d877bf39a0133db883cb13c3983676dd30505e84"
+RTT_SHA = "f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b"
+GUARD_SHA = "UNFROZEN_TARGET_ACTOR"
+INIT_SHA = "UNFROZEN_TARGET_INIT"
+KNOWN_SHA = "86f49f1e26e9984368ed0963a710b9745e17768c508dbf78b5e48954a287bdf6"
+KNOWN39_SHA = "8b63e5b219ab35332a9fd168fb54de2e78ff42e8bf2863d77faf467d15184f7c"
+BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
+HEX32 = re.compile(r"[0-9a-f]{32}\Z")
+UINT = re.compile(r"[0-9]+\Z")
+SHA = re.compile(r"[0-9a-f]{64}\Z")
+ROOT_DEFAULT = "default via 192.168.24.1 dev eth0 proto static src 192.168.24.250"
+RELAY_DEFAULTS = (
+    "default via 10.98.99.1 dev wmbhsta0 metric 100",
+    "default via 10.99.99.1 dev wmbhsta1 metric 300",
+    "default via 192.168.24.1 dev eth5 proto static src 192.168.24.245 metric 500",
+)
+STAGE_SECONDS = 45
+SSH_SECONDS = 15
+OUTPUT_CAP = 65536
+MAX_EVIDENCE_FILE = 4096
+
+class ClockError(RuntimeError):
+    pass
+
+class SignalAbort(BaseException):
+    pass
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+def pinned(path: Path, expected: str, limit: int = 1_048_576) -> bytes:
+    if not SHA.fullmatch(expected) or path.is_symlink() or not path.is_file():
+        raise ClockError(f"unfrozen_or_missing:{path.name}")
+    if path.stat().st_size > limit:
+        raise ClockError(f"oversize:{path.name}")
+    raw = path.read_bytes()
+    if digest(raw) != expected:
+        raise ClockError(f"pin_mismatch:{path.name}")
+    return raw
+
+def parse_owner(raw: bytes, boot: str, nonce: str, service: str | None = None) -> tuple[int, int]:
+    fields = raw.decode("ascii").strip().split()
+    if len(fields) != (5 if service else 4) or fields[:2] != [boot, nonce]:
+        raise ClockError("owner_shape")
+    if service and fields[4] != service:
+        raise ClockError("owner_service")
+    if not UINT.fullmatch(fields[2]) or not UINT.fullmatch(fields[3]):
+        raise ClockError("owner_numbers")
+    pid, start = int(fields[2]), int(fields[3])
+    if pid <= 1 or start <= 0:
+        raise ClockError("owner_identity")
+    return pid, start
+
+def proc_terminal(raw: bytes, pid: int, start: int) -> bool:
+    text = raw.decode("ascii").strip()
+    if text == "absent":
+        return True
+    close = text.rfind(")")
+    if close < 0 or not text.startswith(str(pid) + " ("):
+        raise ClockError("proc_shape")
+    rest = text[close + 1:].split()
+    if len(rest) < 20 or not UINT.fullmatch(rest[19]):
+        raise ClockError("proc_start")
+    return int(rest[19]) != start or rest[0] in {"Z", "X"}
+
+def exact_defaults(raw: bytes, role: str) -> tuple[str, ...]:
+    lines = tuple(x.strip() for x in raw.decode("ascii").splitlines() if x.strip())
+    expected = (ROOT_DEFAULT,) if role == "root" else RELAY_DEFAULTS
+    if lines != expected:
+        raise ClockError(f"route_defaults:{role}")
+    return lines
+
+def validate_39(raw: bytes, expected_boot: str) -> None:
+    rows = raw.decode("ascii").splitlines()
+    if rows.count("boot=" + expected_boot) != 1 or rows.count("carrier=0") != 1:
+        raise ClockError("relay39_boot_or_carrier")
+    routes = [x for x in rows if x.startswith("default=") or x.startswith("default via ")]
+    if routes != ["default=default via 10.98.98.1 dev wmbhsta0 metric 100"]:
+        raise ClockError("relay39_route")
+    if "1 packets received" not in raw.decode("ascii"):
+        raise ClockError("relay39_ping")
+
+def tmp_available_kib(raw: bytes) -> int:
+    lines = raw.decode("ascii").strip().splitlines()
+    if len(lines) != 2 or "Available" not in lines[0]:
+        raise ClockError("tmp_df_shape")
+    fields = lines[1].split()
+    if len(fields) < 6 or fields[-1] != "/tmp" or not UINT.fullmatch(fields[-3]):
+        raise ClockError("tmp_df_fields")
+    return int(fields[-3])
+
+def wired_route(raw: bytes) -> None:
+    lines = [x.strip() for x in raw.decode("ascii").splitlines() if x.strip()]
+    if not lines or not re.fullmatch(
+        r"192\.168\.24\.245 from 192\.168\.24\.250 dev eth0(?: src 192\.168\.24\.250)?(?: uid 0)? ?", lines[0]
+    ) or lines[1:] not in ([], ["cache"]):
+        raise ClockError("wired_route_identity")
+
+def wired_ssh_connection(raw: bytes) -> None:
+    fields = raw.decode("ascii").strip().split()
+    if (len(fields) != 4 or fields[0] != "192.168.24.250" or
+        not UINT.fullmatch(fields[1]) or not 1 <= int(fields[1]) <= 65535 or
+        fields[2:] != ["192.168.24.245", "22001"]):
+        raise ClockError("wired_ssh_connection")
+
+def stage_allowlist(role: str, service: str) -> set[str]:
+    names = {".host-owner", "leaf", "udp-clock", "icmp-rtt", "guardian.sh", service,
+             "deadline", "decision.lock", "watch.initial", "watch.ready", "service.owned",
+             "stop.request", "complete", "stopped", "disarmed", "quarantine",
+             "service.stop.intent", "service.stop.owner", "service.stop.done",
+             "terminal.service.json", "terminal.watch.proc", "terminal.stop-client.proc"}
+    for label in (role + "-udp", role + "-rtt"):
+        names.update({f"launch.{label}.intent", f"gate.{label}", f"terminal.child.{label}.proc"})
+        names.update({f"child.{label}.{suffix}" for suffix in
+                      ("owner", "spawn", "exit", "stdout", "stderr")})
+    return names
+
+def ssh_base(key: Path, hosts: Path) -> list[str]:
+    return ["ssh", "-F", "/dev/null", "-i", str(key), "-o", "IdentitiesOnly=yes",
+            "-o", "PreferredAuthentications=publickey", "-o", "PasswordAuthentication=no",
+            "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+            "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={hosts}",
+            "-o", "GlobalKnownHostsFile=/dev/null", "-o", "UpdateHostKeys=no",
+            "-o", "ForwardAgent=no", "-o", "ClearAllForwardings=yes",
+            "-o", "PermitLocalCommand=no", "-o", "RequestTTY=no",
+            "-o", "ControlMaster=no", "-o", "ControlPath=none",
+            "-o", "HostKeyAlgorithms=+ssh-rsa", "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa",
+            "-p", "22001"]
+
+def ssh_argv(role: str, key: Path, hosts: Path, hosts39: Path, command: str) -> list[str]:
+    if role == "root":
+        return [*ssh_base(key, hosts), "root@10.255.255.38", command]
+    if role == "39":
+        return [*ssh_base(key, hosts39), "root@10.255.255.39", command]
+    if role != "relay":
+        raise ClockError("role")
+    common = ssh_base(key, hosts)
+    proxy = shlex.join([*common, "root@10.255.255.38", "nc 192.168.24.245 22001"])
+    return [*common, "-o", "HostKeyAlias=[10.255.255.51]:22001",
+            "-o", f"ProxyCommand={proxy}", "root@192.168.24.245", command]
+
+def private_file(path: Path) -> int:
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+
+def group_gone(pid: int) -> bool:
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
+
+def local_start_receipt(pid: int) -> str:
+    """Advisory macOS process start; never used to authorize a reused PGID kill."""
+    result = subprocess.run(["ps", "-p", str(pid), "-o", "lstart="],
+                            capture_output=True, timeout=2, check=False)
+    if result.returncode or len(result.stdout) > 128 or result.stderr:
+        return "unknown"
+    value = result.stdout.decode("ascii", "strict").strip()
+    return value if re.fullmatch(r"[A-Za-z]{3} [A-Za-z]{3} +[0-9]{1,2} [0-9:]{8} [0-9]{4}", value) else "unknown"
+
+def local_group_members(pgid: int) -> tuple[int, ...]:
+    result = subprocess.run(["ps", "-A", "-o", "pid=,pgid="],
+                            capture_output=True, timeout=2, check=False)
+    if result.returncode or result.stderr or len(result.stdout) > OUTPUT_CAP:
+        raise ClockError("local_ps_unreadable")
+    members = []
+    for line in result.stdout.decode("ascii", "strict").splitlines():
+        fields = line.split()
+        if len(fields) != 2 or not all(UINT.fullmatch(x) for x in fields):
+            raise ClockError("local_ps_shape")
+        if int(fields[1]) == pgid:
+            members.append(int(fields[0]))
+    return tuple(sorted(members))
+
+def drain_local_group(process: subprocess.Popen, seconds: float = 5.0) -> None:
+    """Terminate an exact new-session SSH process group and prove it is gone."""
+    if process.poll() is None:
+        try:
+            if os.getpgid(process.pid) != process.pid:
+                raise ClockError("local_ssh_group_identity")
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            if not group_gone(process.pid):
+                raise ClockError("local_ssh_group_unknown")
+    elif not group_gone(process.pid):
+        # After leader exit the PGID cannot be tied to this Popen on macOS.
+        raise ClockError("local_ssh_group_unowned_after_leader_exit")
+    if process.stdin is not None:
+        try:
+            process.stdin.close()
+        except OSError:
+            pass
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            process.wait(timeout=min(0.25, max(0.01, deadline - time.monotonic())))
+        except subprocess.TimeoutExpired:
+            continue
+        if group_gone(process.pid):
+            return
+        time.sleep(0.05)
+    raise ClockError("local_ssh_group_unresolved:" + str(process.pid))
+
+class HealthMonitor:
+    """Independent SSH samplers; any missing or failed sample is a latched alarm."""
+    def __init__(self, run: "Run"):
+        self.run = run
+        self.stop = threading.Event()
+        self.lock = threading.Lock()
+        self.samples: dict[str, list[float]] = {x: [] for x in ("root", "relay", "39")}
+        self.alarms: list[str] = []
+        self.threads = [threading.Thread(target=self.loop, args=(x,), daemon=True,
+                                         name="clock-health-" + x) for x in self.samples]
+
+    def probe(self, role: str) -> None:
+        if role == "root":
+            raw = self.run.call("root", "monitor-root",
+                                "set -eu; printf 'boot='; cat /proc/sys/kernel/random/boot_id; "
+                                "ping -I eth0 -c 1 -W 1 192.168.24.1; "
+                                "ping -I eth0 -c 1 -W 1 192.168.24.245; "
+                                "printf 'route=\\n'; ip -4 route get 192.168.24.245 from 192.168.24.250", timeout=9)
+            text = raw.decode("ascii")
+            if (not text.startswith("boot=" + self.run.boot["root"] + "\n") or
+                text.count("1 packets received") != 2 or text.count("route=\n") != 1):
+                raise ClockError("monitor_root_ping")
+            wired_route(text.split("route=\n", 1)[1].encode())
+        elif role == "relay":
+            raw = self.run.call("relay", "monitor-wired",
+                                "set -eu; printf 'boot='; cat /proc/sys/kernel/random/boot_id; "
+                                "printf 'connection=%s\\n' \"$SSH_CONNECTION\"; "
+                                "ip -4 route show default; ping -I eth5 -c 1 -W 1 192.168.24.250", timeout=9)
+            rows = raw.decode("ascii").splitlines()
+            if (len(rows) < 2 or rows[0] != "boot=" + self.run.boot["relay"] or
+                not rows[1].startswith("connection=") or "1 packets received" not in raw.decode("ascii")):
+                raise ClockError("monitor_relay_shape")
+            wired_ssh_connection(rows[1][11:].encode())
+            routes = [x for x in rows if x.startswith("default ")]
+            exact_defaults(("\n".join(routes) + "\n").encode(), "relay")
+        else:
+            raw = self.run.call("39", "monitor-39",
+                                "set -eu; printf 'boot='; cat /proc/sys/kernel/random/boot_id; "
+                                "printf 'default='; ip -4 route show default; "
+                                "printf 'carrier='; cat /sys/class/net/eth5/carrier; "
+                                "ping -I wmbhsta0 -c 1 -W 1 10.98.98.1", timeout=9)
+            validate_39(raw, self.run.boot["39"])
+
+    def loop(self, role: str) -> None:
+        while not self.stop.is_set():
+            try:
+                self.probe(role)
+                now = time.monotonic()
+                with self.lock:
+                    older = self.samples[role][-1] if self.samples[role] else None
+                    if older is not None and now - older > 12:
+                        self.alarms.append(role + ":sample_gap")
+                    self.samples[role].append(now)
+                self.run.event("monitor_sample", role=role, ok=True)
+            except Exception as exc:
+                with self.lock:
+                    self.alarms.append(role + ":" + type(exc).__name__ + ":" + str(exc))
+                self.run.event("monitor_sample", role=role, ok=False, error=type(exc).__name__)
+                return
+            self.stop.wait(1)
+
+    def start_and_ready(self) -> None:
+        for thread in self.threads:
+            thread.start()
+        until = time.monotonic() + 30
+        while time.monotonic() < until:
+            with self.lock:
+                if self.alarms:
+                    raise ClockError("monitor_alarm:" + self.alarms[0])
+                if all(len(rows) >= 2 for rows in self.samples.values()):
+                    return
+            time.sleep(0.2)
+        raise ClockError("monitor_not_ready")
+
+    def check(self) -> None:
+        with self.lock:
+            if self.alarms:
+                raise ClockError("monitor_alarm:" + self.alarms[0])
+            for role, samples in self.samples.items():
+                if len(samples) < 2 or time.monotonic() - samples[-1] > 12:
+                    raise ClockError("monitor_stale:" + role)
+        if any(not t.is_alive() for t in self.threads) and not self.stop.is_set():
+            raise ClockError("monitor_thread_dead")
+
+    def finish(self) -> None:
+        self.check()
+        self.close()
+        self.check()
+
+    def close(self) -> None:
+        self.stop.set()
+        for thread in self.threads:
+            if thread.ident is not None:
+                thread.join(timeout=10)
+        if any(t.is_alive() for t in self.threads):
+            raise ClockError("monitor_thread_unsettled")
+
+class Run:
+    def __init__(self, args: argparse.Namespace):
+        if not LIVE_ADMISSION:
+            raise ClockError("live_admission_disabled")
+        self.args = args
+        self.nonce = secrets.token_hex(16)
+        if not HEX32.fullmatch(self.nonce):
+            raise ClockError("nonce")
+        self.raw = {
+            "leaf": pinned(args.leaf, LEAF_SHA),
+            "udp-clock": pinned(args.udp, UDP_SHA),
+            "icmp-rtt": pinned(args.rtt, RTT_SHA),
+            "guardian.sh": pinned(args.guardian, GUARD_SHA, 131072),
+            "init": pinned(args.init_template, INIT_SHA, 16384),
+        }
+        pinned(args.known_hosts, KNOWN_SHA, 8192)
+        pinned(args.known_hosts39, KNOWN39_SHA, 8192)
+        key_stat = args.key.lstat()
+        if not stat.S_ISREG(key_stat.st_mode) or key_stat.st_uid != os.getuid() or key_stat.st_mode & 0o077:
+            raise ClockError("key_owner_mode")
+        if not args.out.is_absolute() or args.out.exists() or args.out.is_symlink():
+            raise ClockError("evidence_path")
+        old_umask = os.umask(0o077)
+        try:
+            args.out.mkdir(mode=0o700, parents=False)
+        finally:
+            os.umask(old_umask)
+        self.out = args.out
+        self.key, self.hosts, self.hosts39 = args.key, args.known_hosts, args.known_hosts39
+        self.boot: dict[str, str] = {}
+        self.baseline: dict[str, dict[str, bytes]] = {}
+        self.staged: set[str] = set()
+        self.armed: set[str] = set()
+        self.retired: set[str] = set()
+        self.deadline: dict[str, int] = {}
+        self.seq = 0
+        self.io_lock = threading.Lock()
+        self.event_lock = threading.Lock()
+        self.active_lock = threading.Lock()
+        self.spawn_lock = threading.Lock()
+        self.active_processes: dict[int, subprocess.Popen] = {}
+        self.local_owners: dict[int, dict[str, object]] = {}
+        self.unresolved_local: dict[int, dict[str, object]] = {}
+        self.event("created", nonce=self.nonce, live_admission=True)
+
+    def event(self, name: str, **fields: object) -> None:
+        row = {"event": name, "host_mono_ns": time.monotonic_ns(), **fields}
+        with self.event_lock:
+            with (self.out / "events.jsonl").open("ab") as f:
+                f.write((json.dumps(row, sort_keys=True) + "\n").encode())
+                f.flush(); os.fsync(f.fileno())
+
+    def call(self, role: str, label: str, command: str, payload: bytes = b"",
+             timeout: int = SSH_SECONDS, accept: tuple[int, ...] = (0,)) -> bytes:
+        with self.io_lock:
+            self.seq += 1
+            tag = f"{self.seq:03d}-{role}-{label}"
+        out_path, err_path = self.out / (tag + ".stdout"), self.out / (tag + ".stderr")
+        out_fd = private_file(out_path)
+        try:
+            err_fd = private_file(err_path)
+        except BaseException:
+            os.close(out_fd)
+            raise
+        argv = ssh_argv(role, self.key, self.hosts, self.hosts39, command)
+        rc: int | None = None
+        p: subprocess.Popen | None = None
+        drained = "not_needed"
+        try:
+            with os.fdopen(out_fd, "wb") as stdout, os.fdopen(err_fd, "wb") as stderr:
+                with self.spawn_lock:
+                    oldmask = signal.pthread_sigmask(signal.SIG_BLOCK,
+                                                     (signal.SIGINT, signal.SIGTERM, signal.SIGHUP))
+                    try:
+                        # POSIX sh ulimit -f is in 512-byte units: 128 = 64 KiB.
+                        bounded_ssh = ["/bin/sh", "-c", 'set -eu; ulimit -f 128; exec "$@"',
+                                       "clock-ssh", *argv]
+                        p = subprocess.Popen(bounded_ssh, stdin=subprocess.PIPE,
+                                             stdout=stdout, stderr=stderr, start_new_session=True)
+                        with self.active_lock:
+                            self.active_processes[p.pid] = p
+                            owner = {"pid": p.pid, "pgid": p.pid, "start_lstart": local_start_receipt(p.pid),
+                                     "spawn_host_mono_ns": time.monotonic_ns(), "tag": tag}
+                            self.local_owners[p.pid] = owner
+                        self.event("local_ssh_spawn", **owner)
+                    finally:
+                        signal.pthread_sigmask(signal.SIG_SETMASK, oldmask)
+                p.communicate(input=payload, timeout=timeout)
+                rc = p.returncode
+                stdout.flush(); os.fsync(stdout.fileno())
+                stderr.flush(); os.fsync(stderr.fileno())
+            raw = out_path.read_bytes()
+            if len(raw) > OUTPUT_CAP or err_path.stat().st_size > OUTPUT_CAP or rc not in accept:
+                raise ClockError(f"ssh_failed:{tag}:{rc}")
+            if not group_gone(p.pid):
+                raise ClockError(f"ssh_descendant_alive:{tag}")
+            return raw
+        except BaseException as exc:
+            if p is not None:
+                try:
+                    drain_local_group(p)
+                    drained = "verified"
+                except BaseException as drain_exc:
+                    drained = "unresolved:" + type(drain_exc).__name__
+                    raise ClockError(f"ssh_local_unresolved:{tag}") from exc
+            raise
+        finally:
+            if p is not None:
+                with self.active_lock:
+                    self.active_processes.pop(p.pid, None)
+                    try:
+                        terminal = group_gone(p.pid)
+                    except BaseException:
+                        terminal = False
+                    if terminal:
+                        self.unresolved_local.pop(p.pid, None)
+                    else:
+                        self.unresolved_local[p.pid] = self.local_owners.get(
+                            p.pid, {"pid": p.pid, "pgid": p.pid, "start_lstart": "unknown", "tag": tag})
+            self.event("ssh", role=role, label=label, rc=rc, drained=drained,
+                       stdout=out_path.name, stderr=err_path.name)
+
+    def abort_local_processes(self) -> None:
+        if hasattr(self, "monitors"):
+            self.monitors.stop.set()
+        with self.spawn_lock:
+            with self.active_lock:
+                processes = list(self.active_processes.values())
+        for process in processes:
+            try:
+                drain_local_group(process)
+            except BaseException as exc:
+                self.event("local_process_unresolved", pid=process.pid, error=type(exc).__name__)
+            with self.active_lock:
+                try:
+                    terminal = group_gone(process.pid)
+                except BaseException:
+                    terminal = False
+                if terminal:
+                    self.unresolved_local.pop(process.pid, None)
+                else:
+                    self.unresolved_local[process.pid] = self.local_owners.get(
+                        process.pid, {"pid": process.pid, "pgid": process.pid, "start_lstart": "unknown"})
+        if hasattr(self, "monitors"):
+            try:
+                self.monitors.close()
+            except BaseException as exc:
+                self.event("monitor_cleanup_unresolved", error=type(exc).__name__)
+
+    def audit_local_terminal(self, phase: str) -> None:
+        """Separate bounded ps/killpg readback; uncertain groups never qualify."""
+        deadline = time.monotonic() + 3
+        consecutive_gone: dict[int, int] = {}
+        while time.monotonic() < deadline:
+            with self.active_lock:
+                pending = dict(self.unresolved_local)
+            if not pending:
+                self.event("local_terminal_audit", phase=phase, unresolved=[])
+                return
+            cleared = []
+            for pid, owner in pending.items():
+                members = local_group_members(int(owner["pgid"]))
+                self.event("local_group_readback", phase=phase, owner=owner, members=members,
+                           group_gone=group_gone(int(owner["pgid"])))
+                if not members and group_gone(int(owner["pgid"])):
+                    consecutive_gone[pid] = consecutive_gone.get(pid, 0) + 1
+                    if consecutive_gone[pid] >= 2:
+                        cleared.append(pid)
+                else:
+                    consecutive_gone[pid] = 0
+            with self.active_lock:
+                for pid in cleared:
+                    self.unresolved_local.pop(pid, None)
+            time.sleep(0.2)
+        with self.active_lock:
+            unresolved = list(self.unresolved_local.values())
+        self.event("local_terminal_audit", phase=phase, unresolved=unresolved)
+        if unresolved:
+            raise ClockError("local_ssh_group_quarantine")
+
+    def stage_path(self) -> str:
+        # Archived leaf ABI requires this exact path; aliases and symlinks fail.
+        return "/tmp/wmesh-matched-clock-abi-" + self.nonce
+
+    def service(self, role: str) -> str:
+        return f"wmesh-clock-abi-{role}-{self.nonce}-watch"
+
+    def guard(self, role: str, action: str, label: str) -> bytes:
+        cmd = shlex.join([self.stage_path() + "/guardian.sh", action, role, self.nonce])
+        return self.call(role, label, cmd)
+    def read_text(self, role: str, label: str, command: str) -> str:
+        return self.call(role, label, command).decode("ascii")
+
+    def receipt(self, role: str, name: str, limit: int = MAX_EVIDENCE_FILE) -> bytes:
+        if not re.fullmatch(r"[a-z0-9.-]+", name):
+            raise ClockError("receipt_name")
+        stage = shlex.quote(self.stage_path())
+        file = shlex.quote(self.stage_path() + "/" + name)
+        cmd = (f"set -eu; test -d {stage} && test ! -L {stage}; "
+               f"test -f {file} && test ! -L {file}; "
+               f"test \"$(stat -c '%u:%a:%h' {file})\" = 0:600:1; "
+               f"test \"$(wc -c < {file})\" -le {limit}; cat {file}")
+        raw = self.call(role, "receipt-" + name, cmd)
+        if len(raw) > limit:
+            raise ClockError("receipt_oversize")
+        return raw
+
+    def snapshot(self, role: str, phase: str) -> dict[str, bytes]:
+        iface = ("eth0", "br-lan", "wmbh0", "wmbh1") if role == "root" else ("eth5", "wmbhsta0", "wmbhsta1")
+        cmds = {
+            "boot": "cat /proc/sys/kernel/random/boot_id",
+            "defaults": "ip -4 route show default",
+            "rules": "ip rule show",
+            "links": "ip -o link show",
+            "mounts": "cat /proc/mounts",
+            "mem": "cat /proc/meminfo",
+            "tmp": "df -Pk /tmp",
+            "services": "ubus -S call service list",
+            "stages": ("for x in /tmp/wmesh-matched-clock-abi-* /tmp/wmesh-matched-clock-target-*; "
+                       "do if test -e \"$x\" || test -L \"$x\"; then printf '%s\\n' \"$x\"; fi; done"),
+        }
+        for dev in iface:
+            cmds["ifindex-" + dev] = f"cat /sys/class/net/{dev}/ifindex"
+            cmds["master-" + dev] = f"if test -e /sys/class/net/{dev}/master; then readlink /sys/class/net/{dev}/master; else echo absent; fi"
+        result = {key: self.call(role, f"{phase}-{key}", cmd) for key, cmd in cmds.items()}
+        boot = result["boot"].decode("ascii").strip()
+        if not BOOT.fullmatch(boot):
+            raise ClockError(f"boot_shape:{role}")
+        if role in self.boot and boot != self.boot[role]:
+            raise ClockError(f"boot_changed:{role}")
+        self.boot.setdefault(role, boot)
+        exact_defaults(result["defaults"], role)
+        minimum_tmp = 128_000 if role == "root" else 256_000
+        if tmp_available_kib(result["tmp"]) < minimum_tmp:
+            raise ClockError(f"tmp_space:{role}")
+        for dev in iface:
+            if not UINT.fullmatch(result["ifindex-" + dev].decode("ascii").strip()):
+                raise ClockError(f"ifindex:{role}:{dev}")
+        if role == "relay" and any(result["master-" + x].strip() != b"absent" for x in ("eth5", "wmbhsta0", "wmbhsta1")):
+            raise ClockError("relay_bridge_loop")
+        services = json.loads(result["services"].decode("ascii"))
+        if not isinstance(services, dict) or any(k.startswith("wmesh-clock-abi-") for k in services):
+            raise ClockError("prior_clock_service")
+        if phase == "before" and result["stages"].strip():
+            raise ClockError("prior_clock_stage")
+        if phase == "after" and result["stages"].strip():
+            raise ClockError("stage_not_retired")
+        if role in self.baseline:
+            for key in ("defaults", "rules", *("ifindex-" + d for d in iface), *("master-" + d for d in iface)):
+                if result[key] != self.baseline[role][key]:
+                    raise ClockError(f"baseline_changed:{role}:{key}")
+        else:
+            self.baseline[role] = result
+        return result
+
+    def health(self, phase: str) -> None:
+        root_checks = {
+            "wan": "ping -I eth0 -c 1 -W 1 192.168.24.1",
+            "wired": "ping -I eth0 -c 1 -W 1 192.168.24.245",
+        }
+        for name, cmd in root_checks.items():
+            text = self.read_text("root", f"health-{phase}-{name}", cmd)
+            if "1 packets received" not in text:
+                raise ClockError(f"root_health:{name}")
+        for name, cmd in {"six": "ping -I wmbhsta0 -c 1 -W 1 10.98.99.1",
+                          "five": "ping -I wmbhsta1 -c 1 -W 1 10.99.99.1"}.items():
+            text = self.read_text("relay", f"health-{phase}-{name}", cmd)
+            if "1 packets received" not in text:
+                raise ClockError(f"relay_health:{name}")
+        check39 = ("set -eu; printf 'boot='; cat /proc/sys/kernel/random/boot_id; "
+                   "printf 'default='; ip -4 route show default; "
+                   "printf 'carrier='; cat /sys/class/net/eth5/carrier; "
+                   "ping -I wmbhsta0 -c 1 -W 1 10.98.98.1")
+        raw = self.call("39", f"health-{phase}-direct", check39)
+        boot39 = next((x[5:] for x in raw.decode("ascii").splitlines() if x.startswith("boot=")), "")
+        if not BOOT.fullmatch(boot39):
+            raise ClockError("relay39_boot_shape")
+        if "39" in self.boot and boot39 != self.boot["39"]:
+            raise ClockError("relay39_boot_changed")
+        self.boot.setdefault("39", boot39)
+        validate_39(raw, boot39)
+
+    def preflight(self) -> None:
+        self.snapshot("root", "before")
+        self.snapshot("relay", "before")
+        self.health("before")
+        wired_route(self.call("root", "wired-route-identity",
+                              "ip -4 route get 192.168.24.245 from 192.168.24.250"))
+        wired_ssh_connection(self.call("relay", "wired-ssh-identity", "printf '%s\\n' \"$SSH_CONNECTION\""))
+        for role in ("root", "relay"):
+            raw = self.call(role, "capabilities",
+                            "set -eu; for c in ubus jsonfilter flock sha256sum ip awk ls cat stat nc; do command -v \"$c\"; done; "
+                            "test -x /etc/rc.common; test -d /proc; test -d /tmp")
+            if len(raw.splitlines()) != 10:
+                raise ClockError(f"capabilities:{role}")
+        self.event("preflight_ok", boots=self.boot)
+
+    def upload(self, role: str, name: str, raw: bytes, expected: str) -> None:
+        if not re.fullmatch(r"[a-z0-9.-]+", name) or digest(raw) != expected:
+            raise ClockError("upload_pin")
+        file = shlex.quote(self.stage_path() + "/" + name)
+        stage = shlex.quote(self.stage_path())
+        cmd = (f"set -eu; test -d {stage} && test ! -L {stage}; "
+               f"test ! -e {file} && test ! -L {file}; umask 077; "
+               f"set -C; cat > {file}; chmod 700 {file}; "
+               f"test \"$(stat -c '%u:%a:%h' {file})\" = 0:700:1; "
+               f"test \"$(sha256sum {file} | cut -d' ' -f1)\" = {expected}; echo upload=verified")
+        if self.call(role, "upload-" + name, cmd, payload=raw).strip() != b"upload=verified":
+            raise ClockError("upload_receipt")
+
+    def stage(self, role: str) -> None:
+        stage = shlex.quote(self.stage_path())
+        service = self.service(role)
+        boot, nonce = shlex.quote(self.boot[role]), shlex.quote(self.nonce)
+        create = (f"set -eu; test ! -e {stage} && test ! -L {stage}; umask 077; mkdir -m 700 {stage}; "
+                  f"set -C; printf '%s %s %s\\n' {boot} {nonce} {role} > {stage}/.host-owner; "
+                  f"test \"$(stat -c '%u:%a' {stage})\" = 0:700; "
+                  f"test \"$(stat -c '%u:%a:%h' {stage}/.host-owner)\" = 0:600:1; "
+                  f"test \"$(cat /proc/sys/kernel/random/boot_id)\" = {boot}; "
+                  "echo stage=created")
+        self.event("stage_create_intent", role=role, stage=self.stage_path(), boot=self.boot[role])
+        self.staged.add(role)
+        if self.call(role, "stage-create", create).strip() != b"stage=created":
+            raise ClockError("stage_create")
+        for name in ("leaf", "udp-clock", "icmp-rtt", "guardian.sh"):
+            expected = {"leaf": LEAF_SHA, "udp-clock": UDP_SHA, "icmp-rtt": RTT_SHA, "guardian.sh": GUARD_SHA}[name]
+            self.upload(role, name, self.raw[name], expected)
+        template = self.raw["init"].decode("ascii")
+        if template.count("@ROLE@") != 1 or template.count("@NONCE@") != 2:
+            raise ClockError("init_tokens")
+        rendered = template.replace("@ROLE@", role).replace("@NONCE@", self.nonce).encode("ascii")
+        self.upload(role, service, rendered, digest(rendered))
+        cmd = (f"set -eu; test ! -e {stage}/deadline; umask 077; "
+               f"awk '{{split($1,a,\".\");print a[1]+{STAGE_SECONDS}}}' /proc/uptime > {stage}/deadline; "
+               f"test \"$(stat -c '%u:%a:%h' {stage}/deadline)\" = 0:600:1; "
+               f"cat {stage}/deadline")
+        deadline = self.call(role, "deadline", cmd).decode("ascii").strip()
+        if not UINT.fullmatch(deadline) or int(deadline) <= 0:
+            raise ClockError("deadline_shape")
+        self.deadline[role] = int(deadline)
+        self.event("staged", role=role, stage=self.stage_path(), deadline=deadline)
+
+    def wait_receipt(self, role: str, name: str, seconds: int) -> bytes:
+        if not re.fullmatch(r"[a-z0-9.-]+", name):
+            raise ClockError("receipt_name")
+        path = shlex.quote(self.stage_path() + "/" + name)
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            result = self.call(role, "poll-" + name,
+                               f"set -eu; if test -f {path} && test ! -L {path}; then echo present; else echo pending; fi")
+            if result == b"present\n":
+                return self.receipt(role, name)
+            if result != b"pending\n":
+                raise ClockError("receipt_poll_shape")
+            time.sleep(0.25)
+        raise ClockError("receipt_timeout:" + name)
+
+    def owner(self, role: str, name: str, service: bool = False) -> tuple[int, int]:
+        return parse_owner(self.receipt(role, name), self.boot[role], self.nonce,
+                           self.service(role) if service else None)
+
+    def proc_read(self, role: str, name: str, pid: int) -> bytes:
+        if pid <= 1:
+            raise ClockError("proc_pid")
+        command = (f"set -eu; if test ! -e /proc/{pid}; then echo absent; "
+                   f"else test -r /proc/{pid}/stat; cat /proc/{pid}/stat; fi")
+        return self.call(role, name, command)
+
+    def require_terminal(self, role: str, label: str, owner: tuple[int, int]) -> None:
+        pid, start = owner
+        if not proc_terminal(self.proc_read(role, "terminal-" + label, pid), pid, start):
+            raise ClockError("live_owned_process:" + role + ":" + label)
+
+    def require_pair(self, role: str, name: str) -> None:
+        if self.receipt(role, name).decode("ascii").strip() != self.boot[role] + " " + self.nonce:
+            raise ClockError("receipt_pair:" + name)
+
+    def service_absent(self, role: str) -> None:
+        service = self.service(role)
+        argument = shlex.quote(json.dumps({"name": service}, separators=(",", ":")))
+        raw = self.call(role, "terminal-service", f"ubus -S call service list {argument}")
+        if json.loads(raw.decode("ascii")) != {}:
+            raise ClockError("service_not_absent:" + role)
+
+    def active_guard(self, role: str) -> tuple[int, int]:
+        watch = self.owner(role, "watch.ready")
+        if self.owner(role, "service.owned", service=True) != watch:
+            raise ClockError("service_watch_mismatch")
+        if proc_terminal(self.proc_read(role, "active-watch", watch[0]), *watch):
+            raise ClockError("watch_not_live")
+        return watch
+
+    def start(self, role: str) -> None:
+        stage = shlex.quote(self.stage_path())
+        service = shlex.quote(self.stage_path() + "/" + self.service(role))
+        remaining = self.call(role, "launch-margin",
+                              f"set -eu; awk '{{split($1,a,\".\");print {self.deadline[role]}-a[1]}}' /proc/uptime")
+        margin = remaining.decode("ascii").strip()
+        if not re.fullmatch(r"-?[0-9]+", margin) or int(margin) < 6:
+            raise ClockError("launch_margin")
+        self.event("init_start_intent", role=role, service=self.service(role), boot=self.boot[role])
+        self.armed.add(role)
+        self.call(role, "init-start", f"set -eu; test -f {stage}/.host-owner; {service} start")
+        self.guard(role, "ready", "guard-ready")
+        self.active_guard(role)
+        self.event("armed", role=role)
+
+    def complete_and_stop(self, role: str) -> None:
+        self.wait_receipt(role, "complete", 35)
+        self.require_pair(role, "complete")
+        self.active_guard(role)
+        self.guard(role, "stop", "guard-stop")
+        self.require_pair(role, "stop.request")
+        self.wait_receipt(role, "stopped", 8)
+        self.require_pair(role, "stopped")
+        self.active_guard(role)
+        self.guard(role, "verify", "guard-verify")
+        watch = self.active_guard(role)
+        self.guard(role, "disarm", "guard-disarm")
+        disarmed = self.receipt(role, "disarmed").decode("ascii").strip().split()
+        if disarmed != [self.boot[role], self.nonce, str(watch[0]), str(watch[1])]:
+            raise ClockError("disarmed_receipt")
+        self.require_terminal(role, "watch", watch)
+        self.service_absent(role)
+        self.armed.discard(role)
+        labels = ("root-udp", "root-rtt") if role == "root" else ("relay-udp", "relay-rtt")
+        for label in labels:
+            owner = self.owner(role, "child." + label + ".owner")
+            if self.receipt(role, "child." + label + ".exit") != b"0\n":
+                raise ClockError("child_exit:" + label)
+            self.require_terminal(role, label, owner)
+            output = self.receipt(role, "child." + label + ".stdout")
+            error = self.receipt(role, "child." + label + ".stderr")
+            if error or len(output) > 21 or not UINT.fullmatch(output.decode("ascii").strip()) or int(output) <= 0:
+                raise ClockError("clock_output:" + label)
+            self.event("clock", role=role, label=label, monotonic_ns=int(output))
+        for name in ("terminal.service.json", "terminal.watch.proc", "terminal.stop-client.proc",
+                     "terminal.child." + labels[0] + ".proc", "terminal.child." + labels[1] + ".proc"):
+            self.receipt(role, name)
+        self.event("disarmed", role=role)
+
+    def retire(self, role: str) -> None:
+        if role in self.armed or role not in self.staged:
+            raise ClockError("unsafe_retire")
+        self.service_absent(role)
+        stage = shlex.quote(self.stage_path())
+        owner_line = shlex.quote(self.boot[role] + " " + self.nonce + " " + role)
+        allowed = "|".join(sorted(stage_allowlist(role, self.service(role))))
+        cmd = (f"set -eu; test -d {stage} && test ! -L {stage}; "
+               f"test \"$(stat -c '%u:%a' {stage})\" = 0:700; "
+               f"test \"$(stat -c '%u:%a:%h' {stage}/.host-owner)\" = 0:600:1; "
+               f"test \"$(cat {stage}/.host-owner)\" = {owner_line}; "
+               f"test -f {stage}/disarmed && test ! -L {stage}/disarmed; "
+               f"set -f; entries=$(find {stage} -mindepth 1 -maxdepth 1 -print) || exit 2; "
+               f"test -n \"$entries\"; test \"$(printf '%s\\n' \"$entries\" | wc -l)\" -le 64; "
+               f"for entry in $entries; do test ! -L \"$entry\"; "
+               f"name=${{entry##*/}}; case \"$name\" in {allowed}) :;; *) exit 2;; esac; "
+               f"if test \"$name\" = gate.{role}-udp || test \"$name\" = gate.{role}-rtt; "
+               f"then test -p \"$entry\"; else test -f \"$entry\"; fi; done; "
+               f"for entry in $entries; do rm -f -- \"$entry\"; done; "
+               f"rmdir -- {stage}; test ! -e {stage} && test ! -L {stage}; echo retired=1")
+        if self.call(role, "retire", cmd).strip() != b"retired=1":
+            raise ClockError("retire_failed")
+        self.retired.add(role)
+        self.event("retired", role=role)
+
+    def finish(self) -> None:
+        for role in ("root", "relay"):
+            self.snapshot(role, "after")
+        self.health("after")
+        if self.retired != {"root", "relay"}:
+            raise ClockError("incomplete_retirement")
+        self.event("verified_no_traffic_clock_smoke")
+
+    def execute(self) -> None:
+        self.preflight()
+        monitors = HealthMonitor(self)
+        self.monitors = monitors
+        try:
+            monitors.start_and_ready()
+            for role in ("root", "relay"):
+                monitors.check()
+                self.audit_local_terminal("pre-stage-" + role)
+                self.stage(role)
+                self.start(role)
+                monitors.check()
+                self.complete_and_stop(role)
+                monitors.check()
+                self.retire(role)
+                self.health("between" if role == "root" else "post_roles")
+            self.finish()
+            monitors.finish()
+            self.audit_local_terminal("final")
+        finally:
+            monitors.close()
+
+    def quarantine_evidence(self, reason: str) -> None:
+        self.event("quarantine", reason=reason, staged=sorted(self.staged), armed=sorted(self.armed),
+                   device_deadlines=self.deadline, cleanup_grace_seconds=20,
+                   classification="remote_owner_unresolved_until_guardian_deadline_plus_grace")
+        for role in sorted(self.staged):
+            stage = shlex.quote(self.stage_path())
+            for label, cmd in (
+                ("quarantine-boot", "cat /proc/sys/kernel/random/boot_id"),
+                ("quarantine-service", "ubus -S call service list " +
+                 shlex.quote(json.dumps({"name": self.service(role)}, separators=(",", ":")))),
+                ("quarantine-stage", f"set -eu; if test -d {stage} && test ! -L {stage}; then ls -lan {stage}; else echo absent; fi"),
+            ):
+                try:
+                    self.call(role, label, cmd, timeout=8)
+                except Exception as exc:
+                    self.event("quarantine_read_failed", role=role, label=label, error=type(exc).__name__)
+            if role in self.boot:
+                for name in (".host-owner", "watch.ready", "service.owned",
+                             "child." + role + "-udp.owner", "child." + role + "-rtt.owner"):
+                    try:
+                        raw = self.receipt(role, name)
+                        if name.endswith(".owner") and name != ".host-owner" or name == "watch.ready":
+                            pid, start = parse_owner(raw, self.boot[role], self.nonce,
+                                                     self.service(role) if name == "service.owned" else None)
+                            self.proc_read(role, "quarantine-proc-" + name, pid)
+                            self.event("quarantine_owner", role=role, name=name, pid=pid, start=start)
+                    except Exception as exc:
+                        self.event("quarantine_owner_unresolved", role=role, name=name,
+                                   error=type(exc).__name__)
+        # Unknown watcher/child state is retained for exact manual recovery.
+
+    def manifest(self, status: str) -> None:
+        result = {"status": status, "nonce": self.nonce, "staged": sorted(self.staged),
+                  "retired": sorted(self.retired), "boots": self.boot,
+                  "clock_udp_sha256": UDP_SHA, "clock_rtt_sha256": RTT_SHA,
+                  "pilot_flow_binary_qualified": False,
+                  "unresolved_local_process_groups": list(self.unresolved_local.values())}
+        result_path = self.out / "result.json"
+        with os.fdopen(private_file(result_path), "wb") as f:
+            f.write((json.dumps(result, sort_keys=True) + "\n").encode()); f.flush(); os.fsync(f.fileno())
+        paths = sorted(p for p in self.out.iterdir() if p.is_file() and p.name != "SHA256SUMS")
+        with os.fdopen(private_file(self.out / "SHA256SUMS"), "wb") as f:
+            for p in paths:
+                f.write(f"{digest(p.read_bytes())}  {p.name}\n".encode())
+            f.flush(); os.fsync(f.fileno())
+        dirfd = os.open(self.out, os.O_RDONLY)
+        try:
+            os.fsync(dirfd)
+        finally:
+            os.close(dirfd)
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--key", type=Path, required=True)
+    p.add_argument("--known-hosts", type=Path, required=True)
+    p.add_argument("--known-hosts39", type=Path, required=True)
+    p.add_argument("--leaf", type=Path, required=True)
+    p.add_argument("--udp", type=Path, required=True)
+    p.add_argument("--rtt", type=Path, required=True)
+    p.add_argument("--guardian", type=Path, required=True)
+    p.add_argument("--init-template", type=Path, required=True)
+    p.add_argument("--out", type=Path, required=True)
+    return p
+
+def main() -> int:
+    args = parser().parse_args()
+    run = None
+    watched_signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    previous = {sig: signal.getsignal(sig) for sig in watched_signals}
+    def interrupted(signum: int, _frame: object) -> None:
+        for sig in watched_signals:
+            signal.signal(sig, signal.SIG_IGN)
+        raise SignalAbort(signal.Signals(signum).name)
+    for sig in watched_signals:
+        signal.signal(sig, interrupted)
+    try:
+        run = Run(args)
+        run.execute()
+        run.manifest("verified_no_traffic_clock_smoke")
+        return 0
+    except BaseException as exc:
+        if run is not None:
+            run.abort_local_processes()
+            try:
+                run.audit_local_terminal("failure")
+            except BaseException as audit_exc:
+                run.event("local_terminal_audit_failed", error=type(audit_exc).__name__)
+            run.quarantine_evidence(type(exc).__name__ + ":" + str(exc))
+            run.manifest("quarantined_inconclusive")
+        print("clock_host_error=" + type(exc).__name__ + ":" + str(exc), file=__import__("sys").stderr)
+        return 2
+    finally:
+        for sig, old in previous.items():
+            signal.signal(sig, old)
+
+if __name__ == "__main__":
+    raise SystemExit(main())

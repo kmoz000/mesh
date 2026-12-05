@@ -1,0 +1,53 @@
+name: T2 clock host local signal fixture
+
+on:
+  push:
+    branches:
+      - test/t2-clock-host-source-20261205
+
+permissions:
+  contents: read
+
+jobs:
+  host-local-signal:
+    if: github.ref == 'refs/heads/test/t2-clock-host-source-20261205'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin source and prepare raw evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          printf '%s\n' "ref=$GITHUB_REF" "sha=$GITHUB_SHA" > raw/checkout.txt
+          cat > raw/source-pins.txt <<'PINS'
+          570cb2359d7d8a2aee45219171cf2bdee99e06a4ed42bed768d70bcee3a204c7  tools/t2-matched-clock-host-v1.py
+          10cb16e8b40f659f9be71ea5f47392c3f22d064f86f3dd3051edfac943a49152  tools/test_t2_matched_clock_host_v1.py
+          a464220fb507cea838058f8ff536a243f318217c8bc87aa867cf137977a70931  tools/test_t2_matched_clock_host_local_fault.py
+          PINS
+          sha256sum -c raw/source-pins.txt | tee raw/pin-check.txt
+      - name: Run bounded local-only signal fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          if timeout 45s python3 tools/test_t2_matched_clock_host_local_fault.py -v > raw/test.stdout 2> raw/test.stderr; then
+            rc=0
+          else
+            rc=$?
+          fi
+          printf '%s\n' "$rc" > raw/test.rc
+          sha256sum raw/checkout.txt raw/source-pins.txt raw/pin-check.txt raw/test.stdout raw/test.stderr raw/test.rc > raw/SHA256SUMS
+          test "$rc" -eq 0 || exit "$rc"
+          grep -F 'test_sigterm_during_registered_ssh_drains_group' raw/test.stderr >/dev/null
+          grep -Fx 'OK' raw/test.stderr >/dev/null
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-clock-host-local-signal-raw
+          path: raw/
+          if-no-files-found: error
+          retention-days: 7
