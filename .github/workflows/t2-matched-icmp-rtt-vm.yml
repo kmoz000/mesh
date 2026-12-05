@@ -1,0 +1,86 @@
+name: T2 matched ICMP RTT disposable ARM VM
+on:
+  push:
+    branches: [test/t2-matched-icmp-rtt-vm-20261205]
+    paths:
+      - .github/workflows/t2-matched-icmp-rtt-vm.yml
+      - tools/t2-matched-service-icmp-rtt.c
+      - tools/t2_matched_service_icmp_analysis.py
+      - tools/test_t2_matched_service_icmp_analysis.py
+      - tools/test_t2_matched_service_icmp_inject.c
+      - tools/test_t2_matched_service_icmp_vm.sh
+permissions:
+  contents: read
+jobs:
+  arm-openwrt-vm:
+    if: github.ref == 'refs/heads/test/t2-matched-icmp-rtt-vm-20261205'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify pins and compile on hosted ARM
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p vm-artifacts binaries
+          sha256sum tools/t2-matched-service-icmp-rtt.c tools/t2_matched_service_icmp_analysis.py tools/test_t2_matched_service_icmp_analysis.py tools/test_t2_matched_service_icmp_inject.c tools/test_t2_matched_service_icmp_vm.sh | tee vm-artifacts/source-sha256.txt
+          echo '630de0c4668a54a07030f78fe9545c1481478fe05019734d2e9e2d0d8421f1ea  tools/t2-matched-service-icmp-rtt.c' | sha256sum -c -
+          echo '1aa84447764cdfc16cdfd56e84c3ca7e54444c0fe49f604fd4a59815a46f437f  tools/t2_matched_service_icmp_analysis.py' | sha256sum -c -
+          echo '32a61ff45a5927d521696f82471a6dd25ee8d460caa5f589b4868e4bcebbaa2c  tools/test_t2_matched_service_icmp_analysis.py' | sha256sum -c -
+          echo 'e231cba3a8fd8415d005fe1a5039a3e0f0e78638f6aacf5e1bbc80155e97487e  tools/test_t2_matched_service_icmp_inject.c' | sha256sum -c -
+          echo 'a15243a1cdeb42105ae0f43e0bb52584d2238cd2959730d13d69ff653792f59a  tools/test_t2_matched_service_icmp_vm.sh' | sha256sum -c -
+          sh -n tools/test_t2_matched_service_icmp_vm.sh
+          PYTHONDONTWRITEBYTECODE=1 python3 tools/test_t2_matched_service_icmp_analysis.py -q 2>&1 | tee vm-artifacts/pure-tests.txt
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o binaries/icmp-production tools/t2-matched-service-icmp-rtt.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DT2_ABC_VM_FIXTURE -o binaries/icmp-vm tools/t2-matched-service-icmp-rtt.c
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static -o binaries/icmp-inject-vm tools/test_t2_matched_service_icmp_inject.c
+          file binaries/* | tee vm-artifacts/binary-types.txt
+          sha256sum binaries/* | tee vm-artifacts/binary-sha256.txt
+      - name: Run disposable OpenWrt QEMU faults
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 -display none -kernel "$kernel" -append 'root=/dev/vda rootwait console=ttyAMA0' -drive file=disk.img,format=raw,if=virtio -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 -device virtio-net-pci,netdev=n0 -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full kmod-veth coreutils-stat >/dev/null'
+          tar -cf - binaries tools/test_t2_matched_service_icmp_vm.sh | ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'sha256sum /tmp/binaries/*' | tee vm-artifacts/vm-binary-sha256.txt
+          awk '{print $1}' vm-artifacts/binary-sha256.txt > vm-artifacts/host-digests.txt
+          awk '{print $1}' vm-artifacts/vm-binary-sha256.txt > vm-artifacts/vm-digests.txt
+          diff -u vm-artifacts/host-digests.txt vm-artifacts/vm-digests.txt
+          set +e
+          timeout 480 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'sh /tmp/tools/test_t2_matched_service_icmp_vm.sh /tmp/binaries/icmp-vm /tmp/binaries/icmp-inject-vm /tmp/t2-matched-icmp-fixture' 2>&1 | tee vm-artifacts/vm-results.txt
+          fixture_status=${PIPESTATUS[0]}
+          set -e
+          timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -cf - -C /tmp t2-matched-icmp-fixture' | tar -xf - -C vm-artifacts || true
+          test "$fixture_status" -eq 0
+          for marker in disposable_namespace raw_socket_tuple_nonce flood_terminal_inconclusive slip_no_burst signal_terminal_inconclusive blocked_stdout_exact_watchdog fixture; do
+            grep -qx "$marker=passed" vm-artifacts/vm-results.txt
+          done
+      - name: Preserve raw VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-icmp-rtt-vm
+          path: vm-artifacts/
+          if-no-files-found: error
