@@ -48,6 +48,21 @@ proc_terminal() {
     [ "$1" != "$expected_start" ] ||
         [ "$proc_state" = Z ] || [ "$proc_state" = X ]
 }
+proc_exact_live() {
+    pid=$1; expected_start=$2; evidence=$3
+    numeric "$pid" && numeric "$expected_start" || return 1
+    line=$(cat "/proc/$pid/stat") || return 1
+    printf '%s\n' "$line" > "$evidence"
+    case "$line" in "$pid "*') '*) :;; *) return 1;; esac
+    fields=${line##*) }
+    set -- $fields
+    [ "$#" -ge 20 ] || return 1
+    proc_state=$1
+    shift 19
+    numeric "$1" && [ "$1" = "$expected_start" ] &&
+        [ "$proc_state" != Z ] && [ "$proc_state" != X ] &&
+        kill -0 "$pid" 2>/dev/null
+}
 receipt_snapshot() {
     label=$1
     [ -f "$state/watch.ready" ] && [ -f "$state/child.owner" ] || return 1
@@ -107,10 +122,88 @@ index=$(cat /sys/class/net/eth5/ifindex)
 
 "$stage/guard.sh" arm "$index" 192.0.2.171 51820 "$boot" > "$out/normal-arm.txt"
 grep -qx 'eth5_observer=armed' "$out/normal-arm.txt"
+terminal_pause=/tmp/wmesh-observer-vm-pause-before-terminal
+: > "$terminal_pause"
 sleep 22
+if "$stage/guard.sh" stop > "$out/terminal-pause-stop-rejected.txt" 2>&1; then
+    echo terminal_pause_stop_false_success >&2; exit 1
+fi
+test -f "$state/terminal.pause.entered"
+test ! -f "$state/stopped"
+cp "$state/watch.ready" "$out/terminal-pause.watch.ready"
+cp "$state/child.owner" "$out/terminal-pause.child.owner"
+ubus -S call service list "{\"name\":\"$service\"}" > "$out/terminal-pause.service"
+if "$stage/guard.sh" verify > "$out/terminal-pause-verify-rejected.txt" 2>&1; then
+    echo terminal_pause_verify_false_success >&2; exit 1
+fi
+if "$stage/guard.sh" disarm > "$out/terminal-pause-disarm-rejected.txt" 2>&1; then
+    echo terminal_pause_disarm_false_success >&2; exit 1
+fi
+test "$(ubus -S call service list "{\"name\":\"$service\"}")" != '{}'
+rm "$terminal_pause"
+i=0
+while [ ! -f "$state/stopped" ]; do
+    i=$((i+1)); [ "$i" -le 5 ] || { echo terminal_pause_release_failed >&2; exit 1; }
+    sleep 1
+done
 "$stage/guard.sh" stop > "$out/normal-stop.txt"
 "$stage/guard.sh" verify > "$out/normal-verify.txt"
 receipt_snapshot normal
+# Deterministic stale-quarantine interleaving: terminal calls must reject a
+# marker that survives between child drain and final stopped commit.
+: > "$state/quarantine"
+if "$stage/guard.sh" verify > "$out/quarantine-verify-rejected.txt" 2>&1; then
+    echo quarantine_verify_false_success >&2; exit 1
+fi
+if "$stage/guard.sh" disarm > "$out/quarantine-disarm-rejected.txt" 2>&1; then
+    echo quarantine_disarm_false_success >&2; exit 1
+fi
+test "$(ubus -S call service list "{\"name\":\"$service\"}")" != '{}'
+rm "$state/quarantine"
+disarm_pause=/tmp/wmesh-observer-vm-pause-before-disarm-final
+: > "$disarm_pause"
+"$stage/guard.sh" disarm > "$out/disarm-late-quarantine-rejected.txt" 2>&1 &
+disarm_pid=$!
+i=0
+while [ ! -f "$state/disarm.pause.entered" ]; do
+    i=$((i+1)); [ "$i" -le 8 ] || { echo disarm_pause_not_entered >&2; exit 1; }
+    sleep 1
+done
+: > "$state/quarantine"
+rm "$disarm_pause"
+if wait "$disarm_pid"; then
+    echo disarm_late_quarantine_false_success >&2; exit 1
+fi
+grep -q 'eth5_observer_error=terminal_changed' "$out/disarm-late-quarantine-rejected.txt"
+rm "$state/quarantine"
+ubus call service add '{"name":"wmesh-third-eth5-observer-watch","instances":{"instance1":{"command":["/bin/sleep","60"]}}}' > "$out/foreign-service-add.txt"
+foreign_json=$(ubus -S call service list "{\"name\":\"$service\"}")
+test "$foreign_json" != '{}'
+printf '%s\n' "$foreign_json" > "$out/foreign-service.before"
+foreign_pid=$(jsonfilter -s "$foreign_json" -e "@[\"$service\"].instances.instance1.pid")
+case "$foreign_pid" in ''|*[!0-9]*) echo foreign_pid_unknown >&2; exit 1;; esac
+foreign_start=$(awk '{print $22}' "/proc/$foreign_pid/stat")
+numeric "$foreign_start"
+if "$stage/guard.sh" disarm > "$out/foreign-service-disarm-rejected.txt" 2>&1; then
+    echo foreign_service_disarm_false_success >&2; exit 1
+fi
+grep -q 'eth5_observer_error=watcher_not_owned' "$out/foreign-service-disarm-rejected.txt"
+foreign_after=$(ubus -S call service list "{\"name\":\"$service\"}")
+printf '%s\n' "$foreign_after" > "$out/foreign-service.after-reject"
+test "$(jsonfilter -s "$foreign_after" -e "@[\"$service\"].instances.instance1.pid")" = "$foreign_pid"
+test "$(jsonfilter -s "$foreign_after" -e "@[\"$service\"].instances.instance1.command[0]")" = /bin/sleep
+proc_exact_live "$foreign_pid" "$foreign_start" "$out/foreign-service.proc.after-reject"
+ubus call service delete "{\"name\":\"$service\"}" > "$out/foreign-service-delete.txt"
+i=0
+until [ "$(ubus -S call service list "{\"name\":\"$service\"}")" = '{}' ]; do
+    i=$((i+1)); [ "$i" -le 8 ] || { echo foreign_service_not_removed >&2; exit 1; }
+    sleep 1
+done
+i=0
+until proc_terminal "$foreign_pid" "$foreign_start" "$out/foreign-service.proc.after"; do
+    i=$((i+1)); [ "$i" -le 8 ] || { echo foreign_process_not_reaped >&2; exit 1; }
+    sleep 1
+done
 "$stage/guard.sh" disarm > "$out/normal-disarm.txt"
 terminal_snapshot normal
 grep -q '^capture_summary reason=deadline ' "$state/capture.err"
@@ -118,6 +211,10 @@ cp "$state/capture.err" "$out/normal-capture.err"
 cp "$state/capture.csv" "$out/normal-capture.csv"
 grep -qx 'eth5_observer=disarmed' "$out/normal-disarm.txt"
 echo eth5_observer_normal_deadline=passed
+echo eth5_observer_quarantine_terminal_gate=passed
+echo eth5_observer_terminal_pause_race=passed
+echo eth5_observer_disarm_late_quarantine_gate=passed
+echo eth5_observer_foreign_service_rejected=passed
 
 rm -rf "$state"
 pause=/tmp/wmesh-observer-vm-pause-before-receipt

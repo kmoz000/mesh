@@ -144,8 +144,23 @@ finish() {
     if [ -f "$state/launch.intent" ]; then
         child_gone || return 1
     fi
-    : > "$state/stopped"
+    # Deterministic VM-only pause at the terminal commit boundary. The
+    # required root-owned sentinel/QEMU identity cannot be present on a T2.
+    vm=/tmp/wmesh-disposable-vm-authorized
+    pause=/tmp/wmesh-observer-vm-pause-before-terminal
+    if [ -f "$vm" ] && [ ! -L "$vm" ] &&
+       [ "$(stat -c '%u:%a' "$vm")" = 0:600 ] &&
+       [ "$(cat "$vm")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
+       [ ! -e /sys/class/net/wmbhsta0 ] &&
+       { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
+         tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; } &&
+       [ -f "$pause" ]; then
+        : > "$state/terminal.pause.entered"
+        while [ -f "$pause" ]; do sleep 1; done
+    fi
     rm -f "$state/active"
+    rm -f "$state/quarantine"
+    : > "$state/stopped"
 }
 watch() {
     owned
@@ -248,7 +263,7 @@ stop)
     : > "$state/stop.request"
     # The independent procd watcher performs exact child drain.
     i=0
-    until [ -f "$state/stopped" ] && stop_child; do
+    until [ -f "$state/stopped" ] && [ ! -e "$state/quarantine" ] && stop_child; do
         i=$((i+1)); [ "$i" -le 8 ] || fail stop_unverified
         sleep 1
     done
@@ -256,15 +271,21 @@ stop)
 verify)
     owned
     [ -f "$state/stopped" ] && [ ! -f "$state/active" ] &&
+        [ ! -e "$state/quarantine" ] &&
         stop_child || fail not_terminal
     echo eth5_observer=verified_stopped;;
 disarm)
     owned
     [ -f "$state/stopped" ] && [ ! -f "$state/active" ] &&
+        [ ! -e "$state/quarantine" ] &&
         stop_child || fail not_terminal
     read -r rb rp rs < "$state/watch.ready" || fail watcher_receipt
     [ "$rb" = "$boot" ] && num "$rp" && num "$rs" || fail watcher_receipt
-    "$init" stop || fail init_stop
+    before=$(ubus -S call service list "{\"name\":\"$service\"}") || fail service_read
+    if [ "$before" != '{}' ]; then
+        watch_registered || fail watcher_not_owned
+        "$init" stop || fail init_stop
+    fi
     i=0
     until exact_gone "$rp" "$rs"; do
         i=$((i+1)); [ "$i" -le 8 ] || fail watcher_still_alive
@@ -275,6 +296,22 @@ disarm)
     read -r rb2 rp2 rs2 < "$state/watch.ready" || fail watcher_receipt
     [ "$rb2" = "$boot" ] && num "$rp2" && num "$rs2" || fail watcher_receipt
     exact_gone "$rp2" "$rs2" || fail respawned_watcher_alive
+    # VM-only race hook: allow the fixture to add a quarantine marker after
+    # the initial admission but before the final terminal decision.
+    vm=/tmp/wmesh-disposable-vm-authorized
+    pause=/tmp/wmesh-observer-vm-pause-before-disarm-final
+    if [ -f "$vm" ] && [ ! -L "$vm" ] &&
+       [ "$(stat -c '%u:%a' "$vm")" = 0:600 ] &&
+       [ "$(cat "$vm")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
+       [ ! -e /sys/class/net/wmbhsta0 ] &&
+       { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
+         tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; } &&
+       [ -f "$pause" ]; then
+        : > "$state/disarm.pause.entered"
+        while [ -f "$pause" ]; do sleep 1; done
+    fi
+    [ -f "$state/stopped" ] && [ ! -e "$state/active" ] &&
+        [ ! -e "$state/quarantine" ] && stop_child || fail terminal_changed
     # Retained state is the immutable capture and cleanup receipt.
     echo eth5_observer=disarmed;;
 watch) watch;;
