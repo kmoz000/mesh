@@ -13,6 +13,23 @@ spec.loader.exec_module(module)
 
 
 class CallerIdentityFailureTest(unittest.TestCase):
+    def test_qemu_admission_command_has_no_nul_and_shell_parses(self):
+        command = module.qemu_admission_command()
+        self.assertNotIn("\x00", command)
+        self.assertIn("tr '\\000' '\\n'", command)
+        parsed = subprocess.run(["sh", "-n"], input=command, text=True,
+                                capture_output=True, check=False)
+        self.assertEqual(parsed.returncode, 0, parsed.stderr)
+
+    def test_nul_rejected_before_popen(self):
+        with patch.object(module.subprocess, "Popen") as launched:
+            with self.assertRaisesRegex(RuntimeError, "ssh_command_contains_nul"):
+                module.checked_start(["ssh", "bad\x00command"],
+                                     stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE)
+            launched.assert_not_called()
+
     def test_unreadable_proc_after_popen_kills_and_reaps_exact_child(self):
         created = []
         real_popen = subprocess.Popen

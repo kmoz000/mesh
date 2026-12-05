@@ -81,6 +81,8 @@ def drain_group(process: subprocess.Popen) -> None:
 
 
 def checked_start(argv: list[str], *, stdin, stdout, stderr) -> tuple[subprocess.Popen, int]:
+    if any("\x00" in item for item in argv):
+        raise RuntimeError("ssh_command_contains_nul")
     process = subprocess.Popen(argv, stdin=stdin, stdout=stdout, stderr=stderr,
                                start_new_session=True)
     try:
@@ -138,16 +140,8 @@ class Trial:
             raise RuntimeError("owner_readback_mismatch")
 
 
-def run(out: Path) -> None:
-    if out.exists() or out.is_symlink():
-        raise RuntimeError("output_exists")
-    out.mkdir(mode=0o700)
-    trial = Trial(out)
-    trial.event("host_begin")
-    boot = trial.remote("boot", "cat /proc/sys/kernel/random/boot_id")
-    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", boot):
-        raise RuntimeError("guest_boot_invalid")
-    qemu = """set -eu
+def qemu_admission_command() -> str:
+    return r"""set -eu
 test -f /tmp/wmesh-disposable-vm-authorized && test ! -L /tmp/wmesh-disposable-vm-authorized
 test "$(stat -c '%u:%a' /tmp/wmesh-disposable-vm-authorized)" = 0:600
 test "$(cat /tmp/wmesh-disposable-vm-authorized)" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY
@@ -161,7 +155,18 @@ test ! -e '""" + STAGE + """' && test ! -L '""" + STAGE + """'
 test ! -e '""" + READY + """' && test ! -e '""" + RELEASE + """' && test ! -e '""" + COMPLETED + """'
 sh /tmp/vm-render/inventory.sh
 """
-    trial.remote("qemu-admission", qemu)
+
+
+def run(out: Path) -> None:
+    if out.exists() or out.is_symlink():
+        raise RuntimeError("output_exists")
+    out.mkdir(mode=0o700)
+    trial = Trial(out)
+    trial.event("host_begin")
+    boot = trial.remote("boot", "cat /proc/sys/kernel/random/boot_id")
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", boot):
+        raise RuntimeError("guest_boot_invalid")
+    trial.remote("qemu-admission", qemu_admission_command())
     command = "sh /tmp/vm-render/create-ssh-loss-pause.sh"
     stdout_path = out / "caller.stdout"
     stderr_path = out / "caller.stderr"
