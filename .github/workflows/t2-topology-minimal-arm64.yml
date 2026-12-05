@@ -12,12 +12,13 @@ jobs:
     runs-on: ubuntu-24.04-arm
     env:
       GOFLAGS: -p=4
-      GOCACHE: ${{ runner.temp }}/wmesh-topology-gocache
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
+      - name: Set isolated Go cache
+        run: echo "GOCACHE=$RUNNER_TEMP/wmesh-topology-gocache" >> "$GITHUB_ENV"
       - name: Focused graph and status tests
         run: go test ./cmd/wmeshd -run '^Test(ControllerStatusJSON|MeshConnectedThroughSharedControllerAP|MeshConnectedRejectsStalePeerIdentity)$' -count=1
       - name: Build static ARM64 candidate
