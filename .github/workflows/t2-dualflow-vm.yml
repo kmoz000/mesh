@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/t2-dualflow-vm-20261205
+      - fix/t2-dualflow-timing-20261205
     paths:
       - .github/workflows/t2-dualflow-vm.yml
       - tools/t2-dualflow-udp.c
@@ -26,9 +27,9 @@ jobs:
           mkdir -p vm-artifacts binaries
           sha256sum tools/t2-dualflow-udp.c tools/test_t2_dualflow_probe.c tools/test_t2_dualflow_vm.sh |
             tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-dualflow-udp.c | cut -d' ' -f1)" = 4866ca84cd3323c5f75e4a31a9dede9d21a365db279863d60f36fc6ca8617e25
+          test "$(sha256sum tools/t2-dualflow-udp.c | cut -d' ' -f1)" = 2c28fe33087874c5d05d593022940216ce05d39a55ebb62ddff17ffca5a318ca
           test "$(sha256sum tools/test_t2_dualflow_probe.c | cut -d' ' -f1)" = 034f36e7b2f02cc806dbd7add960f0a810b6ee6982f329867ebb12d562229bb1
-          test "$(sha256sum tools/test_t2_dualflow_vm.sh | cut -d' ' -f1)" = 11d29656aa62d0e2d68b874562d73e82e01a5aadc5e9429710c446a9404d0dcc
+          test "$(sha256sum tools/test_t2_dualflow_vm.sh | cut -d' ' -f1)" = 906daa53b7d640f0aae5c13e2429e0c1e78ead759ae07d1fc9616e6fbc2e8117
           sh -n tools/test_t2_dualflow_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o binaries/t2-dualflow-production tools/t2-dualflow-udp.c
@@ -92,8 +93,9 @@ jobs:
             'tar -cf - -C /tmp t2-dualflow-fixture' |
             tar -xf - -C vm-artifacts || true
           test "$fixture_status" -eq 0
-          for marker in wrong_ifindex_refused dual_distinct_ip_same_port_bind \
-            dual_vm_plumbing_observed wrong_source_refused \
+          for marker in wrong_ifindex_refused elapsed_start_target_refused \
+            dual_distinct_ip_same_port_bind shared_monotonic_sender_start \
+            late_wakeup_refused dual_vm_plumbing_observed wrong_source_refused \
             late_duplicate_refused scan_cap_refused fifo_capacity_verified \
             near_full_fifo_with_tx_progress \
             stdout_hang_watchdog fixture; do

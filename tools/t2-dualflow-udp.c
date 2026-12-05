@@ -20,9 +20,16 @@
 #define TARGET_PACKETS 4167U
 #define MIN_PACKETS 4000U
 #define SEND_WINDOW_NS 10000000000LL
+#ifdef T2_VM_FIXTURE
 #define RECEIVE_WINDOW_NS 15000000000LL
+#else
+#define RECEIVE_WINDOW_NS 40000000000LL
+#endif
 #define SPACING_NS 2400000LL
 #define MAX_SCANNED_PACKETS 12000U
+#define START_MIN_LEAD_NS 250000000LL
+#define START_MAX_LEAD_NS 10000000000LL
+#define START_MAX_LATE_NS 250000000LL
 
 #ifdef T2_VM_FIXTURE
 #define ROOT_DEVICE "t2br"
@@ -48,6 +55,7 @@ struct settings {
     uint8_t nonce[16];
     const char *device;
     unsigned ifindex;
+    int64_t target_ns;
     struct sockaddr_in local, peer;
 };
 
@@ -91,10 +99,25 @@ static int parse_nonce(const char *hex, uint8_t out[16]) {
     return 0;
 }
 static int parse_settings(int argc, char **argv, struct settings *s) {
-    if (argc != 5 || (strcmp(argv[1], "tx") && strcmp(argv[1], "rx")) ||
+    if ((argc != 5 && argc != 6) ||
+        (strcmp(argv[1], "tx") && strcmp(argv[1], "rx")) ||
         (strcmp(argv[2], "5") && strcmp(argv[2], "6")) ||
         parse_nonce(argv[3], s->nonce)) return -1;
     s->transmit = strcmp(argv[1], "tx") == 0;
+    if (argc != (s->transmit ? 6 : 5)) return -1;
+    if (s->transmit) {
+        const char *p = argv[5];
+        if (!*p) return -1;
+        for (; *p; ++p) if (*p < '0' || *p > '9') return -1;
+        char *target_end = NULL;
+        errno = 0;
+        long long target = strtoll(argv[5], &target_end, 10);
+        int64_t now = mono_ns();
+        if (errno || *target_end || target <= 0 || now < 0 ||
+            target - now < START_MIN_LEAD_NS ||
+            target - now > START_MAX_LEAD_NS) return -1;
+        s->target_ns = target;
+    }
     s->flow = (unsigned)(argv[2][0] - '0');
     s->device = s->transmit ? ROOT_DEVICE :
                 (s->flow == 6 ? RELAY_6_DEVICE : RELAY_5_DEVICE);
@@ -180,8 +203,8 @@ static int summary(const struct settings *s, unsigned scanned, unsigned packets,
     int64_t sys_us = (int64_t)usage.ru_stime.tv_sec * 1000000LL +
                      usage.ru_stime.tv_usec;
     if (fprintf(stderr,
-        "dualflow_summary role=%s flow=%u ifindex=%u scanned=%u packets=%u bytes=%u duplicates=%u rejected=%u first_mono_ns=%" PRId64 " last_mono_ns=%" PRId64 " cpu_user_us=%" PRId64 " cpu_sys_us=%" PRId64 " exit=%d\n",
-        s->transmit ? "tx" : "rx", s->flow, s->ifindex, scanned, packets,
+        "dualflow_summary role=%s flow=%u ifindex=%u target_mono_ns=%" PRId64 " scanned=%u packets=%u bytes=%u duplicates=%u rejected=%u first_mono_ns=%" PRId64 " last_mono_ns=%" PRId64 " cpu_user_us=%" PRId64 " cpu_sys_us=%" PRId64 " exit=%d\n",
+        s->transmit ? "tx" : "rx", s->flow, s->ifindex, s->target_ns, scanned, packets,
         packets * PACKET_BYTES, duplicates, rejected, first, last,
         user_us, sys_us, status) < 0) return 2;
     return status;
@@ -189,8 +212,12 @@ static int summary(const struct settings *s, unsigned scanned, unsigned packets,
 
 static int send_flow(int fd, const struct settings *s) {
     uint8_t payload[PACKET_BYTES];
-    int64_t start = mono_ns(), first = -1, last = -1;
-    if (start < 0) return 2;
+    int64_t start = s->target_ns, first = -1, last = -1;
+    int64_t before = mono_ns();
+    if (before < 0 || before >= start) {
+        fprintf(stderr, "dualflow_start_target_missed=before_wait\n");
+        return summary(s, 0, 0, 0, 0, first, last, 2);
+    }
     unsigned packets = 0;
     for (uint32_t seq = 0; seq < TARGET_PACKETS; ++seq) {
         int64_t planned = start + (int64_t)seq * SPACING_NS;
@@ -203,6 +230,10 @@ static int send_flow(int fd, const struct settings *s) {
         if (rc) return 2;
         int64_t now = mono_ns();
         if (now < 0) return 2;
+        if (seq == 0 && now - start > START_MAX_LATE_NS) {
+            fprintf(stderr, "dualflow_start_target_missed=late_wakeup\n");
+            return summary(s, 0, 0, 0, 0, first, last, 2);
+        }
         if (now - start >= SEND_WINDOW_NS) break;
         make_payload(payload, s, seq, now);
         ssize_t sent = sendto(fd, payload, sizeof(payload), 0,
@@ -302,9 +333,14 @@ static int receive_flow(int fd, const struct settings *s) {
 }
 
 int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "clock") == 0) {
+        int64_t now = mono_ns();
+        if (now < 0) return 2;
+        return printf("%" PRId64 "\n", now) < 0 || fflush(stdout) ? 2 : 0;
+    }
     struct settings s = {0};
     if (parse_settings(argc, argv, &s)) {
-        fprintf(stderr, "usage: %s tx|rx 5|6 RUN_NONCE_32_HEX EXPECTED_IFINDEX\n", argv[0]);
+        fprintf(stderr, "usage: %s clock | rx 5|6 RUN_NONCE_32_HEX EXPECTED_IFINDEX | tx 5|6 RUN_NONCE_32_HEX EXPECTED_IFINDEX START_MONO_NS\n", argv[0]);
         return 2;
     }
     int fd = open_socket(&s);

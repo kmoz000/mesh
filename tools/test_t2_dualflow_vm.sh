@@ -34,6 +34,11 @@ rx6= rx5= tx6= tx5= watch=
 is_decimal() {
     case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac
 }
+target_after() {
+    now=$("$helper" clock) || return 1
+    is_decimal "$now" || return 1
+    echo "$((now + 1500000000))"
+}
 matches_pid() {
     is_decimal "$1" && is_decimal "$2" && [ -n "$3" ] &&
     [ -r "/proc/$1/stat" ] && [ -r "/proc/$1/cmdline" ] || return 1
@@ -99,6 +104,15 @@ fi
 ! grep -q 'ready=1' "$stage/wrong-ifindex.out"
 echo wrong_ifindex_refused=passed
 
+# A target already elapsed is rejected before binding or announcing readiness.
+past_target=$("$helper" clock)
+if "$helper" tx 6 "$nonce" "$brindex" "$past_target" \
+    > "$stage/past-target.csv" 2> "$stage/past-target.err"; then
+    echo past_target_accepted >&2; exit 1
+fi
+! grep -q 'ready=1' "$stage/past-target.csv"
+echo elapsed_start_target_refused=passed
+
 ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx6" \
     > "$stage/rx6.csv" 2> "$stage/rx6.err" & rx6=$!
 ip netns exec "$ns" "$helper" rx 5 "$nonce" "$idx5" \
@@ -107,8 +121,9 @@ sleep 1
 grep -q 'ready=1 role=rx flow=6' "$stage/rx6.csv"
 grep -q 'ready=1 role=rx flow=5' "$stage/rx5.csv"
 echo dual_distinct_ip_same_port_bind=passed
-"$helper" tx 6 "$nonce" "$brindex" > "$stage/tx6.csv" 2> "$stage/tx6.err" & tx6=$!
-"$helper" tx 5 "$nonce" "$brindex" > "$stage/tx5.csv" 2> "$stage/tx5.err" & tx5=$!
+shared_target=$(target_after)
+"$helper" tx 6 "$nonce" "$brindex" "$shared_target" > "$stage/tx6.csv" 2> "$stage/tx6.err" & tx6=$!
+"$helper" tx 5 "$nonce" "$brindex" "$shared_target" > "$stage/tx5.csv" 2> "$stage/tx5.err" & tx5=$!
 set +e
 wait "$tx6"; tx6_status=$?; tx6=
 wait "$tx5"; tx5_status=$?; tx5=
@@ -155,7 +170,38 @@ for band in 6 5; do
     test -n "$first" && test -n "$last"
     [ "$((last - first))" -ge 9000000000 ]
     [ "$((last - first))" -lt 10000000000 ]
+    grep -q "target_mono_ns=$shared_target " "$stage/tx$band.err"
 done
+first_tx6=$(sed -n 's/.* first_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/tx6.err")
+first_tx5=$(sed -n 's/.* first_mono_ns=\([0-9][0-9]*\) .*/\1/p' "$stage/tx5.err")
+is_decimal "$first_tx6" && is_decimal "$first_tx5"
+skew_ns=$((first_tx6 - first_tx5))
+[ "$skew_ns" -ge 0 ] || skew_ns=$((-skew_ns))
+[ "$skew_ns" -le 500000000 ]
+echo shared_monotonic_sender_start=passed
+
+# Pause an already-ready sender across a separate, roomy target: no burst.
+missed_now=$("$helper" clock)
+is_decimal "$missed_now"
+missed_target=$((missed_now + 5000000000))
+"$helper" tx 6 "$nonce" "$brindex" "$missed_target" \
+    > "$stage/missed-target.csv" 2> "$stage/missed-target.err" & tx6=$!
+attempt=0
+until grep -q 'ready=1 role=tx flow=6' "$stage/missed-target.csv"; do
+    [ "$attempt" -lt 3 ] || { echo missed_target_not_ready >&2; exit 1; }
+    attempt=$((attempt + 1)); sleep 1
+done
+before_stop=$("$helper" clock)
+is_decimal "$before_stop" && [ "$before_stop" -lt "$missed_target" ] ||
+    { echo missed_target_expired_before_stop >&2; exit 1; }
+kill -STOP "$tx6"
+sleep 6
+kill -CONT "$tx6"
+if wait "$tx6"; then echo missed_target_sent >&2; exit 1; fi
+tx6=
+grep -Eq 'dualflow_start_target_missed=(before_wait|late_wakeup)' "$stage/missed-target.err"
+! grep -q '^tx,6,' "$stage/missed-target.csv"
+echo late_wakeup_refused=passed
 echo dual_vm_plumbing_observed=passed
 
 # A valid payload from the wrong UDP source port must be rejected.
@@ -173,7 +219,8 @@ echo wrong_source_refused=passed
 ip netns exec "$ns" "$helper" rx 6 "$nonce" "$idx6" \
     > "$stage/late-duplicate.csv" 2> "$stage/late-duplicate.err" & rx6=$!
 sleep 1
-"$helper" tx 6 "$nonce" "$brindex" \
+late_target=$(target_after)
+"$helper" tx 6 "$nonce" "$brindex" "$late_target" \
     > "$stage/late-tx.csv" 2> "$stage/late-tx.err" & tx6=$!
 set +e
 wait "$tx6"; late_tx_status=$?; tx6=
@@ -278,7 +325,8 @@ is_decimal "$blocked_start" && is_decimal "$wrapper_start" &&
     fi
     echo 'near_full_fifo_stable=passed term_receipt=passed' > "$stage/blocked-watch.txt"
 ) & watch=$!
-"$helper" tx 6 "$nonce" "$brindex" \
+blocked_target=$(target_after)
+"$helper" tx 6 "$nonce" "$brindex" "$blocked_target" \
     > "$stage/blocked-tx.csv" 2> "$stage/blocked-tx.err" & tx6=$!
 set +e
 wait "$watch"; watch_status=$?
