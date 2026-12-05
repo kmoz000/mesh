@@ -1,0 +1,120 @@
+name: T2 matched clock leaf disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-matched-abi-cpu-20261205
+    paths:
+      - .github/workflows/t2-matched-clock-leaf-vm.yml
+      - tools/t2-matched-clock-leaf.c
+      - tools/test_t2_matched_clock_child_vm.c
+      - tools/test_t2_matched_clock_leaf_vm.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-matched-clock-leaf-vm-20261205
+  cancel-in-progress: false
+
+jobs:
+  leaf-mechanics:
+    if: github.ref == 'refs/heads/test/t2-matched-abi-cpu-20261205'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin and compile static leaf and VM-only children
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p leaf-artifacts binaries
+          sha256sum tools/t2-matched-clock-leaf.c tools/test_t2_matched_clock_child_vm.c \
+            tools/test_t2_matched_clock_leaf_vm.sh | tee leaf-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-clock-leaf.c | cut -d' ' -f1)" = 180ba88b0fcac85da1fae4caee2e552982a42b23b6bf4f59c129cd99e75d6bbb
+          test "$(sha256sum tools/test_t2_matched_clock_child_vm.c | cut -d' ' -f1)" = 0d4e693854886603f23f1983eedeb957028ee4e20c1e15f12156d0a98b187067
+          test "$(sha256sum tools/test_t2_matched_clock_leaf_vm.sh | cut -d' ' -f1)" = ed3e2577d256c24d30d9b88b303299e86d6879c48ab618ba45755ca10021aee5
+          sh -n tools/test_t2_matched_clock_leaf_vm.sh
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o binaries/clock-leaf tools/t2-matched-clock-leaf.c
+          for entry in normal:0 flood:1 hang:2 resistant:3; do
+            name=${entry%%:*}; mode=${entry#*:}
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DMOCK_MODE="$mode" \
+              -o "binaries/mock-$name" tools/test_t2_matched_clock_child_vm.c
+          done
+          file binaries/* > leaf-artifacts/file.txt
+          readelf -h binaries/clock-leaf > leaf-artifacts/elf-header.txt
+          readelf -l binaries/clock-leaf > leaf-artifacts/program-headers.txt
+          readelf -d binaries/clock-leaf > leaf-artifacts/dynamic.txt
+          grep -Eq 'Machine:[[:space:]]*AArch64' leaf-artifacts/elf-header.txt
+          ! grep -q INTERP leaf-artifacts/program-headers.txt
+          ! grep -q NEEDED leaf-artifacts/dynamic.txt
+          sha256sum binaries/* > leaf-artifacts/binary-sha256.txt
+          cp binaries/clock-leaf leaf-artifacts/clock-leaf
+          test "$(sha256sum leaf-artifacts/clock-leaf | cut -d' ' -f1)" = \
+               "$(sha256sum binaries/clock-leaf | cut -d' ' -f1)"
+      - name: Official OpenWrt QEMU leaf fault fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > leaf-artifacts/openwrt-sha256.txt
+          test "$(wc -l < leaf-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c leaf-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:leaf-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          tar -cf - binaries tools/test_t2_matched_clock_leaf_vm.sh |
+            ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'chown -R 0:0 /tmp/binaries /tmp/tools/test_t2_matched_clock_leaf_vm.sh; chmod 700 /tmp/binaries/*; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
+          leaf_sha=$(sha256sum binaries/clock-leaf | cut -d' ' -f1)
+          set +e
+          timeout 90 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            "sh /tmp/tools/test_t2_matched_clock_leaf_vm.sh /tmp/binaries/clock-leaf /tmp/binaries/mock-normal /tmp/binaries/mock-flood /tmp/binaries/mock-hang /tmp/binaries/mock-resistant $leaf_sha" \
+            > leaf-artifacts/guest.stdout 2> leaf-artifacts/guest.stderr
+          guest_rc=$?
+          set -e
+          printf '%s\n' "$guest_rc" > leaf-artifacts/guest.exit
+          set +e
+          timeout 15 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'cd /tmp; tar -cf - wmesh-matched-clock-abi-*' \
+            > leaf-artifacts/guest-stages.tar 2> leaf-artifacts/guest-stages.stderr
+          archive_rc=$?
+          set -e
+          printf '%s\n' "$archive_rc" > leaf-artifacts/guest-stage-archive.exit
+          test "$guest_rc" -eq 0
+          test "$archive_rc" -eq 0
+          for marker in vm_guard normal_clock output_cap interruptible_hang_alarm \
+            guardian_stop_alarm guardian_kill_pdeath guardian_kill_quarantine fixture; do
+            grep -qx "$marker=passed" leaf-artifacts/guest.stdout
+          done
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-clock-leaf-vm
+          path: leaf-artifacts/
+          if-no-files-found: error
