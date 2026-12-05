@@ -55,6 +55,7 @@ ip route get 198.18.6.2 from 198.18.6.1 > "$stage/route6.txt"
 ip route get 198.18.5.2 from 198.18.5.1 > "$stage/route5.txt"
 grep -q 'dev t2br' "$stage/route6.txt"
 grep -q 'dev t2br' "$stage/route5.txt"
+grep -q 'src 198.18.5.1' "$stage/route5.txt"
 echo disposable_namespace=passed
 
 target_ns() {
@@ -94,8 +95,9 @@ target=$(target_ns)
 "$logger" probe A "$nonce" "$brindex" "$target" \
     > "$stage/normal.csv" 2> "$stage/normal.err" & active=$!
 ready "$stage/normal.csv"
-ip netns exec "$ns" "$injector" one t26r 198.18.6.1 \
+ip netns exec "$ns" "$injector" one t26r 198.18.6.2 198.18.6.1 \
     > "$stage/wrong-tuple-inject.txt" 2>&1
+grep -qx sent=1 "$stage/wrong-tuple-inject.txt"
 ping -I t2br -c 1 -W 1 198.18.6.2 \
     > "$stage/wrong-nonce-ping.txt" 2>&1
 status_wait 0
@@ -114,8 +116,9 @@ target=$(target_ns)
 "$logger" probe B "$nonce" "$brindex" "$target" \
     > "$stage/flood.csv" 2> "$stage/flood.err" & active=$!
 ready "$stage/flood.csv"
-ip netns exec "$ns" "$injector" flood t25r 198.18.5.1 \
-    > "$stage/flood-inject.out" 2> "$stage/flood-inject.err" || :
+"$injector" flood t2br 198.18.5.1 198.18.5.2 \
+    > "$stage/flood-inject.out" 2> "$stage/flood-inject.err"
+grep -qx sent=12000 "$stage/flood-inject.out"
 status_wait 2
 receipt_ok "$stage/flood.csv" "$stage/flood.err"
 grep -q 'flooded=1 ' "$stage/flood.err"

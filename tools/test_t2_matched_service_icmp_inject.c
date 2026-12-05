@@ -44,13 +44,16 @@ int main(int argc, char **argv) {
         close(fd);
         return 0;
     }
-    if (argc != 4 ||
+    if (argc != 5 ||
         (strcmp(argv[1], "flood") && strcmp(argv[1], "one"))) return 2;
     int fd = socket(AF_INET, SOCK_RAW, IPPROTO_ICMP);
     if (fd < 0 || setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE,
                              argv[2], strlen(argv[2]) + 1)) return 2;
+    struct sockaddr_in src = {.sin_family = AF_INET};
     struct sockaddr_in dst = {.sin_family = AF_INET};
-    if (inet_pton(AF_INET, argv[3], &dst.sin_addr) != 1) return 2;
+    if (inet_pton(AF_INET, argv[3], &src.sin_addr) != 1 ||
+        inet_pton(AF_INET, argv[4], &dst.sin_addr) != 1 ||
+        bind(fd, (struct sockaddr *)&src, sizeof(src))) return 2;
     uint8_t packet[72] = {8};
     memcpy(packet + 8, "INVALID-VM-FLOOD", 16);
     struct timespec gap = {.tv_nsec = 250000L};
@@ -66,5 +69,6 @@ int main(int argc, char **argv) {
         nanosleep(&gap, NULL);
     }
     close(fd);
+    printf("sent=%u\n", count);
     return 0;
 }
