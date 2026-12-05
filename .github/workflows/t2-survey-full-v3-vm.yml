@@ -1,0 +1,95 @@
+name: T2 full v3 survey disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-survey-full-v3-vm-*
+    paths:
+      - .github/workflows/t2-survey-full-v3-vm.yml
+      - tools/t2-third-qsdk-survey-full-v3.sh
+      - tools/t2-qsdk-survey-full-watch-v3-6g.init
+      - tools/t2-qsdk-survey-full-watch-v3-5g.init
+      - tools/test_t2_qsdk_survey_full_v3_vm.sh
+      - tools/t2-qsdk-survey-load-host-v3.py
+      - tools/t2_qsdk_iperf_v3.py
+      - tools/test_t2_qsdk_iperf_v3.py
+
+permissions:
+  contents: read
+
+jobs:
+  fault-test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Run actor in disposable QEMU OpenWrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          mkdir -p vm-artifacts
+          sha256sum tools/t2-third-qsdk-survey-full-v3.sh tools/t2-qsdk-survey-full-watch-v3-6g.init tools/t2-qsdk-survey-full-watch-v3-5g.init tools/test_t2_qsdk_survey_full_v3_vm.sh tools/t2-qsdk-survey-load-host-v3.py tools/t2_qsdk_iperf_v3.py tools/test_t2_qsdk_iperf_v3.py | tee vm-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-third-qsdk-survey-full-v3.sh | cut -d' ' -f1)" = f16258a314d336fe8ed24a7b6a768eedb99cc4d7e4a6390bacd6799ee98a47b2
+          test "$(sha256sum tools/t2-qsdk-survey-full-watch-v3-6g.init | cut -d' ' -f1)" = 2d924363f22e8e2f0d25b1f0310247ff11fbb3c41990dac5e0f9dee098c1bdfd
+          test "$(sha256sum tools/t2-qsdk-survey-full-watch-v3-5g.init | cut -d' ' -f1)" = 1aee4da6e339a406b8732b0a67c2705e2ccf845343177681b85453ba93b3b52b
+          test "$(sha256sum tools/test_t2_qsdk_survey_full_v3_vm.sh | cut -d' ' -f1)" = 0fd58e42823492d567cd53a885188ceb430bc5cbad23b14fa2f1c0b8557aa233
+          test "$(sha256sum tools/t2-qsdk-survey-load-host-v3.py | cut -d' ' -f1)" = 80eab5780d29bb29e4d64a9c9be8de7a613c47fce0b3068cebf36a293546caf2
+          test "$(sha256sum tools/t2_qsdk_iperf_v3.py | cut -d' ' -f1)" = 0b4fe4889e3d5378d63247143edc21e26471d11c15972ae29b3cbea950a9a23c
+          test "$(sha256sum tools/test_t2_qsdk_iperf_v3.py | cut -d' ' -f1)" = c87ac7d600d4f6e88c9ca6eac49ea58079b4904ff60fa06f2fe9c0b5b21fc6e8
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > vm-artifacts/openwrt-sha256.txt
+          test "$(wc -l < vm-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c vm-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:vm-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ssh_opts=(-p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes)
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh "${ssh_opts[@]}" root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install coreutils-sleep coreutils-stat coreutils-nohup iperf3 >/dev/null; command -v nohup; command -v iperf3; sleep 0.1'
+          ssh "${ssh_opts[@]}" root@127.0.0.1 'mkdir -p /tmp/tools'
+          tar -cf - tools/t2-third-qsdk-survey-full-v3.sh tools/t2-qsdk-survey-full-watch-v3-6g.init tools/t2-qsdk-survey-full-watch-v3-5g.init tools/test_t2_qsdk_survey_full_v3_vm.sh | ssh "${ssh_opts[@]}" root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh "${ssh_opts[@]}" root@127.0.0.1 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          timeout 180 ssh "${ssh_opts[@]}" root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_qsdk_survey_full_v3_vm.sh /tmp/tools/t2-third-qsdk-survey-full-v3.sh /tmp/tools/t2-qsdk-survey-full-watch-v3-6g.init /tmp/tools/t2-qsdk-survey-full-watch-v3-5g.init' \
+            2>&1 | tee vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_stop_before_launch=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_v1_runnable_stage_rejected=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_retained_v1_disarmed_accepted=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_v1_overlap_rejected=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_v2_runnable_stage_rejected=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_retained_v2_disarmed_accepted=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_v2_overlap_rejected=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_concurrent_admission_rejected=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_replay_rejected=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_late_child_cleanup=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_watcher_sigkill_respawn=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_pid_guard_and_hung_server=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_5g_guard_no_poll_natural_cleanup=passed$' vm-artifacts/vm-fault-results.txt
+          grep -q '^survey_v3_vm_real_iperf_loopback_json=passed ' vm-artifacts/vm-fault-results.txt
+      - name: Preserve VM evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: t2-survey-full-v3-vm-${{ github.run_id }}
+          path: vm-artifacts/
+          if-no-files-found: warn
