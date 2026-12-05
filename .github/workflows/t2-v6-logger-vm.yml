@@ -27,7 +27,7 @@ jobs:
           mkdir -p vm-artifacts
           sha256sum tools/t2-icmp-route-stream-v2.sh tools/test_t2_icmp_route_stream_v2_vm.sh | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-icmp-route-stream-v2.sh | cut -d' ' -f1)" = d39c188e5c7c011fec9d2c0bd5c01816dc91cc83bed8a95b40e2b93bb4b7fa32
-          test "$(sha256sum tools/test_t2_icmp_route_stream_v2_vm.sh | cut -d' ' -f1)" = 4dabb66386b101dd83bf05b6147e2049c52c6b06fcfab1a4af9e3cce90d8b35b
+          test "$(sha256sum tools/test_t2_icmp_route_stream_v2_vm.sh | cut -d' ' -f1)" = 1fdfec1da275af34478befbe39cf82214808ad26f908f86601e2cf30ea4555a0
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
           rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz

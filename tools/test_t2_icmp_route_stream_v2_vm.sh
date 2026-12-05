@@ -50,8 +50,11 @@ if ! PATH="$mock:/usr/sbin:/usr/bin:/sbin:/bin" sh "$logger" "$boot" "$sha" 60 "
 fi
 after=$(awk '{print int($1)}' /proc/uptime)
 elapsed=$((after - before))
+csv_lines=$(wc -l < "$state/samples.csv")
+printf 'logger_vm_elapsed_s=%s csv_lines=%s\n' "$elapsed" "$csv_lines"
+cat "$mock/stderr"
 [ "$elapsed" -ge 59 ] && [ "$elapsed" -le 63 ] || exit 1
 grep -q "^ready=1 destination=10.98.98.1 boot=$boot duration_s=60 .*csv=$state/samples.csv$" "$mock/stderr" || exit 1
 grep -q "^icmp_route_summary samples=[0-9][0-9]* replies=[0-9][0-9]* losses=0 boot=$boot csv=$state/samples.csv$" "$mock/stderr" || exit 1
-[ "$(wc -l < "$state/samples.csv")" -ge 150 ] || exit 1
+[ "$csv_lines" -ge 150 ] || exit 1
 echo logger_v2_60_seconds_bounded_mocked=passed
