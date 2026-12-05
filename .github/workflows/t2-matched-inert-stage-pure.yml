@@ -1,0 +1,90 @@
+name: T2 matched inert-stage host pure tests
+
+on:
+  push:
+    branches: [test/t2-matched-inert-stage-host-20261205]
+    paths:
+      - .github/workflows/t2-matched-inert-stage-pure.yml
+      - tools/t2-matched-service-inert-stage-host.py
+      - tools/test_t2_matched_service_inert_stage_host.py
+      - tools/t2-matched-service-inert-stage-plan.md
+      - tools/t2-dualflow-readback-host.py
+      - tools/t2-dualflow-live-readback.sh
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-matched-inert-stage-pure
+  cancel-in-progress: false
+
+jobs:
+  pure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify immutable sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/inert-stage-pins <<'PINS'
+          c5ba9f5d9c4b0a625b927484fe352dd282273287639b16341def6bb0ad9ba37c  tools/t2-matched-service-inert-stage-host.py
+          f81d7f0d9150c41f6d46722f8fb7bf1abaaa97eaf6308c8de98b019f48c2ab5c  tools/test_t2_matched_service_inert_stage_host.py
+          dd8668f232f125876af75492bdf952c269ae9e017de621365d6e7b97a5b2bf9b  tools/t2-matched-service-inert-stage-plan.md
+          29c9adfa6ac0f122eaaa99351c71e9d31909a8244da671852ad3c584bb409075  tools/t2-dualflow-readback-host.py
+          538cd58a46b9f94e53fa67efc28f47d37c88d7276dc0a280007677017e18a926  tools/t2-dualflow-live-readback.sh
+          PINS
+          sha256sum -c /tmp/inert-stage-pins
+          mkdir -p evidence
+          cp /tmp/inert-stage-pins evidence/source-pins.txt
+      - name: Pure transaction and shell syntax tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest tools/test_t2_matched_service_inert_stage_host.py -v 2>&1 | tee evidence/pure-tests.log
+          python3 -B - <<'PY' | tee evidence/shell-syntax.txt
+          import importlib.util
+          import subprocess
+          p = 'tools/t2-matched-service-inert-stage-host.py'
+          spec = importlib.util.spec_from_file_location('inert_stage', p)
+          m = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(m)
+          boot = '93863bf9-8cc2-4707-9277-6dede153739b'
+          tx = '00112233445566778899aabb'
+          stage = m.stage_path(tx, 'root')
+          owner = f'{tx} root {boot}'
+          scripts = {
+              'inventory': m.inventory_script(),
+              'inventory_stage': m.inventory_script(stage),
+              'root_health': m.health_script('root'),
+              'relay_health': m.health_script('relay'),
+              'create': m.create_script(tx, 'root', boot),
+              'transfer': m.transfer_script(stage, owner, boot, 't2-matched-service-udp', m.UDP),
+              'inspect': m.inspect_script(stage, owner, boot, 'root'),
+              'retire': m.retire_script(stage, owner, boot, ('t2-matched-service-udp',)),
+              'retire_empty': m.retire_script(stage, owner, boot, ()),
+          }
+          for name, source in scripts.items():
+              checked = subprocess.run(['sh', '-n'], input=source, text=True,
+                                       capture_output=True, check=False)
+              if checked.returncode:
+                  raise SystemExit(f'{name}: {checked.stderr}')
+              print(f'{name}=syntax_ok')
+          PY
+          printf 'pure_inert_stage=passed\n' | tee evidence/RESULT.txt
+      - name: Save evidence manifest
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p evidence
+          (cd evidence && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 |
+            sort -z | xargs -0 -r sha256sum > SHA256SUMS)
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-inert-stage-pure
+          path: evidence/
+          if-no-files-found: error
