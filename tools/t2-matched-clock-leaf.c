@@ -45,15 +45,21 @@ static int boot36(const char *s) {
     return 1;
 }
 
+static int parse_boot_bytes(const char *raw, ssize_t n, char out[37]) {
+    if (n != 37 || raw[36] != '\n') return -1;
+    memcpy(out, raw, 36);
+    out[36] = 0;
+    return boot36(out) ? 0 : -1;
+}
+
 static int read_boot(char out[37]) {
     int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
     if (fd < 0) return -1;
     char raw[40] = {0};
     ssize_t n = read(fd, raw, sizeof(raw));
     int close_rc = close(fd);
-    if (n != 37 || raw[36] != '\n' || close_rc || !boot36(raw)) return -1;
-    memcpy(out, raw, 36); out[36] = 0;
-    return 0;
+    if (close_rc) return -1;
+    return parse_boot_bytes(raw, n, out);
 }
 
 static int proc_start(pid_t pid, unsigned long long *start) {

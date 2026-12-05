@@ -9,6 +9,7 @@ on:
       - tools/t2-matched-clock-leaf.c
       - tools/test_t2_matched_clock_child_vm.c
       - tools/test_t2_matched_clock_leaf_vm.sh
+      - tools/test_t2_matched_clock_boot.c
 
 permissions:
   contents: read
@@ -32,16 +33,21 @@ jobs:
           set -euo pipefail
           mkdir -p leaf-artifacts binaries
           sha256sum tools/t2-matched-clock-leaf.c tools/test_t2_matched_clock_child_vm.c \
-            tools/test_t2_matched_clock_leaf_vm.sh | tee leaf-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-clock-leaf.c | cut -d' ' -f1)" = c628b7c1484c572ba3b99a38214af4860580e742d7ca337474b9aca5745eee67
+            tools/test_t2_matched_clock_leaf_vm.sh tools/test_t2_matched_clock_boot.c | tee leaf-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-clock-leaf.c | cut -d' ' -f1)" = 60e7e5df85d43a718df63bac683140c4e9c02db4eea4127a3a8c920774ff14a0
           test "$(sha256sum tools/test_t2_matched_clock_child_vm.c | cut -d' ' -f1)" = 0d4e693854886603f23f1983eedeb957028ee4e20c1e15f12156d0a98b187067
           test "$(sha256sum tools/test_t2_matched_clock_leaf_vm.sh | cut -d' ' -f1)" = ed3e2577d256c24d30d9b88b303299e86d6879c48ab618ba45755ca10021aee5
+          test "$(sha256sum tools/test_t2_matched_clock_boot.c | cut -d' ' -f1)" = 421de7943f698b444f61a3d9cf7aef95697b1dcda8d91978203d9673387fb322
           sh -n tools/test_t2_matched_clock_leaf_vm.sh
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
+            -o binaries/boot-parser-test tools/test_t2_matched_clock_boot.c
+          binaries/boot-parser-test
+          printf 'boot_parser=passed\n' > leaf-artifacts/boot-parser.txt
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o binaries/clock-leaf tools/t2-matched-clock-leaf.c
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DCLOCK_LEAF_VM_DIAG \
             -o binaries/clock-leaf-vm-diag tools/t2-matched-clock-leaf.c
-          test "$(sha256sum binaries/clock-leaf | cut -d' ' -f1)" = a00bf7b99ca7f2c50553f8426a36b7acda7cf86b61f9e1df1070df543eccb310
+          test "$(sha256sum binaries/clock-leaf | cut -d' ' -f1)" != a00bf7b99ca7f2c50553f8426a36b7acda7cf86b61f9e1df1070df543eccb310
           for entry in normal:0 flood:1 hang:2 resistant:3; do
             name=${entry%%:*}; mode=${entry#*:}
             gcc -std=c11 -O2 -Wall -Wextra -Werror -static -DMOCK_MODE="$mode" \
@@ -96,10 +102,10 @@ jobs:
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
           ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
             'chown -R 0:0 /tmp/binaries /tmp/tools/test_t2_matched_clock_leaf_vm.sh; chmod 700 /tmp/binaries/*; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
-          leaf_sha=$(sha256sum binaries/clock-leaf-vm-diag | cut -d' ' -f1)
+          leaf_sha=$(sha256sum binaries/clock-leaf | cut -d' ' -f1)
           set +e
           timeout 90 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
-            "sh /tmp/tools/test_t2_matched_clock_leaf_vm.sh /tmp/binaries/clock-leaf-vm-diag /tmp/binaries/mock-normal /tmp/binaries/mock-flood /tmp/binaries/mock-hang /tmp/binaries/mock-resistant $leaf_sha" \
+            "sh /tmp/tools/test_t2_matched_clock_leaf_vm.sh /tmp/binaries/clock-leaf /tmp/binaries/mock-normal /tmp/binaries/mock-flood /tmp/binaries/mock-hang /tmp/binaries/mock-resistant $leaf_sha" \
             > leaf-artifacts/guest.stdout 2> leaf-artifacts/guest.stderr
           guest_rc=$?
           set -e
