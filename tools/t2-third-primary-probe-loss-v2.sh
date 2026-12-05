@@ -1,0 +1,318 @@
+#!/bin/sh
+# Procd-supervised, exact .51 6 GHz primary peer-probe loss. The existing primary
+# service owns metric 100 withdrawal/re-add. No route, bridge, radio or power writes.
+set -eu
+set +x
+umask 077
+
+action=${1:-status}
+state=/tmp/run/wmesh-third-primary-probe-loss-v2
+stage=/tmp/wmesh-third-primary-probe-loss-v2
+watch_init=$stage/wmesh-third-primary-probe-watch
+watch_service=wmesh-third-primary-probe-watch
+route=/tmp/run/wmesh-third-5g-route
+guard=/tmp/run/wmesh-third-5g-uplink-guard
+assoc=/tmp/run/wmesh-third-5g-assoc-persistent
+primary_init=/etc/init.d/wmesh-wifi-primary
+primary_helper=/usr/libexec/wmesh-wifi-primary
+primary_init_sha=d322cef7cdd4c292f06b23d692b461390f92ec828991c0950f44e7ebaa3e0ff3
+primary_helper_sha=a04340e2841a5b0f532f883a2d66a58eccdbfb89e38a0271b6672dd8dc1b5d3a
+tag=wmesh-third-primary-probe-loss-v2
+boot=$(cat /proc/sys/kernel/random/boot_id)
+rule="-o wmbhsta0 -s 10.98.99.2/32 -d 10.98.99.1/32 -p icmp --icmp-type echo-request -m comment --comment $tag -j DROP"
+fail() { echo "probe_loss_error=$1" >&2; exit 1; }
+number() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
+uptime_s() {
+	u=$(awk '{split($1,a,"."); print a[1]}' /proc/uptime) || fail uptime_unreadable
+	number "$u" || fail uptime_invalid
+	echo "$u"
+}
+proc_start() { awk '{print $22}' "/proc/$1/stat" 2>/dev/null || :; }
+same_proc() {
+	number "$1" && number "$2" && [ "$(proc_start "$1")" = "$2" ] &&
+	case "$(awk '{print $3}' "/proc/$1/stat" 2>/dev/null || :)" in Z|X|'') return 1;; *) :;; esac &&
+	kill -0 "$1" 2>/dev/null
+}
+owned() {
+	[ -d "$state" ] && [ ! -L "$state" ] &&
+	[ "$(stat -c '%u:%a' "$state")" = 0:700 ] &&
+	[ -f "$state/boot" ] && [ ! -L "$state/boot" ] &&
+	[ "$(cat "$state/boot")" = "$boot" ] || fail owner_or_boot_changed
+}
+line_snapshot() {
+	snapshot=$(iptables -w 2 -S OUTPUT) || return 2
+	printf '%s\n' "$snapshot" | grep -F -- "$tag" || :
+}
+rule_state() {
+	lines=$(line_snapshot) || return 2
+	if [ -z "$lines" ]; then
+		# A successful full OUTPUT snapshot proves the unique tag absent. Do
+		# not infer absence from -C rc1, which can also mean a lock error.
+		echo absent; return 0
+	fi
+	[ "$(printf '%s\n' "$lines" | wc -l | tr -d ' ')" = 1 ] || return 3
+	if iptables -w 2 -C OUTPUT $rule >/dev/null 2>&1; then echo present; return 0; else rc=$?; fi
+	return 3
+}
+selected_primary() {
+	selected=$(ip -4 route get 1.1.1.1) || return 1
+	printf '%s\n' "$selected" | grep -Fq 'dev wmbhsta0'
+}
+metric300() {
+	defaults=$(ip -4 route show default) || return 2
+	printf '%s\n' "$defaults" | grep -Eq '^default via 10\.99\.99\.1 dev wmbhsta1 metric 300([[:space:]]|$)'
+}
+metric100() {
+	defaults=$(ip -4 route show default) || return 2
+	printf '%s\n' "$defaults" | grep -Eq '^default via 10\.98\.99\.1 dev wmbhsta0 metric 100([[:space:]]|$)'
+}
+defaults_known() {
+	defaults=$(ip -4 route show default) || return 2
+	printf '%s\n' "$defaults" | sed 's/[[:space:]]*$//' | while IFS= read -r line; do
+		case "$line" in
+			'default via 10.98.99.1 dev wmbhsta0 metric 100'|\
+			'default via 10.99.99.1 dev wmbhsta1 metric 300'|\
+			'default via 192.168.24.1 dev eth5 proto static src 192.168.24.245 metric 500') :;;
+			*) exit 1;;
+		esac
+	done
+}
+hash_is() {
+	[ -f "$1" ] && [ ! -L "$1" ] && [ "$(stat -c '%u:%a' "$1")" = 0:755 ] || return 1
+	full=$(sha256sum "$1") || return 1
+	[ "${full%% *}" = "$2" ]
+}
+primary_owner() {
+	hash_is "$primary_init" "$primary_init_sha" &&
+	hash_is "$primary_helper" "$primary_helper_sha" || return 1
+	service_json=$(ubus call service list '{"name":"wmesh-wifi-primary"}') || return 1
+	running=$(jsonfilter -s "$service_json" -e '@["wmesh-wifi-primary"].instances.instance1.running') || return 1
+	command=$(jsonfilter -s "$service_json" -e '@["wmesh-wifi-primary"].instances.instance1.command[0]') || return 1
+	primary_pid=$(jsonfilter -s "$service_json" -e '@["wmesh-wifi-primary"].instances.instance1.pid') || return 1
+	[ "$running" = true ] && [ "$command" = "$primary_helper" ] && number "$primary_pid" &&
+	[ -r "/proc/$primary_pid/cmdline" ] &&
+	tr '\000' '\n' < "/proc/$primary_pid/cmdline" | grep -Fxq "$primary_helper" &&
+	same_proc "$primary_pid" "$(proc_start "$primary_pid")"
+}
+same_primary_owner() {
+	primary_owner || return 1
+	read -r pinned_pid pinned_start < "$state/primary.owner" || return 1
+	[ "$primary_pid" = "$pinned_pid" ] && [ "$(proc_start "$primary_pid")" = "$pinned_start" ]
+}
+drop_packets() {
+	listing=$(iptables -w 2 -v -x -L OUTPUT -n) || return 2
+	packets=$(printf '%s\n' "$listing" | awk -v tag="$tag" 'index($0, tag) { count++; value=$1 } END { if (count == 1) print value; else exit 1 }') || return 2
+	number "$packets" || return 2
+	echo "$packets"
+}
+standby_owner() {
+	[ -f "$route/owned.route" ] && [ -f "$route/owned.addr" ] &&
+	[ -f "$guard/owned" ] && [ -f "$assoc/active" ] &&
+	[ "$(cat "$route/ifindex")" = "$(cat /sys/class/net/wmbhsta1/ifindex)" ] &&
+	[ "$(cat "$assoc/owner")" = "$(cat /sys/class/net/wmbhsta1/ifindex)" ] &&
+	[ ! -e /sys/class/net/wmbhsta1/master ] &&
+	[ ! -e /sys/class/net/wmbhsta0/master ] &&
+	[ ! -e /sys/class/net/eth5/master ] &&
+	[ "$(wpa_cli -i wmbhsta1 status 2>/dev/null | sed -n 's/^wpa_state=//p')" = COMPLETED ] &&
+	[ "$(wpa_cli -i wmbhsta1 status 2>/dev/null | sed -n 's/^bssid=//p' | tr 'A-F' 'a-f')" = 06:03:7f:12:37:37 ] &&
+	sh /usr/libexec/wmesh-third-5g-uplink-guard verify >/dev/null 2>&1
+}
+overlap_absent() {
+	lines=$(iptables -w 2 -S OUTPUT) || return 2
+	printf '%s\n' "$lines" | grep -Fq -- "$tag" && return 1
+	# A preexisting exact or broader OUTPUT drop would invalidate attribution.
+	printf '%s\n' "$lines" | grep -Eq -- '^-A OUTPUT .*-(o|s|d) (wmbhsta0|10\.98\.99\.(1|2)(/32)?) .* -j (DROP|REJECT)' && return 1
+	return 0
+}
+preflight() {
+	[ ! -e "$state" ] && [ ! -L "$state" ] || fail preexisting_injection
+	primary_owner || fail primary_owner_changed
+	standby_owner || fail standby_not_owned_or_bridge
+	defaults_known && metric100 && metric300 || fail defaults_unknown_or_missing
+	selected_primary || fail primary_not_selected
+	[ "$(rule_state)" = absent ] && overlap_absent || fail preexisting_or_overlapping_rule
+	ping -c 1 -W 1 -I 10.98.99.2 10.98.99.1 >/dev/null 2>&1 || fail primary_peer_unreachable
+	ping -c 1 -W 1 -I wmbhsta1 10.99.99.1 >/dev/null 2>&1 || fail standby_peer_unreachable
+	ping -c 1 -W 1 -I wmbhsta1 1.1.1.1 >/dev/null 2>&1 || fail standby_upstream_unreachable
+}
+
+watch_snapshot() { ubus call service list '{"name":"wmesh-third-primary-probe-watch"}'; }
+watch_registered() {
+	watch_json=$(watch_snapshot) || return 1
+	run=$(jsonfilter -s "$watch_json" -e '@["wmesh-third-primary-probe-watch"].instances.instance1.running') || return 1
+	cmd0=$(jsonfilter -s "$watch_json" -e '@["wmesh-third-primary-probe-watch"].instances.instance1.command[0]') || return 1
+	cmd1=$(jsonfilter -s "$watch_json" -e '@["wmesh-third-primary-probe-watch"].instances.instance1.command[1]') || return 1
+	cmd2=$(jsonfilter -s "$watch_json" -e '@["wmesh-third-primary-probe-watch"].instances.instance1.command[2]') || return 1
+	wpid=$(jsonfilter -s "$watch_json" -e '@["wmesh-third-primary-probe-watch"].instances.instance1.pid') || return 1
+	[ "$run" = true ] && [ "$cmd0" = /bin/sh ] && [ "$cmd1" = "$stage/trial.sh" ] && [ "$cmd2" = watch ] && number "$wpid" || return 1
+	read -r ready_boot ready_pid ready_start < "$state/watch.ready" || return 1
+	[ "$ready_boot" = "$boot" ] && [ "$ready_pid" = "$wpid" ] && same_proc "$wpid" "$ready_start"
+}
+child_identity() {
+	[ -f "$1" ] && [ ! -L "$1" ] || return 1
+	read -r child_pid child_start < "$1" || return 1
+	number "$child_pid" && number "$child_start"
+}
+drain_child() {
+	intent=$1; receipt=$2
+	[ -f "$intent" ] || return 0
+	child_identity "$receipt" || return 1
+	if same_proc "$child_pid" "$child_start"; then
+		kill -TERM "$child_pid" 2>/dev/null || :
+		sleep 1
+		if same_proc "$child_pid" "$child_start"; then kill -KILL "$child_pid" 2>/dev/null || :; fi
+		sleep 1
+	fi
+	! same_proc "$child_pid" "$child_start"
+}
+spawn_xtables() {
+	kind=$1; shift
+	: > "$state/$kind.intent"
+	# Child-owned PID/starttime is written before exec. A killed parent cannot
+	# leave an untracked late insert/delete that a new procd watcher would miss.
+	sh -c 'p=$$; s=$(awk "{print \$22}" "/proc/$p/stat") || exit 1; printf "%s %s\n" "$p" "$s" > "$1" || exit 1; shift; exec iptables -w 2 "$@"' _ "$state/$kind.pid" "$@" &
+	spawned=$!
+	i=0
+	while [ "$i" -lt 3 ] && kill -0 "$spawned" 2>/dev/null; do
+		case "$(awk '{print $3}' "/proc/$spawned/stat" 2>/dev/null || :)" in Z|X|'') break;; esac
+		sleep 1; i=$((i+1))
+	done
+	if kill -0 "$spawned" 2>/dev/null; then
+		child_identity "$state/$kind.pid" && [ "$child_pid" = "$spawned" ] && drain_child "$state/$kind.intent" "$state/$kind.pid" || :
+		return 1
+	fi
+	wait "$spawned" || return 1
+	child_identity "$state/$kind.pid" && [ "$child_pid" = "$spawned" ]
+}
+cleanup_step() {
+	owned
+	# If an insert was interrupted before its receipt, quarantine and keep
+	# procd's watcher alive. Never infer absence from one early route snapshot.
+	drain_child "$state/insert.intent" "$state/insert.pid" || return 1
+	if [ -f "$state/delete.intent" ]; then
+		drain_child "$state/delete.intent" "$state/delete.pid" || return 1
+	fi
+	current=$(rule_state) || return 1
+	case "$current" in
+		absent)
+			: > "$state/stopped"
+			rm -f "$state/active"
+			return 0;;
+		present)
+			if [ -f "$state/delete.intent" ]; then
+				# Prior exact child has exited, but the rule remains. Retry a new
+				# exact deletion only after its process is drained.
+				rm -f "$state/delete.pid" "$state/delete.intent"
+			fi
+			spawn_xtables delete -D OUTPUT $rule || return 1
+			[ "$(rule_state)" = absent ] || return 1
+			: > "$state/stopped"
+			rm -f "$state/active"
+			return 0;;
+		*) return 1;;
+	esac
+}
+restored_now() {
+	defaults_known && metric100 && metric300 && selected_primary &&
+	ping -c 1 -W 1 -I 10.98.99.2 10.98.99.1 >/dev/null 2>&1
+}
+watch_loop() {
+	owned
+	printf '%s %s %s\n' "$boot" "$$" "$(proc_start $$)" > "$state/watch.ready"
+	# No firewall mutation is possible before inject.intent exists. An arm
+	# abandoned by SSH expires without changing routes or firewall rules.
+	arm_limit=$(cat "$state/arm.deadline") || fail arm_deadline_unreadable
+	while [ ! -f "$state/insert.intent" ]; do
+		[ "$(uptime_s)" -lt "$arm_limit" ] || : > "$state/arm.expired"
+		sleep 1
+	done
+	deadline=$(cat "$state/deadline") || fail inject_deadline_unreadable
+	number "$deadline" || fail inject_deadline_invalid
+	while [ "$(uptime_s)" -lt "$deadline" ] && [ ! -f "$state/stop.request" ]; do sleep 1; done
+	while ! cleanup_step; do
+		: > "$state/quarantined"
+		sleep 1
+	done
+	# The route owner itself must republish metric 100 after two good probes.
+	# Do not add or replace routes from this trial.
+	while ! restored_now; do
+		[ "$(uptime_s)" -le "$((deadline + 8))" ] || : > "$state/recovery.late"
+		sleep 1
+	done
+	: > "$state/restored"
+	rm -f "$state/quarantined"
+	# Stay resident until explicit disarm so a procd restart never replays
+	# the injection. The receipt remains for review.
+	while :; do sleep 5; done
+}
+
+case "$action" in
+preflight) preflight; echo primary_probe_loss=preflight_ok;;
+arm)
+	[ "$0" = "$stage/trial.sh" ] || fail staged_path_changed
+	[ -d "$stage" ] && [ ! -L "$stage" ] && [ "$(stat -c '%u:%a' "$stage")" = 0:700 ] || fail stage_directory_untrusted
+	[ -f "$0" ] && [ ! -L "$0" ] && [ "$(stat -c '%u:%a' "$0")" = 0:755 ] || fail staged_script_untrusted
+	[ -f "$watch_init" ] && [ ! -L "$watch_init" ] && [ "$(stat -c '%u:%a' "$watch_init")" = 0:755 ] || fail watcher_init_untrusted
+	preflight
+	mkdir -m 0700 "$state" || fail state_create_failed
+	printf '%s\n' "$boot" > "$state/boot"
+	printf '%s %s\n' "$primary_pid" "$(proc_start "$primary_pid")" > "$state/primary.owner"
+	printf '%s\n' "$(( $(uptime_s) + 30 ))" > "$state/arm.deadline"
+	"$watch_init" start || fail watcher_service_start_failed
+	i=0
+	while [ "$i" -lt 5 ]; do watch_registered && break; sleep 1; i=$((i+1)); done
+	[ "$i" -lt 5 ] || fail watcher_not_registered
+	echo primary_probe_loss=armed
+	;;
+inject)
+	owned
+	mkdir "$state/inject.lock" 2>/dev/null || fail concurrent_or_prior_inject
+	[ ! -f "$state/insert.intent" ] && [ ! -f "$state/arm.expired" ] || fail already_started_or_expired
+	[ "$(uptime_s)" -lt "$(cat "$state/arm.deadline")" ] || fail arm_expired
+	watch_registered && same_primary_owner && standby_owner && defaults_known && metric100 && metric300 && selected_primary || fail owner_or_watcher_changed
+	[ "$(rule_state)" = absent ] && overlap_absent || fail rule_changed
+	printf '%s\n' "$(( $(uptime_s) + 12 ))" > "$state/deadline"
+	printf '%s %s\n' "$$" "$(proc_start $$)" > "$state/start.pid"
+	spawn_xtables insert -I OUTPUT 1 $rule || fail insert_failed_or_unresolved
+	[ "$(rule_state)" = present ] && watch_registered || fail insert_not_owned_or_watch_lost
+	: > "$state/active"
+	: > "$state/start.done"
+	echo primary_probe_loss=injected
+	;;
+watch) watch_loop;;
+stop)
+	owned
+	: > "$state/stop.request"
+	echo primary_probe_loss=stop_requested
+	;;
+loss)
+	owned
+	[ -f "$state/active" ] && same_primary_owner && standby_owner && defaults_known && metric300 || fail loss_owner_or_standby_changed
+	[ "$(rule_state)" = present ] || fail loss_rule_missing
+	packets=$(drop_packets) || fail drop_counter_unreadable
+	[ "$packets" -ge 2 ] || fail fewer_than_two_dropped_probes
+	if metric100; then fail metric100_still_installed; else rc=$?; fi
+	[ "$rc" -eq 1 ] || fail default_read_failed
+	selected=$(ip -4 route get 1.1.1.1) || fail selected_route_unreadable
+	printf '%s\n' "$selected" | grep -Fq 'via 10.99.99.1 dev wmbhsta1 src 10.99.99.2' || fail standby_not_selected
+	echo primary_probe_loss=metric100_withdrawn_metric300_selected
+	;;
+verify)
+	owned
+	[ -f "$state/stopped" ] && [ -f "$state/restored" ] &&
+	[ ! -f "$state/recovery.late" ] && [ ! -f "$state/quarantined" ] && [ ! -f "$state/active" ] &&
+	[ "$(rule_state)" = absent ] && restored_now || fail cleanup_or_route_unverified
+	echo primary_probe_loss=rule_absent_primary_restored
+	;;
+status)
+	owned
+	echo "watch_owned=$(watch_registered && echo yes || echo no)"
+	echo "rule=$(rule_state || echo unknown)"
+	echo "deadline=$(cat "$state/deadline" 2>/dev/null || :)"
+	echo "stopped=$([ -f "$state/stopped" ] && echo yes || echo no)"
+	echo "restored=$([ -f "$state/restored" ] && echo yes || echo no)"
+	echo "quarantined=$([ -f "$state/quarantined" ] && echo yes || echo no)"
+	echo "recovery_late=$([ -f "$state/recovery.late" ] && echo yes || echo no)"
+	;;
+*) fail usage_preflight_arm_inject_watch_stop_loss_verify_status;;
+esac
