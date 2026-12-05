@@ -53,7 +53,12 @@ change is authorized by this document.
 
 ## Current hard blockers
 
-The evidence does not prove that OpenWrt logrotate honors an external lock.
+A later read-only `logrotate -d` receipt in
+`docs/validation/evidence/t2-relay51-rsyslog-logrotate-debug-2026-12-06/`
+shows the installed binary ignores the current 0664 group-writable config and
+handles zero logs. This explains the absent archives but does not make cron
+exclusion durable if mode/config changes or another config is invoked. The
+evidence does not prove that OpenWrt logrotate honors an external lock.
 Stopping crond alone is unsafe without an independent same-boot restoration
 actor. The device also has no confirmed general `timeout` command; `mv`, HUP,
 `stat`, and fd reads need bounded child ownership and quarantine on D-state or
