@@ -10,6 +10,9 @@ on:
       - tools/test_t2_matched_service_pilot_ramp_v1.py
       - tools/t2-matched-service-pilot-host-v1.py
 
+permissions:
+  contents: read
+
 jobs:
   pure-schedule:
     if: github.ref == 'refs/heads/test/t2-matched-ramp-pure-20261205'
@@ -17,6 +20,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Pin inert sources and run pure schedule cases
         shell: bash
         run: |
