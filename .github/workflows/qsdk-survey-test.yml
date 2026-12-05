@@ -1,0 +1,32 @@
+name: QSDK survey parser test
+
+on:
+  push:
+    branches:
+      - 'test/qsdk-survey-*'
+    paths:
+      - '.github/workflows/qsdk-survey-test.yml'
+      - 'internal/qsdk/**'
+
+permissions:
+  contents: read
+
+jobs:
+  qsdk-survey:
+    if: startsWith(github.ref, 'refs/heads/test/qsdk-survey-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test isolated QSDK survey parser
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_gocache="$(mktemp -d)"
+          trap 'rm -rf "$task_gocache"' EXIT
+          export GOCACHE="$task_gocache"
+          export GOFLAGS='-p=4'
+          go test ./internal/qsdk -count=1 -v
