@@ -56,9 +56,9 @@ f=${RESCUE_VM_MOCK:?}
 shift 2
 case "$*" in
 '-S zone_wan_input')
-  sed '1,2p' "$f/base"
+  sed -n '1,2p' "$f/base"
   [ ! -f "$f/rule-live" ] || cat "$f/rule-live"
-  sed '3,$p' "$f/base";;
+  sed -n '3,$p' "$f/base";;
 '-C zone_wan_input '*)
   [ -f "$f/rule-live" ] && [ "$(cat "$f/rule-live")" = "-A zone_wan_input ${*#-C zone_wan_input }" ];;
 '-I zone_wan_input 2 '*)
