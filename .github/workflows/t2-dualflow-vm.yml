@@ -26,9 +26,9 @@ jobs:
           mkdir -p vm-artifacts binaries
           sha256sum tools/t2-dualflow-udp.c tools/test_t2_dualflow_probe.c tools/test_t2_dualflow_vm.sh |
             tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-dualflow-udp.c | cut -d' ' -f1)" = b88bef494e04b4c2f03f4a57c18bb539f88e640203abf971529350382650ea0f
+          test "$(sha256sum tools/t2-dualflow-udp.c | cut -d' ' -f1)" = 4866ca84cd3323c5f75e4a31a9dede9d21a365db279863d60f36fc6ca8617e25
           test "$(sha256sum tools/test_t2_dualflow_probe.c | cut -d' ' -f1)" = a9b2dfd86ac1805d9b5bfaf112e4ca42197ea4da24f9df013fa0d50cfc7bf50d
-          test "$(sha256sum tools/test_t2_dualflow_vm.sh | cut -d' ' -f1)" = 3a6b5bcd045aabb7fe021f85ce57539b3fadb515e2fd330d292317ec8b1d68fb
+          test "$(sha256sum tools/test_t2_dualflow_vm.sh | cut -d' ' -f1)" = 3349bd918ce4067d191420acbc7a0d47a78185b6ef5395dbe279223293f38730
           sh -n tools/test_t2_dualflow_vm.sh
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static \
             -o binaries/t2-dualflow-production tools/t2-dualflow-udp.c

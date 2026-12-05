@@ -87,10 +87,17 @@ grep -q 'ready=1 role=rx flow=5' "$stage/rx5.csv"
 echo dual_distinct_ip_same_port_bind=passed
 "$helper" tx 6 "$nonce" "$brindex" > "$stage/tx6.csv" 2> "$stage/tx6.err" & tx6=$!
 "$helper" tx 5 "$nonce" "$brindex" > "$stage/tx5.csv" 2> "$stage/tx5.err" & tx5=$!
-wait "$tx6"; tx6=
-wait "$tx5"; tx5=
-wait "$rx6"; rx6=
-wait "$rx5"; rx5=
+set +e
+wait "$tx6"; tx6_status=$?; tx6=
+wait "$tx5"; tx5_status=$?; tx5=
+wait "$rx6"; rx6_status=$?; rx6=
+wait "$rx5"; rx5_status=$?; rx5=
+set -e
+printf 'tx6=%s tx5=%s rx6=%s rx5=%s\n' \
+    "$tx6_status" "$tx5_status" "$rx6_status" "$rx5_status" \
+    > "$stage/positive-status.txt"
+[ "$tx6_status" = 0 ] && [ "$tx5_status" = 0 ] &&
+[ "$rx6_status" = 0 ] && [ "$rx5_status" = 0 ]
 for band in 6 5; do
     grep -q "flow=$band ifindex=.* exit=0" "$stage/rx$band.err" ||
         grep -q "flow=$band ifindex=.* packets=.* exit=0" "$stage/rx$band.err"

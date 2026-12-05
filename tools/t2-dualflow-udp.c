@@ -309,7 +309,11 @@ int main(int argc, char **argv) {
     }
     int fd = open_socket(&s);
     if (fd < 0) { perror("socket/bind/device/pktinfo"); return 2; }
-    if (setvbuf(stdout, NULL, _IOLBF, 0) ||
+    // Batch TX receipts; keep RX line-buffered for immediate evidence and
+    // blocked-output watchdog qualification. Ready/final flushes are explicit.
+    // Filesystem writes may still block, so an external watchdog is required.
+    if (setvbuf(stdout, NULL, s.transmit ? _IOFBF : _IOLBF,
+                s.transmit ? 8192 : 0) ||
         printf("# ready=1 role=%s flow=%u ifindex=%u\n",
                s.transmit ? "tx" : "rx", s.flow, s.ifindex) < 0 ||
         fflush(stdout)) { close(fd); return 2; }
