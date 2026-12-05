@@ -13,7 +13,7 @@
 static int udp_socket(unsigned port) {
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) return -1;
-    const char *iface = "eth0";
+    const char *iface = "br-lan";
     struct sockaddr_in addr = {.sin_family = AF_INET, .sin_port = htons(port)};
     inet_pton(AF_INET, "192.168.1.1", &addr.sin_addr);
     if (setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, iface, strlen(iface) + 1) ||

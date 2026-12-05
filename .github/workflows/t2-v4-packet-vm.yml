@@ -28,8 +28,8 @@ jobs:
           sha256sum tools/t2-v4-root-packet-timing.c tools/test_t2_v4_root_packet_timing.c tools/test_t2_v4_packet_sender.c tools/test_t2_v4_packet_timing_vm.sh | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-v4-root-packet-timing.c | cut -d' ' -f1)" = 0b05e54dfe3ff05c40919d5536ec4831dbc22059bbec65ea153e9fc69ce21d74
           test "$(sha256sum tools/test_t2_v4_root_packet_timing.c | cut -d' ' -f1)" = 7c495e46b275abe7fcc50ec998f315cd7889065296d10062c15f2c68c1d77d63
-          test "$(sha256sum tools/test_t2_v4_packet_sender.c | cut -d' ' -f1)" = e8cca1cd35f1ce9b33ad3584d177ff7092ef8e2e181f79427ae94fe39eceda0e
-          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = ed55ad2182dec171a11061ee327607b0ce5c02235013e935a9f602ead5d1406d
+          test "$(sha256sum tools/test_t2_v4_packet_sender.c | cut -d' ' -f1)" = c502735d1f5eba612a1b118f94919f27fc75d84828ca8ee2616827c959a13140
+          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = e86ea3e1f1e1d58d2553d05aa01ad615787b68fa645d6648516a770a6ee2e691
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-packet-timing.c -o vm-artifacts/t2-v4-packet-probe
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_packet_sender.c -o vm-artifacts/t2-v4-packet-sender
           gcc -std=c11 -O2 -Wall -Wextra -Werror tools/test_t2_v4_root_packet_timing.c -o vm-artifacts/test-classifier

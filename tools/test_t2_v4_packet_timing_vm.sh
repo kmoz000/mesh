@@ -21,7 +21,7 @@ fi
 [ -f "$probe" ] && [ ! -L "$probe" ] && [ "$(stat -c '%u:%a' "$probe")" = 0:700 ] &&
 [ -f "$sender" ] && [ ! -L "$sender" ] && [ "$(stat -c '%u:%a' "$sender")" = 0:700 ] || exit 1
 boot=$(cat /proc/sys/kernel/random/boot_id)
-ifindex=$(cat /sys/class/net/eth0/ifindex)
+ifindex=$(cat /sys/class/net/br-lan/ifindex)
 work=/tmp/t2-v4-packet-vm
 [ ! -e "$work" ] && [ ! -L "$work" ] || exit 1
 mkdir -m 700 "$work"
@@ -32,6 +32,8 @@ mkdir -m 700 "$work"
   ip route get 192.168.1.2 from 192.168.1.1 oif eth0 2>&1 || :
   cat /sys/class/net/br-lan/ifindex 2>&1 || :
 } > "$work/netstate.txt"
+ip addr show br-lan | grep -q 'inet 192\.168\.1\.1/24 ' || exit 1
+ip route get 192.168.1.2 from 192.168.1.1 | grep -q ' dev br-lan ' || exit 1
 pid=
 cleanup() {
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
@@ -48,7 +50,7 @@ wait_ready() {
   done
 }
 capture() {
-  "$probe" 3 "$boot" eth0 "$ifindex" 192.168.1.1 192.168.1.2 41001 5203 5204 0102030405060708 1 \
+  "$probe" 3 "$boot" br-lan "$ifindex" 192.168.1.1 192.168.1.2 41001 5203 5204 0102030405060708 1 \
     > "$work/$1.csv" 2> "$work/$1.stderr" &
   pid=$!
   wait_ready "$1"
