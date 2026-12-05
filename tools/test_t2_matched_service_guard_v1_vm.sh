@@ -505,26 +505,56 @@ watch_pid=$receipt_pid; watch_start=$receipt_start
 owner_receipt "$state/child.6.owner" "$trial" && live "$receipt_pid" "$receipt_start" || fail blocked_child
 child_pid=$receipt_pid; child_start=$receipt_start
 blocked_writer() {
-    live "$child_pid" "$child_start" && [ -p "$state/flow.6.csv" ] &&
-        [ -f "$state/launch.6.intent" ] &&
-        [ -r "/proc/$child_pid/wchan" ] &&
-        grep -Eq 'pipe_write|pipe_wait' "/proc/$child_pid/wchan" || return 1
-    cmdline=$(tr '\000' ' ' < "/proc/$child_pid/cmdline") || return 1
-    case "$cmdline" in 'yes x '|'/bin/yes x '|'/usr/bin/yes x ') :;; *) return 1;; esac
-    depth=$($fifo_depth "$state/flow.6.csv") || return 1
-    bytes=${depth#bytes=}; bytes=${bytes%% *}
-    capacity=${depth##*capacity=}
-    num "$bytes" && num "$capacity" &&
-        [ "$capacity" -gt 4096 ] && [ "$bytes" -ge "$((capacity - 4096))" ]
+    block_reason=ok
+    block_pair=$(pair "$child_pid") || block_pair=unreadable
+    block_cmdline=$(tr '\000' ' ' < "/proc/$child_pid/cmdline" 2>/dev/null) || block_cmdline=unreadable
+    block_wchan=$(cat "/proc/$child_pid/wchan" 2>/dev/null) || block_wchan=unreadable
+    block_depth=$($fifo_depth "$state/flow.6.csv" 2>/dev/null) || block_depth=unreadable
+    block_fifo=no; [ ! -p "$state/flow.6.csv" ] || block_fifo=yes
+    block_intent=no; [ ! -f "$state/launch.6.intent" ] || block_intent=yes
+    if [ "$block_pair" = unreadable ]; then block_reason=pid_stat_unreadable; return 1; fi
+    read -r block_code block_start <<EOF
+$block_pair
+EOF
+    if [ "$block_start" != "$child_start" ] || [ "$block_code" = Z ] ||
+       [ "$block_code" = X ]; then block_reason=pid_start_or_state; return 1; fi
+    if [ "$block_fifo" != yes ]; then block_reason=fifo_identity; return 1; fi
+    if [ "$block_intent" != yes ]; then block_reason=launch_intent; return 1; fi
+    case "$block_cmdline" in 'yes x '|'/bin/yes x '|'/usr/bin/yes x ') :;;
+        *) block_reason=cmdline_identity; return 1;; esac
+    case "$block_wchan" in *pipe_write*|*pipe_wait*) :;;
+        *) block_reason=wait_channel; return 1;; esac
+    case "$block_depth" in 'bytes='*' capacity='*) :;;
+        *) block_reason=depth_shape_or_read; return 1;; esac
+    bytes=${block_depth#bytes=}; bytes=${bytes%% *}
+    capacity=${block_depth##*capacity=}
+    if ! num "$bytes" || ! num "$capacity" ||
+       [ "$capacity" -le 4096 ] || [ "$bytes" -lt "$((capacity - 4096))" ]; then
+        block_reason=depth_not_near_full; return 1
+    fi
+    return 0
 }
-wait_for blocked_pipe_writer blocked_writer
+blocked_attempt=0
+until blocked_writer; do
+    blocked_attempt=$((blocked_attempt + 1))
+    printf 'attempt=%s reason=%s child_pid=%s expected_start=%s proc_pair=%s fifo=%s intent=%s cmdline=%s wchan=%s depth=%s\n' \
+        "$blocked_attempt" "$block_reason" "$child_pid" "$child_start" \
+        "$block_pair" "$block_fifo" "$block_intent" "$block_cmdline" \
+        "$block_wchan" "$block_depth" >> "$out/$trial-blocked-checks.txt" || fail blocked_receipt_write
+    [ "$blocked_attempt" -le 20 ] || fail "blocked_pipe_writer_$block_reason"
+    sleep 1
+done
+printf 'attempt=%s reason=ok child_pid=%s expected_start=%s proc_pair=%s fifo=%s intent=%s cmdline=%s wchan=%s depth=%s\n' \
+    "$blocked_attempt" "$child_pid" "$child_start" "$block_pair" "$block_fifo" \
+    "$block_intent" "$block_cmdline" "$block_wchan" "$block_depth" \
+    >> "$out/$trial-blocked-checks.txt" || fail blocked_receipt_write
 depth_before=$($fifo_depth "$state/flow.6.csv") || fail blocked_depth_before
 sleep 1
 blocked_writer || fail blocked_writer_progress
 depth_after=$($fifo_depth "$state/flow.6.csv") || fail blocked_depth_after
 [ "$depth_after" = "$depth_before" ] || fail blocked_fifo_not_stable
 printf 'child_pid=%s child_start=%s cmdline=%s depth=%s\n' \
-    "$child_pid" "$child_start" "$cmdline" "$depth_after" > "$out/$trial-blocked-proof.txt"
+    "$child_pid" "$child_start" "$block_cmdline" "$depth_after" > "$out/$trial-blocked-proof.txt"
 finish_case
 live "$holder_pid" "$holder_start" || fail fifo_holder_changed
 kill -TERM "$holder_pid" || fail fifo_holder_stop

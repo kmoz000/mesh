@@ -36,7 +36,7 @@ jobs:
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
           test "$(sha256sum tools/t2-matched-service-v1-relay.init | cut -d' ' -f1)" = f2d6c01c7d55b01bdbfa49ae70cd02c93582dfef6e261b81d39daca0e008c02e
           test "$(sha256sum tools/t2-matched-service-fifo-depth-vm.c | cut -d' ' -f1)" = 199d5389ac2cb5228f9679607815fb008579715686624e19723659e030859238
-          test "$(sha256sum tools/test_t2_matched_service_guard_v1_vm.sh | cut -d' ' -f1)" = 4772bc130667610bcd41956b03b11f0f9634dbba271b571f7176b94b1e16fa89
+          test "$(sha256sum tools/test_t2_matched_service_guard_v1_vm.sh | cut -d' ' -f1)" = daca56b6a14ac181f31a7497c319ff41a7c6429f323ea6f2c000462b100d238f
           sh -n tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-v1-root.init \
             tools/t2-matched-service-v1-relay.init \
