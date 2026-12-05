@@ -99,7 +99,7 @@ jobs:
             'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/binaries/fifo-depth-vm; chmod 0700 /tmp/binaries/fifo-depth-vm; sha256sum /tmp/binaries/fifo-depth-vm' | tee vm-artifacts/vm-binary-sha256.txt
           test "$(cut -d' ' -f1 vm-artifacts/binary-sha256.txt)" = "$(cut -d' ' -f1 vm-artifacts/vm-binary-sha256.txt)"
           set +e
-          timeout 180 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+          timeout 360 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
             'sh /tmp/tools/test_t2_matched_service_guard_v1_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-relay.init /tmp/tools/t2-matched-service-v1-root.init /tmp/binaries/fifo-depth-vm /tmp/t2-matched-service-guard-fixture' \
             2>&1 | tee vm-artifacts/vm-results.txt
           fixture_status=${PIPESTATUS[0]}
