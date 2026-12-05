@@ -66,7 +66,16 @@ MOCK
 cat > "$fixture/awk" <<'MOCK'
 #!/bin/sh
 case "$*" in
-*'/proc/net/tcp'*) [ -f "$SURVEY_VM_FIXTURE/listener" ]; exit $?;;
+*'/proc/net/tcp'*)
+  [ -f "$SURVEY_VM_FIXTURE/listener" ] || exit 1
+  read -r p s < "$SURVEY_VM_FIXTURE/listener" || exit 1
+  if [ ! -r "/proc/$p/stat" ]; then rm -f "$SURVEY_VM_FIXTURE/listener"; exit 1; fi
+  observed=$($REAL_AWK '{print $22}' "/proc/$p/stat") || exit 1
+  state=$($REAL_AWK '{print $3}' "/proc/$p/stat") || exit 1
+  if [ "$observed" != "$s" ] || [ "$state" = Z ] || [ "$state" = X ]; then
+    rm -f "$SURVEY_VM_FIXTURE/listener"; exit 1
+  fi
+  exit 0;;
 esac
 exec "$REAL_AWK" "$@"
 MOCK
@@ -81,7 +90,7 @@ MOCK
 cat > "$fixture/iperf3" <<'MOCK'
 #!/bin/sh
 case "$*" in *'-s -1 -J -B 10.98.99.2 --bind-dev wmbhsta0 -p 5201'*) :;; *) exit 2;; esac
-: > "$SURVEY_VM_FIXTURE/listener"
+printf '%s %s\n' "$$" "$(sed 's/^.*) //' /proc/$$/stat | "$REAL_AWK" '{print $20}')" > "$SURVEY_VM_FIXTURE/listener"
 if [ -f "$SURVEY_VM_FIXTURE/ignore-term" ]; then
   trap '' TERM
 else
@@ -112,7 +121,18 @@ watcher_exited() {
   printf '%s %s\n' "$old_pid" "$old_start" > "$fixture/watch-receipt"
   receipt_exited "$fixture/watch-receipt"
 }
-wait_for() { n=0; while ! "$1" && [ "$n" -lt 100 ]; do sleep 0.1; n=$((n+1)); done; "$1"; }
+wait_for() {
+  n=0
+  while ! "$1" && [ "$n" -lt 200 ]; do sleep 0.1; n=$((n+1)); done
+  if ! "$1"; then
+    echo "vm_timeout=$1" >&2
+    [ ! -d "$state" ] || ls -la "$state" >&2
+    [ ! -f "$fixture/start3.out" ] || tail -20 "$fixture/start3.out" >&2
+    [ ! -f "$state/server.pid" ] || cat "$state/server.pid" >&2
+    [ ! -f "$fixture/listener" ] || cat "$fixture/listener" >&2
+    exit 1
+  fi
+}
 ready() {
   [ -f "$state/watch.ready" ] || return 1
   read -r ready_boot ready_pid ready_start < "$state/watch.ready" || return 1
