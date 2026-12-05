@@ -25,6 +25,13 @@ ifindex=$(cat /sys/class/net/eth0/ifindex)
 work=/tmp/t2-v4-packet-vm
 [ ! -e "$work" ] && [ ! -L "$work" ] || exit 1
 mkdir -m 700 "$work"
+{
+  ip addr show eth0 2>&1 || :
+  ip addr show br-lan 2>&1 || :
+  ip route get 192.168.1.2 from 192.168.1.1 2>&1 || :
+  ip route get 192.168.1.2 from 192.168.1.1 oif eth0 2>&1 || :
+  cat /sys/class/net/br-lan/ifindex 2>&1 || :
+} > "$work/netstate.txt"
 pid=
 cleanup() {
   [ -z "$pid" ] || kill "$pid" 2>/dev/null || :
@@ -47,7 +54,13 @@ capture() {
   wait_ready "$1"
 }
 capture good
-"$sender" good
+if "$sender" good > "$work/good.sender.stdout" 2> "$work/good.sender.stderr"; then
+  echo 0 > "$work/good.sender.rc"
+else
+  rc=$?
+  echo "$rc" > "$work/good.sender.rc"
+  exit "$rc"
+fi
 wait "$pid"
 pid=
 grep -q '^# summary reason=deadline .*data=2 start=1 end=1 invalid_timing=0$' "$work/good.csv"
