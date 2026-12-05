@@ -26,10 +26,10 @@ jobs:
           set -euo pipefail
           mkdir -p vm-artifacts
           sha256sum tools/t2-v4-root-packet-timing.c tools/test_t2_v4_root_packet_timing.c tools/test_t2_v4_packet_sender.c tools/test_t2_v4_packet_timing_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-v4-root-packet-timing.c | cut -d' ' -f1)" = dae82a6e7de61789cf0576d277e1d133c5aab2b65c6fe5100e3ed84f857fccf6
-          test "$(sha256sum tools/test_t2_v4_root_packet_timing.c | cut -d' ' -f1)" = 7c495e46b275abe7fcc50ec998f315cd7889065296d10062c15f2c68c1d77d63
+          test "$(sha256sum tools/t2-v4-root-packet-timing.c | cut -d' ' -f1)" = c230b2cb382d00fbc676fbfba0c6a701dff4571e86d52f036fd11abd33d8ec31
+          test "$(sha256sum tools/test_t2_v4_root_packet_timing.c | cut -d' ' -f1)" = 9cce6c58a061bd26d6217a2e49f6e208038c802715d50f2c36fc3a636847bb1f
           test "$(sha256sum tools/test_t2_v4_packet_sender.c | cut -d' ' -f1)" = c502735d1f5eba612a1b118f94919f27fc75d84828ca8ee2616827c959a13140
-          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = e86ea3e1f1e1d58d2553d05aa01ad615787b68fa645d6648516a770a6ee2e691
+          test "$(sha256sum tools/test_t2_v4_packet_timing_vm.sh | cut -d' ' -f1)" = fbf384839b3280a3d135327866e31bd1ed2a1720fac3ed000c119449a263f9da
           gcc -std=c11 -O2 -Wall -Wextra -Werror -DV4_VM_DIAG -static tools/t2-v4-root-packet-timing.c -o vm-artifacts/t2-v4-packet-probe
           gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/test_t2_v4_packet_sender.c -o vm-artifacts/t2-v4-packet-sender
           gcc -std=c11 -O2 -Wall -Wextra -Werror tools/test_t2_v4_root_packet_timing.c -o vm-artifacts/test-classifier

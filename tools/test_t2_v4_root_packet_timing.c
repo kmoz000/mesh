@@ -26,12 +26,16 @@ int main(void) {
                     .marker_source = 5203, .marker_port = 5204, .block = 7,
                     .src = {10, 98, 99, 1}, .dst = {10, 98, 99, 2},
                     .nonce = {1, 2, 3, 4, 5, 6, 7, 8}};
-    struct sockaddr_ll from = {.sll_ifindex = 31, .sll_pkttype = PACKET_OUTGOING};
+    struct sockaddr_ll from = {.sll_ifindex = 31, .sll_pkttype = PACKET_OUTGOING,
+                               .sll_protocol = htons(ETH_P_IP)};
     unsigned char p[FRAME_BYTES];
     unsigned sport = 0, bytes = 0;
     header(p, &c, 41001, 5201, 1200);
     assert(classify(&c, p, 1228, &from, &sport, &bytes) == 1);
     assert(sport == 41001 && bytes == 1228);
+    from.sll_protocol = htons(ETH_P_ARP);
+    assert(classify(&c, p, 1228, &from, &sport, &bytes) == 0);
+    from.sll_protocol = htons(ETH_P_IP);
     from.sll_pkttype = PACKET_HOST;
     assert(classify(&c, p, 1228, &from, &sport, &bytes) == 0);
     from.sll_pkttype = PACKET_OUTGOING;

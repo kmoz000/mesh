@@ -69,6 +69,7 @@ static int bootok(const char *want) {
 static int classify(const struct cfg *c, const unsigned char *p, size_t n,
                     const struct sockaddr_ll *from, unsigned *srcport, unsigned *bytes) {
     if (from->sll_ifindex != (int)c->ifindex || from->sll_pkttype != PACKET_OUTGOING ||
+        from->sll_protocol != htons(ETH_P_IP) ||
         n < 28 || p[0] >> 4 != 4 || p[9] != 17) return 0;
     size_t ihl = (size_t)(p[0] & 15) * 4;
     if (ihl < 20 || ihl + 8 > n || (u16(p + 6) & 0x3fff)) return 0;
@@ -124,11 +125,13 @@ int main(int argc, char **argv) {
     sigemptyset(&sa.sa_mask); sigemptyset(&ignore.sa_mask);
     if (sigaction(SIGINT, &sa, NULL) || sigaction(SIGTERM, &sa, NULL) ||
         sigaction(SIGPIPE, &ignore, NULL)) return 2;
-    int fd = socket(AF_PACKET, SOCK_DGRAM, htons(ETH_P_IP));
+    // Linux's transmit tap delivers PACKET_OUTGOING through ETH_P_ALL.
+    // classify() still accepts only exact outgoing IPv4 UDP on this ifindex.
+    int fd = socket(AF_PACKET, SOCK_DGRAM, htons(ETH_P_ALL));
     if (fd < 0) { perror("socket"); return 2; }
     int one = 1, flags = fcntl(fd, F_GETFL, 0);
     struct sockaddr_ll bound = {.sll_family = AF_PACKET,
-                                .sll_protocol = htons(ETH_P_IP),
+                                .sll_protocol = htons(ETH_P_ALL),
                                 .sll_ifindex = (int)c.ifindex};
     if (setsockopt(fd, SOL_SOCKET, SO_TIMESTAMPNS, &one, sizeof(one)) ||
         bind(fd, (struct sockaddr *)&bound, sizeof(bound)) ||

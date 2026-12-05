@@ -30,6 +30,7 @@ mkdir -m 700 "$work"
   ip addr show br-lan 2>&1 || :
   ip route get 192.168.1.2 from 192.168.1.1 2>&1 || :
   ip route get 192.168.1.2 from 192.168.1.1 oif eth0 2>&1 || :
+  ip neigh show 192.168.1.2 2>&1 || :
   cat /sys/class/net/br-lan/ifindex 2>&1 || :
 } > "$work/netstate.txt"
 ip addr show br-lan | grep -q 'inet 192\.168\.1\.1/24 ' || exit 1
@@ -63,6 +64,7 @@ else
   echo "$rc" > "$work/good.sender.rc"
   exit "$rc"
 fi
+ip neigh show 192.168.1.2 > "$work/neigh-after.txt" 2>&1 || :
 wait "$pid"
 pid=
 grep -q '^# summary reason=deadline .*data=2 start=1 end=1 invalid_timing=0$' "$work/good.csv"
