@@ -31,10 +31,16 @@ ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 &&
     echo disposable_qemu_preflight_failed >&2; exit 2;
 }
 rx6= rx5= tx6= tx5= watch=
+is_decimal() {
+    case "$1" in ''|*[!0-9]*) return 1;; *) return 0;; esac
+}
 matches_pid() {
-    [ -r "/proc/$1/stat" ] && [ -r "/proc/$1/cmdline" ] &&
-    [ "$(awk '{print $22}' "/proc/$1/stat")" = "$2" ] &&
-    [ "$(tr '\000' ' ' < "/proc/$1/cmdline")" = "$3" ]
+    is_decimal "$1" && is_decimal "$2" && [ -n "$3" ] &&
+    [ -r "/proc/$1/stat" ] && [ -r "/proc/$1/cmdline" ] || return 1
+    seen_start=$(awk 'NF >= 22 {print $22}' "/proc/$1/stat") || return 1
+    seen_cmdline=$(tr '\000' ' ' < "/proc/$1/cmdline") || return 1
+    is_decimal "$seen_start" && [ -n "$seen_cmdline" ] &&
+    [ "$seen_start" = "$2" ] && [ "$seen_cmdline" = "$3" ]
 }
 cleanup() {
     if [ -n "${wrapper_start:-}" ]; then
@@ -195,9 +201,13 @@ grep -q '^dualflow_scan_cap=hit' "$stage/scan-cap.err"
 grep -q 'scanned=12000 .*exit=3' "$stage/scan-cap.err"
 echo scan_cap_refused=passed
 
-# A pipe with no reader may block stdout. Exact-PID watcher must stop it.
+# Near-full unread FIFO with sender progress exercises watchdog cleanup.
+# It does not by itself prove which write syscall the receiver was in.
 mkfifo "$stage/blocked.fifo"
 exec 9<>"$stage/blocked.fifo"
+"$probe" pipe-cap > "$stage/fifo-capacity.txt" 2> "$stage/fifo-capacity.err"
+grep -qx 'fifo_capacity=4096' "$stage/fifo-capacity.txt"
+echo fifo_capacity_verified=passed
 ip netns exec "$ns" sh -c 'echo "$$" > "$1"; exec "$2" rx 6 "$3" "$4"' \
     sh "$stage/blocked-helper.pid" "$helper" "$nonce" "$idx6" \
     > "$stage/blocked.fifo" 2> "$stage/blocked.err" & rx6=$!
@@ -209,25 +219,53 @@ case "$cmdline" in
     *"t2-dualflow-vm rx 6 $nonce $idx6"*) : ;;
     *) echo blocked_pid_not_helper >&2; exit 1 ;;
 esac
-blocked_start=$(awk '{print $22}' "/proc/$blocked_pid/stat")
-wrapper_start=$(awk '{print $22}' "/proc/$rx6/stat")
+blocked_start=$(awk 'NF >= 22 {print $22}' "/proc/$blocked_pid/stat")
+wrapper_start=$(awk 'NF >= 22 {print $22}' "/proc/$rx6/stat")
 wrapper_cmdline=$(tr '\000' ' ' < "/proc/$rx6/cmdline")
+is_decimal "$blocked_start" && is_decimal "$wrapper_start" &&
+    [ -n "$cmdline" ] && [ -n "$wrapper_cmdline" ] ||
+    { echo tracked_proc_malformed >&2; exit 1; }
 (
     observed=0
     attempt=0
     while [ "$attempt" -lt 12 ]; do
         attempt=$((attempt + 1))
         if matches_pid "$blocked_pid" "$blocked_start" "$cmdline"; then
-            if cat "/proc/$blocked_pid/wchan" > "$stage/blocked-wchan.txt" 2>/dev/null &&
-               grep -q 'pipe' "$stage/blocked-wchan.txt" &&
-               matches_pid "$blocked_pid" "$blocked_start" "$cmdline"; then
-                observed=1
-                break
+            first=$($probe pipe-state) ||
+                { echo fifo_occupancy_unavailable > "$stage/blocked-watch.txt"; exit 1; }
+            set -- $(printf '%s' "$first" | tr ',' ' ')
+            [ "$#" = 3 ] || { echo fifo_occupancy_malformed > "$stage/blocked-watch.txt"; exit 1; }
+            first_ns=$1 first_cap=$2 first_unread=$3
+            first_state=$(awk '{print $3}' "/proc/$blocked_pid/stat")
+            if [ "$first_cap" = 4096 ] && [ "$first_unread" -ge 3072 ] &&
+               { [ "$first_state" = S ] || [ "$first_state" = D ]; }; then
+                sleep 1
+                matches_pid "$blocked_pid" "$blocked_start" "$cmdline" ||
+                    { echo tracked_process_changed > "$stage/blocked-watch.txt"; exit 1; }
+                second=$($probe pipe-state) ||
+                    { echo fifo_occupancy_unavailable > "$stage/blocked-watch.txt"; exit 1; }
+                set -- $(printf '%s' "$second" | tr ',' ' ')
+                [ "$#" = 3 ] || { echo fifo_occupancy_malformed > "$stage/blocked-watch.txt"; exit 1; }
+                second_ns=$1 second_cap=$2 second_unread=$3
+                second_state=$(awk '{print $3}' "/proc/$blocked_pid/stat")
+                printf '%s,%s,%s,%s\n%s,%s,%s,%s\n' \
+                    "$first" "$first_state" "$blocked_pid" "$blocked_start" \
+                    "$second" "$second_state" "$blocked_pid" "$blocked_start" \
+                    > "$stage/blocked-samples.csv"
+                if [ "$second_cap" = 4096 ] &&
+                   [ "$second_unread" = "$first_unread" ] &&
+                   [ "$second_ns" -gt "$first_ns" ] &&
+                   { [ "$second_state" = S ] || [ "$second_state" = D ]; } &&
+                   matches_pid "$blocked_pid" "$blocked_start" "$cmdline"; then
+                    cat "/proc/$blocked_pid/wchan" > "$stage/blocked-wchan.txt" 2>/dev/null || :
+                    observed=1
+                    break
+                fi
             fi
         fi
         sleep 1
     done
-    [ "$observed" = 1 ] || { echo pipe_not_observed > "$stage/blocked-watch.txt"; exit 1; }
+    [ "$observed" = 1 ] || { echo near_full_fifo_not_observed > "$stage/blocked-watch.txt"; exit 1; }
     matches_pid "$blocked_pid" "$blocked_start" "$cmdline" &&
     matches_pid "$rx6" "$wrapper_start" "$wrapper_cmdline" ||
         { echo tracked_process_changed > "$stage/blocked-watch.txt"; exit 1; }
@@ -238,7 +276,7 @@ wrapper_cmdline=$(tr '\000' ' ' < "/proc/$rx6/cmdline")
         kill -TERM "$rx6" ||
             { echo wrapper_term_failed > "$stage/blocked-watch.txt"; exit 1; }
     fi
-    echo 'blocked_pipe_observed=passed term_receipt=passed' > "$stage/blocked-watch.txt"
+    echo 'near_full_fifo_stable=passed term_receipt=passed' > "$stage/blocked-watch.txt"
 ) & watch=$!
 "$helper" tx 6 "$nonce" "$brindex" \
     > "$stage/blocked-tx.csv" 2> "$stage/blocked-tx.err" & tx6=$!
@@ -247,7 +285,7 @@ wait "$watch"; watch_status=$?
 set -e
 watch=
 [ "$watch_status" = 0 ] || { echo blocked_watcher_failed >&2; exit 1; }
-grep -qx 'blocked_pipe_observed=passed term_receipt=passed' "$stage/blocked-watch.txt"
+grep -qx 'near_full_fifo_stable=passed term_receipt=passed' "$stage/blocked-watch.txt"
 # Only wait after the exact wrapper is gone or a readable zombie; otherwise fail.
 attempt=0
 while [ "$attempt" -lt 3 ] && [ -e "/proc/$rx6" ]; do
@@ -269,9 +307,21 @@ wait "$rx6"; blocked_status=$?
 set -e
 [ "$blocked_status" = 143 ] || { echo blocked_exit_not_term >&2; exit 1; }
 rx6=
-wait "$tx6" || :
+set +e
+wait "$tx6"; blocked_tx_status=$?
+set -e
 tx6=
-grep -q 'pipe' "$stage/blocked-wchan.txt"
+blocked_tx_count=$(sed -n 's/.* packets=\([0-9][0-9]*\) bytes=.*/\1/p' "$stage/blocked-tx.err")
+test -n "$blocked_tx_count" && [ "$blocked_tx_count" -ge 3000 ]
+blocked_expected=3; [ "$blocked_tx_count" -lt 4000 ] || blocked_expected=0
+[ "$blocked_tx_status" = "$blocked_expected" ]
+sample_first=$(sed -n '1s/,.*//p' "$stage/blocked-samples.csv")
+sample_second=$(sed -n '2s/,.*//p' "$stage/blocked-samples.csv")
+test -n "$sample_first" && test -n "$sample_second"
+awk -F, -v lo="$sample_first" -v hi="$sample_second" \
+    '$1 == "tx" && $4 >= lo && $4 <= hi {n++} END {exit n >= 100 ? 0 : 1}' \
+    "$stage/blocked-tx.csv"
+echo near_full_fifo_with_tx_progress=passed
 if [ -e "/proc/$blocked_pid" ]; then
     [ -r "/proc/$blocked_pid/stat" ] || { echo helper_proc_unreadable >&2; exit 1; }
     helper_stat=$(awk 'NF >= 22 {print $22 ":" $3}' "/proc/$blocked_pid/stat") ||
