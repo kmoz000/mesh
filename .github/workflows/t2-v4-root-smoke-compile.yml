@@ -1,0 +1,50 @@
+name: T2 v4 root smoke source compile
+
+on:
+  push:
+    branches:
+      - test/t2-v4-root-smoke-vm-20261205
+    paths:
+      - .github/workflows/t2-v4-root-smoke-compile.yml
+      - tools/t2-v4-root-smoke-sender.c
+      - tools/t2-v4-root-smoke-supervisor.c
+      - tools/t2-v4-root-smoke-route-guard.sh
+      - tools/test_t2_v4_root_smoke_route_guard.sh
+      - tools/testdata/t2-v4-root-smoke/**
+
+jobs:
+  source-compile:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check pinned source and compile ARM64 binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p smoke-artifacts
+          sha256sum tools/t2-v4-root-smoke-sender.c tools/t2-v4-root-smoke-supervisor.c \
+            tools/t2-v4-root-smoke-route-guard.sh tools/test_t2_v4_root_smoke_route_guard.sh \
+            tools/testdata/t2-v4-root-smoke/*.txt | tee smoke-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-v4-root-smoke-sender.c | cut -d' ' -f1)" = 35fa734807ba10f56f802e97575e0ef73db19c92ae19333739a922a57a57ca59
+          test "$(sha256sum tools/t2-v4-root-smoke-supervisor.c | cut -d' ' -f1)" = 633153661df7d7a5abab9d41b223675d54fd24c5504f57dffff30cdcbe9a59ef
+          test "$(sha256sum tools/t2-v4-root-smoke-route-guard.sh | cut -d' ' -f1)" = 5e9d15d8d56bbb8387c5bd8dfcc8ad4983766012c1709518f8742ce9486149de
+          test "$(sha256sum tools/test_t2_v4_root_smoke_route_guard.sh | cut -d' ' -f1)" = 0f28d7d4c6e6f9000a3575d87b6f8498c1525c47e3dca35c65cb218ffa0f96b5
+          test "$(sha256sum tools/testdata/t2-v4-root-smoke/route.txt | cut -d' ' -f1)" = 9733fa663f09b58bb891f087dc0ff1a3a3cfe250c23fea21ce4a9263d09afa19
+          test "$(sha256sum tools/testdata/t2-v4-root-smoke/neighbor.txt | cut -d' ' -f1)" = 35dd69798321c70daca23b504038f2bbb0f09347d3cf1b55add379b2f7145431
+          test "$(sha256sum tools/testdata/t2-v4-root-smoke/fdb.txt | cut -d' ' -f1)" = dca283672db969f12945c7478c402b591fce75a81e1269a6abf2dc350877038d
+          sh -n tools/t2-v4-root-smoke-route-guard.sh tools/test_t2_v4_root_smoke_route_guard.sh
+          sh tools/test_t2_v4_root_smoke_route_guard.sh | tee smoke-artifacts/guard-results.txt
+          grep -qx t2_v4_route_guard_captured_parser=passed smoke-artifacts/guard-results.txt
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-smoke-sender.c -o smoke-artifacts/sender
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -static tools/t2-v4-root-smoke-supervisor.c -o smoke-artifacts/supervisor
+          file smoke-artifacts/sender smoke-artifacts/supervisor | tee smoke-artifacts/file-types.txt
+          sha256sum smoke-artifacts/sender smoke-artifacts/supervisor | tee smoke-artifacts/binary-sha256.txt
+          echo t2_v4_root_smoke_arm_compile=passed | tee smoke-artifacts/marker.txt
+      - name: Preserve source compile evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: t2-v4-root-smoke-source-compile
+          path: smoke-artifacts/
+          if-no-files-found: warn
