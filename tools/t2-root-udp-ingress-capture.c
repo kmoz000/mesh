@@ -25,6 +25,7 @@
 #define FRAME_BYTES 4096U
 #define UDP_PAYLOAD_BYTES 1200U
 #define DEST_PORT 52151U
+#define CAP_COUNT 4U
 
 struct capture {
     const char *name;
@@ -111,8 +112,8 @@ static int log_if_match(const struct capture *cap, const unsigned char *p, size_
 }
 
 int main(int argc, char **argv) {
-    if (argc != 6) {
-        fprintf(stderr, "usage: %s duration_seconds:1..60 expected_boot_id wmbh0_ifindex wmbh1_ifindex eth0_ifindex\n", argv[0]);
+    if (argc != 7) {
+        fprintf(stderr, "usage: %s duration_seconds:1..60 expected_boot_id wmbh0_ifindex wmbh1_ifindex br_lan_ifindex eth0_ifindex\n", argv[0]);
         return 2;
     }
     char *end = NULL;
@@ -148,8 +149,9 @@ int main(int argc, char **argv) {
     }
     struct capture caps[] = {{.name = "wmbh0", .fd = -1},
                              {.name = "wmbh1", .fd = -1},
+                             {.name = "br-lan", .fd = -1},
                              {.name = "eth0", .fd = -1}};
-    for (size_t i = 0; i < 3; i++) {
+    for (size_t i = 0; i < CAP_COUNT; i++) {
         end = NULL;
         errno = 0;
         unsigned long index = strtoul(argv[i + 3], &end, 10);
@@ -159,8 +161,8 @@ int main(int argc, char **argv) {
         }
         caps[i].ifindex = (unsigned)index;
     }
-    struct pollfd fds[3];
-    for (size_t i = 0; i < 3; i++) {
+    struct pollfd fds[CAP_COUNT];
+    for (size_t i = 0; i < CAP_COUNT; i++) {
         if (open_capture(&caps[i]) != 0) {
             fprintf(stderr, "open %s: %s\n", caps[i].name, strerror(errno));
             for (size_t j = 0; j < i; j++) close(caps[j].fd);
@@ -173,17 +175,18 @@ int main(int argc, char **argv) {
     struct timespec now;
     if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
         perror("clock_gettime");
-        for (size_t i = 0; i < 3; i++) close(caps[i].fd);
+        for (size_t i = 0; i < CAP_COUNT; i++) close(caps[i].fd);
         return 2;
     }
     int64_t deadline = ns(&now) + (int64_t)duration * 1000000000LL;
     if (setvbuf(stdout, NULL, _IOLBF, 0) != 0 ||
         puts("interface,ifindex,packet_type,receive_utc_ns,receive_mono_ns,source,source_port,ttl,nonce,seq,sender_mono_ns,sender_utc_ns,ip_bytes") < 0 ||
-        printf("# ready=1 boot_id=%s duration_s=%u wmbh0_ifindex=%u wmbh1_ifindex=%u eth0_ifindex=%u\n",
-               boot_id, duration, caps[0].ifindex, caps[1].ifindex, caps[2].ifindex) < 0 ||
+        printf("# ready=1 boot_id=%s duration_s=%u wmbh0_ifindex=%u wmbh1_ifindex=%u br_lan_ifindex=%u eth0_ifindex=%u\n",
+               boot_id, duration, caps[0].ifindex, caps[1].ifindex,
+               caps[2].ifindex, caps[3].ifindex) < 0 ||
         fflush(stdout) != 0 || ferror(stdout)) {
         fprintf(stderr, "capture output initialization failed\n");
-        for (size_t i = 0; i < 3; i++) close(caps[i].fd);
+        for (size_t i = 0; i < CAP_COUNT; i++) close(caps[i].fd);
         return 2;
     }
     unsigned scanned = 0, matched = 0;
@@ -202,13 +205,13 @@ int main(int argc, char **argv) {
         }
         int wait_ms = (int)((remaining + 999999LL) / 1000000LL);
         if (wait_ms > 1000) wait_ms = 1000;
-        int ready = poll(fds, 3, wait_ms);
+        int ready = poll(fds, CAP_COUNT, wait_ms);
         if (ready < 0) {
             if (errno == EINTR) continue;
             reason = "poll_error"; result = 2; break;
         }
         if (ready == 0) continue;
-        for (size_t i = 0; i < 3; i++) {
+        for (size_t i = 0; i < CAP_COUNT; i++) {
             if (fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) {
                 reason = "socket_error"; result = 2; goto done;
             }
@@ -235,14 +238,14 @@ int main(int argc, char **argv) {
         }
     }
 done:
-    for (size_t i = 0; i < 3; i++) close(caps[i].fd);
+    for (size_t i = 0; i < CAP_COUNT; i++) close(caps[i].fd);
     if (fflush(stdout) != 0 || ferror(stdout)) {
         reason = "output_error";
         result = 2;
     }
-    if (caps[2].matched && result == 0) result = 4; // root WAN sighting needs investigation
-    fprintf(stderr, "capture_summary reason=%s scanned=%u matched=%u wmbh0=%u wmbh1=%u eth0=%u exit=%d\n",
+    if (caps[3].matched && result == 0) result = 4; // root WAN sighting needs investigation
+    fprintf(stderr, "capture_summary reason=%s scanned=%u matched=%u wmbh0=%u wmbh1=%u br_lan=%u eth0=%u exit=%d\n",
             reason, scanned, matched, caps[0].matched, caps[1].matched,
-            caps[2].matched, result);
+            caps[2].matched, caps[3].matched, result);
     return result;
 }

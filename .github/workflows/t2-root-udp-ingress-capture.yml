@@ -32,15 +32,17 @@ jobs:
         run: |
           set -euo pipefail
           set +e
-          capture-artifacts/t2-root-udp-ingress-capture 61 x 1 2 3 \
+          capture-artifacts/t2-root-udp-ingress-capture 61 x 1 2 3 4 \
             >capture-artifacts/invalid-duration.stdout 2>capture-artifacts/invalid-duration.stderr
           duration_rc=$?
-          capture-artifacts/t2-root-udp-ingress-capture 2 wrong-boot 1 2 3 \
+          capture-artifacts/t2-root-udp-ingress-capture 2 wrong-boot 1 2 3 4 \
             >capture-artifacts/wrong-boot.stdout 2>capture-artifacts/wrong-boot.stderr
           boot_rc=$?
           set -e
           test "$duration_rc" -eq 2
           test "$boot_rc" -eq 2
+          grep -q '^invalid duration' capture-artifacts/invalid-duration.stderr
+          grep -q '^boot ID mismatch' capture-artifacts/wrong-boot.stderr
           ! grep -q 'ready=1' capture-artifacts/invalid-duration.stdout
           ! grep -q 'ready=1' capture-artifacts/wrong-boot.stdout
       - name: Preserve build evidence
