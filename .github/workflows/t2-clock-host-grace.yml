@@ -26,7 +26,7 @@ jobs:
           cat > raw/source-pins.txt <<'PINS'
           1c4a9097eee94c9923dc6751f80bb3ceaf1a5d92a5f7f31557c1bd971762b106  tools/t2-matched-clock-host-v1.py
           c90577d2fb498d2be865040a90bb45c45100e8e7f9e9ae703bfefc7a93dd2bce  tools/test_t2_clock_host_group_grace.py
-          3db42bf3d692d16462648747d0ac1484bff0829f08ad15395d45121d71ba7857  tools/test_t2_matched_clock_host_v1.py
+          3c1a9e470ac3500797febc305ff498b076f96283b4a792f4ffa20d4991a82ab8  tools/test_t2_matched_clock_host_v1.py
           PINS
           if sha256sum -c raw/source-pins.txt > raw/pin-check.txt 2>&1; then pin_rc=0; else pin_rc=$?; fi
           printf '%s\n' "$pin_rc" > raw/pin.rc

@@ -197,6 +197,7 @@ class Contract(unittest.TestCase):
                 with mock.patch.object(host, "ssh_argv", return_value=["mock-ssh"]), \
                      mock.patch.object(host.subprocess, "Popen", return_value=child), \
                      mock.patch.object(host, "local_start_receipt", return_value="Sat Dec  6 06:30:44 2026"), \
+                     mock.patch.object(host, "wait_local_group_quiescent", return_value=True), \
                      mock.patch.object(host, "drain_local_group") as drain, \
                      mock.patch.object(host.os, "fsync", side_effect=failure if isinstance(failure, OSError) else None):
                     with self.assertRaises(type(failure)):
