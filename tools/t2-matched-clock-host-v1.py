@@ -15,13 +15,14 @@ import subprocess
 import time
 import secrets
 import threading
+import math
 
 LIVE_ADMISSION = False
 LEAF_SHA = "156d1f5b86b344b7295babf0e0bcb386434911b70acf414d2df367df7e89d946"
 UDP_SHA = "adfa144d027adeac886eeac2d877bf39a0133db883cb13c3983676dd30505e84"
 RTT_SHA = "f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b"
-GUARD_SHA = "UNFROZEN_TARGET_ACTOR"
-INIT_SHA = "UNFROZEN_TARGET_INIT"
+GUARD_SHA = "cb2a3cfeee763080ca93a1545f4b3c2274b3d9c94d8b4517745127c713e1affb"
+INIT_SHA = "ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740"
 KNOWN_SHA = "86f49f1e26e9984368ed0963a710b9745e17768c508dbf78b5e48954a287bdf6"
 KNOWN39_SHA = "8b63e5b219ab35332a9fd168fb54de2e78ff42e8bf2863d77faf467d15184f7c"
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
@@ -38,6 +39,13 @@ STAGE_SECONDS = 45
 SSH_SECONDS = 15
 OUTPUT_CAP = 65536
 MAX_EVIDENCE_FILE = 4096
+RELAY_CLOCK_TMP_ADMIT_KIB = 65_536
+RELAY_CLOCK_TMP_ABORT_KIB = 49_152
+LOG_CONFIG_SHA = "8ec753d4007cc475b82c50a75ddfa26458129482ff80d84971ae8bc14b0bd01b"
+CRON_CONFIG_SHA = "b2fcb34b9916a07528cd8e0d7c6ac201b346fb712b3b958562c749f019eb6a38"
+CRON_LINE = "0 * * * * /usr/sbin/logrotate /etc/logrotate.conf"
+CROND_CMD = "/usr/sbin/crond -f -c /etc/crontabs -l 5"
+LOG_MAX_GROWTH_BPS = 32_768
 
 class ClockError(RuntimeError):
     pass
@@ -135,6 +143,85 @@ def stage_allowlist(role: str, service: str) -> set[str]:
                       ("owner", "spawn", "exit", "stdout", "stderr")})
     return names
 
+def colon_stat(raw: str, label: str) -> tuple[int, int, int, int, int, int]:
+    fields = raw.split(":")
+    if len(fields) != 6 or not all(UINT.fullmatch(x) for x in fields):
+        raise ClockError("log_stat_shape:" + label)
+    return tuple(int(x) for x in fields)
+
+def process_start(raw: str, pid: int, comm: str) -> int:
+    close = raw.rfind(")")
+    if not raw.startswith(f"{pid} ({comm})") or close < 0:
+        raise ClockError("process_stat_identity:" + comm)
+    fields = raw[close + 1:].split()
+    if len(fields) < 20 or fields[0] not in {"R", "S", "I"} or not UINT.fullmatch(fields[19]):
+        raise ClockError("process_state_or_start:" + comm)
+    start = int(fields[19])
+    if start <= 0:
+        raise ClockError("process_zero_start:" + comm)
+    return start
+
+def parse_log_probe(raw: bytes, boot: str) -> dict[str, object]:
+    rows = raw.decode("ascii", "strict").splitlines()
+    pairs = {}
+    for row in rows:
+        if row.count("=") != 1:
+            raise ClockError("log_probe_row")
+        key, value = row.split("=", 1)
+        if key in pairs:
+            raise ClockError("log_probe_duplicate")
+        pairs[key] = value
+    expected = {"boot", "ssh", "writer_pid", "writer_stat", "writer_exe", "writer_fd",
+                "log_stat", "fd_stat", "config_stat", "config_sha", "tmp_available_kib",
+                "uptime", "cron_minute", "logrotate_running", "crond_pid", "crond_stat",
+                "crond_cmd", "cron_stat", "cron_sha", "cron_line"}
+    if set(pairs) != expected or pairs["boot"] != boot:
+        raise ClockError("log_probe_keys_or_boot")
+    wired_ssh_connection(pairs["ssh"].encode())
+    if pairs["writer_exe"] != "/usr/sbin/rsyslogd" or pairs["writer_fd"] != "/tmp/log/all.log":
+        raise ClockError("log_writer_path")
+    if not UINT.fullmatch(pairs["writer_pid"]) or int(pairs["writer_pid"]) <= 1:
+        raise ClockError("log_writer_pid")
+    pid = int(pairs["writer_pid"])
+    writer_start = process_start(pairs["writer_stat"], pid, "rsyslogd")
+    log_stat = colon_stat(pairs["log_stat"], "log")
+    fd_stat = colon_stat(pairs["fd_stat"], "fd")
+    config_stat = colon_stat(pairs["config_stat"], "config")
+    if log_stat[:2] != fd_stat[:2] or log_stat[3:] != (1, 644, 0):
+        raise ClockError("log_inode_or_mode")
+    if config_stat[3:] != (1, 664, 0) or pairs["config_sha"] != LOG_CONFIG_SHA:
+        raise ClockError("logrotate_config_changed")
+    if not UINT.fullmatch(pairs["crond_pid"]) or int(pairs["crond_pid"]) <= 1:
+        raise ClockError("crond_pid")
+    crond_pid = int(pairs["crond_pid"])
+    crond_start = process_start(pairs["crond_stat"], crond_pid, "crond")
+    if pairs["crond_cmd"].strip() != CROND_CMD:
+        raise ClockError("crond_cmd")
+    cron_stat = colon_stat(pairs["cron_stat"], "cron")
+    if cron_stat[3] != 1 or cron_stat[5] != 0 or pairs["cron_sha"] != CRON_CONFIG_SHA or pairs["cron_line"] != CRON_LINE:
+        raise ClockError("cron_config_changed")
+    if pairs["logrotate_running"] != "0":
+        raise ClockError("logrotate_active")
+    for key in ("tmp_available_kib", "cron_minute"):
+        if not UINT.fullmatch(pairs[key]):
+            raise ClockError("log_probe_numeric:" + key)
+    free_kib = int(pairs["tmp_available_kib"])
+    minute = int(pairs["cron_minute"])
+    if free_kib < RELAY_CLOCK_TMP_ABORT_KIB or not 2 <= minute <= 56:
+        raise ClockError("log_headroom_or_cron_window")
+    try:
+        uptime = float(pairs["uptime"])
+    except ValueError as exc:
+        raise ClockError("log_uptime") from exc
+    if not math.isfinite(uptime) or uptime <= 0:
+        raise ClockError("log_uptime")
+    return {"writer_pid": pid, "writer_start": writer_start, "log_dev": log_stat[0],
+            "log_inode": log_stat[1], "log_size": log_stat[2],
+            "config_dev": config_stat[0], "config_inode": config_stat[1],
+            "crond_pid": crond_pid, "crond_start": crond_start, "crond_cmd": pairs["crond_cmd"].strip(),
+            "cron_dev": cron_stat[0], "cron_inode": cron_stat[1],
+            "tmp_available_kib": free_kib, "uptime": uptime, "cron_minute": minute}
+
 def ssh_base(key: Path, hosts: Path) -> list[str]:
     return ["ssh", "-F", "/dev/null", "-i", str(key), "-o", "IdentitiesOnly=yes",
             "-o", "PreferredAuthentications=publickey", "-o", "PasswordAuthentication=no",
@@ -227,7 +314,7 @@ class HealthMonitor:
         self.run = run
         self.stop = threading.Event()
         self.lock = threading.Lock()
-        self.samples: dict[str, list[float]] = {x: [] for x in ("root", "relay", "39")}
+        self.samples: dict[str, list[float]] = {x: [] for x in ("root", "relay", "39", "relay-log")}
         self.alarms: list[str] = []
         self.threads = [threading.Thread(target=self.loop, args=(x,), daemon=True,
                                          name="clock-health-" + x) for x in self.samples]
@@ -256,6 +343,8 @@ class HealthMonitor:
             wired_ssh_connection(rows[1][11:].encode())
             routes = [x for x in rows if x.startswith("default ")]
             exact_defaults(("\n".join(routes) + "\n").encode(), "relay")
+        elif role == "relay-log":
+            self.run.log_probe("monitor")
         else:
             raw = self.run.call("39", "monitor-39",
                                 "set -eu; printf 'boot='; cat /proc/sys/kernel/random/boot_id; "
@@ -358,6 +447,9 @@ class Run:
         self.event_lock = threading.Lock()
         self.active_lock = threading.Lock()
         self.spawn_lock = threading.Lock()
+        self.log_lock = threading.Lock()
+        self.log_baseline: dict[str, object] | None = None
+        self.log_last: dict[str, object] | None = None
         self.active_processes: dict[int, subprocess.Popen] = {}
         self.local_owners: dict[int, dict[str, object]] = {}
         self.unresolved_local: dict[int, dict[str, object]] = {}
@@ -550,7 +642,8 @@ class Run:
             raise ClockError(f"boot_changed:{role}")
         self.boot.setdefault(role, boot)
         exact_defaults(result["defaults"], role)
-        minimum_tmp = 128_000 if role == "root" else 256_000
+        minimum_tmp = 128_000 if role == "root" else (
+            RELAY_CLOCK_TMP_ADMIT_KIB if phase == "before" else RELAY_CLOCK_TMP_ABORT_KIB)
         if tmp_available_kib(result["tmp"]) < minimum_tmp:
             raise ClockError(f"tmp_space:{role}")
         for dev in iface:
@@ -600,6 +693,54 @@ class Run:
         self.boot.setdefault("39", boot39)
         validate_39(raw, boot39)
 
+    def log_probe(self, phase: str) -> dict[str, object]:
+        command = ("set -eu; test ! -L /tmp/log/all.log; test ! -L /etc/logrotate.conf; "
+                   "test ! -L /etc/crontabs/root; "
+                   "boot=$(cat /proc/sys/kernel/random/boot_id); "
+                   "writer_pids=$(pidof rsyslogd); set -- $writer_pids; test $# -eq 1; writer=$1; "
+                   "writer_stat=$(cat /proc/$writer/stat); "
+                   "writer_exe=$(readlink /proc/$writer/exe); "
+                   "writer_fd=$(readlink /proc/$writer/fd/11); "
+                   "log_stat=$(stat -Lc '%d:%i:%s:%h:%a:%u' /tmp/log/all.log); "
+                   "fd_stat=$(stat -Lc '%d:%i:%s:%h:%a:%u' /proc/$writer/fd/11); "
+                   "config_stat=$(stat -Lc '%d:%i:%s:%h:%a:%u' /etc/logrotate.conf); "
+                   "config_sha=$(sha256sum /etc/logrotate.conf); config_sha=${config_sha%% *}; "
+                   "crond_pids=$(pidof crond); set -- $crond_pids; test $# -eq 1; crond=$1; "
+                   "crond_stat=$(cat /proc/$crond/stat); "
+                   "crond_cmd=$(tr '\\000' ' ' < /proc/$crond/cmdline); "
+                   "cron_stat=$(stat -Lc '%d:%i:%s:%h:%a:%u' /etc/crontabs/root); "
+                   "cron_sha=$(sha256sum /etc/crontabs/root); cron_sha=${cron_sha%% *}; "
+                   "cron_line=$(grep -Fx '0 * * * * /usr/sbin/logrotate /etc/logrotate.conf' /etc/crontabs/root); "
+                   "tmp_available_kib=$(df -Pk /tmp | awk 'NR==2 {print $4}'); "
+                   "uptime=$(cut -d' ' -f1 /proc/uptime); cron_minute=$(date +%M); "
+                   "if pidof logrotate >/dev/null 2>&1; then logrotate_running=1; "
+                   "else rc=$?; test $rc -eq 1; logrotate_running=0; fi; "
+                   "printf 'boot=%s\\nssh=%s\\nwriter_pid=%s\\nwriter_stat=%s\\nwriter_exe=%s\\n' "
+                   "\"$boot\" \"$SSH_CONNECTION\" \"$writer\" \"$writer_stat\" \"$writer_exe\"; "
+                   "printf 'writer_fd=%s\\nlog_stat=%s\\nfd_stat=%s\\nconfig_stat=%s\\n' "
+                   "\"$writer_fd\" \"$log_stat\" \"$fd_stat\" \"$config_stat\"; "
+                   "printf 'config_sha=%s\\ntmp_available_kib=%s\\nuptime=%s\\ncron_minute=%s\\nlogrotate_running=%s\\n' "
+                   "\"$config_sha\" \"$tmp_available_kib\" \"$uptime\" \"$cron_minute\" \"$logrotate_running\"; "
+                   "printf 'crond_pid=%s\\ncrond_stat=%s\\ncrond_cmd=%s\\ncron_stat=%s\\ncron_sha=%s\\ncron_line=%s\\n' "
+                   "\"$crond\" \"$crond_stat\" \"$crond_cmd\" \"$cron_stat\" \"$cron_sha\" \"$cron_line\"")
+        with self.log_lock:
+            sample = parse_log_probe(self.call("relay", "log-" + phase, command, timeout=9), self.boot["relay"])
+            if self.log_baseline is not None:
+                for key in ("writer_pid", "writer_start", "log_dev", "log_inode", "config_dev", "config_inode",
+                            "crond_pid", "crond_start", "crond_cmd", "cron_dev", "cron_inode"):
+                    if sample[key] != self.log_baseline[key]:
+                        raise ClockError("log_identity_changed:" + key)
+            else:
+                self.log_baseline = sample
+            if self.log_last is not None:
+                elapsed = float(sample["uptime"]) - float(self.log_last["uptime"])
+                delta = int(sample["log_size"]) - int(self.log_last["log_size"])
+                if elapsed <= 0 or delta < 0 or delta / elapsed > LOG_MAX_GROWTH_BPS:
+                    raise ClockError("log_growth_or_reset")
+            self.log_last = sample
+            self.event("log_probe", phase=phase, **sample)
+            return sample
+
     def preflight(self) -> None:
         self.snapshot("root", "before")
         self.snapshot("relay", "before")
@@ -607,11 +748,19 @@ class Run:
         wired_route(self.call("root", "wired-route-identity",
                               "ip -4 route get 192.168.24.245 from 192.168.24.250"))
         wired_ssh_connection(self.call("relay", "wired-ssh-identity", "printf '%s\\n' \"$SSH_CONNECTION\""))
+        first = self.log_probe("admission-first")
+        time.sleep(1)
+        second = self.log_probe("admission-second")
+        if min(int(first["tmp_available_kib"]), int(second["tmp_available_kib"])) < RELAY_CLOCK_TMP_ADMIT_KIB:
+            raise ClockError("relay_clock_tmp_admission")
+        debug = self.call("relay", "logrotate-debug", "logrotate -d /etc/logrotate.conf 2>&1", timeout=9)
+        if b"Potentially dangerous mode on /etc/logrotate.conf: 0664" not in debug or b"Handling 0 logs" not in debug:
+            raise ClockError("logrotate_debug_contract")
         for role in ("root", "relay"):
             raw = self.call(role, "capabilities",
-                            "set -eu; for c in ubus jsonfilter flock sha256sum ip awk ls cat stat nc; do command -v \"$c\"; done; "
+                            "set -eu; for c in ubus jsonfilter flock sha256sum ip awk ls cat stat nc pidof; do command -v \"$c\"; done; "
                             "test -x /etc/rc.common; test -d /proc; test -d /tmp")
-            if len(raw.splitlines()) != 10:
+            if len(raw.splitlines()) != 11:
                 raise ClockError(f"capabilities:{role}")
         self.event("preflight_ok", boots=self.boot)
 
@@ -785,6 +934,7 @@ class Run:
         self.event("retired", role=role)
 
     def finish(self) -> None:
+        self.log_probe("postflight")
         for role in ("root", "relay"):
             self.snapshot(role, "after")
         self.health("after")

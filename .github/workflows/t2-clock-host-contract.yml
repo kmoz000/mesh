@@ -1,0 +1,62 @@
+name: T2 clock host inert contract
+
+on:
+  push:
+    branches:
+      - test/t2-clock-host-contract-20261206
+
+permissions:
+  contents: read
+
+jobs:
+  host-contract:
+    if: github.ref == 'refs/heads/test/t2-clock-host-contract-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin inert host and actor contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          printf '%s\n' "ref=$GITHUB_REF" "sha=$GITHUB_SHA" > raw/checkout.txt
+          cat > raw/source-pins.txt <<'PINS'
+          35539bd856891dadfb3955cc8acc5dee5d7b060c1c71d8ad078e1ca4defc930f  tools/t2-matched-clock-host-v1.py
+          8528ec13353a5f22c94cae3e4cedc43e405c7013af1fc332135f3cd0ec66372f  tools/test_t2_matched_clock_host_v1.py
+          77b66d9253fd4be2fab21955ff174897547210a6aab211987d3249ec9af81bc3  tools/test_t2_matched_clock_host_contract.py
+          cb2a3cfeee763080ca93a1545f4b3c2274b3d9c94d8b4517745127c713e1affb  tools/t2-matched-clock-guardian-target.sh
+          ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740  tools/t2-matched-clock-guardian-target.init
+          PINS
+          sha256sum -c raw/source-pins.txt | tee raw/pin-check.txt
+      - name: Run serial pure and lifecycle transcript suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          if timeout 45s python3 tools/test_t2_matched_clock_host_v1.py -v > raw/pure.stdout 2> raw/pure.stderr; then
+            pure_rc=0
+          else
+            pure_rc=$?
+          fi
+          printf '%s\n' "$pure_rc" > raw/pure.rc
+          if timeout 45s python3 tools/test_t2_matched_clock_host_contract.py -v > raw/contract.stdout 2> raw/contract.stderr; then
+            contract_rc=0
+          else
+            contract_rc=$?
+          fi
+          printf '%s\n' "$contract_rc" > raw/contract.rc
+          sha256sum raw/checkout.txt raw/source-pins.txt raw/pin-check.txt raw/pure.stdout raw/pure.stderr raw/pure.rc raw/contract.stdout raw/contract.stderr raw/contract.rc > raw/SHA256SUMS
+          test "$pure_rc" -eq 0
+          test "$contract_rc" -eq 0
+          grep -Fx 'OK' raw/pure.stderr >/dev/null
+          grep -Fx 'OK' raw/contract.stderr >/dev/null
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-clock-host-contract-raw
+          path: raw/
+          if-no-files-found: error
+          retention-days: 7

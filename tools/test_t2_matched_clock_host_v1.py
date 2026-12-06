@@ -81,6 +81,45 @@ class Contract(unittest.TestCase):
         self.assertIn("/tmp/wmesh-matched-clock-target-*", source)
         self.assertIn("/tmp/wmesh-matched-clock-abi-*", source)
 
+    def test_relay_log_gate_and_mutations(self):
+        fields = ["S"] + ["0"] * 18 + ["2057"]
+        stat = "1521 (rsyslogd) " + " ".join(fields)
+        crond_fields = ["S"] + ["0"] * 18 + ["2168"]
+        crond_stat = "2075 (crond) " + " ".join(crond_fields)
+        raw = (f"boot={BOOT}\nssh=192.168.24.250 48068 192.168.24.245 22001\n"
+               f"writer_pid=1521\nwriter_stat={stat}\nwriter_exe=/usr/sbin/rsyslogd\n"
+               "writer_fd=/tmp/log/all.log\nlog_stat=17:15751:768451236:1:644:0\n"
+               "fd_stat=17:15751:768451236:1:644:0\nconfig_stat=17:88:500:1:664:0\n"
+               f"config_sha={host.LOG_CONFIG_SHA}\ntmp_available_kib=100284\n"
+               "uptime=12345.12\ncron_minute=30\nlogrotate_running=0\n"
+               f"crond_pid=2075\ncrond_stat={crond_stat}\ncrond_cmd=/usr/sbin/crond -f -c /etc/crontabs -l 5 \n"
+               f"cron_stat=17:89:500:1:600:0\ncron_sha={host.CRON_CONFIG_SHA}\n"
+               f"cron_line={host.CRON_LINE}\n").encode()
+        self.assertEqual(host.parse_log_probe(raw, BOOT)["log_inode"], 15751)
+        for mutated in (raw.replace(b"1:664:0", b"1:644:0"),
+                        raw.replace(b"fd_stat=17:15751", b"fd_stat=17:15752"),
+                        raw.replace(b"tmp_available_kib=100284", b"tmp_available_kib=49151"),
+                        raw.replace(b"cron_minute=30", b"cron_minute=59"),
+                        raw.replace(b"logrotate_running=0", b"logrotate_running=1"),
+                        raw.replace(b"(rsyslogd) S", b"(rsyslogd) T"),
+                        raw.replace(b"(crond) S", b"(crond) t"),
+                        raw.replace(b"-c /etc/crontabs -l 5", b"-c /other -l 5"),
+                        raw.replace(b"-l 5 \n", b"-l 5 -c /other \n"),
+                        raw.replace(host.CRON_CONFIG_SHA.encode(), b"0" * 64),
+                        raw.replace(b"cron_line=0 * * * *", b"cron_line=5 * * * *")):
+            with self.assertRaises(host.ClockError):
+                host.parse_log_probe(mutated, BOOT)
+        run = host.Run.__new__(host.Run)
+        run.log_lock = threading.Lock()
+        run.log_baseline = run.log_last = None
+        run.boot = {"relay": BOOT}
+        run.event = mock.Mock()
+        run.call = mock.Mock(side_effect=[raw, raw.replace(b"768451236", b"768451250")
+                                          .replace(b"uptime=12345.12", b"uptime=12346.12")])
+        run.log_probe("first")
+        run.log_probe("second")
+        self.assertEqual(run.log_last["log_size"], 768451250)
+
     def test_every_ssh_failure_drains_exact_local_group(self):
         for failure in (subprocess_timeout(), OSError("fsync"), KeyboardInterrupt(), host.SignalAbort("TERM")):
             with self.subTest(failure=type(failure).__name__), tempfile.TemporaryDirectory() as directory:
