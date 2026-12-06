@@ -245,7 +245,7 @@ ip addr add 10.98.99.1/30 dev br-lan || fail addr6
 ip addr add 10.99.99.1/30 dev br-lan || fail addr5
 ping -c 1 -W 1 192.168.1.2 > "$out/gateway.ping.out" 2> "$out/gateway.ping.err" || fail gateway_ping
 ip neigh show to 192.168.1.2 dev br-lan > "$out/gateway.neigh" || fail gateway_neigh
-gateway_mac=$(awk '$1=="192.168.1.2" && $2=="lladdr" {print $3}' "$out/gateway.neigh") || fail gateway_mac
+gateway_mac=$(awk '$1=="192.168.1.2" {for (i=2;i<NF;i++) if ($i=="lladdr") print $(i+1)}' "$out/gateway.neigh") || fail gateway_mac
 [ "$gateway_mac" = 52:55:c0:a8:01:02 ] || fail gateway_mac
 bridge fdb show br br-lan > "$out/gateway.fdb" || fail gateway_fdb
 grep -q "$gateway_mac dev eth0 master br-lan" "$out/gateway.fdb" || fail gateway_fdb
