@@ -45,6 +45,19 @@ terminal() {
     case "${tail%% *}" in Z|X|x) :;; *) return 1;; esac
     [ "$(printf '%s\n' "$tail" | awk 'NF>=20 {print $20}')" = "$2" ]
 }
+bounded_wait() {
+    bp=$1; bs=$2; expected=$3; n=0
+    until terminal "$bp" "$bs"; do
+        n=$((n+1)); [ "$n" -le 15 ] || return 1
+        sleep 1
+    done
+    if [ "$expected" = zero ]; then
+        wait "$bp" || return 1
+    else
+        wait "$bp" 2>/dev/null || :
+    fi
+    [ ! -d "/proc/$bp" ]
+}
 wait_file() {
     f=$1; n=0
     while [ ! -f "$f" ]; do
@@ -144,8 +157,7 @@ if [ "$(cat "$out/edit.write.rc")" = 0 ]; then
         fail edit_not_same_inode
 fi
 rm "$out/pause.edit"
-wait "$child" || fail edit_wait
-terminal "$child" "$child_start" && [ ! -d "/proc/$child" ] || fail edit_terminal
+bounded_wait "$child" "$child_start" zero || fail edit_wait
 printf '%s %s absent\n' "$child" "$child_start" > "$out/edit.child.terminal"
 child=; child_start=
 
@@ -184,8 +196,7 @@ stat -Lc '%d:%i' "/proc/$child/exe" > "$out/exec.exe.after"
 [ "$(cat "$out/exec.exe.before")" = "$(cat "$out/exec.exe.after")" ] ||
     fail exec_exe_changed
 rm "$out/pause.exec.after"
-wait "$child" || fail exec_wait
-terminal "$child" "$child_start" && [ ! -d "/proc/$child" ] || fail exec_terminal
+bounded_wait "$child" "$child_start" zero || fail exec_wait
 printf '%s %s absent\n' "$child" "$child_start" > "$out/exec.child.terminal"
 child=; child_start=
 
@@ -224,8 +235,7 @@ else
 fi
 live "$child" "$child_start" || fail elf_changed_before_kill
 kill -TERM "$child" || fail elf_kill
-wait "$child" 2>/dev/null || :
-terminal "$child" "$child_start" && [ ! -d "/proc/$child" ] || fail elf_terminal
+bounded_wait "$child" "$child_start" any || fail elf_wait
 printf '%s %s absent\n' "$child" "$child_start" > "$out/elf.child.terminal"
 child=; child_start=
 cleanup || fail cleanup

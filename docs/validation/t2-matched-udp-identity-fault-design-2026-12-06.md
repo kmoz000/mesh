@@ -50,7 +50,9 @@ The fixture takes only a 32-character lowercase hex nonce and creates one
 fixed `/tmp/t2-udp-binding-identity-vm-$nonce` root0700 directory. Signal
 handlers exit nonzero. Failure cleanup drains only the exact owned direct
 child with bounded TERM/KILL polls, treats `T/t` as live, and records terminal
-or inconclusive status; `wait` runs only after a checked zombie/absent state.
+or inconclusive status; every normal and failure-path `wait` follows a
+bounded exact PID/start zombie/absent check (15 s normal, 5 s TERM then 5 s
+KILL in cleanup).
 If the initial child start time is unreadable, the fixture records
 `unknown_start_unresolved_vm_teardown_required`, does not signal an
 unidentified PID, and cannot emit its success marker. The workflow must
