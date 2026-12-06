@@ -241,7 +241,7 @@ expire)
     stat -c '%u:%g:%a:%h:%s' "$tmp" > "$out/launch.target.tmp.stat" || fail temp_stat
     sha256sum "$tmp" > "$out/launch.target.tmp.sha256" || fail temp_sha
     repeat_refused;;
-replace|symlink)
+replace|symlink|broken-symlink)
     marker=/tmp/wmesh-rtt-preopen-vm-after-temp-$nonce
     printf 'armed\n' > "$marker"
     start_pub
@@ -274,8 +274,25 @@ replace|symlink)
     else
         printf 'external_sentinel\n' > "$out/external"
         before=$(sha256sum "$out/external") || fail sentinel_hash
+        before_stat=$(stat -c '%d:%i:%u:%g:%a:%h:%s' "$out/external") || fail sentinel_stat
+        [ "$(stat -c '%u:%g:%a:%h' "$out/external")" = 0:0:600:1 ] || fail sentinel_identity
+        external_path=$out/external
+        if [ "$mode" = broken-symlink ]; then
+            external_path=$out/external_absent
+            [ ! -e "$external_path" ] && [ ! -L "$external_path" ] || fail broken_target_exists
+        fi
         rm "$state/publish.intent" || fail claim_remove
-        ln -s "$out/external" "$state/publish.intent" || fail claim_symlink
+        ln -s "$external_path" "$state/publish.intent" || fail claim_symlink
+        [ -L "$state/publish.intent" ] &&
+            [ "$(readlink "$state/publish.intent")" = "$external_path" ] || fail claim_link_shape
+        if [ "$mode" = broken-symlink ]; then
+            [ ! -e "$state/publish.intent" ] || fail claim_link_not_broken
+        fi
+        printf '%s\n' "$external_path" > "$out/claim.link"
+        ls -ldn "$state/publish.intent" > "$out/claim.symlink.ls" || fail claim_link_stat
+        printf '%s\n' "$before_stat" > "$out/external.stat.before"
+        printf '%s\n' "$before" > "$out/external.sha256.before"
+        printf '%s %s\n' "$pub_pid" "$pub_start" > "$out/publisher.pidstart"
     fi
     read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail claim_prepare_read
     [ "$pb" = "$boot" ] && [ "$pn" = "$nonce" ] && [ "$pr" = root ] &&
@@ -302,7 +319,17 @@ replace|symlink)
         stat -c '%u:%g:%a:%h:%s' "$tmp" > "$out/launch.target.tmp.stat" || fail temp_stat
         sha256sum "$tmp" > "$out/launch.target.tmp.sha256" || fail temp_sha
     fi
-    if [ "$mode" = symlink ]; then [ "$(sha256sum "$out/external")" = "$before" ] || fail external_write; fi
+    if [ "$mode" = symlink ] || [ "$mode" = broken-symlink ]; then
+        [ -L "$state/publish.intent" ] &&
+            [ "$(readlink "$state/publish.intent")" = "$external_path" ] &&
+            [ "$(stat -c '%d:%i:%u:%g:%a:%h:%s' "$out/external")" = "$before_stat" ] &&
+            [ "$(sha256sum "$out/external")" = "$before" ] || fail external_write
+        if [ "$mode" = broken-symlink ]; then
+            [ ! -e "$external_path" ] && [ ! -L "$external_path" ] || fail broken_target_write
+        fi
+        stat -c '%d:%i:%u:%g:%a:%h:%s' "$out/external" > "$out/external.stat.after" || fail sentinel_stat_after
+        sha256sum "$out/external" > "$out/external.sha256.after" || fail sentinel_sha_after
+    fi
     repeat_refused;;
 malformed-marker)
     marker=/tmp/wmesh-rtt-preopen-vm-after-claim-$nonce

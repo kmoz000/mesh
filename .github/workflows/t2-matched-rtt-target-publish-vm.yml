@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
-      TEST_MODE: replace
+      TEST_MODE: symlink
     steps:
       - uses: actions/checkout@v4
       - name: Pin source and build VM-only static AArch64 publisher
@@ -31,7 +31,7 @@ jobs:
           sha256sum tools/t2-matched-rtt-target-publish-vm.c \
             tools/test_t2_matched_rtt_target_publish_vm.sh > publisher-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = 287a90590dbe60979af5426c135a12848205ae8c90bf824ca3be21892302ea50
-          test "$(sha256sum tools/test_t2_matched_rtt_target_publish_vm.sh | cut -d' ' -f1)" = 6f247a67bc214241baf859f56bd3dbaa2efe005857fe6cce152b5894f5a400cd
+          test "$(sha256sum tools/test_t2_matched_rtt_target_publish_vm.sh | cut -d' ' -f1)" = 647cef0824b65ddefac48e077ff3e51158629f627bd95acee171a6d42aebd29b
           sh -n tools/test_t2_matched_rtt_target_publish_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
@@ -137,6 +137,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: t2-matched-rtt-publisher-replace-vm
+          name: t2-matched-rtt-publisher-symlink-vm
           path: publisher-artifacts/
           if-no-files-found: error
