@@ -10,6 +10,7 @@ on:
       - tools/test_t2_relay51_rsyslog_prefix_archive_v1.py
       - tools/t2-relay51-rsyslog-prefix-captured-receipt.txt
       - tools/test_t2_relay51_rsyslog_prefix_vm.sh
+      - tools/t2-relay51-rsyslog-vm-stat.c
       - tools/t2-relay51-rsyslog-recovery-host.py
 
 permissions:
@@ -39,13 +40,21 @@ jobs:
           set -euo pipefail
           sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/test_t2_relay51_rsyslog_prefix_archive_v1.py \
             tools/t2-relay51-rsyslog-prefix-captured-receipt.txt tools/test_t2_relay51_rsyslog_prefix_vm.sh \
-            tools/t2-relay51-rsyslog-recovery-host.py > prefix-artifacts/source-sha256.txt
+            tools/t2-relay51-rsyslog-vm-stat.c tools/t2-relay51-rsyslog-recovery-host.py > prefix-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = ce0fe33cbb28d39ed6639fb4e2dd4fbe9c00602676a336116be1285b457115a6
           test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_archive_v1.py | cut -d' ' -f1)" = 9cf4f228c4c0a118e67e532a656594b0ccca3c42a7ff5eae18c4d136220f1b5a
           test "$(sha256sum tools/t2-relay51-rsyslog-prefix-captured-receipt.txt | cut -d' ' -f1)" = ed8a7b7c334b8161ee0ecc22482ad056b2adb48f35619dbb75cbd909ffc8ef37
           test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_vm.sh | cut -d' ' -f1)" = 1d1178d73fa1bc912e365e35034dfde67c89d3a54f226d78e9dccb5099eb8619
+          test "$(sha256sum tools/t2-relay51-rsyslog-vm-stat.c | cut -d' ' -f1)" = 3e6915012de6a0ce0bb13d4dbb1ebdd01a1ab12ab8aec1d9f7f04a2cc03fb3dd
           test "$(sha256sum tools/t2-relay51-rsyslog-recovery-host.py | cut -d' ' -f1)" = 8867b9b434ecabd77c99139b4b8379e76c00d7153a97aeb1fd4143aa33b2085e
           sh -n tools/test_t2_relay51_rsyslog_prefix_vm.sh
+          mkdir -p inputs/bin
+          gcc -static -O2 -Wall -Wextra -Werror -o inputs/bin/stat tools/t2-relay51-rsyslog-vm-stat.c
+          file inputs/bin/stat > prefix-artifacts/vm-stat.file
+          readelf -h inputs/bin/stat > prefix-artifacts/vm-stat.elf-header
+          grep -q 'Machine:.*AArch64' prefix-artifacts/vm-stat.elf-header
+          grep -q 'statically linked' prefix-artifacts/vm-stat.file
+          sha256sum inputs/bin/stat > prefix-artifacts/vm-stat.sha256
           if timeout 45s python3 -B -m unittest -q tools/test_t2_relay51_rsyslog_prefix_archive_v1.py > prefix-artifacts/pure.stdout 2> prefix-artifacts/pure.stderr; then rc=0; else rc=$?; fi
           printf '%s\n' "$rc" > prefix-artifacts/pure.exit
           test "$rc" -eq 0
@@ -79,24 +88,40 @@ jobs:
             sleep 1
           done
           test "$ready" = yes
-          tar -cf - tools/test_t2_relay51_rsyslog_prefix_vm.sh | \
+          tar -cf - tools/test_t2_relay51_rsyslog_prefix_vm.sh inputs/bin/stat | \
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
           if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
-            'opkg update >/tmp/prefix-opkg-update.stdout 2>/tmp/prefix-opkg-update.stderr && opkg install coreutils-stat >/tmp/prefix-opkg-install.stdout 2>/tmp/prefix-opkg-install.stderr && chown 0:0 /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh && sh -n /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh && printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized && chmod 600 /tmp/wmesh-disposable-vm-authorized'; then setup_rc=0; else setup_rc=$?; fi
+            'chown 0:0 /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh /tmp/inputs/bin/stat && chmod 700 /tmp/inputs/bin/stat && cp /tmp/inputs/bin/stat /tmp/tools/stat && chmod 700 /tmp/tools/stat && PATH=/tmp/tools:$PATH sh -n /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh && printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized && chmod 600 /tmp/wmesh-disposable-vm-authorized'; then setup_rc=0; else setup_rc=$?; fi
           printf '%s\n' "$setup_rc" > prefix-artifacts/guest-setup.exit
           if [ "$setup_rc" -eq 0 ]; then
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+              'sha256sum /tmp/tools/stat' > prefix-artifacts/guest-stat-sha.stdout 2> prefix-artifacts/guest-stat-sha.stderr; then stat_rc=0; else stat_rc=$?; fi
+          else
+            stat_rc=99
+          fi
+          printf '%s\n' "$stat_rc" > prefix-artifacts/guest-stat-sha.exit
+          if [ "$stat_rc" -eq 0 ]; then
+            if test "$(wc -l < prefix-artifacts/guest-stat-sha.stdout)" -ne 1 || \
+               ! grep -Eq '^[0-9a-f]{64}  /tmp/tools/stat$' prefix-artifacts/guest-stat-sha.stdout || \
+               test "$(cut -d' ' -f1 prefix-artifacts/guest-stat-sha.stdout)" != "$(cut -d' ' -f1 prefix-artifacts/vm-stat.sha256)"; then
+              stat_rc=98
+              printf '%s\n' "$stat_rc" > prefix-artifacts/guest-stat-sha.exit
+            fi
+          fi
+          if [ "$setup_rc" -eq 0 ] && [ "$stat_rc" -eq 0 ]; then
             if timeout 90 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
-              'sh /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh /tmp/prefix-rsyslog-vm' \
+              'PATH=/tmp/tools:$PATH sh /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh /tmp/prefix-rsyslog-vm' \
               > prefix-artifacts/guest.stdout 2> prefix-artifacts/guest.stderr; then guest_rc=0; else guest_rc=$?; fi
           else
             guest_rc=99
           fi
           printf '%s\n' "$guest_rc" > prefix-artifacts/guest.exit
           if timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
-            'cd /tmp; set --; [ ! -d prefix-rsyslog-vm ] || set -- prefix-rsyslog-vm; for f in prefix-opkg-*.stdout prefix-opkg-*.stderr; do [ ! -e "$f" ] || set -- "$@" "$f"; done; tar -cf - "$@"' \
+            'cd /tmp; set --; [ ! -d prefix-rsyslog-vm ] || set -- prefix-rsyslog-vm; [ ! -f tools/stat ] || set -- "$@" tools/stat; tar -cf - "$@"' \
             > prefix-artifacts/guest-evidence.tar 2> prefix-artifacts/guest-evidence.stderr; then archive_rc=0; else archive_rc=$?; fi
           printf '%s\n' "$archive_rc" > prefix-artifacts/guest-evidence.exit
           test "$setup_rc" -eq 0
+          test "$stat_rc" -eq 0
           test "$guest_rc" -eq 0
           test "$archive_rc" -eq 0
           for marker in prefix_vm_procfd_offset_independent prefix_vm_append_stable \
