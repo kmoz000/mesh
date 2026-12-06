@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 1a2d5d03caf57f50ac0d6f9f655a2efdace6e6f014fb265edd1cd4030e6d8299
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 2955f8ac6e105959e80416ea931650ab9a42ade1a008f2ce759fe9da56775235
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
           python3 - <<'PY'
           import ast
@@ -113,9 +113,12 @@ jobs:
           grep -qx 'fifo_full_hup_recovery=passed' fullconfig-artifacts/fifo_full.stdout
           grep -qx 'reader_loss_bounded_quarantine=passed' fullconfig-artifacts/reader_loss.stdout
           test -s "$root/fifo_full/fifo.full.json"
+          test -s "$root/fifo_full/fifo.half.json"
+          test -s "$root/fifo_full/fifo.pre-gate.json"
           test -s "$root/fifo_full/fifo.before-release.json"
           test -s "$root/fifo_full/fifo.after-release.json"
           test -s "$root/reader_loss/reader-loss.closed"
+          test -s "$root/reader_loss/reader-loss.before-close.json"
           test -s "$root/reader_loss/reader-loss.quarantine"
           test -s "$root/reader_loss/reader-loss.paths.json"
           test ! -e "$root/unknown_hup/handoff.hup.sent"

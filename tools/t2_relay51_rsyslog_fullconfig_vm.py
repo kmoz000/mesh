@@ -127,13 +127,20 @@ def fd_identities(pid: int) -> dict[int, tuple[int, int, int]]:
     folder = Path(f"/proc/{pid}/fd")
     if not folder.is_dir():
         fail("fd_dir_unreadable")
-    result: dict[int, tuple[int, int, int]] = {}
-    for child in folder.iterdir():
-        if not child.name.isdigit():
-            fail("fd_name")
-        info = child.stat()
-        result[int(child.name)] = (info.st_dev, info.st_ino, info.st_mode)
-    return result
+    for _ in range(3):
+        result: dict[int, tuple[int, int, int]] = {}
+        try:
+            for child in folder.iterdir():
+                if not child.name.isdigit():
+                    fail("fd_name")
+                info = child.stat()
+                result[int(child.name)] = (info.st_dev, info.st_ino, info.st_mode)
+            return result
+        except FileNotFoundError:
+            # An fd closed between directory enumeration and stat. A partial
+            # scan can never prove absence; retry the entire snapshot.
+            time.sleep(0.02)
+    fail("fd_snapshot_churn")
 
 
 def count_inode(pid: int, info: os.stat_result) -> int:
@@ -142,15 +149,20 @@ def count_inode(pid: int, info: os.stat_result) -> int:
 
 
 def pipe_has_no_reader_fds(pid: int, info: os.stat_result) -> bool:
-    matches = [fd for fd, (dev, ino, _) in fd_identities(pid).items()
-               if dev == info.st_dev and ino == info.st_ino]
-    for fd in matches:
-        rows = Path(f"/proc/{pid}/fdinfo/{fd}").read_text().splitlines()
-        flags = [row.split()[1] for row in rows if row.startswith("flags:")]
-        if (len(flags) != 1 or re.fullmatch(r"[0-7]+", flags[0]) is None or
-                (int(flags[0], 8) & os.O_ACCMODE) != os.O_WRONLY):
-            return False
-    return True
+    for _ in range(3):
+        matches = [fd for fd, (dev, ino, _) in fd_identities(pid).items()
+                   if dev == info.st_dev and ino == info.st_ino]
+        try:
+            for fd in matches:
+                rows = Path(f"/proc/{pid}/fdinfo/{fd}").read_text().splitlines()
+                flags = [row.split()[1] for row in rows if row.startswith("flags:")]
+                if (len(flags) != 1 or re.fullmatch(r"[0-7]+", flags[0]) is None or
+                        (int(flags[0], 8) & os.O_ACCMODE) != os.O_WRONLY):
+                    return False
+            return True
+        except FileNotFoundError:
+            time.sleep(0.02)
+    fail("fdinfo_snapshot_churn")
 
 
 def file_receipt(path: Path) -> dict[str, int | str]:
@@ -499,6 +511,9 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
                     fail("fifo_fill_short_send")
             time.sleep(0.05)
             available, capacity = reader.occupancy()
+        write_once(stage / "fifo.half.json",
+                   (json.dumps({"available": available, "capacity": capacity,
+                                "writer": proc_identity(pid)}, sort_keys=True) + "\n").encode())
         if available < capacity // 2:
             fail("fifo_fill_half_missing")
         if reader.fd is None:
@@ -512,8 +527,21 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
             except BlockingIOError:
                 break
         available, capacity = reader.occupancy()
-        if available < capacity - 128 or not exact_proc(pid, start, executable):
-            fail("fifo_not_full_or_writer_changed")
+        writer = proc_identity(pid)
+        try:
+            writer_exe = os.readlink(f"/proc/{pid}/exe")
+        except FileNotFoundError:
+            writer_exe = "absent"
+        write_once(stage / "fifo.pre-gate.json",
+                   (json.dumps({"available": available, "capacity": capacity,
+                                "writer": writer, "writer_exe": writer_exe,
+                                "expected_start": start,
+                                "expected_exe": str(executable.resolve())},
+                               sort_keys=True) + "\n").encode())
+        if available < capacity - 128:
+            fail("fifo_not_full")
+        if not exact_proc(pid, start, executable):
+            fail("fifo_writer_not_runnable_or_changed")
         block_payload = f"<13>Dec  6 04:00:00 vm t2fixture: {PREFIX}_BLOCK_USER".encode()
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
             sender.settimeout(0.2)
@@ -570,7 +598,18 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
         print("fifo_full_hup_recovery=passed", flush=True)
         return 0
     if stage.name == "reader_loss":
+        write_once(stage / "reader-loss.before-close.json",
+                   (json.dumps({"pipe_dev": pipe_info.st_dev,
+                                "pipe_ino": pipe_info.st_ino,
+                                "self_fds": count_inode(os.getpid(), pipe_info),
+                                "writer_fds": count_inode(pid, pipe_info)},
+                               sort_keys=True) + "\n").encode())
         reader.finish()
+        if (count_inode(os.getpid(), pipe_info) != 0 or
+                not exact_proc(pid, start, executable) or
+                not pipe_has_no_reader_fds(pid, pipe_info)):
+            fail("reader_fd_or_writer_identity")
+        time.sleep(0.05)
         if (count_inode(os.getpid(), pipe_info) != 0 or
                 not exact_proc(pid, start, executable) or
                 not pipe_has_no_reader_fds(pid, pipe_info)):
