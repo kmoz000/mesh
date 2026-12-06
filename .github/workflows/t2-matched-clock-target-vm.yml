@@ -67,11 +67,11 @@ jobs:
           sha256sum tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init \
             tools/test_t2_matched_clock_target_vm.sh tools/test_t2_matched_clock_target_ssh_loss_vm.py \
             tools/t2-matched-clock-target-guardian-plan.md | tee target-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-clock-guardian-target.sh | cut -d' ' -f1)" = cb2a3cfeee763080ca93a1545f4b3c2274b3d9c94d8b4517745127c713e1affb
+          test "$(sha256sum tools/t2-matched-clock-guardian-target.sh | cut -d' ' -f1)" = 6d1d48b4ced1fc19696360241bb8c98bccd686f797df2937741a103949053c71
           test "$(sha256sum tools/t2-matched-clock-guardian-target.init | cut -d' ' -f1)" = ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740
-          test "$(sha256sum tools/test_t2_matched_clock_target_vm.sh | cut -d' ' -f1)" = be2cd21b7fcb6675f8325f17ba2b329d2f3510742b1536c62b686c02b30dfae1
-          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 175188ce10b3fb19faa317bae4ac8165da118ea72fe00cf4ebd13a1ffb599cb6
-          test "$(sha256sum tools/t2-matched-clock-target-guardian-plan.md | cut -d' ' -f1)" = 46e95714a2c26112df892d02bb0aca2f80201602a1757d9beed8d9fc5028fde5
+          test "$(sha256sum tools/test_t2_matched_clock_target_vm.sh | cut -d' ' -f1)" = 80cee9450b92ecdc3bcd630ae9d813f350cbf02a03bde99d43bd1afced4ba0ce
+          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 76ce36dab5c1810bb0641e9c354924eb90a0d037316c50e31898ca9191029a4d
+          test "$(sha256sum tools/t2-matched-clock-target-guardian-plan.md | cut -d' ' -f1)" = a56b0661210bdaa96afcc50db082ceefc4ab217b95b2a70ec5f4026808d7b905
           sh -n tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init tools/test_t2_matched_clock_target_vm.sh
           python3 - <<'PY'
           import ast
@@ -143,7 +143,7 @@ jobs:
           test "$guest_rc" -eq 0
           test "$ssh_rc" -eq 0
           test "$archive_rc" -eq 0
-          for marker in clock_target_root_normal clock_target_relay_normal clock_target_stop_before_start \
+          for marker in clock_target_root_normal clock_target_relay_normal clock_target_late_output_no_false_success clock_target_stop_before_start \
             clock_target_sigstop_quarantine clock_target_unknown_proc_quarantine \
             clock_target_replacement_refused clock_target_blocked_stop_no_late_delete \
             clock_target_network_unchanged clock_target_vm_fixture; do

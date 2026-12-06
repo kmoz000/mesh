@@ -104,6 +104,20 @@ start() {
     watch_id || fail watch_identity
     archive active
 }
+grouped_normal() {
+    "$stage/$service" start || fail grouped_start
+    "$stage/guardian.sh" transact "$role" "$nonce" > "$out/$nonce-transact.stdout" || fail grouped_transact
+    watch_id || fail grouped_watch
+    [ "$(cat "$out/$nonce-transact.stdout")" = "transact_disarmed $boot $nonce $role $wp $ws" ] || fail grouped_stdout
+    [ "$(cat "$stage/transact.receipt")" = "$boot $nonce $role $wp $ws" ] || fail grouped_receipt
+    read -r tb tn tp ts < "$stage/transact.owner" || fail grouped_owner
+    [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && num "$tp" && num "$ts" &&
+        gone "$tp" "$ts" || fail grouped_owner_exit
+    present "$stage/disarmed" && service_absent && gone "$wp" "$ws" || fail grouped_terminal
+    archive terminal
+    [ "$(cat "$stage/terminal.service.json")" = '{}' ] || fail grouped_terminal_json
+    present "$stage/terminal.watch.proc" && present "$stage/terminal.stop-client.proc" || fail grouped_terminal_proc
+}
 stop_normal() {
     "$stage/guardian.sh" stop "$role" "$nonce" || fail stop
     wait_for stopped_file present "$stage/stopped"
@@ -130,16 +144,41 @@ retire() {
 
 if [ "$mode" = ssh-setup ]; then
     setup root 6; start; wait_for complete_ssh present "$stage/complete"
+    : > "$stage/vm.pause.transact" || fail transact_pause
     archive ssh-ready
     echo clock_target_ssh_stage_ready=passed
     exit 0
 fi
 
 # Root and relay both execute only the static clock path, then prove terminal.
-setup root 1; start; wait_for complete_root present "$stage/complete"; stop_normal; retire
+setup root 1; grouped_normal; retire
 echo clock_target_root_normal=passed
-setup relay 2; start; wait_for complete_relay present "$stage/complete"; stop_normal; retire
+setup relay 2; grouped_normal; retire
 echo clock_target_relay_normal=passed
+
+# A lost stdout after exact disarm cannot become a false successful reply or
+# trigger a second mutator. The durable terminal state remains auditable.
+setup root 10; : > "$stage/vm.pause.transact-after-disarm" || fail late_pause
+"$stage/$service" start || fail late_start
+"$stage/guardian.sh" transact root "$nonce" > "$out/$nonce-late.stdout" 2> "$out/$nonce-late.stderr" & transaction_pid=$!
+wait_for late_entered present "$stage/vm.transact.after-disarm.entered"
+read -r tb tn tp ts < "$stage/transact.owner" || fail late_owner
+[ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$tp" = "$transaction_pid" ] && num "$ts" || fail late_owner
+transaction_pair=$(pair "$tp") || fail late_proc
+read -r transaction_state transaction_start <<EOF
+$transaction_pair
+EOF
+[ "$transaction_start" = "$ts" ] && [ "$transaction_state" != Z ] && [ "$transaction_state" != X ] || fail late_identity
+kill -KILL "$transaction_pid" || fail late_kill
+if wait "$transaction_pid"; then fail late_false_success; fi
+wait_for late_exit gone "$tp" "$ts"
+rm "$stage/vm.pause.transact-after-disarm" || fail late_release
+[ ! -s "$out/$nonce-late.stdout" ] && [ ! -e "$stage/transact.receipt" ] &&
+    present "$stage/disarmed" && service_absent || fail late_terminal
+watch_id || fail late_watch
+archive terminal
+retire
+echo clock_target_late_output_no_false_success=passed
 
 # Stop wins before procd starts: watcher may register but cannot fork a leaf.
 setup root 7

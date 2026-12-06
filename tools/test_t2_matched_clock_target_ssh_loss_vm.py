@@ -113,10 +113,7 @@ def main() -> int:
         f"{rtt} {guard} {template} {OUT} ssh-setup"
     )
     (artifact / "setup.txt").write_bytes(must(setup, "setup", 25))
-    caller_cmd = (
-        f"{STAGE}/guardian.sh ready root {NONCE} && "
-        f"printf 'started\\n' > {OUT}/caller.started && sleep 30"
-    )
+    caller_cmd = f"{STAGE}/guardian.sh transact root {NONCE}"
     with (artifact / "caller.stdout").open("wb") as stdout, \
          (artifact / "caller.stderr").open("wb") as stderr:
         caller = subprocess.Popen(SSH + [caller_cmd], stdout=stdout, stderr=stderr,
@@ -126,7 +123,13 @@ def main() -> int:
             start = proc_start(caller.pid)
             if start is None:
                 raise RuntimeError("caller_identity_missing")
-            wait_remote(f"test -f {OUT}/caller.started", "caller_not_started")
+            wait_remote(f"test -f {STAGE}/vm.transact.entered", "transact_not_entered")
+            owner = must(f"cat {STAGE}/transact.owner", "transact_owner")
+            (artifact / "transact.owner").write_bytes(owner)
+            fields = owner.decode("ascii").split()
+            if len(fields) != 4 or fields[:2] != [must('cat /proc/sys/kernel/random/boot_id', 'boot').decode().strip(), NONCE] or not all(x.isdigit() for x in fields[2:]):
+                raise RuntimeError("transact_owner_shape")
+            remote_pid, remote_start = fields[2:]
             (artifact / "caller.owner").write_text(f"{caller.pid} {start}\n")
             drain(caller, start)
         finally:
@@ -138,6 +141,22 @@ def main() -> int:
                     drain(caller, start)
     if proc_start(caller.pid) == start:
         raise RuntimeError("caller_still_live")
+    # A lost reply is not permission for a second mutator. Require the exact
+    # remote transaction process to have exited before recovery commands.
+    wait_remote(
+        f"if [ -e /proc/{remote_pid} ]; then "
+        f"raw=$(cat /proc/{remote_pid}/stat) || exit 2; "
+        f"case \"$raw\" in '{remote_pid} ('*') '*) :;; *) exit 2;; esac; "
+        f"rest=${{raw##*) }}; set -- $rest; [ $# -ge 20 ] || exit 2; "
+        f"state=$1; shift 19; case $1 in ''|*[!0-9]*) exit 2;; esac; "
+        f"[ \"$1\" != {remote_start} ] || [ \"$state\" = Z ] || [ \"$state\" = X ]; "
+        f"fi",
+        "remote_transact_still_live", 12,
+    )
+    (artifact / "transact-terminal.proc").write_bytes(
+        must(f"if [ -e /proc/{remote_pid} ]; then cat /proc/{remote_pid}/stat; else echo absent; fi", "transact_terminal_proc")
+    )
+    must(f"rm {STAGE}/vm.pause.transact", "release_pause")
     (artifact / "reconnected.ready").write_bytes(
         must(f"{STAGE}/guardian.sh ready root {NONCE}", "reconnect"))
     (artifact / "stop.txt").write_bytes(
@@ -163,13 +182,14 @@ def main() -> int:
 
 
 def failure_cleanup() -> None:
+    # Failure artifact collection is read-only. A lost SSH reply can leave the
+    # remote grouped transaction live; never start a competing stop/disarm.
     artifact = Path("target-artifacts/ssh-loss")
     artifact.mkdir(parents=True, exist_ok=True)
     commands = (
-        ("cleanup-stop", f"test -x {STAGE}/guardian.sh && {STAGE}/guardian.sh stop root {NONCE}"),
-        ("cleanup-disarm", f"test -x {STAGE}/guardian.sh && {STAGE}/guardian.sh disarm root {NONCE}"),
-        ("cleanup-service", f"ubus -S call service list '{{\"name\":\"{SERVICE}\"}}'"),
-        ("cleanup-stage", f"test ! -e {STAGE} || tar -cf - -C /tmp wmesh-matched-clock-abi-{NONCE}"),
+        ("failure-owner", f"test ! -e {STAGE}/transact.owner || cat {STAGE}/transact.owner"),
+        ("failure-service", f"ubus -S call service list '{{\"name\":\"{SERVICE}\"}}'"),
+        ("failure-stage", f"test ! -e {STAGE} || tar -cf - -C /tmp wmesh-matched-clock-abi-{NONCE}"),
     )
     for label, command in commands:
         try:

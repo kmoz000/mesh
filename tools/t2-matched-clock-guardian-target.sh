@@ -101,6 +101,10 @@ deadline_ok() {
 margin_ok() {
     deadline_ok && [ $((deadline - now)) -ge 6 ]
 }
+transact_margin_ok() {
+    # Reserve time for stop, exact procd/PID settle and terminal receipts.
+    deadline_ok && [ $((deadline - now)) -ge 25 ]
+}
 stage_ok() {
     target_gate && [ -d "$stage" ] && [ ! -L "$stage" ] || return 1
     listing=$(ls -ldn "$stage") || return 1
@@ -129,9 +133,9 @@ stage_namespace_ok() {
             leaf|udp-clock|icmp-rtt|guardian.sh|"$service") owned "$entry" 700 || return 1;;
             gate."$role"-udp|gate."$role"-rtt) owned_fifo "$entry" || return 1;;
             vm.proc.unknown) vm_fault_mode && owned "$entry" 600 || return 1;;
-            vm.pause.before-initial|vm.pause.stop-client|vm.stop-client.entered)
+            vm.pause.before-initial|vm.pause.stop-client|vm.stop-client.entered|vm.pause.transact|vm.transact.entered|vm.pause.transact-after-disarm|vm.transact.after-disarm.entered)
                 vm_fault_mode && owned "$entry" 600 || return 1;;
-            deadline|decision.lock|watch.initial|watch.ready|service.owned|stop.request|complete|stopped|disarmed|quarantine|\
+            deadline|decision.lock|watch.initial|watch.ready|service.owned|stop.request|complete|stopped|disarmed|transact.owner|transact.receipt|quarantine|\
             service.stop.intent|service.stop.owner|service.stop.done|terminal.service.json|terminal.watch.proc|terminal.stop-client.proc|\
             terminal.child."$role"-udp.proc|terminal.child."$role"-rtt.proc|\
             launch."$role"-udp.intent|launch."$role"-rtt.intent|\
@@ -353,6 +357,59 @@ watch)
         sleep 1
     done
     die disarm_deadline
+    ;;
+transact)
+    # One host SSH call spans the short active window. All authoritative
+    # transitions are still the individual, lock-protected local actions.
+    # A lost SSH reply leaves an exact process receipt for a wired observer.
+    pair=$(proc_pair "$$") || die transact_self_proc
+    set -- $pair; [ "$1" != Z ] && [ "$1" != X ] || die transact_self_proc
+    write_once "$stage/transact.owner" "$boot $nonce $$ $2" || die transact_owner
+    if [ -e "$stage/vm.pause.transact" ] || [ -L "$stage/vm.pause.transact" ]; then
+        vm_fault_mode && owned "$stage/vm.pause.transact" 600 || die vm_pause_foreign
+        write_once "$stage/vm.transact.entered" "$boot $nonce $$" || die vm_entered
+        while [ -e "$stage/vm.pause.transact" ]; do sleep 1; done
+    fi
+    while :; do
+        [ ! -e "$stage/quarantine" ] && [ ! -L "$stage/quarantine" ] || die quarantined
+        transact_margin_ok || die transact_margin
+        if service_running; then break; fi
+        sleep 1
+    done
+    "$stage/guardian.sh" ready "$role" "$nonce" || die transact_ready
+    while :; do
+        [ ! -e "$stage/quarantine" ] && [ ! -L "$stage/quarantine" ] || die quarantined
+        transact_margin_ok || die transact_margin
+        service_running || die transact_service_lost
+        if [ -e "$stage/complete" ] || [ -L "$stage/complete" ]; then
+            line_owned "$stage/complete" "$boot $nonce" || die complete_foreign
+            break
+        fi
+        sleep 1
+    done
+    "$stage/guardian.sh" stop "$role" "$nonce" || die transact_stop
+    count=0
+    until [ -e "$stage/stopped" ] || [ -L "$stage/stopped" ]; do
+        [ ! -e "$stage/quarantine" ] && [ ! -L "$stage/quarantine" ] || die quarantined
+        service_running || die transact_service_lost
+        count=$((count+1)); [ "$count" -le 5 ] || die transact_stop_timeout
+        sleep 1
+    done
+    line_owned "$stage/stopped" "$boot $nonce" || die stopped_foreign
+    "$stage/guardian.sh" verify "$role" "$nonce" || die transact_verify
+    # The direct ubus stop client may write JSON; keep the host result to one
+    # canonical line. Terminal service/proc receipts remain in the stage.
+    "$stage/guardian.sh" disarm "$role" "$nonce" >/dev/null || die transact_disarm
+    watch_receipt || die transact_watch_receipt
+    line_owned "$stage/disarmed" "$boot $nonce $rp $rs" || die transact_terminal
+    if [ -e "$stage/vm.pause.transact-after-disarm" ] || [ -L "$stage/vm.pause.transact-after-disarm" ]; then
+        vm_fault_mode && owned "$stage/vm.pause.transact-after-disarm" 600 || die vm_pause_foreign
+        write_once "$stage/vm.transact.after-disarm.entered" "$boot $nonce $$" || die vm_entered
+        while [ -e "$stage/vm.pause.transact-after-disarm" ]; do sleep 1; done
+    fi
+    line="$boot $nonce $role $rp $rs"
+    write_once "$stage/transact.receipt" "$line" || die transact_receipt
+    printf 'transact_disarmed %s\n' "$line"
     ;;
 ready)
     service_running && deadline_ok || die not_ready
