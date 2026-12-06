@@ -14,9 +14,9 @@
 
 struct udp_independent_lock {
     int dir_fd, lock_fd;
-    dev_t dir_dev, lock_dev;
-    ino_t dir_ino, lock_ino;
-    char path[192];
+    dev_t dir_dev, lock_dev, identity_dev;
+    ino_t dir_ino, lock_ino, identity_ino;
+    char path[192], identity[256];
 };
 
 static int udp_lock_decimal(const char *s, uint64_t *out) {
@@ -59,6 +59,7 @@ static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
     if (fd<0 || fstat(fd,&id) || !udp_lock_owned_stat(&id,0600)) {
         if (fd>=0) close(fd); return -1;
     }
+    a->identity_dev=id.st_dev; a->identity_ino=id.st_ino;
     char line[256], extra_byte;
     ssize_t got=read(fd,line,sizeof(line)-1);
     int eof=(got>0 && read(fd,&extra_byte,1)==0);
@@ -79,6 +80,7 @@ static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
                boot,nonce,(unsigned long long)sdv,(unsigned long long)siv,
                (unsigned long long)ldv,(unsigned long long)liv);
     if (n<0 || n>=(int)sizeof(canonical) || strcmp(line,canonical)) return -1;
+    memcpy(a->identity,line,(size_t)got);
     a->lock_fd=openat(a->dir_fd,"tx.lock",
                       O_RDWR|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
     if (a->lock_fd<0 || fstat(a->lock_fd,&lock) ||
@@ -93,7 +95,7 @@ static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
 /* A new openat creates a distinct open file description. All caller
  * authority checks and sendto must execute between these calls. */
 static int udp_lock_take(struct udp_independent_lock *a) {
-    struct stat fd,path,dir,dir_path;
+    struct stat fd,path,dir,dir_path,id,id_path;
     if (flock(a->lock_fd,LOCK_EX|LOCK_NB)) return -1;
     if (fstat(a->lock_fd,&fd) ||
         fstatat(a->dir_fd,"tx.lock",&path,AT_SYMLINK_NOFOLLOW) ||
@@ -107,6 +109,23 @@ static int udp_lock_take(struct udp_independent_lock *a) {
         dir_path.st_dev!=a->dir_dev || dir_path.st_ino!=a->dir_ino) {
         flock(a->lock_fd,LOCK_UN); return -1;
     }
+    int identity_fd=openat(a->dir_fd,"tx.lock.identity",
+                           O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
+    char line[256], extra;
+    ssize_t got=identity_fd<0 ? -1 : read(identity_fd,line,sizeof(line)-1);
+    int eof=got>0 && read(identity_fd,&extra,1)==0;
+    int bad=identity_fd<0 || fstat(identity_fd,&id) ||
+            fstatat(a->dir_fd,"tx.lock.identity",&id_path,
+                    AT_SYMLINK_NOFOLLOW) ||
+            !udp_lock_owned_stat(&id,0600) ||
+            id.st_dev!=a->identity_dev || id.st_ino!=a->identity_ino ||
+            id_path.st_dev!=id.st_dev || id_path.st_ino!=id.st_ino ||
+            got<1 || got>=(ssize_t)sizeof(line) || line[got-1]!='\n' ||
+            !eof;
+    if (identity_fd>=0) close(identity_fd);
+    if (bad) { flock(a->lock_fd,LOCK_UN); return -1; }
+    line[got-1]=0;
+    if (strcmp(line,a->identity)) { flock(a->lock_fd,LOCK_UN); return -1; }
     return 0;
 }
 
