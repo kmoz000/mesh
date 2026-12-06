@@ -40,7 +40,7 @@ jobs:
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = c08108f2bf30c675a5fbf24fc53f9a2ba1404375343063d63331ea20fbf2d472
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
           test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = e3bff32e05f11da857603a87cc84d4ff0b90f1743e6fa93fe3313f5d0ecb49fa
-          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = d998acddc4147f02076a76d93fb184f345edc03573e3de970cac76204484458c
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = c4feb2d19f1cb51e5f03c5ccacb2f3ccdccf8b9a7d5a8f5c5989a9525a0e59ed
           sh -n tools/test_t2_matched_rtt_sender_posttarget_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
