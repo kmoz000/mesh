@@ -623,13 +623,28 @@ child_launch() {
         boot=$5; nonce=$6; band=$7; vm_state=$8; shift 8
         vm=/tmp/wmesh-disposable-vm-authorized
         pause=/tmp/wmesh-matched-service-v1-vm-pause-before-receipt
+        pause_udp=/tmp/wmesh-matched-service-v1-vm-pause-udp-before-owner
         if [ -f "$vm" ] && [ ! -L "$vm" ] &&
            [ "$(stat -c "%u:%a" "$vm")" = 0:600 ] &&
            [ "$(cat "$vm")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
            { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
              tr "\000" "\n" | grep -Eiq "qemu|linux,dummy-virt"; }; then
-            [ ! -e "$pause" ] || : > "$vm_state/pause.$band.entered"
-            while [ -e "$pause" ]; do sleep 1; done
+            if [ -e "$pause" ] || { [ "$band" = 0 ] && [ -e "$pause_udp" ]; }; then
+                if [ "$band" = 0 ] && [ -e "$pause_udp" ]; then
+                    vp=$$; vline=$(cat "/proc/$vp/stat") || exit 2
+                    case "$vline" in "$vp "*) :;; *) exit 2;; esac
+                    vtail=${vline##*) }; [ "$vtail" != "$vline" ] || exit 2
+                    vs=$(printf "%s\n" "$vtail" | awk "NF >= 20 {print \$20}") || exit 2
+                    case "$vs" in ""|*[!0-9]*) exit 2;; esac
+                    [ ! -e "$vm_state/vm.pause.0.identity" ] &&
+                        [ ! -L "$vm_state/vm.pause.0.identity" ] || exit 2
+                    printf "%s %s %s %s\n" "$boot" "$nonce" "$vp" "$vs" \
+                        > "$vm_state/vm.pause.0.identity" || exit 2
+                fi
+                : > "$vm_state/pause.$band.entered" || exit 2
+            fi
+            while [ -e "$pause" ] ||
+                  { [ "$band" = 0 ] && [ -e "$pause_udp" ]; }; do sleep 1; done
         fi
         p=$$; line=$(cat "/proc/$p/stat") || exit 2
         case "$line" in "$p "*) :;; *) exit 2;; esac

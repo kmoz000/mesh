@@ -12,6 +12,7 @@ pause_before=/tmp/wmesh-matched-service-v1-vm-pause-before-approval
 pause_after=/tmp/wmesh-matched-service-v1-vm-pause-after-approval
 pause_disarm=/tmp/wmesh-matched-service-v1-vm-pause-before-disarm
 pause_receipt=/tmp/wmesh-matched-service-v1-vm-pause-before-receipt
+pause_udp=/tmp/wmesh-matched-service-v1-vm-pause-udp-before-owner
 pause_third=/tmp/wmesh-matched-service-v1-vm-pause-before-third-rtt-poll
 slow_clock=/tmp/wmesh-matched-service-v1-vm-slow-clock
 pause_relay=/tmp/wmesh-matched-service-v1-vm-pause-relay-between
@@ -191,7 +192,7 @@ cleanup() {
         kill -TERM "$timeline_pid" 2>/dev/null || :
         wait "$timeline_pid" 2>/dev/null || :
     fi
-    rm -f "$pause_before" "$pause_after" "$pause_disarm" "$pause_receipt" \
+    rm -f "$pause_before" "$pause_after" "$pause_disarm" "$pause_receipt" "$pause_udp" \
         "$pause_third" "$pause_relay" "$slow_clock"
     [ -z "$delay_file" ] || rm -f "$delay_file"
     if [ "$rc" -ne 0 ]; then
@@ -308,6 +309,91 @@ kill_txn() {
     wait "$txn_pid" 2>/dev/null || :
     wait_for txn_exit gone "$txn_pid" "$txn_start"
 }
+
+if [ "${4:-}" = late_udp_fork ]; then
+    [ ! -e "$pause_udp" ] && [ ! -L "$pause_udp" ] || fail udp_pause_prior
+    : > "$pause_udp" || fail udp_pause_create
+    new_case 69696969696969696969696969696969
+    prepared || fail udp_prepare
+    commit & commit_pid=$!
+    wait_for udp_fork_pause test -f "$state/pause.0.entered"
+    file=$state/vm.pause.0.identity
+    [ -f "$file" ] && [ ! -L "$file" ] &&
+        [ "$(stat -c '%u:%a:%h' "$file")" = 0:600:1 ] ||
+        fail udp_vm_identity
+    read -r fb fn fp fs < "$file" || fail udp_vm_identity
+    [ "$fb" = "$boot" ] && [ "$fn" = "$trial" ] &&
+        num "$fp" && num "$fs" && live "$fp" "$fs" &&
+        [ "$(cat "$file")" = "$fb $fn $fp $fs" ] || fail udp_fork_live
+    child_pid=$fp; child_start=$fs
+    read -r wb wn wp ws < "$state/watch.initial" || fail udp_watch_initial
+    [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] &&
+        num "$wp" && num "$ws" && live "$wp" "$ws" &&
+        [ "$(cat "$state/watch.ready")" = "$wb $wn $wp $ws" ] ||
+        fail udp_watch_changed
+    read -r rb rn rp rs < "$state/child.rtt.owner" || fail udp_rtt_owner
+    [ "$rb" = "$boot" ] && [ "$rn" = "$trial" ] &&
+        num "$rp" && num "$rs" && live "$rp" "$rs" || fail udp_rtt_live
+    [ -f "$state/launch.0.intent" ] &&
+        [ "$(cat "$state/launch.0.intent")" = "$boot $trial 0" ] &&
+        [ ! -e "$state/child.0.owner" ] &&
+        [ ! -L "$state/child.0.owner" ] &&
+        [ ! -e "$state/child.0.approved" ] &&
+        [ ! -L "$state/child.0.approved" ] &&
+        [ ! -s "$state/flow.0.csv" ] || fail udp_pre_owner
+    "$stage/guard.sh" stop root "$trial" > "$out/$trial-stop.out" \
+        2> "$out/$trial-stop.err" & stop_pid=$!
+    wait_for udp_stop_request test -f "$state/stop.request"
+    if wait "$commit_pid"; then fail udp_commit_passed; fi
+    [ -f "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        [ ! -e "$state/stopped" ] && [ ! -L "$state/stopped" ] &&
+        [ ! -e "$state/child.0.owner" ] &&
+        [ ! -L "$state/child.0.owner" ] && live "$child_pid" "$child_start" ||
+        fail udp_false_terminal_before_owner
+    snapshot late-udp-before-owner || fail udp_before_snapshot
+    rm "$pause_udp" || fail udp_release
+    wait_for udp_late_owner test -f "$state/child.0.owner"
+    read -r cb cn cp cs < "$state/child.0.owner" || fail udp_late_owner_read
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        [ "$cp" = "$child_pid" ] && [ "$cs" = "$child_start" ] ||
+        fail udp_late_owner_changed
+    wait_for udp_late_exit gone "$child_pid" "$child_start"
+    [ ! -e "$state/child.0.approved" ] &&
+        [ ! -L "$state/child.0.approved" ] &&
+        [ ! -s "$state/flow.0.csv" ] || fail udp_late_payload
+    wait_for udp_terminal test -f "$state/stopped"
+    [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        [ -f "$state/exit.0.status" ] &&
+        [ ! -L "$state/exit.0.status" ] &&
+        [ "$(stat -c '%u:%a:%h' "$state/exit.0.status")" = 0:600:1 ] &&
+        [ "$(cat "$state/watch.ready")" = "$wb $wn $wp $ws" ] &&
+        gone "$rp" "$rs" || fail udp_terminal_shape
+    exit_status=$(cat "$state/exit.0.status") || fail udp_exit_read
+    num "$exit_status" && [ "$exit_status" -ne 0 ] || fail udp_exit_status
+    if wait "$stop_pid"; then :; else
+        grep -qx 'matched_service_error=stop_unverified' "$out/$trial-stop.err" ||
+            fail udp_stop_error
+    fi
+    "$stage/guard.sh" verify root "$trial" > "$out/$trial-verify.out" \
+        2> "$out/$trial-verify.err" || fail udp_verify
+    snapshot late-udp-stopped || fail udp_stopped_snapshot
+    "$stage/guard.sh" disarm root "$trial" > "$out/$trial-disarm.out" \
+        2> "$out/$trial-disarm.err" || fail udp_disarm
+    [ ! -e "$state/quarantine" ] && [ -f "$state/disarmed" ] &&
+        service_absent && gone "$txn_pid" "$txn_start" &&
+        gone "$child_pid" "$child_start" && gone "$rp" "$rs" &&
+        gone "$wp" "$ws" &&
+        [ "$(cat "$state/watch.pre-stop")" = "$wb $wn $wp $ws" ] &&
+        [ "$(cat "$state/watch.post-stop")" = "$wb $wn $wp $ws" ] ||
+        fail udp_disarm_terminal
+    snapshot late-udp-terminal || fail udp_terminal_snapshot
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'late_udp_fork_drained_without_payload=passed'
+    exit 0
+fi
 
 if [ "${4:-}" = relay_c_gap ]; then
     [ "${init_src##*/}" = t2-matched-service-v1-relay.init ] &&
