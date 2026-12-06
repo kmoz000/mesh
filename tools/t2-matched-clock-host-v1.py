@@ -196,6 +196,39 @@ def wired_ssh_connection(raw: bytes) -> None:
         fields[2:] != ["192.168.24.245", "22001"]):
         raise ClockError("wired_ssh_connection")
 
+def relay_wired_monitor(raw: bytes, boot: str, ifindex: int) -> None:
+    """Qualify the wired SSH return path without requiring WAN INPUT ICMP."""
+    rows = [row.strip() for row in raw.decode("ascii").splitlines()]
+    if len(rows) < 11 or rows[0] != "boot=" + boot or not rows[1].startswith("connection="):
+        raise ClockError("monitor_relay_header")
+    wired_ssh_connection(rows[1][11:].encode("ascii"))
+    try:
+        positions = [rows.index(x) for x in ("defaults:", "route:", "carrier=1", "link:", "address:")]
+    except ValueError as exc:
+        raise ClockError("monitor_relay_sections") from exc
+    d, r, c, l, a = positions
+    if positions != sorted(set(positions)) or d != 2 or not (d < r < c < l < a) or a != len(rows) - 2:
+        raise ClockError("monitor_relay_sections")
+    exact_defaults(("\n".join(rows[d + 1:r]) + "\n").encode("ascii"), "relay")
+    route = rows[r + 1:c]
+    if len(route) not in (1, 2) or not re.fullmatch(
+        r"192\.168\.24\.250 from 192\.168\.24\.245 dev eth5(?: src 192\.168\.24\.245)?(?: uid 0)?",
+        route[0]
+    ) or route[1:] not in ([], ["cache"]):
+        raise ClockError("monitor_relay_route")
+    if c != r + len(route) + 1 or l != c + 1 or a != l + 2:
+        raise ClockError("monitor_relay_sections")
+    match = re.fullmatch(r"([0-9]+): eth5: <([^<>]+)> (.+)", rows[l + 1])
+    if not match or int(match[1]) != ifindex or not {"UP", "LOWER_UP"}.issubset(
+        match[2].split(",")
+    ) or not re.search(r"(?:^| )state UP(?: |$)", match[3]) or " master " in " " + match[3] + " ":
+        raise ClockError("monitor_relay_link")
+    address = rows[a + 1].replace("\\", " ").split()
+    if address != [str(ifindex) + ":", "eth5", "inet", "192.168.24.245/24", "brd",
+                   "192.168.24.255", "scope", "global", "eth5", "valid_lft", "forever",
+                   "preferred_lft", "forever"]:
+        raise ClockError("monitor_relay_address")
+
 def stage_allowlist(role: str, service: str) -> set[str]:
     names = {".host-owner", "leaf", "udp-clock", "icmp-rtt", "guardian.sh", service,
              "deadline", "decision.lock", "watch.initial", "watch.ready", "service.owned",
@@ -416,14 +449,13 @@ class HealthMonitor:
             raw = self.run.call("relay", "monitor-wired",
                                 "set -eu; printf 'boot='; cat /proc/sys/kernel/random/boot_id; "
                                 "printf 'connection=%s\\n' \"$SSH_CONNECTION\"; "
-                                "ip -4 route show default; ping -I eth5 -c 1 -W 1 192.168.24.250", timeout=9)
-            rows = raw.decode("ascii").splitlines()
-            if (len(rows) < 2 or rows[0] != "boot=" + self.run.boot["relay"] or
-                not rows[1].startswith("connection=") or "1 packets received" not in raw.decode("ascii")):
-                raise ClockError("monitor_relay_shape")
-            wired_ssh_connection(rows[1][11:].encode())
-            routes = [x for x in rows if x.startswith("default ")]
-            exact_defaults(("\n".join(routes) + "\n").encode(), "relay")
+                                "printf 'defaults:\\n'; ip -4 route show default; "
+                                "printf 'route:\\n'; ip -4 route get 192.168.24.250 from 192.168.24.245; "
+                                "printf 'carrier='; cat /sys/class/net/eth5/carrier; "
+                                "printf 'link:\\n'; ip -o link show dev eth5; "
+                                "printf 'address:\\n'; ip -o -4 addr show dev eth5", timeout=9)
+            index = int(self.run.baseline["relay"]["ifindex-eth5"].decode("ascii").strip())
+            relay_wired_monitor(raw, self.run.boot["relay"], index)
         elif role == "relay-log":
             self.run.log_probe("monitor")
         else:

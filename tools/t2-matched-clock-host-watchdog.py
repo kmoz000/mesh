@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-HOST_SHA = "b803796c8d00696496d19db5e7bbb074751b754d6488d12ddcde3a815627cb80"
+HOST_SHA = "2fb9963d1352493063f44618e0776ac300c18635cbe45b2af1f771ea66404880"
 RUN_TOKEN = "a7a5f99f61fa6729b084f9fc9c192208"
 MAX_WALL = 900
 GATE = ("import os,sys; fd=int(sys.argv[1]); b=os.read(fd,1); os.close(fd); "
