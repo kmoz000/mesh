@@ -9,6 +9,10 @@ on:
       - tools/t2-matched-service-guard-v1.sh
       - tools/t2-matched-service-v1-root.init
       - tools/test_t2_matched_service_grouped_vm.sh
+      - tools/t2-matched-service-pilot-host-v1.py
+      - tools/test_t2_matched_service_grouped_host.py
+      - tools/test_t2_matched_service_grouped_transport_vm.py
+      - tools/test_t2_matched_service_grouped_transport_pure.py
 
 permissions:
   contents: read
@@ -27,13 +31,24 @@ jobs:
           mkdir -p vm-artifacts
           sha256sum tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-v1-root.init \
-            tools/test_t2_matched_service_grouped_vm.sh | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = b03c27df38d8f77fca862d30386546fa3040412e965a5a2387200c0fd25d2a98
+            tools/test_t2_matched_service_grouped_vm.sh \
+            tools/t2-matched-service-pilot-host-v1.py \
+            tools/test_t2_matched_service_grouped_host.py \
+            tools/test_t2_matched_service_grouped_transport_vm.py \
+            tools/test_t2_matched_service_grouped_transport_pure.py | tee vm-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = c80542bf8385f3f6a834a0be91a55377d34252132bf8c400caeb33ac430d34f7
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
-          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = dafec8a209168121aab3c5d9cbea58844804bf8d0f0167396c4f476e80ffdfbe
+          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = c0066e145021f652eb4facc13487a177e993678152c0107e16426e338b34151d
+          test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = 52c3fcea3f3e47a5b4805d657d433b06f322b142608b101a89727a6d1309cd42
+          test "$(sha256sum tools/test_t2_matched_service_grouped_host.py | cut -d' ' -f1)" = 6e5c209a7f23cdb9df257e73b0195c37d380e9a070515a31f37b5bbafe6c42ed
+          test "$(sha256sum tools/test_t2_matched_service_grouped_transport_vm.py | cut -d' ' -f1)" = 27f2c92725487e524224182aa224826a6db62d4ea4075c63d5f91da03a0667d8
+          test "$(sha256sum tools/test_t2_matched_service_grouped_transport_pure.py | cut -d' ' -f1)" = be5b7949efc5ffabaaec7f79fe92d6f4308769f8a91eb0cf81a0fdcbccd1c1aa
           sh -n tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-v1-root.init \
             tools/test_t2_matched_service_grouped_vm.sh
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest \
+            tools/test_t2_matched_service_grouped_host.py \
+            tools/test_t2_matched_service_grouped_transport_pure.py -q
       - name: Run bounded localhost OpenWrt QEMU fixture
         shell: bash
         run: |
@@ -110,6 +125,24 @@ jobs:
             health_stop_before_commit health_stop_after_commit six_second_lease_expired \
             grouped_vm_network_restored grouped_vm; do
             grep -qx "$marker=passed" vm-artifacts/vm-results.txt
+          done
+          set +e
+          timeout --signal=TERM --kill-after=5s 360 \
+            python3 tools/test_t2_matched_service_grouped_transport_vm.py \
+            2>&1 | tee vm-artifacts/transport-results.txt
+          transport_status=${PIPESTATUS[0]}
+          timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'tar -cf - -C /tmp t2-matched-grouped-transport-*' | tar -xf - -C vm-artifacts
+          transport_retrieval=("${PIPESTATUS[@]}")
+          set -e
+          printf 'transport_status=%s retrieval_ssh=%s retrieval_tar=%s\n' \
+            "$transport_status" "${transport_retrieval[0]}" "${transport_retrieval[1]}" | tee vm-artifacts/transport-status.txt
+          test "${transport_retrieval[0]}" -eq 0
+          test "${transport_retrieval[1]}" -eq 0
+          test "$transport_status" -eq 0
+          for marker in grouped_ssh_caller_loss grouped_health_stop_during_commit \
+            grouped_same_command_replacement_rejected; do
+            grep -qx "$marker=passed" vm-artifacts/transport-results.txt
           done
       - name: Preserve raw evidence on every result
         if: always()

@@ -923,6 +923,22 @@ disarm)
     before=$(ubus -S call service list "{\"name\":\"$service\"}") || fail service_read
     if [ "$before" != '{}' ]; then
         watch_registered || fail watcher_not_owned
+        expected_stop_boot=$rb; expected_stop_nonce=$rn
+        expected_stop_pid=$rp; expected_stop_start=$rs
+        # Disposable VM interleaving: a same-name procd replacement after
+        # ownership read must be rejected before issuing name-based stop.
+        pause=/tmp/wmesh-matched-service-v1-vm-pause-before-procd-stop
+        if vm_only && [ -e "$pause" ]; then
+            : > "$state/disarm.before-procd-stop.entered"
+            while [ -e "$pause" ]; do sleep 1; done
+        fi
+        watch_registered || fail watcher_replaced_before_stop
+        read -r cb cn cp cs < "$state/watch.ready" || fail watcher_receipt
+        [ "$cb" = "$expected_stop_boot" ] &&
+            [ "$cn" = "$expected_stop_nonce" ] &&
+            [ "$cp" = "$expected_stop_pid" ] &&
+            [ "$cs" = "$expected_stop_start" ] ||
+            fail watcher_changed_before_stop
         "$init" stop || fail init_stop
     fi
     i=0

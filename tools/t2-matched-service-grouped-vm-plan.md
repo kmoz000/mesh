@@ -32,20 +32,30 @@ synthetic `storage.prune.done` only after exact terminal checks so the next
 case can pass prior-state admission. This is **not** a test of the real
 archive/fsync/prune protocol.
 
-Remaining mandatory tests and blockers before hosted/live qualification:
+The next hosted fixture (source-only, **unrun**) adds an actual localhost
+SSH commit caller kill after approval; a health-stop interleaving while
+commit is paused; and a same-name, same-command/new-PID procd replacement
+while `disarm` is paused before name-based stop. It archives both host and
+guest receipts and allows no second commit. A VM-only recheck rejects a
+replacement observed during that pause; the gap after recheck remains.
 
-- Kill a localhost SSH commit caller after the guest has approved, then
-  prove whether the guest commit completes or fails. Do not interpret a
-  guest shell kill as SSH reply loss. No second mutator may launch on an
-  unknown reply.
+Remaining mandatory tests and blockers before live qualification:
+
+- The new localhost SSH and same-name procd cases need a pinned hosted
+  result and independent raw audit. The pure host test proves one commit
+  call and exact-namespace stop requests on a lost reply; it does not
+  qualify transport by itself.
 - Measure prepare/commit request/reply brackets with injected 2–3.6s
   per-call delay. The six-second lease must either admit within the
-  measured interval or abstain before publication.
-- Force a **same-name, same-command, new PID/start** procd replacement
-  between the last ownership check and name-based stop. Current source
-  still has a time-of-check/time-of-use gap; VM diagnosis cannot itself
-  confer live GO. Resolve by exact instance ownership or fail-closed
-  replacement containment.
+  measured interval or abstain before publication. Host source now has a
+  separate 25-second commit **response** bound because launch waits about
+  five seconds after the root's six-second **approval** lease; a pure
+  test checks these distinct bounds, but VM latency proof remains.
+- Resolve the remaining **same-name procd stop** time-of-check/time-of-use
+  gap after the final ownership read. The new VM case tests only an
+  observed replacement before that read; a VM pass cannot make name-based
+  stop atomic. Exact instance ownership or fail-closed containment is
+  still required for live admission.
 - Run the real ARM64 UDP and RTT binaries through their socket/ICMP ABI
   and integrate the separate storage archive/prune gate. The mock neither
   proves transport nor the 5 Mb/s offered-load result.

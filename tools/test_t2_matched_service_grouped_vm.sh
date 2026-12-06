@@ -206,6 +206,44 @@ kill_txn() {
     wait_for txn_exit gone "$txn_pid" "$txn_start"
 }
 
+if [ "${4:-}" = transport ]; then
+    # Host-side localhost SSH fault orchestrator drives only this one case.
+    # Keep the setup SSH session open so the transaction cannot be mistaken
+    # for a detached-process survival proof.
+    trial=${5:-}
+    [ "${#trial}" -eq 32 ] || fail transport_trial
+    case "$trial" in *[!0-9a-f]*) fail transport_trial;; esac
+    new_case "$trial"
+    prepared || fail transport_prepare
+    : > "$pause_after"
+    : > "$out/host.ready"
+    i=0
+    until [ -f "$out/host.reap" ]; do
+        i=$((i+1)); [ "$i" -le 150 ] || fail transport_host_timeout
+        sleep 1
+    done
+    wait "$txn_pid" 2>/dev/null || :
+    gone "$txn_pid" "$txn_start" || fail transport_txn_lingering
+    : > "$out/host.reaped"
+    i=0
+    until [ -f "$out/host.done" ]; do
+        i=$((i+1)); [ "$i" -le 20 ] || fail transport_host_done_timeout
+        sleep 1
+    done
+    terminal && service_absent && gone "$txn_pid" "$txn_start" ||
+        fail transport_terminal
+    snapshot terminal || fail transport_snapshot
+    printf '%s\n' "$boot $trial vm_mock_only" > "$state/storage.prune.done" ||
+        fail transport_vm_prune
+    chmod 0600 "$state/storage.prune.done" || fail transport_vm_prune_mode
+    ip addr del 10.98.99.1/30 dev br-lan || fail transport_del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail transport_del_alias5
+    alias5=0
+    echo 'transport_terminal_and_network_restored=passed'
+    exit 0
+fi
+
 new_case 10101010101010101010101010101010
 prepared || fail first_prepare
 snapshot prepared || fail prepared_snapshot

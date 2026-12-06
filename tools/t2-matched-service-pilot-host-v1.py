@@ -27,12 +27,14 @@ UDP_BINARY_SHA = "ebbd495c67080febbd9e56ff071dc2068165dd6060b02f29a72f1932620606
 RTT_BINARY_SHA = "f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b"
 SSH_HARNESS_SHA = "29c9adfa6ac0f122eaaa99351c71e9d31909a8244da671852ad3c584bb409075"
 RTT_ANALYZER_SHA = "1aa84447764cdfc16cdfd56e84c3ca7e54444c0fe49f604fd4a59815a46f437f"
-GUARD_SHA = "4fc889990ee0593abeeb3f5fe712b44e99a96a654380027e3b30bd8b6a2d73fc"
+GUARD_SHA = "c80542bf8385f3f6a834a0be91a55377d34252132bf8c400caeb33ac430d34f7"
 ROOT_INIT_SHA = "9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892"
 RELAY_INIT_SHA = "f2d6c01c7d55b01bdbfa49ae70cd02c93582dfef6e261b81d39daca0e008c02e"
 RELAY39_HOSTS_SHA = "8b63e5b219ab35332a9fd168fb54de2e78ff42e8bf2863d77faf467d15184f7c"
 LIVE_ADMISSION = False  # Pin alignment is inert until a separate integrated review.
 GROUPED_LIVE_ADMISSION = False  # The grouped prototype is not wired to run().
+GROUPED_APPROVAL_LEASE_SECONDS = 6  # Checked on root before approval publication.
+GROUPED_COMMIT_RESPONSE_SECONDS = 25  # Includes post-approval child readiness and SSH.
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 RATES = (5, 25, 50, 100, 150, 192)
@@ -586,7 +588,21 @@ class Run:
                         raise
                     commit_command = shlex.join(
                         [self.stage("root") + "/guard.sh", "commit", "root", self.trial])
-                    committed = self.call("root", "grouped-commit", commit_command, timeout=6)
+                    # The six-second prepare lease ends at the root's locked
+                    # approval gate. The response also waits for launch target,
+                    # RTT/TX ready receipts, and SSH transport. Give that later
+                    # phase a separate bound; never replay an unknown result.
+                    try:
+                        committed = self.call(
+                            "root", "grouped-commit", commit_command,
+                            timeout=GROUPED_COMMIT_RESPONSE_SECONDS)
+                    except BaseException:
+                        try:
+                            self.grouped_known_stop("commit_reply_unknown")
+                        except BaseException as stop_exc:
+                            self.event("grouped_commit_unknown_stop_unverified",
+                                       error=f"{type(stop_exc).__name__}:{stop_exc}")
+                        raise
                     parts = committed.split()
                     if len(parts) != 4 or parts[:3] != ["committed", self.boots["root"], self.trial] or \
                        not parts[3].isdigit():
