@@ -470,11 +470,23 @@ def inject_caller_loss(stage: Path, pause: str, *, pid: int, start: int,
         caller = subprocess.Popen(command, stdout=out, stderr=err, start_new_session=True)
     try:
         marker = stage / ("pause." + pause)
-        if not wait_until(lambda: marker.exists() or caller.poll() is not None, 5):
-            fail("caller_pause_timeout")
+        observed = wait_until(lambda: marker.exists() or caller.poll() is not None, 5)
         found = proc_identity(caller.pid)
-        if (not marker.exists() or found is None or found[0] not in ("R", "S", "I") or
-            os.getpgid(caller.pid) != caller.pid):
+        try:
+            pgid = os.getpgid(caller.pid)
+        except ProcessLookupError:
+            pgid = None
+        pause_check = {"marker": marker.exists(), "observed": observed,
+                       "caller_pid": caller.pid, "caller_rc": caller.poll(),
+                       "proc_state": found[0] if found else None,
+                       "proc_start": found[1] if found else None,
+                       "pgid": pgid}
+        write_once(stage / ("caller." + pause + ".pause-check.json"),
+                   (json.dumps(pause_check, sort_keys=True) + "\n").encode())
+        if not observed:
+            fail("caller_pause_timeout")
+        if (not pause_check["marker"] or found is None or
+            found[0] not in ("R", "S", "I") or pgid != caller.pid):
             fail("caller_not_paused")
         identity = found[1]
         raw_argv = Path(f"/proc/{caller.pid}/cmdline").read_bytes()

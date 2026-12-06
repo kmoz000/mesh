@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py tools/t2_relay51_rsyslog_filter_vm.py \
             tools/t2-relay51-rsyslog-filter-vm-plan.md > filter-artifacts/source.sha256
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 60be5f182b850e50a103ccb3a5fe0b50ff1ab34ddcc0e0431f12266acdd0be77
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = f962f7d49acf85db99d094ae61eb95b108f719558193b9e16bdcc5e759ac2fcd
           test "$(sha256sum tools/t2_relay51_rsyslog_filter_vm.py | cut -d' ' -f1)" = 5b4b17a00a59e262a30a9c746a47167b3c0095df5e3fa5980cb3db810332b9e8
           test "$(sha256sum tools/t2-relay51-rsyslog-filter-vm-plan.md | cut -d' ' -f1)" = 3f26376653ed17d30e9aaddcc0fd558d05981872f562640e3da1679b410b7d7a
           python3 - <<'PY'
