@@ -81,7 +81,13 @@ jobs:
           if timeout 15s tar -cf filter-artifacts/stages.tar -C "$RUNNER_TEMP" rsyslog-fullconfig-fixture; then tar_rc=0; else tar_rc=$?; fi
           printf '%s\n' "$tar_rc" > filter-artifacts/stages-tar.rc
           test "$tar_rc" -eq 0
-          cmp filter-artifacts/network.before filter-artifacts/network.after
+          # DHCP lifetime counters change with elapsed time; retain the raw
+          # snapshots and compare every other interface/address field exactly.
+          sed -E 's/valid_lft [0-9]+sec preferred_lft [0-9]+sec/valid_lft <elapsed> preferred_lft <elapsed>/' \
+            filter-artifacts/network.before > filter-artifacts/network.before.normalized
+          sed -E 's/valid_lft [0-9]+sec preferred_lft [0-9]+sec/valid_lft <elapsed> preferred_lft <elapsed>/' \
+            filter-artifacts/network.after > filter-artifacts/network.after.normalized
+          cmp filter-artifacts/network.before.normalized filter-artifacts/network.after.normalized
           for case_name in normal before_hup after_hup unknown_hup fifo_full reader_loss restart; do
             test "$(cat "filter-artifacts/$case_name.rc")" = 0
             test -s "$root/$case_name/filter.pre.json" || test "$case_name" = restart
