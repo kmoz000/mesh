@@ -49,8 +49,13 @@ socket or service operation. In a sentinel-checked QEMU guest, it will:
 The fixture takes only a 32-character lowercase hex nonce and creates one
 fixed `/tmp/t2-udp-binding-identity-vm-$nonce` root0700 directory. Signal
 handlers exit nonzero. Failure cleanup drains only the exact owned direct
-child with bounded TERM/KILL polls and records terminal or inconclusive
-status; the success marker follows exact child terminal receipts. The stock
+child with bounded TERM/KILL polls, treats `T/t` as live, and records terminal
+or inconclusive status; `wait` runs only after a checked zombie/absent state.
+If the initial child start time is unreadable, the fixture records
+`unknown_start_unresolved_vm_teardown_required`, does not signal an
+unidentified PID, and cannot emit its success marker. The workflow must
+prove guest VM teardown for that failure. The success marker follows exact
+child terminal receipts. The stock
 OpenWrt base image previously lacked `stat`, so any hosted workflow must
 install/pin a checked utility before dispatch. None is prepared yet.
 

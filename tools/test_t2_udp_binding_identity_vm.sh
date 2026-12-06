@@ -33,7 +33,16 @@ live() {
     case "$line" in "$1 "*) :;; *) return 1;; esac
     tail=${line##*) }
     [ "$tail" != "$line" ] || return 1
-    case "${tail%% *}" in R|S|D) :;; *) return 1;; esac
+    case "${tail%% *}" in R|S|D|T|t) :;; *) return 1;; esac
+    [ "$(printf '%s\n' "$tail" | awk 'NF>=20 {print $20}')" = "$2" ]
+}
+terminal() {
+    [ ! -d "/proc/$1" ] && return 0
+    line=$(cat "/proc/$1/stat") || return 1
+    case "$line" in "$1 "*) :;; *) return 1;; esac
+    tail=${line##*) }
+    [ "$tail" != "$line" ] || return 1
+    case "${tail%% *}" in Z|X|x) :;; *) return 1;; esac
     [ "$(printf '%s\n' "$tail" | awk 'NF>=20 {print $20}')" = "$2" ]
 }
 wait_file() {
@@ -52,7 +61,8 @@ cleanup() {
     rm -f "$out/pause.edit" "$out/pause.exec" "$out/pause.exec.after"
     if [ -n "${child:-}" ]; then
         if [ -z "${child_start:-}" ]; then
-            printf '%s unknown\n' "$child" > "$out/cleanup.child.terminal"
+            printf '%s unknown_start_unresolved_vm_teardown_required\n' "$child" \
+                > "$out/cleanup.child.terminal"
             return 1
         fi
         i=0
@@ -66,11 +76,17 @@ cleanup() {
             i=$((i+1)); [ "$i" -le 5 ] || break
             sleep 1
         done
-        if live "$child" "$child_start"; then
-            printf '%s %s live\n' "$child" "$child_start" > "$out/cleanup.child.terminal"
+        if ! terminal "$child" "$child_start"; then
+            printf '%s %s unresolved_vm_teardown_required\n' "$child" "$child_start" \
+                > "$out/cleanup.child.terminal"
             return 1
         fi
         wait "$child" 2>/dev/null || :
+        [ ! -d "/proc/$child" ] || {
+            printf '%s %s pid_reused_or_unresolved\n' "$child" "$child_start" \
+                > "$out/cleanup.child.terminal"
+            return 1
+        }
         printf '%s %s absent\n' "$child" "$child_start" > "$out/cleanup.child.terminal"
     else
         printf 'none\n' > "$out/cleanup.child.terminal"
@@ -129,7 +145,7 @@ if [ "$(cat "$out/edit.write.rc")" = 0 ]; then
 fi
 rm "$out/pause.edit"
 wait "$child" || fail edit_wait
-live "$child" "$child_start" && fail edit_terminal
+terminal "$child" "$child_start" && [ ! -d "/proc/$child" ] || fail edit_terminal
 printf '%s %s absent\n' "$child" "$child_start" > "$out/edit.child.terminal"
 child=; child_start=
 
@@ -169,7 +185,7 @@ stat -Lc '%d:%i' "/proc/$child/exe" > "$out/exec.exe.after"
     fail exec_exe_changed
 rm "$out/pause.exec.after"
 wait "$child" || fail exec_wait
-live "$child" "$child_start" && fail exec_terminal
+terminal "$child" "$child_start" && [ ! -d "/proc/$child" ] || fail exec_terminal
 printf '%s %s absent\n' "$child" "$child_start" > "$out/exec.child.terminal"
 child=; child_start=
 
@@ -209,7 +225,7 @@ fi
 live "$child" "$child_start" || fail elf_changed_before_kill
 kill -TERM "$child" || fail elf_kill
 wait "$child" 2>/dev/null || :
-live "$child" "$child_start" && fail elf_terminal
+terminal "$child" "$child_start" && [ ! -d "/proc/$child" ] || fail elf_terminal
 printf '%s %s absent\n' "$child" "$child_start" > "$out/elf.child.terminal"
 child=; child_start=
 cleanup || fail cleanup
