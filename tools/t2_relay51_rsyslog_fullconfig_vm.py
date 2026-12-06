@@ -12,8 +12,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import pwd
 import re
 import select
+import shlex
 import shutil
 import signal
 import socket
@@ -38,7 +40,8 @@ def fail(reason: str) -> None:
 def check_stage(path: Path) -> None:
     runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve()
     if (path.parent != runner_temp / "rsyslog-fullconfig-fixture" or
-        path.name not in ("normal", "before_hup", "after_hup", "unknown_hup")):
+        path.name not in ("normal", "before_hup", "after_hup", "unknown_hup",
+                          "ssh_before_hup", "ssh_after_hup")):
         fail("stage_path")
     parent = path.parent.lstat()
     if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid() or
@@ -317,7 +320,8 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
            (active.stat().st_dev, active.stat().st_ino) ==
            (old_info.st_dev, old_info.st_ino)))):
         fail("renamed_identity")
-    if stage.name != "unknown_hup" and not wait_until(
+    if stage.name in ("normal", "before_hup", "after_hup",
+                      "ssh_before_hup", "ssh_after_hup") and not wait_until(
             lambda: (stage / "producer.old").exists(), 5):
         fail("producer_old_receipt_missing")
     if pause == "before_hup":
@@ -349,7 +353,8 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
         write_once(stage / "pause.after_hup", b"ready\n")
         while True:
             time.sleep(1)
-    if stage.name != "unknown_hup" and not wait_until(
+    if stage.name in ("normal", "before_hup", "after_hup",
+                      "ssh_before_hup", "ssh_after_hup") and not wait_until(
             lambda: (stage / "producer.after_hup").exists(), 5):
         fail("producer_after_hup_receipt_missing")
     if not wait_until(lambda: exact_proc(pid, start, executable) and
@@ -366,6 +371,12 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
 
 def worker(stage: Path, pause: str) -> int:
     check_stage(stage)
+    owner = proc_identity(os.getpid())
+    if owner is None or owner[0] not in ("R", "S", "I"):
+        fail("transport_owner_identity")
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    write_once(stage / "transport.owner",
+               f"{boot} {stage.name} {os.getpid()} {owner[1]} {pause}\n".encode())
     fields = (stage / "rsyslog.owner").read_text().split()
     if (len(fields) != 3 or not fields[0].isdigit() or
         not fields[1].isdigit() or not Path(fields[2]).is_absolute()):
@@ -430,6 +441,178 @@ def inject_caller_loss(stage: Path, pause: str, *, pid: int, start: int,
         fail("unknown_hup_false_success")
     handoff(stage, pid=pid, start=start, executable=executable, old_info=old_info)
     print("caller_loss_" + pause + "_recovered=passed", flush=True)
+    return True
+
+
+def ssh_material() -> tuple[Path, Path, str, int]:
+    runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve()
+    private = runner_temp / "rsyslog-ssh-private"
+    key, known = private / "client", private / "known_hosts"
+    for path in (key, known):
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or
+            stat.S_IMODE(info.st_mode) != 0o600 or info.st_nlink != 1):
+            fail("ssh_material_identity")
+    if (not stat.S_ISDIR(private.lstat().st_mode) or
+        stat.S_IMODE(private.lstat().st_mode) != 0o700 or
+        private.lstat().st_uid != os.getuid()):
+        fail("ssh_private_identity")
+    user = os.environ.get("VM_SSH_USER", "")
+    if (not re.fullmatch(r"[a-z_][a-z0-9_-]*", user) or
+            user != pwd.getpwuid(os.getuid()).pw_name):
+        fail("ssh_user_identity")
+    port = 22229
+    if os.environ.get("VM_SSH_PORT") != str(port):
+        fail("ssh_port")
+    known_rows = known.read_text().splitlines()
+    if (len(known_rows) != 1 or
+            re.fullmatch(r"\[127\.0\.0\.1\]:22229 ssh-ed25519 [A-Za-z0-9+/=]+",
+                         known_rows[0]) is None):
+        fail("ssh_known_host")
+    return key, known, user, port
+
+
+def transport_owner(stage: Path, pause: str) -> tuple[int, int]:
+    rows = (stage / "transport.owner").read_text().split()
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    if (len(rows) != 5 or rows[0] != boot or rows[1] != stage.name or
+        not re.fullmatch(r"[1-9][0-9]*", rows[2]) or
+        not re.fullmatch(r"[1-9][0-9]*", rows[3]) or rows[4] != pause):
+        fail("transport_owner_shape")
+    return int(rows[2]), int(rows[3])
+
+
+def exact_transport_worker(stage: Path, pause: str, pid: int, start: int) -> bool:
+    if not exact_proc(pid, start, Path(sys.executable)):
+        return False
+    argv = Path(f"/proc/{pid}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+    return argv[-6:] == [b"--stage", str(stage).encode(), b"--mode", b"worker",
+                         b"--pause", pause.encode()]
+
+
+def old_worker_absent(pid: int, start: int) -> bool:
+    try:
+        os.stat(f"/proc/{pid}")
+    except FileNotFoundError:
+        return True
+    found = proc_identity(pid)
+    if found is None:
+        fail("transport_proc_unreadable")
+    return found[1] != start
+
+
+def local_group_absent(pgid: int) -> bool:
+    for child in Path("/proc").iterdir():
+        if not child.name.isdigit():
+            continue
+        try:
+            raw = (child / "stat").read_text()
+        except FileNotFoundError:
+            continue
+        fields = raw.rsplit(") ", 1)[-1].split()
+        if len(fields) < 20 or not fields[2].isdigit():
+            fail("local_group_proc_shape")
+        if int(fields[2]) == pgid and fields[0] not in ("Z", "X"):
+            return False
+    return True
+
+
+def terminate_owned_transport(stage: Path, pause: str, owner: tuple[int, int]) -> None:
+    if old_worker_absent(*owner):
+        return
+    if not exact_transport_worker(stage, pause, *owner):
+        fail("ssh_remote_changed")
+    remote_fd = os.pidfd_open(owner[0])
+    try:
+        if not exact_transport_worker(stage, pause, *owner):
+            fail("ssh_remote_pidfd_changed")
+        signal.pidfd_send_signal(remote_fd, signal.SIGKILL)
+    finally:
+        os.close(remote_fd)
+    if not wait_until(lambda: old_worker_absent(*owner), 5):
+        fail("ssh_remote_not_absent")
+
+
+def inject_ssh_caller_loss(stage: Path, pause: str, *, pid: int, start: int,
+                           executable: Path, old_info: os.stat_result) -> bool:
+    key, known, user, port = ssh_material()
+    remote = ("RUNNER_TEMP=" + shlex.quote(os.environ["RUNNER_TEMP"]) + " exec " +
+              " ".join(shlex.quote(part) for part in
+                       [sys.executable, "-B", str(Path(__file__)), "--stage", str(stage),
+                        "--mode", "worker", "--pause", pause]))
+    command = ["ssh", "-F", "/dev/null", "-T", "-i", str(key),
+               "-o", "IdentitiesOnly=yes", "-o", "BatchMode=yes",
+               "-o", "StrictHostKeyChecking=yes", "-o", f"UserKnownHostsFile={known}",
+               "-o", "ControlMaster=no", "-o", "ControlPath=none",
+               "-o", "ConnectTimeout=3", "-p", str(port),
+               f"{user}@127.0.0.1", remote]
+    with (stage / ("ssh." + pause + ".stdout")).open("wb") as out, \
+         (stage / ("ssh." + pause + ".stderr")).open("wb") as err:
+        caller = subprocess.Popen(command, stdout=out, stderr=err, start_new_session=True)
+    ssh_start: int | None = None
+    remote_owner: tuple[int, int] | None = None
+    try:
+        found = proc_identity(caller.pid)
+        if found is None or found[0] not in ("R", "S", "I") or os.getpgid(caller.pid) != caller.pid:
+            fail("ssh_caller_identity")
+        ssh_start = found[1]
+        write_once(stage / ("ssh." + pause + ".owner"),
+                   f"{caller.pid} {ssh_start} {caller.pid}\n".encode())
+        marker = stage / ("pause." + pause)
+        if not wait_until(lambda: marker.exists() or caller.poll() is not None, 8):
+            fail("ssh_pause_timeout")
+        if not marker.exists() or caller.poll() is not None:
+            fail("ssh_worker_not_paused")
+        remote_owner = transport_owner(stage, pause)
+        if not exact_transport_worker(stage, pause, *remote_owner):
+            fail("ssh_remote_worker_identity")
+        ssh_argv = Path(f"/proc/{caller.pid}/cmdline").read_bytes().rstrip(b"\0").split(b"\0")
+        current = proc_identity(caller.pid)
+        if (ssh_argv != [part.encode() for part in command] or
+            current is None or current[1] != ssh_start or
+            current[0] not in ("R", "S", "I") or
+            os.getpgid(caller.pid) != caller.pid):
+            fail("ssh_local_argv_changed")
+        if pause == "before_hup":
+            if (not (stage / "handoff.renamed").exists() or
+                (stage / "handoff.hup.intent").exists()):
+                fail("ssh_before_phase")
+        elif pause == "after_hup":
+            if (not (stage / "handoff.hup.sent").exists() or
+                (stage / "handoff.hup.sent").read_text() != f"{pid} {start}\n"):
+                fail("ssh_after_phase")
+        fd = os.pidfd_open(caller.pid)
+        try:
+            if proc_identity(caller.pid) is None or proc_identity(caller.pid)[1] != ssh_start:
+                fail("ssh_local_pidfd_identity")
+            signal.pidfd_send_signal(fd, signal.SIGKILL)
+        finally:
+            os.close(fd)
+        if caller.wait(timeout=5) != -signal.SIGKILL:
+            fail("ssh_local_kill_receipt")
+        if not wait_until(lambda: old_worker_absent(caller.pid, ssh_start) and
+                          local_group_absent(caller.pid), 5):
+            fail("ssh_local_group_not_absent")
+        time.sleep(0.1)
+        if not local_group_absent(caller.pid):
+            fail("ssh_local_group_reappeared")
+        # SSH loss can leave the remote transaction running. It is not a
+        # recovery owner; terminate it only by its independently pinned VM PID.
+        terminate_owned_transport(stage, pause, remote_owner)
+        write_once(stage / ("ssh." + pause + ".terminal"),
+                   f"local {caller.pid} {ssh_start} absent\nremote {remote_owner[0]} {remote_owner[1]} absent\n".encode())
+    finally:
+        if caller.poll() is None:
+            caller.kill()
+            caller.wait(timeout=5)
+        if remote_owner is None and (stage / "transport.owner").exists():
+            remote_owner = transport_owner(stage, pause)
+        if remote_owner is not None:
+            terminate_owned_transport(stage, pause, remote_owner)
+    # No second mutator can overlap this recovery; before-HUP may signal once,
+    # whereas after-HUP must consume the existing durable sent receipt.
+    handoff(stage, pid=pid, start=start, executable=executable, old_info=old_info)
+    print("ssh_caller_loss_" + pause + "_recovered=passed", flush=True)
     return True
 
 
@@ -511,6 +694,10 @@ def run(stage: Path) -> int:
             producer = start_transition_producer(stage)
         if stage.name == "normal":
             handoff(stage, pid=proc.pid, start=start, executable=executable, old_info=old_info)
+        elif stage.name in ("ssh_before_hup", "ssh_after_hup"):
+            inject_ssh_caller_loss(stage, stage.name.removeprefix("ssh_"),
+                                   pid=proc.pid, start=start, executable=executable,
+                                   old_info=old_info)
         else:
             if not inject_caller_loss(stage, stage.name, pid=proc.pid, start=start,
                                       executable=executable, old_info=old_info):
@@ -618,7 +805,7 @@ def main() -> int:
     parser.add_argument("--pause", choices=("before_hup", "after_hup", "unknown_hup"))
     args = parser.parse_args()
     if args.mode == "worker":
-        if args.pause != args.stage.name:
+        if args.stage.name not in (args.pause, "ssh_" + args.pause):
             fail("worker_pause_mismatch")
         return worker(args.stage, args.pause)
     if args.pause is not None:

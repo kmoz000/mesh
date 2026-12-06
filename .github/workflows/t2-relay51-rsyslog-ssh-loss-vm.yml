@@ -1,0 +1,159 @@
+name: T2 relay rsyslog localhost SSH loss VM
+
+on:
+  push:
+    branches:
+      - test/t2-relay51-rsyslog-ssh-vm-20261206
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-ssh-loss-vm.yml
+      - tools/t2_relay51_rsyslog_fullconfig_vm.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-rsyslog-ssh-vm-20261206
+  cancel-in-progress: false
+
+jobs:
+  disposable-linux-vm:
+    if: github.ref == 'refs/heads/test/t2-relay51-rsyslog-ssh-vm-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preserve first-failure layout
+        shell: bash
+        run: |
+          mkdir -p ssh-artifacts
+          printf 'run=%s\ncommit=%s\nscope=disposable-hosted-linux-vm-no-t2\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > ssh-artifacts/layout.txt
+      - name: Install and exercise isolated rsyslog configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 511dd527505e1ff64677ef28adee4352b4fee2f493678e580594d93a04125549
+          sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > ssh-artifacts/source-sha256.txt
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          ast.parse(Path('tools/t2_relay51_rsyslog_fullconfig_vm.py').read_text())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rsyslog iproute2 openssh-server
+          command -v rsyslogd > ssh-artifacts/rsyslog.path
+          rsyslogd -v > ssh-artifacts/rsyslog.version
+          sha256sum "$(command -v rsyslogd)" > ssh-artifacts/rsyslog.sha256
+          stat -c '%u:%g:%a:%n' "$(command -v rsyslogd)" > ssh-artifacts/rsyslog.binary-stat
+          original_rsyslogd="$(command -v rsyslogd)"
+          vm_bin="$RUNNER_TEMP/rsyslog-vm-bin"
+          test ! -e "$vm_bin"
+          test ! -L "$vm_bin"
+          install -d -m 700 "$vm_bin"
+          install -m 700 "$original_rsyslogd" "$vm_bin/rsyslogd"
+          test "$(sha256sum "$original_rsyslogd" | cut -d' ' -f1)" = "$(sha256sum "$vm_bin/rsyslogd" | cut -d' ' -f1)"
+          sha256sum "$vm_bin/rsyslogd" > ssh-artifacts/rsyslog.copy-sha256
+          stat -c '%u:%g:%a:%n' "$vm_bin/rsyslogd" > ssh-artifacts/rsyslog.copy-stat
+          export VM_RSYSLOGD_COPY="$vm_bin/rsyslogd"
+          export PATH="$vm_bin:$PATH"
+          test "$(command -v rsyslogd)" = "$VM_RSYSLOGD_COPY"
+          cat /proc/self/attr/current > ssh-artifacts/runner.apparmor-current
+          if command -v aa-status >/dev/null 2>&1; then
+            if sudo aa-status > ssh-artifacts/apparmor.status 2> ssh-artifacts/apparmor.stderr; then aa_rc=0; else aa_rc=$?; fi
+          else
+            aa_rc=127
+            printf '%s\n' 'aa-status unavailable' > ssh-artifacts/apparmor.status
+          fi
+          printf '%s\n' "$aa_rc" > ssh-artifacts/apparmor.exit
+          if [ -r /etc/apparmor.d/usr.sbin.rsyslogd ]; then
+            head -c 16384 /etc/apparmor.d/usr.sbin.rsyslogd > ssh-artifacts/rsyslog.apparmor-profile
+          fi
+          if ip -4 -o addr show > ssh-artifacts/netstate.txt; then net_rc=0; else net_rc=$?; fi
+          printf '%s\n' "$net_rc" > ssh-artifacts/netstate.exit
+          test "$net_rc" -eq 0
+          ! grep -Eq '10\.255\.255\.|192\.168\.24\.|\b(wmbh[0-9]+|ath[0-9]+|eth5)\b' ssh-artifacts/netstate.txt
+          sudo mkdir -p /run/sshd
+          private="$RUNNER_TEMP/rsyslog-ssh-private"
+          test ! -e "$private"
+          test ! -L "$private"
+          install -d -m 700 "$private"
+          ssh-keygen -q -t ed25519 -N '' -f "$private/hostkey"
+          ssh-keygen -q -t ed25519 -N '' -f "$private/client"
+          cp "$private/client.pub" "$private/authorized_keys"
+          hostpub="$(awk 'NF >= 2 {print $1 " " $2}' "$private/hostkey.pub")"
+          printf '[127.0.0.1]:22229 %s\n' "$hostpub" > "$private/known_hosts"
+          chmod 600 "$private/hostkey" "$private/client" "$private/authorized_keys" "$private/known_hosts"
+          user="$(id -un)"
+          cat > "$private/sshd.conf" <<EOF
+          Port 22229
+          ListenAddress 127.0.0.1
+          HostKey $private/hostkey
+          AuthorizedKeysFile $private/authorized_keys
+          PidFile $private/sshd.pid
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PubkeyAuthentication yes
+          UsePAM yes
+          StrictModes no
+          AllowUsers $user
+          LogLevel VERBOSE
+          EOF
+          chmod 600 "$private/sshd.conf"
+          sudo /usr/sbin/sshd -t -f "$private/sshd.conf"
+          timeout 180s sudo -n /usr/sbin/sshd -D -e -f "$private/sshd.conf" > ssh-artifacts/sshd.stdout 2> ssh-artifacts/sshd.stderr &
+          daemon=$!
+          trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 20); do
+            if ssh -F /dev/null -i "$private/client" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$private/known_hosts" \
+              -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=2 \
+              -p 22229 "$user@127.0.0.1" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          printf '%s\n' "$ready" > ssh-artifacts/sshd-ready.txt
+          test "$ready" = yes
+          export VM_SSH_USER="$user"
+          export VM_SSH_PORT=22229
+          root="$RUNNER_TEMP/rsyslog-fullconfig-fixture"
+          install -d -m 700 "$root"
+          for case_name in ssh_before_hup ssh_after_hup; do
+            stage="$root/$case_name"
+            install -d -m 700 "$stage"
+            printf 'I_ACKNOWLEDGE_DISPOSABLE_RSYSLOG_VM_ONLY\n' > "$stage/sentinel"
+            chmod 600 "$stage/sentinel"
+            if timeout 65s python3 -B tools/t2_relay51_rsyslog_fullconfig_vm.py --stage "$stage" \
+              > "ssh-artifacts/$case_name.stdout" 2> "ssh-artifacts/$case_name.stderr"; then case_rc=0; else case_rc=$?; fi
+            printf '%s\n' "$case_rc" > "ssh-artifacts/$case_name.exit"
+          done
+          if timeout 15s tar -cf ssh-artifacts/stages.tar -C "$RUNNER_TEMP" rsyslog-fullconfig-fixture; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > ssh-artifacts/stages-tar.exit
+          test "$tar_rc" -eq 0
+          for case_name in ssh_before_hup ssh_after_hup; do
+            test "$(cat "ssh-artifacts/$case_name.exit")" = 0
+            test -s "$root/$case_name/rsyslog.terminal"
+            test -s "$root/$case_name/reader.terminal"
+          done
+          grep -qx 'ssh_caller_loss_before_hup_recovered=passed' ssh-artifacts/ssh_before_hup.stdout
+          grep -qx 'ssh_caller_loss_after_hup_recovered=passed' ssh-artifacts/ssh_after_hup.stdout
+          for case_name in ssh_before_hup ssh_after_hup; do
+            test -s "$root/$case_name/transport.owner"
+            test -s "$root/$case_name/ssh.${case_name#ssh_}.owner"
+            test -s "$root/$case_name/ssh.${case_name#ssh_}.terminal"
+            test -s "$root/$case_name/message-delivery.json"
+            test -s "$root/$case_name/old.delta"
+          done
+          printf '%s\n' 'No T2 contact. This exercises localhost SSH caller loss only; not QSDK, target transport, or event-loss qualification.' > ssh-artifacts/scope.txt
+      - name: Hash all available raw files
+        if: always()
+        shell: bash
+        run: |
+          find ssh-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > ssh-artifacts/SHA256SUMS
+      - name: Upload raw results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-ssh-loss-vm
+          path: ssh-artifacts/
+          if-no-files-found: error
