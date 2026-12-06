@@ -15,11 +15,12 @@
 
 struct udp_independent_lock {
     int dir_fd, lock_fd;
-    int held;
+    int held, consumed, poisoned;
     dev_t dir_dev, lock_dev, identity_dev;
     ino_t dir_ino, lock_ino, identity_ino;
     char path[192], identity[256];
 };
+#define UDP_LOCK_INITIALIZER {.dir_fd=-1,.lock_fd=-1}
 
 static int udp_lock_decimal(const char *s, uint64_t *out) {
     if (!s || !*s) return -1;
@@ -43,6 +44,22 @@ static int udp_lock_close(struct udp_independent_lock *a) {
     if (a->dir_fd>=0) close(a->dir_fd);
     a->lock_fd=a->dir_fd=-1; a->held=0;
     return 0;
+}
+
+static int udp_lock_single_thread(void) {
+    DIR *tasks=opendir("/proc/self/task");
+    if (!tasks) return -1;
+    unsigned count=0; struct dirent *entry; int ok=0;
+    errno=0;
+    while ((entry=readdir(tasks))!=NULL) {
+        uint64_t tid;
+        if (udp_lock_decimal(entry->d_name,&tid)) continue;
+        if (++count>1) { ok=-1; break; }
+        errno=0;
+    }
+    if (!entry && errno) ok=-1;
+    if (closedir(tasks)) ok=-1;
+    return count==1 ? ok : -1;
 }
 
 /* Any inherited descriptor for the same inode could refer to the
@@ -74,8 +91,11 @@ static int udp_lock_no_inherited_alias(const struct udp_independent_lock *a) {
 
 static int udp_lock_open_inner(struct udp_independent_lock *a, const char *nonce,
                                const char *boot) {
-    memset(a,0,sizeof(*a)); a->dir_fd=-1; a->lock_fd=-1;
-    if (!nonce || strlen(nonce)!=32 || !boot || strlen(boot)!=36) return -1;
+    if (a->consumed || a->held || a->poisoned ||
+        a->dir_fd!=-1 || a->lock_fd!=-1) return -1;
+    a->consumed=1;
+    if (!nonce || strlen(nonce)!=32 || !boot || strlen(boot)!=36 ||
+        udp_lock_single_thread()) return -1;
     for (const char *p=nonce; *p; ++p)
         if (!((*p>='0' && *p<='9') || (*p>='a' && *p<='f'))) return -1;
     /* The launcher closes FD9. Inheriting its flock OFD would bypass
@@ -132,6 +152,10 @@ static int udp_lock_open_inner(struct udp_independent_lock *a, const char *nonce
 
 static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
                          const char *boot) {
+    /* Caller must initialize exactly once with UDP_LOCK_INITIALIZER. A
+     * rejected reuse never closes descriptors belonging to that caller. */
+    if (!a || a->consumed || a->held || a->poisoned ||
+        a->dir_fd!=-1 || a->lock_fd!=-1) return -1;
     int rc=udp_lock_open_inner(a,nonce,boot);
     if (rc) udp_lock_close(a);
     return rc;
@@ -139,10 +163,13 @@ static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
 
 /* A new openat creates a distinct open file description. All caller
  * authority checks and sendto must execute between these calls. */
+static int udp_lock_drop(struct udp_independent_lock *a);
 static int udp_lock_take(struct udp_independent_lock *a) {
     struct stat fd,path,dir,dir_path,id,id_path;
-    if (a->held || a->lock_fd<0 || a->dir_fd<0) return -1;
+    if (!a->consumed || a->held || a->poisoned ||
+        a->lock_fd<0 || a->dir_fd<0 || udp_lock_single_thread()) return -1;
     if (flock(a->lock_fd,LOCK_EX|LOCK_NB)) return -1;
+    a->held=1;
     if (fstat(a->lock_fd,&fd) ||
         fstatat(a->dir_fd,"tx.lock",&path,AT_SYMLINK_NOFOLLOW) ||
         fstat(a->dir_fd,&dir) || lstat(a->path,&dir_path) ||
@@ -153,7 +180,7 @@ static int udp_lock_take(struct udp_independent_lock *a) {
         (dir_path.st_mode&07777)!=0700 ||
         dir.st_dev!=a->dir_dev || dir.st_ino!=a->dir_ino ||
         dir_path.st_dev!=a->dir_dev || dir_path.st_ino!=a->dir_ino) {
-        flock(a->lock_fd,LOCK_UN); return -1;
+        (void)udp_lock_drop(a); return -1;
     }
     int identity_fd=openat(a->dir_fd,"tx.lock.identity",
                            O_RDONLY|O_NONBLOCK|O_NOFOLLOW|O_CLOEXEC);
@@ -169,16 +196,18 @@ static int udp_lock_take(struct udp_independent_lock *a) {
             got<1 || got>=(ssize_t)sizeof(line) || line[got-1]!='\n' ||
             !eof;
     if (identity_fd>=0) close(identity_fd);
-    if (bad) { flock(a->lock_fd,LOCK_UN); return -1; }
+    if (bad) { (void)udp_lock_drop(a); return -1; }
     line[got-1]=0;
-    if (strcmp(line,a->identity)) { flock(a->lock_fd,LOCK_UN); return -1; }
-    a->held=1;
+    if (strcmp(line,a->identity)) { (void)udp_lock_drop(a); return -1; }
     return 0;
 }
 
 static int udp_lock_drop(struct udp_independent_lock *a) {
     if (!a->held) return -1;
-    if (flock(a->lock_fd,LOCK_UN)) return -1;
+    if (flock(a->lock_fd,LOCK_UN)) {
+        a->poisoned=1;
+        return -1;
+    }
     a->held=0;
     return 0;
 }

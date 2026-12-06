@@ -116,6 +116,19 @@ STOP/deadline, and syscall timestamps in a disposable guest. A candidate
 must pass the reviewed 1.924 ms packet schedule and STOP faults before any
 loaded target pilot.
 
+For the next fast-path experiment, budget the distinct-OFD lock, a fresh
+canonical STOP/transaction-generation marker check, guardian/epoch cutoff,
+and nonblocking send as one critical section. Measure average below 100 µs,
+p99 below 250 µs, and worst below 1 ms on the intended hardware before
+admitting the 1.924 ms schedule. These are proposed admission budgets, not
+measured results. STOP must commit its marker under the same lock and receive
+a separate no-more-send acknowledgment after the helper has left any send
+critical section. The safety claim is no `sendto` syscall after that ACK;
+packets already queued by the kernel may egress later. Any stale image,
+generation or path must fail closed, and the fast binding needs independent
+proof against replacement and reboot before omitting full file scans from
+each packet.
+
 Before any integrated send test, a fresh guest must prove that helper and
 watcher/STOP have independent open file descriptions: while the watcher
 holds its pinned FD9 lock, the separately opened helper descriptor cannot
