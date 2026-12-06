@@ -1,0 +1,117 @@
+name: T2 relay rsyslog prefix localhost SSH faults
+
+on:
+  push:
+    branches:
+      - test/t2-relay51-rsyslog-prefix-host-faults-20261206
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-prefix-loopback.yml
+      - tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-rsyslog-prefix-loopback-20261206
+  cancel-in-progress: false
+
+jobs:
+  localhost-ssh:
+    if: github.ref == 'refs/heads/test/t2-relay51-rsyslog-prefix-host-faults-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare failure-safe local receipts
+        shell: bash
+        run: |
+          mkdir -p loopback-artifacts
+          printf 'run=%s\ncommit=%s\nscope=localhost-ssh-only-no-t2\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > loopback-artifacts/layout.txt
+      - name: Ephemeral localhost SSH pacing and caller-loss faults
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py | cut -d' ' -f1)" = eb71b36252ebe2db3c6f5423f88664f02544aad6f6a65276461c48dc26875b9e
+          test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = a7b225a4c7ccab7bcab8c38cf171203da1bc80de1976f63d0c62f27a83f9a9a7
+          test "$(sha256sum tools/t2-relay51-rsyslog-recovery-host.py | cut -d' ' -f1)" = 8867b9b434ecabd77c99139b4b8379e76c00d7153a97aeb1fd4143aa33b2085e
+          sha256sum tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py \
+            tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/t2-relay51-rsyslog-recovery-host.py \
+            > loopback-artifacts/source-sha256.txt
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          ast.parse(Path('tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py').read_text())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openssh-server
+          sudo mkdir -p /run/sshd
+          private="$RUNNER_TEMP/prefix-loopback-$GITHUB_RUN_ID"
+          install -d -m 700 "$private"
+          install -d -m 700 "$private/fixture"
+          ssh-keygen -q -t ed25519 -N '' -f "$private/hostkey"
+          ssh-keygen -q -t ed25519 -N '' -f "$private/client"
+          cp "$private/client.pub" "$private/authorized_keys"
+          printf '[127.0.0.1]:22229 %s\n' "$(cat "$private/hostkey.pub")" > "$private/known_hosts"
+          printf 'I_ACKNOWLEDGE_LOOPBACK_SSH_FAULTS_ONLY\n' > "$private/sentinel"
+          chmod 600 "$private/hostkey" "$private/client" "$private/authorized_keys" "$private/known_hosts" "$private/sentinel"
+          user=$(id -un)
+          cat > "$private/sshd.conf" <<EOF
+          Port 22229
+          ListenAddress 127.0.0.1
+          HostKey $private/hostkey
+          AuthorizedKeysFile $private/authorized_keys
+          PidFile $private/sshd.pid
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PubkeyAuthentication yes
+          UsePAM no
+          StrictModes no
+          AllowUsers $user
+          LogLevel VERBOSE
+          EOF
+          chmod 600 "$private/sshd.conf"
+          sudo /usr/sbin/sshd -t -f "$private/sshd.conf"
+          timeout 150s sudo -n /usr/sbin/sshd -D -e -f "$private/sshd.conf" > loopback-artifacts/sshd.stdout 2> loopback-artifacts/sshd.stderr &
+          daemon=$!
+          trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 20); do
+            if ssh -F /dev/null -i "$private/client" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$private/known_hosts" \
+              -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=2 \
+              -p 22229 "$user@127.0.0.1" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          printf '%s\n' "$ready" > loopback-artifacts/sshd-ready.txt
+          if [ "$ready" = yes ]; then
+            if timeout 120s python3 -B tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py run \
+              --out "$private/fixture" --key "$private/client" --known "$private/known_hosts" \
+              --sentinel "$private/sentinel" --port 22229 --user "$user" \
+              > loopback-artifacts/fixture.stdout 2> loopback-artifacts/fixture.stderr; then fixture_rc=0; else fixture_rc=$?; fi
+          else
+            fixture_rc=99
+          fi
+          printf '%s\n' "$fixture_rc" > loopback-artifacts/fixture.exit
+          if timeout 15s tar -cf loopback-artifacts/fixture.tar -C "$private" fixture; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > loopback-artifacts/fixture-tar.exit
+          test "$ready" = yes
+          test "$fixture_rc" -eq 0
+          test "$tar_rc" -eq 0
+          for marker in loopback_64mib_paced loopback_health_abort loopback_caller_loss_terminal; do
+            grep -qx "$marker=passed" loopback-artifacts/fixture.stdout
+          done
+          printf '%s\n' 'Localhost SSH only; no target transfer, no remote device guardian, no handoff.' > loopback-artifacts/scope.txt
+      - name: Hash available raw evidence
+        if: always()
+        shell: bash
+        run: |
+          find loopback-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > loopback-artifacts/SHA256SUMS
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-prefix-loopback
+          path: loopback-artifacts/
+          if-no-files-found: error
