@@ -1,0 +1,88 @@
+name: T2 relay rsyslog parser properties disposable VM
+
+on:
+  push:
+    branches: [test/t2-relay51-rsyslog-parse-vm-20261206]
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-parse-vm.yml
+      - tools/t2_relay51_rsyslog_fullconfig_vm.py
+      - tools/t2_relay51_rsyslog_parse_vm.py
+
+permissions:
+  contents: read
+
+jobs:
+  parse-vm:
+    if: github.ref == 'refs/heads/test/t2-relay51-rsyslog-parse-vm-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize raw artifact
+        shell: bash
+        run: |
+          mkdir -p parse-artifacts
+          printf 'run=%s\ncommit=%s\nscope=disposable-parser-only-no-t2\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > parse-artifacts/layout.txt
+      - name: Pin source and collect exact parsed properties
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py tools/t2_relay51_rsyslog_parse_vm.py > parse-artifacts/source.sha256
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 7851a511b3e691d0b9c3ccade0e26998623f2fdcb7c852f84e1971a113caf66a
+          test "$(sha256sum tools/t2_relay51_rsyslog_parse_vm.py | cut -d' ' -f1)" = ef9132e6609e6f86feb3d2be2637cef8537eb0e0571e0cc73e75fde2f354f7dc
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for path in ('tools/t2_relay51_rsyslog_fullconfig_vm.py',
+                       'tools/t2_relay51_rsyslog_parse_vm.py'):
+              ast.parse(Path(path).read_text())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rsyslog iproute2
+          command -v rsyslogd > parse-artifacts/rsyslog.path
+          rsyslogd -v > parse-artifacts/rsyslog.version
+          original_rsyslogd="$(command -v rsyslogd)"
+          sha256sum "$original_rsyslogd" > parse-artifacts/rsyslog.sha256
+          vm_bin="$RUNNER_TEMP/rsyslog-parse-bin"
+          test ! -e "$vm_bin" && test ! -L "$vm_bin"
+          install -d -m 700 "$vm_bin"
+          install -m 700 "$original_rsyslogd" "$vm_bin/rsyslogd"
+          test "$(sha256sum "$original_rsyslogd" | cut -d' ' -f1)" = "$(sha256sum "$vm_bin/rsyslogd" | cut -d' ' -f1)"
+          export VM_RSYSLOGD_COPY="$vm_bin/rsyslogd"
+          export PATH="$vm_bin:$PATH"
+          test "$(command -v rsyslogd)" = "$VM_RSYSLOGD_COPY"
+          ip -4 -o addr show > parse-artifacts/network.before
+          ! grep -Eq '10\.255\.255\.|192\.168\.24\.|\b(wmbh[0-9]+|ath[0-9]+|eth5)\b' parse-artifacts/network.before
+          root="$RUNNER_TEMP/rsyslog-fullconfig-fixture"
+          test ! -e "$root" && test ! -L "$root"
+          install -d -m 700 "$root"
+          stage="$root/normal"
+          install -d -m 700 "$stage"
+          printf 'I_ACKNOWLEDGE_DISPOSABLE_RSYSLOG_VM_ONLY\n' > "$stage/sentinel"
+          chmod 600 "$stage/sentinel"
+          if timeout 30s python3 -B tools/t2_relay51_rsyslog_parse_vm.py --stage "$stage" \
+            > parse-artifacts/fixture.stdout 2> parse-artifacts/fixture.stderr; then fixture_rc=0; else fixture_rc=$?; fi
+          printf '%s\n' "$fixture_rc" > parse-artifacts/fixture.rc
+          ip -4 -o addr show > parse-artifacts/network.after
+          if timeout 10s tar -cf parse-artifacts/stage.tar -C "$RUNNER_TEMP" rsyslog-fullconfig-fixture; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > parse-artifacts/tar.rc
+          test "$tar_rc" -eq 0
+          test "$fixture_rc" -eq 0
+          cmp parse-artifacts/network.before parse-artifacts/network.after
+          test -s "$stage/rsyslog.terminal"
+          test -s "$stage/parsed.final.json"
+          grep -qx 'parser_property_receipt=passed' parse-artifacts/fixture.stdout
+      - name: Hash available raw receipts
+        if: always()
+        shell: bash
+        run: |
+          find parse-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > parse-artifacts/SHA256SUMS
+      - name: Upload raw receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-parse-vm
+          path: parse-artifacts/
+          if-no-files-found: error
