@@ -5,13 +5,13 @@ umask 077
 [ "$#" -eq 3 ] || exit 2
 default=$1; macro=$2; out=$3
 fail() { echo "holeprobe_vm_error=$1" >&2; exit 3; }
-nested=no; renamed=no; added=no; eth1_changed=no; eth1_up=no
+nested=no; renamed=no; added=no; eth2_changed=no; eth2_up=no
 cleanup() {
     rc=$?
     trap - EXIT HUP INT TERM
     if [ "$added" = yes ]; then ip addr del 10.99.99.250/32 dev lo || rc=3; fi
-    if [ "$renamed" = yes ]; then ip link set wmbh1 name eth1 || rc=3; fi
-    if [ "$eth1_changed" = yes ] && [ "$eth1_up" = yes ]; then ip link set eth1 up || rc=3; fi
+    if [ "$renamed" = yes ]; then ip link set wmbh1 name eth2 || rc=3; fi
+    if [ "$eth2_changed" = yes ] && [ "$eth2_up" = yes ]; then ip link set eth2 up || rc=3; fi
     if [ "$nested" = yes ]; then umount "$stage2" || rc=3; fi
     if [ -d "$out" ]; then printf '%s\n' "$rc" > "$out/fixture.exit"; fi
     exit "$rc"
@@ -84,19 +84,23 @@ stage3=/tmp/wmesh-rsyslog-holeprobe-$nonce3
 mkdir -m 0700 "$stage3"
 printf 'VM_ONLY %s %s\n' "$boot" "$nonce3" > "$stage3/.vm-sentinel"
 chmod 0600 "$stage3/.vm-sentinel"
-[ -e /sys/class/net/eth1 ] || fail second_virtio_missing
-eth1_line=$(ip -o link show eth1) || fail second_link_read
-case "$eth1_line" in *'<UP,'*|*',UP,'*|*',UP>'*) eth1_up=yes;; esac
-ip link set eth1 down || fail second_down
-eth1_changed=yes
-ip link set eth1 name wmbh1 || fail second_rename
+[ -e /sys/class/net/eth2 ] || fail third_virtio_missing
+eth2_line=$(ip -o link show eth2) || fail third_link_read
+eth2_addr=$(ip -4 -o addr show eth2) || fail third_addr_read
+[ -z "$eth2_addr" ] || fail third_nic_has_address
+routes_before=$(cat "$out/routes.before") || fail third_route_read
+case "$routes_before" in *' dev eth2 '*) fail third_nic_has_route;; esac
+case "$eth2_line" in *'<UP,'*|*',UP,'*|*',UP>'*) eth2_up=yes;; esac
+ip link set eth2 down || fail third_down
+eth2_changed=yes
+ip link set eth2 name wmbh1 || fail third_rename
 renamed=yes
 if "$macro" private "$nonce3" "$boot" > "$out/t2-interface.stdout" 2> "$out/t2-interface.stderr"; then rc=0; else rc=$?; fi
 printf '%s\n' "$rc" > "$out/t2-interface.exit"
-ip link set wmbh1 name eth1 || fail second_restore
+ip link set wmbh1 name eth2 || fail third_restore
 renamed=no
-if [ "$eth1_up" = yes ]; then ip link set eth1 up || fail second_up_restore; fi
-eth1_changed=no
+if [ "$eth2_up" = yes ]; then ip link set eth2 up || fail third_up_restore; fi
+eth2_changed=no
 [ "$rc" -eq 3 ] && [ ! -e "$stage3/sample" ] || fail t2_interface
 echo 't2_interface_rejected=passed'
 

@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           cat > holeprobe-artifacts/source-pins.expected <<'PINS'
           4aaf31995b8005b3c449df501007772bab514bc6e6dc2fa0c73ead3256d29d78  tools/t2-relay51-holeprobe-private-vm.c
-          d42dc049f0a17826381565fd660de8afa9176f0e18211056c9dee0625ed9ebc6  tools/test_t2_relay51_holeprobe_vm.sh
+          18cccd4044469e0a65f435970f251295482c4fceaf4ca951ac09736e7d465fe1  tools/test_t2_relay51_holeprobe_vm.sh
           786ecf85ceb0ccf8fdad582c66e8604e5923ba071b26823e88c5e21ba246d853  tools/t2-relay51-holeprobe-qsdksmoke-plan.md
           PINS
           sha256sum -c holeprobe-artifacts/source-pins.expected > holeprobe-artifacts/source-pins.stdout 2> holeprobe-artifacts/source-pins.stderr
@@ -70,6 +70,7 @@ jobs:
             -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
             -device virtio-net-pci,netdev=n0 \
             -netdev user,id=n1,net=192.168.2.0/24 -device virtio-net-pci,netdev=n1 \
+            -netdev user,id=n2,net=192.168.3.0/24 -device virtio-net-pci,netdev=n2 \
             -serial file:holeprobe-artifacts/serial.log -daemonize -pidfile vm.pid
           trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
           ready=no
