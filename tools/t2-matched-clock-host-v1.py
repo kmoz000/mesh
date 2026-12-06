@@ -29,13 +29,13 @@ EXPECTED_PATHS = {
     "leaf": WORKSPACE / "docs/validation/evidence/t2-matched-clock-leaf-vm-run47577444744/clock-leaf",
     "udp": WORKSPACE / "docs/validation/evidence/t2-matched-udp-clock-arm-run47574439106/t2-matched-udp-clock-arm/t2-matched-service-udp-clock",
     "rtt": WORKSPACE / "docs/validation/evidence/t2-matched-service-static-arm64-2026-12-05/binaries/t2-matched-service-icmp-rtt",
-    "guardian": Path("/tmp/wmesh-clock-host-source-20261205/tools/t2-matched-clock-guardian-target.sh"),
-    "init_template": Path("/tmp/wmesh-clock-host-source-20261205/tools/t2-matched-clock-guardian-target.init"),
+    "guardian": Path("/tmp/wmesh-clock-transact-host-20261206/tools/t2-matched-clock-guardian-target.sh"),
+    "init_template": Path("/tmp/wmesh-clock-transact-host-20261206/tools/t2-matched-clock-guardian-target.init"),
 }
 LEAF_SHA = "156d1f5b86b344b7295babf0e0bcb386434911b70acf414d2df367df7e89d946"
 UDP_SHA = "adfa144d027adeac886eeac2d877bf39a0133db883cb13c3983676dd30505e84"
 RTT_SHA = "f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b"
-GUARD_SHA = "cb2a3cfeee763080ca93a1545f4b3c2274b3d9c94d8b4517745127c713e1affb"
+GUARD_SHA = "6d1d48b4ced1fc19696360241bb8c98bccd686f797df2937741a103949053c71"
 INIT_SHA = "ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740"
 KNOWN_SHA = "86f49f1e26e9984368ed0963a710b9745e17768c508dbf78b5e48954a287bdf6"
 KNOWN39_SHA = "8b63e5b219ab35332a9fd168fb54de2e78ff42e8bf2863d77faf467d15184f7c"
@@ -162,6 +162,17 @@ def validate_39(raw: bytes, expected_boot: str) -> None:
     if "1 packets received" not in raw.decode("ascii"):
         raise ClockError("relay39_ping")
 
+def transact_result(raw: bytes, boot: str, nonce: str, role: str) -> tuple[int, int]:
+    if not raw.endswith(b"\n") or raw.count(b"\n") != 1:
+        raise ClockError("transact_result_shape")
+    fields = raw.decode("ascii").removesuffix("\n").split(" ")
+    if len(fields) != 6 or fields[:4] != ["transact_disarmed", boot, nonce, role] or not all(
+        UINT.fullmatch(value) and int(value) > 1 for value in fields[4:]):
+        raise ClockError("transact_result_identity")
+    if raw != (" ".join(fields) + "\n").encode("ascii"):
+        raise ClockError("transact_result_canonical")
+    return int(fields[4]), int(fields[5])
+
 def tmp_available_kib(raw: bytes) -> int:
     lines = raw.decode("ascii").strip().splitlines()
     if len(lines) != 2 or "Available" not in lines[0]:
@@ -188,7 +199,7 @@ def wired_ssh_connection(raw: bytes) -> None:
 def stage_allowlist(role: str, service: str) -> set[str]:
     names = {".host-owner", "leaf", "udp-clock", "icmp-rtt", "guardian.sh", service,
              "deadline", "decision.lock", "watch.initial", "watch.ready", "service.owned",
-             "stop.request", "complete", "stopped", "disarmed", "quarantine",
+             "stop.request", "complete", "stopped", "disarmed", "transact.owner", "transact.receipt", "quarantine",
              "service.stop.intent", "service.stop.owner", "service.stop.done",
              "terminal.service.json", "terminal.watch.proc", "terminal.stop-client.proc"}
     for label in (role + "-udp", role + "-rtt"):
@@ -696,10 +707,10 @@ class Run:
     def service(self, role: str) -> str:
         return f"wmesh-clock-abi-{role}-{self.nonce}-watch"
 
-    def guard(self, role: str, action: str, label: str) -> bytes:
+    def guard(self, role: str, action: str, label: str, timeout: float = SSH_SECONDS) -> bytes:
         self.require_live()
         cmd = shlex.join([self.stage_path() + "/guardian.sh", action, role, self.nonce])
-        return self.call(role, label, cmd)
+        return self.call(role, label, cmd, timeout=timeout)
     def read_text(self, role: str, label: str, command: str) -> str:
         return self.call(role, label, command).decode("ascii")
 
@@ -975,29 +986,29 @@ class Run:
         self.event("init_start_intent", role=role, service=self.service(role), boot=self.boot[role])
         self.armed.add(role)
         self.call(role, "init-start", f"set -eu; test -f {stage}/.host-owner; {service} start")
-        self.guard(role, "ready", "guard-ready")
-        self.active_guard(role)
-        self.event("armed", role=role)
+        self.event("init_started", role=role)
 
     def complete_and_stop(self, role: str) -> None:
         self.require_live()
-        self.wait_receipt(role, "complete", 35)
-        self.require_pair(role, "complete")
-        self.active_guard(role)
-        self.guard(role, "stop", "guard-stop")
-        self.require_pair(role, "stop.request")
-        self.wait_receipt(role, "stopped", 8)
-        self.require_pair(role, "stopped")
-        self.active_guard(role)
-        self.guard(role, "verify", "guard-verify")
-        watch = self.active_guard(role)
-        self.guard(role, "disarm", "guard-disarm")
+        # Target actor owns the timing-critical complete/stop/verify/disarm
+        # sequence. All raw receipts are audited after this one SSH returns.
+        raw = self.guard(role, "transact", "guard-transact", timeout=65)
+        watch = transact_result(raw, self.boot[role], self.nonce, role)
+        transact_owner = self.owner(role, "transact.owner")
+        expected_transact = (f"{self.boot[role]} {self.nonce} {role} {watch[0]} {watch[1]}\n").encode("ascii")
+        if self.receipt(role, "transact.receipt") != expected_transact:
+            raise ClockError("transact_receipt_mismatch")
+        for name in ("complete", "stop.request", "stopped"):
+            self.require_pair(role, name)
+        if self.owner(role, "watch.ready") != watch or self.owner(
+            role, "service.owned", service=True) != watch:
+            raise ClockError("transact_owner_mismatch")
         disarmed = self.receipt(role, "disarmed").decode("ascii").strip().split()
         if disarmed != [self.boot[role], self.nonce, str(watch[0]), str(watch[1])]:
             raise ClockError("disarmed_receipt")
         self.require_terminal(role, "watch", watch)
+        self.require_terminal(role, "transact", transact_owner)
         self.service_absent(role)
-        self.armed.discard(role)
         labels = ("root-udp", "root-rtt") if role == "root" else ("relay-udp", "relay-rtt")
         for label in labels:
             owner = self.owner(role, "child." + label + ".owner")
@@ -1012,6 +1023,7 @@ class Run:
         for name in ("terminal.service.json", "terminal.watch.proc", "terminal.stop-client.proc",
                      "terminal.child." + labels[0] + ".proc", "terminal.child." + labels[1] + ".proc"):
             self.receipt(role, name)
+        self.armed.discard(role)
         self.event("disarmed", role=role)
 
     def retire(self, role: str) -> None:
@@ -1107,7 +1119,7 @@ class Run:
                         self.event("post_fault_readback_budget_exhausted")
                         return
             if role in self.boot:
-                for name in (".host-owner", "watch.ready", "service.owned",
+                for name in (".host-owner", "watch.ready", "service.owned", "transact.owner",
                              "child." + role + "-udp.owner", "child." + role + "-rtt.owner"):
                     try:
                         raw = self.receipt(role, name, timeout=read_budget(), deadline=deadline)

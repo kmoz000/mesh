@@ -16,6 +16,21 @@ SPEC.loader.exec_module(WATCH)
 
 
 class WatchdogFixture(unittest.TestCase):
+    def test_explicit_900_second_bound_and_901_rejection(self):
+        args = ["watchdog", "--host", "/tmp/inert-host", "--receipt-dir", "/tmp/inert.receipt",
+                "--wall-seconds", "900", "--", "--run-token", WATCH.RUN_TOKEN]
+        with mock.patch.object(sys, "argv", args), \
+             mock.patch.object(WATCH, "validate_host"), \
+             mock.patch.object(WATCH, "supervise", return_value=0) as supervise:
+            self.assertEqual(WATCH.main(), 0)
+        self.assertEqual(supervise.call_args.args[2], 900)
+        args[args.index("900")] = "901"
+        with mock.patch.object(sys, "argv", args), \
+             mock.patch.object(WATCH, "supervise") as supervise:
+            with self.assertRaisesRegex(WATCH.WatchError, "watchdog_bound_or_path"):
+                WATCH.main()
+        supervise.assert_not_called()
+
     def worker(self, directory: Path, body: str) -> list[str]:
         script = directory / "inert-worker.py"
         script.write_text(body)

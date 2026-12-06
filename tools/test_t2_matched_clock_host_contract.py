@@ -42,12 +42,18 @@ class Transcript(host.Run):
             return b"123\n"
         if label == "launch-margin":
             return b"40\n"
+        if label == "guard-transact":
+            return f"transact_disarmed {BOOT} {NONCE} {role} 321 90123\n".encode()
         if label.startswith("poll-"):
             return b"present\n"
         if label == "active-watch":
             return live_stat(321, 90123)
         if label.startswith("terminal-") and label != "terminal-service":
-            return live_stat(401, 90200) if self.fault == "live_child" and label.endswith("-udp") else b"absent\n"
+            if self.fault == "live_child" and label.endswith("-udp"):
+                return live_stat(401, 90200)
+            if self.fault == "live_transact" and label == "terminal-transact":
+                return live_stat(331, 90133)
+            return b"absent\n"
         if label == "terminal-service":
             return b'{"foreign":{}}\n' if self.fault == "foreign_service" else b"{}\n"
         if label == "retire":
@@ -71,8 +77,12 @@ class Transcript(host.Run):
             return f"{BOOT} {NONCE} 321 90123\n".encode()
         if name == "service.owned":
             return f"{BOOT} {NONCE} 321 90123 {self.service(role)}\n".encode()
+        if name == "transact.owner":
+            return f"{BOOT} {NONCE} 331 90133\n".encode()
         if name in {"complete", "stop.request", "stopped"}:
             return b"foreign\n" if self.fault == "bad_stop" and name == "stop.request" else pair
+        if name == "transact.receipt":
+            return b"foreign\n" if self.fault == "bad_transact_receipt" else f"{BOOT} {NONCE} {role} 321 90123\n".encode()
         if name == "disarmed":
             return b"foreign\n" if self.fault == "bad_disarmed" else f"{BOOT} {NONCE} 321 90123\n".encode()
         if name.startswith("child.") and name.endswith(".owner"):
@@ -106,13 +116,16 @@ class HostContract(unittest.TestCase):
         names = [(kind, name) for kind, name, _ in run.steps]
         self.assertLess(names.index(("event", "stage_create_intent")), names.index(("call", "stage-create")))
         self.assertLess(names.index(("event", "init_start_intent")), names.index(("call", "init-start")))
+        self.assertLess(names.index(("call", "guard-transact")), names.index(("receipt", "disarmed")))
         for name in ("terminal.service.json", "terminal.watch.proc", "terminal.stop-client.proc",
                      "terminal.child.root-udp.proc", "terminal.child.relay-rtt.proc"):
             self.assertIn(("receipt", name), names)
+        self.assertIn(("receipt", "transact.owner"), names)
 
     def test_lost_replies_and_terminal_mismatch_quarantine(self):
-        for fault in ("stage-create", "init-start", "bad_stop", "bad_disarmed",
-                      "foreign_service", "bad_stdout", "live_child"):
+        for fault in ("stage-create", "init-start", "guard-transact", "bad_transact_receipt",
+                      "bad_stop", "bad_disarmed",
+                      "foreign_service", "bad_stdout", "live_child", "live_transact"):
             with self.subTest(fault=fault):
                 run = Transcript(fault)
                 with self.assertRaises((host.ClockError, AssertionError)):

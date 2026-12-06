@@ -159,6 +159,15 @@ class Contract(unittest.TestCase):
             with self.assertRaisesRegex(host.ClockError, "relay39_route"):
                 host.validate_39(bad, boot)
 
+    def test_transact_result_exact_owner_and_canonical_output(self):
+        good = f"transact_disarmed {BOOT} {NONCE} root 321 90123\n".encode()
+        self.assertEqual(host.transact_result(good, BOOT, NONCE, "root"), (321, 90123))
+        for bad in (good.replace(b"root", b"relay"), good.replace(b"321", b"0"),
+                    good.replace(b"90123", b"90124\nextra"), good + b"extra\n",
+                    good.replace(b" root ", b"  root ")):
+            with self.assertRaises(host.ClockError):
+                host.transact_result(bad, BOOT, NONCE, "root")
+
     def test_tmp_headroom_gate_parser(self):
         row = b"Filesystem 1024-blocks Used Available Capacity Mounted on\ntmpfs 900000 799716 100284 89% /tmp\n"
         self.assertEqual(host.tmp_available_kib(row), 100284)
