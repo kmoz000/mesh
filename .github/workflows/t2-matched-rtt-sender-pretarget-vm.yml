@@ -38,7 +38,7 @@ jobs:
           test "$(sha256sum tools/t2-matched-rtt-packet-observer-vm.c | cut -d' ' -f1)" = e78bc9413e7f916bb5f7343f276bc2aa17fdf5fdd9fa90595a6bf44e4ba0b830
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = a9b032677ab3cb234122de9500c00d9d8dab9a3e0a65dcd66530317e650a8d15
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
-          test "$(sha256sum tools/test_t2_matched_rtt_sender_pretarget_vm.sh | cut -d' ' -f1)" = 532e15171329bce379ca4dd0ab5b1dc985471a78c6609e618a4b1dd4f932c307
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_pretarget_vm.sh | cut -d' ' -f1)" = 96d9a6d71db4f73d94edb778b396e984eddf50333be86d4e834108bc28db0084
           sh -n tools/test_t2_matched_rtt_sender_pretarget_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
@@ -132,7 +132,12 @@ jobs:
           test -s "$raw/service.active.json" && test "$(cat "$raw/service.terminal.json")" = '{}'
           test "$(cat "$raw/transaction.rc")" -ne 0
           for item in child transaction watcher; do grep -Eq '^[0-9]+ [0-9]+ absent$' "$raw/terminal.$item.proc"; done
-          grep -q '^icmp_source_packets=0 ' "$raw/observer.pretarget"
+          grep -Eq '^icmp_source_packets=0 other_icmp=0 start_ns=[0-9]+ end_ns=[0-9]+$' "$raw/observer.pretarget"
+          for role in watcher transaction; do
+            test "$(cat "$raw/$role/fd9.type")" = 'regular file'
+            cmp -s "$raw/$role/fd9.stat" "$raw/lock.stat"
+            grep -q '^flags:' "$raw/$role/fd9.info"
+          done
           test "$(cat "$raw/calibration.rc")" -eq 3
           (cd pretarget-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > pretarget-artifacts/SHA256SUMS
           (cd pretarget-artifacts && sha256sum -c SHA256SUMS)

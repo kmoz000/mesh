@@ -56,6 +56,32 @@ wait_file() {
         sleep 1
     done
 }
+lock_snapshot() {
+    role=$1; pid=$2; start=$3
+    live "$pid" "$start" || return 1
+    owned "$state/tx.lock" 600 && owned "$state/tx.lock.identity" 600 || return 1
+    lock_stat=$(stat -c '%d:%i:%u:%g:%a:%h' "$state/tx.lock") || return 1
+    state_pair=$(stat -c '%d:%i' "$state") || return 1
+    lock_pair=$(stat -c '%d:%i' "$state/tx.lock") || return 1
+    read -r lb ln sd si ld li < "$state/tx.lock.identity" || return 1
+    [ "$(cat "$state/tx.lock.identity")" = "$boot $trial $sd $si $ld $li" ] &&
+        [ "$lb" = "$boot" ] && [ "$ln" = "$trial" ] &&
+        [ "$sd:$si" = "$state_pair" ] && [ "$ld:$li" = "$lock_pair" ] || return 1
+    dest=$out/$role
+    stat -Lc '%d:%i:%u:%g:%a:%h' "/proc/$pid/fd/9" > "$dest/fd9.stat" || return 1
+    [ "$(cat "$dest/fd9.stat")" = "$lock_stat" ] || return 1
+    stat -Lc '%F' "/proc/$pid/fd/9" > "$dest/fd9.type" || return 1
+    [ "$(cat "$dest/fd9.type")" = 'regular file' ] || return 1
+    readlink "/proc/$pid/fd/9" > "$dest/fd9.path" || return 1
+    [ "$(cat "$dest/fd9.path")" = "$state/tx.lock" ] || return 1
+    cat "/proc/$pid/fdinfo/9" > "$dest/fd9.info" || return 1
+    [ "$(grep -c '^flags:' "$dest/fd9.info")" -eq 1 ] || return 1
+    flags=$(awk '$1 == "flags:" { print $2 }' "$dest/fd9.info") || return 1
+    case "$flags" in ''|*[!0-7]*) return 1;; esac
+    [ "$((flags & 3))" -eq 2 ] || return 1
+    live "$pid" "$start" || return 1
+    [ "$(stat -c '%d:%i:%u:%g:%a:%h' "$state/tx.lock")" = "$lock_stat" ] || return 1
+}
 proc_snapshot() {
     role=$1; pid=$2; start=$3
     num "$pid" && num "$start" || return 1
@@ -85,6 +111,7 @@ proc_snapshot() {
             > "$dest/guard-stage.stat" || return 1
         cmp -s "$dest/guard-fd.stat" "$dest/guard-stage.stat" || return 1
         [ "$(stat -c '%u:%g:%a:%h' "$stage/guard.sh")" = 0:0:755:1 ] || return 1
+        lock_snapshot "$role" "$pid" "$start" || return 1
     else
         tr '\000' '\n' < "$dest/cmdline.bin" > "$dest/argv.txt" || return 1
         [ "$(wc -l < "$dest/argv.txt")" -eq 5 ] || return 1
@@ -207,7 +234,8 @@ num "$socket_observed_ns" || fail clock
 sleep 3
 if wait "$observer_pid"; then :; else fail observer_nonzero; fi
 cat "$out/observer.pretarget" || fail observer_read
-grep -q '^icmp_source_packets=0 ' "$out/observer.pretarget" || fail packet_seen
+grep -Eq '^icmp_source_packets=0 other_icmp=0 start_ns=[0-9]+ end_ns=[0-9]+$' \
+    "$out/observer.pretarget" || fail packet_seen
 sed -n 's/.* end_ns=\([0-9][0-9]*\)$/\1/p' "$out/observer.pretarget" \
     > "$out/observer.end_ns" || fail observer_end
 end_ns=$(cat "$out/observer.end_ns") || fail observer_end
