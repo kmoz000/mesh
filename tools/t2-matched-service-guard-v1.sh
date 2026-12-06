@@ -15,6 +15,9 @@ state=/tmp/run/wmesh-matched-service-v1-$role-$trial
 service=wmesh-matched-service-v1-$role-$trial-watch
 helper=$stage/t2-matched-service-udp
 rtt_helper=$stage/t2-matched-service-icmp-rtt
+preopen_helper=$stage/t2-matched-rtt-preopen-vm
+lockfd_helper=$stage/t2-matched-rtt-lockfd
+target_publisher=$stage/t2-matched-rtt-target-publish
 init=$stage/$service
 # VM-compiled ARM64 is pinned here; live stage still requires separate ABI,
 # guard-fault, health and RTT review. This script is source-only.
@@ -64,6 +67,27 @@ grouped_remaining() {
     now=$(mono) || return 1
     [ "$((deadline-now))" -ge "$1" ]
 }
+published_target() {
+    [ "$role" = root ] && file_owned "$state/launch.target" 600 &&
+        file_owned "$state/publish.done" 600 &&
+        [ "$(stat -c '%h' "$state/launch.target" 9>&-)" = 1 ] &&
+        [ "$(stat -c '%h' "$state/publish.done" 9>&-)" = 1 ] || return 1
+    read -r tb tn ta ti tv < "$state/launch.target" || return 1
+    read -r db dn dd di dt < "$state/publish.done" || return 1
+    [ "$tb" = "$boot" ] && [ "$tn" = "$trial" ] &&
+        [ "$ta" = "$(cat "$state/arm" 9>&-)" ] &&
+        [ "$ti" = "$(cat "$state/ifindex.6" 9>&-)" ] && num "$tv" &&
+        [ "$(cat "$state/launch.target" 9>&-)" = "$tb $tn $ta $ti $tv" ] &&
+        [ "$db" = "$boot" ] && [ "$dn" = "$trial" ] &&
+        [ "$(stat -c '%d:%i' "$state/launch.target" 9>&-)" = "$dd:$di" ] &&
+        [ "$dt" = "$tv" ] &&
+        [ "$(cat "$state/publish.done" 9>&-)" = "$db $dn $dd $di $dt" ] ||
+        return 1
+    for temp in "$state"/launch.target.tmp.*; do
+        [ ! -e "$temp" ] && [ ! -L "$temp" ] || return 1
+    done
+    printf '%s\n' "$tv"
+}
 grouped_txn_live() {
     file_owned "$state/transact.owner" 600 &&
         [ "$(stat -c '%h' "$state/transact.owner" 9>&-)" = 1 ] || return 1
@@ -80,15 +104,30 @@ EOF
     [ "$start" = "$os" ] && kill -0 "$op" 2>/dev/null
 }
 lock_take() {
-    [ ! -L "$state/tx.lock" ] || return 1
-    exec 9> "$state/tx.lock" || return 1
+    if [ "$role" = root ]; then
+        [ "${T2_PREOPEN_LOCKFD9:-}" = 1 ] || return 1
+        file_owned "$state/tx.lock.identity" 600 &&
+            [ "$(stat -c '%h' "$state/tx.lock.identity" 9>&-)" = 1 ] || return 1
+        read -r lb ln sd si ld li < "$state/tx.lock.identity" || return 1
+        [ "$lb" = "$boot" ] && [ "$ln" = "$trial" ] &&
+            [ "$(stat -c '%d:%i' "$state" 9>&-)" = "$sd:$si" ] &&
+            [ "$(stat -c '%d:%i' "$state/tx.lock" 9>&-)" = "$ld:$li" ] &&
+            [ "$(stat -L -c '%d:%i' /proc/self/fd/9)" = "$ld:$li" ] ||
+            return 1
+    else
+        [ ! -L "$state/tx.lock" ] || return 1
+        exec 9> "$state/tx.lock" || return 1
+    fi
     i=0
     until flock -n 9; do
-        i=$((i+1)); [ "$i" -le 3 ] || { exec 9>&-; return 1; }
+        i=$((i+1)); [ "$i" -le 3 ] || return 1
         sleep 1
     done
 }
-lock_drop() { exec 9>&-; }
+lock_drop() {
+    flock -u 9 || return 1
+    [ "$role" = root ] || exec 9>&-
+}
 ledger_scan() {
     generation=0; last_watcher=
     for entry in "$state"/watch.gen.*; do
@@ -332,6 +371,12 @@ receipt() {
     [ "$cb" = "$boot" ] && [ "$cn" = "$(cat "$state/nonce")" ] &&
         num "$cp" && num "$cs"
 }
+preopen_ready() (
+    receipt rtt && alive "$cp" "$cs" &&
+        file_owned "$state/socket.ready" 600 &&
+        [ "$(stat -c '%h' "$state/socket.ready" 9>&-)" = 1 ] &&
+        [ "$(cat "$state/socket.ready" 9>&-)" = "$boot $trial $cp $cs $(cat "$state/ifindex.6" 9>&-)" ]
+)
 child_gone() {
     band=$1
     receipt "$band" || return 1
@@ -573,13 +618,19 @@ watch_registered() {
     cmd1=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[1]") || return 1
     cmd2=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[2]") || return 1
     cmd3=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[3]") || return 1
-    cmd4=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[4]") || return 1
     read -r rb rn rp rs < "$state/watch.ready" || return 1
     [ "$rb" = "$boot" ] && [ "$rn" = "$(cat "$state/nonce")" ] &&
-    [ "$running" = true ] && [ "$pid" = "$rp" ] &&
-    [ "$cmd0" = /bin/sh ] && [ "$cmd1" = "$stage/guard.sh" ] &&
-    [ "$cmd2" = watch ] && [ "$cmd3" = "$role" ] &&
-    [ "$cmd4" = "$trial" ] && alive "$rp" "$rs"
+    [ "$running" = true ] && [ "$pid" = "$rp" ] || return 1
+    if [ "$role" = root ]; then
+        [ "$cmd0" = "$lockfd_helper" ] && [ "$cmd1" = exec ] &&
+            [ "$cmd2" = "$trial" ] && [ "$cmd3" = watch ] || return 1
+    else
+        cmd4=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[4]") || return 1
+        [ "$cmd0" = /bin/sh ] && [ "$cmd1" = "$stage/guard.sh" ] &&
+            [ "$cmd2" = watch ] && [ "$cmd3" = "$role" ] &&
+            [ "$cmd4" = "$trial" ] || return 1
+    fi
+    alive "$rp" "$rs"
 }
 child_launch() {
     band=$1
@@ -600,10 +651,25 @@ child_launch() {
     epochs=$(cat "$state/epochs") || { lock_drop; return 1; }
     if [ "$role" = root ]; then
         ifindex=$(cat "$state/ifindex.6") || { lock_drop; return 1; }
-        target=$(cat "$state/launch.target") || { lock_drop; return 1; }
         if [ "$band" = rtt ]; then
-            set -- "$rtt_helper" probe "$arm" "$nonce" "$ifindex" "$target"
+            grouped_txn_live || { lock_drop; return 1; }
+            vm_only && file_owned "$preopen_helper" 755 &&
+                [ "$(stat -c '%h' "$preopen_helper" 9>&-)" = 1 ] || {
+                    lock_drop; return 1;
+                }
+            set -- "$preopen_helper" probe_prepare "$arm" "$nonce" "$ifindex"
         else
+            target=$(published_target) || { lock_drop; return 1; }
+            preopen_ready &&
+                file_owned "$state/child.rtt.target.ready" 600 &&
+                [ "$(stat -c '%h' "$state/child.rtt.target.ready" 9>&-)" = 1 ] &&
+                { read -r rb rn rp rs ri rt < "$state/child.rtt.target.ready"; \
+                  [ "$rb" = "$boot" ] && [ "$rn" = "$nonce" ] &&
+                  [ "$ri" = "$ifindex" ] && [ "$rt" = "$target" ] &&
+                  [ "$(cat "$state/child.rtt.owner" 9>&-)" = "$rb $rn $rp $rs" ] &&
+                  [ "$(cat "$state/child.rtt.target.ready" 9>&-)" = "$rb $rn $rp $rs $ri $rt" ]; } || {
+                    lock_drop; return 1;
+                }
             interval=$(cat "$state/interval") || { lock_drop; return 1; }
             set -- "$helper" tx "$arm" "$nonce" "$ifindex" "$target" "$interval" "$epochs"
         fi
@@ -700,7 +766,7 @@ reserve_launch() {
        [ -e "$state/stop.request" ] ||
        [ -e "$state/stopped" ] || [ -e "$state/launch.5.intent" ] ||
        [ -e "$state/launch.6.intent" ] || [ -e "$state/launch.0.intent" ] ||
-       [ -e "$state/launch.rtt.intent" ] ||
+       { [ "$role" = relay ] && [ -e "$state/launch.rtt.intent" ]; } ||
        { [ "$role" = root ] && [ ! -e "$state/launch.target" ]; }; then
         lock_drop; return 1
     fi
@@ -726,18 +792,29 @@ EOF
     deadline=$(cat "$state/deadline") || fail deadline_read
     num "$deadline" || fail deadline_invalid
     if [ -e "$state/launch.5.intent" ] || [ -e "$state/launch.6.intent" ] ||
-       [ -e "$state/launch.0.intent" ] || [ -e "$state/launch.rtt.intent" ]; then
+       [ -e "$state/launch.0.intent" ] ||
+       [ ! -e "$state/launch.rtt.intent" ] ||
+       [ -L "$state/launch.rtt.intent" ]; then
         : > "$state/quarantine"
         : > "$state/stop.request"
         while ! finish; do sleep 1; done
     elif [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ]; then
         if [ "$role" = root ]; then
-            while [ ! -e "$state/launch.target" ] &&
+            while [ ! -e "$state/transact.owner" ] &&
+                  [ ! -L "$state/transact.owner" ] &&
+                  [ ! -e "$state/stop.request" ] &&
+                  [ "$(mono)" -lt "$deadline" ]; do sleep 1; done
+            if [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ]; then
+                if ! child_launch rtt; then
+                    [ -e "$state/stop.request" ] || fail launch_rtt
+                fi
+            fi
+            while ! published_target >/dev/null 2>&1 &&
                   [ ! -e "$state/stop.request" ] &&
                   [ "$(mono)" -lt "$deadline" ]; do sleep 1; done
         fi
         if [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ] &&
-           { [ "$role" = relay ] || [ -e "$state/launch.target" ]; }; then
+           { [ "$role" = relay ] || published_target >/dev/null 2>&1; }; then
             binary_ok && identity_ok || {
                 : > "$state/stop.request"
                 fail prelaunch_identity
@@ -762,18 +839,14 @@ EOF
                     fi
                 done
             else
-                if child_launch rtt; then
-                    target=$(cat "$state/launch.target") || fail target_read
-                    while [ "$((target - $(mono_ns)))" -gt 9000000000 ] &&
-                          [ ! -e "$state/stop.request" ] &&
-                          [ "$(mono)" -lt "$deadline" ]; do sleep 1; done
-                    if [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ]; then
-                        if ! child_launch 0; then
-                            [ -e "$state/stop.request" ] || fail launch_tx
-                        fi
+                target=$(published_target) || fail target_read
+                while [ "$((target - $(mono_ns)))" -gt 9000000000 ] &&
+                      [ ! -e "$state/stop.request" ] &&
+                      [ "$(mono)" -lt "$deadline" ]; do sleep 1; done
+                if [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ]; then
+                    if ! child_launch 0; then
+                        [ -e "$state/stop.request" ] || fail launch_tx
                     fi
-                else
-                    [ -e "$state/stop.request" ] || fail launch_rtt
                 fi
             fi
         fi
@@ -835,6 +908,12 @@ arm)
     printf '%s\n' "${10}" > "$state/epochs"
     printf '%s\n' "$(($(mono)+100))" > "$state/deadline"
     : > "$state/active"
+    if [ "$role" = root ]; then
+        [ -f "$lockfd_helper" ] && [ ! -L "$lockfd_helper" ] &&
+            [ "$(stat -c '%u:%a:%h' "$lockfd_helper")" = 0:755:1 ] ||
+            fail lockfd_binary
+        "$lockfd_helper" init "$trial" >/dev/null || fail lockfd_init
+    fi
     admission_drop
     identity_ok || fail interface_identity
     "$init" start || fail watch_start
@@ -867,17 +946,13 @@ arm)
     echo "matched_service=armed deadline=$(cat "$state/deadline")";;
 launch)
     [ "$role" = root ] && [ "$#" -eq 4 ] || fail arguments
-    [ "$4" = auto ] || num "$4" || fail arguments
+    [ "$4" = auto ] || fail preopen_requires_auto
     owned
     [ -e "$state/active" ] && [ ! -e "$state/stopped" ] &&
         [ ! -e "$state/stop.request" ] && [ ! -e "$state/launch.target" ] || fail terminal
     watch_registered && binary_ok && identity_ok || fail identity
     now=$(mono_ns) || fail clock_read
     num "$now" || fail clock_read
-    if [ "$4" != auto ]; then
-        [ "$4" -ge "$((now+12000000000))" ] &&
-            [ "$4" -le "$((now+15000000000))" ] || fail target_out_of_range
-    fi
     if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
         file_owned "$state/launch.prepare" 600 || fail grouped_prepare_missing
         grouped_txn_live && file_owned "$state/launch.approved" 600 ||
@@ -889,53 +964,38 @@ launch)
             num "$prepared" && num "$expiry" && [ "$now" -le "$expiry" ] ||
             fail grouped_prepare_expired
     else
-        [ "$4" != auto ] || fail auto_requires_grouped_owner
+        fail auto_requires_grouped_owner
     fi
     lock_take || fail launch_lock
     if [ ! -e "$state/active" ] || [ -e "$state/stop.request" ] ||
        [ -e "$state/stopped" ] || [ -e "$state/launch.target" ] ||
-       [ -e "$state/launch.0.intent" ] || [ -e "$state/launch.rtt.intent" ]; then
+       [ -e "$state/launch.0.intent" ] ||
+       [ ! -e "$state/launch.rtt.intent" ] ||
+       [ -L "$state/launch.rtt.intent" ]; then
         lock_drop; fail launch_raced_stop
     fi
-    if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
-        grouped_txn_live &&
-            file_owned "$state/launch.approved" 600 &&
-            [ "$(cat "$state/launch.approved" 9>&-)" = "$boot $trial" ] &&
-            grouped_remaining 20 || {
-                lock_drop; fail grouped_prepare_expired;
-            }
-        if [ "$4" != auto ]; then
-            target=$4
-            range_now=$(mono_ns) || { lock_drop; fail clock_read; }
-            [ "$target" -ge "$((range_now+12000000000))" ] &&
-                [ "$target" -le "$((range_now+15000000000))" ] || {
-                    lock_drop; fail target_out_of_range;
-                }
-        fi
-        # Last potentially slow read before publication: the target must
-        # still fit the six-second prepare lease at the actual commit point.
-        now=$($rtt_helper clock 9>&-) || { lock_drop; fail grouped_clock; }
-        num "$now" && [ "$now" -le "$expiry" ] || {
-            lock_drop; fail grouped_prepare_expired;
-        }
-        if [ "$4" = auto ]; then target=$((now+15000000000)); fi
-    else
-        [ "$4" != auto ] || { lock_drop; fail auto_owner_missing; }
-        target=$4
-    fi
-    printf '%s\n' "$target" > "$state/launch.target" || fail target_commit
-    if [ "$4" = auto ] && vm_only; then
-        printf 'sampled_ns=%s target_ns=%s lead_ns=%s\n' \
-            "$now" "$target" "$((target-now))" > "$state/vm.auto.target" || :
-    fi
+    grouped_txn_live && preopen_ready &&
+        grouped_remaining 70 || { lock_drop; fail preopen_not_ready; }
+    read -r lb ln sd si ld li < "$state/tx.lock.identity" || {
+        lock_drop; fail lock_identity;
+    }
+    lock_drop
+    # Native publisher takes this exact lock and rechecks lease, owner,
+    # watcher, socket-ready and stop at the actual no-clobber link point.
+    "$target_publisher" publish "$trial" "$(cat "$state/ifindex.6")" \
+        "$sd" "$si" "$ld" "$li" >/dev/null || fail target_publish
+    lock_take || fail target_recheck_lock
+    target=$(published_target) || { lock_drop; fail target_uncommitted; }
     lock_drop
     i=0
     arm=$(cat "$state/arm") || fail arm_read
     rootif=$(cat "$state/ifindex.6") || fail ifindex_read
-    target=$(cat "$state/launch.target") || fail target_read
+    target=$(published_target) || fail target_read
     rtt_poll_limit=2
     if [ "$4" = auto ]; then rtt_poll_limit=3; fi
     until receipt rtt && alive "$cp" "$cs" &&
+          file_owned "$state/child.rtt.target.ready" 600 &&
+          [ "$(cat "$state/child.rtt.target.ready")" = "$boot $trial $cp $cs $rootif $target" ] &&
           grep -qx "# ready=1 arm=$arm epochs=600 rate_pps=20 payload_bytes=64 ifindex=$rootif load_start_mono_ns=$target" \
               "$state/flow.rtt.csv"; do
         i=$((i+1))
@@ -976,7 +1036,9 @@ launch)
     fi
     lock_take || fail launch_final_lock
     if [ ! -e "$state/active" ] || [ -e "$state/stop.request" ] ||
-       [ -e "$state/stopped" ]; then
+       [ -e "$state/stopped" ] ||
+       [ "$(published_target 2>/dev/null || :)" != "$target" ] ||
+       ! preopen_ready; then
         lock_drop; fail launch_raced_stop
     fi
     if { [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; } &&
@@ -1003,7 +1065,7 @@ prepare)
         grouped_txn_live || {
             lock_drop; fail grouped_prepare_owner;
         }
-    ledger_ready || {
+    ledger_ready && preopen_ready || {
             lock_drop; fail grouped_prepare_owner;
         }
     prepared=$($rtt_helper clock 9>&-) || { lock_drop; fail grouped_clock; }
@@ -1033,7 +1095,7 @@ commit)
     num "$clock" && [ "$clock" -le "$expiry" ] &&
         [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
         [ ! -e "$state/launch.target" ] && ledger_ready &&
-        grouped_txn_live &&
+        grouped_txn_live && preopen_ready &&
         grouped_once "$state/launch.approved" "$boot $trial" || {
             lock_drop; fail grouped_commit_admission;
         }
@@ -1043,9 +1105,9 @@ commit)
         : > "$state/commit.after-approval.entered"
         while [ -e "$pause" ]; do sleep 1; done
     fi
-    "$stage/guard.sh" launch root "$trial" auto >/dev/null || fail grouped_launch
+    "$lockfd_helper" exec "$trial" launch auto >/dev/null || fail grouped_launch
     grouped_txn_live || { : > "$state/stop.request"; fail grouped_txn_lost_after_launch; }
-    target=$(cat "$state/launch.target") || fail grouped_target_read
+    target=$(published_target) || fail grouped_target_read
     num "$target" || fail grouped_target_shape
     grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
     printf 'committed %s %s %s\n' "$boot" "$trial" "$target";;

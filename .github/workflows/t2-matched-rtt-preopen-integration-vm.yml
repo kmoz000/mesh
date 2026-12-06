@@ -1,0 +1,130 @@
+name: T2 RTT preopen disposable integration diagnostic
+
+on:
+  push:
+    branches:
+      - source/t2-matched-rtt-preopen-integration-20261206
+    paths:
+      - .github/workflows/t2-matched-rtt-preopen-integration-vm.yml
+
+permissions:
+  contents: read
+
+jobs:
+  vm-diagnostic:
+    if: github.ref == 'refs/heads/source/t2-matched-rtt-preopen-integration-20261206'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    env:
+      TEST_MODE: normal
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin source and build three VM-only static AArch64 actors
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TEST_MODE" in
+            normal|delayed-handoff|visible-no-done|stop-after-link|lock-swap|stop-first|owner-death|preopen-timeout|withheld-readback) :;;
+            *) exit 2;;
+          esac
+          mkdir -p preopen-artifacts
+          sha256sum tools/t2-matched-rtt-lockfd-vm.c \
+            tools/t2-matched-rtt-target-publish-vm.c \
+            tools/t2-matched-rtt-preopen-vm.c \
+            tools/test_t2_matched_rtt_preopen_integration_vm.sh \
+            > preopen-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-rtt-lockfd-vm.c | cut -d' ' -f1)" = 6e05dd61c1d2edbb442ca77c7f931eef7803878babc77281315bb6fac6907efc
+          test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = b9bc5b0278d5a6ad0fb6f9bd479b7b40ffce6ea58f7d3e5624cf9cc4ff518364
+          test "$(sha256sum tools/t2-matched-rtt-preopen-vm.c | cut -d' ' -f1)" = ae5fe1e8b49519d9718ea8d217a8da386d9d0b6b1a5a557d92d1abfcc55d7e11
+          test "$(sha256sum tools/test_t2_matched_rtt_preopen_integration_vm.sh | cut -d' ' -f1)" = b8375d42a1d8bd1cbdcfc1ff50f01cf74344bcb55989546eba754b873432764e
+          sh -n tools/test_t2_matched_rtt_preopen_integration_vm.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
+          gcc --version > preopen-artifacts/compiler-version.txt
+          gcc -DT2_PREOPEN_DISPOSABLE_VM -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o preopen-artifacts/lockfd tools/t2-matched-rtt-lockfd-vm.c
+          gcc -DT2_PREOPEN_DISPOSABLE_VM -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o preopen-artifacts/publisher tools/t2-matched-rtt-target-publish-vm.c
+          gcc -DT2_PREOPEN_DISPOSABLE_VM -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o preopen-artifacts/preopen tools/t2-matched-rtt-preopen-vm.c
+          chmod 0700 preopen-artifacts/{lockfd,publisher,preopen}
+          sha256sum preopen-artifacts/{lockfd,publisher,preopen} > preopen-artifacts/binary-sha256.txt
+          for bin in lockfd publisher preopen; do
+            file "preopen-artifacts/$bin" >> preopen-artifacts/binary-file.txt
+            readelf -h "preopen-artifacts/$bin" > "preopen-artifacts/$bin.elf-header.txt"
+            readelf -l "preopen-artifacts/$bin" > "preopen-artifacts/$bin.program-headers.txt"
+            grep -q 'Machine:.*AArch64' "preopen-artifacts/$bin.elf-header.txt"
+            if grep -q INTERP "preopen-artifacts/$bin.program-headers.txt"; then exit 1; fi
+          done
+          test "$(grep -c 'ELF 64-bit.*ARM aarch64.*statically linked' preopen-artifacts/binary-file.txt)" -eq 3
+      - name: Run one localhost OpenWrt QEMU fault and retrieve raw receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > preopen-artifacts/openwrt-sha256.txt
+          test "$(wc -l < preopen-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c preopen-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:preopen-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          sshv=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1)
+          ready=no
+          for i in $(seq 1 120); do
+            if "${sshv[@]}" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          "${sshv[@]}" 'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full coreutils-stat >/dev/null'
+          tar -cf - -C preopen-artifacts lockfd publisher preopen | "${sshv[@]}" 'tar -xf - -C /tmp'
+          tar -cf - tools/test_t2_matched_rtt_preopen_integration_vm.sh | "${sshv[@]}" 'tar -xf - -C /tmp'
+          "${sshv[@]}" 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          for bin in lockfd publisher preopen; do
+            expected=$(awk -v b="preopen-artifacts/$bin" '$2 == b {print $1}' preopen-artifacts/binary-sha256.txt)
+            test -n "$expected"
+            "${sshv[@]}" "test -f /tmp/$bin && test ! -L /tmp/$bin && test \"\$(sha256sum /tmp/$bin | cut -d' ' -f1)\" = $expected && chown 0:0 /tmp/$bin && chmod 0700 /tmp/$bin && test \"\$(stat -c '%u:%g:%a:%h' /tmp/$bin)\" = 0:0:700:1 && test \"\$(sha256sum /tmp/$bin | cut -d' ' -f1)\" = $expected"
+          done
+          "${sshv[@]}" 'sh -n /tmp/tools/test_t2_matched_rtt_preopen_integration_vm.sh'
+          set +e
+          timeout 180 "${sshv[@]}" "sh /tmp/tools/test_t2_matched_rtt_preopen_integration_vm.sh /tmp/lockfd /tmp/publisher /tmp/preopen /tmp/t2-rtt-preopen-$TEST_MODE $TEST_MODE" \
+            > preopen-artifacts/fixture.stdout 2> preopen-artifacts/fixture.stderr
+          fixture_rc=$?
+          timeout 20 "${sshv[@]}" "test -d /tmp/t2-rtt-preopen-$TEST_MODE && test ! -L /tmp/t2-rtt-preopen-$TEST_MODE && tar -cf - -C /tmp t2-rtt-preopen-$TEST_MODE" | tar -xf - -C preopen-artifacts
+          retrieval=("${PIPESTATUS[@]}")
+          set -e
+          printf 'fixture_rc=%s retrieval_ssh=%s retrieval_tar=%s\n' "$fixture_rc" "${retrieval[0]}" "${retrieval[1]}" > preopen-artifacts/guest-status.txt
+          test "${retrieval[0]}" -eq 0 && test "${retrieval[1]}" -eq 0
+          raw="preopen-artifacts/t2-rtt-preopen-$TEST_MODE"
+          test -d "$raw" && test ! -L "$raw"
+          test -z "$(find "$raw" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)"
+          (cd "$raw" && find . -type f -print0 | sort -z | xargs -0 sha256sum) \
+            > preopen-artifacts/guest-raw-SHA256SUMS
+          test "$(wc -l < preopen-artifacts/guest-raw-SHA256SUMS)" -ge 8
+          (cd "$raw" && sha256sum -c ../guest-raw-SHA256SUMS)
+          for role in child transaction watcher; do
+            test -f "$raw/terminal.$role.identity" && test ! -L "$raw/terminal.$role.identity"
+            test -f "$raw/terminal.$role.proc" && test ! -L "$raw/terminal.$role.proc"
+          done
+          test -f "$raw/terminal.summary" && test ! -L "$raw/terminal.summary"
+          grep -Eq ' exact_gone=yes$' "$raw/terminal.summary"
+          test "$fixture_rc" -eq 0
+          grep -qx "preopen_${TEST_MODE}=passed" preopen-artifacts/fixture.stdout
+      - name: Preserve raw evidence on every result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-rtt-preopen-normal-vm
+          path: preopen-artifacts/
+          if-no-files-found: error

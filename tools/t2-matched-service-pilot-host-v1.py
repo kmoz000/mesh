@@ -27,12 +27,15 @@ UDP_BINARY_SHA = "ebbd495c67080febbd9e56ff071dc2068165dd6060b02f29a72f1932620606
 RTT_BINARY_SHA = "f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b"
 SSH_HARNESS_SHA = "29c9adfa6ac0f122eaaa99351c71e9d31909a8244da671852ad3c584bb409075"
 RTT_ANALYZER_SHA = "1aa84447764cdfc16cdfd56e84c3ca7e54444c0fe49f604fd4a59815a46f437f"
-GUARD_SHA = "cc6ed980e4171427bafe82057005ebcb1e2ad0a6cd856a1bd2f26e3947a33156"
-ROOT_INIT_SHA = "9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892"
+GUARD_SHA = "a9b032677ab3cb234122de9500c00d9d8dab9a3e0a65dcd66530317e650a8d15"
+ROOT_INIT_SHA = "60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927"
+LOCKFD_BINARY_SHA = ""  # No reviewed ARM artifact: source-only refusal.
+PUBLISHER_BINARY_SHA = ""
+PREOPEN_BINARY_SHA = ""
 RELAY_INIT_SHA = "f2d6c01c7d55b01bdbfa49ae70cd02c93582dfef6e261b81d39daca0e008c02e"
 RELAY39_HOSTS_SHA = "8b63e5b219ab35332a9fd168fb54de2e78ff42e8bf2863d77faf467d15184f7c"
 LIVE_ADMISSION = False  # Pin alignment is inert until a separate integrated review.
-GROUPED_LIVE_ADMISSION = False  # The grouped prototype is not wired to run().
+GROUPED_LIVE_ADMISSION = False  # No integrated source/binary/target admission.
 GROUPED_APPROVAL_LEASE_SECONDS = 6  # Checked on root before approval publication.
 GROUPED_COMMIT_RESPONSE_SECONDS = 25  # Includes post-approval child readiness and SSH.
 GROUPED_AUTO_TARGET_LEAD_NS = 15_000_000_000  # RTT helper's exact maximum lead.
@@ -334,6 +337,9 @@ class Run:
             handle.write(raw39)
         self.udp = require_file(args.udp_binary, UDP_BINARY_SHA)
         self.rtt = require_file(args.rtt_binary, RTT_BINARY_SHA)
+        self.lockfd = require_file(args.lockfd_binary, LOCKFD_BINARY_SHA)
+        self.publisher = require_file(args.publisher_binary, PUBLISHER_BINARY_SHA)
+        self.preopen = require_file(args.preopen_binary, PREOPEN_BINARY_SHA)
         self.guard = require_file(args.guard, GUARD_SHA)
         self.init = {
             "root": require_file(args.root_init, ROOT_INIT_SHA),
@@ -433,10 +439,29 @@ class Run:
 
     def guard_call(self, role: str, action: str, *extra: str,
                    cleanup: bool = False) -> str:
-        command = shlex.join([self.stage(role) + "/guard.sh", action, role,
-                              self.trial, *extra])
+        if role == "root" and action not in ("preflight", "arm"):
+            argv = [self.stage(role) + "/t2-matched-rtt-lockfd", "exec",
+                    self.trial, action, *extra]
+        else:
+            argv = [self.stage(role) + "/guard.sh", action, role,
+                    self.trial, *extra]
+        command = shlex.join(argv)
         return self.call(role, f"{action}-{role}", command,
                          timeout=25 if cleanup else 15, cleanup=cleanup)
+
+    def preopen_receipt(self, name: str) -> bytes:
+        if name not in ("socket.ready", "child.rtt.owner"):
+            raise TrialError("preopen_receipt_name")
+        path = self.state("root") + "/" + name
+        quoted = shlex.quote(path)
+        command = ("set -eu; file=" + quoted + "; "
+                   "i=0; while test ! -e \"$file\" && test ! -L \"$file\"; do "
+                   "i=$((i+1)); test \"$i\" -le 8; sleep 1; done; "
+                   "test -f \"$file\" && test ! -L \"$file\"; "
+                   "test \"$(stat -c '%u:%a:%h' \"$file\")\" = 0:600:1; "
+                   "cat \"$file\"")
+        result = self.call("root", "preopen-" + name, command)
+        return result.encode("ascii") + b"\n"
 
     def stage_file(self, role: str, filename: str, raw: bytes, sha: str,
                    *, first: bool = False) -> None:
@@ -471,6 +496,11 @@ class Run:
         self.stage_file(role, "t2-matched-service-udp", self.udp, UDP_BINARY_SHA)
         if role == "root":
             self.stage_file(role, "t2-matched-service-icmp-rtt", self.rtt, RTT_BINARY_SHA)
+            self.stage_file(role, "t2-matched-rtt-lockfd", self.lockfd, LOCKFD_BINARY_SHA)
+            self.stage_file(role, "t2-matched-rtt-target-publish", self.publisher,
+                            PUBLISHER_BINARY_SHA)
+            self.stage_file(role, "t2-matched-rtt-preopen-vm", self.preopen,
+                            PREOPEN_BINARY_SHA)
         self.stage_file(role, self.service(role), rendered, digest(rendered))
         self.event("staged", role=role, init_sha=digest(rendered))
 
@@ -553,9 +583,8 @@ class Run:
 
     def grouped_transact_pair(self) -> dict[str, str]:
         """Source-only grouped active window; terminal archive is a later gate."""
-        if set(self.arm_request_host_ns) != {"root", "relay"} or \
-           set(self.armed) != {"root", "relay"}:
-            raise TrialError("grouped_arms_not_both_confirmed")
+        if set(self.arm_request_host_ns) != {"root"} or set(self.armed) != {"root"}:
+            raise TrialError("preopen_root_arm_missing_or_relay_early")
         self.monitor_ready()
         self.grouped_started = True  # No second host mutator on lost reply.
         abort_done = threading.Event()
@@ -564,17 +593,39 @@ class Run:
                                         daemon=True)
         abort_worker.start()
         commands = {
-            role: shlex.join([self.stage(role) + "/guard.sh", "transact", role, self.trial])
-            for role in ("root", "relay")
+            "root": shlex.join([self.stage("root") + "/t2-matched-rtt-lockfd",
+                                   "exec", self.trial, "transact"]),
+            "relay": shlex.join([self.stage("relay") + "/guard.sh",
+                                    "transact", "relay", self.trial]),
         }
         outputs: dict[str, str] = {}
         try:
             with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matched-transact") as pool:
-                futures = {
-                    role: pool.submit(self.call, role, "transact", commands[role], timeout=85)
-                    for role in ("root", "relay")
-                }
+                futures = {"root": pool.submit(
+                    self.call, "root", "transact", commands["root"], timeout=85)}
                 try:
+                    # The root child must own and verify its raw sockets before
+                    # relay RX starts. A lost readback consumes this trial.
+                    socket_raw = self.preopen_receipt("socket.ready")
+                    owner_raw = self.preopen_receipt("child.rtt.owner")
+                    expected_socket = (owner_raw.rstrip(b"\n") + b" " +
+                                       self.indices["root"]["six"].encode() + b"\n")
+                    if (not owner_raw.endswith(b"\n") or
+                            socket_raw != expected_socket):
+                        raise TrialError("preopen_socket_owner_mismatch")
+                    child_pid, child_start = owner_line(owner_raw,
+                                                        self.boots["root"], self.trial)
+                    state, observed_start = proc_state(
+                        self.proc_receipt("root", "preopen", child_pid, child_start),
+                        child_pid)
+                    if state not in ("R", "S") or observed_start != child_start:
+                        raise TrialError("preopen_child_not_live")
+                    self.event("preopen_socket_owned", pid=child_pid,
+                               start=child_start)
+                    self.arm_role("relay")
+                    futures["relay"] = pool.submit(
+                        self.call, "relay", "transact", commands["relay"],
+                        timeout=85)
                     prepared = self.guard_call("root", "prepare")
                     prepare_seen_host_ns = time.monotonic_ns()
                     parts = prepared.split()
@@ -598,7 +649,8 @@ class Run:
                         self.grouped_known_stop("management_monitor_bad_before_commit")
                         raise
                     commit_command = shlex.join(
-                        [self.stage("root") + "/guard.sh", "commit", "root", self.trial])
+                        [self.stage("root") + "/t2-matched-rtt-lockfd",
+                         "exec", self.trial, "commit"])
                     # The six-second prepare lease ends at the root's locked
                     # approval gate. The response also waits for launch target,
                     # RTT/TX ready receipts, and SSH transport. Give that later
@@ -619,6 +671,27 @@ class Run:
                        not parts[3].isdigit():
                         raise TrialError("grouped_commit_receipt")
                     self.target_root_mono_ns = int(parts[3])
+                    root_clock_command = shlex.join(
+                        [self.stage("root") + "/t2-matched-service-icmp-rtt", "clock"])
+                    clock_request_host_ns = time.monotonic_ns()
+                    root_clock = self.call("root", "postcommit-root-clock",
+                                           root_clock_command)
+                    clock_reply_host_ns = time.monotonic_ns()
+                    if not root_clock.isdigit():
+                        raise TrialError("postcommit_clock_shape")
+                    remaining_ns = self.target_root_mono_ns - int(root_clock)
+                    actual_margin = (self.arm_request_host_ns["relay"] +
+                                     GROUPED_RX_WINDOW_NS - clock_reply_host_ns -
+                                     remaining_ns - 10_000_000_000 -
+                                     GROUPED_OVERLAP_SAFETY_NS)
+                    self.event("postcommit_receiver_bound",
+                               clock_request_ns=clock_request_host_ns,
+                               clock_reply_ns=clock_reply_host_ns,
+                               target_remaining_ns=remaining_ns,
+                               lower_bound_margin_ns=actual_margin)
+                    if remaining_ns < 0 or actual_margin < 0:
+                        self.grouped_known_stop("postcommit_receiver_overlap_unproven")
+                        raise TrialError("postcommit_receiver_overlap_unproven")
                     while not all(f.done() for f in futures.values()):
                         try:
                             self.monitor_ready()
@@ -762,8 +835,10 @@ class Run:
         else:
             instance = listing.get(self.service(role), {}).get("instances", {}).get("instance1", {})
             pid, start = owners[-1]
-            expected_cmd = ["/bin/sh", self.stage(role) + "/guard.sh", "watch",
-                            role, self.trial]
+            expected_cmd = ([self.stage(role) + "/t2-matched-rtt-lockfd", "exec",
+                             self.trial, "watch"] if role == "root" else
+                            ["/bin/sh", self.stage(role) + "/guard.sh", "watch",
+                             role, self.trial])
             if (set(listing) != {self.service(role)} or instance.get("running") is not True or
                     instance.get("pid") != pid or instance.get("command") != expected_cmd):
                 raise TrialError("watcher_procd_identity")
@@ -807,7 +882,8 @@ class Run:
         filenames = [".bootstrap", ".owner", "guard.sh", "t2-matched-service-udp",
                      service]
         if role == "root":
-            filenames.append("t2-matched-service-icmp-rtt")
+            filenames.extend(("t2-matched-service-icmp-rtt", "t2-matched-rtt-lockfd",
+                              "t2-matched-rtt-target-publish", "t2-matched-rtt-preopen-vm"))
         deletion = " ".join('"$stage/' + name + '"' for name in filenames)
         check = (f"set -eu; stage={shlex.quote(stage)}; state={shlex.quote(state)}; "
                  f"test \"$(cat /proc/sys/kernel/random/boot_id)\" = {self.boots[role]}; "
@@ -1050,22 +1126,10 @@ class Run:
                 self.stage_role(role)
             self.monitor_ready()
             self.arm_role("root")
-            self.arm_role("relay")
-            self.monitor_ready()
-            self.capture_guard("root", "prelaunch", terminal=False)
-            self.capture_guard("relay", "prelaunch", terminal=False)
-            now = self.call("root", "clock", shlex.join([self.stage("root") + "/t2-matched-service-icmp-rtt", "clock"]))
-            if not now.isdigit():
-                raise TrialError("root_clock_shape")
-            target = int(now) + 14_000_000_000
-            self.target_root_mono_ns = target
-            launched = self.guard_call("root", "launch", str(target))
-            if launched != "matched_service=launched":
-                raise TrialError("root_launch_receipt")
-            self.event("launched", target_root_mono_ns=target)
-            self.capture_guard("root", "launched", terminal=False)
-            self.capture_guard("relay", "launched", terminal=False)
-            self.wait_window()
+            self.capture_guard("root", "preopen-armed", terminal=False)
+            self.grouped_transact_pair()
+            self.event("grouped_transactions_done",
+                       target_root_mono_ns=self.target_root_mono_ns)
         except Exception as exc:
             errors.append(f"trial:{type(exc).__name__}:{exc}")
             self.event("trial_inconclusive", error=str(exc))
@@ -1122,6 +1186,9 @@ def main() -> int:
     parser.add_argument("--rtt-analyzer", type=Path, required=True)
     parser.add_argument("--udp-binary", type=Path, required=True)
     parser.add_argument("--rtt-binary", type=Path, required=True)
+    parser.add_argument("--lockfd-binary", type=Path, required=True)
+    parser.add_argument("--publisher-binary", type=Path, required=True)
+    parser.add_argument("--preopen-binary", type=Path, required=True)
     parser.add_argument("--guard", type=Path, required=True)
     parser.add_argument("--root-init", type=Path, required=True)
     parser.add_argument("--relay-init", type=Path, required=True)

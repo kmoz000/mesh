@@ -6,7 +6,7 @@ USE_PROCD=1
 
 start_service() {
     procd_open_instance instance1
-    procd_set_param command /bin/sh /tmp/wmesh-matched-service-v1-root-@TRIAL@/guard.sh watch root @TRIAL@
+    procd_set_param command /tmp/wmesh-matched-service-v1-root-@TRIAL@/t2-matched-rtt-lockfd exec @TRIAL@ watch
     procd_set_param respawn 1 1 5
     procd_set_param stdout 0
     procd_set_param stderr 1

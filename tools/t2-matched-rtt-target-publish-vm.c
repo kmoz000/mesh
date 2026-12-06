@@ -242,6 +242,40 @@ static int commit_temp(int dir, const char *tmp, const char *nonce) {
     if (unlinkat(dir, tmp, 0) || fsync(dir)) return -1;
     return 0;
 }
+static int commit_done(int dir, const char *boot, const char *nonce,
+                       const char *target_line, int64_t target_ns) {
+    int target_fd = openat(dir, "launch.target", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (target_fd < 0 || regular_owned(target_fd, 0600, 0, 0)) {
+        if (target_fd >= 0) close(target_fd);
+        return -1;
+    }
+    struct stat st, path_st;
+    char actual[MAX_LINE];
+    if (fstat(target_fd, &st) ||
+        fstatat(dir, "launch.target", &path_st, AT_SYMLINK_NOFOLLOW) ||
+        !S_ISREG(path_st.st_mode) || path_st.st_dev != st.st_dev ||
+        path_st.st_ino != st.st_ino || read_line_fd(target_fd, actual)) {
+        close(target_fd); return -1;
+    }
+    close(target_fd);
+    size_t target_len = strlen(target_line);
+    if (target_len < 2 || target_line[target_len - 1] != '\n' ||
+        strlen(actual) != target_len - 1 ||
+        memcmp(actual, target_line, target_len - 1) ||
+        absent(dir, "publish.done")) return -1;
+    char done[MAX_LINE];
+    int n = snprintf(done, sizeof(done), "%s %s %" PRIu64 " %" PRIu64
+                 " %" PRId64 "\n", boot, nonce, (uint64_t)st.st_dev,
+                 (uint64_t)st.st_ino, target_ns);
+    if (n <= 0 || n >= (int)sizeof(done)) return -1;
+    int fd = openat(dir, "publish.done", O_WRONLY | O_CREAT | O_EXCL |
+                    O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int rc = write_all(fd, done, (size_t)n) || fsync(fd) ||
+             regular_owned(fd, 0600, 0, 0);
+    close(fd);
+    return rc || fsync(dir) ? -1 : 0;
+}
 static int same_lock(int dir, uint64_t dev, uint64_t ino) {
     struct stat st;
     if (fstatat(dir, "tx.lock", &st, AT_SYMLINK_NOFOLLOW) ||
@@ -353,6 +387,24 @@ int main(int argc, char **argv) {
             (int64_t)MIN_REMAINING_S * INT64_C(1000000000)) return 2;
     if (target_value - now < MIN_LEAD_NS || target_value - now > LEAD_NS) return 2;
     if (commit_temp(dir, tmp, argv[2])) return 2;
+    /* VM fault interleaving only: permit stop to acquire this exact inode
+     * after a visible link, before the durability completion receipt. */
+    int yield = vm_marker("yield-after-link", argv[2]);
+    if (yield < 0) return 2;
+    if (yield == 1) {
+        if (flock(lock, LOCK_UN) || vm_pause(dir, "yield-after-link", argv[2]) ||
+            flock(lock, LOCK_EX | LOCK_NB)) return 2;
+    }
+    /* A visible target alone has no authority: a failure here consumes the
+     * nonce but never writes the durable completion receipt. */
+    if (vm_pause(dir, "before-done", argv[2]) ||
+        vm_marker("fail-before-done", argv[2]) != 0 ||
+        same_lock(dir, lock_dev, lock_ino) ||
+        proc_live(txn_pid, txn_start) || proc_live(child_pid, child_start) ||
+        proc_live(watch_pid, watch_start) ||
+        absent(dir, "stop.request") || absent(dir, "quarantine") ||
+        mono_ns(&now) || target_value - now < MIN_LEAD_NS ||
+        commit_done(dir, boot, argv[2], target, target_value)) return 2;
     if (write_all(STDOUT_FILENO,target,strlen(target))) return 2;
     return 0;
 }
