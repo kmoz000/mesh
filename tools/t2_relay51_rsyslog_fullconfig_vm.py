@@ -150,8 +150,12 @@ def count_inode(pid: int, info: os.stat_result) -> int:
 
 
 def self_fifo_count(info: os.stat_result) -> int:
+    return len(self_fifo_fds(info))
+
+
+def self_fifo_fds(info: os.stat_result) -> list[dict[str, int]]:
     """Ignore only our own already-closed ephemeral proc enumeration fd."""
-    count = 0
+    result: list[dict[str, int]] = []
     for name in os.listdir("/proc/self/fd"):
         if not name.isdigit():
             fail("self_fd_name")
@@ -162,22 +166,29 @@ def self_fifo_count(info: os.stat_result) -> int:
                 continue
             raise
         if (current.st_dev, current.st_ino) == (info.st_dev, info.st_ino):
-            count += 1
-    return count
+            result.append({"fd": int(name),
+                           "access_mode": fcntl.fcntl(int(name), fcntl.F_GETFL) & os.O_ACCMODE})
+    return result
 
 
 def pipe_has_no_reader_fds(pid: int, info: os.stat_result) -> bool:
+    return all(row["access_mode"] == os.O_WRONLY for row in pipe_fd_details(pid, info))
+
+
+def pipe_fd_details(pid: int, info: os.stat_result) -> list[dict[str, int | str]]:
     for _ in range(3):
         matches = [fd for fd, (dev, ino, _) in fd_identities(pid).items()
                    if dev == info.st_dev and ino == info.st_ino]
         try:
+            details: list[dict[str, int | str]] = []
             for fd in matches:
                 rows = Path(f"/proc/{pid}/fdinfo/{fd}").read_text().splitlines()
                 flags = [row.split()[1] for row in rows if row.startswith("flags:")]
-                if (len(flags) != 1 or re.fullmatch(r"[0-7]+", flags[0]) is None or
-                        (int(flags[0], 8) & os.O_ACCMODE) != os.O_WRONLY):
-                    return False
-            return True
+                if len(flags) != 1 or re.fullmatch(r"[0-7]+", flags[0]) is None:
+                    fail("fifo_fdinfo_flags")
+                details.append({"fd": fd, "flags": flags[0],
+                                "access_mode": int(flags[0], 8) & os.O_ACCMODE})
+            return details
         except FileNotFoundError:
             time.sleep(0.02)
     fail("fdinfo_snapshot_churn")
@@ -601,6 +612,10 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
         send(stage, 13, "FIFO_POST_USER")
         if not wait_until(lambda: has(stage / "logs" / "all.log", "FIFO_POST_USER") and
                           has(stage / "pipe.capture", "FIFO_POST_USER"), 8):
+            write_once(stage / "fifo.delivery.quarantine",
+                       b"file_or_pipe_output_unresolved_no_second_hup_no_unlink\n")
+            write_once(stage / "fifo.after-release.json",
+                       (json.dumps(fault_paths(stage), sort_keys=True) + "\n").encode())
             fail("fifo_recovery_output_missing")
         new_pipe_info = (stage / PIPE).stat()
         if (count_inode(pid, old_info) != 0 or
@@ -623,15 +638,42 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
                                 "writer_fds": count_inode(pid, pipe_info)},
                                sort_keys=True) + "\n").encode())
         reader.finish()
-        if (self_fifo_count(pipe_info) != 0 or
-                not exact_proc(pid, start, executable) or
-                not pipe_has_no_reader_fds(pid, pipe_info)):
-            fail("reader_fd_or_writer_identity")
+        writer = proc_identity(pid)
+        try:
+            writer_exe = os.readlink(f"/proc/{pid}/exe")
+        except FileNotFoundError:
+            writer_exe = "absent"
+        postclose = {"self_fds": self_fifo_fds(pipe_info),
+                     "writer": writer, "writer_exe": writer_exe,
+                     "expected_start": start,
+                     "expected_exe": str(executable.resolve())}
+        write_once(stage / "reader-loss.post-close-identity.json",
+                   (json.dumps(postclose, sort_keys=True) + "\n").encode())
+        postclose["writer_pipe_fds"] = pipe_fd_details(pid, pipe_info)
+        write_once(stage / "reader-loss.post-close.json",
+                   (json.dumps(postclose, sort_keys=True) + "\n").encode())
+        if postclose["self_fds"]:
+            fail("fixture_reader_still_open")
+        if not exact_proc(pid, start, executable):
+            fail("reader_loss_writer_not_runnable_or_changed")
+        if not pipe_has_no_reader_fds(pid, pipe_info):
+            fail("rsyslog_has_read_capable_fifo_fd")
         time.sleep(0.05)
-        if (self_fifo_count(pipe_info) != 0 or
-                not exact_proc(pid, start, executable) or
-                not pipe_has_no_reader_fds(pid, pipe_info)):
-            fail("reader_fd_or_writer_identity")
+        try:
+            second_exe = os.readlink(f"/proc/{pid}/exe")
+        except FileNotFoundError:
+            second_exe = "absent"
+        second = {"self_fds": self_fifo_fds(pipe_info),
+                  "writer": proc_identity(pid), "writer_exe": second_exe,
+                  "writer_pipe_fds": pipe_fd_details(pid, pipe_info)}
+        write_once(stage / "reader-loss.post-close-second.json",
+                   (json.dumps(second, sort_keys=True) + "\n").encode())
+        if second["self_fds"]:
+            fail("fixture_reader_reopened")
+        if not exact_proc(pid, start, executable):
+            fail("reader_loss_writer_drift")
+        if not pipe_has_no_reader_fds(pid, pipe_info):
+            fail("rsyslog_reader_fd_appeared")
         write_once(stage / "reader-loss.closed",
                    f"{pipe_info.st_dev}:{pipe_info.st_ino} no_fixture_reader\n".encode())
         outcome = "completed"
