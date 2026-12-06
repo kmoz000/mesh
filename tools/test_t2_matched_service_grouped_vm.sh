@@ -676,7 +676,14 @@ if [ "${4:-}" = contain_positive ]; then
     new_case 70707070707070707070707070707070
     prepared || fail contain_positive_prepare
     commit || fail contain_positive_commit
-    wait_for contain_positive_stopped test -f "$state/transact.before-disarm.entered"
+    # The actor waits through target+21s; the mock children run for 30s.
+    # This bound is VM observation only and never extends the actor deadline.
+    i=0
+    until [ -f "$state/transact.before-disarm.entered" ] &&
+          [ ! -L "$state/transact.before-disarm.entered" ]; do
+        i=$((i+1)); [ "$i" -le 45 ] || fail contain_positive_stopped
+        sleep 1
+    done
     "$stage/guard.sh" verify root "$trial" > "$out/$trial-before-contain-verify.out" \
         2> "$out/$trial-before-contain-verify.err" || fail contain_positive_stopped_verify
     target=$(cat "$state/launch.target") || fail contain_positive_target
