@@ -40,6 +40,19 @@ socket or service operation. In a sentinel-checked QEMU guest, it will:
    after rebinding FD8 to a different script. It requires the same PID/start
    and interpreter inode but a different script-FD inode while the process
    remains live. This directly tests why pidfd/PID/exe alone is insufficient.
+3. Execute a **private copy of the guest BusyBox ELF**, attempt a same-inode
+   write while it is live, and archive either a checked write denial or a
+   same-inode hash change. This distinguishes the interpreted guard from an
+   executing ELF; it is not the production UDP helper and says nothing about
+   QSDK until a separately reviewed target capability probe.
+
+The fixture takes only a 32-character lowercase hex nonce and creates one
+fixed `/tmp/t2-udp-binding-identity-vm-$nonce` root0700 directory. Signal
+handlers exit nonzero. Failure cleanup drains only the exact owned direct
+child with bounded TERM/KILL polls and records terminal or inconclusive
+status; the success marker follows exact child terminal receipts. The stock
+OpenWrt base image previously lacked `stat`, so any hosted workflow must
+install/pin a checked utility before dispatch. None is prepared yet.
 
 The fixture needs source audit, an exact-pin disposable workflow, and raw
 artifact/hash gates before any VM dispatch. It cannot qualify the QSDK

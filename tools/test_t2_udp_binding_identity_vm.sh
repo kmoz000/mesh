@@ -3,9 +3,12 @@
 # service calls, route changes, packet sends, or T2 device paths.
 set -eu
 umask 077
-out=${1:-}
-[ -n "$out" ] && [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
-case "$out" in /tmp/*) :;; *) exit 2;; esac
+nonce=${1:-}
+[ "${#nonce}" -eq 32 ] || exit 2
+case "$nonce" in *[!0-9a-f]*) exit 2;; esac
+out=/tmp/t2-udp-binding-identity-vm-$nonce
+[ ! -L /tmp ] && [ -d /tmp ] &&
+    [ ! -e "$out" ] && [ ! -L "$out" ] || exit 2
 vm=/tmp/wmesh-disposable-vm-authorized
 [ -f "$vm" ] && [ ! -L "$vm" ] &&
     [ "$(stat -c '%u:%a:%h' "$vm")" = 0:600:1 ] &&
@@ -24,7 +27,15 @@ start() {
     [ "$tail" != "$line" ] || return 1
     printf '%s\n' "$tail" | awk 'NF>=20 {print $20}'
 }
-live() { [ -d "/proc/$1" ] && [ "$(start "$1")" = "$2" ]; }
+live() {
+    [ -d "/proc/$1" ] || return 1
+    line=$(cat "/proc/$1/stat") || return 1
+    case "$line" in "$1 "*) :;; *) return 1;; esac
+    tail=${line##*) }
+    [ "$tail" != "$line" ] || return 1
+    case "${tail%% *}" in R|S|D) :;; *) return 1;; esac
+    [ "$(printf '%s\n' "$tail" | awk 'NF>=20 {print $20}')" = "$2" ]
+}
 wait_file() {
     f=$1; n=0
     while [ ! -f "$f" ]; do
@@ -34,15 +45,47 @@ wait_file() {
     [ ! -L "$f" ]
 }
 cleanup() {
+    trap - HUP INT TERM
     if [ -n "${child:-}" ] && [ -n "${child_start:-}" ] && live "$child" "$child_start"; then
         kill -TERM "$child" 2>/dev/null || :
     fi
     rm -f "$out/pause.edit" "$out/pause.exec" "$out/pause.exec.after"
-    if [ -n "${child:-}" ]; then wait "$child" 2>/dev/null || :; fi
+    if [ -n "${child:-}" ]; then
+        if [ -z "${child_start:-}" ]; then
+            printf '%s unknown\n' "$child" > "$out/cleanup.child.terminal"
+            return 1
+        fi
+        i=0
+        while live "$child" "$child_start"; do
+            i=$((i+1)); [ "$i" -le 5 ] || break
+            sleep 1
+        done
+        if live "$child" "$child_start"; then kill -KILL "$child" 2>/dev/null || :; fi
+        i=0
+        while live "$child" "$child_start"; do
+            i=$((i+1)); [ "$i" -le 5 ] || break
+            sleep 1
+        done
+        if live "$child" "$child_start"; then
+            printf '%s %s live\n' "$child" "$child_start" > "$out/cleanup.child.terminal"
+            return 1
+        fi
+        wait "$child" 2>/dev/null || :
+        printf '%s %s absent\n' "$child" "$child_start" > "$out/cleanup.child.terminal"
+    else
+        printf 'none\n' > "$out/cleanup.child.terminal"
+    fi
 }
-trap cleanup EXIT HUP INT TERM
+on_exit() {
+    rc=$?
+    trap - EXIT
+    cleanup || rc=1
+    exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 2' HUP INT TERM
 
-mkdir -m 700 "$out/edit" "$out/exec" || fail mkdir
+mkdir -m 700 "$out/edit" "$out/exec" "$out/elf" || fail mkdir
 printf 'hold\n' > "$out/pause.edit"
 cat > "$out/edit/guard.sh" <<'EOS'
 #!/bin/sh
@@ -86,6 +129,8 @@ if [ "$(cat "$out/edit.write.rc")" = 0 ]; then
 fi
 rm "$out/pause.edit"
 wait "$child" || fail edit_wait
+live "$child" "$child_start" && fail edit_terminal
+printf '%s %s absent\n' "$child" "$child_start" > "$out/edit.child.terminal"
 child=; child_start=
 
 printf 'hold\n' > "$out/pause.exec"
@@ -124,5 +169,49 @@ stat -Lc '%d:%i' "/proc/$child/exe" > "$out/exec.exe.after"
     fail exec_exe_changed
 rm "$out/pause.exec.after"
 wait "$child" || fail exec_wait
+live "$child" "$child_start" && fail exec_terminal
+printf '%s %s absent\n' "$child" "$child_start" > "$out/exec.child.terminal"
 child=; child_start=
+
+# A private copy of the guest ELF distinguishes executable-text write denial
+# from the interpreted-script result. It is not the staged UDP helper.
+[ -f /bin/busybox ] && [ ! -L /bin/busybox ] || fail guest_elf
+cp /bin/busybox "$out/elf/busybox" || fail elf_copy
+chmod 700 "$out/elf/busybox" || fail elf_mode
+"$out/elf/busybox" sleep 30 & child=$!
+child_start=$(start "$child") || fail elf_child
+live "$child" "$child_start" || fail elf_child_changed
+stat -c '%d:%i:%u:%g:%a:%h:%s' "$out/elf/busybox" > "$out/elf.stage.before"
+stat -Lc '%d:%i' "/proc/$child/exe" > "$out/elf.exe.before"
+sha256sum "$out/elf/busybox" > "$out/elf.sha.before"
+elf_bytes=$(wc -c < "$out/elf/busybox") || fail elf_size
+[ "$elf_bytes" -ge 2 ] || fail elf_size
+if printf B | dd of="$out/elf/busybox" bs=1 seek="$((elf_bytes-1))" conv=notrunc \
+        2> "$out/elf.write.err"; then
+    printf '0\n' > "$out/elf.write.rc"
+else
+    printf '1\n' > "$out/elf.write.rc"
+fi
+stat -c '%d:%i:%u:%g:%a:%h:%s' "$out/elf/busybox" > "$out/elf.stage.after"
+stat -Lc '%d:%i' "/proc/$child/exe" > "$out/elf.exe.after"
+sha256sum "$out/elf/busybox" > "$out/elf.sha.after"
+live "$child" "$child_start" || fail elf_child_exit
+[ "$(cat "$out/elf.stage.before")" = "$(cat "$out/elf.stage.after")" ] &&
+    [ "$(cat "$out/elf.exe.before")" = "$(cat "$out/elf.exe.after")" ] ||
+    fail elf_inode_changed
+if [ "$(cat "$out/elf.write.rc")" = 0 ]; then
+    [ "$(cat "$out/elf.sha.before")" != "$(cat "$out/elf.sha.after")" ] ||
+        fail elf_write_no_change
+else
+    [ "$(cat "$out/elf.sha.before")" = "$(cat "$out/elf.sha.after")" ] ||
+        fail elf_denied_changed
+fi
+live "$child" "$child_start" || fail elf_changed_before_kill
+kill -TERM "$child" || fail elf_kill
+wait "$child" 2>/dev/null || :
+live "$child" "$child_start" && fail elf_terminal
+printf '%s %s absent\n' "$child" "$child_start" > "$out/elf.child.terminal"
+child=; child_start=
+cleanup || fail cleanup
+trap - EXIT HUP INT TERM
 printf 'udp_binding_vm=observed\n'
