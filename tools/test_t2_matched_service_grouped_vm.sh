@@ -119,6 +119,7 @@ watch_timeline() {
     # Failure-only diagnostic. No acceptance predicate reads these files.
     timeline=$out/$trial-watch-timeline.txt
     service_timeline=$out/$trial-watch-service-timeline.jsonl
+    rtt_timeline=$out/$trial-rtt-readiness.jsonl
     read -r wb wn wp ws < "$state/watch.initial" || return 1
     [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] &&
         num "$wp" && num "$ws" || return 1
@@ -135,6 +136,17 @@ watch_timeline() {
             ready=$(cat "$state/watch.ready") || return 1
         tx=absent; [ ! -e "$state/child.0.owner" ] ||
             tx=$(cat "$state/child.0.owner") || return 1
+        rtt_owner=absent; [ ! -e "$state/child.rtt.owner" ] ||
+            rtt_owner=$(cat "$state/child.rtt.owner") || return 1
+        rtt_bytes=absent; [ ! -e "$state/flow.rtt.csv" ] ||
+            rtt_bytes=$(stat -c '%s' "$state/flow.rtt.csv") || return 1
+        rtt_ready=0
+        if [ "$target" != - ] && [ -f "$state/flow.rtt.csv" ] &&
+           grep -qx "# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=$idx load_start_mono_ns=$target" "$state/flow.rtt.csv"; then
+            rtt_ready=1
+        fi
+        printf 'tick=%s mono_ns=%s target_ns=%s owner=%s bytes=%s exact_header=%s\n' \
+            "$tick" "$now" "$target" "$rtt_owner" "$rtt_bytes" "$rtt_ready" >> "$rtt_timeline" || return 1
         intent=0; [ ! -e "$state/launch.0.intent" ] || intent=1
         stop=0; [ ! -e "$state/stop.request" ] || stop=1
         printf 'tick=%s mono_ns=%s target_ns=%s initial_pid=%s initial_start=%s initial_proc=%s ready=%s tx_owner=%s tx_intent=%s stop=%s\n' \

@@ -185,6 +185,42 @@ vm_only() {
     { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
       tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; }
 }
+vm_rtt_poll() {
+    # VM-only bounded diagnostic after a failed readiness check. Never changes
+    # the two-poll admission limit or creates a production receipt.
+    vm_only || return 0
+    diag_now=$(mono_ns) || diag_now=unreadable
+    diag_remaining=unreadable
+    if num "$diag_now" && num "$target"; then
+        diag_remaining=$((target-diag_now))
+    fi
+    diag_owner=absent; diag_proc=absent; diag_live=0
+    if [ -e "$state/child.rtt.owner" ] || [ -L "$state/child.rtt.owner" ]; then
+        diag_owner=$(cat "$state/child.rtt.owner" 9>&-) || diag_owner=unreadable
+        if receipt rtt; then
+            diag_proc=$(proc_pair "$cp") || diag_proc=unreadable
+            if alive "$cp" "$cs"; then diag_live=1; fi
+        else
+            diag_proc=invalid_receipt
+        fi
+    fi
+    diag_bytes=absent; diag_header=absent
+    if [ -e "$state/flow.rtt.csv" ] || [ -L "$state/flow.rtt.csv" ]; then
+        diag_bytes=$(stat -c '%s' "$state/flow.rtt.csv" 9>&-) || diag_bytes=unreadable
+        if grep -qx "# ready=1 arm=$arm epochs=600 rate_pps=20 payload_bytes=64 ifindex=$rootif load_start_mono_ns=$target" "$state/flow.rtt.csv"; then
+            diag_header=exact
+        else
+            diag_rc=$?
+            if [ "$diag_rc" -eq 1 ]; then diag_header=absent; else diag_header=unreadable; fi
+        fi
+    fi
+    diag_exit=absent
+    if [ -e "$state/exit.rtt.status" ] || [ -L "$state/exit.rtt.status" ]; then
+        diag_exit=$(cat "$state/exit.rtt.status" 9>&-) || diag_exit=unreadable
+    fi
+    printf 'poll=%s mono_ns=%s target_remaining_ns=%s owner=%s proc=%s live=%s bytes=%s exact_header=%s exit=%s\n' \
+        "$1" "$diag_now" "$diag_remaining" "$diag_owner" "$diag_proc" "$diag_live" "$diag_bytes" "$diag_header" "$diag_exit" >> "$state/vm.rtt.poll" || :
+}
 proc_pair() {
     num "$1" && [ -r "/proc/$1/stat" ] || return 1
     line=$(cat "/proc/$1/stat" 9>&-) || return 1
@@ -801,6 +837,7 @@ launch)
     until receipt rtt && alive "$cp" "$cs" &&
           grep -qx "# ready=1 arm=$arm epochs=600 rate_pps=20 payload_bytes=64 ifindex=$rootif load_start_mono_ns=$target" \
               "$state/flow.rtt.csv"; do
+        vm_rtt_poll "$i"
         i=$((i+1)); [ "$i" -le 2 ] || fail rtt_not_ready
         sleep 1
     done
