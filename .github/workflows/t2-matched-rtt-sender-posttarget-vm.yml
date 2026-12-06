@@ -35,12 +35,12 @@ jobs:
           test "$(sha256sum tools/t2-matched-service-icmp-rtt-preopen-candidate.c | cut -d' ' -f1)" = a3e92d708e7b6d30af4bc682577d9aa35459f63a36195c285b68f8ff3740deaf
           test "$(sha256sum tools/t2-matched-rtt-send-authority-candidate.h | cut -d' ' -f1)" = 06423050b5efed66c9d39a42a592e047bc0460010f5bcb9885435289de3240c0
           test "$(sha256sum tools/t2-matched-rtt-lockfd-vm.c | cut -d' ' -f1)" = 6e05dd61c1d2edbb442ca77c7f931eef7803878babc77281315bb6fac6907efc
-          test "$(sha256sum tools/t2-matched-service-vm-native-mock.c | cut -d' ' -f1)" = 5611b164bd97242544276a9948de91e840219951867c555c6c854c85a20d9670
+          test "$(sha256sum tools/t2-matched-service-vm-native-mock.c | cut -d' ' -f1)" = 00767e8a175cc65561428804c486f80b68a566f00bc8891545b60cf77d5663ff
           test "$(sha256sum tools/t2-matched-rtt-epoch-capture-vm.c | cut -d' ' -f1)" = 348f2ac230f9250a1d3a0a2593a7e3c5bd2887b7027e09dc144c208d35bbceb2
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = c08108f2bf30c675a5fbf24fc53f9a2ba1404375343063d63331ea20fbf2d472
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
           test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = e3bff32e05f11da857603a87cc84d4ff0b90f1743e6fa93fe3313f5d0ecb49fa
-          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = 7fc860ce1497f6363b393c5836daa5b2874d48e4c8c923ce4ee82b2d5978b6e1
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = 0051d1d80bf3cbe23b19d1659faea8114db1066a1ea0cc8883f3965a3c54f780
           sh -n tools/test_t2_matched_rtt_sender_posttarget_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
