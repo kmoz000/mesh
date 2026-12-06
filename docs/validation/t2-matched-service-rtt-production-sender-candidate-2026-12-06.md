@@ -11,6 +11,8 @@ Status: source candidate only. The production sender currently pinned at SHA `63
 
 The candidate pins each child, transaction and watcher PID/start **and** `/proc/PID/exe` device/inode plus exact bounded `/proc/PID/cmdline` bytes at approval, then rereads them under the shared lock before each send. A same PID `exec` to a different program or argv is rejected. Linux does not expose a general immutable exec generation through these `/proc` fields: an `exec` of the same inode with byte-identical argv could remain indistinguishable. This residual needs either an enforceable no-exec child contract, an independent service-generation proof, or an explicitly reviewed narrower threat model before live admission. Unreadable proc or a command line above the bound fails closed.
 
+For the isolated root wrapper ABI, the watcher and transaction cmdline must be `/bin/sh /proc/self/fd/N watch|transact root NONCE`. The candidate also opens `/proc/PID/fd/N` and the staged root-owned `guard.sh`, requires the same device/inode, and compares the full staged script bytes against the pinned approval snapshot on each send. This is a source gate only: actual OpenWrt procd argv and `/proc` permissions still need a disposable VM readback, and a same-byte re-exec remains a residual identity limit.
+
 ## Source and test gates
 
 - Extract the VM control helper's checked state/receipt/proc/lock primitives into a shared native authority module; remove its QEMU-only sentinel from the production build while preserving exact T2 interface/source/route admission outside the helper. Confirm shell fd9 and native flock pin the same lock device/inode. No fallback to a new lock inode.
