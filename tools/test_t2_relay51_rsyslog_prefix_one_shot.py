@@ -10,6 +10,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 import types
 import unittest
 from unittest import mock
@@ -116,6 +117,49 @@ class ClaimTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 self.module.main()
             self.assertEqual(calls, ["ssh"])
+
+    def test_shared_interrupt_rejects_success(self):
+        try:
+            self.module.HOST_ABORT.set()
+            with self.assertRaisesRegex(RuntimeError, "host_interrupt"):
+                self.module.require_not_aborted()
+        finally:
+            self.module.HOST_ABORT.clear()
+
+    def test_interrupt_during_group_settle_rejects(self):
+        calls = []
+
+        def group_absent(_pid):
+            calls.append(1)
+            if len(calls) == 2:
+                self.module.HOST_ABORT.set()
+            return True
+
+        try:
+            with self.assertRaisesRegex(RuntimeError, "host_interrupt"):
+                self.module.settle_group(types.SimpleNamespace(group_absent=group_absent),
+                                         types.SimpleNamespace(pid=12345), time.monotonic() + 2)
+            self.assertEqual(len(calls), 2)
+        finally:
+            self.module.HOST_ABORT.clear()
+
+    def test_interrupt_after_durable_completion_is_inconclusive(self):
+        receipt = self.parent / "complete.json"
+        fd = os.open(self.parent, os.O_RDONLY | os.O_DIRECTORY)
+        real_save = self.module.save_receipt
+
+        def save_then_interrupt(path, payload):
+            real_save(path, payload)
+            self.module.HOST_ABORT.set()
+
+        try:
+            with mock.patch.object(self.module, "save_receipt", side_effect=save_then_interrupt):
+                with self.assertRaisesRegex(RuntimeError, "host_interrupt"):
+                    self.module.commit_complete(fd, receipt, b'{"status":"complete"}\n')
+            self.assertEqual(receipt.read_bytes(), b'{"status":"complete"}\n')
+        finally:
+            self.module.HOST_ABORT.clear()
+            os.close(fd)
 
 
 if __name__ == "__main__":

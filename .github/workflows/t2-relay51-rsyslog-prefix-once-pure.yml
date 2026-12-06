@@ -1,4 +1,4 @@
-name: T2 relay rsyslog prefix one-shot pure gates
+name: T2 relay rsyslog prefix one-shot and interrupt gates
 
 on:
   push:
@@ -8,6 +8,7 @@ on:
       - .github/workflows/t2-relay51-rsyslog-prefix-once-pure.yml
       - tools/t2-relay51-rsyslog-prefix-archive-v1.py
       - tools/test_t2_relay51_rsyslog_prefix_one_shot.py
+      - tools/test_t2_relay51_rsyslog_prefix_sigterm.py
 
 permissions:
   contents: read
@@ -34,14 +35,32 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = b9d51d361a6061b4369baacb800471558f7ebd9444d62175518dc5a9dfb16bfa
-          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_one_shot.py | cut -d' ' -f1)" = 2c25cffe857b148bb3aac961039659c7b482f1b791aa34245bd44d82223bddb6
-          sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/test_t2_relay51_rsyslog_prefix_one_shot.py > once-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = 2dd4fc4b871090cc1a05d9781002201e2842f2ed04f7ece320393e71f486fb53
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_one_shot.py | cut -d' ' -f1)" = 703ba7ced1a9999e9a0f0dc5cf1201648bdf82d82216aa7bdd5c39a3bf4a9e4f
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_sigterm.py | cut -d' ' -f1)" = 258f133e37741f9b11bd2c2da48a821e5f58d6266261ffc7f9c9229063653f0d
+          sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/test_t2_relay51_rsyslog_prefix_one_shot.py tools/test_t2_relay51_rsyslog_prefix_sigterm.py > once-artifacts/source-sha256.txt
           if timeout 45s python3 -B tools/test_t2_relay51_rsyslog_prefix_one_shot.py \
             > once-artifacts/test.stdout 2> once-artifacts/test.stderr; then rc=0; else rc=$?; fi
           printf '%s\n' "$rc" > once-artifacts/test.exit
           test "$rc" -eq 0
-          grep -Eq '^Ran 5 tests in ' once-artifacts/test.stderr
+          grep -Eq '^Ran 8 tests in ' once-artifacts/test.stderr
+      - name: Real local SIGTERM and pre-owner fault
+        shell: bash
+        run: |
+          set -euo pipefail
+          private="$RUNNER_TEMP/prefix-sigterm-fixture"
+          install -d -m 700 "$private"
+          printf 'I_ACKNOWLEDGE_PREFIX_SIGTERM_LOCALHOST_ONLY\n' > "$private/sentinel"
+          chmod 600 "$private/sentinel"
+          if timeout 60s python3 -B tools/test_t2_relay51_rsyslog_prefix_sigterm.py run --out "$private" \
+            > once-artifacts/sigterm.stdout 2> once-artifacts/sigterm.stderr; then rc=0; else rc=$?; fi
+          printf '%s\n' "$rc" > once-artifacts/sigterm.exit
+          if timeout 10s tar -cf once-artifacts/sigterm.tar -C "$RUNNER_TEMP" prefix-sigterm-fixture; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > once-artifacts/sigterm-tar.exit
+          test "$rc" -eq 0
+          test "$tar_rc" -eq 0
+          grep -qx 'external_sigterm_exact_group_terminal=passed' once-artifacts/sigterm.stdout
+          grep -qx 'preowner_sigterm_exact_group_terminal=passed' once-artifacts/sigterm.stdout
       - name: Hash available raw files
         if: always()
         shell: bash

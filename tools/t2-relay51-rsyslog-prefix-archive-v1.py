@@ -32,6 +32,7 @@ ADMIT_FREE_KIB = 65536
 ABORT_FREE_KIB = 49152
 MAX_LOG_BYTES_PER_SECOND = 4096
 MAX_HEALTH_GAP_SECONDS = 45
+HOST_ABORT = threading.Event()
 DECIMAL = re.compile(r"0|[1-9][0-9]*\Z")
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 
@@ -67,6 +68,22 @@ def require_local_room(free_bytes: int, prefix_bytes: int) -> None:
     if (prefix_bytes <= 0 or prefix_bytes > MAX_PREFIX or
         free_bytes < prefix_bytes + DISK_MARGIN):
         raise RuntimeError("local_disk_margin")
+
+
+def require_not_aborted(remote_alarm: threading.Event | None = None) -> None:
+    if HOST_ABORT.is_set():
+        raise RuntimeError("host_interrupt")
+    if remote_alarm is not None and remote_alarm.is_set():
+        raise RuntimeError("target_health_alarm")
+
+
+def install_interrupt_handlers() -> None:
+    def interrupt(_signum, _frame):
+        # Returning from the handler avoids an unowned child if a signal arrives
+        # inside Popen, before the caller receives its process handle.
+        HOST_ABORT.set()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, interrupt)
 
 
 def claim_one_shot(parent: Path, out: Path, token: str, boot: str,
@@ -110,12 +127,21 @@ def save_receipt(path: Path, raw: bytes) -> None:
         os.close(fd)
 
 
+def commit_complete(dirfd: int, path: Path, payload: bytes) -> None:
+    save_receipt(path, payload)
+    os.fsync(dirfd)
+    # An interrupt after the durable record is still reported inconclusive to
+    # the caller; offline review may later validate the immutable receipt.
+    require_not_aborted()
+
+
 def settle_group(core, proc: subprocess.Popen[bytes], deadline: float) -> None:
     absent = 0
     while time.monotonic() < deadline:
         if core.group_absent(proc.pid):
             absent += 1
             if absent == 2:
+                require_not_aborted()
                 return
         else:
             absent = 0
@@ -128,6 +154,7 @@ def ssh_stream(core, key: Path, known: Path, command: str, sink: int,
                timeout: int = SSH_WALL,
                abort_event: threading.Event | None = None) -> tuple[int, bytes]:
     """Stream stdout to an fd; pace the large prefix at at most 2 MB/s."""
+    require_not_aborted(abort_event)
     proc = subprocess.Popen(core.ssh_argv(key, known, command),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=True)
@@ -141,8 +168,7 @@ def ssh_stream(core, key: Path, known: Path, command: str, sink: int,
         selector.register(proc.stderr, selectors.EVENT_READ, "err")
         deadline = time.monotonic() + timeout
         while selector.get_map():
-            if abort_event is not None and abort_event.is_set():
-                raise RuntimeError("target_health_alarm")
+            require_not_aborted(abort_event)
             left = deadline - time.monotonic()
             if left <= 0:
                 raise RuntimeError("ssh_stream_timeout")
@@ -169,17 +195,22 @@ def ssh_stream(core, key: Path, known: Path, command: str, sink: int,
                         # No credit accumulates during SSH setup or stalls.
                         # At most one 64 KiB read can precede the next pause.
                         time.sleep(len(chunk) / PREFIX_RATE_BYTES_PER_SECOND)
-                        if abort_event is not None and abort_event.is_set():
-                            raise RuntimeError("target_health_alarm")
+                        require_not_aborted(abort_event)
                         if time.monotonic() >= deadline:
                             raise RuntimeError("ssh_stream_timeout")
         left = deadline - time.monotonic()
-        if abort_event is not None and abort_event.is_set():
-            raise RuntimeError("target_health_alarm")
+        require_not_aborted(abort_event)
         if left <= 0:
             raise RuntimeError("ssh_exit_timeout")
-        rc = proc.wait(timeout=left)
+        while proc.poll() is None:
+            require_not_aborted(abort_event)
+            if time.monotonic() >= deadline:
+                raise RuntimeError("ssh_exit_timeout")
+            time.sleep(0.1)
+        rc = proc.returncode
+        require_not_aborted(abort_event)
         settle_group(core, proc, min(deadline, time.monotonic() + 5))
+        require_not_aborted(abort_event)
         if rc != 0:
             raise RuntimeError(f"ssh_remote_rc_{rc}")
         if exact_bytes is not None and total != exact_bytes:
@@ -380,6 +411,7 @@ def main() -> int:
     dirfd = os.open(args.out, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     health: TargetHealth | None = None
     try:
+        require_not_aborted()
         def preflight(label: str) -> tuple[dict[str, str], int]:
             rawfd = os.open(args.out / (label + ".stdout"),
                             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
@@ -441,6 +473,7 @@ def main() -> int:
             raise RuntimeError("prefix_digest_mismatch")
         health.finish()
         health = None
+        require_not_aborted()
         hashes = []
         for path in sorted(args.out.iterdir()):
             if path.name == "prefix.bin":
@@ -455,27 +488,29 @@ def main() -> int:
         # Publish completion only after every raw file and the manifest have
         # been fsynced and their directory entries committed.
         os.fsync(dirfd)
+        require_not_aborted()
         result = {"boot": args.boot, "writer_pid": pins["pid"],
                   "writer_start": pins["start"], "fd": pins["fd"],
                   "dev": pins["dev"], "ino": pins["ino"],
                   "prefix_bytes": n, "prefix_sha256": local.hexdigest(),
                   "manifest_sha256": hashlib.sha256(manifest).hexdigest(),
                   "claim": "old_inode_prefix_bytes_only"}
-        save_receipt(args.out / "archive.complete.json",
-                     (json.dumps(result, sort_keys=True) + "\n").encode("ascii"))
-        os.fsync(dirfd)
+        commit_complete(dirfd, args.out / "archive.complete.json",
+                        (json.dumps(result, sort_keys=True) + "\n").encode("ascii"))
     finally:
         try:
             if health is not None:
                 health.finish()
         finally:
             os.close(dirfd)
+    require_not_aborted()
     print("read_only_prefix_archived=true")
     return 0
 
 
 if __name__ == "__main__":
     try:
+        install_interrupt_handlers()
         sys.exit(main())
     except Exception as exc:
         print("prefix_archive_error=" + type(exc).__name__ + ":" + str(exc), file=sys.stderr)
