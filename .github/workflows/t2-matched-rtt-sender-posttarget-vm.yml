@@ -1,0 +1,159 @@
+name: T2 RTT sender posttarget disposable OpenWrt diagnostic
+
+on:
+  push:
+    branches:
+      - source/t2-matched-rtt-posttarget-vm-20261206
+    paths:
+      - .github/workflows/t2-matched-rtt-sender-posttarget-vm.yml
+
+permissions:
+  contents: read
+
+jobs:
+  posttarget-vm:
+    if: github.ref == 'refs/heads/source/t2-matched-rtt-posttarget-vm-20261206'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin source and build static ARM64 disposable actors
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p posttarget-artifacts
+          sha256sum tools/t2-matched-service-icmp-rtt-preopen-candidate.c \
+            tools/t2-matched-rtt-send-authority-candidate.h \
+            tools/t2-matched-rtt-lockfd-vm.c \
+            tools/t2-matched-service-vm-native-mock.c \
+            tools/t2-matched-rtt-epoch-capture-vm.c \
+            tools/t2-matched-service-guard-v1.sh \
+            tools/t2-matched-service-v1-root.init \
+            tools/t2-matched-rtt-target-publish-vm.c \
+            tools/test_t2_matched_rtt_sender_posttarget_vm.sh \
+            > posttarget-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-service-icmp-rtt-preopen-candidate.c | cut -d' ' -f1)" = 3a094e6e5311b11a7ebd24a16ecc1abfab70a071661b3b8b81bee3b77d550a46
+          test "$(sha256sum tools/t2-matched-rtt-send-authority-candidate.h | cut -d' ' -f1)" = 19be9de0749e90ca17aae20b1bb512bf3a80001b47cffe9e97759befab938cd6
+          test "$(sha256sum tools/t2-matched-rtt-lockfd-vm.c | cut -d' ' -f1)" = 6e05dd61c1d2edbb442ca77c7f931eef7803878babc77281315bb6fac6907efc
+          test "$(sha256sum tools/t2-matched-service-vm-native-mock.c | cut -d' ' -f1)" = 5611b164bd97242544276a9948de91e840219951867c555c6c854c85a20d9670
+          test "$(sha256sum tools/t2-matched-rtt-epoch-capture-vm.c | cut -d' ' -f1)" = 348f2ac230f9250a1d3a0a2593a7e3c5bd2887b7027e09dc144c208d35bbceb2
+          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 231c56e781019b81dc2bb34edfb70405e164257eafb89bc51ce41c45a5b74e9e
+          test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
+          test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = b9bc5b0278d5a6ad0fb6f9bd479b7b40ffce6ea58f7d3e5624cf9cc4ff518364
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = 2a9edb4e490b1532a5d0fc784fcce9b79f5e2179dc9d7821c834699b11b1159e
+          sh -n tools/test_t2_matched_rtt_sender_posttarget_vm.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
+          gcc --version > posttarget-artifacts/compiler-version.txt
+          gcc -DT2_RTT_PREOPEN_SOURCE_REVIEWED=1 -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o posttarget-artifacts/candidate tools/t2-matched-service-icmp-rtt-preopen-candidate.c
+          gcc -DT2_PREOPEN_DISPOSABLE_VM -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o posttarget-artifacts/lockfd tools/t2-matched-rtt-lockfd-vm.c
+          gcc -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o posttarget-artifacts/udp-mock tools/t2-matched-service-vm-native-mock.c
+          gcc -DT2_RTT_PREOPEN_DISPOSABLE_VM -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o posttarget-artifacts/capture tools/t2-matched-rtt-epoch-capture-vm.c
+          gcc -DT2_PREOPEN_DISPOSABLE_VM -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o posttarget-artifacts/publisher tools/t2-matched-rtt-target-publish-vm.c
+          chmod 0700 posttarget-artifacts/{candidate,lockfd,udp-mock,capture,publisher}
+          sha256sum posttarget-artifacts/{candidate,lockfd,udp-mock,capture,publisher} \
+            > posttarget-artifacts/binary-sha256.txt
+          for bin in candidate lockfd udp-mock capture publisher; do
+            file "posttarget-artifacts/$bin" >> posttarget-artifacts/binary-file.txt
+            readelf -h "posttarget-artifacts/$bin" > "posttarget-artifacts/$bin.elf-header.txt"
+            readelf -l "posttarget-artifacts/$bin" > "posttarget-artifacts/$bin.program-headers.txt"
+            grep -q 'Machine:.*AArch64' "posttarget-artifacts/$bin.elf-header.txt"
+            if grep -q INTERP "posttarget-artifacts/$bin.program-headers.txt"; then exit 1; fi
+          done
+          test "$(grep -c 'ELF 64-bit.*ARM aarch64.*statically linked' posttarget-artifacts/binary-file.txt)" -eq 5
+      - name: Run one localhost OpenWrt QEMU posttarget fault and retrieve raw
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > posttarget-artifacts/openwrt-sha256.txt
+          test "$(wc -l < posttarget-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c posttarget-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:posttarget-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          sshv=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1)
+          ready=no
+          for i in $(seq 1 120); do
+            if "${sshv[@]}" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          set +e
+          "${sshv[@]}" 'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update && opkg install ip-full ip-bridge coreutils-stat' \
+            > posttarget-artifacts/guest-packages.stdout 2> posttarget-artifacts/guest-packages.stderr
+          package_rc=$?
+          set -e
+          printf '%s\n' "$package_rc" > posttarget-artifacts/guest-packages.rc
+          test "$package_rc" -eq 0
+          tar -cf - -C posttarget-artifacts candidate lockfd udp-mock capture publisher | "${sshv[@]}" 'tar -xf - -C /tmp'
+          tar -cf - tools/t2-matched-service-guard-v1.sh tools/t2-matched-service-v1-root.init tools/test_t2_matched_rtt_sender_posttarget_vm.sh | "${sshv[@]}" 'tar -xf - -C /tmp'
+          "${sshv[@]}" 'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          for f in candidate lockfd udp-mock capture publisher; do
+            expected=$(awk -v b="posttarget-artifacts/$f" '$2 == b {print $1}' posttarget-artifacts/binary-sha256.txt)
+            test -n "$expected"
+            "${sshv[@]}" "test -f /tmp/$f && test ! -L /tmp/$f && test \"\$(sha256sum /tmp/$f | cut -d' ' -f1)\" = $expected && chown 0:0 /tmp/$f && chmod 0700 /tmp/$f && test \"\$(stat -c '%u:%g:%a:%h' /tmp/$f)\" = 0:0:700:1 && test \"\$(sha256sum /tmp/$f | cut -d' ' -f1)\" = $expected"
+          done
+          for f in t2-matched-service-guard-v1.sh t2-matched-service-v1-root.init test_t2_matched_rtt_sender_posttarget_vm.sh; do
+            expected=$(awk -v b="tools/$f" '$2 == b {print $1}' posttarget-artifacts/source-sha256.txt)
+            test -n "$expected"
+            "${sshv[@]}" "test -f /tmp/tools/$f && test ! -L /tmp/tools/$f && test \"\$(sha256sum /tmp/tools/$f | cut -d' ' -f1)\" = $expected && chown 0:0 /tmp/tools/$f && chmod 0700 /tmp/tools/$f && test \"\$(stat -c '%u:%g:%a:%h' /tmp/tools/$f)\" = 0:0:700:1"
+          done
+          "${sshv[@]}" 'sh -n /tmp/tools/test_t2_matched_rtt_sender_posttarget_vm.sh && sh -n /tmp/tools/t2-matched-service-guard-v1.sh'
+          set +e
+          timeout 180 "${sshv[@]}" 'sh /tmp/tools/test_t2_matched_rtt_sender_posttarget_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/lockfd /tmp/candidate /tmp/udp-mock /tmp/capture /tmp/publisher /tmp/rtt-sender-posttarget-vm' \
+            > posttarget-artifacts/fixture.stdout 2> posttarget-artifacts/fixture.stderr
+          fixture_rc=$?
+          timeout 20 "${sshv[@]}" 'test -d /tmp/rtt-sender-posttarget-vm && test ! -L /tmp/rtt-sender-posttarget-vm && tar -cf - -C /tmp rtt-sender-posttarget-vm' | tar -xf - -C posttarget-artifacts
+          retrieval=("${PIPESTATUS[@]}")
+          set -e
+          printf 'fixture_rc=%s retrieval_ssh=%s retrieval_tar=%s\n' "$fixture_rc" "${retrieval[0]}" "${retrieval[1]}" > posttarget-artifacts/guest-status.txt
+          test "${retrieval[0]}" -eq 0 && test "${retrieval[1]}" -eq 0
+          raw=posttarget-artifacts/rtt-sender-posttarget-vm
+          test -d "$raw" && test ! -L "$raw"
+          test -z "$(find "$raw" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)"
+          (cd "$raw" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > posttarget-artifacts/guest-raw-SHA256SUMS
+          (cd "$raw" && sha256sum -c ../guest-raw-SHA256SUMS)
+          test "$fixture_rc" -eq 0
+          grep -qx 'rtt_sender_posttarget_early_stop=passed' posttarget-artifacts/fixture.stdout
+          test "$(cat "$raw/service.terminal.json")" = '{}'
+          test "$(cat "$raw/transaction.rc")" -ne 0
+          for item in child udp transaction watcher; do
+            grep -Eq '^[0-9]+ [0-9]+ absent$' "$raw/terminal.$item.proc"
+          done
+          for side in master slave; do
+            iface=br-lan; test "$side" = master || iface=eth0
+            grep -Eq "^bound interface=$iface ifindex=[0-9]+ pid=[0-9]+ start=[0-9]+ mono_ns=[0-9]+$" "$raw/observer.$side.capture.ready"
+            grep -Eq "^summary interface=$iface icmp_source_packets=[1-9][0-9]* other_icmp=0 invalid_echo=0 " "$raw/capture.$side"
+            grep -Eq ' unsupported_l2=0 packet_stats=[0-9]+ packet_drops=0 ' "$raw/capture.$side"
+          done
+          cmp -s "$raw/addr.before" "$raw/addr.after"
+          cmp -s "$raw/route.before" "$raw/route.after"
+          cmp -s "$raw/neigh6.before" "$raw/neigh6.after"
+          cmp -s "$raw/neigh5.before" "$raw/neigh5.after"
+          (cd posttarget-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > posttarget-artifacts/SHA256SUMS
+          (cd posttarget-artifacts && sha256sum -c SHA256SUMS)
+      - name: Always upload raw VM evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-rtt-sender-posttarget-disposable-vm
+          path: posttarget-artifacts/
+          if-no-files-found: error
