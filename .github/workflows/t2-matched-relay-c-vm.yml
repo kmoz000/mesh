@@ -38,7 +38,7 @@ jobs:
             tools/test_t2_matched_service_grouped_transport_pure.py | tee relay_c-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = b6a7129c9b1e1c4679946b128830691c98a0ba4770aef990981945ce5ed0ed60
           test "$(sha256sum tools/t2-matched-service-v1-relay.init | cut -d' ' -f1)" = f2d6c01c7d55b01bdbfa49ae70cd02c93582dfef6e261b81d39daca0e008c02e
-          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 9ee032c69a9154c0ce37fe887deb2837781b005de03a74f25652e99b337f89e9
+          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = e9f27fc8d139d82836bbd46b211bc255145bb3d268104c03cb7acc1a5446381d
           test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = 426afd92c7fdd30979c247f10c49ca59cdf81a56c650fda3ebd9c8ac0941fd82
           test "$(sha256sum tools/test_t2_matched_service_grouped_host.py | cut -d' ' -f1)" = 24578eb0e6620913a86c1f70ae7e23eff4cccd0dffdb2fa22d7db22855b43b51
           test "$(sha256sum tools/test_t2_matched_service_grouped_transport_vm.py | cut -d' ' -f1)" = 27f2c92725487e524224182aa224826a6db62d4ea4075c63d5f91da03a0667d8

@@ -342,6 +342,9 @@ if [ "${4:-}" = relay_c_gap ]; then
     chmod 0755 "$stage/guard.sh" "$stage/$service" \
         "$stage/t2-matched-service-udp" "$stage/t2-matched-service-icmp-rtt" ||
         fail relay_mode
+    arm_started_ms=$(awk '{printf "%.0f\n", $1*1000}' /proc/uptime) ||
+        fail relay_arm_clock
+    num "$arm_started_ms" || fail relay_arm_clock
     "$stage/guard.sh" arm relay "$trial" "$boot" "$trial" \
         "$idx5" "$idx6" C 1924187 5197 \
         > "$out/$trial-arm.out" 2> "$out/$trial-arm.err" & arm_pid=$!
@@ -362,29 +365,42 @@ EOF
     [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] &&
         [ ! -e "$state/child.5.owner" ] && [ ! -L "$state/child.5.owner" ] ||
         fail relay_second_started
-    snapshot relay-between || fail relay_between_snapshot
+    live "$arm_pid" "$arm_start" || fail relay_arm_before_stop
     "$stage/guard.sh" stop relay "$trial" > "$out/$trial-stop.out" \
         2> "$out/$trial-stop.err" & stop_pid=$!
     wait_for relay_stop_request test -f "$state/stop.request"
+    stop_requested_ms=$(awk '{printf "%.0f\n", $1*1000}' /proc/uptime) ||
+        fail relay_stop_clock
+    num "$stop_requested_ms" &&
+        [ "$stop_requested_ms" -ge "$arm_started_ms" ] &&
+        [ "$((stop_requested_ms-arm_started_ms))" -lt 5000 ] &&
+        live "$arm_pid" "$arm_start" || fail relay_arm_before_request
+    printf 'arm_started_ms=%s stop_requested_ms=%s arm_exact_live_at_request=yes\n' \
+        "$arm_started_ms" "$stop_requested_ms" > "$out/$trial-arm-stop-order.txt" ||
+        fail relay_order_receipt
     [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] ||
         fail relay_stop_lost
     rm "$pause_relay" || fail relay_pause_release
     wait "$stop_pid" || fail relay_stop
     if wait "$arm_pid"; then fail relay_arm_false_success; fi
+    grep -qx 'matched_service_error=receivers_not_ready' "$out/$trial-arm.err" ||
+        fail relay_arm_error
     gone "$arm_pid" "$arm_start" || fail relay_arm_terminal
     "$stage/guard.sh" verify relay "$trial" > "$out/$trial-verify.out" \
         2> "$out/$trial-verify.err" || fail relay_verify
+    snapshot relay-after-stop || fail relay_stop_snapshot
     [ "$(cat "$state/watch.ready")" = "$wb $wn $wp $ws" ] &&
-        [ "$(cat "$state/watch.pre-stop")" = "$wb $wn $wp $ws" ] &&
         gone "$child_pid" "$child_start" &&
         [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] &&
         [ ! -e "$state/child.5.owner" ] && [ ! -L "$state/child.5.owner" ] &&
         [ -f "$state/exit.6.status" ] && [ ! -L "$state/exit.6.status" ] &&
+        [ "$(cat "$state/exit.6.status")" = 143 ] &&
         [ -f "$state/stopped" ] && [ ! -e "$state/quarantine" ] ||
         fail relay_pre_disarm
     "$stage/guard.sh" disarm relay "$trial" > "$out/$trial-disarm.out" \
         2> "$out/$trial-disarm.err" || fail relay_disarm
-    [ "$(cat "$state/watch.post-stop")" = "$wb $wn $wp $ws" ] &&
+    [ "$(cat "$state/watch.pre-stop")" = "$wb $wn $wp $ws" ] &&
+        [ "$(cat "$state/watch.post-stop")" = "$wb $wn $wp $ws" ] &&
         gone "$wp" "$ws" && service_absent &&
         [ -f "$state/disarmed" ] && [ ! -e "$state/quarantine" ] ||
         fail relay_terminal
