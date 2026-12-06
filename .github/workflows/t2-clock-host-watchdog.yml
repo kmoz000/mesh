@@ -1,0 +1,60 @@
+name: T2 clock host local watchdog inert faults
+
+on:
+  push:
+    branches:
+      - test/t2-clock-host-watchdog-20261206
+
+permissions:
+  contents: read
+
+jobs:
+  watchdog-faults:
+    if: github.ref == 'refs/heads/test/t2-clock-host-watchdog-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin source and run inert local fault fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          printf '%s\n' "ref=$GITHUB_REF" "sha=$GITHUB_SHA" > raw/checkout.txt
+          cat > raw/source-pins.txt <<'PINS'
+          6101c02421360873603a7d6039d5a98380bce07f66ca28f63d320367587c1387  tools/t2-matched-clock-host-watchdog.py
+          74c1f58190fff5273754d791b28b2b47805f8e4e9cb687955a7f96fee068e267  tools/test_t2_matched_clock_host_watchdog.py
+          537d5d19d2ba41de2f1b6620f0fa8567603704cc2ad4928414e3e3ed79e21b8a  tools/t2-matched-clock-host-v1.py
+          PINS
+          if sha256sum -c raw/source-pins.txt > raw/pin-check.txt 2>&1; then
+            pin_rc=0
+          else
+            pin_rc=$?
+          fi
+          printf '%s\n' "$pin_rc" > raw/pin.rc
+          if test "$pin_rc" -eq 0; then
+            if timeout 30s python3 tools/test_t2_matched_clock_host_watchdog.py -v > raw/test.stdout 2> raw/test.stderr; then
+              rc=0
+            else
+              rc=$?
+            fi
+          else
+            rc=99
+            : > raw/test.stdout
+            printf '%s\n' 'test_not_run_pin_failure' > raw/test.stderr
+          fi
+          printf '%s\n' "$rc" > raw/test.rc
+          sha256sum raw/checkout.txt raw/source-pins.txt raw/pin-check.txt raw/pin.rc raw/test.stdout raw/test.stderr raw/test.rc > raw/SHA256SUMS
+          test "$pin_rc" -eq 0
+          test "$rc" -eq 0
+          grep -Fx 'OK' raw/test.stderr >/dev/null
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-clock-host-watchdog-raw
+          path: raw/
+          if-no-files-found: error
+          retention-days: 7
