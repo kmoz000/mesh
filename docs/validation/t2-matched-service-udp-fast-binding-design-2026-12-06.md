@@ -31,8 +31,9 @@ necessary because a dup/inherited watcher FD can share and release its lock.
    watcher PID/start/image. A native initializer must produce an immutable
    authority capsule covering those bytes and generations. A sealed memfd
    is one candidate, **conditional on QSDK capability and exact seal readback**;
-   an ordinary tmpfs file with cached bytes is not immutable against
-   in-place root writes. The helper must prove its own executable inode and
+   a sealed copy does not freeze the original guard/helper bytes. An ordinary
+   tmpfs file with cached bytes is not immutable against in-place root writes.
+   The helper must prove its own executable inode and
    independently open the exact lock. It must reject inherited aliases.
 2. Before every UDP `sendto`, acquire the helper's distinct OFD lock. Under
    it, recheck the same lock and state path identity, active/no quarantine,
@@ -71,8 +72,12 @@ receipt only after the two-phase launch protocol is reviewed separately.
 ## Qualification gates
 
 - A read-only QSDK capability receipt must prove or reject `pidfd_open`,
-  sealed memfd, lock behavior, and exact `/proc` image/FD readbacks on the
-  installed 5.4.213 kernel. Mainline feature dates are only design context.
+  lock behavior, and exact `/proc` image/FD readbacks on the installed
+  5.4.213 kernel. A **separate bounded private no-payload** memfd probe may
+  test `memfd_create(MFD_ALLOW_SEALING)`, exact `F_GET_SEALS`, and refusal of
+  write and truncate after `F_SEAL_WRITE|F_SEAL_GROW|F_SEAL_SHRINK|F_SEAL_SEAL`.
+  It must not alter device stage, service, network or radio state. Mainline
+  feature dates are only design context.
 - A fresh disposable VM must fault inherited FD aliases, nested lock use,
   lock replacement/symlink, receipt in-place edit, same-PID exec, owner and
   watcher death, STOP before helper admission, STOP during `sendto`, failed
