@@ -98,14 +98,23 @@ late_checkpoint() {
     done
     present "$stage/vm.transact.after-disarm.entered" && return 0
     late_snapshot 12s
-    # Diagnosis only: a late marker does not change the 12-second pass gate.
+    # QEMU took ~15s in the prior raw run. Keep a strict 20s VM-only gate;
+    # the actor's 45s deadline and 20s cleanup grace are unchanged.
+    n=0
+    until present "$stage/vm.transact.after-disarm.entered"; do
+        n=$((n+1)); [ "$n" -le 8 ] || break
+        sleep 1
+    done
+    present "$stage/vm.transact.after-disarm.entered" && return 0
+    late_snapshot 20s
+    # Diagnosis only; a late marker cannot turn the 20s gate into a pass.
     n=0
     until present "$stage/vm.transact.after-disarm.entered"; do
         n=$((n+1)); [ "$n" -le 20 ] || break
         sleep 1
     done
-    late_snapshot 32s
-    fail late_entered_12s
+    late_snapshot followup
+    fail late_entered_20s
 }
 watch_id() {
     present "$stage/watch.ready" || return 1
