@@ -64,6 +64,21 @@ grouped_remaining() {
     now=$(mono) || return 1
     [ "$((deadline-now))" -ge "$1" ]
 }
+grouped_txn_live() {
+    file_owned "$state/transact.owner" 600 &&
+        [ "$(stat -c '%h' "$state/transact.owner" 9>&-)" = 1 ] || return 1
+    read -r ob on orole op os < "$state/transact.owner" || return 1
+    [ "$ob" = "$boot" ] && [ "$on" = "$trial" ] &&
+        [ "$orole" = "$role" ] && num "$op" && num "$os" &&
+        [ "$(cat "$state/transact.owner" 9>&-)" = "$ob $on $orole $op $os" ] ||
+        return 1
+    pair=$(proc_pair "$op") || return 1
+    read -r code start <<EOF
+$pair
+EOF
+    case "$code" in R|S) :;; *) return 1;; esac
+    [ "$start" = "$os" ] && kill -0 "$op" 2>/dev/null
+}
 lock_take() {
     [ ! -L "$state/tx.lock" ] || return 1
     exec 9> "$state/tx.lock" || return 1
@@ -432,6 +447,9 @@ watch_registered() {
 child_launch() {
     band=$1
     [ -e "$state/launch.$band.intent" ] || return 1
+    if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
+        grouped_txn_live || return 1
+    fi
     nonce=$(cat "$state/nonce") || return 1
     arm=$(cat "$state/arm") || return 1
     epochs=$(cat "$state/epochs") || return 1
@@ -482,6 +500,8 @@ child_launch() {
 reserve_launch() {
     lock_take || return 1
     if ! ledger_ready || [ -e "$state/watch.freeze" ] || [ -L "$state/watch.freeze" ] ||
+       { { [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; } &&
+         ! grouped_txn_live; } ||
        [ ! -e "$state/active" ] || [ -L "$state/active" ] ||
        [ -e "$state/stop.request" ] ||
        [ -e "$state/stopped" ] || [ -e "$state/launch.5.intent" ] ||
@@ -545,6 +565,9 @@ EOF
         fi
     fi
     while [ "$(mono)" -lt "$deadline" ] && [ ! -e "$state/stop.request" ]; do
+        if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
+            grouped_txn_live || : > "$state/stop.request"
+        fi
         identity_ok || : > "$state/stop.request"
         sleep 1
     done
@@ -639,7 +662,8 @@ launch)
         [ "$4" -le "$((now+15000000000))" ] || fail target_out_of_range
     if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
         file_owned "$state/launch.prepare" 600 || fail grouped_prepare_missing
-        file_owned "$state/launch.approved" 600 || fail grouped_not_approved
+        grouped_txn_live && file_owned "$state/launch.approved" 600 ||
+            fail grouped_not_approved
         [ "$(cat "$state/launch.approved")" = "$boot $trial" ] ||
             fail grouped_not_approved
         read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail grouped_prepare
@@ -655,7 +679,7 @@ launch)
     fi
     if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
         now=$(mono_ns) || { lock_drop; fail grouped_clock; }
-        [ "$now" -le "$expiry" ] &&
+        [ "$now" -le "$expiry" ] && grouped_txn_live &&
             file_owned "$state/launch.approved" 600 &&
             [ "$(cat "$state/launch.approved" 9>&-)" = "$boot $trial" ] || {
                 lock_drop; fail grouped_prepare_expired;
@@ -693,6 +717,11 @@ launch)
        [ -e "$state/stopped" ]; then
         lock_drop; fail launch_raced_stop
     fi
+    if { [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; } &&
+       ! grouped_txn_live; then
+        : > "$state/stop.request"
+        lock_drop; fail grouped_txn_lost_after_launch
+    fi
     echo matched_service=launched
     lock_drop;;
 prepare)
@@ -709,14 +738,10 @@ prepare)
     [ -e "$state/active" ] && [ ! -e "$state/stop.request" ] &&
         [ ! -e "$state/launch.target" ] && [ ! -e "$state/quarantine" ] &&
         [ ! -e "$state/watch.freeze" ] &&
-        file_owned "$state/transact.owner" 600 || {
+        grouped_txn_live || {
             lock_drop; fail grouped_prepare_owner;
         }
-    read -r ob on orole op os < "$state/transact.owner" || {
-        lock_drop; fail grouped_prepare_owner;
-    }
-    [ "$ob" = "$boot" ] && [ "$on" = "$trial" ] && [ "$orole" = root ] &&
-        num "$op" && num "$os" && alive "$op" "$os" && ledger_ready || {
+    ledger_ready || {
             lock_drop; fail grouped_prepare_owner;
         }
     prepared=$($rtt_helper clock 9>&-) || { lock_drop; fail grouped_clock; }
@@ -740,11 +765,13 @@ commit)
     lock_take || fail grouped_commit_lock
     [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
         [ ! -e "$state/launch.target" ] && ledger_ready &&
+        grouped_txn_live &&
         grouped_once "$state/launch.approved" "$boot $trial" || {
             lock_drop; fail grouped_commit_admission;
         }
     lock_drop
     "$stage/guard.sh" launch root "$trial" "$target" >/dev/null || fail grouped_launch
+    grouped_txn_live || { : > "$state/stop.request"; fail grouped_txn_lost_after_launch; }
     grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
     printf 'committed %s %s %s\n' "$boot" "$trial" "$target";;
 transact)
