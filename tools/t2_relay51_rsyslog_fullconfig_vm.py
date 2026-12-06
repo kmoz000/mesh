@@ -166,7 +166,7 @@ def config(stage: Path) -> bytes:
     rows = [f'global(workDirectory="{stage}")',
             'module(load="imuxsock" SysSock.Use="off")',
             f'input(type="imuxsock" Socket="{sock}")',
-            'module(load="ompipe")',
+            'module(load="builtin:ompipe")',
             'template(name="TestMsg" type="string" string="%msg%\\n")',
             f'*.* action(type="ompipe" Pipe="{stage / PIPE}" Template="TestMsg")',
             f'*.* action(type="omfile" file="{logs / "all.log"}" template="TestMsg")',
