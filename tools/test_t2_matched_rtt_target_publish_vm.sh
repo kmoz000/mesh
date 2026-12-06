@@ -134,7 +134,11 @@ wait_entered() {
 }
 repeat_refused() {
     if "$bin" publish "$nonce" "$idx" "$dev" "$ino" "$lock_dev" "$lock_ino" \
-        > "$out/repeat.out" 2> "$out/repeat.err"; then fail replay; fi
+        > "$out/repeat.out" 2> "$out/repeat.err"; then fail replay; else
+        repeat_rc=$?
+    fi
+    printf '%s\n' "$repeat_rc" > "$out/repeat.rc"
+    [ "$repeat_rc" -eq 2 ] || fail repeat_rc
     [ -f "$state/publish.intent" ] || [ -L "$state/publish.intent" ] || fail claim_missing
 }
 case "$mode" in
@@ -160,12 +164,28 @@ after-claim|after-temp)
     printf 'armed\n' > "$marker"
     start_pub
     wait_entered "$mode"
+    if [ "$mode" = after-claim ]; then
+        [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+            [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
+            [ "$(cat "$state/publish.intent")" = "$boot $nonce root" ] || fail claim_before_kill
+        [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail target_before_kill
+        for tmp in "$state"/launch.target.tmp.*; do
+            [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || fail temp_before_kill
+        done
+        printf '%s %s\n' "$pub_pid" "$pub_start" > "$out/publisher.pidstart"
+    fi
+    live "$pub_pid" "$pub_start" || fail pub_changed_before_kill
     kill -KILL "$pub_pid" || fail pub_kill
     wait "$pub_pid" 2>/dev/null || :
     gone "$pub_pid" "$pub_start" || fail pub_not_gone
     pub_pid=
     rm "$marker" || fail pause_release
     [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail crash_target
+    if [ "$mode" = after-claim ]; then
+        cp "$state/publish.intent" "$out/publish.intent" || fail claim_archive
+        stat -c '%u:%g:%a:%h:%s' "$state/publish.intent" > "$out/publish.intent.stat" || fail claim_stat
+        sha256sum "$state/publish.intent" > "$out/publish.intent.sha256" || fail claim_sha
+    fi
     repeat_refused;;
 expire)
     marker=/tmp/wmesh-rtt-preopen-vm-after-temp-$nonce
