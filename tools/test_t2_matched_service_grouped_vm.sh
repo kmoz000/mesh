@@ -241,6 +241,19 @@ esac
 exec sleep 30
 MOCK
 chmod 0700 "$mock" || fail mock_mode
+if [ "${4:-}" = contain_positive ]; then
+    native=${5:-}
+    [ -n "$native" ] && [ -f "$native" ] && [ ! -L "$native" ] &&
+        [ "$(stat -c '%u:%h' "$native")" = 0:1 ] || fail native_mock_source
+    cp "$native" "$mock" || fail native_mock_copy
+    chmod 0700 "$mock" || fail native_mock_mode
+    [ "$(stat -c '%u:%a:%h' "$mock")" = 0:700:1 ] || fail native_mock_owner
+    sha256sum "$native" "$mock" > "$out/native-mock-sha256.txt" ||
+        fail native_mock_hash
+    nh=$(sha256sum "$native"); nh=${nh%% *}
+    mh=$(sha256sum "$mock"); mh=${mh%% *}
+    [ "$nh" = "$mh" ] || fail native_mock_changed
+fi
 mock_sha=$(sha256sum "$mock"); mock_sha=${mock_sha%% *}
 new_case() {
     trial=$1

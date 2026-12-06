@@ -9,6 +9,7 @@ on:
       - tools/t2-matched-service-guard-v1.sh
       - tools/t2-matched-service-v1-root.init
       - tools/test_t2_matched_service_grouped_vm.sh
+      - tools/t2-matched-service-vm-native-mock.c
       - tools/t2-matched-service-pilot-host-v1.py
       - tools/test_t2_matched_service_grouped_host.py
       - tools/test_t2_matched_service_grouped_transport_vm.py
@@ -32,13 +33,15 @@ jobs:
           sha256sum tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-v1-root.init \
             tools/test_t2_matched_service_grouped_vm.sh \
+            tools/t2-matched-service-vm-native-mock.c \
             tools/t2-matched-service-pilot-host-v1.py \
             tools/test_t2_matched_service_grouped_host.py \
             tools/test_t2_matched_service_grouped_transport_vm.py \
             tools/test_t2_matched_service_grouped_transport_pure.py | tee contain_positive-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 8e372ae797e38a3722c87c24d51e7686b10a4e41262f895eeefd26423c71edc9
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
-          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = bb54e8ba49afc6d5b73e896fa708791a648a30455c84a4f082f18e489290c68b
+          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 21adb88e8f4244fc75ee71107f943ad3639ef6bb321c448d0b34a6bb762765f4
+          test "$(sha256sum tools/t2-matched-service-vm-native-mock.c | cut -d' ' -f1)" = 5611b164bd97242544276a9948de91e840219951867c555c6c854c85a20d9670
           test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = 426afd92c7fdd30979c247f10c49ca59cdf81a56c650fda3ebd9c8ac0941fd82
           test "$(sha256sum tools/test_t2_matched_service_grouped_host.py | cut -d' ' -f1)" = 24578eb0e6620913a86c1f70ae7e23eff4cccd0dffdb2fa22d7db22855b43b51
           test "$(sha256sum tools/test_t2_matched_service_grouped_transport_vm.py | cut -d' ' -f1)" = 27f2c92725487e524224182aa224826a6db62d4ea4075c63d5f91da03a0667d8
@@ -54,7 +57,19 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils gcc libc6-dev binutils file
+          gcc --version > contain_positive-artifacts/compiler-version.txt
+          gcc -static -fno-pie -no-pie -O2 -Wall -Wextra -Werror \
+            -o contain_positive-artifacts/vm-mock-helper \
+            tools/t2-matched-service-vm-native-mock.c
+          chmod 0700 contain_positive-artifacts/vm-mock-helper
+          sha256sum contain_positive-artifacts/vm-mock-helper > contain_positive-artifacts/mock-binary-sha256.txt
+          file contain_positive-artifacts/vm-mock-helper > contain_positive-artifacts/mock-binary-file.txt
+          readelf -h contain_positive-artifacts/vm-mock-helper > contain_positive-artifacts/mock-binary-elf-header.txt
+          readelf -l contain_positive-artifacts/vm-mock-helper > contain_positive-artifacts/mock-binary-program-headers.txt
+          grep -q 'ELF 64-bit.*ARM aarch64.*statically linked' contain_positive-artifacts/mock-binary-file.txt
+          grep -q 'Machine:.*AArch64' contain_positive-artifacts/mock-binary-elf-header.txt
+          if grep -q INTERP contain_positive-artifacts/mock-binary-program-headers.txt; then exit 1; fi
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
           kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
           rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
@@ -86,6 +101,13 @@ jobs:
             tools/t2-matched-service-v1-root.init \
             tools/test_t2_matched_service_grouped_vm.sh | \
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          tar -cf - -C contain_positive-artifacts vm-mock-helper | \
+            ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          mock_sha=$(cut -d' ' -f1 contain_positive-artifacts/mock-binary-sha256.txt)
+          guest_mock_sha=$(timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'test -f /tmp/vm-mock-helper && test ! -L /tmp/vm-mock-helper && test "$(stat -c "%u:%a:%h" /tmp/vm-mock-helper)" = 0:700:1 && sha256sum /tmp/vm-mock-helper' | cut -d' ' -f1)
+          printf 'host_sha=%s guest_sha=%s\n' "$mock_sha" "$guest_mock_sha" > contain_positive-artifacts/mock-transfer.txt
+          test -n "$mock_sha" && test "$mock_sha" = "$guest_mock_sha"
           ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
             'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
           set +e
@@ -98,7 +120,7 @@ jobs:
           test "$guest_syntax_rc" -eq 0
           set +e
           timeout 180 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'sh /tmp/tools/test_t2_matched_service_grouped_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/t2-matched-service-contain-positive-fixture contain_positive' \
+            'sh /tmp/tools/test_t2_matched_service_grouped_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/t2-matched-service-contain-positive-fixture contain_positive /tmp/vm-mock-helper' \
             2>&1 | tee contain_positive-artifacts/contain_positive-results.txt
           contain_positive_status=${PIPESTATUS[0]}
           timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
