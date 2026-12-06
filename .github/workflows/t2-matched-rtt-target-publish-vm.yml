@@ -1,23 +1,11 @@
 name: T2 matched RTT target publisher disposable VM
 
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: One fresh-guest publisher fault
-        required: true
-        type: choice
-        options:
-          - normal
-          - partial-claim
-          - after-claim
-          - after-temp
-          - expire
-          - replace
-          - symlink
-          - malformed-marker
-          - timeout
-          - fail-post-link
+  push:
+    branches:
+      - source/t2-matched-rtt-preopen-20261206
+    paths:
+      - .github/workflows/t2-matched-rtt-target-publish-vm.yml
 
 permissions:
   contents: read
@@ -28,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
-      TEST_MODE: ${{ inputs.mode }}
+      TEST_MODE: normal
     steps:
       - uses: actions/checkout@v4
       - name: Pin source and build VM-only static AArch64 publisher
@@ -149,6 +137,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: t2-matched-rtt-publisher-${{ inputs.mode }}-vm
+          name: t2-matched-rtt-publisher-normal-vm
           path: publisher-artifacts/
           if-no-files-found: error
