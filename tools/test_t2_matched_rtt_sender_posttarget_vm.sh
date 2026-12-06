@@ -517,7 +517,7 @@ for side in master slave; do
     awk -v first="$((target-10000000000))" '$1=="echo" {split($3,a,"="); if (a[2]<first) exit 1}' "$out/capture.$side" || fail before_first_planned
     [ "$(grep -c '^echo ' "$out/capture.$side")" -ge 5 ] || fail capture_too_short
 done
-[ "$(grep -c '^echo ' "$out/capture.master")" =
+[ "$(grep -c '^echo ' "$out/capture.master")" = \
   "$(grep -c '^echo ' "$out/capture.slave")" ] || fail capture_path_mismatch
 for side in master slave; do
     iface=br-lan; [ "$side" = master ] || iface=eth0
