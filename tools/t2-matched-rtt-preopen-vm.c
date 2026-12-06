@@ -223,14 +223,16 @@ int main(int argc,char **argv) {
        line(dir,"watch.ready",watch_exact,&st)) return 2;
     if(line(dir,"child.rtt.approved",s,&st)) return 2;
     char expected[WIDTH];
-    snprintf(expected,sizeof(expected),"%s %s %ld %" PRIu64,
-             boot,argv[3],(long)getpid(),start);
+    int formatted=snprintf(expected,sizeof(expected),"%s %s %ld %" PRIu64,
+                           boot,argv[3],(long)getpid(),start);
+    if(formatted<0||formatted>=(int)sizeof(expected)) return 2;
     if(strcmp(s,expected)) return 2;
     int fd6=open_path("198.18.6.1",(unsigned)ifindex);
     int fd5=open_path("198.18.5.1",(unsigned)ifindex);
     if(fd6<0||fd5<0) return 2;
-    snprintf(expected,sizeof(expected),"%s %s %ld %" PRIu64 " %s\n",
-             boot,argv[3],(long)getpid(),start,argv[4]);
+    formatted=snprintf(expected,sizeof(expected),"%s %s %ld %" PRIu64 " %s\n",
+                       boot,argv[3],(long)getpid(),start,argv[4]);
+    if(formatted<0||formatted>=(int)sizeof(expected)) return 2;
     if(write_once(dir,"socket.ready",expected)||flock(lock,LOCK_UN)) return 2;
     char hold_path[160];
     snprintf(hold_path,sizeof(hold_path),
@@ -284,8 +286,10 @@ int main(int argc,char **argv) {
                pst.st_dev!=targetst.st_dev||pst.st_ino!=targetst.st_ino||
                (int64_t)target-now<MIN_LEAD||(int64_t)target-now>MAX_LEAD)
                 return 2;
-            snprintf(expected,sizeof(expected),"%s %s %ld %" PRIu64 " %s %" PRIu64 "\n",
-                     boot,argv[3],(long)getpid(),start,argv[4],target);
+            formatted=snprintf(expected,sizeof(expected),
+                               "%s %s %ld %" PRIu64 " %s %" PRIu64 "\n",
+                               boot,argv[3],(long)getpid(),start,argv[4],target);
+            if(formatted<0||formatted>=(int)sizeof(expected)) return 2;
             if(write_once(dir,"child.rtt.target.ready",expected)||
                flock(lock,LOCK_UN)) return 2;
             if(printf("# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=%s load_start_mono_ns=%" PRIu64 "\n",
