@@ -303,6 +303,55 @@ kill_txn() {
     wait_for txn_exit gone "$txn_pid" "$txn_start"
 }
 
+if [ "${4:-}" = intent_symlink ]; then
+    : > "$pause_third" || fail symlink_pause
+    new_case 65656565656565656565656565656565
+    printf '4\n' > "$delay_file" || fail symlink_delay
+    prepared || fail symlink_prepare
+    commit & commit_pid=$!
+    wait_for symlink_poll3 test -f "$state/vm.rtt.pause.entered"
+    read -r cb cn cp cs < "$state/child.rtt.owner" || fail symlink_child_receipt
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        num "$cp" && num "$cs" && live "$cp" "$cs" || fail symlink_child_live
+    child_pid=$cp; child_start=$cs
+    external=/tmp/t2-matched-vm-exit-external-$trial
+    [ ! -e "$external" ] && [ ! -L "$external" ] || fail symlink_external_prior
+    mkdir -m 0700 "$external" || fail symlink_external_dir
+    printf 'EXTERNAL_SENTINEL_UNCHANGED\n' > "$external/keep" || fail symlink_external_keep
+    before=$(sha256sum "$external/keep") || fail symlink_external_hash
+    [ ! -e "$external/exit.status" ] && [ ! -L "$external/exit.status" ] ||
+        fail symlink_external_target_prior
+    [ ! -e "$state/exit.rtt.status" ] && [ ! -L "$state/exit.rtt.status" ] ||
+        fail symlink_exit_prior
+    ln -s "$external/exit.status" "$state/exit.rtt.status" || fail symlink_insert
+    [ -L "$state/exit.rtt.status" ] && [ ! -e "$state/exit.rtt.status" ] ||
+        fail symlink_not_broken
+    if "$stage/guard.sh" stop root "$trial" > "$out/$trial-symlink-stop.out" \
+        2> "$out/$trial-symlink-stop.err"; then fail symlink_stop_passed; fi
+    rm "$pause_third" "$delay_file" || fail symlink_pause_release
+    if wait "$commit_pid"; then fail symlink_commit_passed; fi
+    wait "$txn_pid" 2>/dev/null || :
+    wait_for symlink_txn_exit gone "$txn_pid" "$txn_start"
+    wait_for symlink_child_drained gone "$child_pid" "$child_start"
+    [ "$(sha256sum "$external/keep")" = "$before" ] &&
+        [ ! -e "$external/exit.status" ] && [ ! -L "$external/exit.status" ] &&
+        [ -L "$state/exit.rtt.status" ] &&
+        [ ! -e "$state/stopped" ] && [ ! -L "$state/stopped" ] &&
+        [ ! -e "$state/disarmed" ] && [ ! -L "$state/disarmed" ] &&
+        [ -f "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        [ ! -e "$state/child.0.owner" ] || fail symlink_false_terminal
+    printf '%s\n' "$before" > "$out/$trial-external-before.sha256" || fail symlink_archive
+    sha256sum "$external/keep" > "$out/$trial-external-after.sha256" || fail symlink_archive
+    ls -ldn "$state/exit.rtt.status" "$external" "$external/keep" > "$out/$trial-external-stat.txt" || fail symlink_archive
+    snapshot symlink-quarantined || fail symlink_snapshot
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'intent_symlink_drain_quarantine=passed'
+    exit 0
+fi
+
 if [ "${4:-}" = timing ]; then
     new_case 61616161616161616161616161616161
     printf '1\n' > "$delay_file" || fail timing_delay_file

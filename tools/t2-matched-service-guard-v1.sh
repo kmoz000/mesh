@@ -337,9 +337,45 @@ child_gone() {
     receipt "$band" || return 1
     exact_gone "$cp" "$cs"
 }
+intent_namespace_ok() {
+    bands=$(active_bands) || return 1
+    nonce=$(cat "$state/nonce" 9>&-) || return 1
+    for entry in "$state"/launch.*.intent "$state"/child.*.owner \
+                 "$state"/child.*.approved "$state"/exit.*.status; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        name=${entry##*/}
+        allowed=0
+        for band in $bands; do
+            case "$name" in
+                "launch.$band.intent"|"child.$band.owner"|\
+                "child.$band.approved"|"exit.$band.status") allowed=1;;
+            esac
+        done
+        [ "$allowed" -eq 1 ] || return 1
+        if [ "${name#launch.}" != "$name" ]; then
+            band=${name#launch.}; band=${band%.intent}
+            file_owned "$entry" 600 &&
+                [ "$(stat -c '%h' "$entry" 9>&-)" = 1 ] &&
+                [ "$(wc -l < "$entry" 9>&-)" -eq 1 ] &&
+                [ "$(cat "$entry" 9>&-)" = "$boot $nonce $band" ] || return 1
+        else
+            case "$name" in
+                child.*) band=${name#child.}; band=${band%%.*};;
+                exit.*) band=${name#exit.}; band=${band%.status};;
+                *) return 1;;
+            esac
+            file_owned "$entry" 600 &&
+                [ "$(stat -c '%h' "$entry" 9>&-)" = 1 ] || return 1
+            [ -e "$state/launch.$band.intent" ] &&
+                [ ! -L "$state/launch.$band.intent" ] || return 1
+        fi
+    done
+}
 children_gone() {
+    intent_namespace_ok || return 1
     for band in $(active_bands); do
-        [ -e "$state/launch.$band.intent" ] || continue
+        [ -e "$state/launch.$band.intent" ] ||
+            [ -L "$state/launch.$band.intent" ] || continue
         child_gone "$band" || return 1
     done
 }
@@ -384,36 +420,43 @@ terminal_child_zero() {
 record_exit() {
     band=$1
     receipt "$band" || return 1
-    if [ -e "$state/exit.$band.status" ]; then
+    if [ -e "$state/exit.$band.status" ] ||
+       [ -L "$state/exit.$band.status" ]; then
         file_owned "$state/exit.$band.status" 600 &&
+        [ "$(stat -c '%h' "$state/exit.$band.status" 9>&-)" = 1 ] &&
         num "$(cat "$state/exit.$band.status")"
         return
     fi
     if wait "$cp" 2>/dev/null; then rc=0; else rc=$?; fi
     num "$rc" || return 1
-    printf '%s\n' "$rc" > "$state/exit.$band.status" || return 1
+    grouped_once "$state/exit.$band.status" "$rc" || return 1
 }
 stop_children() {
+    unresolved=0
+    intent_namespace_ok || unresolved=1
     for band in $(active_bands); do
-        [ -e "$state/launch.$band.intent" ] || continue
-        receipt "$band" || return 1
+        [ -e "$state/launch.$band.intent" ] ||
+            [ -L "$state/launch.$band.intent" ] ||
+            [ -e "$state/child.$band.owner" ] ||
+            [ -L "$state/child.$band.owner" ] || continue
+        if ! receipt "$band"; then unresolved=1; continue; fi
         if child_gone "$band"; then
-            record_exit "$band" || return 1
+            record_exit "$band" || unresolved=1
             continue
         fi
-        pair=$(proc_pair "$cp") || return 1
+        pair=$(proc_pair "$cp") || { unresolved=1; continue; }
         read -r code start <<EOF
 $pair
 EOF
-        [ "$start" = "$cs" ] || return 1
+        [ "$start" = "$cs" ] || { unresolved=1; continue; }
         kill -TERM "$cp" 2>/dev/null || :
         sleep 1
         if alive "$cp" "$cs"; then kill -KILL "$cp" 2>/dev/null || :; fi
         sleep 1
-        child_gone "$band" || return 1
-        record_exit "$band" || return 1
+        if ! child_gone "$band"; then unresolved=1; continue; fi
+        record_exit "$band" || unresolved=1
     done
-    children_gone
+    [ "$unresolved" -eq 0 ] && children_gone
 }
 remove_owner() {
     file_owned "$state/active.remove.owner" 600 || return 1
@@ -487,9 +530,20 @@ EOF
 }
 finish() {
     owned
-    stop_children || return 1
-    [ ! -e "$state/quarantine" ] || rm -f "$state/quarantine"
+    if ! stop_children; then
+        if [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ]; then
+            : > "$state/quarantine" || :
+        fi
+        return 1
+    fi
+    [ ! -L "$state/quarantine" ] || return 1
+    if [ -e "$state/quarantine" ]; then
+        file_owned "$state/quarantine" 600 &&
+            [ "$(stat -c '%h' "$state/quarantine" 9>&-)" = 1 ] || return 1
+        rm -f "$state/quarantine" || return 1
+    fi
     bounded_active_remove || return 1
+    [ ! -e "$state/stopped" ] && [ ! -L "$state/stopped" ] || return 1
     : > "$state/stopped"
 }
 identity_ok() {
@@ -530,7 +584,8 @@ watch_registered() {
 child_launch() {
     band=$1
     lock_take || return 1
-    if [ ! -e "$state/launch.$band.intent" ] ||
+    if [ -e "$state/launch.$band.intent" ] ||
+       [ -L "$state/launch.$band.intent" ] ||
        [ -e "$state/child.$band.approved" ] ||
        [ -L "$state/child.$band.approved" ] ||
        [ -e "$state/watch.freeze" ] || [ -L "$state/watch.freeze" ] ||
@@ -556,6 +611,11 @@ child_launch() {
         ifindex=$(cat "$state/ifindex.$band") || { lock_drop; return 1; }
         set -- "$helper" rx "$arm" "$band" "$nonce" "$ifindex" "$epochs"
     fi
+    # All potentially failing argument reads precede this immutable intent.
+    # A crash after intent but before child-owned receipt stays quarantined.
+    grouped_once "$state/launch.$band.intent" "$boot $nonce $band" || {
+        lock_drop; return 1;
+    }
     # A child writes its own exact identity before exec. A respawned watcher
     # never launches again; missing receipt stays quarantined for review.
     sh -c '
@@ -629,7 +689,6 @@ reserve_launch() {
        { [ "$role" = root ] && [ ! -e "$state/launch.target" ]; }; then
         lock_drop; return 1
     fi
-    for band in $(active_bands); do : > "$state/launch.$band.intent"; done
     lock_drop
 }
 watch() {
@@ -668,18 +727,30 @@ EOF
                 : > "$state/stop.request"
                 fail prelaunch_identity
             }
-            reserve_launch || fail launch_reservation
+            if ! reserve_launch; then
+                [ -e "$state/stop.request" ] || fail launch_reservation
+            fi
             if [ "$role" = relay ]; then
-                for band in $(active_bands); do child_launch "$band" || fail launch_rx; done
+                for band in $(active_bands); do
+                    if ! child_launch "$band"; then
+                        [ -e "$state/stop.request" ] || fail launch_rx
+                        break
+                    fi
+                done
             else
-                child_launch rtt || fail launch_rtt
-                target=$(cat "$state/launch.target") || fail target_read
-                while [ "$((target - $(mono_ns)))" -gt 9000000000 ] &&
-                      [ ! -e "$state/stop.request" ] &&
-                      [ "$(mono)" -lt "$deadline" ]; do sleep 1; done
-                [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ] ||
-                    fail sender_before_stop
-                child_launch 0 || fail launch_tx
+                if child_launch rtt; then
+                    target=$(cat "$state/launch.target") || fail target_read
+                    while [ "$((target - $(mono_ns)))" -gt 9000000000 ] &&
+                          [ ! -e "$state/stop.request" ] &&
+                          [ "$(mono)" -lt "$deadline" ]; do sleep 1; done
+                    if [ ! -e "$state/stop.request" ] && [ "$(mono)" -lt "$deadline" ]; then
+                        if ! child_launch 0; then
+                            [ -e "$state/stop.request" ] || fail launch_tx
+                        fi
+                    fi
+                else
+                    [ -e "$state/stop.request" ] || fail launch_rtt
+                fi
             fi
         fi
     fi
