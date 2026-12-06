@@ -73,6 +73,39 @@ snapshot() {
         fi
     done
     ubus -S call service list "{\"name\":\"$service\"}" > "$dest/service.json" || return 1
+    mkdir -m 0700 "$dest/state-files" || return 1
+    # The actor's state namespace has no dot-prefixed production entries.
+    # This diagnostic captures visible entries only; unknown hidden entries
+    # remain a separate namespace gate, not a terminal success assertion.
+    for entry in "$state"/*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        name=${entry##*/}
+        ls -ldn "$entry" > "$dest/state-files/$name.stat" || return 1
+        if [ -f "$entry" ] && [ ! -L "$entry" ]; then
+            size=$(stat -c '%s' "$entry") || return 1
+            num "$size" || return 1
+            # Always cap bytes read. The producer can grow after stat.
+            head -c 65536 "$entry" > "$dest/state-files/$name" || return 1
+            copied=$(stat -c '%s' "$dest/state-files/$name") || return 1
+            num "$copied" || return 1
+            if [ "$size" -gt "$copied" ] || [ "$copied" -eq 65536 ]; then
+                printf 'observed_size=%s copied=%s capped=65536\n' \
+                    "$size" "$copied" > "$dest/state-files/$name.truncated"
+            fi
+        fi
+    done
+    for receipt_name in watch.ready child.0.owner child.rtt.owner; do
+        receipt_path=$state/$receipt_name
+        [ -f "$receipt_path" ] && [ ! -L "$receipt_path" ] || continue
+        read -r ob on op os < "$receipt_path" || return 1
+        [ "$ob" = "$boot" ] && [ "$on" = "$trial" ] &&
+            num "$op" && num "$os" || return 1
+        if [ -d "/proc/$op" ]; then
+            cat "/proc/$op/stat" > "$dest/$receipt_name.proc" || return 1
+        else
+            printf 'absent\n' > "$dest/$receipt_name.proc" || return 1
+        fi
+    done
     if [ -n "$txn_pid" ]; then
         if [ -d "/proc/$txn_pid" ]; then
             cat "/proc/$txn_pid/stat" > "$dest/transact.proc" || return 1
