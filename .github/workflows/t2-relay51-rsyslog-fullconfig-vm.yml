@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 75891bc1189ac14f6f576e5b45d4ff0734b13cf50776e0b1ec350184c5fe0605
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 0dd7c8cf51bd329f209e10d127be830a26010d350111c06f221849d28fcbee8d
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
           python3 - <<'PY'
           import ast
@@ -93,10 +93,18 @@ jobs:
             test -s "$root/$case_name/reader.terminal"
           done
           grep -qx 'fullconfig_hup_old_inode_preserved=normal:passed' fullconfig-artifacts/normal.stdout
+          grep -qx 'active_producer_old_delta=normal:passed' fullconfig-artifacts/normal.stdout
           grep -qx 'caller_loss_before_hup_recovered=passed' fullconfig-artifacts/before_hup.stdout
           grep -qx 'fullconfig_hup_old_inode_preserved=before_hup:passed' fullconfig-artifacts/before_hup.stdout
+          grep -qx 'active_producer_old_delta=before_hup:passed' fullconfig-artifacts/before_hup.stdout
           grep -qx 'caller_loss_after_hup_recovered=passed' fullconfig-artifacts/after_hup.stdout
           grep -qx 'fullconfig_hup_old_inode_preserved=after_hup:passed' fullconfig-artifacts/after_hup.stdout
+          grep -qx 'active_producer_old_delta=after_hup:passed' fullconfig-artifacts/after_hup.stdout
+          for case_name in normal before_hup after_hup; do
+            test -s "$root/$case_name/old.delta"
+            test -s "$root/$case_name/producer.old"
+            test -s "$root/$case_name/producer.after_hup"
+          done
           grep -qx 'unknown_hup_quarantine=passed' fullconfig-artifacts/unknown_hup.stdout
           test ! -e "$root/unknown_hup/handoff.hup.sent"
           test ! -e "$root/unknown_hup/handoff.old_closed"

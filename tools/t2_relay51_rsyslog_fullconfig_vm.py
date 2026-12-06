@@ -140,10 +140,12 @@ def count_inode(pid: int, info: os.stat_result) -> int:
 
 def file_receipt(path: Path) -> dict[str, int | str]:
     info = path.lstat()
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 1_048_576:
         fail("file_type_" + path.name)
     with path.open("rb") as source:
-        prefix = source.read(min(info.st_size, 4096))
+        prefix = source.read(info.st_size)
+    if len(prefix) != info.st_size:
+        fail("file_short_read_" + path.name)
     return {"dev": info.st_dev, "ino": info.st_ino, "size": info.st_size,
             "prefix_sha256": hashlib.sha256(prefix).hexdigest(),
             "prefix_bytes": len(prefix)}
@@ -187,6 +189,41 @@ def send(stage: Path, priority: int, tag: str) -> None:
 
 def has(path: Path, tag: str) -> bool:
     return path.exists() and (PREFIX + "_" + tag).encode() in path.read_bytes()
+
+
+def start_transition_producer(stage: Path) -> tuple[threading.Thread, threading.Event, list[BaseException]]:
+    """Send on the old inode after rename and continue through the HUP marker."""
+    stop = threading.Event()
+    errors: list[BaseException] = []
+
+    def loop() -> None:
+        try:
+            if not wait_until(lambda: (stage / "handoff.renamed").exists() or stop.is_set(), 8):
+                fail("producer_rename_timeout")
+            if stop.is_set():
+                return
+            send(stage, 13, "MID_USER_0")
+            if not wait_until(lambda: has(stage / "logs" / "all.old", "MID_USER_0") or
+                              stop.is_set(), 5):
+                fail("producer_old_write_missing")
+            if stop.is_set():
+                return
+            write_once(stage / "producer.old", b"MID_USER_0\n")
+            for index in range(1, 121):
+                if stop.wait(0.05):
+                    return
+                if (stage / "handoff.hup.sent").exists():
+                    send(stage, 13, "MID_AFTER_HUP")
+                    write_once(stage / "producer.after_hup", b"MID_AFTER_HUP\n")
+                    return
+                send(stage, 13, f"MID_USER_{index}")
+            fail("producer_hup_timeout")
+        except BaseException as exc:
+            errors.append(exc)
+
+    thread = threading.Thread(target=loop, daemon=True)
+    thread.start()
+    return thread, stop, errors
 
 
 class PipeReader:
@@ -280,6 +317,9 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
            (active.stat().st_dev, active.stat().st_ino) ==
            (old_info.st_dev, old_info.st_ino)))):
         fail("renamed_identity")
+    if stage.name != "unknown_hup" and not wait_until(
+            lambda: (stage / "producer.old").exists(), 5):
+        fail("producer_old_receipt_missing")
     if pause == "before_hup":
         write_once(stage / "pause.before_hup", b"ready\n")
         while True:
@@ -309,6 +349,9 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
         write_once(stage / "pause.after_hup", b"ready\n")
         while True:
             time.sleep(1)
+    if stage.name != "unknown_hup" and not wait_until(
+            lambda: (stage / "producer.after_hup").exists(), 5):
+        fail("producer_after_hup_receipt_missing")
     if not wait_until(lambda: exact_proc(pid, start, executable) and
                       count_inode(pid, old_info) == 0, 8):
         fail("old_writer_fd_not_closed")
@@ -417,6 +460,7 @@ def run(stage: Path) -> int:
     reader.start()
     proc: subprocess.Popen[bytes] | None = None
     proc_start: int | None = None
+    producer: tuple[threading.Thread, threading.Event, list[BaseException]] | None = None
     try:
         syntax = subprocess.run([str(executable), "-N1", "-f", str(cfg)],
                                 capture_output=True, timeout=10)
@@ -463,12 +507,18 @@ def run(stage: Path) -> int:
         old_prefix = (logs / "all.log").read_bytes()
         write_once(stage / "prefix.bin", old_prefix)
         write_once(stage / "prefix.sha", (hashlib.sha256(old_prefix).hexdigest() + "\n").encode())
+        if stage.name != "unknown_hup":
+            producer = start_transition_producer(stage)
         if stage.name == "normal":
             handoff(stage, pid=proc.pid, start=start, executable=executable, old_info=old_info)
         else:
             if not inject_caller_loss(stage, stage.name, pid=proc.pid, start=start,
                                       executable=executable, old_info=old_info):
                 return 0
+        if producer is not None:
+            producer[0].join(timeout=3)
+            if producer[0].is_alive() or producer[2]:
+                fail("producer_not_terminal_or_failed")
         send(stage, 13, "POST_USER")
         send(stage, 0, "POST_KERNEL")
         send(stage, 80, "POST_AUTH")
@@ -497,14 +547,24 @@ def run(stage: Path) -> int:
         old_data = old.read_bytes()
         if old_data[:n] != old_prefix:
             fail("old_prefix_changed")
+        if stage.name != "unknown_hup" and (len(old_data) <= n or
+                (PREFIX + "_MID_USER_0").encode() not in old_data[n:]):
+            fail("old_delta_not_exercised")
         write_once(stage / "old.delta", old_data[n:])
         write_once(stage / "old.complete.sha", (hashlib.sha256(old_data).hexdigest() + "\n").encode())
         write_once(stage / "terminal.json", (json.dumps({"old_bytes": len(old_data),
                     "old_sha256": hashlib.sha256(old_data).hexdigest(),
                     "new": active, "nonrotated": before}, sort_keys=True) + "\n").encode())
         print("fullconfig_hup_old_inode_preserved=" + stage.name + ":passed", flush=True)
+        if producer is not None:
+            print("active_producer_old_delta=" + stage.name + ":passed", flush=True)
         return 0
     finally:
+        producer_stuck = False
+        if producer is not None:
+            producer[1].set()
+            producer[0].join(timeout=3)
+            producer_stuck = producer[0].is_alive()
         if proc is not None:
             found = proc_identity(proc.pid)
             if found is not None and found[0] not in ("Z", "X"):
@@ -525,6 +585,8 @@ def run(stage: Path) -> int:
                            f"{proc.pid} {proc_start} absent\n".encode())
         reader.finish()
         write_once(stage / "reader.terminal", b"thread_absent_fd_closed\n")
+        if producer_stuck:
+            fail("producer_thread_stuck")
 
 
 def main() -> int:
