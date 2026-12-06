@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
-      TEST_MODE: fail-post-link
+      TEST_MODE: partial-claim
     steps:
       - uses: actions/checkout@v4
       - name: Pin source and build VM-only static AArch64 publisher
@@ -31,7 +31,7 @@ jobs:
           sha256sum tools/t2-matched-rtt-target-publish-vm.c \
             tools/test_t2_matched_rtt_target_publish_vm.sh > publisher-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = 287a90590dbe60979af5426c135a12848205ae8c90bf824ca3be21892302ea50
-          test "$(sha256sum tools/test_t2_matched_rtt_target_publish_vm.sh | cut -d' ' -f1)" = 7892a40b54baf5aa1404b5164fa65cd272ea45b92b6064a66a5a03ee119ea012
+          test "$(sha256sum tools/test_t2_matched_rtt_target_publish_vm.sh | cut -d' ' -f1)" = 6325227ee64d4b35cc92b4516920cf137e97d38becb9c4dfc7f24e23784832fb
           sh -n tools/test_t2_matched_rtt_target_publish_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
@@ -137,6 +137,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: t2-matched-rtt-publisher-fail-post-link-vm
+          name: t2-matched-rtt-publisher-partial-claim-vm
           path: publisher-artifacts/
           if-no-files-found: error

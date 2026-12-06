@@ -153,9 +153,33 @@ normal)
     repeat_refused;;
 partial-claim)
     printf 'armed\n' > "$marker"
-    if run_foreground; then fail injected_passed; fi
+    [ -f "$marker" ] && [ ! -L "$marker" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$marker")" = 0:0:600:1 ] &&
+        [ "$(cat "$marker")" = armed ] || fail partial_marker
+    if run_foreground; then fail injected_passed; else publish_rc=$?; fi
+    printf '%s\n' "$publish_rc" > "$out/publish.rc"
+    [ "$publish_rc" -eq 2 ] || fail partial_rc
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+        [ "$(stat -c '%u:%g:%a:%h:%s' "$state/publish.intent")" = 0:0:600:1:37 ] || fail partial_claim_identity
+    printf '%s ' "$boot" > "$out/claim.expected"
+    cmp -s "$out/claim.expected" "$state/publish.intent" || fail partial_claim_bytes
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail partial_target
+    for candidate in "$state"/launch.target.tmp.*; do
+        [ ! -e "$candidate" ] && [ ! -L "$candidate" ] || fail partial_temp
+    done
+    read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail partial_prepare_read
+    [ "$pb" = "$boot" ] && [ "$pn" = "$nonce" ] && [ "$pr" = root ] &&
+        num "$prepared" && num "$expiry" &&
+        [ "$expiry" -eq "$((prepared+6000000000))" ] &&
+        [ "$(cat "$state/launch.prepare")" = "$pb $pn $pr $prepared $expiry" ] || fail partial_prepare_shape
+    checked_now=$($bin clock) || fail partial_clock
+    num "$checked_now" && [ "$checked_now" -lt "$expiry" ] || fail partial_late
+    printf '%s %s %s\n' "$prepared" "$expiry" "$checked_now" > "$out/admission.ns"
+    cp "$state/publish.intent" "$out/publish.intent" || fail partial_archive
+    stat -c '%u:%g:%a:%h:%s:%d:%i' "$state/publish.intent" > "$out/publish.intent.stat" || fail partial_stat
+    sha256sum "$state/publish.intent" > "$out/publish.intent.sha256" || fail partial_sha
     repeat_refused
-    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail partial_target;;
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail partial_target_after_repeat;;
 fail-post-link)
     printf 'armed\n' > "$marker"
     [ -f "$marker" ] && [ ! -L "$marker" ] &&
