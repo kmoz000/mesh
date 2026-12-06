@@ -65,6 +65,26 @@ observer_now() {
     case "$stamp" in mono_ns=*) stamp=${stamp#mono_ns=};; *) return 1;; esac
     num "$stamp" && printf '%s\n' "$stamp"
 }
+file_presence() {
+    if [ -L "$1" ]; then printf symlink
+    elif [ -e "$1" ]; then printf present
+    else printf absent; fi
+}
+commit_timeline() (
+    i=0
+    while [ "$i" -lt 20 ]; do
+        stamp=$(observer_now 2>/dev/null || printf unknown)
+        watch_pair=$(pair "$wp" 2>/dev/null || printf unknown)
+        printf 'tick=%s mono_ns=%s watcher=%s target=%s done=%s udp_intent=%s udp_owner=%s stop=%s\n' \
+            "$i" "$stamp" "$watch_pair" \
+            "$(file_presence "$state/launch.target")" \
+            "$(file_presence "$state/publish.done")" \
+            "$(file_presence "$state/launch.0.intent")" \
+            "$(file_presence "$state/child.0.owner")" \
+            "$(file_presence "$state/stop.request")"
+        i=$((i+1)); sleep 1
+    done
+)
 observer_bound() {
     side=$1; phase=$2; iface=$3; observer_pid=$4
     path=$out/capture.$side
@@ -210,7 +230,33 @@ raw_failure() {
         ls -lan "$state" > "$out/failure.state-inventory" 2>/dev/null || :
         ubus -S call service list "{\"name\":\"$service\"}" \
             > "$out/failure.service.json" 2>/dev/null || :
+        for name in launch.prepare launch.approved publish.intent \
+                    launch.target publish.done child.rtt.target.ready \
+                    child.rtt.owner child.0.owner watch.ready; do
+            if [ -f "$state/$name" ] && [ ! -L "$state/$name" ]; then
+                stat -c '%d:%i:%u:%g:%a:%h:%s' "$state/$name" \
+                    > "$out/failure.$name.stat" 2>/dev/null || :
+                head -c 256 "$state/$name" > "$out/failure.$name" 2>/dev/null || :
+            fi
+        done
+        for name in flow.rtt.csv flow.rtt.err flow.0.csv flow.0.err; do
+            if [ -f "$state/$name" ] && [ ! -L "$state/$name" ]; then
+                stat -c '%s' "$state/$name" > "$out/failure.$name.size" 2>/dev/null || :
+                head -c 65536 "$state/$name" > "$out/failure.$name.prefix" 2>/dev/null || :
+            fi
+        done
     fi
+    for actor in timeline master slave; do
+        case "$actor" in
+            timeline) actor_pid=${timeline_pid:-};;
+            master) actor_pid=${master_pid:-};;
+            slave) actor_pid=${slave_pid:-};;
+        esac
+        if [ -n "$actor_pid" ]; then
+            if wait "$actor_pid"; then actor_rc=0; else actor_rc=$?; fi
+            printf '%s\n' "$actor_rc" > "$out/failure.$actor.rc" 2>/dev/null || :
+        fi
+    done
 }
 trap 'finish_exit $?' EXIT
 [ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
@@ -337,6 +383,7 @@ observer_bound slave capture eth0 "$slave_pid" || fail slave_bind
     > "$out/prepare.out" 2> "$out/prepare.err" || fail prepare
 owned "$state/launch.prepare" 600 || fail prepare_receipt
 cat "$state/launch.prepare" > "$out/launch.prepare" || fail prepare_archive
+commit_timeline > "$out/commit.timeline" 2> "$out/commit.timeline.err" & timeline_pid=$!
 commit_invoked_ns=$(observer_now) || fail commit_clock
 "$stage/t2-matched-rtt-lockfd" exec "$trial" commit \
     > "$out/commit.out" 2> "$out/commit.err" || fail commit

@@ -52,6 +52,16 @@ This mode only proves a short postpublication send window and bounded stop.
 It does not prove 600 epochs, loaded UDP overlap, RTT replies, target QSDK
 behavior, or a deterministic stop-versus-send lock interleaving.
 
+The first attempted posttarget run failed before UDP ownership with
+`sender_not_ready`; it remains unqualified. The diagnostic revision keeps
+all admission and terminal gates. A 20-tick, read-only commit timeline records
+monotonic time, exact original watcher PID/start state, target/done presence,
+UDP intent/owner presence, and stop presence. On failure it archives checked
+target/done/owner receipt prefixes (256 bytes each), bounded 64 KiB RTT and
+UDP flow prefixes with observed sizes, one raw procd snapshot, and the final
+capture summaries/drop counters after the bounded 35-second observers exit.
+This added sampling can perturb QEMU timing; its result is diagnostic only.
+
 ## Later modes
 
 1. Full 600 epochs: independent 30-second packet timestamp stream; exact
