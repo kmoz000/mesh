@@ -1,0 +1,56 @@
+name: T2 relay rsyslog prefix one-shot pure gates
+
+on:
+  push:
+    branches:
+      - test/t2-relay51-prefix-target-once-20261206
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-prefix-once-pure.yml
+      - tools/t2-relay51-rsyslog-prefix-archive-v1.py
+      - tools/test_t2_relay51_rsyslog_prefix_one_shot.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-rsyslog-prefix-once-pure-20261206
+  cancel-in-progress: false
+
+jobs:
+  inert-pure:
+    if: github.ref == 'refs/heads/test/t2-relay51-prefix-target-once-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare raw failure receipt
+        shell: bash
+        run: |
+          mkdir -p once-artifacts
+          printf 'run=%s\ncommit=%s\nscope=local-pure-no-t2\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > once-artifacts/layout.txt
+      - name: Pin and run pure O_EXCL tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = b9d51d361a6061b4369baacb800471558f7ebd9444d62175518dc5a9dfb16bfa
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_one_shot.py | cut -d' ' -f1)" = 2c25cffe857b148bb3aac961039659c7b482f1b791aa34245bd44d82223bddb6
+          sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/test_t2_relay51_rsyslog_prefix_one_shot.py > once-artifacts/source-sha256.txt
+          if timeout 45s python3 -B tools/test_t2_relay51_rsyslog_prefix_one_shot.py \
+            > once-artifacts/test.stdout 2> once-artifacts/test.stderr; then rc=0; else rc=$?; fi
+          printf '%s\n' "$rc" > once-artifacts/test.exit
+          test "$rc" -eq 0
+          grep -Eq '^Ran 5 tests in ' once-artifacts/test.stderr
+      - name: Hash available raw files
+        if: always()
+        shell: bash
+        run: |
+          find once-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > once-artifacts/SHA256SUMS
+      - name: Preserve raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-prefix-once-pure
+          path: once-artifacts/
+          if-no-files-found: error

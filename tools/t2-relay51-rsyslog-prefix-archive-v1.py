@@ -19,6 +19,7 @@ import threading
 import time
 
 LIVE_ADMISSION = False
+ONE_SHOT_TOKEN = None  # Set only with a separately reviewed live admission.
 PRIVATE_PARENT = Path("/Users/kimo/.local/state/wmesh-rsyslog-archives")
 KEY_PATH = Path("/Users/kimo/.ssh/wantastic_t2_lab_rsa")
 CORE_SHA = "8867b9b434ecabd77c99139b4b8379e76c00d7153a97aeb1fd4143aa33b2085e"
@@ -66,6 +67,36 @@ def require_local_room(free_bytes: int, prefix_bytes: int) -> None:
     if (prefix_bytes <= 0 or prefix_bytes > MAX_PREFIX or
         free_bytes < prefix_bytes + DISK_MARGIN):
         raise RuntimeError("local_disk_margin")
+
+
+def claim_one_shot(parent: Path, out: Path, token: str, boot: str,
+                   pins: dict[str, int]) -> Path:
+    if (not re.fullmatch(r"[0-9a-f]{32}", token) or
+        out != parent / ("prefix-" + token)):
+        raise RuntimeError("one_shot_path_pin")
+    claim = parent / ("prefix-" + token + ".attempt")
+    payload = (json.dumps({"boot": boot, "out": out.name, "pins": pins,
+                           "status": "attempted", "token": token}, sort_keys=True)
+               + "\n").encode("ascii")
+    parent_fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(parent_fd)
+        if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or
+            stat.S_IMODE(info.st_mode) != 0o700):
+            raise RuntimeError("one_shot_parent_identity")
+        fd = os.open(claim.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                     0o600, dir_fd=parent_fd)
+        try:
+            os.fchmod(fd, 0o600)
+            if os.write(fd, payload) != len(payload):
+                raise RuntimeError("one_shot_claim_short_write")
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+    return claim
 
 
 def save_receipt(path: Path, raw: bytes) -> None:
@@ -324,9 +355,11 @@ def main() -> int:
     args = parser.parse_args()
     if not LIVE_ADMISSION:
         raise RuntimeError("read_only_archive_not_admitted")
+    if ONE_SHOT_TOKEN is None:
+        raise RuntimeError("one_shot_token_not_issued")
     if args.key != KEY_PATH:
         raise RuntimeError("key_path_pin")
-    if args.out.parent != PRIVATE_PARENT or not re.fullmatch(r"prefix-[0-9a-f]{32}", args.out.name):
+    if args.out.parent != PRIVATE_PARENT or args.out.name != "prefix-" + ONE_SHOT_TOKEN:
         raise RuntimeError("private_output_path_pin")
     parent_stat = PRIVATE_PARENT.lstat()
     if (not stat.S_ISDIR(parent_stat.st_mode) or parent_stat.st_uid != os.getuid() or
@@ -340,6 +373,7 @@ def main() -> int:
     core.validate_inputs(args.key, args.known_hosts, args.known_hosts_sha256)
     if args.out.exists() or args.out.is_symlink():
         raise RuntimeError("out_collision")
+    claim_one_shot(PRIVATE_PARENT, args.out, ONE_SHOT_TOKEN, args.boot, pins)
     args.out.mkdir(mode=0o700)
     if stat.S_IMODE(args.out.stat().st_mode) != 0o700:
         raise RuntimeError("out_mode")
