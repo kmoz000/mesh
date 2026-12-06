@@ -34,7 +34,7 @@ mono() {
     num "$v" && echo "$v"
 }
 mono_ns() {
-    awk '{printf "%.0f\n", $1 * 1000000000}' /proc/uptime
+    awk '{printf "%.0f\n", $1 * 1000000000}' /proc/uptime 9>&-
 }
 active_bands() {
     if [ "$role" = root ]; then echo 'rtt 0'; return; fi
@@ -637,11 +637,29 @@ launch)
     now=$(mono_ns) || fail clock_read
     num "$now" && [ "$4" -ge "$((now+12000000000))" ] &&
         [ "$4" -le "$((now+15000000000))" ] || fail target_out_of_range
+    if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
+        file_owned "$state/launch.prepare" 600 || fail grouped_prepare_missing
+        file_owned "$state/launch.approved" 600 || fail grouped_not_approved
+        [ "$(cat "$state/launch.approved")" = "$boot $trial" ] ||
+            fail grouped_not_approved
+        read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail grouped_prepare
+        [ "$pb" = "$boot" ] && [ "$pn" = "$trial" ] && [ "$pr" = root ] &&
+            num "$prepared" && num "$expiry" && [ "$now" -le "$expiry" ] ||
+            fail grouped_prepare_expired
+    fi
     lock_take || fail launch_lock
     if [ ! -e "$state/active" ] || [ -e "$state/stop.request" ] ||
        [ -e "$state/stopped" ] || [ -e "$state/launch.target" ] ||
        [ -e "$state/launch.0.intent" ] || [ -e "$state/launch.rtt.intent" ]; then
         lock_drop; fail launch_raced_stop
+    fi
+    if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
+        now=$(mono_ns) || { lock_drop; fail grouped_clock; }
+        [ "$now" -le "$expiry" ] &&
+            file_owned "$state/launch.approved" 600 &&
+            [ "$(cat "$state/launch.approved" 9>&-)" = "$boot $trial" ] || {
+                lock_drop; fail grouped_prepare_expired;
+            }
     fi
     printf '%s\n' "$4" > "$state/launch.target" || fail target_commit
     lock_drop
@@ -677,6 +695,58 @@ launch)
     fi
     echo matched_service=launched
     lock_drop;;
+prepare)
+    [ "$role" = root ] && [ "$#" -eq 3 ] || fail grouped_arguments
+    owned
+    watch_registered && grouped_remaining 70 || fail grouped_prepare_margin
+    i=0
+    until file_owned "$state/transact.owner" 600; do
+        i=$((i+1)); [ "$i" -le 3 ] && grouped_remaining 70 ||
+            fail grouped_prepare_owner
+        sleep 1
+    done
+    lock_take || fail grouped_prepare_lock
+    [ -e "$state/active" ] && [ ! -e "$state/stop.request" ] &&
+        [ ! -e "$state/launch.target" ] && [ ! -e "$state/quarantine" ] &&
+        [ ! -e "$state/watch.freeze" ] &&
+        file_owned "$state/transact.owner" 600 || {
+            lock_drop; fail grouped_prepare_owner;
+        }
+    read -r ob on orole op os < "$state/transact.owner" || {
+        lock_drop; fail grouped_prepare_owner;
+    }
+    [ "$ob" = "$boot" ] && [ "$on" = "$trial" ] && [ "$orole" = root ] &&
+        num "$op" && num "$os" && alive "$op" "$os" && ledger_ready || {
+            lock_drop; fail grouped_prepare_owner;
+        }
+    prepared=$($rtt_helper clock 9>&-) || { lock_drop; fail grouped_clock; }
+    num "$prepared" || { lock_drop; fail grouped_clock; }
+    expiry=$((prepared+6000000000))
+    grouped_once "$state/launch.prepare" "$boot $trial root $prepared $expiry" || {
+        lock_drop; fail grouped_prepare_receipt;
+    }
+    lock_drop
+    printf 'prepared %s %s %s\n' "$boot" "$trial" "$expiry";;
+commit)
+    [ "$role" = root ] && [ "$#" -eq 3 ] || fail grouped_arguments
+    owned
+    file_owned "$state/launch.prepare" 600 || fail grouped_prepare_missing
+    read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail grouped_prepare
+    [ "$pb" = "$boot" ] && [ "$pn" = "$trial" ] && [ "$pr" = root ] &&
+        num "$prepared" && num "$expiry" || fail grouped_prepare
+    clock=$($rtt_helper clock) || fail grouped_clock
+    num "$clock" && [ "$clock" -le "$expiry" ] || fail grouped_prepare_expired
+    target=$((clock+14000000000))
+    lock_take || fail grouped_commit_lock
+    [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
+        [ ! -e "$state/launch.target" ] && ledger_ready &&
+        grouped_once "$state/launch.approved" "$boot $trial" || {
+            lock_drop; fail grouped_commit_admission;
+        }
+    lock_drop
+    "$stage/guard.sh" launch root "$trial" "$target" >/dev/null || fail grouped_launch
+    grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
+    printf 'committed %s %s %s\n' "$boot" "$trial" "$target";;
 transact)
     # SOURCE-ONLY prototype: host live admission remains false. The watcher
     # independently stops traffic at its existing 100-second deadline.
@@ -702,11 +772,21 @@ EOF
     lock_drop
     target=-
     if [ "$role" = root ]; then
-        clock=$($rtt_helper clock) || fail grouped_clock
-        num "$clock" || fail grouped_clock
-        target=$((clock+14000000000))
-        "$stage/guard.sh" launch root "$trial" "$target" >/dev/null || fail grouped_launch
-        grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
+        while [ ! -e "$state/launch.ready" ]; do
+            [ ! -L "$state/launch.ready" ] &&
+                [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
+                grouped_remaining 20 || fail grouped_commit_missing
+            if [ -e "$state/launch.prepare" ]; then
+                read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail grouped_prepare
+                clock=$($rtt_helper clock) || fail grouped_clock
+                [ "$clock" -le "$((expiry+2000000000))" ] || fail grouped_commit_expired
+            fi
+            sleep 1
+        done
+        file_owned "$state/launch.ready" 600 || fail grouped_launch_receipt
+        read -r lb ln target < "$state/launch.ready" || fail grouped_launch_receipt
+        [ "$lb" = "$boot" ] && [ "$ln" = "$trial" ] && num "$target" ||
+            fail grouped_launch_receipt
     fi
     while :; do
         [ ! -e "$state/stop.request" ] && [ ! -L "$state/stop.request" ] &&

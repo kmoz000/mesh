@@ -351,6 +351,9 @@ class Run:
         self.armed: set[str] = set()
         self.grouped_started = False
         self.arm_request_host_ns: dict[str, int] = {}
+        self.grouped_abort_lock = threading.Lock()
+        self.grouped_abort_sent = False
+        self.grouped_abort_error = ""
         self.monitors = [Monitor(self, host) for host in ("root", "39", "wired51")]
         self.started = time.monotonic()
         self.target_root_mono_ns = 0
@@ -486,6 +489,7 @@ class Run:
         if fields.get("matched_service") != "armed" or not deadline.isdigit():
             raise TrialError("arm_receipt")
         self.event("armed", role=role, deadline_s=int(deadline))
+        self.capture_guard(role, "armed", terminal=False)
 
     def grouped_arm_pair(self) -> None:
         """Source-only: join both arm outcomes before allowing any root launch."""
@@ -501,6 +505,39 @@ class Run:
             self.event("grouped_arm_failed_consumed", failures=failures)
             raise TrialError("grouped_arm_failed_no_root_launch")
 
+    def grouped_known_stop(self, reason: str) -> None:
+        """Abort a known missed coverage/health gate under each guard lock."""
+        with self.grouped_abort_lock:
+            if self.grouped_abort_sent:
+                return
+            self.grouped_abort_sent = True
+        self.event("grouped_known_abort", reason=reason)
+        self.cleanup_deadline = time.monotonic() + 20
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matched-stop") as pool:
+            futures = {
+                role: pool.submit(self.guard_call, role, "stop", cleanup=True)
+                for role in ("root", "relay")
+            }
+            failures = []
+            for role, future in futures.items():
+                try:
+                    future.result()
+                except BaseException as exc:
+                    failures.append(f"{role}:{type(exc).__name__}:{exc}")
+        if failures:
+            raise TrialError("grouped_known_stop_unverified:" + ",".join(failures))
+
+    def grouped_abort_monitor(self, done: threading.Event) -> None:
+        """Latch a health failure during blocking SSH, including commit."""
+        while not done.wait(0.2):
+            if all(monitor.ready() for monitor in self.monitors):
+                continue
+            try:
+                self.grouped_known_stop("management_monitor_bad_during_grouped_ssh")
+            except BaseException as exc:
+                self.grouped_abort_error = f"{type(exc).__name__}:{exc}"
+            return
+
     def grouped_transact_pair(self) -> dict[str, str]:
         """Source-only grouped active window; terminal archive is a later gate."""
         if set(self.arm_request_host_ns) != {"root", "relay"} or \
@@ -508,60 +545,79 @@ class Run:
             raise TrialError("grouped_arms_not_both_confirmed")
         self.monitor_ready()
         self.grouped_started = True  # No second host mutator on lost reply.
+        abort_done = threading.Event()
+        abort_worker = threading.Thread(target=self.grouped_abort_monitor,
+                                        args=(abort_done,), name="matched-grouped-abort",
+                                        daemon=True)
+        abort_worker.start()
         commands = {
             role: shlex.join([self.stage(role) + "/guard.sh", "transact", role, self.trial])
             for role in ("root", "relay")
         }
         outputs: dict[str, str] = {}
-        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matched-transact") as pool:
-            futures = {
-                role: pool.submit(self.call, role, "transact", commands[role], timeout=85)
-                for role in ("root", "relay")
-            }
-            try:
-                state = shlex.quote(self.state("root"))
-                ready = self.call(
-                    "root", "grouped-launch-ready",
-                    "set -eu; state=" + state + "; i=0; "
-                    "until test -e \"$state/launch.ready\"; do "
-                    "i=$((i+1)); test \"$i\" -le 10; sleep 1; done; "
-                    "test -f \"$state/launch.ready\" && "
-                    "test ! -L \"$state/launch.ready\" && "
-                    "test \"$(stat -c '%u:%a:%h' \"$state/launch.ready\")\" = 0:600:1; "
-                    "cat \"$state/launch.ready\"",
-                    timeout=15)
-                launch_seen_host_ns = time.monotonic_ns()
-                parts = ready.split()
-                if len(parts) != 3 or parts[:2] != [self.boots["root"], self.trial] or \
-                   not parts[2].isdigit():
-                    raise TrialError("grouped_launch_receipt")
-                self.target_root_mono_ns = int(parts[2])
-                # Relay RX starts strictly after the host's arm-request time
-                # and ends 45 seconds later. Root target is at most 15 seconds
-                # after the launch receipt was created; this later readback is
-                # conservative. Add 10 seconds of load and 2 seconds of slack.
-                relay_earliest_end = self.arm_request_host_ns["relay"] + 45_000_000_000
-                root_latest_load_end = launch_seen_host_ns + 27_000_000_000
-                if root_latest_load_end > relay_earliest_end:
-                    raise TrialError("grouped_receiver_load_overlap_unproven")
-                self.event("grouped_overlap_bound", relay_arm_request_ns=self.arm_request_host_ns["relay"],
-                           launch_seen_ns=launch_seen_host_ns,
-                           minimum_margin_ns=relay_earliest_end-root_latest_load_end)
-                while not all(f.done() for f in futures.values()):
-                    self.monitor_ready()
-                    time.sleep(0.2)
-                for role, future in futures.items():
-                    outputs[role] = future.result()
-            except BaseException:
-                # Both device transactions may still run after a lost caller;
-                # the device watcher remains the sole autonomous traffic stop.
-                # Joining does not replay either transaction or mutate state.
-                for future in futures.values():
+        try:
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matched-transact") as pool:
+                futures = {
+                    role: pool.submit(self.call, role, "transact", commands[role], timeout=85)
+                    for role in ("root", "relay")
+                }
+                try:
+                    prepared = self.guard_call("root", "prepare")
+                    prepare_seen_host_ns = time.monotonic_ns()
+                    parts = prepared.split()
+                    if len(parts) != 4 or parts[:3] != ["prepared", self.boots["root"], self.trial] or \
+                       not parts[3].isdigit():
+                        raise TrialError("grouped_prepare_receipt")
+                    # Root has not committed launch.target. The checked prepare
+                    # expires on root after six seconds; even a late commit cannot
+                    # launch. Relay RX starts strictly after this host's arm request.
+                    relay_earliest_end = self.arm_request_host_ns["relay"] + 45_000_000_000
+                    root_latest_load_end = prepare_seen_host_ns + 32_000_000_000
+                    if root_latest_load_end > relay_earliest_end:
+                        self.grouped_known_stop("receiver_load_overlap_unproven_before_commit")
+                        raise TrialError("grouped_receiver_load_overlap_unproven")
+                    self.event("grouped_overlap_bound", relay_arm_request_ns=self.arm_request_host_ns["relay"],
+                               prepare_seen_ns=prepare_seen_host_ns,
+                               minimum_margin_ns=relay_earliest_end-root_latest_load_end)
                     try:
-                        future.result()
-                    except BaseException:
-                        pass
-                raise
+                        self.monitor_ready()
+                    except TrialError:
+                        self.grouped_known_stop("management_monitor_bad_before_commit")
+                        raise
+                    commit_command = shlex.join(
+                        [self.stage("root") + "/guard.sh", "commit", "root", self.trial])
+                    committed = self.call("root", "grouped-commit", commit_command, timeout=6)
+                    parts = committed.split()
+                    if len(parts) != 4 or parts[:3] != ["committed", self.boots["root"], self.trial] or \
+                       not parts[3].isdigit():
+                        raise TrialError("grouped_commit_receipt")
+                    self.target_root_mono_ns = int(parts[3])
+                    while not all(f.done() for f in futures.values()):
+                        try:
+                            self.monitor_ready()
+                        except TrialError:
+                            self.grouped_known_stop("management_monitor_bad_during_load")
+                            raise
+                        time.sleep(0.2)
+                    for role, future in futures.items():
+                        outputs[role] = future.result()
+                except BaseException:
+                    # Both device transactions may still run after a lost caller;
+                    # the device watcher remains the sole autonomous traffic stop.
+                    # Joining does not replay either transaction or mutate state.
+                    for future in futures.values():
+                        try:
+                            future.result()
+                        except BaseException:
+                            pass
+                    raise
+        finally:
+            abort_done.set()
+            abort_worker.join(timeout=25)
+            if abort_worker.is_alive():
+                raise TrialError("grouped_abort_worker_unsettled")
+        if self.grouped_abort_error or self.grouped_abort_sent:
+            raise TrialError("grouped_health_abort_or_stop_unverified:" + self.grouped_abort_error)
         for role, raw in outputs.items():
             parts = raw.split()
             expected_target = str(self.target_root_mono_ns) if role == "root" else "-"
@@ -569,7 +625,6 @@ class Run:
                not parts[4].isdigit() or not parts[5].isdigit() or parts[6] != expected_target:
                 raise TrialError("grouped_terminal_stdout_unverified")
         return outputs
-        self.capture_guard(role, "armed", terminal=False)
 
     def checked_state_file(self, role: str, name: str, tag: str,
                            *, cleanup: bool = False) -> bytes:
