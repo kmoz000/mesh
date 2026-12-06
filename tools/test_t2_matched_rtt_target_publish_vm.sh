@@ -164,16 +164,24 @@ after-claim|after-temp)
     printf 'armed\n' > "$marker"
     start_pub
     wait_entered "$mode"
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
+        [ "$(cat "$state/publish.intent")" = "$boot $nonce root" ] || fail claim_before_kill
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail target_before_kill
     if [ "$mode" = after-claim ]; then
-        [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
-            [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
-            [ "$(cat "$state/publish.intent")" = "$boot $nonce root" ] || fail claim_before_kill
-        [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail target_before_kill
         for tmp in "$state"/launch.target.tmp.*; do
             [ ! -e "$tmp" ] && [ ! -L "$tmp" ] || fail temp_before_kill
         done
-        printf '%s %s\n' "$pub_pid" "$pub_start" > "$out/publisher.pidstart"
+    else
+        tmp="$state/launch.target.tmp.$pub_pid"
+        [ -f "$tmp" ] && [ ! -L "$tmp" ] &&
+            [ "$(stat -c '%u:%g:%a:%h' "$tmp")" = 0:0:600:1 ] || fail temp_before_kill
+        read -r tb tn ta ti tt < "$tmp" || fail temp_read
+        [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$ta" = A ] &&
+            [ "$ti" = "$idx" ] && num "$tt" &&
+            [ "$(cat "$tmp")" = "$tb $tn $ta $ti $tt" ] || fail temp_shape
     fi
+    printf '%s %s\n' "$pub_pid" "$pub_start" > "$out/publisher.pidstart"
     live "$pub_pid" "$pub_start" || fail pub_changed_before_kill
     kill -KILL "$pub_pid" || fail pub_kill
     wait "$pub_pid" 2>/dev/null || :
@@ -181,10 +189,13 @@ after-claim|after-temp)
     pub_pid=
     rm "$marker" || fail pause_release
     [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail crash_target
-    if [ "$mode" = after-claim ]; then
-        cp "$state/publish.intent" "$out/publish.intent" || fail claim_archive
-        stat -c '%u:%g:%a:%h:%s' "$state/publish.intent" > "$out/publish.intent.stat" || fail claim_stat
-        sha256sum "$state/publish.intent" > "$out/publish.intent.sha256" || fail claim_sha
+    cp "$state/publish.intent" "$out/publish.intent" || fail claim_archive
+    stat -c '%u:%g:%a:%h:%s' "$state/publish.intent" > "$out/publish.intent.stat" || fail claim_stat
+    sha256sum "$state/publish.intent" > "$out/publish.intent.sha256" || fail claim_sha
+    if [ "$mode" = after-temp ]; then
+        cp "$tmp" "$out/launch.target.tmp" || fail temp_archive
+        stat -c '%u:%g:%a:%h:%s' "$tmp" > "$out/launch.target.tmp.stat" || fail temp_stat
+        sha256sum "$tmp" > "$out/launch.target.tmp.sha256" || fail temp_sha
     fi
     repeat_refused;;
 expire)
