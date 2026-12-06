@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
-      TEST_MODE: normal
+      TEST_MODE: visible-no-done
     steps:
       - uses: actions/checkout@v4
       - name: Pin source and build three VM-only static AArch64 actors
@@ -36,7 +36,7 @@ jobs:
           test "$(sha256sum tools/t2-matched-rtt-lockfd-vm.c | cut -d' ' -f1)" = 6e05dd61c1d2edbb442ca77c7f931eef7803878babc77281315bb6fac6907efc
           test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = b9bc5b0278d5a6ad0fb6f9bd479b7b40ffce6ea58f7d3e5624cf9cc4ff518364
           test "$(sha256sum tools/t2-matched-rtt-preopen-vm.c | cut -d' ' -f1)" = 262b26521564b830e9ecc573b60eac57711682e6bc1e97fcda9e94e48301bda0
-          test "$(sha256sum tools/test_t2_matched_rtt_preopen_integration_vm.sh | cut -d' ' -f1)" = b8375d42a1d8bd1cbdcfc1ff50f01cf74344bcb55989546eba754b873432764e
+          test "$(sha256sum tools/test_t2_matched_rtt_preopen_integration_vm.sh | cut -d' ' -f1)" = 67db06f0be3c3181b7039932498b9931be915e62c88873c6774d11d1367e7d3d
           sh -n tools/test_t2_matched_rtt_preopen_integration_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
@@ -125,6 +125,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: t2-matched-rtt-preopen-normal-vm
+          name: t2-matched-rtt-preopen-visible-no-done-vm
           path: preopen-artifacts/
           if-no-files-found: error

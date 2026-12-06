@@ -252,10 +252,24 @@ visible-no-done)
     if publish; then fail unexpected_publish; else rc=$?; fi
     printf '%s\n' "$rc" > "$out/publish.rc"
     live "$child_pid" "$child_start" || fail child_died_before_visible_check
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
+        [ -f "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$state/launch.target")" = 0:0:600:1 ] ||
+        fail visible_target_identity
+    read -r tb tn ta ti tt < "$state/launch.target" || fail visible_target_read
+    [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$ta" = A ] &&
+        [ "$ti" = "$idx" ] && num "$tt" &&
+        [ "$(cat "$state/launch.target")" = "$tb $tn $ta $ti $tt" ] ||
+        fail visible_target_shape
     sleep 1
+    live "$child_pid" "$child_start" || fail child_died_before_refusal
     [ "$rc" -eq 2 ] && [ -f "$state/launch.target" ] &&
-        [ ! -e "$state/publish.done" ] &&
+        [ ! -e "$state/publish.done" ] && [ ! -L "$state/publish.done" ] &&
         [ ! -e "$state/child.rtt.target.ready" ] &&
+        [ ! -L "$state/child.rtt.target.ready" ] &&
+        [ ! -e "$state/launch.0.intent" ] && [ ! -L "$state/launch.0.intent" ] &&
+        [ ! -e "$state/child.0.owner" ] && [ ! -L "$state/child.0.owner" ] &&
         [ ! -s "$out/child.out" ] || fail visible_gate
     write_stop_locked
     child_refused
