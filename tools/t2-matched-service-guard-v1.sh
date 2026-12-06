@@ -938,8 +938,14 @@ launch)
     until receipt rtt && alive "$cp" "$cs" &&
           grep -qx "# ready=1 arm=$arm epochs=600 rate_pps=20 payload_bytes=64 ifindex=$rootif load_start_mono_ns=$target" \
               "$state/flow.rtt.csv"; do
-        vm_rtt_poll "$i"
-        i=$((i+1)); [ "$i" -le "$rtt_poll_limit" ] || fail rtt_not_ready
+        i=$((i+1))
+        if [ "$i" -gt "$rtt_poll_limit" ]; then
+            # VM-only failure evidence stays off the readiness hot path.
+            # Earlier diagnostic /proc and file scans can delay the mock
+            # header enough to create a QEMU-only false refusal.
+            vm_rtt_poll "$i"
+            fail rtt_not_ready
+        fi
         # Wait one more second only while the RTT helper's target-minus-10.1s
         # readiness cutoff remains reachable. Recheck after the next wake.
         remaining_now=$(mono_ns) || fail rtt_clock

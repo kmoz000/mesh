@@ -36,7 +36,7 @@ jobs:
             tools/test_t2_matched_service_grouped_host.py \
             tools/test_t2_matched_service_grouped_transport_vm.py \
             tools/test_t2_matched_service_grouped_transport_pure.py | tee contain_positive-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 18716140c0743c05f694e86b5a3150c1f2029164cb353b22636ea073976fb97f
+          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 8e372ae797e38a3722c87c24d51e7686b10a4e41262f895eeefd26423c71edc9
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
           test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = cbbf6b7b1e3d9d8decf91478b9ddefa3cd4fbb7dcc6897a20d905d415fbcc037
           test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = 426afd92c7fdd30979c247f10c49ca59cdf81a56c650fda3ebd9c8ac0941fd82
