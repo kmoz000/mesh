@@ -89,6 +89,7 @@ service_absent() {
     [ "$(ubus -S call service list "{\"name\":\"$service\"}")" = '{}' ]
 }
 fixture_guard() {
+    addr_dump=$(ip -4 -o addr show) || return 1
     [ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
         [ -f "$sentinel" ] && [ ! -L "$sentinel" ] &&
         [ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
@@ -98,9 +99,10 @@ fixture_guard() {
         ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1 &&
         [ ! -e /sys/class/net/eth5 ] && [ ! -e /sys/class/net/wmbhsta0 ] &&
         [ ! -e /sys/class/net/wmbhsta1 ] &&
-        ! ip -4 -o addr show | grep -Eq '10\.(98|99)\.99\.|192\.168\.24\.' &&
+        ! printf '%s\n' "$addr_dump" | grep -Eq '10\.(98|99)\.99\.|192\.168\.24\.' &&
         [ "$(readlink /sys/class/net/eth0/master)" = ../br-lan ] &&
-        [ ! -e "$out" ] && [ -f "$guard_src" ] && [ -f "$init_src" ]
+        [ ! -e "$out" ] && [ ! -L "$out" ] &&
+        [ -f "$guard_src" ] && [ -f "$init_src" ]
 }
 cleanup() {
     rc=$1; set +e

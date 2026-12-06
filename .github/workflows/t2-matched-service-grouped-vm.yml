@@ -30,7 +30,7 @@ jobs:
             tools/test_t2_matched_service_grouped_vm.sh | tee vm-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = b03c27df38d8f77fca862d30386546fa3040412e965a5a2387200c0fd25d2a98
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
-          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 4efdbfd2a203cf3a1012219c3619ea4790ba09018d1e5c0f35e217741da85b14
+          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 191201dddd92c8fdb6e501a1d118a1a561e501312de31379ab1b3c3327895696
           sh -n tools/t2-matched-service-guard-v1.sh \
             tools/t2-matched-service-v1-root.init \
             tools/test_t2_matched_service_grouped_vm.sh
