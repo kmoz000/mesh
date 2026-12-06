@@ -1,0 +1,114 @@
+name: T2 relay rsyslog file-only filter disposable VM
+
+on:
+  push:
+    branches: [test/t2-relay51-rsyslog-filter-vm-20261206]
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-filter-vm.yml
+      - tools/t2_relay51_rsyslog_fullconfig_vm.py
+      - tools/t2_relay51_rsyslog_filter_vm.py
+      - tools/t2-relay51-rsyslog-filter-vm-plan.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-rsyslog-filter-vm-20261206
+  cancel-in-progress: false
+
+jobs:
+  filter-vm:
+    if: github.ref == 'refs/heads/test/t2-relay51-rsyslog-filter-vm-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize failure artifact
+        shell: bash
+        run: |
+          mkdir -p filter-artifacts
+          printf 'run=%s\ncommit=%s\nscope=disposable-ubuntu-only-no-t2\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > filter-artifacts/layout.txt
+      - name: Pin and run synthetic filter cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py tools/t2_relay51_rsyslog_filter_vm.py \
+            tools/t2-relay51-rsyslog-filter-vm-plan.md > filter-artifacts/source.sha256
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 60be5f182b850e50a103ccb3a5fe0b50ff1ab34ddcc0e0431f12266acdd0be77
+          test "$(sha256sum tools/t2_relay51_rsyslog_filter_vm.py | cut -d' ' -f1)" = 556a6261f57e9c50168070f734bc513d3379d90e82dbf812b66aad41e928ce79
+          test "$(sha256sum tools/t2-relay51-rsyslog-filter-vm-plan.md | cut -d' ' -f1)" = 10b0ccedc0335476eaf22e3d6bcb52bc8332a9a2e02023e05d4df50d1e85da98
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          for p in ('tools/t2_relay51_rsyslog_fullconfig_vm.py',
+                    'tools/t2_relay51_rsyslog_filter_vm.py'):
+              ast.parse(Path(p).read_text())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rsyslog iproute2
+          command -v rsyslogd > filter-artifacts/rsyslog.path
+          rsyslogd -v > filter-artifacts/rsyslog.version
+          sha256sum "$(command -v rsyslogd)" > filter-artifacts/rsyslog.sha256
+          original_rsyslogd="$(command -v rsyslogd)"
+          vm_bin="$RUNNER_TEMP/rsyslog-filter-bin"
+          test ! -e "$vm_bin" && test ! -L "$vm_bin"
+          install -d -m 700 "$vm_bin"
+          install -m 700 "$original_rsyslogd" "$vm_bin/rsyslogd"
+          test "$(sha256sum "$original_rsyslogd" | cut -d' ' -f1)" = "$(sha256sum "$vm_bin/rsyslogd" | cut -d' ' -f1)"
+          export VM_RSYSLOGD_COPY="$vm_bin/rsyslogd"
+          export PATH="$vm_bin:$PATH"
+          test "$(command -v rsyslogd)" = "$VM_RSYSLOGD_COPY"
+          ip -4 -o addr show > filter-artifacts/network.before
+          ! grep -Eq '10\.255\.255\.|192\.168\.24\.|\b(wmbh[0-9]+|ath[0-9]+|eth5)\b' filter-artifacts/network.before
+          root="$RUNNER_TEMP/rsyslog-fullconfig-fixture"
+          test ! -e "$root" && test ! -L "$root"
+          install -d -m 700 "$root"
+          for case_name in normal before_hup after_hup unknown_hup fifo_full reader_loss restart; do
+            stage="$root/$case_name"
+            install -d -m 700 "$stage"
+            printf 'I_ACKNOWLEDGE_DISPOSABLE_RSYSLOG_VM_ONLY\n' > "$stage/sentinel"
+            chmod 600 "$stage/sentinel"
+            if timeout 45s python3 -B tools/t2_relay51_rsyslog_filter_vm.py --stage "$stage" \
+              > "filter-artifacts/$case_name.stdout" 2> "filter-artifacts/$case_name.stderr"; then rc=0; else rc=$?; fi
+            printf '%s\n' "$rc" > "filter-artifacts/$case_name.rc"
+            # A timed-out fixture may own an unresolved rsyslog child. Preserve
+            # that stage and stop this serial suite before another case starts.
+            if [ "$rc" -ne 0 ]; then break; fi
+          done
+          ip -4 -o addr show > filter-artifacts/network.after
+          if timeout 15s tar -cf filter-artifacts/stages.tar -C "$RUNNER_TEMP" rsyslog-fullconfig-fixture; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > filter-artifacts/stages-tar.rc
+          test "$tar_rc" -eq 0
+          cmp filter-artifacts/network.before filter-artifacts/network.after
+          for case_name in normal before_hup after_hup unknown_hup fifo_full reader_loss restart; do
+            test "$(cat "filter-artifacts/$case_name.rc")" = 0
+            test -s "$root/$case_name/filter.pre.json" || test "$case_name" = restart
+            test -s "$root/$case_name/filter.final.json"
+            grep -qx "filter_case=$case_name:passed" "filter-artifacts/$case_name.stdout" || \
+              test "$case_name" = restart
+          done
+          for case_name in normal before_hup after_hup; do
+            test -s "$root/$case_name/filter.post.json"
+          done
+          test -s "$root/fifo_full/filter.fifo_full.quarantine"
+          test -s "$root/reader_loss/filter.reader_loss.quarantine"
+          test -s "$root/restart/rsyslog.1.terminal"
+          test -s "$root/restart/rsyslog.2.terminal"
+          test -s "$root/restart/filter.restart1.json"
+          test -s "$root/restart/filter.restart2.json"
+          grep -qx 'filter_restart_two_generations=passed' filter-artifacts/restart.stdout
+          printf '%s\n' 'No T2 contact. Disposable Ubuntu filter semantics only.' > filter-artifacts/scope.txt
+      - name: Hash available raw receipts
+        if: always()
+        shell: bash
+        run: |
+          find filter-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > filter-artifacts/SHA256SUMS
+      - name: Upload raw receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-filter-vm
+          path: filter-artifacts/
+          if-no-files-found: error
