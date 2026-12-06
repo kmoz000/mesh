@@ -70,7 +70,7 @@ jobs:
           test "$(sha256sum tools/t2-matched-clock-guardian-target.sh | cut -d' ' -f1)" = 6d1d48b4ced1fc19696360241bb8c98bccd686f797df2937741a103949053c71
           test "$(sha256sum tools/t2-matched-clock-guardian-target.init | cut -d' ' -f1)" = ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740
           test "$(sha256sum tools/test_t2_matched_clock_target_vm.sh | cut -d' ' -f1)" = c78767db36ba90da3cbf9dd5f7287e2f1b31890da8afd89a44ca9eb46b2a066f
-          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 44937e6f07050c5092262392ec7e896d91b0005c768e558c7cd42b20aaa5ca1a
+          test "$(sha256sum tools/test_t2_matched_clock_target_ssh_loss_vm.py | cut -d' ' -f1)" = 2dd94bae9e323df6894c4447f0bc4277bbd37e95eee5a3e8105c9e64848f9ee9
           test "$(sha256sum tools/t2-matched-clock-target-guardian-plan.md | cut -d' ' -f1)" = a56b0661210bdaa96afcc50db082ceefc4ab217b95b2a70ec5f4026808d7b905
           sh -n tools/t2-matched-clock-guardian-target.sh tools/t2-matched-clock-guardian-target.init tools/test_t2_matched_clock_target_vm.sh
           python3 - <<'PY'

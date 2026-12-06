@@ -168,7 +168,9 @@ def main() -> int:
         raise RuntimeError("remote_transact_owner_changed")
     pause_gate = (
         f"test -f {STAGE}/vm.pause.transact && test ! -L {STAGE}/vm.pause.transact && "
-        f"[ \"$(stat -c '%u:%g:%a:%h' {STAGE}/vm.pause.transact)\" = 0:0:600:1 ] && "
+        f"listing=$(ls -ldn {STAGE}/vm.pause.transact) && set -- $listing && "
+        f"[ \"$1\" = -rw------- ] && [ \"$2\" = 1 ] && "
+        f"[ \"$3\" = 0 ] && [ \"$4\" = 0 ] && "
         f"deadline=$(cat {STAGE}/deadline) && "
         f"read -r uptime rest < /proc/uptime && now=${{uptime%%.*}} && "
         f"case $deadline in ''|*[!0-9]*) exit 2;; esac; "
