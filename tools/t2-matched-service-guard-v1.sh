@@ -842,8 +842,14 @@ EOF
                 grouped_remaining 20 || fail grouped_commit_missing
             if [ -e "$state/launch.prepare" ]; then
                 read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail grouped_prepare
+                [ "$pb" = "$boot" ] && [ "$pn" = "$trial" ] &&
+                    [ "$pr" = root ] && num "$prepared" && num "$expiry" ||
+                    fail grouped_prepare
                 clock=$($rtt_helper clock) || fail grouped_clock
-                [ "$clock" -le "$((expiry+2000000000))" ] || fail grouped_commit_expired
+                # Approval authority ended at expiry in commit/launch. Waiting
+                # for the already approved TX child has a separate bound.
+                [ "$clock" -le "$((expiry+20000000000))" ] ||
+                    fail grouped_completion_expired
             fi
             sleep 1
         done

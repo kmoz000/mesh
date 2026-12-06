@@ -366,6 +366,8 @@ wait "$timeline_pid" 2>/dev/null || :
 timeline_pid=
 [ -f "$state/launch.ready" ] && [ -f "$state/launch.target" ] ||
     fail commit_first_receipt
+owner && [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] ||
+    fail commit_lost_transaction
 stop_started=$(awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime) || fail stop_clock
 "$stage/guard.sh" stop root "$trial" > "$out/$trial-health-stop.out" \
     2> "$out/$trial-health-stop.err" || fail post_commit_stop
