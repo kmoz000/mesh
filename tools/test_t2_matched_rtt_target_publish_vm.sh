@@ -203,11 +203,43 @@ expire)
     printf 'armed\n' > "$marker"
     start_pub
     wait_entered after-temp
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
+        [ "$(cat "$state/publish.intent")" = "$boot $nonce root" ] || fail expiry_claim
+    tmp="$state/launch.target.tmp.$pub_pid"
+    [ -f "$tmp" ] && [ ! -L "$tmp" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$tmp")" = 0:0:600:1 ] || fail expiry_temp
+    read -r tb tn ta ti tt < "$tmp" || fail expiry_temp_read
+    [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$ta" = A ] &&
+        [ "$ti" = "$idx" ] && num "$tt" &&
+        [ "$(cat "$tmp")" = "$tb $tn $ta $ti $tt" ] || fail expiry_temp_shape
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail expiry_early_target
+    read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail expiry_prepare_read
+    [ "$pb" = "$boot" ] && [ "$pn" = "$nonce" ] && [ "$pr" = root ] &&
+        num "$prepared" && num "$expiry" &&
+        [ "$expiry" -eq "$((prepared+6000000000))" ] &&
+        [ "$(cat "$state/launch.prepare")" = "$pb $pn $pr $prepared $expiry" ] || fail expiry_prepare_shape
+    before_expiry=$($bin clock) || fail expiry_clock_before
+    num "$before_expiry" && [ "$before_expiry" -lt "$expiry" ] || fail expiry_already_elapsed
+    printf '%s %s\n' "$pub_pid" "$pub_start" > "$out/publisher.pidstart"
     sleep 7
+    after_expiry=$($bin clock) || fail expiry_clock_after
+    num "$after_expiry" && [ "$after_expiry" -gt "$expiry" ] || fail expiry_not_elapsed
+    printf '%s %s %s %s\n' "$prepared" "$expiry" "$before_expiry" "$after_expiry" > "$out/lease.ns"
+    live "$pub_pid" "$pub_start" || fail pub_changed_before_release
     rm "$marker" || fail pause_release
-    if wait "$pub_pid"; then fail expiry_passed; fi
+    if wait "$pub_pid"; then fail expiry_passed; else publish_rc=$?; fi
+    printf '%s\n' "$publish_rc" > "$out/publish.rc"
+    [ "$publish_rc" -eq 2 ] || fail expiry_rc
+    gone "$pub_pid" "$pub_start" || fail pub_not_gone
     pub_pid=
     [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail expiry_target
+    cp "$state/publish.intent" "$out/publish.intent" || fail claim_archive
+    stat -c '%u:%g:%a:%h:%s' "$state/publish.intent" > "$out/publish.intent.stat" || fail claim_stat
+    sha256sum "$state/publish.intent" > "$out/publish.intent.sha256" || fail claim_sha
+    cp "$tmp" "$out/launch.target.tmp" || fail temp_archive
+    stat -c '%u:%g:%a:%h:%s' "$tmp" > "$out/launch.target.tmp.stat" || fail temp_stat
+    sha256sum "$tmp" > "$out/launch.target.tmp.sha256" || fail temp_sha
     repeat_refused;;
 replace|symlink)
     marker=/tmp/wmesh-rtt-preopen-vm-after-temp-$nonce
