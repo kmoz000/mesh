@@ -104,6 +104,28 @@ jobs:
           tar -cf - -C contain_positive-artifacts vm-mock-helper | \
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
           mock_sha=$(cut -d' ' -f1 contain_positive-artifacts/mock-binary-sha256.txt)
+          set +e
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'test -e /tmp/vm-mock-helper && test ! -L /tmp/vm-mock-helper && echo vm_mock_regular_nonsymlink' \
+            > contain_positive-artifacts/mock-guest-path.out 2> contain_positive-artifacts/mock-guest-path.err
+          path_rc=$?
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'ls -ldn /tmp/vm-mock-helper' \
+            > contain_positive-artifacts/mock-guest-ls.out 2> contain_positive-artifacts/mock-guest-ls.err
+          ls_rc=$?
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'stat -c "%u:%g:%a:%h:%s" /tmp/vm-mock-helper' \
+            > contain_positive-artifacts/mock-guest-stat.out 2> contain_positive-artifacts/mock-guest-stat.err
+          stat_rc=$?
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'sha256sum /tmp/vm-mock-helper' \
+            > contain_positive-artifacts/mock-guest-sha.out 2> contain_positive-artifacts/mock-guest-sha.err
+          sha_rc=$?
+          printf 'path_rc=%s ls_rc=%s stat_rc=%s sha_rc=%s\n' \
+            "$path_rc" "$ls_rc" "$stat_rc" "$sha_rc" > contain_positive-artifacts/mock-guest-diagnostic-status.txt
+          set -e
+          test "$path_rc" -eq 0 && test "$ls_rc" -eq 0 &&
+            test "$stat_rc" -eq 0 && test "$sha_rc" -eq 0
           guest_mock_sha=$(timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
             'test -f /tmp/vm-mock-helper && test ! -L /tmp/vm-mock-helper && test "$(stat -c "%u:%a:%h" /tmp/vm-mock-helper)" = 0:700:1 && sha256sum /tmp/vm-mock-helper' | cut -d' ' -f1)
           printf 'host_sha=%s guest_sha=%s\n' "$mock_sha" "$guest_mock_sha" > contain_positive-artifacts/mock-transfer.txt
