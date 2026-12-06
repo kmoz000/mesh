@@ -47,6 +47,19 @@ int main(int argc, char **argv) {
         strcmp(argv[2], "A") == 0 && nonce32(argv[3]) &&
         decimal(argv[4]) && decimal(argv[5]) &&
         strcmp(argv[6], "1924187") == 0 && strcmp(argv[7], "5197") == 0) {
+        /* Match the pinned production UDP TX admission lead. This mock
+         * still opens no socket and emits no payload. */
+        errno = 0;
+        char *end = NULL;
+        unsigned long long target = strtoull(argv[5], &end, 10);
+        struct timespec now;
+        if (errno || !end || *end || target > INT64_MAX ||
+            clock_gettime(CLOCK_MONOTONIC, &now) != 0) return 2;
+        uint64_t now_ns = (uint64_t)now.tv_sec * UINT64_C(1000000000) +
+                          (uint64_t)now.tv_nsec;
+        if ((uint64_t)target < now_ns ||
+            (uint64_t)target - now_ns < UINT64_C(250000000) ||
+            (uint64_t)target - now_ns > UINT64_C(10000000000)) return 2;
         if (printf("# ready=1 role=tx arm=A path=0 epochs=%s ifindex=%s\n",
                    argv[7], argv[4]) < 0 || fflush(stdout) != 0) return 2;
         return pause30();

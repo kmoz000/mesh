@@ -268,7 +268,9 @@ raw_failure() {
             if [ -f "$state/$name" ] && [ ! -L "$state/$name" ]; then
                 stat -c '%d:%i:%u:%g:%a:%h:%s' "$state/$name" \
                     > "$out/failure.$name.stat" 2>/dev/null || :
-                head -c 256 "$state/$name" > "$out/failure.$name" 2>/dev/null || :
+                limit=256
+                [ "$name" != vm.child.0.bracket ] || limit=2048
+                head -c "$limit" "$state/$name" > "$out/failure.$name" 2>/dev/null || :
             fi
         done
         for name in flow.rtt.csv flow.rtt.err flow.0.csv flow.0.err; do
@@ -444,6 +446,23 @@ owned "$state/child.0.owner" 600 || fail udp_owner_identity
 read -r ub un up us < "$state/child.0.owner" || fail udp_owner_shape
 [ "$ub" = "$boot" ] && [ "$un" = "$trial" ] && live "$up" "$us" || fail udp_live
 cat "$state/child.0.owner" > "$out/child.0.owner" || fail udp_owner_archive
+owned "$state/vm.child.0.bracket" 600 &&
+    [ "$(stat -c '%h' "$state/vm.child.0.bracket")" = 1 ] &&
+    [ "$(stat -c '%s' "$state/vm.child.0.bracket")" -le 2048 ] ||
+    fail child_lock_bracket_identity
+awk -v watcher="$wp" '
+    BEGIN { n=split("before_lock lock_acquired before_target_read before_preopen_ready preopen_ready intent_committed approved lock_released",phase," ") }
+    {
+        split($1,p,"="); split($2,t,"="); split($3,w,"=");
+        if (NF!=3 || p[1]!="phase" || p[2]!=phase[NR] ||
+            t[1]!="mono_ns" || t[2]!~/^[0-9]+$/ ||
+            w[1]!="pid" || w[2]!=watcher ||
+            (NR>1 && t[2]<previous)) exit 1;
+        previous=t[2];
+    }
+    END { if (NR!=n) exit 1 }
+' "$state/vm.child.0.bracket" || fail child_lock_bracket_order
+cat "$state/vm.child.0.bracket" > "$out/child.0.bracket" || fail child_lock_bracket_archive
 for name in publish.intent launch.target publish.done launch.ready child.rtt.target.ready; do
     owned "$state/$name" 600 || fail published_receipt
     cat "$state/$name" > "$out/$name" || fail published_archive
