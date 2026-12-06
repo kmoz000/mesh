@@ -13,6 +13,7 @@ observer_src=$6
 out=$7
 mode=${8:-positive}
 case "$mode" in positive|preexisting_regular|preexisting_symlink) :;; *) exit 2;; esac
+network_dirty=0
 trial=77777777777777777777777777777777
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 2
 stage=/tmp/wmesh-matched-service-v1-root-$trial
@@ -71,6 +72,33 @@ network_restore() {
         cmp -s "$out/route.before" "$out/route.after" &&
         cmp -s "$out/neigh6.before" "$out/neigh6.after" &&
         cmp -s "$out/neigh5.before" "$out/neigh5.after" || fail network_restore
+    network_dirty=0
+}
+network_failure_cleanup() (
+    set +e
+    ip neigh del 10.98.99.2 dev br-lan > "$out/cleanup.neigh6.out" 2> "$out/cleanup.neigh6.err"; n6=$?
+    ip neigh del 10.99.99.2 dev br-lan > "$out/cleanup.neigh5.out" 2> "$out/cleanup.neigh5.err"; n5=$?
+    ip addr del 10.98.99.1/30 dev br-lan > "$out/cleanup.addr6.out" 2> "$out/cleanup.addr6.err"; a6=$?
+    ip addr del 10.99.99.1/30 dev br-lan > "$out/cleanup.addr5.out" 2> "$out/cleanup.addr5.err"; a5=$?
+    ip -4 -o addr show dev br-lan > "$out/cleanup.addr.after" 2> "$out/cleanup.addr.err"; sa=$?
+    ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/cleanup.route.after" 2> "$out/cleanup.route.err"; sr=$?
+    ip neigh show to 10.98.99.2 dev br-lan > "$out/cleanup.neigh6.after" 2> "$out/cleanup.neigh6.show.err"; sn6=$?
+    ip neigh show to 10.99.99.2 dev br-lan > "$out/cleanup.neigh5.after" 2> "$out/cleanup.neigh5.show.err"; sn5=$?
+    cmp -s "$out/addr.before" "$out/cleanup.addr.after"; ea=$?
+    cmp -s "$out/route.before" "$out/cleanup.route.after"; er=$?
+    cmp -s "$out/neigh6.before" "$out/cleanup.neigh6.after"; en6=$?
+    cmp -s "$out/neigh5.before" "$out/cleanup.neigh5.after"; en5=$?
+    printf 'delete_neigh6=%s delete_neigh5=%s delete_addr6=%s delete_addr5=%s read_addr=%s read_route=%s read_neigh6=%s read_neigh5=%s equal_addr=%s equal_route=%s equal_neigh6=%s equal_neigh5=%s\n' \
+        "$n6" "$n5" "$a6" "$a5" "$sa" "$sr" "$sn6" "$sn5" "$ea" "$er" "$en6" "$en5" > "$out/network.cleanup.status"
+)
+finish_exit() {
+    rc=$1
+    trap - EXIT
+    raw_failure "$rc"
+    if [ "$network_dirty" -eq 1 ] && [ -d "$out" ]; then
+        network_failure_cleanup || :
+    fi
+    exit "$rc"
 }
 lock_snapshot() {
     role=$1; pid=$2; start=$3
@@ -156,7 +184,7 @@ raw_failure() {
             > "$out/failure.service.json" 2>/dev/null || :
     fi
 }
-trap 'raw_failure $?' EXIT
+trap 'finish_exit $?' EXIT
 [ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
     owned "$sentinel" 600 &&
     [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
@@ -179,10 +207,12 @@ ls -ldn /sys/class/net/br-lan/brif /sys/class/net/br-lan/brif/eth0 \
     > "$out/bridge-slave.stat" || fail bridge_slave_archive
 ip -o link show dev eth0 > "$out/eth0.link" || fail bridge_slave_archive
 ip -4 -o addr show dev br-lan > "$out/addr.before" || fail addr_before
+! grep -Eq 'inet (10\.98\.99\.1|10\.99\.99\.1)/' "$out/addr.before" || fail alias_existing
 ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/route.before" || fail route_before
 ip neigh show to 10.98.99.2 dev br-lan > "$out/neigh6.before" || fail neigh_before
 ip neigh show to 10.99.99.2 dev br-lan > "$out/neigh5.before" || fail neigh_before
 [ ! -s "$out/neigh6.before" ] && [ ! -s "$out/neigh5.before" ] || fail neigh_existing
+network_dirty=1
 ip addr add 10.98.99.1/30 dev br-lan || fail addr6
 ip addr add 10.99.99.1/30 dev br-lan || fail addr5
 ip neigh replace 10.98.99.2 lladdr 02:00:00:00:98:02 dev br-lan nud permanent || fail neigh6
