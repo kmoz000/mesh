@@ -1,0 +1,226 @@
+#!/bin/sh
+# One case per fresh disposable OpenWrt/QEMU guest. No payload or network writes.
+set -eu
+umask 077
+bin=$1
+out=$2
+mode=$3
+nonce=88888888888888888888888888888888
+state=/tmp/run/wmesh-matched-service-v1-root-$nonce
+marker=/tmp/wmesh-rtt-preopen-vm-$mode-$nonce
+boot=$(cat /proc/sys/kernel/random/boot_id) || exit 2
+idx=$(cat /sys/class/net/br-lan/ifindex) || exit 2
+txn_pid=; txn_start=; child_pid=; child_start=; watch_pid=; watch_start=; pub_pid=; pub_start=
+fail() { echo "publish_vm_error=$1" >&2; exit 1; }
+num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
+proc_pair() {
+    num "$1" && [ -d "/proc/$1" ] || return 1
+    line=$(cat "/proc/$1/stat") || return 1
+    case "$line" in "$1 "*') '*) :;; *) return 1;; esac
+    tail=${line##*) }; [ "$tail" != "$line" ] || return 1
+    set -- $tail; [ "$#" -ge 20 ] || return 1
+    code=$1; shift 19; num "$1" || return 1
+    printf '%s %s\n' "$code" "$1"
+}
+live() {
+    pair=$(proc_pair "$1") || return 1
+    read -r code start <<PAIR
+$pair
+PAIR
+    [ "$start" = "$2" ] && { [ "$code" = R ] || [ "$code" = S ]; } &&
+        kill -0 "$1" 2>/dev/null
+}
+gone() {
+    [ -d "/proc/$1" ] || return 0
+    pair=$(proc_pair "$1") || return 1
+    read -r code start <<PAIR
+$pair
+PAIR
+    [ "$start" != "$2" ] || [ "$code" = Z ] || [ "$code" = X ]
+}
+exact_start() {
+    pair=$(proc_pair "$1") || return 1
+    read -r code start <<PAIR
+$pair
+PAIR
+    { [ "$code" = R ] || [ "$code" = S ]; } && printf '%s\n' "$start"
+}
+stop_one() {
+    [ -n "$1" ] || return 0
+    if live "$1" "$2"; then kill -TERM "$1" || return 1; fi
+    i=0
+    until gone "$1" "$2"; do
+        i=$((i+1)); [ "$i" -le 5 ] || return 1
+        sleep 1
+    done
+}
+cleanup() {
+    rc=$1
+    set +e
+    [ -z "$pub_pid" ] || { stop_one "$pub_pid" "$pub_start" || rc=1; }
+    [ -z "$child_pid" ] || { stop_one "$child_pid" "$child_start" || rc=1; }
+    [ -z "$txn_pid" ] || { stop_one "$txn_pid" "$txn_start" || rc=1; }
+    [ -z "$watch_pid" ] || { stop_one "$watch_pid" "$watch_start" || rc=1; }
+    [ -d "$state" ] && ls -la "$state" > "$out/state-final.ls" 2>&1
+    [ "$(ip -4 -o addr show dev br-lan)" = "$before_addr" ] || rc=1
+    [ "$(ip -4 route get 192.168.1.2 from 192.168.1.1)" = "$before_route" ] || rc=1
+    exit "$rc"
+}
+[ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
+    [ -f /tmp/wmesh-disposable-vm-authorized ] &&
+    [ "$(cat /tmp/wmesh-disposable-vm-authorized)" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
+    [ ! -e /sys/class/net/eth5 ] && [ ! -e /sys/class/net/wmbhsta0 ] &&
+    [ -f "$bin" ] && [ ! -L "$bin" ] &&
+    [ "$(stat -c '%u:%a:%h' "$bin")" = 0:700:1 ] &&
+    [ ! -e "$out" ] && [ ! -L "$out" ] &&
+    [ ! -e "$state" ] && [ ! -L "$state" ] || fail disposable_preflight
+mkdir -m 0700 "$out" || fail output
+before_addr=$(ip -4 -o addr show dev br-lan) || fail network_before
+before_route=$(ip -4 route get 192.168.1.2 from 192.168.1.1) || fail network_before
+printf '%s\n' "$before_addr" > "$out/addr.before"
+printf '%s\n' "$before_route" > "$out/route.before"
+trap 'cleanup $?' EXIT
+mkdir -m 0700 "$state" || fail state
+printf '%s\n' "$boot" > "$state/boot"
+printf '%s\n' "$nonce" > "$state/nonce"
+printf 'root\n' > "$state/role"
+printf 'A\n' > "$state/arm"
+printf '%s\n' "$idx" > "$state/ifindex.6"
+: > "$state/active"
+: > "$state/tx.lock"
+now=$($bin clock) || fail clock
+num "$now" || fail clock
+printf '%s\n' "$((now / 1000000000 + 100))" > "$state/deadline"
+sleep 90 & txn_pid=$!
+sleep 90 & child_pid=$!
+sleep 90 & watch_pid=$!
+txn_start=$(exact_start "$txn_pid") || fail txn_start
+child_start=$(exact_start "$child_pid") || fail child_start
+watch_start=$(exact_start "$watch_pid") || fail watch_start
+printf '%s %s root %s %s\n' "$boot" "$nonce" "$txn_pid" "$txn_start" > "$state/transact.owner"
+printf '%s %s %s %s\n' "$boot" "$nonce" "$child_pid" "$child_start" > "$state/child.rtt.owner"
+cp "$state/child.rtt.owner" "$state/child.rtt.approved"
+printf '%s %s %s %s %s\n' "$boot" "$nonce" "$child_pid" "$child_start" "$idx" > "$state/socket.ready"
+printf '%s %s %s %s\n' "$boot" "$nonce" "$watch_pid" "$watch_start" > "$state/watch.ready"
+dev=$(stat -c '%d' "$state") || fail dev
+ino=$(stat -c '%i' "$state") || fail ino
+lock_dev=$(stat -c '%d' "$state/tx.lock") || fail lockdev
+lock_ino=$(stat -c '%i' "$state/tx.lock") || fail lockino
+for n in "$dev" "$ino" "$lock_dev" "$lock_ino"; do num "$n" || fail identity; done
+prepare_lease() {
+    clock=$($bin clock) || fail prepare_clock
+    printf '%s %s root %s %s\n' "$boot" "$nonce" "$clock" "$((clock+6000000000))" > "$state/launch.prepare"
+    printf '%s %s\n' "$boot" "$nonce" > "$state/launch.approved"
+}
+run_foreground() {
+    prepare_lease
+    "$bin" publish "$nonce" "$idx" "$dev" "$ino" "$lock_dev" "$lock_ino" \
+        > "$out/publish.out" 2> "$out/publish.err"
+}
+start_pub() {
+    prepare_lease
+    "$bin" publish "$nonce" "$idx" "$dev" "$ino" "$lock_dev" "$lock_ino" \
+        > "$out/publish.out" 2> "$out/publish.err" &
+    pub_pid=$!; pub_start=$(exact_start "$pub_pid") || fail pub_start
+}
+wait_entered() {
+    i=0
+    until [ -f "$state/vm.pause.$1.entered" ] &&
+          [ ! -L "$state/vm.pause.$1.entered" ]; do
+        i=$((i+1)); [ "$i" -le 8 ] || fail pause_missing
+        sleep 1
+    done
+    live "$pub_pid" "$pub_start" || fail pub_changed
+}
+repeat_refused() {
+    if "$bin" publish "$nonce" "$idx" "$dev" "$ino" "$lock_dev" "$lock_ino" \
+        > "$out/repeat.out" 2> "$out/repeat.err"; then fail replay; fi
+    [ -f "$state/publish.intent" ] || [ -L "$state/publish.intent" ] || fail claim_missing
+}
+case "$mode" in
+normal)
+    run_foreground || fail normal_publish
+    [ -f "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
+        [ "$(stat -c '%u:%a:%h' "$state/launch.target")" = 0:600:1 ] || fail normal_target
+    read -r tb tn ta ti tt < "$state/launch.target" || fail normal_target_read
+    [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$ta" = A ] &&
+        [ "$ti" = "$idx" ] && num "$tt" &&
+        [ "$(cat "$state/launch.target")" = "$tb $tn $ta $ti $tt" ] || fail normal_target_shape
+    repeat_refused;;
+partial-claim|fail-post-link)
+    printf 'armed\n' > "$marker"
+    if run_foreground; then fail injected_passed; fi
+    repeat_refused
+    if [ "$mode" = partial-claim ]; then
+        [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail partial_target
+    else
+        [ -f "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail postlink_missing
+    fi;;
+after-claim|after-temp)
+    printf 'armed\n' > "$marker"
+    start_pub
+    wait_entered "$mode"
+    kill -KILL "$pub_pid" || fail pub_kill
+    wait "$pub_pid" 2>/dev/null || :
+    gone "$pub_pid" "$pub_start" || fail pub_not_gone
+    pub_pid=
+    rm "$marker" || fail pause_release
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail crash_target
+    repeat_refused;;
+expire)
+    marker=/tmp/wmesh-rtt-preopen-vm-after-temp-$nonce
+    printf 'armed\n' > "$marker"
+    start_pub
+    wait_entered after-temp
+    sleep 7
+    rm "$marker" || fail pause_release
+    if wait "$pub_pid"; then fail expiry_passed; fi
+    pub_pid=
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail expiry_target
+    repeat_refused;;
+replace|symlink)
+    marker=/tmp/wmesh-rtt-preopen-vm-after-temp-$nonce
+    printf 'armed\n' > "$marker"
+    start_pub
+    wait_entered after-temp
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] || fail claim_prior
+    oldino=$(stat -c '%i' "$state/publish.intent") || fail claim_ino
+    cp "$state/publish.intent" "$out/claim.original" || fail claim_copy
+    if [ "$mode" = replace ]; then
+        cp "$out/claim.original" "$state/publish.intent.replacement" || fail claim_replace
+        [ "$(stat -c '%i' "$state/publish.intent.replacement")" != "$oldino" ] || fail claim_same_inode
+        mv -f "$state/publish.intent.replacement" "$state/publish.intent" || fail claim_replace
+    else
+        printf 'external_sentinel\n' > "$out/external"
+        before=$(sha256sum "$out/external") || fail sentinel_hash
+        rm "$state/publish.intent" || fail claim_remove
+        ln -s "$out/external" "$state/publish.intent" || fail claim_symlink
+    fi
+    rm "$marker" || fail pause_release
+    if wait "$pub_pid"; then fail replaced_passed; fi
+    pub_pid=
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail replaced_target
+    if [ "$mode" = symlink ]; then [ "$(sha256sum "$out/external")" = "$before" ] || fail external_write; fi
+    repeat_refused;;
+malformed-marker)
+    marker=/tmp/wmesh-rtt-preopen-vm-after-claim-$nonce
+    ln -s "$out/foreign" "$marker" || fail marker_symlink
+    if run_foreground; then fail marker_passed; fi
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail marker_target
+    repeat_refused;;
+timeout)
+    marker=/tmp/wmesh-rtt-preopen-vm-after-claim-$nonce
+    printf 'armed\n' > "$marker"
+    start_pub
+    wait_entered after-claim
+    if wait "$pub_pid"; then fail timeout_passed; fi
+    pub_pid=
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail timeout_target
+    repeat_refused;;
+*) fail mode;;
+esac
+printf '%s\n' "$(ip -4 -o addr show dev br-lan)" > "$out/addr.after"
+printf '%s\n' "$(ip -4 route get 192.168.1.2 from 192.168.1.1)" > "$out/route.after"
+[ "$(cat "$out/addr.after")" = "$before_addr" ] &&
+    [ "$(cat "$out/route.after")" = "$before_route" ] || fail network_changed
+printf 'rtt_target_publish_%s=passed\n' "$mode"

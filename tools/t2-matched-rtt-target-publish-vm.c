@@ -1,0 +1,358 @@
+/* Disposable QEMU prototype only: one immutable target publication. No sockets. */
+#ifndef T2_PREOPEN_DISPOSABLE_VM
+#error "This prototype must be built only for the disposable VM"
+#endif
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <inttypes.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
+#include <unistd.h>
+
+#define LEAD_NS INT64_C(15000000000)
+#define MIN_LEAD_NS INT64_C(10250000000)
+#define MIN_REMAINING_S 70
+#define MAX_LINE 256
+
+static int decimal(const char *s) {
+    if (!s || !*s) return 0;
+    for (; *s; ++s) if (*s < '0' || *s > '9') return 0;
+    return 1;
+}
+static int nonce32(const char *s) {
+    if (!s || strlen(s) != 32) return 0;
+    for (; *s; ++s)
+        if (!(*s >= '0' && *s <= '9') && !(*s >= 'a' && *s <= 'f')) return 0;
+    return 1;
+}
+static int parse_u64(const char *s, uint64_t *v) {
+    if (!decimal(s)) return -1;
+    errno = 0;
+    char *end;
+    unsigned long long x = strtoull(s, &end, 10);
+    if (errno || *end) return -1;
+    *v = (uint64_t)x;
+    return 0;
+}
+static int mono_ns(int64_t *ns) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) || t.tv_sec > (INT64_MAX - t.tv_nsec) / 1000000000LL)
+        return -1;
+    *ns = (int64_t)t.tv_sec * 1000000000LL + t.tv_nsec;
+    return 0;
+}
+static int regular_owned(int fd, mode_t mode, uint64_t dev, uint64_t ino) {
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_uid != 0 || st.st_gid != 0 ||
+        (st.st_mode & 07777) != mode || st.st_nlink != 1) return -1;
+    if (dev && (uint64_t)st.st_dev != dev) return -1;
+    if (ino && (uint64_t)st.st_ino != ino) return -1;
+    return 0;
+}
+static int read_line_fd(int fd, char out[MAX_LINE]) {
+    ssize_t n = read(fd, out, MAX_LINE);
+    if (n < 2 || n >= MAX_LINE || out[n - 1] != '\n' ||
+        memchr(out, '\n', (size_t)n - 1) || memchr(out, '\0', (size_t)n)) return -1;
+    char extra;
+    if (read(fd, &extra, 1) != 0) return -1;
+    out[n - 1] = '\0';
+    return 0;
+}
+static int read_owned(int dir, const char *name, char out[MAX_LINE]) {
+    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    int rc = regular_owned(fd, 0600, 0, 0) || read_line_fd(fd, out);
+    close(fd);
+    return rc ? -1 : 0;
+}
+static int empty_owned(int dir, const char *name) {
+    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    char byte;
+    int rc = regular_owned(fd, 0600, 0, 0) || read(fd, &byte, 1) != 0;
+    close(fd);
+    return rc ? -1 : 0;
+}
+static int absent(int dir, const char *name) {
+    struct stat st;
+    if (fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) == 0) return -1;
+    return errno == ENOENT ? 0 : -1;
+}
+static int self_vm(void) {
+    if (geteuid() != 0) return -1;
+    int fd = open("/tmp/wmesh-disposable-vm-authorized", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    char line[MAX_LINE];
+    int rc = regular_owned(fd, 0600, 0, 0) || read_line_fd(fd, line) ||
+             strcmp(line, "I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY");
+    close(fd);
+    if (rc || access("/sys/class/net/eth5", F_OK) == 0 ||
+        access("/sys/class/net/wmbhsta0", F_OK) == 0) return -1;
+    fd = open("/proc/device-tree/model", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    char model[MAX_LINE] = {0};
+    ssize_t n = read(fd, model, sizeof(model) - 1);
+    close(fd);
+    if (n <= 0 || (!strstr(model, "QEMU") && !strstr(model, "qemu") &&
+                   !strstr(model, "linux,dummy-virt"))) return -1;
+    return 0;
+}
+static int boot_id(char out[MAX_LINE]) {
+    int fd = open("/proc/sys/kernel/random/boot_id", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    int rc = read_line_fd(fd, out);
+    close(fd);
+    return rc;
+}
+static int proc_live(uint64_t pid, uint64_t expected_start) {
+    if (pid < 2 || pid > INT32_MAX) return -1;
+    char path[64];
+    if (snprintf(path, sizeof(path), "/proc/%" PRIu64 "/stat", pid) >= (int)sizeof(path)) return -1;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return -1;
+    char buf[4096];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0 || n >= (ssize_t)sizeof(buf) - 1) return -1;
+    buf[n] = '\0';
+    char *end = strrchr(buf, ')');
+    if (!end || end[1] != ' ') return -1;
+    *end = '\0';
+    char head[32];
+    if (snprintf(head, sizeof(head), "%" PRIu64 " (", pid) >= (int)sizeof(head) ||
+        strncmp(buf, head, strlen(head))) return -1;
+    char *save = NULL;
+    char *tok = strtok_r(end + 2, " \n", &save);
+    if (!tok || (strcmp(tok, "R") && strcmp(tok, "S"))) return -1;
+    for (int field = 4; field <= 22; ++field) {
+        tok = strtok_r(NULL, " \n", &save);
+        if (!tok) return -1;
+        if (field == 22) {
+            uint64_t start;
+            if (parse_u64(tok, &start) || start != expected_start) return -1;
+        }
+    }
+    return kill((pid_t)pid, 0) == 0 ? 0 : -1;
+}
+static int owner_line(const char *line, const char *boot, const char *nonce,
+                      int transaction, uint64_t *pid, uint64_t *start) {
+    char b[64], n[64], role[16], p[32], s[32], tail;
+    int got = transaction ? sscanf(line, "%63s %63s %15s %31s %31s %c", b,n,role,p,s,&tail)
+                          : sscanf(line, "%63s %63s %31s %31s %c", b,n,p,s,&tail);
+    if (got != (transaction ? 5 : 4) || strcmp(b, boot) || strcmp(n, nonce) ||
+        (transaction && strcmp(role, "root")) || parse_u64(p, pid) ||
+        parse_u64(s, start)) return -1;
+    return proc_live(*pid, *start);
+}
+static int write_all(int fd, const char *data, size_t n) {
+    while (n) {
+        ssize_t x = write(fd, data, n);
+        if (x <= 0) return -1;
+        data += x; n -= (size_t)x;
+    }
+    return 0;
+}
+static int vm_marker(const char *kind, const char *nonce) {
+    char path[128];
+    if (snprintf(path, sizeof(path), "/tmp/wmesh-rtt-preopen-vm-%s-%s", kind, nonce) >=
+        (int)sizeof(path)) return -1;
+    struct stat st;
+    if (lstat(path, &st)) return errno == ENOENT ? 0 : -1;
+    if (!S_ISREG(st.st_mode) || st.st_uid || st.st_gid ||
+        (st.st_mode & 07777) != 0600 || st.st_nlink != 1) return -1;
+    return 1;
+}
+static int vm_pause(int dir, const char *kind, const char *nonce) {
+    int present = vm_marker(kind, nonce);
+    if (present <= 0) return present;
+    char name[64];
+    if (snprintf(name, sizeof(name), "vm.pause.%s.entered", kind) >= (int)sizeof(name)) return -1;
+    int fd = openat(dir, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    close(fd);
+    for (int i = 0; i < 300; ++i) {
+        present = vm_marker(kind, nonce);
+        if (present == 0) return 0;
+        if (present < 0) return -1;
+        struct timespec t = {.tv_sec = 0, .tv_nsec = 100000000};
+        if (nanosleep(&t, NULL) && errno != EINTR) return -1;
+    }
+    return -1;
+}
+static int claim_once(int dir, const char *boot, const char *nonce,
+                      uint64_t *claim_dev, uint64_t *claim_ino) {
+    char line[MAX_LINE];
+    int n = snprintf(line, sizeof(line), "%s %s root\n", boot, nonce);
+    if (n <= 0 || n >= (int)sizeof(line) || absent(dir, "publish.intent")) return -1;
+    int fd = openat(dir, "publish.intent", O_WRONLY | O_CREAT | O_EXCL |
+                    O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int fault = vm_marker("partial-claim", nonce);
+    if (fault < 0) { close(fd); return -1; }
+    if (fault == 1) {
+        /* Deliberately incomplete VM receipt; no second attempt may proceed. */
+        (void)write_all(fd, line, (size_t)n / 2);
+        close(fd);
+        return -1;
+    }
+    struct stat st;
+    int rc = write_all(fd, line, (size_t)n) || fsync(fd) ||
+             regular_owned(fd, 0600, 0, 0) || fstat(fd, &st);
+    if (!rc) { *claim_dev = (uint64_t)st.st_dev; *claim_ino = (uint64_t)st.st_ino; }
+    close(fd);
+    /* Even a failed fsync/write leaves an intent: the nonce is consumed. */
+    if (rc || fsync(dir)) return -1;
+    return 0;
+}
+static int claim_unchanged(int dir, const char *boot, const char *nonce,
+                           uint64_t dev, uint64_t ino) {
+    int fd = openat(dir, "publish.intent", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return -1;
+    char line[MAX_LINE], expected[MAX_LINE];
+    int n = snprintf(expected, sizeof(expected), "%s %s root", boot, nonce);
+    int rc = n <= 0 || n >= (int)sizeof(expected) ||
+             regular_owned(fd, 0600, dev, ino) || read_line_fd(fd, line) ||
+             strcmp(line, expected);
+    close(fd);
+    return rc ? -1 : 0;
+}
+static int prepare_temp(int dir, const char *line, char tmp[64]) {
+    if (snprintf(tmp, 64, "launch.target.tmp.%ld", (long)getpid()) >= 64) return -1;
+    if (absent(dir, "launch.target") || absent(dir, tmp)) return -1;
+    int fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) return -1;
+    int rc = write_all(fd, line, strlen(line)) || fsync(fd) || regular_owned(fd, 0600, 0, 0);
+    close(fd);
+    if (rc) return -1; /* Ambiguous temp is retained; no replay. */
+    return 0;
+}
+static int commit_temp(int dir, const char *tmp, const char *nonce) {
+    if (linkat(dir, tmp, dir, "launch.target", 0)) return -1;
+    /* A failure after link consumes this nonce; the target is not replayed. */
+    if (vm_marker("fail-post-link", nonce) != 0) return -1;
+    if (fsync(dir)) return -1;
+    if (unlinkat(dir, tmp, 0) || fsync(dir)) return -1;
+    return 0;
+}
+static int same_lock(int dir, uint64_t dev, uint64_t ino) {
+    struct stat st;
+    if (fstatat(dir, "tx.lock", &st, AT_SYMLINK_NOFOLLOW) ||
+        !S_ISREG(st.st_mode) || st.st_uid || st.st_gid ||
+        (st.st_mode & 07777) != 0600 || st.st_nlink != 1 ||
+        (uint64_t)st.st_dev != dev || (uint64_t)st.st_ino != ino) return -1;
+    return 0;
+}
+int main(int argc, char **argv) {
+    if (argc == 2 && !strcmp(argv[1], "clock") && !self_vm()) {
+        int64_t clock;
+        if (mono_ns(&clock)) return 2;
+        return printf("%" PRId64 "\n", clock) > 0 && fflush(stdout) == 0 ? 0 : 2;
+    }
+    /* publish NONCE32 IFINDEX STATE_DEV STATE_INO LOCK_DEV LOCK_INO */
+    if (argc != 8 || strcmp(argv[1], "publish") || !nonce32(argv[2]) ||
+        !decimal(argv[3]) || self_vm()) return 2;
+    uint64_t dev, ino, lock_dev, lock_ino;
+    if (parse_u64(argv[4], &dev) || parse_u64(argv[5], &ino) ||
+        parse_u64(argv[6], &lock_dev) || parse_u64(argv[7], &lock_ino) ||
+        !dev || !ino || !lock_dev || !lock_ino) return 2;
+    char path[128];
+    if (snprintf(path, sizeof(path), "/tmp/run/wmesh-matched-service-v1-root-%s", argv[2]) >= (int)sizeof(path)) return 2;
+    int dir = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dir < 0) return 2;
+    struct stat st;
+    if (fstat(dir, &st) || !S_ISDIR(st.st_mode) || st.st_uid || st.st_gid ||
+        (st.st_mode & 07777) != 0700 || (uint64_t)st.st_dev != dev || (uint64_t)st.st_ino != ino) return 2;
+    int lock = openat(dir, "tx.lock", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    if (lock < 0 || regular_owned(lock, 0600, lock_dev, lock_ino) || flock(lock, LOCK_EX | LOCK_NB)) return 2;
+    if (same_lock(dir, lock_dev, lock_ino) ||
+        empty_owned(dir, "active") ||
+        absent(dir, "stop.request") || absent(dir, "quarantine") ||
+        absent(dir, "launch.target") || absent(dir, "publish.intent")) return 2;
+    char boot[MAX_LINE], file[MAX_LINE];
+    if (boot_id(boot) || read_owned(dir, "boot", file) || strcmp(file, boot) ||
+        read_owned(dir, "nonce", file) || strcmp(file, argv[2]) ||
+        read_owned(dir, "role", file) || strcmp(file, "root") ||
+        read_owned(dir, "arm", file) || strcmp(file, "A") ||
+        read_owned(dir, "ifindex.6", file) || strcmp(file, argv[3])) return 2;
+    uint64_t pid, start, txn_pid, txn_start, child_pid, child_start, watch_pid, watch_start;
+    if (read_owned(dir, "transact.owner", file) ||
+        owner_line(file, boot, argv[2], 1, &pid, &start)) return 2;
+    txn_pid = pid; txn_start = start;
+    if (
+        read_owned(dir, "child.rtt.owner", file) ||
+        owner_line(file, boot, argv[2], 0, &pid, &start)) return 2;
+    child_pid = pid; child_start = start;
+    if (read_owned(dir, "watch.ready", file) ||
+        owner_line(file, boot, argv[2], 0, &pid, &start)) return 2;
+    watch_pid = pid; watch_start = start;
+    char owner_copy[MAX_LINE];
+    if (read_owned(dir, "child.rtt.owner", owner_copy) ||
+        read_owned(dir, "child.rtt.approved", file) || strcmp(file, owner_copy)) return 2;
+    char socket_ready[MAX_LINE];
+    if (snprintf(socket_ready, sizeof(socket_ready), "%s %s", owner_copy, argv[3]) >=
+        (int)sizeof(socket_ready) || read_owned(dir, "socket.ready", file) ||
+        strcmp(file, socket_ready)) return 2;
+    int64_t now;
+    if (mono_ns(&now) || now > INT64_MAX - LEAD_NS || read_owned(dir, "deadline", file)) return 2;
+    uint64_t deadline;
+    if (parse_u64(file, &deadline) || deadline > INT64_MAX / UINT64_C(1000000000) ||
+        (int64_t)(deadline * UINT64_C(1000000000)) - now <
+            (int64_t)MIN_REMAINING_S * INT64_C(1000000000)) return 2;
+    if (read_owned(dir, "launch.prepare", file)) return 2;
+    char b[64], n[64], role[16], prep[32], exp[32], tail;
+    if (sscanf(file, "%63s %63s %15s %31s %31s %c", b,n,role,prep,exp,&tail) != 5 ||
+        strcmp(b,boot) || strcmp(n,argv[2]) || strcmp(role,"root")) return 2;
+    uint64_t prepared, expiry;
+    if (parse_u64(prep, &prepared) || parse_u64(exp, &expiry) ||
+        (uint64_t)now > expiry || expiry != prepared + UINT64_C(6000000000)) return 2;
+    if (read_owned(dir, "launch.approved", file)) return 2;
+    char approved[MAX_LINE];
+    if (snprintf(approved,sizeof(approved),"%s %s",boot,argv[2]) >= (int)sizeof(approved) || strcmp(file,approved)) return 2;
+    /* Last clock read is still under the exact lock, immediately before publication. */
+    if (mono_ns(&now) || (uint64_t)now > expiry || now > INT64_MAX - LEAD_NS ||
+        same_lock(dir, lock_dev, lock_ino) ||
+        proc_live(txn_pid, txn_start) || proc_live(child_pid, child_start) ||
+        absent(dir, "stop.request") || absent(dir, "quarantine")) return 2;
+    int64_t target_value = now + LEAD_NS;
+    char target[MAX_LINE];
+    if (snprintf(target,sizeof(target),"%s %s A %s %" PRId64 "\n",
+                 boot,argv[2],argv[3],target_value) >= (int)sizeof(target)) return 2;
+    uint64_t claim_dev, claim_ino;
+    if (claim_once(dir, boot, argv[2], &claim_dev, &claim_ino)) return 2;
+    if (vm_pause(dir, "after-claim", argv[2])) return 2;
+    char tmp[64];
+    if (prepare_temp(dir, target, tmp)) return 2;
+    if (vm_pause(dir, "after-temp", argv[2])) return 2;
+    /* The durable temp may have stalled; no permission comes from old checks. */
+    if (read_owned(dir, "deadline", file) || parse_u64(file, &deadline) ||
+        deadline > INT64_MAX / UINT64_C(1000000000) ||
+        read_owned(dir, "transact.owner", file) ||
+        owner_line(file, boot, argv[2], 1, &pid, &start) ||
+        pid != txn_pid || start != txn_start ||
+        read_owned(dir, "child.rtt.owner", file) ||
+        owner_line(file, boot, argv[2], 0, &pid, &start) ||
+        pid != child_pid || start != child_start ||
+        read_owned(dir, "watch.ready", file) ||
+        owner_line(file, boot, argv[2], 0, &pid, &start) ||
+        pid != watch_pid || start != watch_start ||
+        claim_unchanged(dir, boot, argv[2], claim_dev, claim_ino) ||
+        same_lock(dir, lock_dev, lock_ino) ||
+        empty_owned(dir, "active") ||
+        absent(dir, "stop.request") || absent(dir, "quarantine") ||
+        absent(dir, "launch.target") ||
+        mono_ns(&now) || (uint64_t)now > expiry ||
+        (int64_t)(deadline * UINT64_C(1000000000)) - now <
+            (int64_t)MIN_REMAINING_S * INT64_C(1000000000)) return 2;
+    if (target_value - now < MIN_LEAD_NS || target_value - now > LEAD_NS) return 2;
+    if (commit_temp(dir, tmp, argv[2])) return 2;
+    if (write_all(STDOUT_FILENO,target,strlen(target))) return 2;
+    return 0;
+}
