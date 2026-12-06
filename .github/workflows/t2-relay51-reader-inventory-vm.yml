@@ -1,0 +1,140 @@
+name: T2 relay reader inventory disposable diagnostics
+
+on:
+  push:
+    branches: [test/t2-relay51-reader-inventory-vm-20261206]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-reader-inventory-vm-20261206
+  cancel-in-progress: false
+
+jobs:
+  localhost-then-openwrt:
+    if: github.ref == 'refs/heads/test/t2-relay51-reader-inventory-vm-20261206'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Initialize and verify inert source pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p inventory-artifacts
+          printf 'run=%s\ncommit=%s\nscope=localhost_transport_and_disposable_busybox_abi_smoke_only\nexact_collector_remote_script_qualified=no\ntarget_readonly_admission=no\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > inventory-artifacts/layout.txt
+          cat > inventory-artifacts/source-pins.expected <<'PINS'
+          233cd138d78082ceccb18195b3b036fdf6f0dc5d5ecdd3324ede94571e47fcc2  tools/t2_relay51_tmpfs_reader_inventory.py
+          23c1cbb1d062c90d273d0b143e4de6f5748704718e23770458db47589ee5011c  tools/test_t2_relay51_reader_inventory_loopback.py
+          7efa8dab769475ac500e0da3ad9676fc1058410b8d0ccd0d3bb60cb40641f9c3  tools/test_t2_relay51_reader_inventory_busybox_vm.sh
+          3c855a7e435eb543b1dd89429492b75a0131b09c18aa83c69fef410f0f92e20a  tools/t2_relay51_reader_inventory_mmap_vm.c
+          PINS
+          sha256sum -c inventory-artifacts/source-pins.expected > inventory-artifacts/source-pins.stdout
+          test "$(grep -c '^LIVE_READONLY_ADMISSION = False' tools/t2_relay51_tmpfs_reader_inventory.py)" -eq 1
+          python3 -m py_compile tools/t2_relay51_tmpfs_reader_inventory.py tools/test_t2_relay51_reader_inventory_loopback.py
+          sh -n tools/test_t2_relay51_reader_inventory_busybox_vm.sh
+          gcc -O2 -std=gnu11 -Wall -Wextra -Werror -static -o inventory-artifacts/mmap-reader tools/t2_relay51_reader_inventory_mmap_vm.c
+          readelf -h inventory-artifacts/mmap-reader > inventory-artifacts/mmap-elf.txt
+          readelf -l inventory-artifacts/mmap-reader > inventory-artifacts/mmap-program.txt
+          grep -q 'Machine: *AArch64' inventory-artifacts/mmap-elf.txt
+          ! grep -q INTERP inventory-artifacts/mmap-program.txt
+          sha256sum inventory-artifacts/mmap-reader > inventory-artifacts/mmap-reader.sha256
+      - name: Real localhost SSH and ProxyCommand faults
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openssh-server netcat-openbsd qemu-system-arm qemu-utils
+          sudo mkdir -p /run/sshd
+          private="$RUNNER_TEMP/reader-inventory-loopback"
+          install -d -m 700 "$private" "$private/cases"
+          ssh-keygen -q -t ed25519 -N '' -f "$private/hostkey"
+          ssh-keygen -q -t ed25519 -N '' -f "$private/client"
+          cp "$private/client.pub" "$private/authorized_keys"
+          printf '[127.0.0.1]:22229 %s\n' "$(cat "$private/hostkey.pub")" > "$private/known_hosts"
+          printf 'I_ACKNOWLEDGE_READER_INVENTORY_LOOPBACK_ONLY\n' > "$private/sentinel"
+          chmod 600 "$private/hostkey" "$private/client" "$private/authorized_keys" "$private/known_hosts" "$private/sentinel"
+          user=$(id -un)
+          cat > "$private/sshd.conf" <<EOF
+          Port 22229
+          ListenAddress 127.0.0.1
+          HostKey $private/hostkey
+          AuthorizedKeysFile $private/authorized_keys
+          PidFile $private/sshd.pid
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          PubkeyAuthentication yes
+          UsePAM yes
+          StrictModes no
+          AllowUsers $user
+          EOF
+          chmod 600 "$private/sshd.conf"
+          sudo /usr/sbin/sshd -t -f "$private/sshd.conf"
+          timeout 120s sudo -n /usr/sbin/sshd -D -e -f "$private/sshd.conf" > inventory-artifacts/sshd.stdout 2> inventory-artifacts/sshd.stderr &
+          daemon=$!
+          trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 20); do
+            if ssh -F /dev/null -i "$private/client" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$private/known_hosts" -p 22229 "$user@127.0.0.1" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          printf '%s\n' "$ready" > inventory-artifacts/sshd-ready.txt
+          if [ "$ready" = yes ]; then
+            if timeout 90s python3 -B tools/test_t2_relay51_reader_inventory_loopback.py --out "$private/cases" --key "$private/client" --known "$private/known_hosts" --sentinel "$private/sentinel" --user "$user" > inventory-artifacts/loopback.stdout 2> inventory-artifacts/loopback.stderr; then rc=0; else rc=$?; fi
+          else rc=99; fi
+          printf '%s\n' "$rc" > inventory-artifacts/loopback.exit
+          if timeout 15s tar -cf inventory-artifacts/loopback.tar -C "$private" cases; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > inventory-artifacts/loopback-tar.exit
+          test "$rc" -eq 0 && test "$tar_rc" -eq 0
+          for marker in inventory_normal=passed inventory_late_output=passed inventory_timeout=passed inventory_sigterm=passed inventory_leader_exit=passed inventory_loopback_all=passed; do grep -qx "$marker" inventory-artifacts/loopback.stdout; done
+      - name: Official OpenWrt BusyBox and proc ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2==a || $2=="*"a || $2==b || $2=="*"b' sha256sums > inventory-artifacts/openwrt-sha256.txt
+          test "$(wc -l < inventory-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c inventory-artifacts/openwrt-sha256.txt > inventory-artifacts/openwrt-pin.stdout
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 -display none -kernel "$kernel" -append 'root=/dev/vda rootwait console=ttyAMA0' -drive file=disk.img,format=raw,if=virtio -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 -device virtio-net-pci,netdev=n0 -serial file:inventory-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          printf '%s\n' "$ready" > inventory-artifacts/vm-ready.txt
+          test "$ready" = yes
+          tar -cf - tools/test_t2_relay51_reader_inventory_busybox_vm.sh inventory-artifacts/mmap-reader | ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'set -eu; tar -xf - -C /tmp; chown 0:0 /tmp/inventory-artifacts/mmap-reader /tmp/tools/test_t2_relay51_reader_inventory_busybox_vm.sh; chmod 700 /tmp/inventory-artifacts/mmap-reader; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
+          host_mmap=$(sha256sum inventory-artifacts/mmap-reader | cut -d' ' -f1)
+          guest_mmap=$(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'sha256sum /tmp/inventory-artifacts/mmap-reader' | cut -d' ' -f1)
+          test "$host_mmap" = "$guest_mmap"
+          printf '%s\n' "$guest_mmap" > inventory-artifacts/guest-mmap-sha256.txt
+          if timeout 45s ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'mkdir -m 700 /tmp/reader-inventory-evidence; sh /tmp/tools/test_t2_relay51_reader_inventory_busybox_vm.sh /tmp/reader-inventory-evidence /tmp/inventory-artifacts/mmap-reader' > inventory-artifacts/vm.stdout 2> inventory-artifacts/vm.stderr; then rc=0; else rc=$?; fi
+          printf '%s\n' "$rc" > inventory-artifacts/vm.exit
+          if timeout 15s ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'cd /tmp; tar -cf - reader-inventory-evidence' > inventory-artifacts/vm-raw.tar 2> inventory-artifacts/vm-tar.stderr; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > inventory-artifacts/vm-tar.exit
+          test "$rc" -eq 0 && test "$tar_rc" -eq 0
+          for marker in busybox_stat_printf_fdinfo=passed busybox_maps_dev_inode=passed busybox_scan_under20s=passed busybox_terminal=passed; do grep -qx "$marker" inventory-artifacts/vm.stdout; done
+      - name: Hash available raw receipts
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd inventory-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+      - name: Upload bounded raw receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-reader-inventory-disposable
+          path: inventory-artifacts/
+          if-no-files-found: error
