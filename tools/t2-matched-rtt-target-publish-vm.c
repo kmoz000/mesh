@@ -67,14 +67,14 @@ static int read_line_fd(int fd, char out[MAX_LINE]) {
     return 0;
 }
 static int read_owned(int dir, const char *name, char out[MAX_LINE]) {
-    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    int fd = openat(dir, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0) return -1;
     int rc = regular_owned(fd, 0600, 0, 0) || read_line_fd(fd, out);
     close(fd);
     return rc ? -1 : 0;
 }
 static int empty_owned(int dir, const char *name) {
-    int fd = openat(dir, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
+    int fd = openat(dir, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
     if (fd < 0) return -1;
     char byte;
     int rc = regular_owned(fd, 0600, 0, 0) || read(fd, &byte, 1) != 0;
@@ -328,10 +328,37 @@ int main(int argc, char **argv) {
     int lock = openat(dir, "tx.lock", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
     if (lock < 0) VM_REFUSE("lock_open");
     if (regular_owned(lock, 0600, lock_dev, lock_ino)) VM_REFUSE("lock_identity");
-    if (flock(lock, LOCK_EX | LOCK_NB)) {
-        int lock_errno=errno;
+    int64_t wait_start=0,wait_end=0;
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
-        if (lock_errno==EWOULDBLOCK || lock_errno==EAGAIN) {
+    unsigned wait_attempts=0;
+#endif
+    for (;;) {
+        if (flock(lock, LOCK_EX | LOCK_NB)==0) break;
+        int lock_errno=errno;
+        if (lock_errno!=EWOULDBLOCK && lock_errno!=EAGAIN) {
+            errno=lock_errno;
+            VM_REFUSE("lock_error");
+        }
+        if (wait_start==0) {
+            if (mono_ns(&wait_start) || wait_start<0 ||
+                wait_start>INT64_MAX-INT64_C(2000000000))
+                VM_REFUSE("lock_wait_clock");
+            /* This immutable receipt only shortens the pre-lock wait. All
+             * authority and lease checks below are repeated under lock. */
+            char hint[MAX_LINE],hb[64],hn[64],hr[16],hp[32],he[32],extra;
+            uint64_t prepared_hint=0,expiry_hint=0;
+            if (read_owned(dir,"launch.prepare",hint) ||
+                sscanf(hint,"%63s %63s %15s %31s %31s %c",
+                       hb,hn,hr,hp,he,&extra)!=5 ||
+                parse_u64(hp,&prepared_hint) || parse_u64(he,&expiry_hint) ||
+                prepared_hint>UINT64_MAX-UINT64_C(6000000000) ||
+                expiry_hint!=prepared_hint+UINT64_C(6000000000) ||
+                expiry_hint>INT64_MAX) VM_REFUSE("lock_wait_hint");
+            wait_end=wait_start+INT64_C(2000000000);
+            if ((int64_t)expiry_hint<wait_end) wait_end=(int64_t)expiry_hint;
+        }
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+        if (wait_attempts==0) {
             int locks=open("/proc/locks", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
             fprintf(stderr,"publisher_vm_locks expected_dev=%" PRIu64
                     " expected_ino=%" PRIu64 " open_errno=%d\n",
@@ -344,9 +371,27 @@ int main(int argc, char **argv) {
             }
         }
 #endif
-        errno=lock_errno;
-        VM_REFUSE("lock_busy_or_error");
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+        wait_attempts++;
+#endif
+        int64_t waiting_now=0;
+        if (mono_ns(&waiting_now)) VM_REFUSE("lock_wait_clock");
+        if (waiting_now>=wait_end) {
+            errno=lock_errno;
+            VM_REFUSE("lock_wait_expired");
+        }
+        struct timespec pause={.tv_sec=0,.tv_nsec=1000000};
+        if (nanosleep(&pause,NULL) && errno!=EINTR)
+            VM_REFUSE("lock_wait_sleep");
     }
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    if (wait_attempts) {
+        int64_t acquired=-1; (void)mono_ns(&acquired);
+        fprintf(stderr,"publisher_vm_lock_wait attempts=%u start_ns=%" PRId64
+                " acquired_ns=%" PRId64 " cap_ns=%" PRId64 "\n",
+                wait_attempts,wait_start,acquired,wait_end);
+    }
+#endif
     if (same_lock(dir, lock_dev, lock_ino) ||
         empty_owned(dir, "active") ||
         absent(dir, "stop.request") || absent(dir, "quarantine") ||
