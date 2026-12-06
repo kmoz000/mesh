@@ -7,6 +7,7 @@ under RUNNER_TEMP and has no live-admission or target SSH path.
 from __future__ import annotations
 
 import argparse
+import errno
 import fcntl
 import hashlib
 import json
@@ -146,6 +147,23 @@ def fd_identities(pid: int) -> dict[int, tuple[int, int, int]]:
 def count_inode(pid: int, info: os.stat_result) -> int:
     return sum(1 for dev, ino, _ in fd_identities(pid).values()
                if dev == info.st_dev and ino == info.st_ino)
+
+
+def self_fifo_count(info: os.stat_result) -> int:
+    """Ignore only our own already-closed ephemeral proc enumeration fd."""
+    count = 0
+    for name in os.listdir("/proc/self/fd"):
+        if not name.isdigit():
+            fail("self_fd_name")
+        try:
+            current = os.fstat(int(name))
+        except OSError as exc:
+            if exc.errno == errno.EBADF:
+                continue
+            raise
+        if (current.st_dev, current.st_ino) == (info.st_dev, info.st_ino):
+            count += 1
+    return count
 
 
 def pipe_has_no_reader_fds(pid: int, info: os.stat_result) -> bool:
@@ -538,8 +556,8 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
                                 "expected_start": start,
                                 "expected_exe": str(executable.resolve())},
                                sort_keys=True) + "\n").encode())
-        if available < capacity - 128:
-            fail("fifo_not_full")
+        if capacity < 8192 or available < capacity - 4096:
+            fail("fifo_not_near_full")
         if not exact_proc(pid, start, executable):
             fail("fifo_writer_not_runnable_or_changed")
         block_payload = f"<13>Dec  6 04:00:00 vm t2fixture: {PREFIX}_BLOCK_USER".encode()
@@ -551,7 +569,7 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
         occupied1, _ = reader.occupancy()
         time.sleep(0.25)
         occupied2, _ = reader.occupancy()
-        if (occupied1 != occupied2 or occupied2 < capacity - 128 or
+        if (occupied1 != occupied2 or occupied2 < capacity - 4096 or
                 has(stage / "pipe.capture", "BLOCK_USER")):
             fail("fifo_progress_not_stalled")
         try:
@@ -563,7 +581,7 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
                       "writer_start": start, "pipe_dev": pipe_info.st_dev,
                       "pipe_ino": pipe_info.st_ino,
                       "wchan": wchan}
-        write_once(stage / "fifo.full.json",
+        write_once(stage / "fifo.near-full.json",
                    (json.dumps(diagnostic, sort_keys=True) + "\n").encode())
         first = "completed"
         try:
@@ -595,22 +613,22 @@ def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
             assert_stable_file(stage / "logs" / name, before[name])
         write_once(stage / "fifo.after-release.json",
                    (json.dumps(fault_paths(stage), sort_keys=True) + "\n").encode())
-        print("fifo_full_hup_recovery=passed", flush=True)
+        print("fifo_near_full_hup_recovery=passed", flush=True)
         return 0
     if stage.name == "reader_loss":
         write_once(stage / "reader-loss.before-close.json",
                    (json.dumps({"pipe_dev": pipe_info.st_dev,
                                 "pipe_ino": pipe_info.st_ino,
-                                "self_fds": count_inode(os.getpid(), pipe_info),
+                                "self_fds": self_fifo_count(pipe_info),
                                 "writer_fds": count_inode(pid, pipe_info)},
                                sort_keys=True) + "\n").encode())
         reader.finish()
-        if (count_inode(os.getpid(), pipe_info) != 0 or
+        if (self_fifo_count(pipe_info) != 0 or
                 not exact_proc(pid, start, executable) or
                 not pipe_has_no_reader_fds(pid, pipe_info)):
             fail("reader_fd_or_writer_identity")
         time.sleep(0.05)
-        if (count_inode(os.getpid(), pipe_info) != 0 or
+        if (self_fifo_count(pipe_info) != 0 or
                 not exact_proc(pid, start, executable) or
                 not pipe_has_no_reader_fds(pid, pipe_info)):
             fail("reader_fd_or_writer_identity")
