@@ -3,7 +3,17 @@
 set -eu
 out=$1
 reader=$2
+stat_helper=$3
 [ "$(id -u)" = 0 ]
+[ -x "$stat_helper" ]
+if busybox --list | grep -qx stat; then
+  stat() { busybox stat "$@"; }
+  stat_origin=busybox_applet
+else
+  stat() { "$stat_helper" "$@"; }
+  stat_origin=static_vm_subset
+fi
+printf 'stat_origin=%s\n' "$stat_origin" > "$out/stat-origin.txt"
 [ -f /tmp/wmesh-disposable-vm-authorized ]
 [ "$(stat -c '%a:%u:%h' /tmp/wmesh-disposable-vm-authorized)" = '600:0:1' ]
 [ "$(cat /tmp/wmesh-disposable-vm-authorized)" = 'I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY' ]
@@ -39,7 +49,7 @@ grep -q 'pos:' "$out/fdinfo.txt"
 grep -q 'mnt_id:' "$out/fdinfo.txt"
 grep -q 'ino:' "$out/fdinfo.txt"
 printf 'fd_pair=%s\n' "$fdpair" >> "$out/abi.txt"
-printf 'busybox_stat_printf_fdinfo=passed\n'
+printf 'openwrt_stat_printf_fdinfo=passed\n'
 "$reader" "$out/private/sample" > "$out/reader.stdout" 2> "$out/reader.stderr" &
 reader_pid=$!
 # This is a direct unreaped child. On failure, wait for its finite 32 s life;

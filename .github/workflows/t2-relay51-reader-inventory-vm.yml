@@ -25,23 +25,30 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p inventory-artifacts
-          printf 'run=%s\ncommit=%s\nscope=localhost_transport_and_disposable_busybox_abi_smoke_only\nexact_collector_remote_script_qualified=no\ntarget_readonly_admission=no\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > inventory-artifacts/layout.txt
+          printf 'run=%s\ncommit=%s\nscope=localhost_transport_and_disposable_openwrt_utility_abi_smoke_only\nexact_collector_remote_script_qualified=no\ntarget_readonly_admission=no\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > inventory-artifacts/layout.txt
           cat > inventory-artifacts/source-pins.expected <<'PINS'
           233cd138d78082ceccb18195b3b036fdf6f0dc5d5ecdd3324ede94571e47fcc2  tools/t2_relay51_tmpfs_reader_inventory.py
           285f4fc7bcc14908d107d707de97da8f8b90ba3b52c49550b5340a55f13f7f31  tools/test_t2_relay51_reader_inventory_loopback.py
-          7efa8dab769475ac500e0da3ad9676fc1058410b8d0ccd0d3bb60cb40641f9c3  tools/test_t2_relay51_reader_inventory_busybox_vm.sh
+          d5fbfae28fc75b78d2913bc05ec02ff8501ad316cb5a9d46b3925cc1025e455f  tools/test_t2_relay51_reader_inventory_busybox_vm.sh
           3c855a7e435eb543b1dd89429492b75a0131b09c18aa83c69fef410f0f92e20a  tools/t2_relay51_reader_inventory_mmap_vm.c
+          4c3121f251b51e4bc64e8ee04a826372b5934f3de0a588f38730af543f63e12b  tools/t2_relay51_reader_inventory_stat_vm.c
           PINS
           sha256sum -c inventory-artifacts/source-pins.expected > inventory-artifacts/source-pins.stdout
           test "$(grep -c '^LIVE_READONLY_ADMISSION = False' tools/t2_relay51_tmpfs_reader_inventory.py)" -eq 1
           python3 -m py_compile tools/t2_relay51_tmpfs_reader_inventory.py tools/test_t2_relay51_reader_inventory_loopback.py
           sh -n tools/test_t2_relay51_reader_inventory_busybox_vm.sh
           gcc -O2 -std=gnu11 -Wall -Wextra -Werror -static -o inventory-artifacts/mmap-reader tools/t2_relay51_reader_inventory_mmap_vm.c
+          gcc -O2 -std=gnu11 -Wall -Wextra -Werror -static -o inventory-artifacts/stat-vm tools/t2_relay51_reader_inventory_stat_vm.c
           readelf -h inventory-artifacts/mmap-reader > inventory-artifacts/mmap-elf.txt
           readelf -l inventory-artifacts/mmap-reader > inventory-artifacts/mmap-program.txt
           grep -q 'Machine: *AArch64' inventory-artifacts/mmap-elf.txt
           ! grep -q INTERP inventory-artifacts/mmap-program.txt
           sha256sum inventory-artifacts/mmap-reader > inventory-artifacts/mmap-reader.sha256
+          readelf -h inventory-artifacts/stat-vm > inventory-artifacts/stat-elf.txt
+          readelf -l inventory-artifacts/stat-vm > inventory-artifacts/stat-program.txt
+          grep -q 'Machine: *AArch64' inventory-artifacts/stat-elf.txt
+          ! grep -q INTERP inventory-artifacts/stat-program.txt
+          sha256sum inventory-artifacts/stat-vm > inventory-artifacts/stat-vm.sha256
       - name: Real localhost SSH and ProxyCommand faults
         shell: bash
         run: |
@@ -114,17 +121,18 @@ jobs:
           done
           printf '%s\n' "$ready" > inventory-artifacts/vm-ready.txt
           test "$ready" = yes
-          tar -cf - tools/test_t2_relay51_reader_inventory_busybox_vm.sh inventory-artifacts/mmap-reader | ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'set -eu; tar -xf - -C /tmp; chown 0:0 /tmp/inventory-artifacts/mmap-reader /tmp/tools/test_t2_relay51_reader_inventory_busybox_vm.sh; chmod 700 /tmp/inventory-artifacts/mmap-reader; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
-          host_mmap=$(sha256sum inventory-artifacts/mmap-reader | cut -d' ' -f1)
-          guest_mmap=$(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'sha256sum /tmp/inventory-artifacts/mmap-reader' | cut -d' ' -f1)
-          test "$host_mmap" = "$guest_mmap"
-          printf '%s\n' "$guest_mmap" > inventory-artifacts/guest-mmap-sha256.txt
-          if timeout 45s ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'mkdir -m 700 /tmp/reader-inventory-evidence; sh /tmp/tools/test_t2_relay51_reader_inventory_busybox_vm.sh /tmp/reader-inventory-evidence /tmp/inventory-artifacts/mmap-reader' > inventory-artifacts/vm.stdout 2> inventory-artifacts/vm.stderr; then rc=0; else rc=$?; fi
+          tar -cf - tools/test_t2_relay51_reader_inventory_busybox_vm.sh inventory-artifacts/mmap-reader inventory-artifacts/stat-vm | ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'set -eu; tar -xf - -C /tmp; chown 0:0 /tmp/inventory-artifacts/mmap-reader /tmp/inventory-artifacts/stat-vm /tmp/tools/test_t2_relay51_reader_inventory_busybox_vm.sh; chmod 700 /tmp/inventory-artifacts/mmap-reader /tmp/inventory-artifacts/stat-vm; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 600 /tmp/wmesh-disposable-vm-authorized'
+          sha256sum inventory-artifacts/mmap-reader inventory-artifacts/stat-vm > inventory-artifacts/host-helper-sha256.txt
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'sha256sum /tmp/inventory-artifacts/mmap-reader /tmp/inventory-artifacts/stat-vm' > inventory-artifacts/guest-helper-sha256.txt
+          awk '{print $1}' inventory-artifacts/host-helper-sha256.txt > inventory-artifacts/host-helper-digests.txt
+          awk '{print $1}' inventory-artifacts/guest-helper-sha256.txt > inventory-artifacts/guest-helper-digests.txt
+          cmp inventory-artifacts/host-helper-digests.txt inventory-artifacts/guest-helper-digests.txt
+          if timeout 45s ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'mkdir -m 700 /tmp/reader-inventory-evidence; sh /tmp/tools/test_t2_relay51_reader_inventory_busybox_vm.sh /tmp/reader-inventory-evidence /tmp/inventory-artifacts/mmap-reader /tmp/inventory-artifacts/stat-vm' > inventory-artifacts/vm.stdout 2> inventory-artifacts/vm.stderr; then rc=0; else rc=$?; fi
           printf '%s\n' "$rc" > inventory-artifacts/vm.exit
           if timeout 15s ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'cd /tmp; tar -cf - reader-inventory-evidence' > inventory-artifacts/vm-raw.tar 2> inventory-artifacts/vm-tar.stderr; then tar_rc=0; else tar_rc=$?; fi
           printf '%s\n' "$tar_rc" > inventory-artifacts/vm-tar.exit
           test "$rc" -eq 0 && test "$tar_rc" -eq 0
-          for marker in busybox_stat_printf_fdinfo=passed busybox_maps_dev_inode=passed busybox_scan_under20s=passed busybox_terminal=passed; do grep -qx "$marker" inventory-artifacts/vm.stdout; done
+          for marker in openwrt_stat_printf_fdinfo=passed busybox_maps_dev_inode=passed busybox_scan_under20s=passed busybox_terminal=passed; do grep -qx "$marker" inventory-artifacts/vm.stdout; done
       - name: Hash available raw receipts
         if: always()
         shell: bash
