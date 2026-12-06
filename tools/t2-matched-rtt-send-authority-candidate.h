@@ -22,8 +22,10 @@ struct rtt_send_authority {
     int dir, lock;
     dev_t dir_dev, lock_dev, identity_dev, target_dev, done_dev;
     dev_t child_dev, transaction_dev, watcher_dev, deadline_dev;
+    dev_t approval_dev, socket_dev, target_ready_dev;
     ino_t dir_ino, lock_ino, identity_ino, target_ino, done_ino;
     ino_t child_ino, transaction_ino, watcher_ino, deadline_ino;
+    ino_t approval_ino, socket_ino, target_ready_ino;
     char path[192], boot[64], nonce[33], arm;
     char lock_identity[RTT_AUTH_LINE], child[RTT_AUTH_LINE];
     char transaction[RTT_AUTH_LINE], watcher[RTT_AUTH_LINE];
@@ -114,6 +116,14 @@ static int rtt_auth_clock(int64_t *now) {
     *now=(int64_t)ts.tv_sec*INT64_C(1000000000)+ts.tv_nsec;
     return 0;
 }
+static int rtt_auth_guardian_until(const struct rtt_send_authority *a,
+                                    int64_t required_ns) {
+    uint64_t seconds=0;
+    if(rtt_auth_u64(a->deadline,&seconds)||
+       seconds>(uint64_t)(INT64_MAX/INT64_C(1000000000))||
+       (int64_t)seconds*INT64_C(1000000000)<required_ns) return -1;
+    return 0;
+}
 static int rtt_auth_boot_current(const char *expected) {
     char boot[RTT_AUTH_LINE];
     int fd=open("/proc/sys/kernel/random/boot_id",O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
@@ -195,6 +205,8 @@ static int rtt_auth_open(struct rtt_send_authority *a,char arm,
                    AT_SYMLINK_NOFOLLOW)==0) {
             if(rtt_auth_same(a->dir,"child.rtt.approved",a->child,0,0))
                 return -1;
+            a->approval_dev=approved_st.st_dev;
+            a->approval_ino=approved_st.st_ino;
             break;
         }
         if(errno!=ENOENT||rtt_auth_clock(&approval_now)||
@@ -235,7 +247,8 @@ static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
                      a->identity_dev,a->identity_ino)||
        rtt_auth_same(a->dir,"child.rtt.owner",a->child,
                      a->child_dev,a->child_ino)||
-       rtt_auth_same(a->dir,"child.rtt.approved",a->child,0,0)||
+       rtt_auth_same(a->dir,"child.rtt.approved",a->child,
+                     a->approval_dev,a->approval_ino)||
        rtt_auth_same(a->dir,"transact.owner",a->transaction,
                      a->transaction_dev,a->transaction_ino)||
        rtt_auth_same(a->dir,"watch.ready",a->watcher,
@@ -249,10 +262,17 @@ static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
        rtt_auth_absent(a->dir,"quarantine")) {
         flock(a->lock,LOCK_UN); return -1;
     }
+    int64_t now=0;
+    if(rtt_auth_clock(&now)||rtt_auth_guardian_until(a,now)) {
+        flock(a->lock,LOCK_UN); return -1;
+    }
     return 0;
 }
 static int rtt_auth_socket_ready(struct rtt_send_authority *a,unsigned ifindex) {
     if(rtt_auth_precommit_check(a)) return -1;
+    int64_t now=0;
+    if(rtt_auth_clock(&now)||
+       rtt_auth_guardian_until(a,now+INT64_C(70000000000))) goto fail;
     char b[64],n[64],pid[32],start[32],tail,line[RTT_AUTH_LINE];
     uint64_t p=0,s=0;
     int fields=sscanf(a->child,"%63s %63s %31s %31s %c",
@@ -267,6 +287,10 @@ static int rtt_auth_socket_ready(struct rtt_send_authority *a,unsigned ifindex) 
        rtt_auth_write_once(a->dir,"socket.ready",line)) goto fail;
     line[z-1]=0;
     strcpy(a->socket_ready,line);
+    struct stat ready_st;
+    if(rtt_auth_same(a->dir,"socket.ready",a->socket_ready,0,0)||
+       fstatat(a->dir,"socket.ready",&ready_st,AT_SYMLINK_NOFOLLOW)) goto fail;
+    a->socket_dev=ready_st.st_dev; a->socket_ino=ready_st.st_ino;
     return flock(a->lock,LOCK_UN)?-1:0;
 fail:
     flock(a->lock,LOCK_UN); return -1;
@@ -315,7 +339,20 @@ static int rtt_auth_accept_target(struct rtt_send_authority *a,unsigned ifindex)
            rtt_auth_clock(&now)||
            (int64_t)tv-now<INT64_C(10250000000)||
            (int64_t)tv-now>INT64_C(15000000000)||
+           rtt_auth_guardian_until(a,(int64_t)tv+INT64_C(26000000000))||
            rtt_auth_no_target_temp(a->dir)) {
+            flock(a->lock,LOCK_UN); return -1;
+        }
+        char canonical_target[RTT_AUTH_LINE],canonical_done[RTT_AUTH_LINE];
+        int ct=snprintf(canonical_target,sizeof(canonical_target),
+                        "%s %s %c %u %" PRIu64,
+                        a->boot,a->nonce,a->arm,ifindex,tv);
+        int cd=snprintf(canonical_done,sizeof(canonical_done),
+                        "%s %s %" PRIu64 " %" PRIu64 " %" PRIu64,
+                        a->boot,a->nonce,dv,iv,tv);
+        if(ct<0||ct>=(int)sizeof(canonical_target)||
+           cd<0||cd>=(int)sizeof(canonical_done)||
+           strcmp(a->target,canonical_target)||strcmp(a->done,canonical_done)) {
             flock(a->lock,LOCK_UN); return -1;
         }
         a->target_dev=targetst.st_dev; a->target_ino=targetst.st_ino;
@@ -334,10 +371,21 @@ static int rtt_auth_accept_target(struct rtt_send_authority *a,unsigned ifindex)
                        a->boot,a->nonce,p,s,ifindex,tv);
         int write_rc=z<0||z>=(int)sizeof(line)?-1:
             rtt_auth_write_once(a->dir,"child.rtt.target.ready",line);
-        int unlock_rc=flock(a->lock,LOCK_UN);
-        if(write_rc||unlock_rc) return -1;
-        line[z-1]=0;
-        strcpy(a->target_ready,line);
+        struct stat ready_st;
+        if(!write_rc) {
+            line[z-1]=0;
+            strcpy(a->target_ready,line);
+        }
+        if(write_rc||
+           fstatat(a->dir,"child.rtt.target.ready",&ready_st,
+                   AT_SYMLINK_NOFOLLOW)||
+           rtt_auth_same(a->dir,"child.rtt.target.ready",a->target_ready,
+                         ready_st.st_dev,ready_st.st_ino)) {
+            flock(a->lock,LOCK_UN); return -1;
+        }
+        a->target_ready_dev=ready_st.st_dev;
+        a->target_ready_ino=ready_st.st_ino;
+        if(flock(a->lock,LOCK_UN)) return -1;
         return 0;
     }
 }
@@ -367,9 +415,12 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
                      a->watcher_dev,a->watcher_ino)||
        rtt_auth_same(a->dir,"deadline",a->deadline,
                      a->deadline_dev,a->deadline_ino)||
-       rtt_auth_same(a->dir,"socket.ready",a->socket_ready,0,0)||
-       rtt_auth_same(a->dir,"child.rtt.target.ready",a->target_ready,0,0)||
-       rtt_auth_same(a->dir,"child.rtt.approved",a->child,0,0)||
+       rtt_auth_same(a->dir,"socket.ready",a->socket_ready,
+                     a->socket_dev,a->socket_ino)||
+       rtt_auth_same(a->dir,"child.rtt.target.ready",a->target_ready,
+                     a->target_ready_dev,a->target_ready_ino)||
+       rtt_auth_same(a->dir,"child.rtt.approved",a->child,
+                     a->approval_dev,a->approval_ino)||
        rtt_auth_owner(a->child,a->boot,a->nonce,0,(uint64_t)getpid())||
        rtt_auth_owner(a->transaction,a->boot,a->nonce,1,0)||
        rtt_auth_owner(a->watcher,a->boot,a->nonce,0,0)||

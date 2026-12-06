@@ -77,7 +77,6 @@ struct logger {
     int64_t last_sent_ns;
 };
 static struct rtt_send_authority send_authority={.dir=-1,.lock=-1};
-static int preopen_mode;
 
 static volatile sig_atomic_t interrupted;
 static void on_signal(int signo) { (void)signo; interrupted = 1; }
@@ -86,19 +85,9 @@ static int64_t mono_ns(void) {
     if (clock_gettime(CLOCK_MONOTONIC, &ts)) return -1;
     return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
 }
-static int parse_ns(const char *text, int64_t *value) {
-    if (!text || !*text) return -1;
-    for (const char *p = text; *p; ++p) if (*p < '0' || *p > '9') return -1;
-    char *end = NULL;
-    errno = 0;
-    long long n = strtoll(text, &end, 10);
-    if (errno || *end || n <= 0) return -1;
-    *value = n;
-    return 0;
-}
 static int parse_index(const char *text, unsigned *value) {
-    int64_t n;
-    if (parse_ns(text, &n) || n > INT_MAX) return -1;
+    uint64_t n;
+    if (rtt_auth_u64(text, &n) || n > INT_MAX) return -1;
     *value = (unsigned)n;
     return 0;
 }
@@ -302,27 +291,17 @@ static int run(struct logger *log) {
             } else {
                 uint8_t packet[PACKET_BYTES];
                 write_request(log, log->next, packet);
-                ssize_t sent = preopen_mode ?
-                    rtt_auth_send(&send_authority,log->path[index].fd,packet,
-                                  sizeof(packet),
-                                  (struct sockaddr *)&log->path[index].peer,
-                                  sizeof(log->path[index].peer),
-                                  &interrupted) :
-                    sendto(log->path[index].fd, packet,sizeof(packet),
-                           MSG_DONTWAIT,
-                           (struct sockaddr *)&log->path[index].peer,
-                           sizeof(log->path[index].peer));
-                if (preopen_mode && sent != (ssize_t)sizeof(packet)) {
+                ssize_t sent = rtt_auth_send(
+                    &send_authority,log->path[index].fd,packet,sizeof(packet),
+                    (struct sockaddr *)&log->path[index].peer,
+                    sizeof(log->path[index].peer),&interrupted);
+                if (sent != (ssize_t)sizeof(packet)) {
                     interrupted = 1; break;
                 }
-                if (sent != (ssize_t)sizeof(packet)) {
-                    row->status = 3; log->missed++;
-                } else {
-                    row->sent_ns = mono_ns();
-                    if (row->sent_ns < 0) { interrupted = 1; break; }
-                    log->last_sent_ns = row->sent_ns;
-                    log->sent++;
-                }
+                row->sent_ns = mono_ns();
+                if (row->sent_ns < 0) { interrupted = 1; break; }
+                log->last_sent_ns = row->sent_ns;
+                log->sent++;
             }
             log->next++;
             now = mono_ns();
@@ -400,7 +379,6 @@ static int preopen_main(int argc,char **argv) {
         close(log.path[0].fd); close(log.path[1].fd);
         rtt_auth_close(&send_authority); return 2;
     }
-    preopen_mode=1;
     int status=run(&log);
     close(log.path[0].fd); close(log.path[1].fd);
     rtt_auth_close(&send_authority);
@@ -413,48 +391,7 @@ int main(int argc, char **argv) {
     }
     if(argc>=2&&strcmp(argv[1],"probe_preopen")==0)
         return preopen_main(argc,argv);
-    if (argc != 6 || strcmp(argv[1], "probe") || strlen(argv[2]) != 1 ||
-        (argv[2][0] != 'A' && argv[2][0] != 'B' && argv[2][0] != 'C')) {
-        fprintf(stderr, "usage: %s clock | probe A|B|C NONCE32 ROOT_IFINDEX UDP_LOAD_START_MONO_NS\n", argv[0]);
-        return 2;
-    }
-    struct logger log = {.arm = argv[2][0],
-                         .path = {{.fd = -1}, {.fd = -1}}};
-    int64_t now = mono_ns();
-    if (now < 0 || parse_nonce(argv[3], log.nonce) ||
-        parse_index(argv[4], &log.ifindex) || parse_ns(argv[5], &log.load_ns) ||
-        log.load_ns - now < MIN_LEAD_NS || log.load_ns - now > MAX_LEAD_NS ||
-        log.load_ns > INT64_MAX - IDLE_NS * 2 ||
-        open_path(&log.path[0], 6, log.ifindex) ||
-        open_path(&log.path[1], 5, log.ifindex)) {
-        fprintf(stderr, "icmp_rtt_error=admission\n");
-        for (unsigned i = 0; i < 2; ++i) if (log.path[i].fd >= 0) close(log.path[i].fd);
-        return 2;
-    }
-    int64_t ready_ns = mono_ns();
-    if (ready_ns < 0 || ready_ns >= log.load_ns - IDLE_NS - 100000000LL) {
-        fprintf(stderr, "icmp_rtt_error=ready_too_late\n");
-        close(log.path[0].fd); close(log.path[1].fd);
-        return 2;
-    }
-    log.id = (uint16_t)((unsigned)log.nonce[0] << 8 | log.nonce[1]);
-    log.first_ns = log.load_ns - IDLE_NS;
-    log.hard_ns = now + HARD_RUNTIME_NS;
-    for (unsigned i = 0; i < EPOCHS; ++i) {
-        log.rows[i].band = assigned_band(log.arm, i);
-        log.rows[i].planned_ns = log.first_ns + (int64_t)i * EPOCH_NS;
-        log.rows[i].sent_ns = log.rows[i].reply_ns = -1;
-    }
-    struct sigaction action = {.sa_handler = on_signal};
-    sigemptyset(&action.sa_mask);
-    sigaction(SIGTERM, &action, NULL);
-    sigaction(SIGINT, &action, NULL);
-    if (printf("# ready=1 arm=%c epochs=%u rate_pps=20 payload_bytes=64 "
-               "ifindex=%u load_start_mono_ns=%" PRId64 "\n",
-               log.arm, EPOCHS, log.ifindex, log.load_ns) < 0 || fflush(stdout)) {
-        close(log.path[0].fd); close(log.path[1].fd); return 2;
-    }
-    int status = run(&log);
-    close(log.path[0].fd); close(log.path[1].fd);
-    return output(&log, status);
+    fprintf(stderr,"usage: %s clock | probe_preopen A|B|C NONCE32 ROOT_IFINDEX\n",
+            argv[0]);
+    return 2;
 }
