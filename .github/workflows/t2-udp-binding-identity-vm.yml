@@ -53,6 +53,57 @@ jobs:
           sha256sum -c binding-artifacts/openwrt-sha256.txt
           gzip -dc "$rootfs" > disk.img
           qemu-img resize -f raw disk.img 768M
+          qemu_started=no
+          qemu_pid= qemu_start= qemu_exe=
+          qemu_binary=$(command -v qemu-system-aarch64)
+          qemu_binary_inode=$(stat -Lc '%d:%i' "$qemu_binary")
+          proc_start() {
+            local raw tail
+            raw=$(cat "/proc/$1/stat") || return 1
+            case "$raw" in "$1 "*) :;; *) return 1;; esac
+            tail=${raw##*) }
+            test "$tail" != "$raw" || return 1
+            printf '%s\n' "$tail" | awk 'NF>=20 {print $20}'
+          }
+          same_qemu() {
+            test -n "$qemu_pid" && test -n "$qemu_start" && test -n "$qemu_exe" &&
+              test "$(proc_start "$qemu_pid" 2>/dev/null)" = "$qemu_start" &&
+              test "$(stat -Lc '%d:%i' "/proc/$qemu_pid/exe" 2>/dev/null)" = "$qemu_exe" &&
+              test "$(stat -Lc '%d:%i' "$qemu_binary" 2>/dev/null)" = "$qemu_exe"
+          }
+          teardown() {
+            rc=$?
+            trap - EXIT
+            set +e
+            if test "$qemu_started" = no; then
+              printf 'qemu=not_started\n' > binding-artifacts/vm-teardown.status
+            elif test -z "$qemu_pid" || test -z "$qemu_start" || test -z "$qemu_exe"; then
+              printf 'qemu=partial_launch terminal=unproven\n' > binding-artifacts/vm-teardown.status
+              rc=1
+            else
+              if same_qemu; then kill -TERM "$qemu_pid" 2>/dev/null; fi
+              for i in $(seq 1 15); do
+                if ! same_qemu; then break; fi
+                sleep 1
+              done
+              if same_qemu; then kill -KILL "$qemu_pid" 2>/dev/null; fi
+              for i in $(seq 1 5); do
+                if ! same_qemu; then break; fi
+                sleep 1
+              done
+              if test ! -d "/proc/$qemu_pid"; then
+                printf 'qemu_pid=%s start=%s exe=%s terminal=absent\n' "$qemu_pid" "$qemu_start" "$qemu_exe" > binding-artifacts/vm-teardown.status
+              else
+                printf 'qemu_pid=%s start=%s exe=%s terminal=unproven\n' "$qemu_pid" "$qemu_start" "$qemu_exe" > binding-artifacts/vm-teardown.status
+                rc=1
+              fi
+            fi
+            (cd binding-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > binding-artifacts/SHA256SUMS || rc=1
+            (cd binding-artifacts && sha256sum -c SHA256SUMS >/dev/null) || rc=1
+            exit "$rc"
+          }
+          trap teardown EXIT
+          qemu_started=yes
           qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
             -display none -kernel "$kernel" \
             -append 'root=/dev/vda rootwait console=ttyAMA0' \
@@ -60,27 +111,13 @@ jobs:
             -netdev user,id=n0,net=192.168.1.0/24,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
             -device virtio-net-pci,netdev=n0 \
             -serial file:binding-artifacts/serial.log -daemonize -pidfile vm.pid
-          teardown() {
-            rc=$?
-            trap - EXIT
-            vm_pid=$(cat vm.pid)
-            if kill -0 "$vm_pid" 2>/dev/null; then kill -TERM "$vm_pid" 2>/dev/null || :; fi
-            for i in $(seq 1 15); do
-              if ! kill -0 "$vm_pid" 2>/dev/null; then break; fi
-              sleep 1
-            done
-            if kill -0 "$vm_pid" 2>/dev/null; then kill -KILL "$vm_pid" 2>/dev/null || :; fi
-            if kill -0 "$vm_pid" 2>/dev/null; then
-              printf 'qemu_pid=%s terminal=unproven\n' "$vm_pid" > binding-artifacts/vm-teardown.status
-              rc=1
-            else
-              printf 'qemu_pid=%s terminal=absent\n' "$vm_pid" > binding-artifacts/vm-teardown.status
-            fi
-            (cd binding-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > binding-artifacts/SHA256SUMS || rc=1
-            (cd binding-artifacts && sha256sum -c SHA256SUMS >/dev/null) || rc=1
-            exit "$rc"
-          }
-          trap teardown EXIT
+          test -f vm.pid && test ! -L vm.pid
+          qemu_pid=$(cat vm.pid)
+          [[ "$qemu_pid" =~ ^[0-9]+$ ]]
+          qemu_start=$(proc_start "$qemu_pid")
+          qemu_exe=$(stat -Lc '%d:%i' "/proc/$qemu_pid/exe")
+          test "$qemu_exe" = "$qemu_binary_inode" && same_qemu
+          printf 'qemu_pid=%s start=%s exe=%s\n' "$qemu_pid" "$qemu_start" "$qemu_exe" > binding-artifacts/vm-owner.txt
           sshv=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1)
           ready=no
           for i in $(seq 1 120); do
