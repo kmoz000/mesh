@@ -155,6 +155,44 @@ static int rtt_auth_image_same(const struct rtt_proc_image *pinned) {
         now.cmdline_len!=pinned->cmdline_len||
         memcmp(now.cmdline,pinned->cmdline,pinned->cmdline_len)?-1:0;
 }
+static int rtt_auth_guard_image(const struct rtt_proc_image *image,
+                                 const char *action,const char *nonce) {
+    struct stat shell;
+    if(stat("/bin/sh",&shell)||!S_ISREG(shell.st_mode)||
+       shell.st_dev!=image->exe_dev||shell.st_ino!=image->exe_ino)
+        return -1;
+    const char *fields[5]; size_t lengths[5],offset=0;
+    for(unsigned i=0;i<5;i++) {
+        if(offset>=image->cmdline_len) return -1;
+        const unsigned char *end=memchr(image->cmdline+offset,0,
+                                         image->cmdline_len-offset);
+        if(!end) return -1;
+        fields[i]=(const char *)image->cmdline+offset;
+        lengths[i]=(size_t)(end-(image->cmdline+offset));
+        offset+=lengths[i]+1;
+    }
+    if(offset!=image->cmdline_len||strcmp(fields[0],"/bin/sh")||
+       strncmp(fields[1],"/proc/self/fd/",14)||lengths[1]<=14||
+       strcmp(fields[2],action)||strcmp(fields[3],"root")||
+       strcmp(fields[4],nonce)) return -1;
+    for(size_t i=14;i<lengths[1];i++)
+        if(fields[1][i]<'0'||fields[1][i]>'9') return -1;
+    return 0;
+}
+static int rtt_auth_child_image(const struct rtt_proc_image *image,
+                                 const char *nonce) {
+    char path[192];
+    int z=snprintf(path,sizeof(path),
+                   "/tmp/wmesh-matched-service-v1-root-%s/"
+                   "t2-matched-service-icmp-rtt",nonce);
+    struct stat st;
+    if(z<0||z>=(int)sizeof(path)||lstat(path,&st)||
+       !S_ISREG(st.st_mode)||st.st_uid||st.st_gid||
+       (st.st_mode&07777)!=0755||st.st_nlink!=1||
+       st.st_dev!=image->exe_dev||st.st_ino!=image->exe_ino)
+        return -1;
+    return 0;
+}
 static int rtt_auth_clock(int64_t *now) {
     struct timespec ts;
     if(clock_gettime(CLOCK_MONOTONIC,&ts)) return -1;
@@ -275,7 +313,10 @@ static int rtt_auth_open(struct rtt_send_authority *a,char arm,
                             &a->watcher_image.start)||
        rtt_auth_image_read(&a->child_image)||
        rtt_auth_image_read(&a->transaction_image)||
-       rtt_auth_image_read(&a->watcher_image)) return -1;
+       rtt_auth_image_read(&a->watcher_image)||
+       rtt_auth_child_image(&a->child_image,nonce)||
+       rtt_auth_guard_image(&a->transaction_image,"transact",nonce)||
+       rtt_auth_guard_image(&a->watcher_image,"watch",nonce)) return -1;
     return 0;
 }
 static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
@@ -315,6 +356,9 @@ static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
        rtt_auth_image_same(&a->child_image)||
        rtt_auth_image_same(&a->transaction_image)||
        rtt_auth_image_same(&a->watcher_image)||
+       rtt_auth_child_image(&a->child_image,a->nonce)||
+       rtt_auth_guard_image(&a->transaction_image,"transact",a->nonce)||
+       rtt_auth_guard_image(&a->watcher_image,"watch",a->nonce)||
        rtt_auth_active(a->dir)||rtt_auth_absent(a->dir,"stop.request")||
        rtt_auth_absent(a->dir,"quarantine")) {
         flock(a->lock,LOCK_UN); return -1;
@@ -484,6 +528,9 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
        rtt_auth_image_same(&a->child_image)||
        rtt_auth_image_same(&a->transaction_image)||
        rtt_auth_image_same(&a->watcher_image)||
+       rtt_auth_child_image(&a->child_image,a->nonce)||
+       rtt_auth_guard_image(&a->transaction_image,"transact",a->nonce)||
+       rtt_auth_guard_image(&a->watcher_image,"watch",a->nonce)||
        rtt_auth_same(a->dir,"launch.target",a->target,
                      a->target_dev,a->target_ino)||
        rtt_auth_same(a->dir,"publish.done",a->done,
