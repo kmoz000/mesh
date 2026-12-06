@@ -13,6 +13,8 @@ The candidate pins each child, transaction and watcher PID/start **and** `/proc/
 
 For the isolated root wrapper ABI, the watcher and transaction cmdline must be `/bin/sh /proc/self/fd/N watch|transact root NONCE`. The candidate also opens `/proc/PID/fd/N` and the staged root-owned `guard.sh`, requires the same device/inode, and compares the full staged script bytes against the pinned approval snapshot on each send. This is a source gate only: actual OpenWrt procd argv and `/proc` permissions still need a disposable VM readback, and a same-byte re-exec remains a residual identity limit.
 
+The proc FD is inspected with Linux `O_PATH` and `fstat`, so a rebound FIFO or device cannot block in its target `open` while the shared stop lock is held. A fresh-QEMU fault must rebind that FD and prove exact stop still completes. The full guard byte comparison runs twice per epoch (transaction and watcher); measured 600-epoch scheduling is required before claiming 20pps timing.
+
 ## Source and test gates
 
 - Extract the VM control helper's checked state/receipt/proc/lock primitives into a shared native authority module; remove its QEMU-only sentinel from the production build while preserving exact T2 interface/source/route admission outside the helper. Confirm shell fd9 and native flock pin the same lock device/inode. No fallback to a new lock inode.

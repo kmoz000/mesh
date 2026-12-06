@@ -228,7 +228,9 @@ static int rtt_auth_guard_fd_same(const struct rtt_send_authority *a,
     if(z<0||z>=(int)sizeof(proc_path)||y<0||y>=(int)sizeof(stage_path))
         return -1;
     int stage=open(stage_path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
-    int proc=open(proc_path,O_RDONLY|O_CLOEXEC);
+    /* O_PATH resolves the proc magic link without opening its target for I/O.
+     * A rebound FIFO/device must not block stop while this lock is held. */
+    int proc=open(proc_path,O_PATH|O_CLOEXEC);
     struct stat ss,ps; int rc=-1;
     if(stage<0||proc<0||fstat(stage,&ss)||fstat(proc,&ps)||
        !S_ISREG(ss.st_mode)||ss.st_uid||ss.st_gid||

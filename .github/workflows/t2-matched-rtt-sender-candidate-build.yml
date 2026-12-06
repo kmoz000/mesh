@@ -27,14 +27,21 @@ jobs:
             docs/validation/t2-matched-service-rtt-production-sender-candidate-2026-12-06.md \
             > rtt-candidate-artifacts/source-sha256.txt
           test "$(sha256sum tools/t2-matched-service-icmp-rtt-preopen-candidate.c | cut -d' ' -f1)" = 3a094e6e5311b11a7ebd24a16ecc1abfab70a071661b3b8b81bee3b77d550a46
-          test "$(sha256sum tools/t2-matched-rtt-send-authority-candidate.h | cut -d' ' -f1)" = d0c8759226bd14bde956e5a5616b6defbf61623a7557d95621c3242a08f19372
-          test "$(sha256sum docs/validation/t2-matched-service-rtt-production-sender-candidate-2026-12-06.md | cut -d' ' -f1)" = e44ae8c3791919b0329b7b088709bab83c64ff3d8106dc265303a68f790da2ca
+          test "$(sha256sum tools/t2-matched-rtt-send-authority-candidate.h | cut -d' ' -f1)" = 19be9de0749e90ca17aae20b1bb512bf3a80001b47cffe9e97759befab938cd6
+          test "$(sha256sum docs/validation/t2-matched-service-rtt-production-sender-candidate-2026-12-06.md | cut -d' ' -f1)" = 642b1593af196c7cd8a0b6820fc620fa175f31db49c7e19acb02c206538dcfab
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file
           gcc --version > rtt-candidate-artifacts/compiler-version.txt
+          set +e
           gcc -DT2_RTT_PREOPEN_SOURCE_REVIEWED=1 -static -fno-pie -no-pie \
             -O2 -Wall -Wextra -Werror -o rtt-candidate-artifacts/rtt-candidate \
-            tools/t2-matched-service-icmp-rtt-preopen-candidate.c
+            tools/t2-matched-service-icmp-rtt-preopen-candidate.c \
+            > rtt-candidate-artifacts/compiler.stdout \
+            2> rtt-candidate-artifacts/compiler.stderr
+          compiler_rc=$?
+          set -e
+          printf '%s\n' "$compiler_rc" > rtt-candidate-artifacts/compiler.rc
+          test "$compiler_rc" -eq 0
           chmod 0700 rtt-candidate-artifacts/rtt-candidate
           sha256sum rtt-candidate-artifacts/rtt-candidate \
             > rtt-candidate-artifacts/binary-sha256.txt
