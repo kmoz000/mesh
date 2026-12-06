@@ -340,8 +340,7 @@ if [ "${4:-}" = contain ]; then
     while [ "$tick" -lt 5 ]; do
         listing=$(ubus -S call service list "{\"name\":\"$service\"}") ||
             fail contained_service_read
-        printf 'tick=%s listing=%s\n' "$tick" "$listing" >>
-            "$out/$trial-post-freeze-service.jsonl" || fail contained_service_archive
+        printf 'tick=%s listing=%s\n' "$tick" "$listing" >> "$out/$trial-post-freeze-service.jsonl" || fail contained_service_archive
         if [ "$listing" != '{}' ]; then
             running=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.running") ||
                 fail contained_service_shape
@@ -352,8 +351,7 @@ if [ "${4:-}" = contain ]; then
                     num "$newpid" && [ "$newpid" != "$wp" ] ||
                         fail contained_new_pid_shape
                     newpair=$(pair "$newpid") || fail contained_new_proc
-                    printf 'tick=%s pid=%s proc=%s\n' "$tick" "$newpid" "$newpair" >>
-                        "$out/$trial-post-freeze-proc.txt" || fail contained_proc_archive;;
+                    printf 'tick=%s pid=%s proc=%s\n' "$tick" "$newpid" "$newpair" >> "$out/$trial-post-freeze-proc.txt" || fail contained_proc_archive;;
                 false) :;;
                 *) fail contained_service_shape;;
             esac
