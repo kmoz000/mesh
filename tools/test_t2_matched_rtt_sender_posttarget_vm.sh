@@ -243,7 +243,7 @@ raw_failure() {
         for name in launch.prepare launch.approved publish.intent \
                     launch.target publish.done child.rtt.target.ready \
                     child.rtt.owner child.0.owner watch.ready \
-                    vm.publisher.bracket; do
+                    vm.publisher.bracket vm.child.0.bracket; do
             if [ -f "$state/$name" ] && [ ! -L "$state/$name" ]; then
                 stat -c '%d:%i:%u:%g:%a:%h:%s' "$state/$name" \
                     > "$out/failure.$name.stat" 2>/dev/null || :

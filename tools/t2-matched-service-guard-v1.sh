@@ -647,9 +647,18 @@ watch_registered() {
     fi
     alive "$rp" "$rs"
 }
+vm_child_launch_diag() {
+    vm_only && [ "$role" = root ] && [ "$band" = 0 ] || return 0
+    [ ! -L "$state/vm.child.0.bracket" ] || return 0
+    printf 'phase=%s mono_ns=%s pid=%s\n' "$1" \
+        "$(mono_ns 9>&- 2>/dev/null || printf unknown)" "$$" \
+        >> "$state/vm.child.0.bracket" 9>&- 2>/dev/null || :
+}
 child_launch() {
     band=$1
+    vm_child_launch_diag before_lock
     lock_take || return 1
+    vm_child_launch_diag lock_acquired
     if [ -e "$state/launch.$band.intent" ] ||
        [ -L "$state/launch.$band.intent" ] ||
        [ -e "$state/child.$band.approved" ] ||
@@ -674,7 +683,9 @@ child_launch() {
                 }
             set -- "$preopen_helper" probe_prepare "$arm" "$nonce" "$ifindex"
         else
+            vm_child_launch_diag before_target_read
             target=$(published_target) || { lock_drop; return 1; }
+            vm_child_launch_diag before_preopen_ready
             preopen_ready &&
                 file_owned "$state/child.rtt.target.ready" 600 &&
                 [ "$(stat -c '%h' "$state/child.rtt.target.ready" 9>&-)" = 1 ] &&
@@ -685,6 +696,7 @@ child_launch() {
                   [ "$(cat "$state/child.rtt.target.ready" 9>&-)" = "$rb $rn $rp $rs $ri $rt" ]; } || {
                     lock_drop; return 1;
                 }
+            vm_child_launch_diag preopen_ready
             interval=$(cat "$state/interval") || { lock_drop; return 1; }
             set -- "$helper" tx "$arm" "$nonce" "$ifindex" "$target" "$interval" "$epochs"
         fi
@@ -697,6 +709,7 @@ child_launch() {
     grouped_once "$state/launch.$band.intent" "$boot $nonce $band" || {
         lock_drop; return 1;
     }
+    vm_child_launch_diag intent_committed
     # A child writes its own exact identity before exec. A respawned watcher
     # never launches again; missing receipt stays quarantined for review.
     sh -c '
@@ -770,7 +783,9 @@ child_launch() {
         : > "$state/stop.request"
         lock_drop; return 1;
     }
+    vm_child_launch_diag approved
     lock_drop
+    vm_child_launch_diag lock_released
 }
 reserve_launch() {
     lock_take || return 1

@@ -600,7 +600,11 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
     int64_t vm_before_lock=rtt_vm_now(),vm_after_lock=-1,vm_after_identity=-1;
     a->vm_last_stage=1;
 #endif
-    if(flock(a->lock,LOCK_EX|LOCK_NB)) return -1;
+    if(flock(a->lock,LOCK_EX|LOCK_NB)) {
+        /* A competing owner is not an authority failure.  The caller may
+         * wait only until this epoch's existing physical-send cutoff. */
+        return (errno==EWOULDBLOCK||errno==EAGAIN) ? -2 : -1;
+    }
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
     vm_after_lock=rtt_vm_now();
     a->vm_last_stage=2;
@@ -693,7 +697,17 @@ static ssize_t rtt_auth_send(struct rtt_send_authority *a,int fd,
                               const struct sockaddr *peer,socklen_t peer_len,
                               const volatile sig_atomic_t *interrupted,
                               int64_t latest_ns) {
-    if(rtt_auth_lock_and_check(a)) return -1;
+    for(;;) {
+        int check=rtt_auth_lock_and_check(a);
+        if(check==0) break;
+        if(check!=-2) return -1;
+        if(*interrupted) return -1;
+        int64_t waiting_now=0;
+        if(rtt_auth_clock(&waiting_now)) return -1;
+        if(waiting_now>latest_ns) return -2;
+        struct timespec pause={.tv_sec=0,.tv_nsec=1000000};
+        if(nanosleep(&pause,NULL)&&errno!=EINTR) return -1;
+    }
     if(*interrupted) { flock(a->lock,LOCK_UN); return -1; }
     int64_t before_send=0;
     if(rtt_auth_clock(&before_send)) { flock(a->lock,LOCK_UN); return -1; }
