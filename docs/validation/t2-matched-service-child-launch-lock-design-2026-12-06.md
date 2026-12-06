@@ -92,6 +92,30 @@ network restoration. Keep the 47.5 ms RTT gap, both full guard scans,
 physical cutoff and loaded live admission unchanged while this protocol is
 reviewed.
 
+## UDP per-send cost gate
+
+The 5 Mb/s A schedule has 5,197 UDP epochs in 10 s, spaced 1,924,187 ns.
+The measured RTT VM authority path takes about 8.9 ms from start to final
+cutoff, including about 2.34 ms for two full guard-file scans. Copying that
+full path onto every UDP packet cannot establish 5 Mb/s schedule fidelity in
+the disposable VM. The independent UDP lock primitive is only a source
+building block; it is not wired to the helper and does not authorize sends.
+
+A later candidate must establish an immutable boot/nonce/arm, state inode,
+guard image, transaction/watch/child generation and target binding before
+the first send, then define the smallest fresh checks that still prove those
+same identities under its independent lock for **each** send. At minimum,
+each critical section must check the exact lock inode/path, STOP/freeze and
+quarantine absence, active state, exact owner liveness/generation, guardian
+deadline and physical-send cutoff immediately before nonblocking `sendto`.
+Any cached fact needs a separate proof that no actor can replace it while
+traffic is allowed. The kernel and installed QSDK capabilities needed for a
+faster immutable binding are unproven; this proposal remains a blocker, not
+permission to omit identity checks. Instrument per-send lock wait, identity,
+STOP/deadline, and syscall timestamps in a disposable guest. A candidate
+must pass the reviewed 1.924 ms packet schedule and STOP faults before any
+loaded target pilot.
+
 Before any integrated send test, a fresh guest must prove that helper and
 watcher/STOP have independent open file descriptions: while the watcher
 holds its pinned FD9 lock, the separately opened helper descriptor cannot

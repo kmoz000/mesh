@@ -2,6 +2,7 @@
 #ifndef T2_MATCHED_UDP_INDEPENDENT_LOCK_PROTO_H
 #define T2_MATCHED_UDP_INDEPENDENT_LOCK_PROTO_H
 #include <errno.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <stdint.h>
@@ -14,6 +15,7 @@
 
 struct udp_independent_lock {
     int dir_fd, lock_fd;
+    int held;
     dev_t dir_dev, lock_dev, identity_dev;
     ino_t dir_ino, lock_ino, identity_ino;
     char path[192], identity[256];
@@ -35,8 +37,43 @@ static int udp_lock_owned_stat(const struct stat *s, mode_t mode) {
            (s->st_mode&07777)==mode && s->st_nlink==1;
 }
 
-static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
-                         const char *boot) {
+static int udp_lock_close(struct udp_independent_lock *a) {
+    if (a->held) return -1;
+    if (a->lock_fd>=0) close(a->lock_fd);
+    if (a->dir_fd>=0) close(a->dir_fd);
+    a->lock_fd=a->dir_fd=-1; a->held=0;
+    return 0;
+}
+
+/* Any inherited descriptor for the same inode could refer to the
+ * watcher's open file description. Reject all aliases, not just FD9. */
+static int udp_lock_no_inherited_alias(const struct udp_independent_lock *a) {
+    DIR *fds=opendir("/proc/self/fd");
+    if (!fds) return -1;
+    unsigned scanned=0; int ok=0;
+    struct dirent *entry;
+    errno=0;
+    while ((entry=readdir(fds))!=NULL) {
+        if (++scanned>4096) { ok=-1; break; }
+        uint64_t number;
+        if (udp_lock_decimal(entry->d_name,&number)) continue;
+        if (number>INT_MAX) { ok=-1; break; }
+        int fd=(int)number;
+        if (fd==a->lock_fd || fd==a->dir_fd || fd==dirfd(fds)) continue;
+        struct stat st;
+        if (fstat(fd,&st)) { ok=-1; break; }
+        if (st.st_dev==a->lock_dev && st.st_ino==a->lock_ino) {
+            ok=-1; break;
+        }
+        errno=0;
+    }
+    if (!entry && errno) ok=-1;
+    if (closedir(fds)) ok=-1;
+    return ok;
+}
+
+static int udp_lock_open_inner(struct udp_independent_lock *a, const char *nonce,
+                               const char *boot) {
     memset(a,0,sizeof(*a)); a->dir_fd=-1; a->lock_fd=-1;
     if (!nonce || strlen(nonce)!=32 || !boot || strlen(boot)!=36) return -1;
     for (const char *p=nonce; *p; ++p)
@@ -89,13 +126,22 @@ static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
         lock.st_dev!=lock_path.st_dev || lock.st_ino!=lock_path.st_ino ||
         ldv!=(uint64_t)lock.st_dev || liv!=(uint64_t)lock.st_ino) return -1;
     a->lock_dev=lock.st_dev; a->lock_ino=lock.st_ino;
+    if (udp_lock_no_inherited_alias(a)) return -1;
     return 0;
+}
+
+static int udp_lock_open(struct udp_independent_lock *a, const char *nonce,
+                         const char *boot) {
+    int rc=udp_lock_open_inner(a,nonce,boot);
+    if (rc) udp_lock_close(a);
+    return rc;
 }
 
 /* A new openat creates a distinct open file description. All caller
  * authority checks and sendto must execute between these calls. */
 static int udp_lock_take(struct udp_independent_lock *a) {
     struct stat fd,path,dir,dir_path,id,id_path;
+    if (a->held || a->lock_fd<0 || a->dir_fd<0) return -1;
     if (flock(a->lock_fd,LOCK_EX|LOCK_NB)) return -1;
     if (fstat(a->lock_fd,&fd) ||
         fstatat(a->dir_fd,"tx.lock",&path,AT_SYMLINK_NOFOLLOW) ||
@@ -126,16 +172,14 @@ static int udp_lock_take(struct udp_independent_lock *a) {
     if (bad) { flock(a->lock_fd,LOCK_UN); return -1; }
     line[got-1]=0;
     if (strcmp(line,a->identity)) { flock(a->lock_fd,LOCK_UN); return -1; }
+    a->held=1;
     return 0;
 }
 
 static int udp_lock_drop(struct udp_independent_lock *a) {
-    return flock(a->lock_fd,LOCK_UN);
-}
-
-static void udp_lock_close(struct udp_independent_lock *a) {
-    if (a->lock_fd>=0) close(a->lock_fd);
-    if (a->dir_fd>=0) close(a->dir_fd);
-    a->lock_fd=a->dir_fd=-1;
+    if (!a->held) return -1;
+    if (flock(a->lock_fd,LOCK_UN)) return -1;
+    a->held=0;
+    return 0;
 }
 #endif
