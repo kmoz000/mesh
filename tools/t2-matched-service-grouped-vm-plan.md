@@ -49,8 +49,14 @@ Remaining mandatory tests and blockers before live qualification:
   per-call delay. The six-second lease must either admit within the
   measured interval or abstain before publication. Host source now has a
   separate 25-second commit **response** bound because launch waits about
-  five seconds after the root's six-second **approval** lease; a pure
-  test checks these distinct bounds, but VM latency proof remains.
+  five seconds after the root's six-second **approval** lease. The new
+  grouped-only `launch auto` computes target from the fresh device clock
+  under `tx.lock` and publishes it in that same critical section after
+  checking owner, approval, lease and remaining guardian time. Direct
+  explicit-target launch keeps its [12s,15s] contract. The host overlap
+  bound remains prepare-receipt+32s versus relay-arm-request+45s because
+  target publication is no later than prepare+6s and load ends target+10s.
+  A pure test checks the distinct bounds, but VM latency proof remains.
 - Resolve the remaining **same-name procd stop** time-of-check/time-of-use
   gap after the final ownership read. The new VM case tests only an
   observed replacement before that read; a VM pass cannot make name-based

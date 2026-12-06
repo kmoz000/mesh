@@ -652,14 +652,18 @@ arm)
     fi
     echo "matched_service=armed deadline=$(cat "$state/deadline")";;
 launch)
-    [ "$role" = root ] && [ "$#" -eq 4 ] && num "$4" || fail arguments
+    [ "$role" = root ] && [ "$#" -eq 4 ] || fail arguments
+    [ "$4" = auto ] || num "$4" || fail arguments
     owned
     [ -e "$state/active" ] && [ ! -e "$state/stopped" ] &&
         [ ! -e "$state/stop.request" ] && [ ! -e "$state/launch.target" ] || fail terminal
     watch_registered && binary_ok && identity_ok || fail identity
     now=$(mono_ns) || fail clock_read
-    num "$now" && [ "$4" -ge "$((now+12000000000))" ] &&
-        [ "$4" -le "$((now+15000000000))" ] || fail target_out_of_range
+    num "$now" || fail clock_read
+    if [ "$4" != auto ]; then
+        [ "$4" -ge "$((now+12000000000))" ] &&
+            [ "$4" -le "$((now+15000000000))" ] || fail target_out_of_range
+    fi
     if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
         file_owned "$state/launch.prepare" 600 || fail grouped_prepare_missing
         grouped_txn_live && file_owned "$state/launch.approved" 600 ||
@@ -670,6 +674,8 @@ launch)
         [ "$pb" = "$boot" ] && [ "$pn" = "$trial" ] && [ "$pr" = root ] &&
             num "$prepared" && num "$expiry" && [ "$now" -le "$expiry" ] ||
             fail grouped_prepare_expired
+    else
+        [ "$4" != auto ] || fail auto_requires_grouped_owner
     fi
     lock_take || fail launch_lock
     if [ ! -e "$state/active" ] || [ -e "$state/stop.request" ] ||
@@ -678,14 +684,32 @@ launch)
         lock_drop; fail launch_raced_stop
     fi
     if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
-        now=$(mono_ns) || { lock_drop; fail grouped_clock; }
-        [ "$now" -le "$expiry" ] && grouped_txn_live &&
+        grouped_txn_live &&
             file_owned "$state/launch.approved" 600 &&
-            [ "$(cat "$state/launch.approved" 9>&-)" = "$boot $trial" ] || {
+            [ "$(cat "$state/launch.approved" 9>&-)" = "$boot $trial" ] &&
+            grouped_remaining 20 || {
                 lock_drop; fail grouped_prepare_expired;
             }
+        if [ "$4" != auto ]; then
+            target=$4
+            range_now=$(mono_ns) || { lock_drop; fail clock_read; }
+            [ "$target" -ge "$((range_now+12000000000))" ] &&
+                [ "$target" -le "$((range_now+15000000000))" ] || {
+                    lock_drop; fail target_out_of_range;
+                }
+        fi
+        # Last potentially slow read before publication: the target must
+        # still fit the six-second prepare lease at the actual commit point.
+        now=$($rtt_helper clock 9>&-) || { lock_drop; fail grouped_clock; }
+        num "$now" && [ "$now" -le "$expiry" ] || {
+            lock_drop; fail grouped_prepare_expired;
+        }
+        if [ "$4" = auto ]; then target=$((now+14000000000)); fi
+    else
+        [ "$4" != auto ] || { lock_drop; fail auto_owner_missing; }
+        target=$4
     fi
-    printf '%s\n' "$4" > "$state/launch.target" || fail target_commit
+    printf '%s\n' "$target" > "$state/launch.target" || fail target_commit
     lock_drop
     i=0
     arm=$(cat "$state/arm") || fail arm_read
@@ -761,14 +785,15 @@ commit)
         num "$prepared" && num "$expiry" || fail grouped_prepare
     clock=$($rtt_helper clock) || fail grouped_clock
     num "$clock" && [ "$clock" -le "$expiry" ] || fail grouped_prepare_expired
-    target=$((clock+14000000000))
     pause=/tmp/wmesh-matched-service-v1-vm-pause-before-approval
     if vm_only && [ -e "$pause" ]; then
         : > "$state/commit.before-approval.entered"
         while [ -e "$pause" ]; do sleep 1; done
     fi
     lock_take || fail grouped_commit_lock
-    [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
+    clock=$($rtt_helper clock 9>&-) || { lock_drop; fail grouped_clock; }
+    num "$clock" && [ "$clock" -le "$expiry" ] &&
+        [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
         [ ! -e "$state/launch.target" ] && ledger_ready &&
         grouped_txn_live &&
         grouped_once "$state/launch.approved" "$boot $trial" || {
@@ -780,8 +805,10 @@ commit)
         : > "$state/commit.after-approval.entered"
         while [ -e "$pause" ]; do sleep 1; done
     fi
-    "$stage/guard.sh" launch root "$trial" "$target" >/dev/null || fail grouped_launch
+    "$stage/guard.sh" launch root "$trial" auto >/dev/null || fail grouped_launch
     grouped_txn_live || { : > "$state/stop.request"; fail grouped_txn_lost_after_launch; }
+    target=$(cat "$state/launch.target") || fail grouped_target_read
+    num "$target" || fail grouped_target_shape
     grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
     printf 'committed %s %s %s\n' "$boot" "$trial" "$target";;
 transact)
