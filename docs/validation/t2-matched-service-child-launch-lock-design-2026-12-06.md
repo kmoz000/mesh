@@ -52,16 +52,24 @@ qualify any loaded operation.
 4. The child must verify its own PID/start, approval, stop/deadline and target
    immediately before exec. The present shell check followed by `exec` is
    insufficient: STOP can commit between them. A candidate UDP helper must
-   inherit the exact pinned `tx.lock` descriptor through exec, prove that it
-   refers to the immutable state lock, acquire it, and repeat exact STOP,
-   boot/nonce, child and watcher generation, target/guardian, and deadline
-   checks before any packet. It must hold that same lock through each
-   nonblocking send syscall, then release it. If STOP wins before helper
-   admission, no send occurs; if a send wins, STOP waits for its bounded
-   syscall and then prevents every later send. No inherited descriptor may
-   bypass the helper's own inode and authority checks. The current production
-   UDP helper has no such shared-lock send authority, so the check-to-exec
-   gap remains a live blocker even if the watcher lock hold is shortened.
+   close or reject any inherited watcher lock descriptor and independently
+   open `tx.lock` relative to the pinned state directory with no-follow,
+   nonblocking and close-on-exec flags. It must fstat the new descriptor as
+   root-owned regular mode 0600, nlink 1, and the exact dev:ino in the
+   immutable arm lock identity; recheck the path identity before authority.
+   This separately opened descriptor must have a distinct open file
+   description from watcher/STOP. A dup or inherited FD is unsafe: Linux
+   `flock` locks associate with the open file description, so a child using
+   the same description can appear to acquire an already-held lock and its
+   unlock can release the watcher's lock. Under its own lock, the helper
+   repeats exact STOP, boot/nonce, child and watcher generation,
+   target/guardian and deadline checks before any packet. It holds its own
+   lock through each nonblocking send syscall, then releases it. If STOP
+   wins before helper admission, no send occurs; if a send wins, STOP waits
+   for its bounded syscall and then prevents every later send. The current
+   production UDP helper has no shared-lock send authority, so the
+   check-to-exec gap remains a live blocker even if watcher lock hold is
+   shortened.
 
 The two-phase transition itself must not classify the child as safe merely
 because the parent saw a receipt. A fork with no canonical owner is retained
@@ -83,3 +91,13 @@ independently checkable. Each run must prove no replay, no false
 network restoration. Keep the 47.5 ms RTT gap, both full guard scans,
 physical cutoff and loaded live admission unchanged while this protocol is
 reviewed.
+
+Before any integrated send test, a fresh guest must prove that helper and
+watcher/STOP have independent open file descriptions: while the watcher
+holds its pinned FD9 lock, the separately opened helper descriptor cannot
+acquire it; its unlock cannot release the watcher lock; and STOP cannot pass
+a helper-held send critical section until the bounded send returns. Include
+lock path replacement and symlink faults, fork/exec descriptor leak checks,
+and a STOP between shell check and helper admission. Capture exact fdinfo,
+dev:ino and ordered monotonic receipts. A failure is abstention, never
+traffic authorization.
