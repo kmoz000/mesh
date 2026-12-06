@@ -30,6 +30,7 @@ PREFIX_RATE_BYTES_PER_SECOND = 2_000_000
 ADMIT_FREE_KIB = 65536
 ABORT_FREE_KIB = 49152
 MAX_LOG_BYTES_PER_SECOND = 4096
+MAX_HEALTH_GAP_SECONDS = 45
 DECIMAL = re.compile(r"0|[1-9][0-9]*\Z")
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 
@@ -59,6 +60,12 @@ def exact_int(raw: str, *, min_value: int = 0) -> int:
     if not DECIMAL.fullmatch(raw) or int(raw) < min_value:
         raise RuntimeError("invalid_integer_pin")
     return int(raw)
+
+
+def require_local_room(free_bytes: int, prefix_bytes: int) -> None:
+    if (prefix_bytes <= 0 or prefix_bytes > MAX_PREFIX or
+        free_bytes < prefix_bytes + DISK_MARGIN):
+        raise RuntimeError("local_disk_margin")
 
 
 def save_receipt(path: Path, raw: bytes) -> None:
@@ -237,7 +244,8 @@ def parse_health(raw: bytes) -> tuple[int, int]:
 def health_slope(before: tuple[float, int, int], after: tuple[float, int, int],
                  *, min_free_kib: int) -> None:
     elapsed = after[0] - before[0]
-    if (elapsed <= 0 or after[1] < min_free_kib or after[2] < before[2] or
+    if (elapsed <= 0 or elapsed > MAX_HEALTH_GAP_SECONDS or
+        after[1] < min_free_kib or after[2] < before[2] or
         (after[2] - before[2]) / elapsed > MAX_LOG_BYTES_PER_SECOND):
         raise RuntimeError("target_free_or_growth_alarm")
 
@@ -353,10 +361,7 @@ def main() -> int:
             return pin_preflight(core, raw, boot=args.boot, **pins)
 
         before, n = preflight("before")
-        if n <= 0 or n > MAX_PREFIX:
-            raise RuntimeError("prefix_size_cap")
-        if shutil.disk_usage(args.out).free < n + DISK_MARGIN:
-            raise RuntimeError("local_disk_margin")
+        require_local_room(shutil.disk_usage(args.out).free, n)
         health = TargetHealth(core, args.key, args.known_hosts, args.out,
                               boot=args.boot, dev=pins["dev"], ino=pins["ino"])
         health.admit()
