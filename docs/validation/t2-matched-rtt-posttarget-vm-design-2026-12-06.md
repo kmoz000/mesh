@@ -70,6 +70,14 @@ receipt/proc/guard identity checks, the two full guard scans, tail checks,
 sendto and unlock. The watcher writes a VM-only exact PID/start/time/reason
 exit receipt, and failure capture includes bounded logread and flow prefixes.
 These diagnostics do not enlarge the sender's 25 ms cutoff or device deadline.
+The VM publisher now emits a preclaim refusal stage and a fresh monotonic
+sample with the parsed six-second expiry, exact transaction/RTT/watch PID-start
+tuples and lock dev:ino to the captured commit stderr. The VM guard records
+publisher entry/return monotonic brackets and rc in its private state. These
+receipts distinguish lease expiry from an owner/lock/namespace refusal without
+granting a second publication attempt. The concurrent 20-tick monitor remains
+diagnostic and may still alter scheduling; an uninstrumented comparator is a
+separate reviewed run if needed.
 
 ## Later modes
 

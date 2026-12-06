@@ -997,8 +997,25 @@ launch)
     lock_drop
     # Native publisher takes this exact lock and rechecks lease, owner,
     # watcher, socket-ready and stop at the actual no-clobber link point.
-    "$target_publisher" publish "$trial" "$(cat "$state/ifindex.6")" \
-        "$sd" "$si" "$ld" "$li" >/dev/null || fail target_publish
+    vm_publisher=0
+    if vm_only; then
+        vm_publisher=1
+        vm_pub_entry=$(mono_ns 9>&- 2>/dev/null || printf unknown)
+        printf 'entry_mono_ns=%s\n' "$vm_pub_entry" \
+            > "$state/vm.publisher.bracket" 9>&- 2>/dev/null || :
+    fi
+    if "$target_publisher" publish "$trial" "$(cat "$state/ifindex.6")" \
+        "$sd" "$si" "$ld" "$li" >/dev/null; then
+        pub_rc=0
+    else
+        pub_rc=$?
+    fi
+    if [ "$vm_publisher" -eq 1 ]; then
+        vm_pub_return=$(mono_ns 9>&- 2>/dev/null || printf unknown)
+        printf 'return_mono_ns=%s rc=%s\n' "$vm_pub_return" "$pub_rc" \
+            >> "$state/vm.publisher.bracket" 9>&- 2>/dev/null || :
+    fi
+    [ "$pub_rc" -eq 0 ] || fail target_publish
     lock_take || fail target_recheck_lock
     target=$(published_target) || { lock_drop; fail target_uncommitted; }
     lock_drop

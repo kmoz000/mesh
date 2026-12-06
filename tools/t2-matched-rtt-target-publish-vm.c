@@ -285,6 +285,23 @@ static int same_lock(int dir, uint64_t dev, uint64_t ino) {
     return 0;
 }
 int main(int argc, char **argv) {
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    uint64_t vm_expiry=0,vm_txn_pid=0,vm_txn_start=0;
+    uint64_t vm_child_pid=0,vm_child_start=0,vm_watch_pid=0,vm_watch_start=0;
+    uint64_t vm_lock_dev=0,vm_lock_ino=0;
+#define VM_REFUSE(reason) do { \
+    int64_t vm_stamp=-1; (void)mono_ns(&vm_stamp); \
+    fprintf(stderr,"publisher_vm_refuse stage=%s mono_ns=%" PRId64 \
+            " expiry_ns=%" PRIu64 " txn=%" PRIu64 "/%" PRIu64 \
+            " child=%" PRIu64 "/%" PRIu64 " watch=%" PRIu64 "/%" PRIu64 \
+            " lock=%" PRIu64 "/%" PRIu64 "\n",reason,vm_stamp,vm_expiry, \
+            vm_txn_pid,vm_txn_start,vm_child_pid,vm_child_start, \
+            vm_watch_pid,vm_watch_start,vm_lock_dev,vm_lock_ino); \
+    return 2; \
+} while(0)
+#else
+#define VM_REFUSE(reason) do { return 2; } while(0)
+#endif
     if (argc == 2 && !strcmp(argv[1], "clock") && !self_vm()) {
         int64_t clock;
         if (mono_ns(&clock)) return 2;
@@ -292,75 +309,98 @@ int main(int argc, char **argv) {
     }
     /* publish NONCE32 IFINDEX STATE_DEV STATE_INO LOCK_DEV LOCK_INO */
     if (argc != 8 || strcmp(argv[1], "publish") || !nonce32(argv[2]) ||
-        !decimal(argv[3]) || self_vm()) return 2;
+        !decimal(argv[3]) || self_vm()) VM_REFUSE("arguments_or_vm");
     uint64_t dev, ino, lock_dev, lock_ino;
     if (parse_u64(argv[4], &dev) || parse_u64(argv[5], &ino) ||
         parse_u64(argv[6], &lock_dev) || parse_u64(argv[7], &lock_ino) ||
-        !dev || !ino || !lock_dev || !lock_ino) return 2;
+        !dev || !ino || !lock_dev || !lock_ino) VM_REFUSE("identity_arguments");
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    vm_lock_dev=lock_dev; vm_lock_ino=lock_ino;
+#endif
     char path[128];
-    if (snprintf(path, sizeof(path), "/tmp/run/wmesh-matched-service-v1-root-%s", argv[2]) >= (int)sizeof(path)) return 2;
+    if (snprintf(path, sizeof(path), "/tmp/run/wmesh-matched-service-v1-root-%s", argv[2]) >= (int)sizeof(path)) VM_REFUSE("state_path");
     int dir = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
-    if (dir < 0) return 2;
+    if (dir < 0) VM_REFUSE("state_open");
     struct stat st;
     if (fstat(dir, &st) || !S_ISDIR(st.st_mode) || st.st_uid || st.st_gid ||
-        (st.st_mode & 07777) != 0700 || (uint64_t)st.st_dev != dev || (uint64_t)st.st_ino != ino) return 2;
+        (st.st_mode & 07777) != 0700 || (uint64_t)st.st_dev != dev || (uint64_t)st.st_ino != ino) VM_REFUSE("state_identity");
     int lock = openat(dir, "tx.lock", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (lock < 0 || regular_owned(lock, 0600, lock_dev, lock_ino) || flock(lock, LOCK_EX | LOCK_NB)) return 2;
+    if (lock < 0 || regular_owned(lock, 0600, lock_dev, lock_ino) || flock(lock, LOCK_EX | LOCK_NB)) VM_REFUSE("lock_acquire");
     if (same_lock(dir, lock_dev, lock_ino) ||
         empty_owned(dir, "active") ||
         absent(dir, "stop.request") || absent(dir, "quarantine") ||
-        absent(dir, "launch.target") || absent(dir, "publish.intent")) return 2;
+        absent(dir, "launch.target") || absent(dir, "publish.intent")) VM_REFUSE("namespace");
     char boot[MAX_LINE], file[MAX_LINE];
     if (boot_id(boot) || read_owned(dir, "boot", file) || strcmp(file, boot) ||
         read_owned(dir, "nonce", file) || strcmp(file, argv[2]) ||
         read_owned(dir, "role", file) || strcmp(file, "root") ||
         read_owned(dir, "arm", file) || strcmp(file, "A") ||
-        read_owned(dir, "ifindex.6", file) || strcmp(file, argv[3])) return 2;
+        read_owned(dir, "ifindex.6", file) || strcmp(file, argv[3])) VM_REFUSE("boot_role_arm_ifindex");
     uint64_t pid, start, txn_pid, txn_start, child_pid, child_start, watch_pid, watch_start;
     if (read_owned(dir, "transact.owner", file) ||
-        owner_line(file, boot, argv[2], 1, &pid, &start)) return 2;
+        owner_line(file, boot, argv[2], 1, &pid, &start)) VM_REFUSE("transaction_owner");
     txn_pid = pid; txn_start = start;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    vm_txn_pid=pid; vm_txn_start=start;
+#endif
     if (
         read_owned(dir, "child.rtt.owner", file) ||
-        owner_line(file, boot, argv[2], 0, &pid, &start)) return 2;
+        owner_line(file, boot, argv[2], 0, &pid, &start)) VM_REFUSE("child_owner");
     child_pid = pid; child_start = start;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    vm_child_pid=pid; vm_child_start=start;
+#endif
     if (read_owned(dir, "watch.ready", file) ||
-        owner_line(file, boot, argv[2], 0, &pid, &start)) return 2;
+        owner_line(file, boot, argv[2], 0, &pid, &start)) VM_REFUSE("watch_owner");
     watch_pid = pid; watch_start = start;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    vm_watch_pid=pid; vm_watch_start=start;
+#endif
     char owner_copy[MAX_LINE];
     if (read_owned(dir, "child.rtt.owner", owner_copy) ||
-        read_owned(dir, "child.rtt.approved", file) || strcmp(file, owner_copy)) return 2;
+        read_owned(dir, "child.rtt.approved", file) || strcmp(file, owner_copy)) VM_REFUSE("child_approval");
     char socket_ready[MAX_LINE];
     if (snprintf(socket_ready, sizeof(socket_ready), "%s %s", owner_copy, argv[3]) >=
         (int)sizeof(socket_ready) || read_owned(dir, "socket.ready", file) ||
-        strcmp(file, socket_ready)) return 2;
+        strcmp(file, socket_ready)) VM_REFUSE("socket_ready");
     int64_t now;
-    if (mono_ns(&now) || now > INT64_MAX - LEAD_NS || read_owned(dir, "deadline", file)) return 2;
+    if (mono_ns(&now) || now > INT64_MAX - LEAD_NS || read_owned(dir, "deadline", file)) VM_REFUSE("guardian_deadline_read");
     uint64_t deadline;
     if (parse_u64(file, &deadline) || deadline > INT64_MAX / UINT64_C(1000000000) ||
         (int64_t)(deadline * UINT64_C(1000000000)) - now <
-            (int64_t)MIN_REMAINING_S * INT64_C(1000000000)) return 2;
-    if (read_owned(dir, "launch.prepare", file)) return 2;
+            (int64_t)MIN_REMAINING_S * INT64_C(1000000000)) VM_REFUSE("guardian_margin");
+    if (read_owned(dir, "launch.prepare", file)) VM_REFUSE("prepare_read");
     char b[64], n[64], role[16], prep[32], exp[32], tail;
     if (sscanf(file, "%63s %63s %15s %31s %31s %c", b,n,role,prep,exp,&tail) != 5 ||
-        strcmp(b,boot) || strcmp(n,argv[2]) || strcmp(role,"root")) return 2;
-    uint64_t prepared, expiry;
+        strcmp(b,boot) || strcmp(n,argv[2]) || strcmp(role,"root")) VM_REFUSE("prepare_shape");
+    uint64_t prepared=0, expiry=0;
     if (parse_u64(prep, &prepared) || parse_u64(exp, &expiry) ||
-        (uint64_t)now > expiry || expiry != prepared + UINT64_C(6000000000)) return 2;
-    if (read_owned(dir, "launch.approved", file)) return 2;
+        (uint64_t)now > expiry || expiry != prepared + UINT64_C(6000000000)) {
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+        vm_expiry=expiry;
+#endif
+        VM_REFUSE("prepare_lease");
+    }
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    vm_expiry=expiry;
+#endif
+    if (read_owned(dir, "launch.approved", file)) VM_REFUSE("approval_read");
     char approved[MAX_LINE];
-    if (snprintf(approved,sizeof(approved),"%s %s",boot,argv[2]) >= (int)sizeof(approved) || strcmp(file,approved)) return 2;
+    if (snprintf(approved,sizeof(approved),"%s %s",boot,argv[2]) >= (int)sizeof(approved) || strcmp(file,approved)) VM_REFUSE("approval_shape");
     /* Last clock read is still under the exact lock, immediately before publication. */
-    if (mono_ns(&now) || (uint64_t)now > expiry || now > INT64_MAX - LEAD_NS ||
-        same_lock(dir, lock_dev, lock_ino) ||
-        proc_live(txn_pid, txn_start) || proc_live(child_pid, child_start) ||
-        absent(dir, "stop.request") || absent(dir, "quarantine")) return 2;
+    if (mono_ns(&now) || (uint64_t)now > expiry || now > INT64_MAX - LEAD_NS)
+        VM_REFUSE("final_lease");
+    if (same_lock(dir, lock_dev, lock_ino)) VM_REFUSE("final_lock");
+    if (proc_live(txn_pid, txn_start)) VM_REFUSE("final_transaction");
+    if (proc_live(child_pid, child_start)) VM_REFUSE("final_child");
+    if (absent(dir, "stop.request") || absent(dir, "quarantine"))
+        VM_REFUSE("final_stop_or_quarantine");
     int64_t target_value = now + LEAD_NS;
     char target[MAX_LINE];
     if (snprintf(target,sizeof(target),"%s %s A %s %" PRId64 "\n",
-                 boot,argv[2],argv[3],target_value) >= (int)sizeof(target)) return 2;
+                 boot,argv[2],argv[3],target_value) >= (int)sizeof(target)) VM_REFUSE("target_format");
     uint64_t claim_dev, claim_ino;
-    if (claim_once(dir, boot, argv[2], &claim_dev, &claim_ino)) return 2;
+    if (claim_once(dir, boot, argv[2], &claim_dev, &claim_ino)) VM_REFUSE("claim_once");
     if (vm_pause(dir, "after-claim", argv[2])) return 2;
     char tmp[64];
     if (prepare_temp(dir, target, tmp)) return 2;
