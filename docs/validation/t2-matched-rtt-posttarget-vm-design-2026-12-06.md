@@ -59,7 +59,7 @@ monotonic time, exact original watcher PID/start state, target/done presence,
 UDP intent/owner presence, and stop presence. On failure it archives checked
 target/done/owner receipt prefixes (256 bytes each), bounded 64 KiB RTT and
 UDP flow prefixes with observed sizes, one raw procd snapshot, and the final
-capture summaries/drop counters after the bounded 35-second observers exit.
+capture summaries/drop counters after the bounded 45-second observers exit.
 This added sampling can perturb QEMU timing; its result is diagnostic only.
 The source candidate now has a distinct under-lock, fresh-clock late-skip
 result immediately before `MSG_DONTWAIT sendto`, plus a conservative
@@ -78,6 +78,48 @@ receipts distinguish lease expiry from an owner/lock/namespace refusal without
 granting a second publication attempt. The concurrent 20-tick monitor remains
 diagnostic and may still alter scheduling; an uninstrumented comparator is a
 separate reviewed run if needed.
+
+## Cadence source gate after the short-window diagnostic
+
+Run 47647351074 reached exact STOP, watcher/child/transaction absence,
+service `{}`, network restoration, and two calibrated 45-second captures.
+The fixture's split `[` command then failed before its sequence gate. Offline
+replay of the archived captures shows 86 echoes on each interface, with the
+first observed epochs `0,2,4` rather than contiguous `0,1,2`. The two epoch
+sets match and no echo follows STOP return. The RTT summary records 86 sent,
+217 missed, nine conservative `late_sent`, and exit 2. Relative to the planned
+50 ms slots, independent capture timestamps exceed the 25 ms cutoff for six
+master observations and ten slave observations. Capture time is an observation
+after the send syscall; it does not establish the syscall's exact timestamp.
+No 20pps or physical-cutoff qualification follows from this run.
+
+The source candidate performs two separate full-byte scans of the staged
+`guard.sh` on every send: one after pinning the transaction process's script
+FD and one after pinning the watcher's FD. Both checks happen under the same
+`tx.lock`, along with exact owner, process image, STOP, deadline, and final
+send-cutoff checks. The 200 measured authority calls in the run accumulated
+3.506 s in the broad identity group, including 0.873 s in the two guard
+scans; tail checks took 0.308 s and `sendto` 0.191 s. The broad group needs
+more attribution before changing a safety check.
+
+First instrument a bounded in-memory VM trace per attempted epoch: planned
+and latest times; authorization entry; separate receipt, owner `/proc/stat`,
+image, transaction guard scan, watcher guard scan, tail, final under-lock
+cutoff, syscall entry/return, and unlock times. Dump the trace only at exit
+to avoid one file write per epoch. Keep both full-byte guard scans and all
+existing authority predicates. Correlate the trace with both independent
+capture timestamp sets and the sender CSV; classify scheduler delay, lock
+contention, `MIN_SEND_GAP`, and authority cost separately.
+
+Only after that attribution, the narrow candidate optimization is a larger
+bounded read buffer for each of the two full guard scans, retaining separate
+temporal observations, pinned stage and proc-FD inode checks, byte-for-byte
+comparison, and EOF checks. A later owner `/proc/stat` consolidation needs a
+proof that each receipt PID/start equals its pinned process image and that
+the image check's before/after live reads cover the removed observation. Do
+not merge the two guard scans or cache mutable receipt/lock state without a
+separate review. All changes retain the shared STOP lock, no-send late skip,
+25 ms final pre-send cutoff, and independent post-send/capture audit.
 
 ## Later modes
 
