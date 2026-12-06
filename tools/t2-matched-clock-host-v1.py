@@ -328,6 +328,22 @@ def local_group_members(pgid: int) -> tuple[int, ...]:
             members.append(int(fields[0]))
     return tuple(sorted(members))
 
+def wait_local_group_quiescent(pgid: int, seconds: float = 2.0) -> bool:
+    """Observe natural ProxyCommand exit; never signal a reaped leader's group."""
+    deadline = time.monotonic() + seconds
+    clear = 0
+    while time.monotonic() < deadline:
+        if not local_group_members(pgid) and group_gone(pgid):
+            clear += 1
+            if clear >= 2:
+                return True
+        else:
+            clear = 0
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(0.1, remaining))
+    return False
+
 def drain_local_group(process: subprocess.Popen, seconds: float = 5.0) -> None:
     """Terminate an exact new-session SSH process group and prove it is gone."""
     if process.poll() is None:
@@ -560,13 +576,15 @@ class Run:
                         raise ClockError("post_fault_communicate_budget")
                 p.communicate(input=payload, timeout=call_timeout)
                 rc = p.returncode
+                if rc in accept:
+                    grace = 2.0 if deadline is None else max(0.0, min(2.0, deadline - time.monotonic() - 5.0))
+                    if grace <= 0 or not wait_local_group_quiescent(p.pid, seconds=grace):
+                        raise ClockError(f"ssh_descendant_alive:{tag}")
                 stdout.flush(); os.fsync(stdout.fileno())
                 stderr.flush(); os.fsync(stderr.fileno())
             raw = out_path.read_bytes()
             if len(raw) > OUTPUT_CAP or err_path.stat().st_size > OUTPUT_CAP or rc not in accept:
                 raise ClockError(f"ssh_failed:{tag}:{rc}")
-            if not group_gone(p.pid):
-                raise ClockError(f"ssh_descendant_alive:{tag}")
             if deadline is not None and time.monotonic() >= deadline:
                 raise ClockError("post_fault_deadline_elapsed")
             return raw
