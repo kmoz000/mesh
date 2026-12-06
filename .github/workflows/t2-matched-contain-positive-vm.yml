@@ -126,6 +126,21 @@ jobs:
           set -e
           test "$path_rc" -eq 0 && test "$ls_rc" -eq 0 &&
             test "$stat_rc" -eq 0 && test "$sha_rc" -eq 0
+          guest_before_sha=$(cut -d' ' -f1 contain_positive-artifacts/mock-guest-sha.out)
+          test "$guest_before_sha" = "$mock_sha"
+          grep -Eq '^[0-9]+:[0-9]+:700:1:[0-9]+$' contain_positive-artifacts/mock-guest-stat.out
+          set +e
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'test -f /tmp/vm-mock-helper && test ! -L /tmp/vm-mock-helper && chown 0:0 /tmp/vm-mock-helper && stat -c "%u:%g:%a:%h:%s" /tmp/vm-mock-helper && sha256sum /tmp/vm-mock-helper' \
+            > contain_positive-artifacts/mock-guest-chown.out 2> contain_positive-artifacts/mock-guest-chown.err
+          chown_rc=$?
+          printf 'chown_rc=%s\n' "$chown_rc" > contain_positive-artifacts/mock-guest-chown-status.txt
+          set -e
+          test "$chown_rc" -eq 0
+          test "$(wc -l < contain_positive-artifacts/mock-guest-chown.out)" -eq 2
+          head -n 1 contain_positive-artifacts/mock-guest-chown.out | grep -Eq '^0:0:700:1:[0-9]+$'
+          guest_after_sha=$(tail -n 1 contain_positive-artifacts/mock-guest-chown.out | cut -d' ' -f1)
+          test "$guest_after_sha" = "$mock_sha"
           guest_mock_sha=$(timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
             'test -f /tmp/vm-mock-helper && test ! -L /tmp/vm-mock-helper && test "$(stat -c "%u:%a:%h" /tmp/vm-mock-helper)" = 0:700:1 && sha256sum /tmp/vm-mock-helper' | cut -d' ' -f1)
           printf 'host_sha=%s guest_sha=%s\n' "$mock_sha" "$guest_mock_sha" > contain_positive-artifacts/mock-transfer.txt
