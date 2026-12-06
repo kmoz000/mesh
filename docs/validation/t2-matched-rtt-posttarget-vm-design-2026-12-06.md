@@ -29,8 +29,15 @@ watcher/transaction/RTT child and socket-ready receipts. Require canonical
 root0600 nlink1 `publish.intent`, `launch.target`, `publish.done`,
 `child.rtt.target.ready`, and `launch.ready`, with boot/nonce/arm/ifindex,
 dev:ino and monotonic lead checks. The capture must show the first several
-unique WMIC A/6 epochs at the published schedule, with no source echo before
-the durable target receipt. The observer is independent of the sender CSV.
+unique WMIC A/6 epochs after the published first planned time, with no source
+echo before the durable target receipt. Both interfaces must report the exact
+same contiguous epoch, identifier, source, destination, and nonce records.
+Each interface's timestamps must increase; paired timestamps may differ by
+at most 500 ms. The fixture archives both timestamp series and every paired
+delta. It checks the final packet count against the sender's `sent` summary.
+This records observed timing, without treating capture timestamps as a proof
+of the sender's 25 ms kernel send deadline. The observer is independent of
+the sender CSV.
 
 Issue `stop` through the same fd9 lock after a narrow positive packet window.
 Record stop invocation and return monotonic times. Capture continues for at

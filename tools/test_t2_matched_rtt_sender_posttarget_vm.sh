@@ -363,8 +363,11 @@ num "$target" && [ "$target" -ge "$((commit_return_ns+10000000000))" ] ||
     fail target_lead
 read -r db dn dd di dt < "$state/publish.done" || fail done_shape
 [ "$db" = "$boot" ] && [ "$dn" = "$trial" ] &&
-    [ "$dd:$di" = "$(stat -c '%d:%i' "$state/launch.target")" ] &&
-    [ "$dt" = "$target" ] || fail done_content
+[ "$dd:$di" = "$(stat -c '%d:%i' "$state/launch.target")" ] &&
+    [ "$dt" = "$target" ] &&
+    [ "$(cat "$state/publish.done")" = "$boot $trial $dd $di $target" ] &&
+    [ "$(cat "$state/publish.intent")" = "$boot $trial root" ] ||
+    fail done_content
 printf 'target=%s first_planned=%s last_planned=%s\n' "$target" \
     "$((target-10000000000))" "$((target+19950000000))" > "$out/schedule.txt" || fail schedule
 # The capture is line-buffered by the actor. Require several independent
@@ -422,6 +425,35 @@ for side in master slave; do
 done
 [ "$(grep -c '^echo ' "$out/capture.master")" =
   "$(grep -c '^echo ' "$out/capture.slave")" ] || fail capture_path_mismatch
+for side in master slave; do
+    iface=br-lan; [ "$side" = master ] || iface=eth0
+    awk -v trial="$trial" -v iface="$iface" '
+        $1=="echo" {
+            split($3,t,"="); split($4,e,"="); split($5,b,"=");
+            split($6,id,"="); split($7,src,"="); split($8,dst,"=");
+            split($9,n,"=");
+            if ($2!="interface=" iface || $4!="epoch=" count || $5!="band=6" ||
+                $7!="source=10.98.99.1" ||
+                $8!="destination=10.98.99.2" ||
+                $9!="nonce=" trial || t[1]!="mono_ns" ||
+                t[2]!~/^[0-9]+$/ || t[2]<=last ||
+                id[1]!="id" || id[2]!~/^[0-9]+$/) exit 1;
+            print $4,$5,$6,$7,$8,$9;
+            printf "%.0f\n",t[2];
+            last=t[2]; count++;
+        }
+        END {if(count<5 || count>=600) exit 1}
+    ' "$out/capture.$side" > "$out/capture.$side.mixed" || fail capture_sequence
+    awk 'NR%2==1' "$out/capture.$side.mixed" > "$out/capture.$side.records" || fail capture_records
+    awk 'NR%2==0' "$out/capture.$side.mixed" > "$out/capture.$side.times" || fail capture_times
+done
+cmp -s "$out/capture.master.records" "$out/capture.slave.records" ||
+    fail capture_record_mismatch
+paste "$out/capture.master.times" "$out/capture.slave.times" |
+    awk '{d=$1-$2; if(d<0)d=-d; if(d>500000000)exit 1;
+          printf "epoch=%d master_ns=%.0f slave_ns=%.0f delta_ns=%.0f\n",NR-1,$1,$2,d;
+          count++} END {if(count<5)exit 1}' \
+    > "$out/capture.cross-path" || fail capture_timestamp_mismatch
 for name in flow.rtt.csv flow.rtt.err flow.0.csv flow.0.err; do
     owned "$state/$name" 600 || fail flow_output_identity
     cp "$state/$name" "$out/$name" || fail flow_output_archive
