@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 513f05d2b42ec56647a1018dc3b70e3eb72ce767e1e3c0fc5e6099737ff033ff
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 4a89145d06037a48d763675f3617e8b4a7601d817d75a5425e2dc4bb1b5bd816
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
           python3 - <<'PY'
           import ast
@@ -45,6 +45,18 @@ jobs:
           command -v rsyslogd > fullconfig-artifacts/rsyslog.path
           rsyslogd -v > fullconfig-artifacts/rsyslog.version
           sha256sum "$(command -v rsyslogd)" > fullconfig-artifacts/rsyslog.sha256
+          stat -c '%u:%g:%a:%n' "$(command -v rsyslogd)" > fullconfig-artifacts/rsyslog.binary-stat
+          cat /proc/self/attr/current > fullconfig-artifacts/runner.apparmor-current
+          if command -v aa-status >/dev/null 2>&1; then
+            if sudo aa-status > fullconfig-artifacts/apparmor.status 2> fullconfig-artifacts/apparmor.stderr; then aa_rc=0; else aa_rc=$?; fi
+          else
+            aa_rc=127
+            printf '%s\n' 'aa-status unavailable' > fullconfig-artifacts/apparmor.status
+          fi
+          printf '%s\n' "$aa_rc" > fullconfig-artifacts/apparmor.exit
+          if [ -r /etc/apparmor.d/usr.sbin.rsyslogd ]; then
+            head -c 16384 /etc/apparmor.d/usr.sbin.rsyslogd > fullconfig-artifacts/rsyslog.apparmor-profile
+          fi
           if ip -4 -o addr show > fullconfig-artifacts/netstate.txt; then net_rc=0; else net_rc=$?; fi
           printf '%s\n' "$net_rc" > fullconfig-artifacts/netstate.exit
           test "$net_rc" -eq 0

@@ -399,6 +399,18 @@ def run(stage: Path) -> int:
     logs.mkdir(mode=0o700)
     cfg = stage / "rsyslog.conf"
     write_once(cfg, config(stage))
+    direct = subprocess.run(["/bin/cat", str(cfg)], capture_output=True, timeout=3)
+    info = cfg.lstat()
+    dac = {"uid": info.st_uid, "mode": stat.S_IMODE(info.st_mode),
+           "nlink": info.st_nlink, "runner_uid": os.getuid(),
+           "runner_can_read": os.access(cfg, os.R_OK),
+           "cat_rc": direct.returncode,
+           "cat_matches": direct.stdout == cfg.read_bytes(),
+           "parent_mode": stat.S_IMODE(stage.lstat().st_mode),
+           "parent_uid": stage.lstat().st_uid}
+    write_once(stage / "config-dac.json", (json.dumps(dac, sort_keys=True) + "\n").encode())
+    if not dac["runner_can_read"] or direct.returncode != 0 or not dac["cat_matches"]:
+        fail("config_dac_unreadable")
     reader = PipeReader(stage)
     reader.start()
     proc: subprocess.Popen[bytes] | None = None
