@@ -226,6 +226,27 @@ raw_failure() {
     rc=$1
     [ "$rc" -eq 0 ] && return 0
     printf 'fixture_rc=%s\n' "$rc" > "$out/failure.status" 2>/dev/null || :
+    # Read-only, bounded identity snapshot as close to a publisher refusal
+    # as this guest fixture can take it. The publisher logs /proc/locks at
+    # the actual nonblocking flock refusal, if one occurred.
+    for actor in watcher transaction; do
+        case "$actor" in
+            watcher) actor_pid=${wp:-}; actor_start=${ws:-};;
+            transaction) actor_pid=${tp:-}; actor_start=${ts:-};;
+        esac
+        dest=$out/failure.$actor.fd9
+        printf 'mono_ns=%s pid=%s start=%s\n' \
+            "$(observer_now 2>/dev/null || printf unknown)" \
+            "$actor_pid" "$actor_start" > "$dest.identity" 2>/dev/null || :
+        if [ -n "$actor_pid" ] && [ -n "$actor_start" ] &&
+           live "$actor_pid" "$actor_start"; then
+            stat -Lc '%d:%i:%u:%g:%a:%h:%F' "/proc/$actor_pid/fd/9" \
+                > "$dest.stat" 2>/dev/null || :
+            readlink "/proc/$actor_pid/fd/9" > "$dest.path" 2>/dev/null || :
+            head -c 1024 "/proc/$actor_pid/fdinfo/9" \
+                > "$dest.info" 2>/dev/null || :
+        fi
+    done
     if [ -d "$state" ]; then
         ls -lan "$state" > "$out/failure.state-inventory" 2>/dev/null || :
         ubus -S call service list "{\"name\":\"$service\"}" \

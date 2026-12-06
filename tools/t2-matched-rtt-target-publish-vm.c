@@ -290,13 +290,14 @@ int main(int argc, char **argv) {
     uint64_t vm_child_pid=0,vm_child_start=0,vm_watch_pid=0,vm_watch_start=0;
     uint64_t vm_lock_dev=0,vm_lock_ino=0;
 #define VM_REFUSE(reason) do { \
+    int vm_errno=errno; \
     int64_t vm_stamp=-1; (void)mono_ns(&vm_stamp); \
     fprintf(stderr,"publisher_vm_refuse stage=%s mono_ns=%" PRId64 \
             " expiry_ns=%" PRIu64 " txn=%" PRIu64 "/%" PRIu64 \
             " child=%" PRIu64 "/%" PRIu64 " watch=%" PRIu64 "/%" PRIu64 \
-            " lock=%" PRIu64 "/%" PRIu64 "\n",reason,vm_stamp,vm_expiry, \
+            " lock=%" PRIu64 "/%" PRIu64 " errno=%d\n",reason,vm_stamp,vm_expiry, \
             vm_txn_pid,vm_txn_start,vm_child_pid,vm_child_start, \
-            vm_watch_pid,vm_watch_start,vm_lock_dev,vm_lock_ino); \
+            vm_watch_pid,vm_watch_start,vm_lock_dev,vm_lock_ino,vm_errno); \
     return 2; \
 } while(0)
 #else
@@ -325,7 +326,27 @@ int main(int argc, char **argv) {
     if (fstat(dir, &st) || !S_ISDIR(st.st_mode) || st.st_uid || st.st_gid ||
         (st.st_mode & 07777) != 0700 || (uint64_t)st.st_dev != dev || (uint64_t)st.st_ino != ino) VM_REFUSE("state_identity");
     int lock = openat(dir, "tx.lock", O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
-    if (lock < 0 || regular_owned(lock, 0600, lock_dev, lock_ino) || flock(lock, LOCK_EX | LOCK_NB)) VM_REFUSE("lock_acquire");
+    if (lock < 0) VM_REFUSE("lock_open");
+    if (regular_owned(lock, 0600, lock_dev, lock_ino)) VM_REFUSE("lock_identity");
+    if (flock(lock, LOCK_EX | LOCK_NB)) {
+        int lock_errno=errno;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+        if (lock_errno==EWOULDBLOCK || lock_errno==EAGAIN) {
+            int locks=open("/proc/locks", O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+            fprintf(stderr,"publisher_vm_locks expected_dev=%" PRIu64
+                    " expected_ino=%" PRIu64 " open_errno=%d\n",
+                    lock_dev,lock_ino,locks<0?errno:0);
+            if (locks>=0) {
+                char raw[16384]; ssize_t got=read(locks,raw,sizeof(raw));
+                if (got>0) (void)fwrite(raw,1,(size_t)got,stderr);
+                fprintf(stderr,"\npublisher_vm_locks_bytes=%zd\n",got);
+                close(locks);
+            }
+        }
+#endif
+        errno=lock_errno;
+        VM_REFUSE("lock_busy_or_error");
+    }
     if (same_lock(dir, lock_dev, lock_ino) ||
         empty_owned(dir, "active") ||
         absent(dir, "stop.request") || absent(dir, "quarantine") ||
