@@ -246,23 +246,62 @@ replace|symlink)
     printf 'armed\n' > "$marker"
     start_pub
     wait_entered after-temp
-    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] || fail claim_prior
-    oldino=$(stat -c '%i' "$state/publish.intent") || fail claim_ino
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
+        [ "$(cat "$state/publish.intent")" = "$boot $nonce root" ] || fail claim_prior
+    oldpair=$(stat -c '%d:%i' "$state/publish.intent") || fail claim_ino
     cp "$state/publish.intent" "$out/claim.original" || fail claim_copy
+    sha256sum "$out/claim.original" > "$out/claim.original.sha256" || fail claim_sha
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail target_prior
+    tmp="$state/launch.target.tmp.$pub_pid"
+    [ -f "$tmp" ] && [ ! -L "$tmp" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$tmp")" = 0:0:600:1 ] || fail temp_prior
+    read -r tb tn ta ti tt < "$tmp" || fail temp_read
+    [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$ta" = A ] &&
+        [ "$ti" = "$idx" ] && num "$tt" &&
+        [ "$(cat "$tmp")" = "$tb $tn $ta $ti $tt" ] || fail temp_shape
     if [ "$mode" = replace ]; then
         cp "$out/claim.original" "$state/publish.intent.replacement" || fail claim_replace
-        [ "$(stat -c '%i' "$state/publish.intent.replacement")" != "$oldino" ] || fail claim_same_inode
+        newpair=$(stat -c '%d:%i' "$state/publish.intent.replacement") || fail claim_new_ino
+        [ "$newpair" != "$oldpair" ] &&
+            [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent.replacement")" = 0:0:600:1 ] &&
+            cmp -s "$out/claim.original" "$state/publish.intent.replacement" || fail claim_new_identity
         mv -f "$state/publish.intent.replacement" "$state/publish.intent" || fail claim_replace
+        [ "$(stat -c '%d:%i' "$state/publish.intent")" = "$newpair" ] &&
+            cmp -s "$out/claim.original" "$state/publish.intent" || fail claim_replacement_identity
+        printf 'old=%s new=%s\n' "$oldpair" "$newpair" > "$out/claim.inodes"
+        printf '%s %s\n' "$pub_pid" "$pub_start" > "$out/publisher.pidstart"
     else
         printf 'external_sentinel\n' > "$out/external"
         before=$(sha256sum "$out/external") || fail sentinel_hash
         rm "$state/publish.intent" || fail claim_remove
         ln -s "$out/external" "$state/publish.intent" || fail claim_symlink
     fi
+    read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail claim_prepare_read
+    [ "$pb" = "$boot" ] && [ "$pn" = "$nonce" ] && [ "$pr" = root ] &&
+        num "$prepared" && num "$expiry" &&
+        [ "$expiry" -eq "$((prepared+6000000000))" ] &&
+        [ "$(cat "$state/launch.prepare")" = "$pb $pn $pr $prepared $expiry" ] || fail claim_prepare_shape
+    release_now=$($bin clock) || fail claim_release_clock
+    num "$release_now" && [ "$release_now" -lt "$expiry" ] &&
+        [ "$((tt-release_now))" -ge 11000000000 ] || fail claim_release_late
+    printf '%s %s %s %s %s\n' "$prepared" "$expiry" "$release_now" "$tt" "$((tt-release_now))" > "$out/admission.ns"
+    live "$pub_pid" "$pub_start" || fail pub_changed_before_release
     rm "$marker" || fail pause_release
-    if wait "$pub_pid"; then fail replaced_passed; fi
+    if wait "$pub_pid"; then fail replaced_passed; else publish_rc=$?; fi
+    printf '%s\n' "$publish_rc" > "$out/publish.rc"
+    [ "$publish_rc" -eq 2 ] || fail replaced_rc
+    gone "$pub_pid" "$pub_start" || fail pub_not_gone
     pub_pid=
     [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail replaced_target
+    if [ "$mode" = replace ]; then
+        cp "$state/publish.intent" "$out/claim.replaced" || fail claim_replaced_archive
+        stat -c '%u:%g:%a:%h:%s:%d:%i' "$state/publish.intent" > "$out/claim.replaced.stat" || fail claim_replaced_stat
+        sha256sum "$state/publish.intent" > "$out/claim.replaced.sha256" || fail claim_replaced_sha
+        cp "$tmp" "$out/launch.target.tmp" || fail temp_archive
+        stat -c '%u:%g:%a:%h:%s' "$tmp" > "$out/launch.target.tmp.stat" || fail temp_stat
+        sha256sum "$tmp" > "$out/launch.target.tmp.sha256" || fail temp_sha
+    fi
     if [ "$mode" = symlink ]; then [ "$(sha256sum "$out/external")" = "$before" ] || fail external_write; fi
     repeat_refused;;
 malformed-marker)
