@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     env:
-      TEST_MODE: symlink
+      TEST_MODE: broken-symlink
     steps:
       - uses: actions/checkout@v4
       - name: Pin source and build VM-only static AArch64 publisher
@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TEST_MODE" in
-            normal|partial-claim|after-claim|after-temp|expire|replace|symlink|malformed-marker|timeout|fail-post-link) :;;
+            normal|partial-claim|after-claim|after-temp|expire|replace|symlink|broken-symlink|malformed-marker|timeout|fail-post-link) :;;
             *) exit 2;;
           esac
           mkdir -p publisher-artifacts
@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           case "$TEST_MODE" in
-            normal|partial-claim|after-claim|after-temp|expire|replace|symlink|malformed-marker|timeout|fail-post-link) :;;
+            normal|partial-claim|after-claim|after-temp|expire|replace|symlink|broken-symlink|malformed-marker|timeout|fail-post-link) :;;
             *) exit 2;;
           esac
           base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
@@ -137,6 +137,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: t2-matched-rtt-publisher-symlink-vm
+          name: t2-matched-rtt-publisher-broken-symlink-vm
           path: publisher-artifacts/
           if-no-files-found: error
