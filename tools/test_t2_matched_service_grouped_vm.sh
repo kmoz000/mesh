@@ -395,11 +395,16 @@ EOF
         > "$out/$trial-arm-stop-order.txt" ||
         fail relay_order_receipt
     num "$stop_requested_ms" &&
-        [ "$stop_requested_ms" -ge "$arm_started_ms" ] &&
-        [ "$((stop_requested_ms-arm_started_ms))" -lt 5000 ] &&
+        [ "$pause_observed_ms" -ge "$arm_started_ms" ] &&
+        [ "$stop_invoked_ms" -ge "$pause_observed_ms" ] &&
+        [ "$stop_requested_ms" -ge "$stop_invoked_ms" ] &&
+        [ "$((stop_requested_ms-pause_observed_ms))" -lt 5000 ] &&
+        [ ! -s "$out/$trial-arm.err" ] &&
         live "$arm_pid" "$arm_start" || fail relay_arm_before_request
     [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] ||
         fail relay_stop_lost
+    [ ! -e "$state/child.5.owner" ] && [ ! -L "$state/child.5.owner" ] ||
+        fail relay_second_owner
     rm "$pause_relay" || fail relay_pause_release
     wait "$stop_pid" || fail relay_stop
     if wait "$arm_pid"; then fail relay_arm_false_success; fi
