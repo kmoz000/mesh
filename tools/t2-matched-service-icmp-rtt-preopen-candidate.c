@@ -77,6 +77,18 @@ struct logger {
     int64_t last_sent_ns;
 };
 static struct rtt_send_authority send_authority={.dir=-1,.lock=-1};
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+/* Fixed-size VM-only trace; the hot path stores values in memory and all
+ * diagnostic output is deferred until the sender exits. */
+struct rtt_vm_epoch_trace {
+    int64_t planned_ns,latest_ns,decision_ns,earliest_ns;
+    int64_t auth_return_ns,sent_record_ns;
+    struct rtt_vm_auth_trace auth;
+    int64_t result;
+    unsigned outcome; /* 1 precheck miss, 2 locked late skip, 3 refusal, 4 sent */
+};
+static struct rtt_vm_epoch_trace vm_epochs[EPOCHS];
+#endif
 
 static volatile sig_atomic_t interrupted;
 static volatile sig_atomic_t signal_seen;
@@ -283,12 +295,22 @@ static int run(struct logger *log) {
             struct probe *row = &log->rows[log->next];
             unsigned index = row->band == 6 ? 0U : 1U;
             int64_t earliest = log->last_sent_ns + MIN_SEND_GAP_NS;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+            struct rtt_vm_epoch_trace *trace=&vm_epochs[log->next];
+            trace->planned_ns=row->planned_ns;
+            trace->latest_ns=row->planned_ns+MAX_LATE_NS;
+            trace->decision_ns=now;
+            trace->earliest_ns=earliest;
+#endif
             if (log->last_sent_ns > 0 && now < earliest &&
                 earliest <= row->planned_ns + MAX_LATE_NS) break;
             if (now - row->planned_ns > MAX_LATE_NS ||
                 (log->last_sent_ns > 0 &&
                  earliest > row->planned_ns + MAX_LATE_NS)) {
                 row->status = 3; log->missed++;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+                trace->outcome=1;
+#endif
             } else {
                 uint8_t packet[PACKET_BYTES];
                 write_request(log, log->next, packet);
@@ -297,8 +319,16 @@ static int run(struct logger *log) {
                     (struct sockaddr *)&log->path[index].peer,
                     sizeof(log->path[index].peer),&interrupted,
                     row->planned_ns+MAX_LATE_NS);
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+                trace->auth_return_ns=mono_ns();
+                trace->auth=send_authority.vm_trace;
+                trace->result=sent;
+#endif
                 if (sent == -2) {
                     row->status = 3; log->missed++;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+                    trace->outcome=2;
+#endif
                     log->next++;
                     now = mono_ns();
                     if (now < 0) interrupted = 1;
@@ -306,12 +336,19 @@ static int run(struct logger *log) {
                 }
                 if (sent != (ssize_t)sizeof(packet)) {
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
+                    trace->outcome=3;
+#endif
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
                     fprintf(stderr,"icmp_rtt_vm_send_refusal epoch=%u rc=%zd stage=%u errno=%d\n",
                             log->next,sent,send_authority.vm_last_stage,errno);
 #endif
                     interrupted = 1; break;
                 }
                 row->sent_ns = mono_ns();
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+                trace->sent_record_ns=row->sent_ns;
+                trace->outcome=4;
+#endif
                 if (row->sent_ns < 0) { interrupted = 1; break; }
                 log->last_sent_ns = row->sent_ns;
                 log->sent++;
@@ -363,6 +400,30 @@ static int output(const struct logger *log, int run_status) {
                send_authority.vm_identity_ns,send_authority.vm_guard_scan_ns,
                send_authority.vm_tail_ns,send_authority.vm_sendto_ns,
                send_authority.vm_unlock_ns)<0) return 2;
+    for(unsigned epoch=0;epoch<EPOCHS;epoch++) {
+        const struct rtt_vm_epoch_trace *t=&vm_epochs[epoch];
+        const struct rtt_vm_auth_trace *a=&t->auth;
+        if(!t->outcome) continue;
+        if(fprintf(stderr,"icmp_rtt_vm_epoch e=%u outcome=%u "
+                   "planned=%" PRId64 " latest=%" PRId64
+                   " decision=%" PRId64 " earliest=%" PRId64
+                   " auth_start=%" PRId64 " lock=%" PRId64
+                   " receipts=%" PRId64 " owners=%" PRId64
+                   " images=%" PRId64 " txn_scan=%" PRId64
+                   " watch_scan=%" PRId64 " state=%" PRId64
+                   " tail=%" PRId64 " cutoff=%" PRId64
+                   " syscall_return=%" PRId64 " unlock=%" PRId64
+                   " auth_return=%" PRId64 " sent_record=%" PRId64
+                   " busy=%u result=%" PRId64 "\n",
+                   epoch,t->outcome,t->planned_ns,t->latest_ns,
+                   t->decision_ns,t->earliest_ns,a->start_ns,a->lock_ns,
+                   a->receipts_ns,a->owners_ns,a->images_ns,
+                   a->transaction_scan_ns,a->watcher_scan_ns,a->state_ns,
+                   a->tail_ns,a->cutoff_ns,a->syscall_return_ns,a->unlock_ns,
+                   t->auth_return_ns,t->sent_record_ns,a->busy_retries,
+                   t->result)<0) return 2;
+    }
+    if(fflush(stderr)||ferror(stderr)) return 2;
 #endif
     return run_status;
 }

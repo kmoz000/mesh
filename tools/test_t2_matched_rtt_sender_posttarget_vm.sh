@@ -274,7 +274,9 @@ raw_failure() {
         for name in flow.rtt.csv flow.rtt.err flow.0.csv flow.0.err; do
             if [ -f "$state/$name" ] && [ ! -L "$state/$name" ]; then
                 stat -c '%s' "$state/$name" > "$out/failure.$name.size" 2>/dev/null || :
-                head -c 65536 "$state/$name" > "$out/failure.$name.prefix" 2>/dev/null || :
+                limit=65536
+                [ "$name" != flow.rtt.err ] || limit=524288
+                head -c "$limit" "$state/$name" > "$out/failure.$name.prefix" 2>/dev/null || :
             fi
         done
     fi

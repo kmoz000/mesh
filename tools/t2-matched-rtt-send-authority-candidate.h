@@ -27,6 +27,14 @@ struct rtt_proc_image {
     unsigned char cmdline[RTT_AUTH_CMDLINE];
     size_t cmdline_len;
 };
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+struct rtt_vm_auth_trace {
+    int64_t start_ns, lock_ns, receipts_ns, owners_ns, images_ns;
+    int64_t transaction_scan_ns, watcher_scan_ns, state_ns, tail_ns;
+    int64_t cutoff_ns, syscall_return_ns, unlock_ns;
+    unsigned busy_retries;
+};
+#endif
 struct rtt_send_authority {
     int dir, lock;
     dev_t dir_dev, lock_dev, identity_dev, target_dev, done_dev;
@@ -50,6 +58,7 @@ struct rtt_send_authority {
     uint64_t vm_lock_wait_ns,vm_identity_ns,vm_guard_scan_ns;
     uint64_t vm_tail_ns,vm_sendto_ns,vm_unlock_ns,vm_calls;
     unsigned vm_last_stage,vm_measuring;
+    struct rtt_vm_auth_trace vm_trace;
 #endif
 };
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
@@ -607,6 +616,7 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
     }
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
     vm_after_lock=rtt_vm_now();
+    a->vm_trace.lock_ns=vm_after_lock;
     a->vm_last_stage=2;
 #endif
     if(fstat(a->lock,&fdst)||!S_ISREG(fdst.st_mode)||fdst.st_uid||fdst.st_gid||
@@ -634,19 +644,34 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
        rtt_auth_same(a->dir,"child.rtt.target.ready",a->target_ready,
                      a->target_ready_dev,a->target_ready_ino)||
        rtt_auth_same(a->dir,"child.rtt.approved",a->child,
-                     a->approval_dev,a->approval_ino)||
-       rtt_auth_owner(a->child,a->boot,a->nonce,0,(uint64_t)getpid())||
+                     a->approval_dev,a->approval_ino)) goto fail;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    a->vm_trace.receipts_ns=rtt_vm_now();
+#endif
+    if(rtt_auth_owner(a->child,a->boot,a->nonce,0,(uint64_t)getpid())||
        rtt_auth_owner(a->transaction,a->boot,a->nonce,1,0)||
-       rtt_auth_owner(a->watcher,a->boot,a->nonce,0,0)||
-       rtt_auth_image_same(&a->child_image)||
+       rtt_auth_owner(a->watcher,a->boot,a->nonce,0,0)) goto fail;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    a->vm_trace.owners_ns=rtt_vm_now();
+#endif
+    if(rtt_auth_image_same(&a->child_image)||
        rtt_auth_image_same(&a->transaction_image)||
        rtt_auth_image_same(&a->watcher_image)||
        rtt_auth_child_image(&a->child_image,a->nonce)||
        rtt_auth_guard_image(&a->transaction_image,"transact",a->nonce)||
-       rtt_auth_guard_image(&a->watcher_image,"watch",a->nonce)||
-       rtt_auth_guard_fd_same(a,&a->transaction_image)||
-       rtt_auth_guard_fd_same(a,&a->watcher_image)||
-       rtt_auth_same(a->dir,"launch.target",a->target,
+       rtt_auth_guard_image(&a->watcher_image,"watch",a->nonce)) goto fail;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    a->vm_trace.images_ns=rtt_vm_now();
+#endif
+    if(rtt_auth_guard_fd_same(a,&a->transaction_image)) goto fail;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    a->vm_trace.transaction_scan_ns=rtt_vm_now();
+#endif
+    if(rtt_auth_guard_fd_same(a,&a->watcher_image)) goto fail;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    a->vm_trace.watcher_scan_ns=rtt_vm_now();
+#endif
+    if(rtt_auth_same(a->dir,"launch.target",a->target,
                      a->target_dev,a->target_ino)||
        rtt_auth_same(a->dir,"publish.done",a->done,
                      a->done_dev,a->done_ino)||
@@ -655,6 +680,7 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
        rtt_auth_absent(a->dir,"quarantine")) goto fail;
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
     vm_after_identity=rtt_vm_now();
+    a->vm_trace.state_ns=vm_after_identity;
     a->vm_last_stage=3;
 #endif
     char boot[RTT_AUTH_LINE]; struct stat st;
@@ -682,6 +708,7 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
        tv!=(uint64_t)a->target_ns) goto fail;
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
     int64_t vm_after_tail=rtt_vm_now();
+    a->vm_trace.tail_ns=vm_after_tail;
     rtt_vm_add(&a->vm_lock_wait_ns,vm_before_lock,vm_after_lock);
     rtt_vm_add(&a->vm_identity_ns,vm_after_lock,vm_after_identity);
     rtt_vm_add(&a->vm_tail_ns,vm_after_identity,vm_after_tail);
@@ -697,10 +724,17 @@ static ssize_t rtt_auth_send(struct rtt_send_authority *a,int fd,
                               const struct sockaddr *peer,socklen_t peer_len,
                               const volatile sig_atomic_t *interrupted,
                               int64_t latest_ns) {
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    memset(&a->vm_trace,0,sizeof(a->vm_trace));
+    a->vm_trace.start_ns=rtt_vm_now();
+#endif
     for(;;) {
         int check=rtt_auth_lock_and_check(a);
         if(check==0) break;
         if(check!=-2) return -1;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+        a->vm_trace.busy_retries++;
+#endif
         if(*interrupted) return -1;
         int64_t waiting_now=0;
         if(rtt_auth_clock(&waiting_now)) return -1;
@@ -711,6 +745,9 @@ static ssize_t rtt_auth_send(struct rtt_send_authority *a,int fd,
     if(*interrupted) { flock(a->lock,LOCK_UN); return -1; }
     int64_t before_send=0;
     if(rtt_auth_clock(&before_send)) { flock(a->lock,LOCK_UN); return -1; }
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    a->vm_trace.cutoff_ns=before_send;
+#endif
     if(before_send>latest_ns) {
         if(flock(a->lock,LOCK_UN)) return -1;
         return -2; /* No syscall: the epoch missed its physical send cutoff. */
@@ -719,10 +756,12 @@ static ssize_t rtt_auth_send(struct rtt_send_authority *a,int fd,
     ssize_t sent=sendto(fd,packet,size,MSG_DONTWAIT,peer,peer_len);
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
     int64_t vm_after_send=rtt_vm_now();
+    a->vm_trace.syscall_return_ns=vm_after_send;
 #endif
     if(flock(a->lock,LOCK_UN)) return -1;
 #ifdef T2_RTT_POSTTARGET_VM_DIAG
     int64_t vm_after_unlock=rtt_vm_now();
+    a->vm_trace.unlock_ns=vm_after_unlock;
     rtt_vm_add(&a->vm_sendto_ns,before_send,vm_after_send);
     rtt_vm_add(&a->vm_unlock_ns,vm_after_send,vm_after_unlock);
 #endif
