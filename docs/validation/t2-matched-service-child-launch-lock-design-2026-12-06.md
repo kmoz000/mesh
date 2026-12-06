@@ -2,10 +2,17 @@
 
 The disposable RTT trace in run 47652087344 has 61 no-send late skips that
 never acquired `tx.lock`. They occur in bursts at epochs 45–91, 94–98 and
-141–149. The first burst overlaps the root watcher entering `child_launch 0`:
-its VM bracket records lock acquisition at 78.770 s and the preopen-ready
-check at 79.630 s. The failure archive retained only the first 256 bytes of
-that bracket, so it does not prove the exact lock release or all holders.
+141–149. The first archive retained only the first 256 bytes of the watcher
+bracket. Run 47653230415 archived the full 400-byte bracket with exact live
+watcher PID 3678/start 5316: lock acquired at 76.800 s, target read at
+77.040 s, preopen ready at 77.670 s, intent committed at 77.890 s, child
+approved at 79.210 s, and lock released at 79.320 s. The measured hold was
+2.520 s; the intent-to-approval wait occupied 1.320 s of it. The run's RTT
+no-lock skips in epochs 51–98 fall inside this interval. Earlier skips and
+later bursts still need independent holder attribution. The run failed the
+unchanged noncontiguous `capture_sequence` gate; intentional STOP, exact
+child/transaction/watcher terminal checks, service absence, and network
+cleanup passed. It is a lock-hold diagnosis, not cadence qualification.
 
 The current guard keeps `tx.lock` while it writes the immutable intent,
 forks the child, waits up to three one-second polls for `child.0.owner`, and
@@ -43,16 +50,36 @@ qualify any loaded operation.
    stop/drain path. If approval won, STOP serializes after it and drains the
    exact child.
 4. The child must verify its own PID/start, approval, stop/deadline and target
-   immediately before exec. A check-to-exec race against STOP remains a
-   separate safety proof: the UDP helper currently has no shared-lock
-   admission at its first send. This design does not authorize a live arm
-   until that gap is bounded or closed.
+   immediately before exec. The present shell check followed by `exec` is
+   insufficient: STOP can commit between them. A candidate UDP helper must
+   inherit the exact pinned `tx.lock` descriptor through exec, prove that it
+   refers to the immutable state lock, acquire it, and repeat exact STOP,
+   boot/nonce, child and watcher generation, target/guardian, and deadline
+   checks before any packet. It must hold that same lock through each
+   nonblocking send syscall, then release it. If STOP wins before helper
+   admission, no send occurs; if a send wins, STOP waits for its bounded
+   syscall and then prevents every later send. No inherited descriptor may
+   bypass the helper's own inode and authority checks. The current production
+   UDP helper has no such shared-lock send authority, so the check-to-exec
+   gap remains a live blocker even if the watcher lock hold is shortened.
+
+The two-phase transition itself must not classify the child as safe merely
+because the parent saw a receipt. A fork with no canonical owner is retained
+as an unresolved intent and quarantine, while known exact children are
+drained. The post-wait lock acquisition must use a bounded wait that cannot
+extend the guardian or target admission window. A failed reacquisition or
+identity check writes no approval and enters the same expected-stop or
+quarantine path. The stage and tombstone remain for same-boot no-replay.
 
 Fresh-guest faults must pause after fork/before owner, after owner/before
 approval, and after approval/before exec; make STOP win and approval win in
-separate runs; SIGKILL watcher in each gap; inject malformed/missing owner,
-same-name procd respawn, caller loss and deadline expiry. Each run must prove
-no replay, no false `stopped`/`disarmed`, exact known PID/start terminal,
-service generation and network restoration. Keep the 47.5 ms RTT gap, both
-full guard scans, physical cutoff and loaded live admission unchanged while
-this protocol is reviewed.
+separate runs. Also test STOP at helper admission and at the send boundary,
+SIGKILL watcher in each gap, malformed/missing/late owner, same-name procd
+respawn, caller loss, lock inode replacement, and deadline expiry. Record
+exact fork PID/start, intent and approval bytes, lock acquisition/release,
+STOP commit, helper admission and packet capture so the ordering is
+independently checkable. Each run must prove no replay, no false
+`stopped`/`disarmed`, exact known PID/start terminal, service generation and
+network restoration. Keep the 47.5 ms RTT gap, both full guard scans,
+physical cutoff and loaded live admission unchanged while this protocol is
+reviewed.
