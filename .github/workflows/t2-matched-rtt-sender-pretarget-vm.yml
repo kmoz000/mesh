@@ -35,10 +35,10 @@ jobs:
           test "$(sha256sum tools/t2-matched-rtt-send-authority-candidate.h | cut -d' ' -f1)" = 19be9de0749e90ca17aae20b1bb512bf3a80001b47cffe9e97759befab938cd6
           test "$(sha256sum tools/t2-matched-rtt-lockfd-vm.c | cut -d' ' -f1)" = 6e05dd61c1d2edbb442ca77c7f931eef7803878babc77281315bb6fac6907efc
           test "$(sha256sum tools/t2-matched-service-vm-native-mock.c | cut -d' ' -f1)" = 5611b164bd97242544276a9948de91e840219951867c555c6c854c85a20d9670
-          test "$(sha256sum tools/t2-matched-rtt-packet-observer-vm.c | cut -d' ' -f1)" = e78bc9413e7f916bb5f7343f276bc2aa17fdf5fdd9fa90595a6bf44e4ba0b830
+          test "$(sha256sum tools/t2-matched-rtt-packet-observer-vm.c | cut -d' ' -f1)" = a769958c2b19453aa835d4d7a6b14124f0e02d8a66dd578bfbe0df1a5f5617ad
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 231c56e781019b81dc2bb34edfb70405e164257eafb89bc51ce41c45a5b74e9e
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
-          test "$(sha256sum tools/test_t2_matched_rtt_sender_pretarget_vm.sh | cut -d' ' -f1)" = d746e761a5e75a4b6bf881aec69d3d672a851e8d8922f7bf1212f4a33fb980c6
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_pretarget_vm.sh | cut -d' ' -f1)" = 20eaa7d6726acd40e0edfd89acd9bb6eeebeb48c884212f52801953a8bc1cd2f
           sh -n tools/test_t2_matched_rtt_sender_pretarget_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
@@ -93,7 +93,7 @@ jobs:
           done
           test "$ready" = yes
           set +e
-          "${sshv[@]}" 'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update && opkg install ip-full coreutils-stat' \
+          "${sshv[@]}" 'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update && opkg install ip-full ip-bridge coreutils-stat' \
             > pretarget-artifacts/guest-packages.stdout 2> pretarget-artifacts/guest-packages.stderr
           package_rc=$?
           set -e
@@ -135,13 +135,21 @@ jobs:
           test -s "$raw/service.active.json" && test "$(cat "$raw/service.terminal.json")" = '{}'
           test "$(cat "$raw/transaction.rc")" -ne 0
           for item in child transaction watcher; do grep -Eq '^[0-9]+ [0-9]+ absent$' "$raw/terminal.$item.proc"; done
-          grep -Eq '^icmp_source_packets=0 other_icmp=0 start_ns=[0-9]+ end_ns=[0-9]+$' "$raw/observer.pretarget"
+          for side in master slave; do
+            iface=br-lan; test "$side" = master || iface=eth0
+            grep -Eq "^interface=$iface icmp_source_packets=0 other_icmp=0 start_ns=[0-9]+ end_ns=[0-9]+$" "$raw/observer.$side.pretarget"
+          done
           for role in watcher transaction; do
             case "$(cat "$raw/$role/fd9.type")" in 'regular file'|'regular empty file') :;; *) exit 1;; esac
             cmp -s "$raw/$role/fd9.stat" "$raw/lock.stat"
             grep -q '^flags:' "$raw/$role/fd9.info"
           done
-          test "$(cat "$raw/calibration.rc")" -eq 3
+          test -s "$raw/calibration.route" && test -f "$raw/calibration.fdb.before"
+          grep -Eq '^master=[03] slave=[03]$' "$raw/calibration.observer.rc"
+          grep -Eq '^interface=br-lan icmp_source_packets=[1-9][0-9]* ' "$raw/observer.master.calibration" ||
+            grep -Eq '^interface=eth0 icmp_source_packets=[1-9][0-9]* ' "$raw/observer.slave.calibration"
+          cmp -s "$raw/addr.before" "$raw/addr.after"
+          cmp -s "$raw/route.before" "$raw/route.after"
           (cd pretarget-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > pretarget-artifacts/SHA256SUMS
           (cd pretarget-artifacts && sha256sum -c SHA256SUMS)
       - name: Always upload raw VM evidence

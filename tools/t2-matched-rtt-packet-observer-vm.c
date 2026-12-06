@@ -24,10 +24,10 @@ static int64_t mono_ns(void) {
     return (int64_t)ts.tv_sec*1000000000LL+ts.tv_nsec;
 }
 int main(int argc,char **argv) {
-    if(argc!=3||strcmp(argv[1],"br-lan")) return 2;
+    if(argc!=3||(strcmp(argv[1],"br-lan")&&strcmp(argv[1],"eth0"))) return 2;
     char *end=NULL; errno=0; long seconds=strtol(argv[2],&end,10);
     if(errno||!end||*end||seconds<1||seconds>15) return 2;
-    unsigned ifindex=if_nametoindex("br-lan");
+    unsigned ifindex=if_nametoindex(argv[1]);
     if(!ifindex||access("/sys/class/net/eth5",F_OK)==0||
        access("/sys/class/net/wmbhsta0",F_OK)==0||
        access("/tmp/wmesh-disposable-vm-authorized",R_OK)) return 2;
@@ -72,8 +72,8 @@ int main(int argc,char **argv) {
         now=mono_ns(); if(now<0) { close(fd); return 2; }
     }
     close(fd);
-    if(printf("icmp_source_packets=%u other_icmp=%u start_ns=%lld end_ns=%lld\n",
-              count,other,(long long)started,(long long)now)<0||
+    if(printf("interface=%s icmp_source_packets=%u other_icmp=%u start_ns=%lld end_ns=%lld\n",
+              argv[1],count,other,(long long)started,(long long)now)<0||
        fflush(stdout)) return 2;
     return count?3:0;
 }

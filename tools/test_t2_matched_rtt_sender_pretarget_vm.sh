@@ -171,6 +171,13 @@ for f in "$guard_src" "$init_src" "$lockfd_src" "$candidate_src" \
     owned "$f" 700 || fail source_identity
 done
 mkdir -m 0700 "$out" || fail output_dir
+set -- /sys/class/net/br-lan/brif/*
+[ "$#" -eq 1 ] && [ "$1" = /sys/class/net/br-lan/brif/eth0 ] &&
+    [ "$(readlink -f /sys/class/net/eth0/master)" = "$(readlink -f /sys/class/net/br-lan)" ] ||
+    fail bridge_slave_identity
+ls -ldn /sys/class/net/br-lan/brif /sys/class/net/br-lan/brif/eth0 \
+    > "$out/bridge-slave.stat" || fail bridge_slave_archive
+ip -o link show dev eth0 > "$out/eth0.link" || fail bridge_slave_archive
 ip -4 -o addr show dev br-lan > "$out/addr.before" || fail addr_before
 ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/route.before" || fail route_before
 ip neigh show to 10.98.99.2 dev br-lan > "$out/neigh6.before" || fail neigh_before
@@ -272,8 +279,10 @@ printf 'watch_registered=%s %s %s %s intent=absent\n' "$wb" "$wn" "$wp" "$ws" \
 ubus -S call service list "{\"name\":\"$service\"}" > "$out/service.active.json" || fail service_active
 grep -q "\"$service\"" "$out/service.active.json" || fail service_missing
 proc_snapshot watcher "$wp" "$ws" || fail watcher_proc
-"$observer_src" br-lan 15 > "$out/observer.pretarget" \
-    2> "$out/observer.pretarget.err" & observer_pid=$!
+"$observer_src" br-lan 15 > "$out/observer.master.pretarget" \
+    2> "$out/observer.master.pretarget.err" & observer_master_pid=$!
+"$observer_src" eth0 15 > "$out/observer.slave.pretarget" \
+    2> "$out/observer.slave.pretarget.err" & observer_slave_pid=$!
 pause=/tmp/wmesh-matched-service-v1-vm-pause-after-transact-owner
 [ ! -e "$pause" ] && [ ! -L "$pause" ] || fail pause_existing
 : > "$pause" || fail pause_create
@@ -316,14 +325,17 @@ cat "$state/transact.owner" > "$out/transact.owner" || fail transact_archive
 socket_observed_ns=$(awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime) || fail clock
 num "$socket_observed_ns" || fail clock
 sleep 3
-if wait "$observer_pid"; then :; else fail observer_nonzero; fi
-cat "$out/observer.pretarget" || fail observer_read
-grep -Eq '^icmp_source_packets=0 other_icmp=0 start_ns=[0-9]+ end_ns=[0-9]+$' \
-    "$out/observer.pretarget" || fail packet_seen
-sed -n 's/.* end_ns=\([0-9][0-9]*\)$/\1/p' "$out/observer.pretarget" \
-    > "$out/observer.end_ns" || fail observer_end
-end_ns=$(cat "$out/observer.end_ns") || fail observer_end
-num "$end_ns" && [ "$end_ns" -ge "$((socket_observed_ns+3000000000))" ] || fail observer_window
+if wait "$observer_master_pid"; then :; else fail observer_master_nonzero; fi
+if wait "$observer_slave_pid"; then :; else fail observer_slave_nonzero; fi
+for side in master slave; do
+    iface=br-lan; [ "$side" != slave ] || iface=eth0
+    grep -Eq "^interface=$iface icmp_source_packets=0 other_icmp=0 start_ns=[0-9]+ end_ns=[0-9]+$" \
+        "$out/observer.$side.pretarget" || fail packet_seen
+    sed -n 's/.* end_ns=\([0-9][0-9]*\)$/\1/p' "$out/observer.$side.pretarget" \
+        > "$out/observer.$side.end_ns" || fail observer_end
+    end_ns=$(cat "$out/observer.$side.end_ns") || fail observer_end
+    num "$end_ns" && [ "$end_ns" -ge "$((socket_observed_ns+3000000000))" ] || fail observer_window
+done
 [ ! -e "$state/launch.target" ] && [ ! -e "$state/publish.done" ] &&
     [ ! -e "$state/child.rtt.target.ready" ] &&
     live "$cp" "$cs" && live "$tp" "$ts" && live "$wp" "$ws" || fail pretarget_state
@@ -377,15 +389,32 @@ for name in stop.request stopped disarmed watch.ready watch.pre-stop \
 done
 printf 'stop_invoked_ns=%s socket_observed_ns=%s\n' \
     "$stop_invoked_ns" "$socket_observed_ns" > "$out/ordered-times.txt" || fail order_archive
-"$observer_src" br-lan 3 > "$out/observer.calibration" \
-    2> "$out/observer.calibration.err" & calibration_pid=$!
+ip -4 route get 192.168.1.2 from 10.98.99.1 > "$out/calibration.route" || fail calibration_route
+grep -Eq ' dev br-lan( |$)' "$out/calibration.route" &&
+    grep -q ' src 10.98.99.1' "$out/calibration.route" || fail calibration_route
+bridge fdb show br br-lan > "$out/calibration.fdb.before" || fail calibration_fdb
+ip neigh show to 192.168.1.2 dev br-lan > "$out/calibration.neigh.before" || fail calibration_neigh
+"$observer_src" br-lan 3 > "$out/observer.master.calibration" \
+    2> "$out/observer.master.calibration.err" & calibration_master_pid=$!
+"$observer_src" eth0 3 > "$out/observer.slave.calibration" \
+    2> "$out/observer.slave.calibration.err" & calibration_slave_pid=$!
 sleep 1
-ping -c 1 -W 1 -I 10.98.99.1 10.98.99.2 \
-    > "$out/calibration.ping.out" 2> "$out/calibration.ping.err" || :
-if wait "$calibration_pid"; then calibration_rc=0; else calibration_rc=$?; fi
-printf '%s\n' "$calibration_rc" > "$out/calibration.rc" || fail calibration_rc
-[ "$calibration_rc" -eq 3 ] &&
-    grep -Eq '^icmp_source_packets=[1-9][0-9]* ' "$out/observer.calibration" ||
-    fail observer_not_calibrated
+if ping -c 1 -W 1 -I 10.98.99.1 192.168.1.2 \
+    > "$out/calibration.ping.out" 2> "$out/calibration.ping.err"; then
+    ping_rc=0
+else
+    ping_rc=$?
+fi
+printf '%s\n' "$ping_rc" > "$out/calibration.ping.rc" || fail calibration_ping_rc
+if wait "$calibration_master_pid"; then master_rc=0; else master_rc=$?; fi
+if wait "$calibration_slave_pid"; then slave_rc=0; else slave_rc=$?; fi
+printf 'master=%s slave=%s\n' "$master_rc" "$slave_rc" > "$out/calibration.observer.rc" || fail calibration_rc
+bridge fdb show br br-lan > "$out/calibration.fdb.after" || fail calibration_fdb
+ip neigh show to 192.168.1.2 dev br-lan > "$out/calibration.neigh.after" || fail calibration_neigh
 network_restore
+{ [ "$master_rc" -eq 3 ] &&
+    grep -Eq '^interface=br-lan icmp_source_packets=[1-9][0-9]* ' "$out/observer.master.calibration"; } ||
+{ [ "$slave_rc" -eq 3 ] &&
+    grep -Eq '^interface=eth0 icmp_source_packets=[1-9][0-9]* ' "$out/observer.slave.calibration"; } ||
+    fail observer_not_calibrated
 printf 'rtt_sender_pretarget=passed\n'
