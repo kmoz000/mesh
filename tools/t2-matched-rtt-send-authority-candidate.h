@@ -6,6 +6,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -42,6 +43,9 @@ struct rtt_send_authority {
     char deadline[RTT_AUTH_LINE];
     int64_t target_ns, hard_ns;
     struct rtt_proc_image child_image, transaction_image, watcher_image;
+    dev_t guard_dev; ino_t guard_ino;
+    size_t guard_len;
+    unsigned char *guard_bytes;
 };
 static int rtt_auth_u64(const char *s, uint64_t *v) {
     if (!s || !*s) return -1;
@@ -179,6 +183,74 @@ static int rtt_auth_guard_image(const struct rtt_proc_image *image,
         if(fields[1][i]<'0'||fields[1][i]>'9') return -1;
     return 0;
 }
+static int rtt_auth_guard_file(struct rtt_send_authority *a) {
+    char path[192];
+    int z=snprintf(path,sizeof(path),
+                   "/tmp/wmesh-matched-service-v1-root-%s/guard.sh",a->nonce);
+    if(z<0||z>=(int)sizeof(path)) return -1;
+    int fd=open(path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    if(fd<0) return -1;
+    struct stat st; int rc=-1;
+    if(fstat(fd,&st)||!S_ISREG(st.st_mode)||st.st_uid||st.st_gid||
+       (st.st_mode&07777)!=0755||st.st_nlink!=1||
+       st.st_size<=0||st.st_size>INT64_C(131072)) goto done;
+    a->guard_bytes=malloc((size_t)st.st_size);
+    if(!a->guard_bytes) goto done;
+    size_t used=0;
+    while(used<(size_t)st.st_size) {
+        ssize_t n=read(fd,a->guard_bytes+used,(size_t)st.st_size-used);
+        if(n<=0) goto done;
+        used+=(size_t)n;
+    }
+    unsigned char extra;
+    if(read(fd,&extra,1)!=0) goto done;
+    a->guard_dev=st.st_dev; a->guard_ino=st.st_ino;
+    a->guard_len=used; rc=0;
+done:
+    close(fd); return rc;
+}
+static int rtt_auth_guard_fd_same(const struct rtt_send_authority *a,
+                                   const struct rtt_proc_image *image) {
+    const char *prefix="/proc/self/fd/";
+    const char *cursor=(const char *)image->cmdline;
+    size_t first=strlen(cursor)+1;
+    if(first>=image->cmdline_len) return -1;
+    cursor+=first;
+    if(strncmp(cursor,prefix,strlen(prefix))) return -1;
+    const char *number_text=cursor+strlen(prefix);
+    uint64_t fd_number=0;
+    if(rtt_auth_u64(number_text,&fd_number)||fd_number>INT_MAX) return -1;
+    char proc_path[96],stage_path[192];
+    int z=snprintf(proc_path,sizeof(proc_path),
+                   "/proc/%" PRIu64 "/fd/%" PRIu64,image->pid,fd_number);
+    int y=snprintf(stage_path,sizeof(stage_path),
+                   "/tmp/wmesh-matched-service-v1-root-%s/guard.sh",a->nonce);
+    if(z<0||z>=(int)sizeof(proc_path)||y<0||y>=(int)sizeof(stage_path))
+        return -1;
+    int stage=open(stage_path,O_RDONLY|O_NOFOLLOW|O_CLOEXEC);
+    int proc=open(proc_path,O_RDONLY|O_CLOEXEC);
+    struct stat ss,ps; int rc=-1;
+    if(stage<0||proc<0||fstat(stage,&ss)||fstat(proc,&ps)||
+       !S_ISREG(ss.st_mode)||ss.st_uid||ss.st_gid||
+       (ss.st_mode&07777)!=0755||ss.st_nlink!=1||
+       ss.st_dev!=a->guard_dev||ss.st_ino!=a->guard_ino||
+       ps.st_dev!=ss.st_dev||ps.st_ino!=ss.st_ino||
+       (size_t)ss.st_size!=a->guard_len) goto done;
+    unsigned char buffer[4096]; size_t used=0;
+    while(used<a->guard_len) {
+        size_t ask=a->guard_len-used;
+        if(ask>sizeof(buffer)) ask=sizeof(buffer);
+        ssize_t n=read(stage,buffer,ask);
+        if(n<=0||memcmp(buffer,a->guard_bytes+used,(size_t)n)) goto done;
+        used+=(size_t)n;
+    }
+    unsigned char extra;
+    if(read(stage,&extra,1)==0) rc=0;
+done:
+    if(stage>=0) close(stage);
+    if(proc>=0) close(proc);
+    return rc;
+}
 static int rtt_auth_child_image(const struct rtt_proc_image *image,
                                  const char *nonce) {
     char path[192];
@@ -314,9 +386,12 @@ static int rtt_auth_open(struct rtt_send_authority *a,char arm,
        rtt_auth_image_read(&a->child_image)||
        rtt_auth_image_read(&a->transaction_image)||
        rtt_auth_image_read(&a->watcher_image)||
+       rtt_auth_guard_file(a)||
        rtt_auth_child_image(&a->child_image,nonce)||
        rtt_auth_guard_image(&a->transaction_image,"transact",nonce)||
-       rtt_auth_guard_image(&a->watcher_image,"watch",nonce)) return -1;
+       rtt_auth_guard_image(&a->watcher_image,"watch",nonce)||
+       rtt_auth_guard_fd_same(a,&a->transaction_image)||
+       rtt_auth_guard_fd_same(a,&a->watcher_image)) return -1;
     return 0;
 }
 static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
@@ -359,6 +434,8 @@ static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
        rtt_auth_child_image(&a->child_image,a->nonce)||
        rtt_auth_guard_image(&a->transaction_image,"transact",a->nonce)||
        rtt_auth_guard_image(&a->watcher_image,"watch",a->nonce)||
+       rtt_auth_guard_fd_same(a,&a->transaction_image)||
+       rtt_auth_guard_fd_same(a,&a->watcher_image)||
        rtt_auth_active(a->dir)||rtt_auth_absent(a->dir,"stop.request")||
        rtt_auth_absent(a->dir,"quarantine")) {
         flock(a->lock,LOCK_UN); return -1;
@@ -531,6 +608,8 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
        rtt_auth_child_image(&a->child_image,a->nonce)||
        rtt_auth_guard_image(&a->transaction_image,"transact",a->nonce)||
        rtt_auth_guard_image(&a->watcher_image,"watch",a->nonce)||
+       rtt_auth_guard_fd_same(a,&a->transaction_image)||
+       rtt_auth_guard_fd_same(a,&a->watcher_image)||
        rtt_auth_same(a->dir,"launch.target",a->target,
                      a->target_dev,a->target_ino)||
        rtt_auth_same(a->dir,"publish.done",a->done,
@@ -579,6 +658,7 @@ static ssize_t rtt_auth_send(struct rtt_send_authority *a,int fd,
 static void rtt_auth_close(struct rtt_send_authority *a) {
     if(a->lock>=0) close(a->lock);
     if(a->dir>=0) close(a->dir);
+    free(a->guard_bytes); a->guard_bytes=NULL;
     a->lock=a->dir=-1;
 }
 #endif
