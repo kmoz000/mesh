@@ -12,8 +12,10 @@ pause_before=/tmp/wmesh-matched-service-v1-vm-pause-before-approval
 pause_after=/tmp/wmesh-matched-service-v1-vm-pause-after-approval
 pause_disarm=/tmp/wmesh-matched-service-v1-vm-pause-before-disarm
 pause_receipt=/tmp/wmesh-matched-service-v1-vm-pause-before-receipt
+pause_third=/tmp/wmesh-matched-service-v1-vm-pause-before-third-rtt-poll
+slow_clock=/tmp/wmesh-matched-service-v1-vm-slow-clock
 trial=; stage=; state=; service=; txn_pid=; txn_start=
-alias6=0; alias5=0; timeline_pid=
+alias6=0; alias5=0; timeline_pid=; delay_file=
 fail() { echo "grouped_vm_error=$1" >&2; exit 1; }
 num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
 pair() {
@@ -187,7 +189,9 @@ cleanup() {
         kill -TERM "$timeline_pid" 2>/dev/null || :
         wait "$timeline_pid" 2>/dev/null || :
     fi
-    rm -f "$pause_before" "$pause_after" "$pause_disarm" "$pause_receipt"
+    rm -f "$pause_before" "$pause_after" "$pause_disarm" "$pause_receipt" \
+        "$pause_third" "$slow_clock"
+    [ -z "$delay_file" ] || rm -f "$delay_file"
     if [ "$rc" -ne 0 ]; then
         [ -z "$trial" ] || snapshot failure
         if [ -n "$timeline_pid" ]; then
@@ -219,8 +223,11 @@ cat > "$mock" <<'MOCK'
 #!/bin/sh
 set -eu
 case "$1" in
- clock) awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime; exit;;
- probe) printf '# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=%s load_start_mono_ns=%s\n' "$4" "$5";;
+ clock) [ ! -f /tmp/wmesh-matched-service-v1-vm-slow-clock ] || sleep 3
+        awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime; exit;;
+ probe) delay=/tmp/wmesh-matched-service-v1-vm-delay-rtt-$3
+        if [ -f "$delay" ]; then sleep "$(cat "$delay")"; fi
+        printf '# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=%s load_start_mono_ns=%s\n' "$4" "$5";;
  tx) printf '# ready=1 role=tx arm=A path=0 epochs=%s ifindex=%s\n' "$7" "$4";;
  *) exit 2;;
 esac
@@ -230,6 +237,8 @@ chmod 0700 "$mock" || fail mock_mode
 mock_sha=$(sha256sum "$mock"); mock_sha=${mock_sha%% *}
 new_case() {
     trial=$1
+    start_txn=${2:-yes}
+    delay_file=/tmp/wmesh-matched-service-v1-vm-delay-rtt-$trial
     stage=/tmp/wmesh-matched-service-v1-root-$trial
     state=/tmp/run/wmesh-matched-service-v1-root-$trial
     service=wmesh-matched-service-v1-root-$trial-watch
@@ -246,13 +255,18 @@ new_case() {
         "$stage/t2-matched-service-udp" "$stage/t2-matched-service-icmp-rtt" || fail mode
     "$stage/guard.sh" arm root "$trial" "$boot" "$trial" "$idx" "$idx" A 1924187 5197 \
         > "$out/$trial-arm.out" 2> "$out/$trial-arm.err" || fail arm
-    "$stage/guard.sh" transact root "$trial" > "$out/$trial-transact.out" \
-        2> "$out/$trial-transact.err" & txn_pid=$!
-    wait_for owner owner
-    read -r ob on orole op os < "$state/transact.owner" || fail owner_read
-    [ "$op" = "$txn_pid" ] || fail owner_pid
-    txn_start=$os
-    snapshot owner || fail owner_snapshot
+    if [ "$start_txn" = no ]; then
+        wait_for direct_ready test -f "$state/watch.ready"
+        snapshot direct-ready || fail direct_ready_snapshot
+    else
+        "$stage/guard.sh" transact root "$trial" > "$out/$trial-transact.out" \
+            2> "$out/$trial-transact.err" & txn_pid=$!
+        wait_for owner owner
+        read -r ob on orole op os < "$state/transact.owner" || fail owner_read
+        [ "$op" = "$txn_pid" ] || fail owner_pid
+        txn_start=$os
+        snapshot owner || fail owner_snapshot
+    fi
 }
 expect_no_launch() {
     [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
@@ -267,7 +281,8 @@ finish_case() {
         2> "$out/$trial-verify.err" || fail verify
     "$stage/guard.sh" disarm root "$trial" > "$out/$trial-disarm.out" \
         2> "$out/$trial-disarm.err" || fail disarm
-    terminal && service_absent && gone "$txn_pid" "$txn_start" || fail terminal
+    terminal && service_absent || fail terminal
+    if [ -n "$txn_pid" ]; then gone "$txn_pid" "$txn_start" || fail terminal; fi
     snapshot terminal || fail terminal_snapshot
     # Synthetic VM-only storage receipt. This does not qualify real archive/prune.
     printf '%s\n' "$boot $trial vm_mock_only" > "$state/storage.prune.done" || fail vm_prune
@@ -287,6 +302,99 @@ kill_txn() {
     wait "$txn_pid" 2>/dev/null || :
     wait_for txn_exit gone "$txn_pid" "$txn_start"
 }
+
+if [ "${4:-}" = timing ]; then
+    new_case 61616161616161616161616161616161
+    printf '1\n' > "$delay_file" || fail timing_delay_file
+    prepared || fail timing_prepare
+    commit || fail timing_delayed_commit
+    rm "$delay_file" || fail timing_delay_clear
+    read -r tb tn target < "$state/launch.ready" || fail timing_target_read
+    [ "$tb" = "$boot" ] && [ "$tn" = "$trial" ] && num "$target" || fail timing_target_shape
+    read -r sampled target_receipt lead < "$state/vm.auto.target" || fail timing_auto_read
+    case "$sampled" in sampled_ns=*) sample=${sampled#sampled_ns=};; *) fail timing_auto_shape;; esac
+    num "$sample" || fail timing_auto_shape
+    [ "$lead" = lead_ns=15000000000 ] &&
+        [ "$target_receipt" = "target_ns=$target" ] &&
+        [ "$((target-sample))" -eq 15000000000 ] || fail timing_auto_lead
+    deadline=$(cat "$state/deadline") || fail timing_deadline_read
+    num "$deadline" &&
+        [ "$((deadline*1000000000-target-20950000000))" -ge 5000000000 ] ||
+        fail timing_terminal_margin
+    [ -f "$state/child.0.owner" ] &&
+        grep -qx "# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=$idx load_start_mono_ns=$target" "$state/flow.rtt.csv" ||
+        fail timing_delayed_ready
+    snapshot timing-delayed-ready || fail timing_delayed_snapshot
+    "$stage/guard.sh" stop root "$trial" > "$out/$trial-timing-stop.out" \
+        2> "$out/$trial-timing-stop.err" || fail timing_stop
+    wait "$txn_pid" 2>/dev/null || :
+    finish_case
+    [ -f "$state/child.0.owner" ] && [ -f "$state/exit.0.status" ] &&
+        num "$(cat "$state/exit.0.status")" || fail timing_udp_terminal_receipt
+    echo 'timing_delayed_header=passed'
+
+    new_case 62626262626262626262626262626262
+    prepared || fail timing_slow_prepare
+    : > "$slow_clock" || fail timing_slow_marker
+    if commit; then fail timing_slow_commit_passed; fi
+    rm "$slow_clock" || fail timing_slow_clear
+    grep -Eq '^matched_service_error=(grouped_commit_admission|grouped_prepare_expired)$' \
+        "$out/$trial-commit.err" || fail timing_slow_wrong_error
+    if [ -e "$state/launch.approved" ] || [ -L "$state/launch.approved" ]; then
+        [ -f "$state/launch.approved" ] && [ ! -L "$state/launch.approved" ] &&
+            [ "$(cat "$state/launch.approved")" = "$boot $trial" ] ||
+            fail timing_slow_approval_shape
+    fi
+    expect_no_launch &&
+        [ ! -e "$state/child.rtt.owner" ] && [ ! -L "$state/child.rtt.owner" ] &&
+        [ ! -e "$state/child.0.owner" ] && [ ! -L "$state/child.0.owner" ] ||
+        fail timing_slow_launched
+    snapshot timing-slow-clock || fail timing_slow_snapshot
+    finish_case
+    echo 'timing_slow_clock_lease=passed'
+
+    new_case 63636363636363636363636363636363
+    printf '4\n' > "$delay_file" || fail timing_stop_delay
+    : > "$pause_third" || fail timing_pause
+    prepared || fail timing_stop_prepare
+    commit & commit_pid=$!
+    wait_for timing_poll3 test -f "$state/vm.rtt.pause.entered"
+    "$stage/guard.sh" stop root "$trial" > "$out/$trial-timing-stop.out" \
+        2> "$out/$trial-timing-stop.err" || fail timing_stop_poll3
+    rm "$pause_third" "$delay_file" || fail timing_poll3_release
+    if wait "$commit_pid"; then fail timing_stopped_commit_passed; fi
+    [ ! -e "$state/child.0.owner" ] && [ ! -L "$state/child.0.owner" ] ||
+        fail timing_stopped_udp_started
+    snapshot timing-stopped-poll3 || fail timing_stopped_snapshot
+    wait "$txn_pid" 2>/dev/null || :
+    finish_case
+    echo 'timing_stop_during_poll3=passed'
+
+    new_case 64646464646464646464646464646464 no
+    printf '4\n' > "$delay_file" || fail timing_direct_delay
+    now=$("$mock" clock) || fail timing_direct_clock
+    num "$now" || fail timing_direct_clock_shape
+    target=$((now+15000000000))
+    if "$stage/guard.sh" launch root "$trial" "$target" \
+        > "$out/$trial-direct-launch.out" 2> "$out/$trial-direct-launch.err"; then
+        fail timing_direct_late_passed
+    fi
+    grep -qx 'matched_service_error=rtt_not_ready' \
+        "$out/$trial-direct-launch.err" || fail timing_direct_error
+    [ "$(grep -c '^poll=' "$state/vm.rtt.poll")" -eq 3 ] &&
+        ! grep -q '^poll=3 ' "$state/vm.rtt.poll" &&
+        [ ! -e "$state/child.0.owner" ] || fail timing_direct_extra_poll
+    rm "$delay_file" || fail timing_direct_delay_clear
+    snapshot timing-direct-refused || fail timing_direct_snapshot
+    finish_case
+    echo 'timing_direct_two_polls=passed'
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'timing_vm_network_restored=passed'
+    exit 0
+fi
 
 if [ "${4:-}" = contain ]; then
     : > "$pause_disarm"

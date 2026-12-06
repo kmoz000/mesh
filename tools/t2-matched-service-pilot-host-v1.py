@@ -35,6 +35,9 @@ LIVE_ADMISSION = False  # Pin alignment is inert until a separate integrated rev
 GROUPED_LIVE_ADMISSION = False  # The grouped prototype is not wired to run().
 GROUPED_APPROVAL_LEASE_SECONDS = 6  # Checked on root before approval publication.
 GROUPED_COMMIT_RESPONSE_SECONDS = 25  # Includes post-approval child readiness and SSH.
+GROUPED_AUTO_TARGET_LEAD_NS = 15_000_000_000  # RTT helper's exact maximum lead.
+GROUPED_RX_WINDOW_NS = 45_000_000_000
+GROUPED_OVERLAP_SAFETY_NS = 2_000_000_000
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 RATES = (5, 25, 50, 100, 150, 192)
@@ -44,6 +47,14 @@ MAX_CAPTURE = 32 * 1024 * 1024
 
 class TrialError(RuntimeError):
     pass
+
+
+def grouped_relay_overlap_margin_ns(relay_arm_request_ns: int,
+                                    prepare_seen_ns: int) -> int:
+    latest_end = (prepare_seen_ns + GROUPED_APPROVAL_LEASE_SECONDS * 1_000_000_000
+                  + GROUPED_AUTO_TARGET_LEAD_NS + 10_000_000_000
+                  + GROUPED_OVERLAP_SAFETY_NS)
+    return relay_arm_request_ns + GROUPED_RX_WINDOW_NS - latest_end
 
 
 def bounded_ssh_group(argv: list[str], payload: bytes | None, seconds: int,
@@ -573,14 +584,14 @@ class Run:
                     # Root has not committed launch.target. The checked prepare
                     # expires on root after six seconds; even a late commit cannot
                     # launch. Relay RX starts strictly after this host's arm request.
-                    relay_earliest_end = self.arm_request_host_ns["relay"] + 45_000_000_000
-                    root_latest_load_end = prepare_seen_host_ns + 32_000_000_000
-                    if root_latest_load_end > relay_earliest_end:
+                    overlap_margin = grouped_relay_overlap_margin_ns(
+                        self.arm_request_host_ns["relay"], prepare_seen_host_ns)
+                    if overlap_margin < 0:
                         self.grouped_known_stop("receiver_load_overlap_unproven_before_commit")
                         raise TrialError("grouped_receiver_load_overlap_unproven")
                     self.event("grouped_overlap_bound", relay_arm_request_ns=self.arm_request_host_ns["relay"],
                                prepare_seen_ns=prepare_seen_host_ns,
-                               minimum_margin_ns=relay_earliest_end-root_latest_load_end)
+                               minimum_margin_ns=overlap_margin)
                     try:
                         self.monitor_ready()
                     except TrialError:

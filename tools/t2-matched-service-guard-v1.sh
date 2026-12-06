@@ -823,26 +823,43 @@ launch)
         num "$now" && [ "$now" -le "$expiry" ] || {
             lock_drop; fail grouped_prepare_expired;
         }
-        if [ "$4" = auto ]; then target=$((now+14000000000)); fi
+        if [ "$4" = auto ]; then target=$((now+15000000000)); fi
     else
         [ "$4" != auto ] || { lock_drop; fail auto_owner_missing; }
         target=$4
     fi
     printf '%s\n' "$target" > "$state/launch.target" || fail target_commit
+    if [ "$4" = auto ] && vm_only; then
+        printf 'sampled_ns=%s target_ns=%s lead_ns=%s\n' \
+            "$now" "$target" "$((target-now))" > "$state/vm.auto.target" || :
+    fi
     lock_drop
     i=0
     arm=$(cat "$state/arm") || fail arm_read
     rootif=$(cat "$state/ifindex.6") || fail ifindex_read
     target=$(cat "$state/launch.target") || fail target_read
+    rtt_poll_limit=2
+    if [ "$4" = auto ]; then rtt_poll_limit=3; fi
     until receipt rtt && alive "$cp" "$cs" &&
           grep -qx "# ready=1 arm=$arm epochs=600 rate_pps=20 payload_bytes=64 ifindex=$rootif load_start_mono_ns=$target" \
               "$state/flow.rtt.csv"; do
         vm_rtt_poll "$i"
-        i=$((i+1)); [ "$i" -le 2 ] || fail rtt_not_ready
+        i=$((i+1)); [ "$i" -le "$rtt_poll_limit" ] || fail rtt_not_ready
+        # Wait one more second only while the RTT helper's target-minus-10.1s
+        # readiness cutoff remains reachable. Recheck after the next wake.
+        remaining_now=$(mono_ns) || fail rtt_clock
+        num "$remaining_now" &&
+            [ "$((target-remaining_now))" -gt 11100000000 ] || fail idle_window_missed
+        pause=/tmp/wmesh-matched-service-v1-vm-pause-before-third-rtt-poll
+        if [ "$i" -eq 3 ] && vm_only && [ -e "$pause" ]; then
+            : > "$state/vm.rtt.pause.entered" || :
+            while [ -e "$pause" ]; do sleep 1; done
+        fi
         sleep 1
     done
-    [ "$(( $(cat "$state/launch.target") - $(mono_ns) ))" -gt 10000000000 ] ||
-        fail idle_window_missed
+    remaining_now=$(mono_ns) || fail rtt_clock
+    num "$remaining_now" &&
+        [ "$((target-remaining_now))" -gt 10100000000 ] || fail idle_window_missed
     i=0
     until receipt 0 && alive "$cp" "$cs" &&
           grep -q "^# ready=1 role=tx arm=$arm path=0 " \

@@ -24,6 +24,13 @@ class Monitor:
 
 
 class GroupedHostTests(unittest.TestCase):
+    def test_relay_overlap_exact_edge_and_one_ns_late(self):
+        relay = 1_000_000_000
+        prepare = relay + 12_000_000_000
+        self.assertEqual(host.grouped_relay_overlap_margin_ns(relay, prepare), 0)
+        self.assertEqual(host.grouped_relay_overlap_margin_ns(relay, prepare + 1), -1)
+        self.assertEqual(host.GROUPED_AUTO_TARGET_LEAD_NS, 15_000_000_000)
+
     def trial(self, *, commit_loss: bool = False, health_loss: bool = False):
         run = host.Run.__new__(host.Run)
         run.trial = "1" * 32
