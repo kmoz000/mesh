@@ -67,7 +67,7 @@ observer_now() {
 }
 observer_bound() {
     side=$1; phase=$2; iface=$3; observer_pid=$4
-    path=$out/observer.$side.$phase
+    path=$out/capture.$side
     i=0
     until grep -q '^bound ' "$path" 2>/dev/null; do
         i=$((i+1)); [ "$i" -le 5 ] && kill -0 "$observer_pid" 2>/dev/null || return 1
