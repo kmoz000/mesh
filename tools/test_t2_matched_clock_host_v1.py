@@ -1,6 +1,8 @@
 """Pure admission and receipt checks; no SSH or T2 access."""
 import importlib.util
 import io
+import json
+import os
 from pathlib import Path
 import tempfile
 import threading
@@ -21,6 +23,59 @@ class Contract(unittest.TestCase):
         with mock.patch.object(host, "ssh_argv", side_effect=AssertionError("network")):
             with self.assertRaisesRegex(host.ClockError, "live_admission_disabled"):
                 host.Run(object())
+
+    def test_single_attempt_claim_and_exact_path_latch(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            claim_dir = base / "claims"
+            claim_dir.mkdir(mode=0o700)
+            token = "a" * 32
+            with mock.patch.object(host, "CLAIM_ROOT", claim_dir):
+                host.claim_attempt(token, "b" * 32, base / "out")
+                receipt = claim_dir / (token + ".json")
+                self.assertEqual(json.loads(receipt.read_text())["token"], token)
+                self.assertEqual(os.stat(receipt).st_mode & 0o777, 0o600)
+                with self.assertRaises(FileExistsError):
+                    host.claim_attempt(token, "c" * 32, base / "out2")
+            key = base / "key"
+            key.write_text("x")
+            out = base / "docs/validation/evidence" / ("t2-clock-target-" + token)
+            args = mock.Mock(run_token=token, out=out, key=key)
+            with mock.patch.object(host, "RUN_TOKEN", token), \
+                 mock.patch.object(host, "WORKSPACE", base), \
+                 mock.patch.object(host, "EXPECTED_PATHS", {"key": key}):
+                host.exact_input_paths(args)
+                other = base / "other"
+                other.write_text("x")
+                args.key = other
+                with self.assertRaisesRegex(host.ClockError, "unexpected_input_path"):
+                    host.exact_input_paths(args)
+
+    def test_post_fault_readback_uses_one_shared_deadline(self):
+        run = host.Run.__new__(host.Run)
+        run.nonce = "a" * 32
+        run.boot = {"root": BOOT, "relay": BOOT}
+        run.staged = {"root", "relay"}
+        run.armed = {"root"}
+        run.deadline = {"root": 100}
+        run.event = mock.Mock()
+        clock = [0.0]
+        timeouts = []
+        def now():
+            return clock[0]
+        def remote(_role, _label, _cmd, timeout=15, **_kwargs):
+            timeouts.append(timeout)
+            self.assertEqual(_kwargs.get("deadline"), 20.0)
+            clock[0] += timeout + 1.0
+            raise host.ClockError("injected_ssh_loss")
+        run.call = remote
+        with mock.patch.object(host.time, "monotonic", side_effect=now):
+            run.quarantine_evidence("fault", deadline=20.0)
+        self.assertTrue(timeouts)
+        self.assertTrue(all(0 < value <= 3 for value in timeouts))
+        self.assertLessEqual(clock[0], 20.0)
+        self.assertTrue(any(call.args[0] == "post_fault_readback_budget_exhausted"
+                            for call in run.event.call_args_list))
 
     def test_owner_exact_identity(self):
         raw = f"{BOOT} {NONCE} 312 90123 wmesh-clock-abi-root-{NONCE}-watch\n".encode()
@@ -146,7 +201,7 @@ class Contract(unittest.TestCase):
                      mock.patch.object(host.os, "fsync", side_effect=failure if isinstance(failure, OSError) else None):
                     with self.assertRaises(type(failure)):
                         run.call("root", "failure", "true")
-                drain.assert_called_once_with(child)
+                drain.assert_called_once_with(child, seconds=5.0)
                 self.assertEqual(run.active_processes, {})
 
     def test_group_drain_requires_live_matching_leader(self):
@@ -163,6 +218,29 @@ class Contract(unittest.TestCase):
             with self.assertRaisesRegex(host.ClockError, "unowned_after_leader_exit"):
                 host.drain_local_group(child)
         kill.assert_not_called()
+
+    def test_post_fault_call_propagates_absolute_deadline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run = host.Run.__new__(host.Run)
+            run.out, run.seq = Path(directory), 0
+            run.io_lock, run.active_lock, run.spawn_lock = (threading.Lock(), threading.Lock(), threading.Lock())
+            run.active_processes = {}
+            run.local_owners = {}
+            run.unresolved_local = {}
+            run.key = run.hosts = run.hosts39 = Path("/dev/null")
+            run.event = mock.Mock()
+            child = mock.Mock(pid=123456, stdin=io.BytesIO(), returncode=None)
+            child.communicate.side_effect = subprocess_timeout()
+            with mock.patch.object(host, "ssh_argv", return_value=["mock-ssh"]), \
+                 mock.patch.object(host.subprocess, "Popen", return_value=child), \
+                 mock.patch.object(host, "local_start_receipt", side_effect=AssertionError("slow ps used")), \
+                 mock.patch.object(host, "drain_local_group") as drain, \
+                 mock.patch.object(host.time, "monotonic", side_effect=[0, 1, 2]):
+                with self.assertRaises(host.subprocess.TimeoutExpired):
+                    run.call("root", "fault-read", "true", timeout=3, deadline=10)
+            self.assertEqual(child.communicate.call_args.kwargs["timeout"], 3)
+            drain.assert_called_once_with(child, seconds=5.0)
+            self.assertEqual(run.local_owners[123456]["start_lstart"], "omitted_post_fault")
 
     def test_signal_unmask_occurs_after_active_registration(self):
         with tempfile.TemporaryDirectory() as directory:

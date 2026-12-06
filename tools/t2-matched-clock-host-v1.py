@@ -18,6 +18,20 @@ import threading
 import math
 
 LIVE_ADMISSION = False
+# A reviewed activation must replace both values for exactly one attempt.
+RUN_TOKEN = "a7a5f99f61fa6729b084f9fc9c192208"
+CLAIM_ROOT = Path("/Users/kimo/.local/state/wmesh-clock-attempts")
+WORKSPACE = Path("/Users/kimo/wantasticmesh")
+EXPECTED_PATHS = {
+    "key": Path("/Users/kimo/.ssh/wantastic_t2_lab_rsa"),
+    "known_hosts": WORKSPACE / "docs/validation/evidence/t2-matched-inert-preflight-verify5-2026-12-05/known_hosts.pinned",
+    "known_hosts39": WORKSPACE / "docs/validation/evidence/t2-relay39-readonly-auth-2026-12-05/known_hosts.pinned",
+    "leaf": WORKSPACE / "docs/validation/evidence/t2-matched-clock-leaf-vm-run47577444744/clock-leaf",
+    "udp": WORKSPACE / "docs/validation/evidence/t2-matched-udp-clock-arm-run47574439106/t2-matched-udp-clock-arm/t2-matched-service-udp-clock",
+    "rtt": WORKSPACE / "docs/validation/evidence/t2-matched-service-static-arm64-2026-12-05/binaries/t2-matched-service-icmp-rtt",
+    "guardian": Path("/tmp/wmesh-clock-host-source-20261205/tools/t2-matched-clock-guardian-target.sh"),
+    "init_template": Path("/tmp/wmesh-clock-host-source-20261205/tools/t2-matched-clock-guardian-target.init"),
+}
 LEAF_SHA = "156d1f5b86b344b7295babf0e0bcb386434911b70acf414d2df367df7e89d946"
 UDP_SHA = "adfa144d027adeac886eeac2d877bf39a0133db883cb13c3983676dd30505e84"
 RTT_SHA = "f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b"
@@ -65,6 +79,41 @@ def pinned(path: Path, expected: str, limit: int = 1_048_576) -> bytes:
     if digest(raw) != expected:
         raise ClockError(f"pin_mismatch:{path.name}")
     return raw
+
+def exact_input_paths(args: argparse.Namespace) -> None:
+    for name, expected in EXPECTED_PATHS.items():
+        actual = getattr(args, name)
+        if not actual.is_absolute() or actual.is_symlink() or actual.resolve(strict=True) != expected.resolve(strict=True):
+            raise ClockError("unexpected_input_path:" + name)
+    if not HEX32.fullmatch(RUN_TOKEN) or args.run_token != RUN_TOKEN:
+        raise ClockError("single_run_token_unfrozen_or_mismatch")
+    expected_out = WORKSPACE / "docs/validation/evidence" / ("t2-clock-target-" + RUN_TOKEN)
+    if args.out != expected_out:
+        raise ClockError("unexpected_evidence_path")
+
+def claim_attempt(token: str, nonce: str, out: Path) -> None:
+    if not HEX32.fullmatch(token) or not HEX32.fullmatch(nonce):
+        raise ClockError("attempt_claim_token")
+    st = CLAIM_ROOT.lstat()
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) != 0o700:
+        raise ClockError("attempt_claim_directory")
+    dirfd = os.open(CLAIM_ROOT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fd = os.open(token + ".json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                     0o600, dir_fd=dirfd)
+        try:
+            row = {"token": token, "nonce": nonce, "out": str(out),
+                   "host_pid": os.getpid(), "host_time_ns": time.time_ns(),
+                   "guardian_sha256": GUARD_SHA, "init_sha256": INIT_SHA}
+            raw = (json.dumps(row, sort_keys=True) + "\n").encode()
+            if os.write(fd, raw) != len(raw):
+                raise ClockError("attempt_claim_short_write")
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.fsync(dirfd)
+    finally:
+        os.close(dirfd)
 
 def parse_owner(raw: bytes, boot: str, nonce: str, service: str | None = None) -> tuple[int, int]:
     fields = raw.decode("ascii").strip().split()
@@ -399,11 +448,12 @@ class HealthMonitor:
         self.close()
         self.check()
 
-    def close(self) -> None:
+    def close(self, deadline: float | None = None) -> None:
         self.stop.set()
         for thread in self.threads:
             if thread.ident is not None:
-                thread.join(timeout=10)
+                remaining = 10 if deadline is None else max(0.0, min(10.0, deadline - time.monotonic()))
+                thread.join(timeout=remaining)
         if any(t.is_alive() for t in self.threads):
             raise ClockError("monitor_thread_unsettled")
 
@@ -415,6 +465,7 @@ class Run:
         self.nonce = secrets.token_hex(16)
         if not HEX32.fullmatch(self.nonce):
             raise ClockError("nonce")
+        exact_input_paths(args)
         self.raw = {
             "leaf": pinned(args.leaf, LEAF_SHA),
             "udp-clock": pinned(args.udp, UDP_SHA),
@@ -429,6 +480,7 @@ class Run:
             raise ClockError("key_owner_mode")
         if not args.out.is_absolute() or args.out.exists() or args.out.is_symlink():
             raise ClockError("evidence_path")
+        claim_attempt(RUN_TOKEN, self.nonce, args.out)
         old_umask = os.umask(0o077)
         try:
             args.out.mkdir(mode=0o700, parents=False)
@@ -463,7 +515,10 @@ class Run:
                 f.flush(); os.fsync(f.fileno())
 
     def call(self, role: str, label: str, command: str, payload: bytes = b"",
-             timeout: int = SSH_SECONDS, accept: tuple[int, ...] = (0,)) -> bytes:
+             timeout: float = SSH_SECONDS, accept: tuple[int, ...] = (0,),
+             deadline: float | None = None) -> bytes:
+        if deadline is not None and deadline - time.monotonic() <= 5.5:
+            raise ClockError("post_fault_call_budget")
         with self.io_lock:
             self.seq += 1
             tag = f"{self.seq:03d}-{role}-{label}"
@@ -491,13 +546,19 @@ class Run:
                                              stdout=stdout, stderr=stderr, start_new_session=True)
                         with self.active_lock:
                             self.active_processes[p.pid] = p
-                            owner = {"pid": p.pid, "pgid": p.pid, "start_lstart": local_start_receipt(p.pid),
+                            owner = {"pid": p.pid, "pgid": p.pid,
+                                     "start_lstart": "omitted_post_fault" if deadline is not None else local_start_receipt(p.pid),
                                      "spawn_host_mono_ns": time.monotonic_ns(), "tag": tag}
                             self.local_owners[p.pid] = owner
                         self.event("local_ssh_spawn", **owner)
                     finally:
                         signal.pthread_sigmask(signal.SIG_SETMASK, oldmask)
-                p.communicate(input=payload, timeout=timeout)
+                call_timeout = timeout
+                if deadline is not None:
+                    call_timeout = min(timeout, deadline - time.monotonic() - 5.0)
+                    if call_timeout <= 0:
+                        raise ClockError("post_fault_communicate_budget")
+                p.communicate(input=payload, timeout=call_timeout)
                 rc = p.returncode
                 stdout.flush(); os.fsync(stdout.fileno())
                 stderr.flush(); os.fsync(stderr.fileno())
@@ -506,11 +567,16 @@ class Run:
                 raise ClockError(f"ssh_failed:{tag}:{rc}")
             if not group_gone(p.pid):
                 raise ClockError(f"ssh_descendant_alive:{tag}")
+            if deadline is not None and time.monotonic() >= deadline:
+                raise ClockError("post_fault_deadline_elapsed")
             return raw
         except BaseException as exc:
             if p is not None:
                 try:
-                    drain_local_group(p)
+                    drain_seconds = 5.0 if deadline is None else max(0.0, min(5.0, deadline - time.monotonic()))
+                    if drain_seconds <= 0:
+                        raise ClockError("post_fault_drain_budget_exhausted")
+                    drain_local_group(p, seconds=drain_seconds)
                     drained = "verified"
                 except BaseException as drain_exc:
                     drained = "unresolved:" + type(drain_exc).__name__
@@ -532,7 +598,7 @@ class Run:
             self.event("ssh", role=role, label=label, rc=rc, drained=drained,
                        stdout=out_path.name, stderr=err_path.name)
 
-    def abort_local_processes(self) -> None:
+    def abort_local_processes(self, deadline: float | None = None) -> None:
         if hasattr(self, "monitors"):
             self.monitors.stop.set()
         with self.spawn_lock:
@@ -540,7 +606,10 @@ class Run:
                 processes = list(self.active_processes.values())
         for process in processes:
             try:
-                drain_local_group(process)
+                remaining = 5.0 if deadline is None else max(0.0, min(5.0, deadline - time.monotonic()))
+                if remaining <= 0:
+                    raise ClockError("post_fault_deadline_local")
+                drain_local_group(process, seconds=remaining)
             except BaseException as exc:
                 self.event("local_process_unresolved", pid=process.pid, error=type(exc).__name__)
             with self.active_lock:
@@ -555,13 +624,13 @@ class Run:
                         process.pid, {"pid": process.pid, "pgid": process.pid, "start_lstart": "unknown"})
         if hasattr(self, "monitors"):
             try:
-                self.monitors.close()
+                self.monitors.close(deadline=deadline)
             except BaseException as exc:
                 self.event("monitor_cleanup_unresolved", error=type(exc).__name__)
 
-    def audit_local_terminal(self, phase: str) -> None:
+    def audit_local_terminal(self, phase: str, deadline: float | None = None) -> None:
         """Separate bounded ps/killpg readback; uncertain groups never qualify."""
-        deadline = time.monotonic() + 3
+        deadline = min(time.monotonic() + 3, deadline) if deadline is not None else time.monotonic() + 3
         consecutive_gone: dict[int, int] = {}
         while time.monotonic() < deadline:
             with self.active_lock:
@@ -603,7 +672,8 @@ class Run:
     def read_text(self, role: str, label: str, command: str) -> str:
         return self.call(role, label, command).decode("ascii")
 
-    def receipt(self, role: str, name: str, limit: int = MAX_EVIDENCE_FILE) -> bytes:
+    def receipt(self, role: str, name: str, limit: int = MAX_EVIDENCE_FILE,
+                timeout: float = SSH_SECONDS, deadline: float | None = None) -> bytes:
         if not re.fullmatch(r"[a-z0-9.-]+", name):
             raise ClockError("receipt_name")
         stage = shlex.quote(self.stage_path())
@@ -612,7 +682,7 @@ class Run:
                f"test -f {file} && test ! -L {file}; "
                f"test \"$(stat -c '%u:%a:%h' {file})\" = 0:600:1; "
                f"test \"$(wc -c < {file})\" -le {limit}; cat {file}")
-        raw = self.call(role, "receipt-" + name, cmd)
+        raw = self.call(role, "receipt-" + name, cmd, timeout=timeout, deadline=deadline)
         if len(raw) > limit:
             raise ClockError("receipt_oversize")
         return raw
@@ -828,12 +898,13 @@ class Run:
         return parse_owner(self.receipt(role, name), self.boot[role], self.nonce,
                            self.service(role) if service else None)
 
-    def proc_read(self, role: str, name: str, pid: int) -> bytes:
+    def proc_read(self, role: str, name: str, pid: int, timeout: float = SSH_SECONDS,
+                  deadline: float | None = None) -> bytes:
         if pid <= 1:
             raise ClockError("proc_pid")
         command = (f"set -eu; if test ! -e /proc/{pid}; then echo absent; "
                    f"else test -r /proc/{pid}/stat; cat /proc/{pid}/stat; fi")
-        return self.call(role, name, command)
+        return self.call(role, name, command, timeout=timeout, deadline=deadline)
 
     def require_terminal(self, role: str, label: str, owner: tuple[int, int]) -> None:
         pid, start = owner
@@ -961,13 +1032,24 @@ class Run:
             self.finish()
             monitors.finish()
             self.audit_local_terminal("final")
+        except BaseException:
+            self.fault_deadline = time.monotonic() + 20.0
+            raise
         finally:
-            monitors.close()
+            monitors.close(deadline=getattr(self, "fault_deadline", None))
 
-    def quarantine_evidence(self, reason: str) -> None:
+    def quarantine_evidence(self, reason: str, deadline: float | None = None) -> None:
+        deadline = time.monotonic() + 12 if deadline is None else deadline
         self.event("quarantine", reason=reason, staged=sorted(self.staged), armed=sorted(self.armed),
                    device_deadlines=self.deadline, cleanup_grace_seconds=20,
+                   post_fault_host_deadline_mono=deadline,
                    classification="remote_owner_unresolved_until_guardian_deadline_plus_grace")
+        def read_budget() -> float:
+            # A timed-out SSH can need up to five seconds to drain its local group.
+            remaining = deadline - time.monotonic() - 5.0
+            if remaining <= 0:
+                raise ClockError("post_fault_readback_budget_exhausted")
+            return min(3.0, remaining)
         for role in sorted(self.staged):
             stage = shlex.quote(self.stage_path())
             for label, cmd in (
@@ -977,22 +1059,29 @@ class Run:
                 ("quarantine-stage", f"set -eu; if test -d {stage} && test ! -L {stage}; then ls -lan {stage}; else echo absent; fi"),
             ):
                 try:
-                    self.call(role, label, cmd, timeout=8)
-                except Exception as exc:
+                    self.call(role, label, cmd, timeout=read_budget(), deadline=deadline)
+                except BaseException as exc:
                     self.event("quarantine_read_failed", role=role, label=label, error=type(exc).__name__)
+                    if time.monotonic() >= deadline - 5.0:
+                        self.event("post_fault_readback_budget_exhausted")
+                        return
             if role in self.boot:
                 for name in (".host-owner", "watch.ready", "service.owned",
                              "child." + role + "-udp.owner", "child." + role + "-rtt.owner"):
                     try:
-                        raw = self.receipt(role, name)
+                        raw = self.receipt(role, name, timeout=read_budget(), deadline=deadline)
                         if name.endswith(".owner") and name != ".host-owner" or name == "watch.ready":
                             pid, start = parse_owner(raw, self.boot[role], self.nonce,
                                                      self.service(role) if name == "service.owned" else None)
-                            self.proc_read(role, "quarantine-proc-" + name, pid)
+                            self.proc_read(role, "quarantine-proc-" + name, pid,
+                                           timeout=read_budget(), deadline=deadline)
                             self.event("quarantine_owner", role=role, name=name, pid=pid, start=start)
-                    except Exception as exc:
+                    except BaseException as exc:
                         self.event("quarantine_owner_unresolved", role=role, name=name,
                                    error=type(exc).__name__)
+                        if time.monotonic() >= deadline - 5.0:
+                            self.event("post_fault_readback_budget_exhausted")
+                            return
         # Unknown watcher/child state is retained for exact manual recovery.
 
     def manifest(self, status: str) -> None:
@@ -1026,6 +1115,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--guardian", type=Path, required=True)
     p.add_argument("--init-template", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--run-token", required=True)
     return p
 
 def main() -> int:
@@ -1046,12 +1136,13 @@ def main() -> int:
         return 0
     except BaseException as exc:
         if run is not None:
-            run.abort_local_processes()
+            fault_deadline = getattr(run, "fault_deadline", time.monotonic() + 20.0)
+            run.abort_local_processes(deadline=fault_deadline)
             try:
-                run.audit_local_terminal("failure")
+                run.audit_local_terminal("failure", deadline=fault_deadline)
             except BaseException as audit_exc:
                 run.event("local_terminal_audit_failed", error=type(audit_exc).__name__)
-            run.quarantine_evidence(type(exc).__name__ + ":" + str(exc))
+            run.quarantine_evidence(type(exc).__name__ + ":" + str(exc), deadline=fault_deadline)
             run.manifest("quarantined_inconclusive")
         print("clock_host_error=" + type(exc).__name__ + ":" + str(exc), file=__import__("sys").stderr)
         return 2

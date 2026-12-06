@@ -24,8 +24,8 @@ jobs:
           mkdir -p raw
           printf '%s\n' "ref=$GITHUB_REF" "sha=$GITHUB_SHA" > raw/checkout.txt
           cat > raw/source-pins.txt <<'PINS'
-          35539bd856891dadfb3955cc8acc5dee5d7b060c1c71d8ad078e1ca4defc930f  tools/t2-matched-clock-host-v1.py
-          8528ec13353a5f22c94cae3e4cedc43e405c7013af1fc332135f3cd0ec66372f  tools/test_t2_matched_clock_host_v1.py
+          537d5d19d2ba41de2f1b6620f0fa8567603704cc2ad4928414e3e3ed79e21b8a  tools/t2-matched-clock-host-v1.py
+          3db42bf3d692d16462648747d0ac1484bff0829f08ad15395d45121d71ba7857  tools/test_t2_matched_clock_host_v1.py
           77b66d9253fd4be2fab21955ff174897547210a6aab211987d3249ec9af81bc3  tools/test_t2_matched_clock_host_contract.py
           cb2a3cfeee763080ca93a1545f4b3c2274b3d9c94d8b4517745127c713e1affb  tools/t2-matched-clock-guardian-target.sh
           ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740  tools/t2-matched-clock-guardian-target.init
