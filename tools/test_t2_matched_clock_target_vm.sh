@@ -49,6 +49,64 @@ wait_for() {
     until "$@"; do n=$((n+1)); [ "$n" -le 12 ] || fail "$label"; sleep 1; done
 }
 present() { [ -f "$1" ] && [ ! -L "$1" ]; }
+capture_late() {
+    name=$1; shift
+    if "$@" > "$prefix.$name" 2> "$prefix.$name.err"; then result=0; else result=$?; fi
+    printf '%s\n' "$result" > "$prefix.$name.rc" || :
+}
+late_snapshot() {
+    label=$1
+    prefix="$out/$nonce-late-$label"
+    capture_late utc date -u +%FT%TZ
+    capture_late uptime cat /proc/uptime
+    capture_late deadline cat "$stage/deadline"
+    capture_late stage ls -lna "$stage"
+    capture_late service.json service_json
+    if [ -f "$stage/transact.owner" ] && [ ! -L "$stage/transact.owner" ]; then
+        capture_late owner cat "$stage/transact.owner"
+        read -r ob on op os < "$stage/transact.owner" || return
+        if [ "$ob" = "$boot" ] && [ "$on" = "$nonce" ] && num "$op" && num "$os"; then
+            if [ -e "/proc/$op" ]; then
+                capture_late proc.stat cat "/proc/$op/stat"
+                capture_late proc.wchan cat "/proc/$op/wchan"
+                capture_late proc.syscall cat "/proc/$op/syscall"
+                capture_late proc.pair pair "$op"
+                if [ "$(cat "$prefix.proc.pair.rc")" = 0 ]; then
+                    read -r observed_state observed_start < "$prefix.proc.pair" || :
+                    if [ "$observed_start" = "$os" ]; then
+                        printf 'exact_live_state=%s\n' "$observed_state" > "$prefix.identity" || :
+                    else
+                        printf 'identity_changed\n' > "$prefix.identity" || :
+                    fi
+                fi
+            else
+                printf 'absent\n' > "$prefix.proc.stat" || :
+                printf 'absent\n' > "$prefix.identity" || :
+            fi
+        else
+            printf 'owner_malformed\n' > "$prefix.identity" || :
+        fi
+    else
+        printf 'owner_absent_or_symlink\n' > "$prefix.identity" || :
+    fi
+}
+late_checkpoint() {
+    n=0
+    until present "$stage/vm.transact.after-disarm.entered"; do
+        n=$((n+1)); [ "$n" -le 12 ] || break
+        sleep 1
+    done
+    present "$stage/vm.transact.after-disarm.entered" && return 0
+    late_snapshot 12s
+    # Diagnosis only: a late marker does not change the 12-second pass gate.
+    n=0
+    until present "$stage/vm.transact.after-disarm.entered"; do
+        n=$((n+1)); [ "$n" -le 20 ] || break
+        sleep 1
+    done
+    late_snapshot 32s
+    fail late_entered_12s
+}
 watch_id() {
     present "$stage/watch.ready" || return 1
     read -r wb wn wp ws < "$stage/watch.ready" || return 1
@@ -161,7 +219,7 @@ echo clock_target_relay_normal=passed
 setup root 10; : > "$stage/vm.pause.transact-after-disarm" || fail late_pause
 "$stage/$service" start || fail late_start
 "$stage/guardian.sh" transact root "$nonce" > "$out/$nonce-late.stdout" 2> "$out/$nonce-late.stderr" & transaction_pid=$!
-wait_for late_entered present "$stage/vm.transact.after-disarm.entered"
+late_checkpoint
 read -r tb tn tp ts < "$stage/transact.owner" || fail late_owner
 [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$tp" = "$transaction_pid" ] && num "$ts" || fail late_owner
 transaction_pair=$(pair "$tp") || fail late_proc
