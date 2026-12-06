@@ -8,6 +8,7 @@ ramp and 12-block inference require separate reviewed orchestration.
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib.util
 import json
@@ -15,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import selectors
 import shlex
 import signal
 import subprocess
@@ -30,14 +32,98 @@ ROOT_INIT_SHA = "9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c89
 RELAY_INIT_SHA = "f2d6c01c7d55b01bdbfa49ae70cd02c93582dfef6e261b81d39daca0e008c02e"
 RELAY39_HOSTS_SHA = "8b63e5b219ab35332a9fd168fb54de2e78ff42e8bf2863d77faf467d15184f7c"
 LIVE_ADMISSION = False  # Pin alignment is inert until a separate integrated review.
+GROUPED_LIVE_ADMISSION = False  # The grouped prototype is not wired to run().
 BOOT = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\Z")
 SHA = re.compile(r"[0-9a-f]{64}\Z")
 RATES = (5, 25, 50, 100, 150, 192)
+ICMP_LOAD_PAYLOAD_BPS = 20 * 64 * 8
 MAX_CAPTURE = 32 * 1024 * 1024
 
 
 class TrialError(RuntimeError):
     pass
+
+
+def bounded_ssh_group(argv: list[str], payload: bytes | None, seconds: int,
+                      stdout_cap: int, stderr_cap: int = 16384) -> tuple[bytes, bytes, int]:
+    """Drain a new SSH session before reaping its leader on every failure."""
+    proc = subprocess.Popen(argv,
+                            stdin=subprocess.PIPE if payload is not None else subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                            start_new_session=True)
+    assert proc.stdout is not None and proc.stderr is not None
+    streams = {proc.stdout: bytearray(), proc.stderr: bytearray()}
+    caps = {proc.stdout: stdout_cap, proc.stderr: stderr_cap}
+    selector = selectors.DefaultSelector()
+    selector.register(proc.stdout, selectors.EVENT_READ)
+    selector.register(proc.stderr, selectors.EVENT_READ)
+    sent = 0
+    if payload is not None:
+        assert proc.stdin is not None
+        os.set_blocking(proc.stdin.fileno(), False)
+        selector.register(proc.stdin, selectors.EVENT_WRITE)
+    deadline = time.monotonic() + seconds
+    try:
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TrialError("ssh_group_deadline")
+            for key, _ in selector.select(min(remaining, 0.25)):
+                if key.fileobj is proc.stdin:
+                    assert payload is not None and proc.stdin is not None
+                    try:
+                        sent += os.write(proc.stdin.fileno(), payload[sent:sent + 4096])
+                    except BlockingIOError:
+                        continue
+                    except BrokenPipeError:
+                        selector.unregister(proc.stdin)
+                        proc.stdin.close()
+                        continue
+                    if sent == len(payload):
+                        selector.unregister(proc.stdin)
+                        proc.stdin.close()
+                    continue
+                chunk = os.read(key.fileobj.fileno(), 4096)
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                    continue
+                streams[key.fileobj] += chunk
+                if len(streams[key.fileobj]) > caps[key.fileobj]:
+                    raise TrialError("ssh_stream_cap")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TrialError("ssh_group_deadline")
+        rc = proc.wait(timeout=remaining)
+        return bytes(streams[proc.stdout]), bytes(streams[proc.stderr]), rc
+    except BaseException as original:
+        # The leader has not been reaped before this path. Its PID still owns
+        # the new process-group identity, including ProxyCommand descendants.
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+        time.sleep(0.2)
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired as cleanup:
+            raise TrialError("ssh_group_drain_unproven") from cleanup
+        try:
+            os.killpg(proc.pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise TrialError("ssh_group_descendant_unproven") from original
+        raise
+    finally:
+        selector.close()
+        if proc.stdin is not None and not proc.stdin.closed:
+            proc.stdin.close()
+        proc.stdout.close()
+        proc.stderr.close()
 
 
 def digest(raw: bytes) -> str:
@@ -218,6 +304,7 @@ class Run:
         self.out = args.out.resolve()
         self.out.mkdir(mode=0o700, parents=True, exist_ok=False)
         self.events = (self.out / "events.jsonl").open("x", encoding="utf-8")
+        self.event_lock = threading.Lock()
         self.harness = load_module(args.ssh_harness, SSH_HARNESS_SHA,
                                    "matched_ssh_harness")
         self.rtt_analyzer = load_module(args.rtt_analyzer, RTT_ANALYZER_SHA,
@@ -242,8 +329,17 @@ class Run:
         self.trial = secrets.token_hex(16)
         self.arm = args.arm
         self.rate = args.rate_mbps
-        self.interval = 9_600_000 // self.rate
-        self.epochs = 10_000_000_000 // self.interval
+        # The preregistered ceiling is total UDP + fixed ICMP *payload* over
+        # ten seconds. Exactly 200 of the logger's 600 echoes fall in load.
+        load_bits = self.rate * 1_000_000 * 10
+        udp_bits = load_bits - ICMP_LOAD_PAYLOAD_BPS * 10
+        if udp_bits <= 0:
+            raise TrialError("rate_below_fixed_echo_load")
+        self.epochs = udp_bits // (1200 * 8)
+        # Fix N first, then spread N scheduled epochs across the full window.
+        # Floor is intentional: 10e9 / 5197 = 1,924,187.030... ns. The last
+        # of N starts is within the ten-second window, and N+1 is never sent.
+        self.interval = 10_000_000_000 // self.epochs
         if self.interval < 50_000 or self.epochs > 250_000:
             raise TrialError("rate_schedule_out_of_bounds")
         self.boots: dict[str, str] = {}
@@ -253,6 +349,8 @@ class Run:
         self.peer6 = self.peer5 = self.bssid6 = self.bssid5 = ""
         self.staged: set[str] = set()
         self.armed: set[str] = set()
+        self.grouped_started = False
+        self.arm_request_host_ns: dict[str, int] = {}
         self.monitors = [Monitor(self, host) for host in ("root", "39", "wired51")]
         self.started = time.monotonic()
         self.target_root_mono_ns = 0
@@ -263,11 +361,12 @@ class Run:
                    interval_ns=self.interval, epochs=self.epochs)
 
     def event(self, kind: str, **fields: object) -> None:
-        self.events.write(json.dumps({"kind": kind, "utc_ns": time.time_ns(),
-                                      "host_mono_ns": time.monotonic_ns(),
-                                      **fields}, sort_keys=True) + "\n")
-        self.events.flush()
-        os.fsync(self.events.fileno())
+        with self.event_lock:
+            self.events.write(json.dumps({"kind": kind, "utc_ns": time.time_ns(),
+                                          "host_mono_ns": time.monotonic_ns(),
+                                          **fields}, sort_keys=True) + "\n")
+            self.events.flush()
+            os.fsync(self.events.fileno())
 
     def stage(self, role: str) -> str:
         return f"/tmp/wmesh-matched-service-v1-{role}-{self.trial}"
@@ -292,22 +391,13 @@ class Run:
         if limit is None or time.monotonic() + 1 >= limit:
             raise TrialError("cleanup_deadline" if cleanup else "trial_deadline")
         bounded = min(timeout, max(1, int(limit - time.monotonic())))
-        proc = subprocess.Popen(self.argv(host, command),
-                                stdin=subprocess.PIPE if payload is not None else subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                start_new_session=True)
-        try:
-            stdout, stderr = proc.communicate(payload, timeout=bounded)
-        except subprocess.TimeoutExpired:
-            self.harness.terminate_group(proc)
-            raise TrialError(f"{host}_{name}_timeout")
-        if len(stdout) > 65536 or len(stderr) > 16384:
-            raise TrialError(f"{host}_{name}_output_cap")
+        stdout, stderr, rc = bounded_ssh_group(
+            self.argv(host, command), payload, bounded, 65536)
         if save:
             (self.out / f"{host}-{name}.stdout").write_bytes(stdout)
             (self.out / f"{host}-{name}.stderr").write_bytes(stderr)
-        if proc.returncode:
-            raise TrialError(f"{host}_{name}_exit_{proc.returncode}")
+        if rc:
+            raise TrialError(f"{host}_{name}_exit_{rc}")
         return stdout.decode("utf-8").rstrip("\n")
 
     def monitor_ready(self) -> None:
@@ -389,12 +479,96 @@ class Run:
                 self.arm, str(self.interval), str(self.epochs))
         self.guard_call(role, "preflight", *args)
         self.armed.add(role)  # Partial arm failures retain exact cleanup intent.
+        self.arm_request_host_ns[role] = time.monotonic_ns()
         receipt = self.guard_call(role, "arm", *args)
         fields = receipt_fields(receipt.replace(" ", "\n"))
         deadline = fields.get("deadline", "")
         if fields.get("matched_service") != "armed" or not deadline.isdigit():
             raise TrialError("arm_receipt")
         self.event("armed", role=role, deadline_s=int(deadline))
+
+    def grouped_arm_pair(self) -> None:
+        """Source-only: join both arm outcomes before allowing any root launch."""
+        failures: list[str] = []
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matched-arm") as pool:
+            futures = {role: pool.submit(self.arm_role, role) for role in ("root", "relay")}
+            for role, future in futures.items():
+                try:
+                    future.result()
+                except BaseException as exc:
+                    failures.append(f"{role}:{type(exc).__name__}:{exc}")
+        if failures:
+            self.event("grouped_arm_failed_consumed", failures=failures)
+            raise TrialError("grouped_arm_failed_no_root_launch")
+
+    def grouped_transact_pair(self) -> dict[str, str]:
+        """Source-only grouped active window; terminal archive is a later gate."""
+        if set(self.arm_request_host_ns) != {"root", "relay"} or \
+           set(self.armed) != {"root", "relay"}:
+            raise TrialError("grouped_arms_not_both_confirmed")
+        self.monitor_ready()
+        self.grouped_started = True  # No second host mutator on lost reply.
+        commands = {
+            role: shlex.join([self.stage(role) + "/guard.sh", "transact", role, self.trial])
+            for role in ("root", "relay")
+        }
+        outputs: dict[str, str] = {}
+        with ThreadPoolExecutor(max_workers=2, thread_name_prefix="matched-transact") as pool:
+            futures = {
+                role: pool.submit(self.call, role, "transact", commands[role], timeout=85)
+                for role in ("root", "relay")
+            }
+            try:
+                state = shlex.quote(self.state("root"))
+                ready = self.call(
+                    "root", "grouped-launch-ready",
+                    "set -eu; state=" + state + "; i=0; "
+                    "until test -e \"$state/launch.ready\"; do "
+                    "i=$((i+1)); test \"$i\" -le 10; sleep 1; done; "
+                    "test -f \"$state/launch.ready\" && "
+                    "test ! -L \"$state/launch.ready\" && "
+                    "test \"$(stat -c '%u:%a:%h' \"$state/launch.ready\")\" = 0:600:1; "
+                    "cat \"$state/launch.ready\"",
+                    timeout=15)
+                launch_seen_host_ns = time.monotonic_ns()
+                parts = ready.split()
+                if len(parts) != 3 or parts[:2] != [self.boots["root"], self.trial] or \
+                   not parts[2].isdigit():
+                    raise TrialError("grouped_launch_receipt")
+                self.target_root_mono_ns = int(parts[2])
+                # Relay RX starts strictly after the host's arm-request time
+                # and ends 45 seconds later. Root target is at most 15 seconds
+                # after the launch receipt was created; this later readback is
+                # conservative. Add 10 seconds of load and 2 seconds of slack.
+                relay_earliest_end = self.arm_request_host_ns["relay"] + 45_000_000_000
+                root_latest_load_end = launch_seen_host_ns + 27_000_000_000
+                if root_latest_load_end > relay_earliest_end:
+                    raise TrialError("grouped_receiver_load_overlap_unproven")
+                self.event("grouped_overlap_bound", relay_arm_request_ns=self.arm_request_host_ns["relay"],
+                           launch_seen_ns=launch_seen_host_ns,
+                           minimum_margin_ns=relay_earliest_end-root_latest_load_end)
+                while not all(f.done() for f in futures.values()):
+                    self.monitor_ready()
+                    time.sleep(0.2)
+                for role, future in futures.items():
+                    outputs[role] = future.result()
+            except BaseException:
+                # Both device transactions may still run after a lost caller;
+                # the device watcher remains the sole autonomous traffic stop.
+                # Joining does not replay either transaction or mutate state.
+                for future in futures.values():
+                    try:
+                        future.result()
+                    except BaseException:
+                        pass
+                raise
+        for role, raw in outputs.items():
+            parts = raw.split()
+            expected_target = str(self.target_root_mono_ns) if role == "root" else "-"
+            if len(parts) != 7 or parts[:4] != ["transact_disarmed", self.boots[role], self.trial, role] or \
+               not parts[4].isdigit() or not parts[5].isdigit() or parts[6] != expected_target:
+                raise TrialError("grouped_terminal_stdout_unverified")
+        return outputs
         self.capture_guard(role, "armed", terminal=False)
 
     def checked_state_file(self, role: str, name: str, tag: str,
@@ -529,15 +703,10 @@ class Run:
             raise TrialError("cleanup_deadline")
         bounded = min(25, max(1, int(self.cleanup_deadline - time.monotonic())))
         remote = self.state(role) + "/" + name
-        proc = subprocess.Popen(self.argv(role, "cat " + shlex.quote(remote)),
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                start_new_session=True)
-        try:
-            stdout, stderr = proc.communicate(timeout=bounded)
-        except subprocess.TimeoutExpired:
-            self.harness.terminate_group(proc)
-            raise TrialError(f"fetch_timeout:{role}:{name}")
-        if proc.returncode or len(stdout) > MAX_CAPTURE or len(stderr) > 16384:
+        stdout, stderr, rc = bounded_ssh_group(
+            self.argv(role, "cat " + shlex.quote(remote)), None,
+            bounded, MAX_CAPTURE)
+        if rc:
             raise TrialError(f"fetch_failed:{role}:{name}")
         (self.out / f"{role}-{name}").write_bytes(stdout)
         return stdout
@@ -583,6 +752,11 @@ class Run:
         self.cleanup_deadline = time.monotonic() + 120
         for role in ("root", "relay"):
             if role not in self.armed:
+                continue
+            if self.grouped_started:
+                # A grouped transaction can outlive its SSH caller. Unknown
+                # reply means read-only quarantine, never a competing stop.
+                errors.append(f"{role}:grouped_terminal_requires_independent_audit")
                 continue
             try:
                 self.guard_call(role, "stop", cleanup=True)
@@ -870,8 +1044,8 @@ def main() -> int:
     parser.add_argument("--root-init", type=Path, required=True)
     parser.add_argument("--relay-init", type=Path, required=True)
     args = parser.parse_args()
-    if not LIVE_ADMISSION:
-        parser.error("source-only pilot: live admission is disabled")
+    if not LIVE_ADMISSION or not GROUPED_LIVE_ADMISSION:
+        parser.error("source-only grouped pilot: live admission is disabled")
     if args.arm != "A" or args.rate_mbps != 5:
         parser.error("first reviewed feasibility arm is A at 5 Mb/s only")
     if not args.key.is_file() or not SHA.fullmatch(args.known_hosts_sha):

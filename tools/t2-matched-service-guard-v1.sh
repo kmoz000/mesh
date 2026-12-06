@@ -30,7 +30,7 @@ hex32() {
     return 0
 }
 mono() {
-    v=$(awk '{split($1,a,".");print a[1]}' /proc/uptime) || return 1
+    v=$(awk '{split($1,a,".");print a[1]}' /proc/uptime 9>&-) || return 1
     num "$v" && echo "$v"
 }
 mono_ns() {
@@ -38,13 +38,31 @@ mono_ns() {
 }
 active_bands() {
     if [ "$role" = root ]; then echo 'rtt 0'; return; fi
-    case "$(cat "$state/arm")" in
+    case "$(cat "$state/arm" 9>&-)" in
         A) echo 6;; B) echo 5;; C) echo '6 5';; *) return 1;;
     esac
 }
 file_owned() {
     [ -f "$1" ] && [ ! -L "$1" ] &&
-        [ "$(stat -c '%u:%a' "$1")" = "0:$2" ]
+    [ "$(stat -c '%u:%a' "$1" 9>&-)" = "0:$2" ]
+}
+grouped_once() {
+    path=$1; line=$2
+    [ ! -e "$path" ] && [ ! -L "$path" ] || return 1
+    temp=$path.$$
+    [ ! -e "$temp" ] && [ ! -L "$temp" ] || return 1
+    printf '%s\n' "$line" > "$temp" || return 1
+    file_owned "$temp" 600 && [ "$(stat -c '%h' "$temp" 9>&-)" = 1 ] || return 1
+    ln "$temp" "$path" 9>&- || return 1
+    rm -f "$temp" 9>&- || return 1
+    file_owned "$path" 600 && [ "$(stat -c '%h' "$path" 9>&-)" = 1 ] &&
+        [ "$(cat "$path" 9>&-)" = "$line" ]
+}
+grouped_remaining() {
+    deadline=$(cat "$state/deadline" 9>&-) || return 1
+    num "$deadline" || return 1
+    now=$(mono) || return 1
+    [ "$((deadline-now))" -ge "$1" ]
 }
 lock_take() {
     [ ! -L "$state/tx.lock" ] || return 1
@@ -145,7 +163,7 @@ vm_only() {
 }
 proc_pair() {
     num "$1" && [ -r "/proc/$1/stat" ] || return 1
-    line=$(cat "/proc/$1/stat") || return 1
+    line=$(cat "/proc/$1/stat" 9>&-) || return 1
     case "$line" in "$1 "*') '*) :;; *) return 1;; esac
     tail=${line##*) }
     set -- $tail
@@ -183,6 +201,9 @@ prior_idle() {
             file_owned "$prior/watch.freeze" 600 &&
             [ ! -e "$prior/active" ] && [ ! -L "$prior/active" ] &&
             [ ! -e "$prior/quarantine" ] && [ ! -L "$prior/quarantine" ] &&
+            [ -f "$prior/storage.prune.done" ] &&
+            [ ! -L "$prior/storage.prune.done" ] &&
+            [ "$(stat -c '%u:%a:%h' "$prior/storage.prune.done")" = 0:600:1 ] &&
             [ "$(cat "$prior/boot")" = "$boot" ] || return 1
         previous=${prior##*/wmesh-matched-service-v1-$role-}
         [ "${#previous}" -eq 32 ] || return 1
@@ -656,6 +677,86 @@ launch)
     fi
     echo matched_service=launched
     lock_drop;;
+transact)
+    # SOURCE-ONLY prototype: host live admission remains false. The watcher
+    # independently stops traffic at its existing 100-second deadline.
+    [ "$#" -eq 3 ] || fail grouped_arguments
+    owned
+    binary_ok && identity_ok && watch_registered || fail grouped_identity
+    grouped_remaining 70 || fail grouped_margin
+    pair=$(proc_pair "$$") || fail grouped_self_proc
+    read -r state_code self_start <<EOF
+$pair
+EOF
+    case "$state_code" in R|S) :;; *) fail grouped_self_state;; esac
+    num "$self_start" || fail grouped_self_start
+    lock_take || fail grouped_lock
+    [ -e "$state/active" ] && [ ! -L "$state/active" ] &&
+        [ ! -e "$state/stop.request" ] && [ ! -L "$state/stop.request" ] &&
+        [ ! -e "$state/watch.freeze" ] && [ ! -L "$state/watch.freeze" ] &&
+        [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        ledger_ready && grouped_remaining 70 || { lock_drop; fail grouped_admission; }
+    grouped_once "$state/transact.owner" "$boot $trial $role $$ $self_start" || {
+        lock_drop; fail grouped_owner;
+    }
+    lock_drop
+    target=-
+    if [ "$role" = root ]; then
+        clock=$($rtt_helper clock) || fail grouped_clock
+        num "$clock" || fail grouped_clock
+        target=$((clock+14000000000))
+        "$stage/guard.sh" launch root "$trial" "$target" >/dev/null || fail grouped_launch
+        grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
+    fi
+    while :; do
+        [ ! -e "$state/stop.request" ] && [ ! -L "$state/stop.request" ] &&
+            [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+            grouped_remaining 20 && ledger_ready || fail grouped_window
+        if [ "$role" = root ]; then
+            clock=$($rtt_helper clock) || fail grouped_clock
+            num "$clock" || fail grouped_clock
+            if [ "$clock" -ge "$((target+21000000000))" ] &&
+               child_gone rtt && child_gone 0; then break; fi
+        else
+            ready=1
+            for band in $(active_bands); do child_gone "$band" || ready=0; done
+            [ "$ready" -eq 0 ] || break
+        fi
+        sleep 1
+    done
+    "$stage/guard.sh" stop "$role" "$trial" >/dev/null || fail grouped_stop
+    "$stage/guard.sh" verify "$role" "$trial" >/dev/null || fail grouped_verify
+    "$stage/guard.sh" disarm "$role" "$trial" >/dev/null || fail grouped_disarm
+    lock_take || fail grouped_terminal_lock
+    [ -e "$state/stopped" ] && [ -e "$state/disarmed" ] &&
+        [ -e "$state/watch.freeze" ] && [ ! -e "$state/active" ] &&
+        [ ! -L "$state/active" ] && [ ! -e "$state/quarantine" ] &&
+        [ ! -L "$state/quarantine" ] && children_gone && ledger_scan || {
+            lock_drop; fail grouped_terminal;
+        }
+    for band in $(active_bands); do
+        file_owned "$state/exit.$band.status" 600 &&
+            [ "$(cat "$state/exit.$band.status" 9>&-)" = 0 ] || {
+                lock_drop; fail grouped_child_status;
+            }
+    done
+    listing=$(ubus -S call service list "{\"name\":\"$service\"}" 9>&-) || {
+        lock_drop; fail grouped_service_read;
+    }
+    [ "$listing" = '{}' ] || { lock_drop; fail grouped_service_present; }
+    read -r rb rn rp rs < "$state/watch.post-stop" || {
+        lock_drop; fail grouped_watch_receipt;
+    }
+    [ "$rb" = "$boot" ] && [ "$rn" = "$trial" ] &&
+        num "$rp" && num "$rs" && exact_gone "$rp" "$rs" || {
+            lock_drop; fail grouped_watch_terminal;
+        }
+    line="$boot $trial $role $rp $rs $target"
+    grouped_once "$state/transact.receipt" "$line" || {
+        lock_drop; fail grouped_terminal_receipt;
+    }
+    lock_drop
+    printf 'transact_disarmed %s\n' "$line";;
 stop)
     owned
     lock_take || fail stop_lock
