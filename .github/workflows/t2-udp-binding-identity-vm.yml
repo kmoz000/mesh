@@ -1,0 +1,122 @@
+name: T2 UDP binding identity disposable VM diagnostic
+
+on:
+  push:
+    branches:
+      - source/t2-matched-rtt-posttarget-vm-20261206
+    paths:
+      - .github/workflows/t2-udp-binding-identity-vm.yml
+
+permissions:
+  contents: read
+
+jobs:
+  identity-vm:
+    if: github.ref == 'refs/heads/source/t2-matched-rtt-posttarget-vm-20261206'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin no-network fixture and official guest utility
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p binding-artifacts
+          sha256sum tools/test_t2_udp_binding_identity_vm.sh > binding-artifacts/source-sha256.txt
+          test "$(cut -d' ' -f1 binding-artifacts/source-sha256.txt)" = aee6a8a7f7c2c1c87cdc19b095c4d4506fc738adffc9363b8f1a5ee96096d6df
+          sh -n tools/test_t2_udp_binding_identity_vm.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq binutils file qemu-system-arm qemu-utils
+          pkg=coreutils-stat_9.7-r1_aarch64_generic.ipk
+          curl -fsSL "https://downloads.openwrt.org/releases/24.10.4/packages/aarch64_generic/packages/$pkg" -o "$pkg"
+          echo "cc6fcc7995fa62ed5185efeb81cad628704b9c2df8b0460e78e4f94203f500b2  $pkg" > binding-artifacts/package-sha256.txt
+          sha256sum -c binding-artifacts/package-sha256.txt
+          tar -xOzf "$pkg" ./data.tar.gz | tar -xzOf - ./usr/libexec/stat-coreutils > binding-artifacts/stat
+          echo '5dd29e26a37824e6d03da5441fd4529ff43414358dc4894874e4637d97514715  binding-artifacts/stat' > binding-artifacts/stat-sha256.txt
+          sha256sum -c binding-artifacts/stat-sha256.txt
+          file binding-artifacts/stat > binding-artifacts/stat-file.txt
+          readelf -h binding-artifacts/stat > binding-artifacts/stat-elf.txt
+          grep -q 'Machine:.*AArch64' binding-artifacts/stat-elf.txt
+          grep -q 'interpreter /lib/ld-musl-aarch64.so.1' binding-artifacts/stat-file.txt
+          chmod 0700 binding-artifacts/stat
+      - name: Run one sentinel-checked disposable guest and retrieve raw
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSL "$base/$kernel" -o "$kernel"
+          curl -fsSL "$base/$rootfs" -o "$rootfs"
+          printf '5175c026ad2fb75ef7db7e6b61889e9304ad444081bb972831f451cc58f974b2  %s\n' "$kernel" > binding-artifacts/openwrt-sha256.txt
+          printf 'd448813d12bc9b6bb54bcc6fb599dd1aa73ac55fa446163d65100bed8b8bf8ab  %s\n' "$rootfs" >> binding-artifacts/openwrt-sha256.txt
+          sha256sum -c binding-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:binding-artifacts/serial.log -daemonize -pidfile vm.pid
+          teardown() {
+            rc=$?
+            trap - EXIT
+            vm_pid=$(cat vm.pid)
+            if kill -0 "$vm_pid" 2>/dev/null; then kill -TERM "$vm_pid" 2>/dev/null || :; fi
+            for i in $(seq 1 15); do
+              if ! kill -0 "$vm_pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if kill -0 "$vm_pid" 2>/dev/null; then kill -KILL "$vm_pid" 2>/dev/null || :; fi
+            if kill -0 "$vm_pid" 2>/dev/null; then
+              printf 'qemu_pid=%s terminal=unproven\n' "$vm_pid" > binding-artifacts/vm-teardown.status
+              rc=1
+            else
+              printf 'qemu_pid=%s terminal=absent\n' "$vm_pid" > binding-artifacts/vm-teardown.status
+            fi
+            (cd binding-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > binding-artifacts/SHA256SUMS || rc=1
+            (cd binding-artifacts && sha256sum -c SHA256SUMS >/dev/null) || rc=1
+            exit "$rc"
+          }
+          trap teardown EXIT
+          sshv=(ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1)
+          ready=no
+          for i in $(seq 1 120); do
+            if "${sshv[@]}" true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          tar -cf - -C binding-artifacts stat | "${sshv[@]}" 'mkdir -m 700 /tmp/t2-binding-tools && tar -xf - -C /tmp/t2-binding-tools'
+          tar -cf - -C tools test_t2_udp_binding_identity_vm.sh | "${sshv[@]}" 'tar -xf - -C /tmp'
+          "${sshv[@]}" 'set -e; test -f /tmp/t2-binding-tools/stat && test ! -L /tmp/t2-binding-tools/stat; test -f /tmp/test_t2_udp_binding_identity_vm.sh && test ! -L /tmp/test_t2_udp_binding_identity_vm.sh; printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized; chown 0:0 /tmp/t2-binding-tools/stat /tmp/test_t2_udp_binding_identity_vm.sh; chmod 0700 /tmp/t2-binding-tools/stat /tmp/test_t2_udp_binding_identity_vm.sh; test "$(/tmp/t2-binding-tools/stat -c "%u:%g:%a:%h" /tmp/t2-binding-tools/stat)" = 0:0:700:1; test "$(/tmp/t2-binding-tools/stat -c "%u:%g:%a:%h" /tmp/test_t2_udp_binding_identity_vm.sh)" = 0:0:700:1; test "$(sha256sum /tmp/t2-binding-tools/stat | cut -d" " -f1)" = 5dd29e26a37824e6d03da5441fd4529ff43414358dc4894874e4637d97514715; test "$(sha256sum /tmp/test_t2_udp_binding_identity_vm.sh | cut -d" " -f1)" = aee6a8a7f7c2c1c87cdc19b095c4d4506fc738adffc9363b8f1a5ee96096d6df; PATH=/tmp/t2-binding-tools:$PATH sh -n /tmp/test_t2_udp_binding_identity_vm.sh'
+          nonce=88888888888888888888888888888888
+          set +e
+          timeout 120 "${sshv[@]}" "PATH=/tmp/t2-binding-tools:\$PATH sh /tmp/test_t2_udp_binding_identity_vm.sh $nonce" \
+            > binding-artifacts/fixture.stdout 2> binding-artifacts/fixture.stderr
+          fixture_rc=$?
+          timeout 20 "${sshv[@]}" "test -d /tmp/t2-udp-binding-identity-vm-$nonce && test ! -L /tmp/t2-udp-binding-identity-vm-$nonce && tar -cf - -C /tmp t2-udp-binding-identity-vm-$nonce" | tar -xf - -C binding-artifacts
+          retrieval=("${PIPESTATUS[@]}")
+          set -e
+          printf 'fixture_rc=%s retrieval_ssh=%s retrieval_tar=%s\n' "$fixture_rc" "${retrieval[0]}" "${retrieval[1]}" > binding-artifacts/guest-status.txt
+          test "${retrieval[0]}" -eq 0 && test "${retrieval[1]}" -eq 0
+          raw=binding-artifacts/t2-udp-binding-identity-vm-$nonce
+          test -d "$raw" && test ! -L "$raw"
+          test -z "$(find "$raw" \( -type l -o \( ! -type f -a ! -type d \) \) -print -quit)"
+          (cd "$raw" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > binding-artifacts/guest-raw-SHA256SUMS
+          (cd "$raw" && sha256sum -c ../guest-raw-SHA256SUMS)
+          if test "$fixture_rc" -ne 0; then
+            test -f "$raw/cleanup.child.terminal" || exit 1
+            exit 1
+          fi
+          grep -qx 'udp_binding_vm=observed' binding-artifacts/fixture.stdout
+          grep -qx 'none' "$raw/cleanup.child.terminal"
+          for case in edit exec elf; do grep -Eq '^[0-9]+ [0-9]+ absent$' "$raw/$case.child.terminal"; done
+      - name: Always upload disposable evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-udp-binding-identity-disposable-vm
+          path: binding-artifacts/
+          if-no-files-found: error
