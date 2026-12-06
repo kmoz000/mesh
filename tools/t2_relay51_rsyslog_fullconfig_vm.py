@@ -395,6 +395,8 @@ def run(stage: Path) -> int:
     executable = Path(shutil.which("rsyslogd") or "")
     if not executable.is_file():
         fail("rsyslogd_missing")
+    if executable != Path(os.environ.get("VM_RSYSLOGD_COPY", "")):
+        fail("rsyslogd_copy_identity")
     logs = stage / "logs"
     logs.mkdir(mode=0o700)
     cfg = stage / "rsyslog.conf"
@@ -429,6 +431,10 @@ def run(stage: Path) -> int:
         found = proc_identity(proc.pid)
         if found is None or not exact_proc(proc.pid, found[1], executable):
             fail("writer_start")
+        confinement = Path(f"/proc/{proc.pid}/attr/current").read_text().strip()
+        write_once(stage / "rsyslog.confinement", (confinement + "\n").encode())
+        if confinement != "unconfined":
+            fail("rsyslog_not_unconfined")
         start = found[1]
         proc_start = start
         write_once(stage / "rsyslog.owner", f"{proc.pid} {start} {executable.resolve()}\n".encode())

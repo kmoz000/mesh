@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 4a89145d06037a48d763675f3617e8b4a7601d817d75a5425e2dc4bb1b5bd816
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = f5614d6cdefc408ab516b989f1ccac7844734c49116757e0e81d7a70f199477b
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
           python3 - <<'PY'
           import ast
@@ -46,6 +46,18 @@ jobs:
           rsyslogd -v > fullconfig-artifacts/rsyslog.version
           sha256sum "$(command -v rsyslogd)" > fullconfig-artifacts/rsyslog.sha256
           stat -c '%u:%g:%a:%n' "$(command -v rsyslogd)" > fullconfig-artifacts/rsyslog.binary-stat
+          original_rsyslogd="$(command -v rsyslogd)"
+          vm_bin="$RUNNER_TEMP/rsyslog-vm-bin"
+          test ! -e "$vm_bin"
+          test ! -L "$vm_bin"
+          install -d -m 700 "$vm_bin"
+          install -m 700 "$original_rsyslogd" "$vm_bin/rsyslogd"
+          test "$(sha256sum "$original_rsyslogd" | cut -d' ' -f1)" = "$(sha256sum "$vm_bin/rsyslogd" | cut -d' ' -f1)"
+          sha256sum "$vm_bin/rsyslogd" > fullconfig-artifacts/rsyslog.copy-sha256
+          stat -c '%u:%g:%a:%n' "$vm_bin/rsyslogd" > fullconfig-artifacts/rsyslog.copy-stat
+          export VM_RSYSLOGD_COPY="$vm_bin/rsyslogd"
+          export PATH="$vm_bin:$PATH"
+          test "$(command -v rsyslogd)" = "$VM_RSYSLOGD_COPY"
           cat /proc/self/attr/current > fullconfig-artifacts/runner.apparmor-current
           if command -v aa-status >/dev/null 2>&1; then
             if sudo aa-status > fullconfig-artifacts/apparmor.status 2> fullconfig-artifacts/apparmor.stderr; then aa_rc=0; else aa_rc=$?; fi
