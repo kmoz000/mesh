@@ -1,0 +1,290 @@
+#!/bin/sh
+# Disposable OpenWrt QEMU only. Real root procd watcher and wrapped transaction;
+# candidate RTT sockets open, but no target is published and no RTT is sent.
+set -eu
+set +x
+umask 077
+guard_src=$1
+init_src=$2
+lockfd_src=$3
+candidate_src=$4
+udp_mock_src=$5
+observer_src=$6
+out=$7
+trial=77777777777777777777777777777777
+boot=$(cat /proc/sys/kernel/random/boot_id) || exit 2
+stage=/tmp/wmesh-matched-service-v1-root-$trial
+state=/tmp/run/wmesh-matched-service-v1-root-$trial
+service=wmesh-matched-service-v1-root-$trial-watch
+sentinel=/tmp/wmesh-disposable-vm-authorized
+fail() { echo "rtt_pretarget_vm_error=$1" >&2; exit 1; }
+num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
+owned() {
+    [ -f "$1" ] && [ ! -L "$1" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$1")" = "0:0:$2:1" ]
+}
+pair() {
+    num "$1" && [ -d "/proc/$1" ] || return 1
+    row=$(cat "/proc/$1/stat") || return 1
+    case "$row" in "$1 "*') '*) :;; *) return 1;; esac
+    tail=${row##*) }; [ "$tail" != "$row" ] || return 1
+    set -- $tail; [ "$#" -ge 20 ] || return 1
+    code=$1; shift 19; num "$1" || return 1
+    printf '%s %s\n' "$code" "$1"
+}
+live() {
+    seen=$(pair "$1") || return 1
+    read -r code start <<EOF
+$seen
+EOF
+    [ "$start" = "$2" ] && { [ "$code" = R ] || [ "$code" = S ]; } &&
+        kill -0 "$1" 2>/dev/null
+}
+gone() {
+    num "$1" && num "$2" || return 1
+    [ -d "/proc/$1" ] || return 0
+    seen=$(pair "$1") || return 1
+    read -r code start <<EOF
+$seen
+EOF
+    [ "$start" != "$2" ] || [ "$code" = Z ] || [ "$code" = X ]
+}
+wait_file() {
+    name=$1; path=$2; i=0
+    while [ ! -f "$path" ] || [ -L "$path" ]; do
+        i=$((i+1)); [ "$i" -le 12 ] || fail "$name"
+        sleep 1
+    done
+}
+proc_snapshot() {
+    role=$1; pid=$2; start=$3
+    num "$pid" && num "$start" || return 1
+    live "$pid" "$start" || return 1
+    dest=$out/$role
+    mkdir -m 0700 "$dest" || return 1
+    cat "/proc/$pid/stat" > "$dest/stat" || return 1
+    cat "/proc/$pid/cmdline" > "$dest/cmdline.bin" || return 1
+    readlink "/proc/$pid/exe" > "$dest/exe.path" || return 1
+    stat -Lc '%d:%i:%u:%g:%a:%h:%s' "/proc/$pid/exe" > "$dest/exe.stat" || return 1
+    if [ "$role" = watcher ] || [ "$role" = transaction ]; then
+        role_action=transact
+        [ "$role" != watcher ] || role_action=watch
+        tr '\000' '\n' < "$dest/cmdline.bin" > "$dest/argv.txt" || return 1
+        [ "$(wc -l < "$dest/argv.txt")" -eq 5 ] || return 1
+        [ "$(sed -n '1p' "$dest/argv.txt")" = /bin/sh ] || return 1
+        fdarg=$(sed -n '2p' "$dest/argv.txt") || return 1
+        case "$fdarg" in /proc/self/fd/*) :;; *) return 1;; esac
+        fdnum=${fdarg##*/}; num "$fdnum" || return 1
+        [ "$(sed -n '3p' "$dest/argv.txt")" = "$role_action" ] || return 1
+        [ "$(sed -n '4p' "$dest/argv.txt")" = root ] &&
+            [ "$(sed -n '5p' "$dest/argv.txt")" = "$trial" ] || return 1
+        readlink "/proc/$pid/fd/$fdnum" > "$dest/guard-fd.path" || return 1
+        stat -Lc '%d:%i:%u:%g:%a:%h:%s' "/proc/$pid/fd/$fdnum" \
+            > "$dest/guard-fd.stat" || return 1
+        stat -c '%d:%i:%u:%g:%a:%h:%s' "$stage/guard.sh" \
+            > "$dest/guard-stage.stat" || return 1
+        cmp -s "$dest/guard-fd.stat" "$dest/guard-stage.stat" || return 1
+        [ "$(stat -c '%u:%g:%a:%h' "$stage/guard.sh")" = 0:0:755:1 ] || return 1
+    else
+        tr '\000' '\n' < "$dest/cmdline.bin" > "$dest/argv.txt" || return 1
+        [ "$(wc -l < "$dest/argv.txt")" -eq 5 ] || return 1
+        [ "$(sed -n '1p' "$dest/argv.txt")" = "$stage/t2-matched-service-icmp-rtt" ] &&
+            [ "$(sed -n '2p' "$dest/argv.txt")" = probe_preopen ] &&
+            [ "$(sed -n '3p' "$dest/argv.txt")" = A ] &&
+            [ "$(sed -n '4p' "$dest/argv.txt")" = "$trial" ] &&
+            [ "$(sed -n '5p' "$dest/argv.txt")" = "$idx" ] || return 1
+        stat -c '%d:%i:%u:%g:%a:%h:%s' "$stage/t2-matched-service-icmp-rtt" \
+            > "$dest/staged-candidate.stat" || return 1
+        cmp -s "$dest/exe.stat" "$dest/staged-candidate.stat" || return 1
+        ls -lan "/proc/$pid/fd" > "$dest/fd-list.txt" || return 1
+        [ "$(grep -c 'socket:\[' "$dest/fd-list.txt")" -ge 2 ] || return 1
+    fi
+}
+raw_failure() {
+    rc=$1
+    [ "$rc" -eq 0 ] && return 0
+    printf 'fixture_rc=%s\n' "$rc" > "$out/failure.status" 2>/dev/null || :
+    if [ -d "$state" ]; then
+        ls -lan "$state" > "$out/failure.state-inventory" 2>/dev/null || :
+        ubus -S call service list "{\"name\":\"$service\"}" \
+            > "$out/failure.service.json" 2>/dev/null || :
+    fi
+}
+trap 'raw_failure $?' EXIT
+[ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
+    owned "$sentinel" 600 &&
+    [ "$(cat "$sentinel")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
+    [ -f /proc/device-tree/model ] &&
+    grep -Eqi 'QEMU|linux,dummy-virt' /proc/device-tree/model &&
+    [ ! -e /sys/class/net/eth5 ] && [ ! -e /sys/class/net/wmbhsta0 ] &&
+    [ ! -e "$stage" ] && [ ! -L "$stage" ] &&
+    [ ! -e "$state" ] && [ ! -L "$state" ] &&
+    [ ! -e "$out" ] && [ ! -L "$out" ] || fail disposable
+for f in "$guard_src" "$init_src" "$lockfd_src" "$candidate_src" \
+         "$udp_mock_src" "$observer_src"; do
+    owned "$f" 700 || fail source_identity
+done
+mkdir -m 0700 "$out" || fail output_dir
+ip -4 -o addr show dev br-lan > "$out/addr.before" || fail addr_before
+ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/route.before" || fail route_before
+ip neigh show to 10.98.99.2 dev br-lan > "$out/neigh6.before" || fail neigh_before
+ip neigh show to 10.99.99.2 dev br-lan > "$out/neigh5.before" || fail neigh_before
+[ ! -s "$out/neigh6.before" ] && [ ! -s "$out/neigh5.before" ] || fail neigh_existing
+ip addr add 10.98.99.1/30 dev br-lan || fail addr6
+ip addr add 10.99.99.1/30 dev br-lan || fail addr5
+ip neigh replace 10.98.99.2 lladdr 02:00:00:00:98:02 dev br-lan nud permanent || fail neigh6
+ip neigh replace 10.99.99.2 lladdr 02:00:00:00:99:02 dev br-lan nud permanent || fail neigh5
+idx=$(cat /sys/class/net/br-lan/ifindex) || fail ifindex
+num "$idx" || fail ifindex
+mkdir -m 0700 "$stage" || fail stage
+udp_sha=$(sha256sum "$udp_mock_src"); udp_sha=${udp_sha%% *}
+rtt_sha=$(sha256sum "$candidate_src"); rtt_sha=${rtt_sha%% *}
+[ "$(grep -c '^preopen_helper=\$stage/t2-matched-rtt-preopen-vm$' "$guard_src")" -eq 1 ] &&
+    [ "$(grep -c ' probe_prepare ' "$guard_src")" -eq 1 ] &&
+    [ "$(grep -c '^expected_sha=' "$guard_src")" -eq 1 ] &&
+    [ "$(grep -c '^expected_rtt_sha=' "$guard_src")" -eq 1 ] || fail guard_source_shape
+sed -e "s/^expected_sha=.*/expected_sha=$udp_sha/" \
+    -e "s/^expected_rtt_sha=.*/expected_rtt_sha=$rtt_sha/" \
+    -e 's|^preopen_helper=.*|preopen_helper=$stage/t2-matched-service-icmp-rtt|' \
+    -e 's/ probe_prepare / probe_preopen /' \
+    "$guard_src" > "$stage/guard.sh" || fail guard_render
+sed "s/@TRIAL@/$trial/g" "$init_src" > "$stage/$service" || fail init_render
+grep -q "probe_preopen" "$stage/guard.sh" &&
+    ! grep -q 'probe_prepare' "$stage/guard.sh" &&
+    ! grep -q '@TRIAL@' "$stage/$service" || fail render_shape
+cp "$lockfd_src" "$stage/t2-matched-rtt-lockfd" || fail lockfd_stage
+cp "$candidate_src" "$stage/t2-matched-service-icmp-rtt" || fail rtt_stage
+cp "$udp_mock_src" "$stage/t2-matched-service-udp" || fail udp_stage
+chmod 0755 "$stage/guard.sh" "$stage/$service" \
+    "$stage/t2-matched-rtt-lockfd" "$stage/t2-matched-service-icmp-rtt" \
+    "$stage/t2-matched-service-udp" || fail stage_mode
+for f in guard.sh "$service" t2-matched-rtt-lockfd \
+         t2-matched-service-icmp-rtt t2-matched-service-udp; do
+    owned "$stage/$f" 755 || fail staged_file
+done
+sha256sum "$stage/guard.sh" "$stage/$service" \
+    "$stage/t2-matched-rtt-lockfd" "$stage/t2-matched-service-icmp-rtt" \
+    "$stage/t2-matched-service-udp" > "$out/staged.sha256" || fail staged_hash
+[ "$(sha256sum "$stage/t2-matched-service-icmp-rtt" | cut -d' ' -f1)" = "$rtt_sha" ] &&
+    [ "$(sha256sum "$stage/t2-matched-service-udp" | cut -d' ' -f1)" = "$udp_sha" ] || fail staged_binary_changed
+"$stage/guard.sh" arm root "$trial" "$boot" "$trial" "$idx" "$idx" \
+    A 1924187 5197 > "$out/arm.out" 2> "$out/arm.err" || fail arm
+wait_file watch_ready "$state/watch.ready"
+owned "$state/watch.ready" 600 || fail watch_ready_identity
+read -r wb wn wp ws < "$state/watch.ready" || fail watch_receipt
+[ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] && live "$wp" "$ws" || fail watch_live
+ubus -S call service list "{\"name\":\"$service\"}" > "$out/service.active.json" || fail service_active
+grep -q "\"$service\"" "$out/service.active.json" || fail service_missing
+proc_snapshot watcher "$wp" "$ws" || fail watcher_proc
+"$observer_src" br-lan 15 > "$out/observer.pretarget" \
+    2> "$out/observer.pretarget.err" & observer_pid=$!
+"$stage/t2-matched-rtt-lockfd" exec "$trial" transact \
+    > "$out/transact.out" 2> "$out/transact.err" & transaction_pid=$!
+wait_file transaction_owner "$state/transact.owner"
+owned "$state/transact.owner" 600 || fail transaction_owner_identity
+read -r tb tn tr tp ts < "$state/transact.owner" || fail transaction_receipt
+[ "$tb" = "$boot" ] && [ "$tn" = "$trial" ] && [ "$tr" = root ] &&
+    [ "$tp" = "$transaction_pid" ] && live "$tp" "$ts" || fail transaction_live
+proc_snapshot transaction "$tp" "$ts" || fail transaction_proc
+wait_file socket_ready "$state/socket.ready"
+owned "$state/socket.ready" 600 && owned "$state/child.rtt.owner" 600 || fail socket_receipts
+read -r cb cn cp cs < "$state/child.rtt.owner" || fail child_receipt
+[ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] && live "$cp" "$cs" || fail child_live
+[ "$(cat "$state/socket.ready")" = "$boot $trial $cp $cs $idx" ] || fail socket_receipt_content
+proc_snapshot child "$cp" "$cs" || fail child_proc
+stat -c '%d:%i:%u:%g:%a:%h' "$state/tx.lock" > "$out/lock.stat" || fail lock_stat
+cat "$state/tx.lock.identity" > "$out/lock.identity" || fail lock_identity
+cat "$state/socket.ready" > "$out/socket.ready" || fail socket_archive
+cat "$state/child.rtt.owner" > "$out/child.rtt.owner" || fail child_archive
+cat "$state/watch.ready" > "$out/watch.ready" || fail watch_archive
+cat "$state/transact.owner" > "$out/transact.owner" || fail transact_archive
+[ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
+    [ ! -e "$state/publish.done" ] && [ ! -L "$state/publish.done" ] &&
+    [ ! -e "$state/child.rtt.target.ready" ] &&
+    [ ! -e "$state/launch.0.intent" ] || fail premature_target
+socket_observed_ns=$(awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime) || fail clock
+num "$socket_observed_ns" || fail clock
+sleep 3
+if wait "$observer_pid"; then :; else fail observer_nonzero; fi
+cat "$out/observer.pretarget" || fail observer_read
+grep -q '^icmp_source_packets=0 ' "$out/observer.pretarget" || fail packet_seen
+sed -n 's/.* end_ns=\([0-9][0-9]*\)$/\1/p' "$out/observer.pretarget" \
+    > "$out/observer.end_ns" || fail observer_end
+end_ns=$(cat "$out/observer.end_ns") || fail observer_end
+num "$end_ns" && [ "$end_ns" -ge "$((socket_observed_ns+3000000000))" ] || fail observer_window
+[ ! -e "$state/launch.target" ] && [ ! -e "$state/publish.done" ] &&
+    [ ! -e "$state/child.rtt.target.ready" ] &&
+    live "$cp" "$cs" && live "$tp" "$ts" && live "$wp" "$ws" || fail pretarget_state
+stop_invoked_ns=$(awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime) || fail stop_clock
+num "$stop_invoked_ns" || fail stop_clock
+"$stage/t2-matched-rtt-lockfd" exec "$trial" stop \
+    > "$out/stop.out" 2> "$out/stop.err" || fail stop
+owned "$state/stop.request" 600 && owned "$state/stopped" 600 || fail stop_receipts
+[ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
+    [ ! -e "$state/publish.done" ] && [ ! -L "$state/publish.done" ] &&
+    [ ! -e "$state/child.rtt.target.ready" ] &&
+    [ ! -e "$state/launch.0.intent" ] &&
+    [ ! -e "$state/child.0.owner" ] || fail stopped_without_target
+if wait "$transaction_pid"; then transaction_rc=0; else transaction_rc=$?; fi
+printf '%s\n' "$transaction_rc" > "$out/transaction.rc" || fail transaction_rc
+gone "$tp" "$ts" && gone "$cp" "$cs" || fail stopped_child_transaction_live
+"$stage/t2-matched-rtt-lockfd" exec "$trial" verify \
+    > "$out/verify.out" 2> "$out/verify.err" || fail verify
+"$stage/t2-matched-rtt-lockfd" exec "$trial" disarm \
+    > "$out/disarm.out" 2> "$out/disarm.err" || fail disarm
+owned "$state/disarmed" 600 && owned "$state/watch.pre-stop" 600 &&
+    owned "$state/watch.post-stop" 600 &&
+    [ "$(cat "$state/watch.pre-stop")" = "$boot $trial $wp $ws" ] &&
+    [ "$(cat "$state/watch.post-stop")" = "$boot $trial $wp $ws" ] &&
+    [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+    gone "$wp" "$ws" || fail disarm_terminal
+ubus -S call service list "{\"name\":\"$service\"}" \
+    > "$out/service.terminal.json" || fail service_terminal
+[ "$(cat "$out/service.terminal.json")" = '{}' ] || fail service_retained
+for item in child transaction watcher; do
+    case "$item" in
+        child) p=$cp; s=$cs;;
+        transaction) p=$tp; s=$ts;;
+        watcher) p=$wp; s=$ws;;
+    esac
+    gone "$p" "$s" || fail terminal_proc
+    [ ! -d "/proc/$p" ] || {
+        cat "/proc/$p/stat" > "$out/terminal.$item.live-stat" 2>/dev/null || :
+        fail terminal_pid_still_present
+    }
+    printf '%s %s absent\n' "$p" "$s" > "$out/terminal.$item.proc" || fail terminal_archive
+done
+for name in stop.request stopped disarmed watch.ready watch.pre-stop \
+            watch.post-stop child.rtt.owner exit.rtt.status; do
+    if [ -f "$state/$name" ] && [ ! -L "$state/$name" ]; then
+        ls -ldn "$state/$name" > "$out/terminal.$name.stat" || fail terminal_stat
+        cat "$state/$name" > "$out/terminal.$name" || fail terminal_receipt
+    else
+        printf 'absent\n' > "$out/terminal.$name.absent" || fail terminal_absent
+    fi
+done
+printf 'stop_invoked_ns=%s socket_observed_ns=%s\n' \
+    "$stop_invoked_ns" "$socket_observed_ns" > "$out/ordered-times.txt" || fail order_archive
+"$observer_src" br-lan 3 > "$out/observer.calibration" \
+    2> "$out/observer.calibration.err" & calibration_pid=$!
+sleep 1
+ping -c 1 -W 1 -I 10.98.99.1 10.98.99.2 \
+    > "$out/calibration.ping.out" 2> "$out/calibration.ping.err" || :
+if wait "$calibration_pid"; then calibration_rc=0; else calibration_rc=$?; fi
+printf '%s\n' "$calibration_rc" > "$out/calibration.rc" || fail calibration_rc
+[ "$calibration_rc" -eq 3 ] &&
+    grep -Eq '^icmp_source_packets=[1-9][0-9]* ' "$out/observer.calibration" ||
+    fail observer_not_calibrated
+ip neigh del 10.98.99.2 dev br-lan || fail neigh6_remove
+ip neigh del 10.99.99.2 dev br-lan || fail neigh5_remove
+ip addr del 10.98.99.1/30 dev br-lan || fail addr6_remove
+ip addr del 10.99.99.1/30 dev br-lan || fail addr5_remove
+ip -4 -o addr show dev br-lan > "$out/addr.after" || fail addr_after
+ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/route.after" || fail route_after
+ip neigh show to 10.98.99.2 dev br-lan > "$out/neigh6.after" || fail neigh_after
+ip neigh show to 10.99.99.2 dev br-lan > "$out/neigh5.after" || fail neigh_after
+cmp -s "$out/addr.before" "$out/addr.after" &&
+    cmp -s "$out/route.before" "$out/route.after" &&
+    cmp -s "$out/neigh6.before" "$out/neigh6.after" &&
+    cmp -s "$out/neigh5.before" "$out/neigh5.after" || fail network_restore
+printf 'rtt_sender_pretarget=passed\n'
