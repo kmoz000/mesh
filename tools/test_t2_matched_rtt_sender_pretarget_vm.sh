@@ -71,7 +71,10 @@ lock_snapshot() {
     stat -Lc '%d:%i:%u:%g:%a:%h' "/proc/$pid/fd/9" > "$dest/fd9.stat" || return 1
     [ "$(cat "$dest/fd9.stat")" = "$lock_stat" ] || return 1
     stat -Lc '%F' "/proc/$pid/fd/9" > "$dest/fd9.type" || return 1
-    [ "$(cat "$dest/fd9.type")" = 'regular file' ] || return 1
+    case "$(cat "$dest/fd9.type")" in
+        'regular file'|'regular empty file') :;;
+        *) return 1;;
+    esac
     readlink "/proc/$pid/fd/9" > "$dest/fd9.path" || return 1
     [ "$(cat "$dest/fd9.path")" = "$state/tx.lock" ] || return 1
     cat "/proc/$pid/fdinfo/9" > "$dest/fd9.info" || return 1
