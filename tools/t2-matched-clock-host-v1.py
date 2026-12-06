@@ -80,16 +80,21 @@ def pinned(path: Path, expected: str, limit: int = 1_048_576) -> bytes:
         raise ClockError(f"pin_mismatch:{path.name}")
     return raw
 
-def exact_input_paths(args: argparse.Namespace) -> None:
+def exact_input_paths(args: argparse.Namespace, preflight_only: bool = False) -> None:
     for name, expected in EXPECTED_PATHS.items():
         actual = getattr(args, name)
         if not actual.is_absolute() or actual.is_symlink() or actual.resolve(strict=True) != expected.resolve(strict=True):
             raise ClockError("unexpected_input_path:" + name)
-    if not HEX32.fullmatch(RUN_TOKEN) or args.run_token != RUN_TOKEN:
-        raise ClockError("single_run_token_unfrozen_or_mismatch")
-    expected_out = WORKSPACE / "docs/validation/evidence" / ("t2-clock-target-" + RUN_TOKEN)
-    if args.out != expected_out:
-        raise ClockError("unexpected_evidence_path")
+    evidence = WORKSPACE / "docs/validation/evidence"
+    if preflight_only:
+        if args.run_token != "preflight-only" or args.out.parent != evidence or not re.fullmatch(
+            r"t2-clock-preflight-[0-9a-f]{32}", args.out.name):
+            raise ClockError("unexpected_preflight_evidence_path")
+    else:
+        if not HEX32.fullmatch(RUN_TOKEN) or args.run_token != RUN_TOKEN:
+            raise ClockError("single_run_token_unfrozen_or_mismatch")
+        if args.out != evidence / ("t2-clock-target-" + RUN_TOKEN):
+            raise ClockError("unexpected_evidence_path")
 
 def claim_attempt(token: str, nonce: str, out: Path) -> None:
     if not HEX32.fullmatch(token) or not HEX32.fullmatch(nonce):
@@ -151,7 +156,7 @@ def validate_39(raw: bytes, expected_boot: str) -> None:
     rows = raw.decode("ascii").splitlines()
     if rows.count("boot=" + expected_boot) != 1 or rows.count("carrier=0") != 1:
         raise ClockError("relay39_boot_or_carrier")
-    routes = [x for x in rows if x.startswith("default=") or x.startswith("default via ")]
+    routes = [x.rstrip(" ") for x in rows if x.startswith("default=") or x.startswith("default via ")]
     if routes != ["default=default via 10.98.98.1 dev wmbhsta0 metric 100"]:
         raise ClockError("relay39_route")
     if "1 packets received" not in raw.decode("ascii"):
@@ -474,14 +479,15 @@ class HealthMonitor:
             raise ClockError("monitor_thread_unsettled")
 
 class Run:
-    def __init__(self, args: argparse.Namespace):
-        if not LIVE_ADMISSION:
+    def __init__(self, args: argparse.Namespace, preflight_only: bool = False):
+        if not preflight_only and not LIVE_ADMISSION:
             raise ClockError("live_admission_disabled")
+        self.preflight_only = preflight_only
         self.args = args
         self.nonce = secrets.token_hex(16)
         if not HEX32.fullmatch(self.nonce):
             raise ClockError("nonce")
-        exact_input_paths(args)
+        exact_input_paths(args, preflight_only=preflight_only)
         self.raw = {
             "leaf": pinned(args.leaf, LEAF_SHA),
             "udp-clock": pinned(args.udp, UDP_SHA),
@@ -496,7 +502,8 @@ class Run:
             raise ClockError("key_owner_mode")
         if not args.out.is_absolute() or args.out.exists() or args.out.is_symlink():
             raise ClockError("evidence_path")
-        claim_attempt(RUN_TOKEN, self.nonce, args.out)
+        if not preflight_only:
+            claim_attempt(RUN_TOKEN, self.nonce, args.out)
         old_umask = os.umask(0o077)
         try:
             args.out.mkdir(mode=0o700, parents=False)
@@ -521,7 +528,12 @@ class Run:
         self.active_processes: dict[int, subprocess.Popen] = {}
         self.local_owners: dict[int, dict[str, object]] = {}
         self.unresolved_local: dict[int, dict[str, object]] = {}
-        self.event("created", nonce=self.nonce, live_admission=True)
+        self.event("created", nonce=self.nonce, live_admission=not preflight_only,
+                   mode="preflight_only" if preflight_only else "one_shot_clock")
+
+    def require_live(self) -> None:
+        if getattr(self, "preflight_only", False):
+            raise ClockError("preflight_only_mutation_forbidden")
 
     def event(self, name: str, **fields: object) -> None:
         row = {"event": name, "host_mono_ns": time.monotonic_ns(), **fields}
@@ -685,6 +697,7 @@ class Run:
         return f"wmesh-clock-abi-{role}-{self.nonce}-watch"
 
     def guard(self, role: str, action: str, label: str) -> bytes:
+        self.require_live()
         cmd = shlex.join([self.stage_path() + "/guardian.sh", action, role, self.nonce])
         return self.call(role, label, cmd)
     def read_text(self, role: str, label: str, command: str) -> str:
@@ -853,6 +866,7 @@ class Run:
         self.event("preflight_ok", boots=self.boot)
 
     def upload(self, role: str, name: str, raw: bytes, expected: str) -> None:
+        self.require_live()
         if not re.fullmatch(r"[a-z0-9.-]+", name) or digest(raw) != expected:
             raise ClockError("upload_pin")
         file = shlex.quote(self.stage_path() + "/" + name)
@@ -866,6 +880,7 @@ class Run:
             raise ClockError("upload_receipt")
 
     def stage(self, role: str) -> None:
+        self.require_live()
         stage = shlex.quote(self.stage_path())
         service = self.service(role)
         boot, nonce = shlex.quote(self.boot[role]), shlex.quote(self.nonce)
@@ -949,6 +964,7 @@ class Run:
         return watch
 
     def start(self, role: str) -> None:
+        self.require_live()
         stage = shlex.quote(self.stage_path())
         service = shlex.quote(self.stage_path() + "/" + self.service(role))
         remaining = self.call(role, "launch-margin",
@@ -964,6 +980,7 @@ class Run:
         self.event("armed", role=role)
 
     def complete_and_stop(self, role: str) -> None:
+        self.require_live()
         self.wait_receipt(role, "complete", 35)
         self.require_pair(role, "complete")
         self.active_guard(role)
@@ -998,6 +1015,7 @@ class Run:
         self.event("disarmed", role=role)
 
     def retire(self, role: str) -> None:
+        self.require_live()
         if role in self.armed or role not in self.staged:
             raise ClockError("unsafe_retire")
         self.service_absent(role)
@@ -1032,6 +1050,11 @@ class Run:
         self.event("verified_no_traffic_clock_smoke")
 
     def execute(self) -> None:
+        if self.preflight_only:
+            self.preflight()
+            self.audit_local_terminal("preflight_only")
+            self.event("verified_read_only_preflight")
+            return
         self.preflight()
         monitors = HealthMonitor(self)
         self.monitors = monitors
@@ -1134,6 +1157,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--init-template", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--run-token", required=True)
+    p.add_argument("--preflight-only", action="store_true")
     return p
 
 def main() -> int:
@@ -1148,9 +1172,9 @@ def main() -> int:
     for sig in watched_signals:
         signal.signal(sig, interrupted)
     try:
-        run = Run(args)
+        run = Run(args, preflight_only=args.preflight_only)
         run.execute()
-        run.manifest("verified_no_traffic_clock_smoke")
+        run.manifest("verified_read_only_preflight" if args.preflight_only else "verified_no_traffic_clock_smoke")
         return 0
     except BaseException as exc:
         if run is not None:

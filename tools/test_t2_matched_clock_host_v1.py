@@ -1,4 +1,5 @@
 """Pure admission and receipt checks; no SSH or T2 access."""
+import argparse
 import importlib.util
 import io
 import json
@@ -50,6 +51,40 @@ class Contract(unittest.TestCase):
                 args.key = other
                 with self.assertRaisesRegex(host.ClockError, "unexpected_input_path"):
                     host.exact_input_paths(args)
+
+    def test_preflight_only_is_inert_and_never_claims_token(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            evidence = base / "docs/validation/evidence"
+            evidence.mkdir(parents=True)
+            key = base / "key"
+            key.write_text("fixture")
+            key.chmod(0o600)
+            out = evidence / ("t2-clock-preflight-" + "c" * 32)
+            args = argparse.Namespace(key=key, known_hosts=key, known_hosts39=key,
+                leaf=key, udp=key, rtt=key, guardian=key, init_template=key,
+                out=out, run_token="preflight-only", preflight_only=True)
+            with mock.patch.object(host, "WORKSPACE", base), \
+                 mock.patch.object(host, "EXPECTED_PATHS", {"key": key}), \
+                 mock.patch.object(host, "pinned", return_value=b"fixture"), \
+                 mock.patch.object(host, "claim_attempt", side_effect=AssertionError("token_claim")):
+                run = host.Run(args, preflight_only=True)
+                with mock.patch.object(run, "preflight") as preflight, \
+                     mock.patch.object(run, "audit_local_terminal") as audit:
+                    run.execute()
+                preflight.assert_called_once_with()
+                audit.assert_called_once_with("preflight_only")
+                for method, argv in ((run.stage, ("root",)), (run.start, ("root",)),
+                                     (run.guard, ("root", "stop", "label")),
+                                     (run.upload, ("root", "x", b"x", "a" * 64)),
+                                     (run.complete_and_stop, ("root",)),
+                                     (run.retire, ("root",))):
+                    with self.assertRaisesRegex(host.ClockError, "preflight_only_mutation_forbidden"):
+                        method(*argv)
+                args.run_token = host.RUN_TOKEN
+                with self.assertRaisesRegex(host.ClockError, "unexpected_preflight_evidence_path"):
+                    host.exact_input_paths(args, preflight_only=True)
+            self.assertTrue(out.exists())
 
     def test_post_fault_readback_uses_one_shared_deadline(self):
         run = host.Run.__new__(host.Run)
@@ -106,6 +141,23 @@ class Contract(unittest.TestCase):
         host.validate_39(good, BOOT)
         with self.assertRaises(host.ClockError):
             host.validate_39(good.replace(b"metric 100\n", b"metric 100\ndefault=default via x\n"), BOOT)
+
+    def test_captured_39_route_trailing_space_and_mutations(self):
+        # Byte-faithful target run2 receipt 037, including route trailing SP.
+        raw = ("boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\n"
+               "default=default via 10.98.98.1 dev wmbhsta0 metric 100 \n"
+               "carrier=0\nPING 10.98.98.1 (10.98.98.1): 56 data bytes\n"
+               "64 bytes from 10.98.98.1: seq=0 ttl=64 time=1.652 ms\n\n"
+               "--- 10.98.98.1 ping statistics ---\n"
+               "1 packets transmitted, 1 packets received, 0% packet loss\n"
+               "round-trip min/avg/max = 1.652/1.652/1.652 ms\n").encode()
+        boot = "ca6c9a17-1b59-4e82-9844-dee69d2c5a70"
+        host.validate_39(raw, boot)
+        for bad in (raw.replace(b"via 10.98.98.1", b"via 10.98.98.2"),
+                    raw.replace(b"metric 100 \n", b"metric 300 \n"),
+                    raw.replace(b"carrier=0\n", b"default=default via x\ncarrier=0\n")):
+            with self.assertRaisesRegex(host.ClockError, "relay39_route"):
+                host.validate_39(bad, boot)
 
     def test_tmp_headroom_gate_parser(self):
         row = b"Filesystem 1024-blocks Used Available Capacity Mounted on\ntmpfs 900000 799716 100284 89% /tmp\n"

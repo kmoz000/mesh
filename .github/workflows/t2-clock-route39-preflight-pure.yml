@@ -1,0 +1,57 @@
+name: T2 clock route39 and inert preflight pure
+
+on:
+  push:
+    branches:
+      - test/t2-clock-route39-20261206
+
+permissions:
+  contents: read
+
+jobs:
+  pure-contract:
+    if: github.ref == 'refs/heads/test/t2-clock-route39-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin inert source and run serial pure suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p raw
+          printf '%s\n' "ref=$GITHUB_REF" "sha=$GITHUB_SHA" > raw/checkout.txt
+          cat > raw/source-pins.txt <<'PINS'
+          02bea163a47eea86927e1c10a2713b3c5913d42d330ec4ff6b5ad757913877ef  tools/t2-matched-clock-host-v1.py
+          cd463368cb049cd4c5cee96662d864b80681d0aa214b0555e1f5a2b20cd2f7bb  tools/test_t2_matched_clock_host_v1.py
+          77b66d9253fd4be2fab21955ff174897547210a6aab211987d3249ec9af81bc3  tools/test_t2_matched_clock_host_contract.py
+          PINS
+          if sha256sum -c raw/source-pins.txt > raw/pin-check.txt 2>&1; then pin_rc=0; else pin_rc=$?; fi
+          printf '%s\n' "$pin_rc" > raw/pin.rc
+          if test "$pin_rc" -eq 0; then
+            if timeout 45s python3 tools/test_t2_matched_clock_host_v1.py -v > raw/pure.stdout 2> raw/pure.stderr; then pure_rc=0; else pure_rc=$?; fi
+            if timeout 45s python3 tools/test_t2_matched_clock_host_contract.py -v > raw/contract.stdout 2> raw/contract.stderr; then contract_rc=0; else contract_rc=$?; fi
+          else
+            pure_rc=99; contract_rc=99
+            : > raw/pure.stdout; : > raw/contract.stdout
+            printf '%s\n' 'not_run_pin_failure' > raw/pure.stderr
+            printf '%s\n' 'not_run_pin_failure' > raw/contract.stderr
+          fi
+          printf '%s\n' "$pure_rc" > raw/pure.rc
+          printf '%s\n' "$contract_rc" > raw/contract.rc
+          sha256sum raw/checkout.txt raw/source-pins.txt raw/pin-check.txt raw/pin.rc raw/pure.stdout raw/pure.stderr raw/pure.rc raw/contract.stdout raw/contract.stderr raw/contract.rc > raw/SHA256SUMS
+          test "$pin_rc" -eq 0
+          test "$pure_rc" -eq 0
+          test "$contract_rc" -eq 0
+          grep -Fx 'OK' raw/pure.stderr >/dev/null
+          grep -Fx 'OK' raw/contract.stderr >/dev/null
+      - name: Upload raw evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-clock-route39-preflight-pure-raw
+          path: raw/
+          if-no-files-found: error
+          retention-days: 7
