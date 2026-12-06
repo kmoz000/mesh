@@ -24,13 +24,14 @@ jobs:
           mkdir -p raw
           printf '%s\n' "ref=$GITHUB_REF" "sha=$GITHUB_SHA" > raw/checkout.txt
           cat > raw/source-pins.txt <<'PINS'
-          ca6c41b0d149ba9c09e18eb7fcb33b90c1ab334bff2aeedf5404c5c07fad7352  tools/t2-matched-clock-host-v1.py
-          a493bbc60ddf1f0b572d5179dfd22c8a51d421a830e541db0cb3adb6aa904dbf  tools/t2-matched-clock-host-watchdog.py
+          b803796c8d00696496d19db5e7bbb074751b754d6488d12ddcde3a815627cb80  tools/t2-matched-clock-host-v1.py
+          084fee8dc54f4eb8e16e906b9a31305fab61294b5879bf5b99213237a00d7088  tools/t2-matched-clock-host-watchdog.py
           6d1d48b4ced1fc19696360241bb8c98bccd686f797df2937741a103949053c71  tools/t2-matched-clock-guardian-target.sh
           ac855c93fbc77635eab6daef57aee3e1236bcbe236343efd8c7a70882cd5b740  tools/t2-matched-clock-guardian-target.init
           c1633efe38c4ca46865b111ef609a6e5119bb3242c07bab56964a9f7a15aeeab  tools/test_t2_matched_clock_host_v1.py
           d65d62b80a3ddc4ecb9111bb79b91587ac529fa26b06535913888d03cbc7977c  tools/test_t2_matched_clock_host_contract.py
           ee35f8b6fec083566304c5a83711310a8c6df64799d9d9f5f84626225de2cef2  tools/test_t2_matched_clock_host_watchdog.py
+          7388b95feddd0b64041e2619835a33a51ece8c3f8a40efebf84804cc57794f16  tools/test_t2_clock_host_group_grace.py
           PINS
           if sha256sum -c raw/source-pins.txt > raw/pin-check.txt 2>&1; then pin_rc=0; else pin_rc=$?; fi
           printf '%s\n' "$pin_rc" > raw/pin.rc
@@ -38,24 +39,29 @@ jobs:
             if timeout 45s python3 tools/test_t2_matched_clock_host_v1.py -v > raw/pure.stdout 2> raw/pure.stderr; then pure_rc=0; else pure_rc=$?; fi
             if timeout 45s python3 tools/test_t2_matched_clock_host_contract.py -v > raw/contract.stdout 2> raw/contract.stderr; then contract_rc=0; else contract_rc=$?; fi
             if timeout 45s python3 tools/test_t2_matched_clock_host_watchdog.py -v > raw/watchdog.stdout 2> raw/watchdog.stderr; then watchdog_rc=0; else watchdog_rc=$?; fi
+            if timeout 45s python3 tools/test_t2_clock_host_group_grace.py -v > raw/group-grace.stdout 2> raw/group-grace.stderr; then group_grace_rc=0; else group_grace_rc=$?; fi
           else
-            pure_rc=99; contract_rc=99; watchdog_rc=99
-            : > raw/pure.stdout; : > raw/contract.stdout; : > raw/watchdog.stdout
+            pure_rc=99; contract_rc=99; watchdog_rc=99; group_grace_rc=99
+            : > raw/pure.stdout; : > raw/contract.stdout; : > raw/watchdog.stdout; : > raw/group-grace.stdout
             printf '%s\n' 'not_run_pin_failure' > raw/pure.stderr
             printf '%s\n' 'not_run_pin_failure' > raw/contract.stderr
             printf '%s\n' 'not_run_pin_failure' > raw/watchdog.stderr
+            printf '%s\n' 'not_run_pin_failure' > raw/group-grace.stderr
           fi
           printf '%s\n' "$pure_rc" > raw/pure.rc
           printf '%s\n' "$contract_rc" > raw/contract.rc
           printf '%s\n' "$watchdog_rc" > raw/watchdog.rc
-          sha256sum raw/checkout.txt raw/source-pins.txt raw/pin-check.txt raw/pin.rc raw/pure.stdout raw/pure.stderr raw/pure.rc raw/contract.stdout raw/contract.stderr raw/contract.rc raw/watchdog.stdout raw/watchdog.stderr raw/watchdog.rc > raw/SHA256SUMS
+          printf '%s\n' "$group_grace_rc" > raw/group-grace.rc
+          sha256sum raw/checkout.txt raw/source-pins.txt raw/pin-check.txt raw/pin.rc raw/pure.stdout raw/pure.stderr raw/pure.rc raw/contract.stdout raw/contract.stderr raw/contract.rc raw/watchdog.stdout raw/watchdog.stderr raw/watchdog.rc raw/group-grace.stdout raw/group-grace.stderr raw/group-grace.rc > raw/SHA256SUMS
           test "$pin_rc" -eq 0
           test "$pure_rc" -eq 0
           test "$contract_rc" -eq 0
           test "$watchdog_rc" -eq 0
+          test "$group_grace_rc" -eq 0
           grep -Fx 'OK' raw/pure.stderr >/dev/null
           grep -Fx 'OK' raw/contract.stderr >/dev/null
           grep -Fx 'OK' raw/watchdog.stderr >/dev/null
+          grep -Fx 'OK' raw/group-grace.stderr >/dev/null
       - name: Upload raw evidence
         if: always()
         uses: actions/upload-artifact@v4

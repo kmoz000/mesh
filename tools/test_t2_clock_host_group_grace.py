@@ -32,7 +32,7 @@ def local_run(directory: Path):
     return run
 
 
-def proxy_script(directory: Path, delay: float, append: bool = False) -> Path:
+def proxy_script(directory: Path, delay: float, append: bool = False, exit_code: int = 0) -> Path:
     script = directory / "local-proxy.py"
     child = (f"import time,sys;time.sleep({delay});sys.stdout.write('late_proxy_tail\\n')"
              if append else f"import time;time.sleep({delay})")
@@ -41,7 +41,8 @@ def proxy_script(directory: Path, delay: float, append: bool = False) -> Path:
         "import subprocess,sys\n"
         f"subprocess.Popen([sys.executable,'-c',{child!r}],"
         f" stdin=subprocess.DEVNULL,stdout={output},stderr=subprocess.DEVNULL)\n"
-        "sys.stdout.write('local_proxy_reply\\n')\n")
+        "sys.stdout.write('local_proxy_reply\\n')\n"
+        f"sys.exit({exit_code})\n")
     return script
 
 
@@ -57,6 +58,21 @@ class GroupGrace(unittest.TestCase):
             self.assertFalse(run.unresolved_local)
             self.assertFalse(run.active_processes)
             self.assertTrue(HOST.group_gone(next(iter(run.local_owners))))
+
+    def test_nonzero_remote_ping_loss_settles_proxy_before_reporting_rc(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            run = local_run(base)
+            script = proxy_script(base, 0.3, append=True, exit_code=1)
+            with mock.patch.object(HOST, "ssh_argv", return_value=[sys.executable, str(script)]), \
+                 mock.patch.object(HOST.os, "killpg", wraps=os.killpg) as kill:
+                with self.assertRaisesRegex(HOST.ClockError, r"ssh_failed:001-relay-monitor-wired:1"):
+                    run.call("relay", "monitor-wired", "true", timeout=5)
+            self.assertEqual((base / "001-relay-monitor-wired.stdout").read_bytes(),
+                             b"local_proxy_reply\nlate_proxy_tail\n")
+            self.assertFalse(run.unresolved_local)
+            self.assertTrue(HOST.group_gone(next(iter(run.local_owners))))
+            self.assertFalse(any(call.args[1] == HOST.signal.SIGKILL for call in kill.call_args_list))
 
     def test_persistent_proxy_descendant_remains_inconclusive_without_signal(self):
         with tempfile.TemporaryDirectory() as directory:

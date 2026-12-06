@@ -599,10 +599,13 @@ class Run:
                         raise ClockError("post_fault_communicate_budget")
                 p.communicate(input=payload, timeout=call_timeout)
                 rc = p.returncode
-                if rc in accept:
-                    grace = 2.0 if deadline is None else max(0.0, min(2.0, deadline - time.monotonic() - 5.0))
-                    if grace <= 0 or not wait_local_group_quiescent(p.pid, seconds=grace):
-                        raise ClockError(f"ssh_descendant_alive:{tag}")
+                # A nonzero remote command can leave ProxyCommand descendants
+                # briefly alive too. Settle the local group before reading its
+                # final output or classifying the remote rc; no signal is sent
+                # once the SSH leader has exited.
+                grace = 2.0 if deadline is None else max(0.0, min(2.0, deadline - time.monotonic() - 5.0))
+                if grace <= 0 or not wait_local_group_quiescent(p.pid, seconds=grace):
+                    raise ClockError(f"ssh_descendant_alive:{tag}")
                 stdout.flush(); os.fsync(stdout.fileno())
                 stderr.flush(); os.fsync(stderr.fileno())
             raw = out_path.read_bytes()
