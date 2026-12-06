@@ -736,6 +736,15 @@ EOF
                         [ -e "$state/stop.request" ] || fail launch_rx
                         break
                     fi
+                    # Disposable VM fault interleaving only: stop after the
+                    # first C receiver is owned, before the next intent.
+                    if [ "$(cat "$state/arm")" = C ] && [ "$band" = 6 ] && vm_only; then
+                        pause=/tmp/wmesh-matched-service-v1-vm-pause-relay-between
+                        if [ -e "$pause" ]; then
+                            : > "$state/vm.relay.between.entered"
+                            while [ -e "$pause" ]; do sleep 1; done
+                        fi
+                    fi
                 done
             else
                 if child_launch rtt; then

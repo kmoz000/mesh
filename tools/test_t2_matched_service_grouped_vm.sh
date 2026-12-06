@@ -14,8 +14,9 @@ pause_disarm=/tmp/wmesh-matched-service-v1-vm-pause-before-disarm
 pause_receipt=/tmp/wmesh-matched-service-v1-vm-pause-before-receipt
 pause_third=/tmp/wmesh-matched-service-v1-vm-pause-before-third-rtt-poll
 slow_clock=/tmp/wmesh-matched-service-v1-vm-slow-clock
+pause_relay=/tmp/wmesh-matched-service-v1-vm-pause-relay-between
 trial=; stage=; state=; service=; txn_pid=; txn_start=
-alias6=0; alias5=0; timeline_pid=; delay_file=
+alias6=0; alias5=0; veth6=0; veth5=0; timeline_pid=; delay_file=
 fail() { echo "grouped_vm_error=$1" >&2; exit 1; }
 num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
 pair() {
@@ -97,7 +98,8 @@ snapshot() {
             fi
         fi
     done
-    for receipt_name in watch.ready child.0.owner child.rtt.owner; do
+    for receipt_name in watch.ready child.0.owner child.rtt.owner \
+                        child.6.owner child.5.owner; do
         receipt_path=$state/$receipt_name
         [ -f "$receipt_path" ] && [ ! -L "$receipt_path" ] || continue
         read -r ob on op os < "$receipt_path" || return 1
@@ -190,7 +192,7 @@ cleanup() {
         wait "$timeline_pid" 2>/dev/null || :
     fi
     rm -f "$pause_before" "$pause_after" "$pause_disarm" "$pause_receipt" \
-        "$pause_third" "$slow_clock"
+        "$pause_third" "$pause_relay" "$slow_clock"
     [ -z "$delay_file" ] || rm -f "$delay_file"
     if [ "$rc" -ne 0 ]; then
         [ -z "$trial" ] || snapshot failure
@@ -201,7 +203,10 @@ cleanup() {
     fi
     # A failed case retains aliases and all receipts for diagnosis.
     if [ "$rc" -eq 0 ]; then
-        [ "$alias6" -eq 0 ] && [ "$alias5" -eq 0 ] || rc=1
+        [ "$alias6" -eq 0 ] && [ "$alias5" -eq 0 ] &&
+            [ "$veth6" -eq 0 ] && [ "$veth5" -eq 0 ] || rc=1
+        [ ! -e /sys/class/net/wmbhsta0 ] &&
+            [ ! -e /sys/class/net/wmbhsta1 ] || rc=1
         [ "$(ip -4 -o addr show dev br-lan)" = "$baseline_addr" ] || rc=1
         [ "$(ip -4 route get 192.168.1.2 from 192.168.1.1)" = "$baseline_route" ] || rc=1
         [ "$(readlink /sys/class/net/eth0/master)" = "$baseline_master" ] || rc=1
@@ -229,6 +234,7 @@ case "$1" in
         if [ -f "$delay" ]; then sleep "$(cat "$delay")"; fi
         printf '# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=%s load_start_mono_ns=%s\n' "$4" "$5";;
  tx) printf '# ready=1 role=tx arm=A path=0 epochs=%s ifindex=%s\n' "$7" "$4";;
+ rx) printf '# ready=1 role=rx arm=%s path=%s epochs=%s ifindex=%s\n' "$2" "$3" "$6" "$5";;
  *) exit 2;;
 esac
 exec sleep 30
@@ -302,6 +308,98 @@ kill_txn() {
     wait "$txn_pid" 2>/dev/null || :
     wait_for txn_exit gone "$txn_pid" "$txn_start"
 }
+
+if [ "${4:-}" = relay_c_gap ]; then
+    [ "${init_src##*/}" = t2-matched-service-v1-relay.init ] &&
+        [ -f "$init_src" ] && [ ! -L "$init_src" ] || fail relay_init_source
+    trial=68686868686868686868686868686868
+    stage=/tmp/wmesh-matched-service-v1-relay-$trial
+    state=/tmp/run/wmesh-matched-service-v1-relay-$trial
+    service=wmesh-matched-service-v1-relay-$trial-watch
+    [ ! -e "$stage" ] && [ ! -L "$stage" ] &&
+        [ ! -e "$state" ] && [ ! -L "$state" ] && service_absent ||
+        fail relay_prior
+    : > "$pause_relay" || fail relay_pause
+    ip link add wmbhsta0 type veth peer name vmpeer0 || fail relay_veth6
+    veth6=1
+    ip link add wmbhsta1 type veth peer name vmpeer1 || fail relay_veth5
+    veth5=1
+    ip addr add 10.98.99.2/30 dev wmbhsta0 || fail relay_addr6
+    ip addr add 10.99.99.2/30 dev wmbhsta1 || fail relay_addr5
+    ip link set wmbhsta0 up && ip link set wmbhsta1 up || fail relay_link
+    [ ! -e /sys/class/net/wmbhsta0/master ] &&
+        [ ! -e /sys/class/net/wmbhsta1/master ] || fail relay_bridge
+    idx5=$(cat /sys/class/net/wmbhsta1/ifindex) || fail relay_idx5
+    idx6=$(cat /sys/class/net/wmbhsta0/ifindex) || fail relay_idx6
+    mkdir -m 0700 "$stage" || fail relay_stage
+    sed -e "s/^expected_sha=.*/expected_sha=$mock_sha/" \
+        -e "s/^expected_rtt_sha=.*/expected_rtt_sha=$mock_sha/" \
+        "$guard_src" > "$stage/guard.sh" || fail relay_guard_stage
+    sed "s/@TRIAL@/$trial/g" "$init_src" > "$stage/$service" ||
+        fail relay_init_stage
+    cp "$mock" "$stage/t2-matched-service-udp" || fail relay_udp_stage
+    cp "$mock" "$stage/t2-matched-service-icmp-rtt" || fail relay_rtt_stage
+    chmod 0755 "$stage/guard.sh" "$stage/$service" \
+        "$stage/t2-matched-service-udp" "$stage/t2-matched-service-icmp-rtt" ||
+        fail relay_mode
+    "$stage/guard.sh" arm relay "$trial" "$boot" "$trial" \
+        "$idx5" "$idx6" C 1924187 5197 \
+        > "$out/$trial-arm.out" 2> "$out/$trial-arm.err" & arm_pid=$!
+    wait_for relay_between test -f "$state/vm.relay.between.entered"
+    arm_pair=$(pair "$arm_pid") || fail relay_arm_identity
+    read -r arm_code arm_start <<EOF
+$arm_pair
+EOF
+    [ "$arm_code" = R ] || [ "$arm_code" = S ] || fail relay_arm_state
+    live "$arm_pid" "$arm_start" || fail relay_arm_changed
+    read -r wb wn wp ws < "$state/watch.initial" || fail relay_watch_initial
+    [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] &&
+        num "$wp" && num "$ws" && live "$wp" "$ws" || fail relay_watch_live
+    read -r cb cn cp cs < "$state/child.6.owner" || fail relay_child6
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        num "$cp" && num "$cs" && live "$cp" "$cs" || fail relay_child6_live
+    child_pid=$cp; child_start=$cs
+    [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] &&
+        [ ! -e "$state/child.5.owner" ] && [ ! -L "$state/child.5.owner" ] ||
+        fail relay_second_started
+    snapshot relay-between || fail relay_between_snapshot
+    "$stage/guard.sh" stop relay "$trial" > "$out/$trial-stop.out" \
+        2> "$out/$trial-stop.err" & stop_pid=$!
+    wait_for relay_stop_request test -f "$state/stop.request"
+    [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] ||
+        fail relay_stop_lost
+    rm "$pause_relay" || fail relay_pause_release
+    wait "$stop_pid" || fail relay_stop
+    if wait "$arm_pid"; then fail relay_arm_false_success; fi
+    gone "$arm_pid" "$arm_start" || fail relay_arm_terminal
+    "$stage/guard.sh" verify relay "$trial" > "$out/$trial-verify.out" \
+        2> "$out/$trial-verify.err" || fail relay_verify
+    [ "$(cat "$state/watch.ready")" = "$wb $wn $wp $ws" ] &&
+        [ "$(cat "$state/watch.pre-stop")" = "$wb $wn $wp $ws" ] &&
+        gone "$child_pid" "$child_start" &&
+        [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] &&
+        [ ! -e "$state/child.5.owner" ] && [ ! -L "$state/child.5.owner" ] &&
+        [ -f "$state/exit.6.status" ] && [ ! -L "$state/exit.6.status" ] &&
+        [ -f "$state/stopped" ] && [ ! -e "$state/quarantine" ] ||
+        fail relay_pre_disarm
+    "$stage/guard.sh" disarm relay "$trial" > "$out/$trial-disarm.out" \
+        2> "$out/$trial-disarm.err" || fail relay_disarm
+    [ "$(cat "$state/watch.post-stop")" = "$wb $wn $wp $ws" ] &&
+        gone "$wp" "$ws" && service_absent &&
+        [ -f "$state/disarmed" ] && [ ! -e "$state/quarantine" ] ||
+        fail relay_terminal
+    snapshot relay-terminal || fail relay_terminal_snapshot
+    ip link del wmbhsta0 || fail relay_del_veth6
+    veth6=0
+    ip link del wmbhsta1 || fail relay_del_veth5
+    veth5=0
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'relay_c_between_band_stop=passed'
+    exit 0
+fi
 
 if [ "${4:-}" = intent_symlink ]; then
     : > "$pause_third" || fail symlink_pause
