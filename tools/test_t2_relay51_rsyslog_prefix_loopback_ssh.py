@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import pwd
 import re
+import resource
 import shlex
 import signal
 import socket
@@ -155,7 +156,7 @@ def child_call(module, core, out: Path) -> None:
     module.subprocess.Popen = receipted_popen
     remote_pid = out / "caller.remote.pid"
     command = ("/bin/sh -c " + shlex.quote(
-        f"printf '%s\\n' \"$$\" > {shlex.quote(str(remote_pid))}; "
+        f"umask 077; printf '%s\\n' \"$$\" > {shlex.quote(str(remote_pid))}; "
         f"exec head -c {SIZE} /dev/zero"))
     sink = os.open(os.devnull, os.O_WRONLY)
     try:
@@ -214,7 +215,10 @@ def main() -> int:
         os.close(full)
     if total != SIZE or elapsed < SIZE / module.PREFIX_RATE_BYTES_PER_SECOND - 0.2:
         raise RuntimeError("paced_transfer_rate")
-    save(args.out / "paced.summary", f"bytes={total}\nelapsed_ms={int(elapsed*1000)}\n")
+    maxrss_kib = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    save(args.out / "paced.summary",
+         f"bytes={total}\nelapsed_ms={int(elapsed*1000)}\nmaxrss_kib={maxrss_kib}\n"
+         "read_chunk_cap_bytes=65536\n")
     print("loopback_64mib_paced=passed", flush=True)
 
     alarm = threading.Event()

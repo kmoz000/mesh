@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py | cut -d' ' -f1)" = eb71b36252ebe2db3c6f5423f88664f02544aad6f6a65276461c48dc26875b9e
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py | cut -d' ' -f1)" = 841b907444723e20cc3070eec4429265397ec34e6655d8c1c232c5eaf19af128
           test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = a7b225a4c7ccab7bcab8c38cf171203da1bc80de1976f63d0c62f27a83f9a9a7
           test "$(sha256sum tools/t2-relay51-rsyslog-recovery-host.py | cut -d' ' -f1)" = 8867b9b434ecabd77c99139b4b8379e76c00d7153a97aeb1fd4143aa33b2085e
           sha256sum tools/test_t2_relay51_rsyslog_prefix_loopback_ssh.py \
