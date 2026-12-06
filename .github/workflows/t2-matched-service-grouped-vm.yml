@@ -73,6 +73,26 @@ jobs:
             ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
           ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
             'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          # Diagnostic only. The fixture keeps its original fail-closed gate.
+          set +e
+          timeout 12 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 '
+            printf "uid="; id -u
+            printf "openwrt="; grep -qi openwrt /etc/os-release; echo $?
+            printf "sentinel_stat="; stat -c "%u:%a:%h:%F" /tmp/wmesh-disposable-vm-authorized
+            printf "sentinel_text="; cat /tmp/wmesh-disposable-vm-authorized
+            printf "model="; cat /proc/device-tree/model 2>/dev/null | tr "\000" " "
+            printf "virtio="; ls /sys/bus/virtio/devices/virtio* >/dev/null 2>&1; echo $?
+            printf "eth5="; test -e /sys/class/net/eth5; echo $?
+            printf "wmbhsta0="; test -e /sys/class/net/wmbhsta0; echo $?
+            printf "wmbhsta1="; test -e /sys/class/net/wmbhsta1; echo $?
+            printf "eth0_master="; readlink /sys/class/net/eth0/master
+            printf "guest_addr="; ip -4 -o addr show
+            printf "fixture_out="; ls -ld /tmp/t2-matched-service-grouped-fixture 2>&1
+            printf "source="; ls -l /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/tools/test_t2_matched_service_grouped_vm.sh
+          ' > vm-artifacts/guest-preflight.txt 2>&1
+          preflight_diag_rc=$?
+          printf 'diagnostic_ssh_rc=%s\n' "$preflight_diag_rc" > vm-artifacts/guest-preflight-status.txt
+          set -e
           set +e
           timeout 360 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
             'sh /tmp/tools/test_t2_matched_service_grouped_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/t2-matched-service-grouped-fixture' \
