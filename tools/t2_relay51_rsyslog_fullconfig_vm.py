@@ -550,6 +550,27 @@ def run(stage: Path) -> int:
         if stage.name != "unknown_hup" and (len(old_data) <= n or
                 (PREFIX + "_MID_USER_0").encode() not in old_data[n:]):
             fail("old_delta_not_exercised")
+        if producer is not None:
+            new_data = (logs / "all.log").read_bytes()
+            pipe_data = (stage / "pipe.capture").read_bytes()
+            old_token = (PREFIX + "_MID_USER_0").encode()
+            after_token = (PREFIX + "_MID_AFTER_HUP").encode()
+            delivery = {
+                "old_before_hup": old_data.count(old_token),
+                "new_before_hup": new_data.count(old_token),
+                "pipe_before_hup": pipe_data.count(old_token),
+                "old_after_hup": old_data.count(after_token),
+                "new_after_hup": new_data.count(after_token),
+                "pipe_after_hup": pipe_data.count(after_token),
+            }
+            write_once(stage / "message-delivery.json",
+                       (json.dumps(delivery, sort_keys=True) + "\n").encode())
+            if (delivery["old_before_hup"] != 1 or
+                    delivery["new_before_hup"] != 0 or
+                    delivery["pipe_before_hup"] != 1 or
+                    delivery["old_after_hup"] + delivery["new_after_hup"] != 1 or
+                    delivery["pipe_after_hup"] != 1):
+                fail("tagged_delivery_mismatch")
         write_once(stage / "old.delta", old_data[n:])
         write_once(stage / "old.complete.sha", (hashlib.sha256(old_data).hexdigest() + "\n").encode())
         write_once(stage / "terminal.json", (json.dumps({"old_bytes": len(old_data),
@@ -558,6 +579,7 @@ def run(stage: Path) -> int:
         print("fullconfig_hup_old_inode_preserved=" + stage.name + ":passed", flush=True)
         if producer is not None:
             print("active_producer_old_delta=" + stage.name + ":passed", flush=True)
+            print("mid_after_hup_exact_delivery=" + stage.name + ":passed", flush=True)
         return 0
     finally:
         producer_stuck = False

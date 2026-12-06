@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 0dd7c8cf51bd329f209e10d127be830a26010d350111c06f221849d28fcbee8d
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 4fe5fb6782a223929908209cf6a246e550a542412f3a56999caf974459a543f5
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
           python3 - <<'PY'
           import ast
@@ -94,16 +94,20 @@ jobs:
           done
           grep -qx 'fullconfig_hup_old_inode_preserved=normal:passed' fullconfig-artifacts/normal.stdout
           grep -qx 'active_producer_old_delta=normal:passed' fullconfig-artifacts/normal.stdout
+          grep -qx 'mid_after_hup_exact_delivery=normal:passed' fullconfig-artifacts/normal.stdout
           grep -qx 'caller_loss_before_hup_recovered=passed' fullconfig-artifacts/before_hup.stdout
           grep -qx 'fullconfig_hup_old_inode_preserved=before_hup:passed' fullconfig-artifacts/before_hup.stdout
           grep -qx 'active_producer_old_delta=before_hup:passed' fullconfig-artifacts/before_hup.stdout
+          grep -qx 'mid_after_hup_exact_delivery=before_hup:passed' fullconfig-artifacts/before_hup.stdout
           grep -qx 'caller_loss_after_hup_recovered=passed' fullconfig-artifacts/after_hup.stdout
           grep -qx 'fullconfig_hup_old_inode_preserved=after_hup:passed' fullconfig-artifacts/after_hup.stdout
           grep -qx 'active_producer_old_delta=after_hup:passed' fullconfig-artifacts/after_hup.stdout
+          grep -qx 'mid_after_hup_exact_delivery=after_hup:passed' fullconfig-artifacts/after_hup.stdout
           for case_name in normal before_hup after_hup; do
             test -s "$root/$case_name/old.delta"
             test -s "$root/$case_name/producer.old"
             test -s "$root/$case_name/producer.after_hup"
+            test -s "$root/$case_name/message-delivery.json"
           done
           grep -qx 'unknown_hup_quarantine=passed' fullconfig-artifacts/unknown_hup.stdout
           test ! -e "$root/unknown_hup/handoff.hup.sent"
