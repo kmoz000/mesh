@@ -1,0 +1,93 @@
+name: T2 relay hole-punch disposable VM mechanics
+
+on:
+  push:
+    branches:
+      - test/t2-relay51-holepunch-vm-20261206
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-holepunch-vm-20261206
+  cancel-in-progress: false
+
+jobs:
+  private-tmpfs-only:
+    if: github.ref == 'refs/heads/test/t2-relay51-holepunch-vm-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin source and run private tmpfs fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/holepunch-raw"
+          printf 'scope=disposable_linux_private_tmpfs_only\n' > "$RUNNER_TEMP/holepunch-raw/layout.txt"
+          cat > "$RUNNER_TEMP/holepunch-pins" <<'PINS'
+          73d53dab1c47684ecb71cf059e54bd54e0dd8f1ebf59219b30385ba6f535a31e  tools/t2_relay51_holepunch_vm.py
+          a9c58917a4489d7966de9ccdaed0f4dddaa58da0a78d3ed09c90a42fc7f7c601  tools/test_t2_relay51_holepunch_vm.sh
+          2d8cad9f38c7115a9f8a5ebd314ad69a08d0b60d19eb661207a6df3b6cb03732  tools/test_t2_relay51_holepunch_vm_faults.py
+          a63a693e11f97b77aaf80f1a265a510ac5ae6765222f1c83c00009018d0e4efe  tools/t2-relay51-holepunch-vm-plan.md
+          PINS
+          if sha256sum -c "$RUNNER_TEMP/holepunch-pins" > "$RUNNER_TEMP/holepunch-raw/source-pins.stdout" 2> "$RUNNER_TEMP/holepunch-raw/source-pins.stderr"; then
+            pins_rc=0
+          else
+            pins_rc=$?
+          fi
+          printf '%s\n' "$pins_rc" > "$RUNNER_TEMP/holepunch-raw/source-pins.rc"
+          if [ "$pins_rc" -eq 0 ]; then
+            if timeout 1200 sudo env RUNNER_TEMP="$RUNNER_TEMP" sh tools/test_t2_relay51_holepunch_vm.sh > "$RUNNER_TEMP/holepunch-raw/fixture.stdout" 2> "$RUNNER_TEMP/holepunch-raw/fixture.stderr"; then
+              fixture_rc=0
+            else
+              fixture_rc=$?
+            fi
+          else
+            fixture_rc=91
+          fi
+          printf '%s\n' "$fixture_rc" > "$RUNNER_TEMP/holepunch-raw/fixture.rc"
+          if [ -f "$RUNNER_TEMP/t2-holepunch-evidence-path" ]; then
+            evidence=$(cat "$RUNNER_TEMP/t2-holepunch-evidence-path")
+            case "$evidence" in
+              "$RUNNER_TEMP"/t2-holepunch-evidence.*) ;;
+              *) printf 'evidence_path_rejected\n' > "$RUNNER_TEMP/holepunch-raw/evidence-path.error"; evidence= ;;
+            esac
+            if [ -n "$evidence" ]; then
+              if sudo timeout 30 tar -C "$evidence" -cf "$RUNNER_TEMP/holepunch-raw/fixture-evidence.tar" .; then
+                tar_bytes=$(stat -c %s "$RUNNER_TEMP/holepunch-raw/fixture-evidence.tar")
+                printf '%s\n' "$tar_bytes" > "$RUNNER_TEMP/holepunch-raw/evidence-tar.bytes"
+                if [ "$tar_bytes" -le 8388608 ]; then
+                  sudo chmod 0644 "$RUNNER_TEMP/holepunch-raw/fixture-evidence.tar"
+                  printf '0\n' > "$RUNNER_TEMP/holepunch-raw/evidence-tar.rc"
+                else
+                  sudo rm -f -- "$RUNNER_TEMP/holepunch-raw/fixture-evidence.tar"
+                  printf 'raw_cap_exceeded\n' > "$RUNNER_TEMP/holepunch-raw/evidence-tar.error"
+                  printf '3\n' > "$RUNNER_TEMP/holepunch-raw/evidence-tar.rc"
+                fi
+              else
+                printf '%s\n' "$?" > "$RUNNER_TEMP/holepunch-raw/evidence-tar.rc"
+              fi
+            fi
+          else
+            printf 'evidence_path_missing\n' > "$RUNNER_TEMP/holepunch-raw/evidence-path.error"
+          fi
+          (cd "$RUNNER_TEMP/holepunch-raw" && find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+          [ "$pins_rc" -eq 0 ] && [ "$fixture_rc" -eq 0 ]
+          [ "$(cat "$RUNNER_TEMP/holepunch-raw/evidence-tar.rc")" = 0 ]
+          grep -qx 'fixture=passed' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+          grep -qx 'case=small_normal status=0' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+          grep -qx 'case=journal_abort status=3' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+          grep -qx 'case=large_normal status=0' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+          grep -qx 'fault=pre-owner status=quarantined' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+          grep -qx 'fault=post-punch status=quarantined' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+          grep -qx 'fault=timeout-post-punch status=quarantined' "$RUNNER_TEMP/holepunch-raw/fixture.stdout"
+      - name: Upload all available raw receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-holepunch-vm
+          path: ${{ runner.temp }}/holepunch-raw/
+          if-no-files-found: error
