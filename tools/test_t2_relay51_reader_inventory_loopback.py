@@ -76,12 +76,16 @@ def run(args) -> None:
             '-o', 'ControlMaster=no', '-o', 'ConnectTimeout=2']
 
     def argv(tail: str = '') -> list[str]:
-        script = 'nc 127.0.0.1 22229'
-        if tail:
-            script += '; (sleep ' + tail + '; printf LATE_PROXY >&2) &'
-        proxy = 'sh -c ' + shlex.quote(script)
-        return [*base, '-o', 'HostKeyAlias=[127.0.0.1]:22229',
-                '-o', f'ProxyCommand={proxy}', f'{args.user}@127.0.0.1', 'sh -s']
+        proxy = 'sh -c ' + shlex.quote('exec nc 127.0.0.1 22229')
+        ssh = [*base, '-o', 'HostKeyAlias=[127.0.0.1]:22229',
+               '-o', f'ProxyCommand={proxy}', f'{args.user}@127.0.0.1', 'sh -s']
+        if not tail:
+            return ssh
+        # The old ProxyCommand tail was terminated by ssh itself, so it did
+        # not exercise a delayed inherited output FD. Keep the real proxy in
+        # the same group and add a separate finite descendant after ssh rc0.
+        script = '"$@"; rc=$?; (sleep ' + tail + '; printf LATE_LOCAL >&2) & exit "$rc"'
+        return ['sh', '-c', script, 'inventory-local-tail', *ssh]
 
     def case(name: str, command: str, tail: str = '', timeout: float = 5.0,
              interrupt: bool = False, expect: str = 'success') -> None:
@@ -118,7 +122,7 @@ def run(args) -> None:
             if expect == 'success':
                 if result != 'success' or rc != 0 or b'OK' not in raw or not wait_group_gone(module, pid, 2):
                     raise RuntimeError('success_case:' + name + ':' + result)
-                if tail and b'LATE_PROXY' not in err:
+                if tail and b'LATE_LOCAL' not in err:
                     raise RuntimeError('late_output_missing')
                 if (stage / 'sample1.remote_unresolved').exists():
                     raise RuntimeError('false_remote_unresolved')

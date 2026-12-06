@@ -28,7 +28,7 @@ jobs:
           printf 'run=%s\ncommit=%s\nscope=localhost_transport_and_disposable_busybox_abi_smoke_only\nexact_collector_remote_script_qualified=no\ntarget_readonly_admission=no\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > inventory-artifacts/layout.txt
           cat > inventory-artifacts/source-pins.expected <<'PINS'
           233cd138d78082ceccb18195b3b036fdf6f0dc5d5ecdd3324ede94571e47fcc2  tools/t2_relay51_tmpfs_reader_inventory.py
-          23c1cbb1d062c90d273d0b143e4de6f5748704718e23770458db47589ee5011c  tools/test_t2_relay51_reader_inventory_loopback.py
+          285f4fc7bcc14908d107d707de97da8f8b90ba3b52c49550b5340a55f13f7f31  tools/test_t2_relay51_reader_inventory_loopback.py
           7efa8dab769475ac500e0da3ad9676fc1058410b8d0ccd0d3bb60cb40641f9c3  tools/test_t2_relay51_reader_inventory_busybox_vm.sh
           3c855a7e435eb543b1dd89429492b75a0131b09c18aa83c69fef410f0f92e20a  tools/t2_relay51_reader_inventory_mmap_vm.c
           PINS
