@@ -793,7 +793,7 @@ EOF
     num "$deadline" || fail deadline_invalid
     if [ -e "$state/launch.5.intent" ] || [ -e "$state/launch.6.intent" ] ||
        [ -e "$state/launch.0.intent" ] ||
-       [ ! -e "$state/launch.rtt.intent" ] ||
+       [ -e "$state/launch.rtt.intent" ] ||
        [ -L "$state/launch.rtt.intent" ]; then
         : > "$state/quarantine"
         : > "$state/stop.request"
@@ -1133,6 +1133,13 @@ EOF
     grouped_once "$state/transact.owner" "$boot $trial $role $$ $self_start" || {
         lock_drop; fail grouped_owner;
     }
+    pause=/tmp/wmesh-matched-service-v1-vm-pause-after-transact-owner
+    if vm_only && [ -e "$pause" ]; then
+        : > "$state/vm.transact.owner.entered" || {
+            lock_drop; fail vm_transact_pause;
+        }
+        while [ -e "$pause" ]; do sleep 1; done
+    fi
     lock_drop
     target=-
     if [ "$role" = root ]; then

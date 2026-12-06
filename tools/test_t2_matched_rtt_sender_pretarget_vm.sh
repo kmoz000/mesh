@@ -11,6 +11,8 @@ candidate_src=$4
 udp_mock_src=$5
 observer_src=$6
 out=$7
+mode=${8:-positive}
+case "$mode" in positive|preexisting_regular|preexisting_symlink) :;; *) exit 2;; esac
 trial=77777777777777777777777777777777
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 2
 stage=/tmp/wmesh-matched-service-v1-root-$trial
@@ -55,6 +57,20 @@ wait_file() {
         i=$((i+1)); [ "$i" -le 12 ] || fail "$name"
         sleep 1
     done
+}
+network_restore() {
+    ip neigh del 10.98.99.2 dev br-lan || fail neigh6_remove
+    ip neigh del 10.99.99.2 dev br-lan || fail neigh5_remove
+    ip addr del 10.98.99.1/30 dev br-lan || fail addr6_remove
+    ip addr del 10.99.99.1/30 dev br-lan || fail addr5_remove
+    ip -4 -o addr show dev br-lan > "$out/addr.after" || fail addr_after
+    ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/route.after" || fail route_after
+    ip neigh show to 10.98.99.2 dev br-lan > "$out/neigh6.after" || fail neigh_after
+    ip neigh show to 10.99.99.2 dev br-lan > "$out/neigh5.after" || fail neigh_after
+    cmp -s "$out/addr.before" "$out/addr.after" &&
+        cmp -s "$out/route.before" "$out/route.after" &&
+        cmp -s "$out/neigh6.before" "$out/neigh6.after" &&
+        cmp -s "$out/neigh5.before" "$out/neigh5.after" || fail network_restore
 }
 lock_snapshot() {
     role=$1; pid=$2; start=$3
@@ -197,26 +213,91 @@ sha256sum "$stage/guard.sh" "$stage/$service" \
     "$stage/t2-matched-service-udp" > "$out/staged.sha256" || fail staged_hash
 [ "$(sha256sum "$stage/t2-matched-service-icmp-rtt" | cut -d' ' -f1)" = "$rtt_sha" ] &&
     [ "$(sha256sum "$stage/t2-matched-service-udp" | cut -d' ' -f1)" = "$udp_sha" ] || fail staged_binary_changed
+if [ "$mode" != positive ]; then
+    pause=/tmp/wmesh-matched-service-v1-vm-pause-before-initial
+    [ ! -e "$pause" ] && [ ! -L "$pause" ] || fail pause_existing
+    : > "$pause" || fail pause_create
+    owned "$pause" 600 || fail pause_identity
+    "$stage/guard.sh" arm root "$trial" "$boot" "$trial" "$idx" "$idx" \
+        A 1924187 5197 > "$out/arm.out" 2> "$out/arm.err" & arm_pid=$!
+    wait_file initial_pause "$state/initial.pause.entered"
+    owned "$state/initial.pause.entered" 600 &&
+        [ ! -e "$state/launch.rtt.intent" ] &&
+        [ ! -L "$state/launch.rtt.intent" ] || fail preexisting_setup
+    if [ "$mode" = preexisting_regular ]; then
+        printf '%s %s rtt\n' "$boot" "$trial" > "$state/launch.rtt.intent" || fail intent_inject
+        owned "$state/launch.rtt.intent" 600 || fail intent_identity
+        cat "$state/launch.rtt.intent" > "$out/injected-intent.raw" || fail intent_archive
+    else
+        external=/tmp/wmesh-matched-rtt-preexisting-external-$trial
+        [ ! -e "$external" ] && [ ! -L "$external" ] || fail external_existing
+        ln -s "$external" "$state/launch.rtt.intent" || fail intent_inject
+        [ -L "$state/launch.rtt.intent" ] && [ ! -e "$external" ] || fail intent_identity
+        readlink "$state/launch.rtt.intent" > "$out/injected-intent.raw" || fail intent_archive
+    fi
+    ls -ldn "$state/launch.rtt.intent" > "$out/injected-intent.stat" || fail intent_archive
+    rm "$pause" || fail pause_release
+    if wait "$arm_pid"; then arm_rc=0; else arm_rc=$?; fi
+    printf '%s\n' "$arm_rc" > "$out/arm.rc" || fail arm_rc
+    wait_file stop_request "$state/stop.request"
+    owned "$state/quarantine" 600 && owned "$state/stop.request" 600 || fail preexisting_quarantine
+    [ ! -e "$state/child.rtt.owner" ] && [ ! -L "$state/child.rtt.owner" ] &&
+        [ ! -e "$state/child.rtt.approved" ] && [ ! -L "$state/child.rtt.approved" ] &&
+        [ ! -e "$state/socket.ready" ] && [ ! -L "$state/socket.ready" ] &&
+        [ ! -e "$state/launch.0.intent" ] && [ ! -L "$state/launch.0.intent" ] &&
+        [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
+        [ ! -e "$state/publish.done" ] && [ ! -L "$state/publish.done" ] &&
+        [ ! -e "$state/stopped" ] && [ ! -e "$state/disarmed" ] || fail preexisting_child_or_terminal
+    if [ "$mode" = preexisting_symlink ]; then
+        [ ! -e "$external" ] && [ ! -L "$external" ] || fail external_changed
+    fi
+    ubus -S call service list "{\"name\":\"$service\"}" \
+        > "$out/service.quarantine.json" || fail quarantine_service
+    ls -lan "$state" > "$out/quarantine.inventory" || fail quarantine_inventory
+    network_restore
+    printf 'rtt_sender_pretarget_%s=passed\n' "$mode"
+    exit 0
+fi
 "$stage/guard.sh" arm root "$trial" "$boot" "$trial" "$idx" "$idx" \
     A 1924187 5197 > "$out/arm.out" 2> "$out/arm.err" || fail arm
 wait_file watch_ready "$state/watch.ready"
 owned "$state/watch.ready" 600 || fail watch_ready_identity
 read -r wb wn wp ws < "$state/watch.ready" || fail watch_receipt
 [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] && live "$wp" "$ws" || fail watch_live
+owned "$state/watch.ready" 600 &&
+    [ ! -e "$state/launch.rtt.intent" ] &&
+    [ ! -L "$state/launch.rtt.intent" ] || fail intent_before_watch
+printf 'watch_registered=%s %s %s %s intent=absent\n' "$wb" "$wn" "$wp" "$ws" \
+    > "$out/ordering.watch" || fail ordering_archive
 ubus -S call service list "{\"name\":\"$service\"}" > "$out/service.active.json" || fail service_active
 grep -q "\"$service\"" "$out/service.active.json" || fail service_missing
 proc_snapshot watcher "$wp" "$ws" || fail watcher_proc
 "$observer_src" br-lan 15 > "$out/observer.pretarget" \
     2> "$out/observer.pretarget.err" & observer_pid=$!
+pause=/tmp/wmesh-matched-service-v1-vm-pause-after-transact-owner
+[ ! -e "$pause" ] && [ ! -L "$pause" ] || fail pause_existing
+: > "$pause" || fail pause_create
+owned "$pause" 600 || fail pause_identity
 "$stage/t2-matched-rtt-lockfd" exec "$trial" transact \
     > "$out/transact.out" 2> "$out/transact.err" & transaction_pid=$!
 wait_file transaction_owner "$state/transact.owner"
+wait_file transact_paused "$state/vm.transact.owner.entered"
 owned "$state/transact.owner" 600 || fail transaction_owner_identity
 read -r tb tn tr tp ts < "$state/transact.owner" || fail transaction_receipt
 [ "$tb" = "$boot" ] && [ "$tn" = "$trial" ] && [ "$tr" = root ] &&
     [ "$tp" = "$transaction_pid" ] && live "$tp" "$ts" || fail transaction_live
 proc_snapshot transaction "$tp" "$ts" || fail transaction_proc
+[ ! -e "$state/launch.rtt.intent" ] &&
+    [ ! -L "$state/launch.rtt.intent" ] &&
+    [ ! -e "$state/socket.ready" ] && [ ! -L "$state/socket.ready" ] || fail intent_before_owner
+printf 'transact_owner=%s %s %s %s %s intent=absent socket=absent\n' \
+    "$tb" "$tn" "$tr" "$tp" "$ts" > "$out/ordering.transact" || fail ordering_archive
+rm "$pause" || fail pause_release
 wait_file socket_ready "$state/socket.ready"
+owned "$state/launch.rtt.intent" 600 &&
+    [ "$(cat "$state/launch.rtt.intent")" = "$boot $trial rtt" ] || fail intent_after_owner
+cat "$state/launch.rtt.intent" > "$out/ordering.rtt-intent" || fail ordering_archive
+ls -ldn "$state/launch.rtt.intent" > "$out/ordering.rtt-intent.stat" || fail ordering_archive
 owned "$state/socket.ready" 600 && owned "$state/child.rtt.owner" 600 || fail socket_receipts
 read -r cb cn cp cs < "$state/child.rtt.owner" || fail child_receipt
 [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] && live "$cp" "$cs" || fail child_live
@@ -306,16 +387,5 @@ printf '%s\n' "$calibration_rc" > "$out/calibration.rc" || fail calibration_rc
 [ "$calibration_rc" -eq 3 ] &&
     grep -Eq '^icmp_source_packets=[1-9][0-9]* ' "$out/observer.calibration" ||
     fail observer_not_calibrated
-ip neigh del 10.98.99.2 dev br-lan || fail neigh6_remove
-ip neigh del 10.99.99.2 dev br-lan || fail neigh5_remove
-ip addr del 10.98.99.1/30 dev br-lan || fail addr6_remove
-ip addr del 10.99.99.1/30 dev br-lan || fail addr5_remove
-ip -4 -o addr show dev br-lan > "$out/addr.after" || fail addr_after
-ip -4 route get 192.168.1.2 from 192.168.1.1 > "$out/route.after" || fail route_after
-ip neigh show to 10.98.99.2 dev br-lan > "$out/neigh6.after" || fail neigh_after
-ip neigh show to 10.99.99.2 dev br-lan > "$out/neigh5.after" || fail neigh_after
-cmp -s "$out/addr.before" "$out/addr.after" &&
-    cmp -s "$out/route.before" "$out/route.after" &&
-    cmp -s "$out/neigh6.before" "$out/neigh6.after" &&
-    cmp -s "$out/neigh5.before" "$out/neigh5.after" || fail network_restore
+network_restore
 printf 'rtt_sender_pretarget=passed\n'

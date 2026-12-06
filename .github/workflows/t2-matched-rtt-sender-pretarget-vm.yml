@@ -36,9 +36,9 @@ jobs:
           test "$(sha256sum tools/t2-matched-rtt-lockfd-vm.c | cut -d' ' -f1)" = 6e05dd61c1d2edbb442ca77c7f931eef7803878babc77281315bb6fac6907efc
           test "$(sha256sum tools/t2-matched-service-vm-native-mock.c | cut -d' ' -f1)" = 5611b164bd97242544276a9948de91e840219951867c555c6c854c85a20d9670
           test "$(sha256sum tools/t2-matched-rtt-packet-observer-vm.c | cut -d' ' -f1)" = e78bc9413e7f916bb5f7343f276bc2aa17fdf5fdd9fa90595a6bf44e4ba0b830
-          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = a9b032677ab3cb234122de9500c00d9d8dab9a3e0a65dcd66530317e650a8d15
+          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 231c56e781019b81dc2bb34edfb70405e164257eafb89bc51ce41c45a5b74e9e
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
-          test "$(sha256sum tools/test_t2_matched_rtt_sender_pretarget_vm.sh | cut -d' ' -f1)" = 4d0c264452b01f79f4308446580627ce4ba3270cef02c7c45b50538ecadbe1c8
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_pretarget_vm.sh | cut -d' ' -f1)" = d746e761a5e75a4b6bf881aec69d3d672a851e8d8922f7bf1212f4a33fb980c6
           sh -n tools/test_t2_matched_rtt_sender_pretarget_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
@@ -129,6 +129,9 @@ jobs:
           (cd "$raw" && sha256sum -c ../guest-raw-SHA256SUMS)
           test "$fixture_rc" -eq 0
           grep -qx 'rtt_sender_pretarget=passed' pretarget-artifacts/fixture.stdout
+          grep -q ' intent=absent$' "$raw/ordering.watch"
+          grep -q ' intent=absent socket=absent$' "$raw/ordering.transact"
+          test -s "$raw/ordering.rtt-intent" && test -s "$raw/socket.ready"
           test -s "$raw/service.active.json" && test "$(cat "$raw/service.terminal.json")" = '{}'
           test "$(cat "$raw/transaction.rc")" -ne 0
           for item in child transaction watcher; do grep -Eq '^[0-9]+ [0-9]+ absent$' "$raw/terminal.$item.proc"; done
