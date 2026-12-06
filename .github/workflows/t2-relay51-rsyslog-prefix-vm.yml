@@ -1,0 +1,118 @@
+name: T2 relay rsyslog read-only prefix disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-relay51-rsyslog-recovery-source
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-prefix-vm.yml
+      - tools/t2-relay51-rsyslog-prefix-archive-v1.py
+      - tools/test_t2_relay51_rsyslog_prefix_archive_v1.py
+      - tools/t2-relay51-rsyslog-prefix-captured-receipt.txt
+      - tools/test_t2_relay51_rsyslog_prefix_vm.sh
+      - tools/t2-relay51-rsyslog-recovery-host.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-rsyslog-prefix-vm-20261206
+  cancel-in-progress: false
+
+jobs:
+  prefix-vm:
+    if: github.ref == 'refs/heads/test/t2-relay51-rsyslog-recovery-source'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create failure-safe evidence directory
+        shell: bash
+        run: |
+          mkdir -p prefix-artifacts
+          printf 'run=%s\ncommit=%s\nscope=disposable-qemu-procfd-only\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > prefix-artifacts/layout.txt
+      - name: Pin source and run pure tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/test_t2_relay51_rsyslog_prefix_archive_v1.py \
+            tools/t2-relay51-rsyslog-prefix-captured-receipt.txt tools/test_t2_relay51_rsyslog_prefix_vm.sh \
+            tools/t2-relay51-rsyslog-recovery-host.py > prefix-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = ce0fe33cbb28d39ed6639fb4e2dd4fbe9c00602676a336116be1285b457115a6
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_archive_v1.py | cut -d' ' -f1)" = 9cf4f228c4c0a118e67e532a656594b0ccca3c42a7ff5eae18c4d136220f1b5a
+          test "$(sha256sum tools/t2-relay51-rsyslog-prefix-captured-receipt.txt | cut -d' ' -f1)" = ed8a7b7c334b8161ee0ecc22482ad056b2adb48f35619dbb75cbd909ffc8ef37
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_vm.sh | cut -d' ' -f1)" = 1d1178d73fa1bc912e365e35034dfde67c89d3a54f226d78e9dccb5099eb8619
+          test "$(sha256sum tools/t2-relay51-rsyslog-recovery-host.py | cut -d' ' -f1)" = 8867b9b434ecabd77c99139b4b8379e76c00d7153a97aeb1fd4143aa33b2085e
+          sh -n tools/test_t2_relay51_rsyslog_prefix_vm.sh
+          if timeout 45s python3 -B -m unittest -q tools/test_t2_relay51_rsyslog_prefix_archive_v1.py > prefix-artifacts/pure.stdout 2> prefix-artifacts/pure.stderr; then rc=0; else rc=$?; fi
+          printf '%s\n' "$rc" > prefix-artifacts/pure.exit
+          test "$rc" -eq 0
+      - name: Official OpenWrt QEMU procfd and append fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > prefix-artifacts/openwrt-sha256.txt
+          test "$(wc -l < prefix-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c prefix-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 -serial file:prefix-artifacts/serial.log \
+            -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          tar -cf - tools/test_t2_relay51_rsyslog_prefix_vm.sh | \
+            ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'opkg update >/tmp/prefix-opkg-update.stdout 2>/tmp/prefix-opkg-update.stderr && opkg install coreutils-stat >/tmp/prefix-opkg-install.stdout 2>/tmp/prefix-opkg-install.stderr && chown 0:0 /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh && sh -n /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh && printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized && chmod 600 /tmp/wmesh-disposable-vm-authorized'; then setup_rc=0; else setup_rc=$?; fi
+          printf '%s\n' "$setup_rc" > prefix-artifacts/guest-setup.exit
+          if [ "$setup_rc" -eq 0 ]; then
+            if timeout 90 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+              'sh /tmp/tools/test_t2_relay51_rsyslog_prefix_vm.sh /tmp/prefix-rsyslog-vm' \
+              > prefix-artifacts/guest.stdout 2> prefix-artifacts/guest.stderr; then guest_rc=0; else guest_rc=$?; fi
+          else
+            guest_rc=99
+          fi
+          printf '%s\n' "$guest_rc" > prefix-artifacts/guest.exit
+          if timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o BatchMode=yes root@127.0.0.1 \
+            'cd /tmp; set --; [ ! -d prefix-rsyslog-vm ] || set -- prefix-rsyslog-vm; for f in prefix-opkg-*.stdout prefix-opkg-*.stderr; do [ ! -e "$f" ] || set -- "$@" "$f"; done; tar -cf - "$@"' \
+            > prefix-artifacts/guest-evidence.tar 2> prefix-artifacts/guest-evidence.stderr; then archive_rc=0; else archive_rc=$?; fi
+          printf '%s\n' "$archive_rc" > prefix-artifacts/guest-evidence.exit
+          test "$setup_rc" -eq 0
+          test "$guest_rc" -eq 0
+          test "$archive_rc" -eq 0
+          for marker in prefix_vm_procfd_offset_independent prefix_vm_append_stable \
+            prefix_vm_short_stream_rejected prefix_vm_copy_hash_mutation_rejected prefix_vm_writer_terminal; do
+            grep -qx "$marker=passed" prefix-artifacts/guest.stdout
+          done
+          printf '%s\n' 'VM proves procfd read semantics only; no T2 archive or RF claim.' > prefix-artifacts/scope.txt
+      - name: Hash all available raw evidence
+        if: always()
+        shell: bash
+        run: |
+          find prefix-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > prefix-artifacts/SHA256SUMS
+      - name: Preserve raw evidence on pass or failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-prefix-vm
+          path: prefix-artifacts/
+          if-no-files-found: error
