@@ -420,8 +420,8 @@ done
 printf 'stop_invoked_ns=%s socket_observed_ns=%s\n' \
     "$stop_invoked_ns" "$socket_observed_ns" > "$out/ordered-times.txt" || fail order_archive
 ip -4 route get 192.168.1.2 from 10.98.99.1 > "$out/calibration.route" || fail calibration_route
-grep -Eq ' dev br-lan( |$)' "$out/calibration.route" &&
-    grep -q ' src 10.98.99.1' "$out/calibration.route" || fail calibration_route
+grep -Eq '^192\.168\.1\.2 from 10\.98\.99\.1 dev br-lan uid 0[[:space:]]*$' \
+    "$out/calibration.route" || fail calibration_route
 bridge fdb show br br-lan > "$out/calibration.fdb.before" || fail calibration_fdb
 ip neigh show to 192.168.1.2 dev br-lan > "$out/calibration.neigh.before" || fail calibration_neigh
 "$observer_src" br-lan 3 > "$out/observer.master.calibration" \
