@@ -132,7 +132,7 @@ jobs:
             2>&1 | tee vm-artifacts/transport-results.txt
           transport_status=${PIPESTATUS[0]}
           timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
-            'tar -cf - -C /tmp t2-matched-grouped-transport-*' | tar -xf - -C vm-artifacts
+            'cd /tmp && for name in t2-matched-grouped-transport-ssh_caller_loss t2-matched-grouped-transport-health_stop_during_commit t2-matched-grouped-transport-same_command_replacement; do test -d "$name" && test ! -L "$name" && test "$(stat -c "%u:%a" "$name")" = 0:700 || exit 1; done; tar -cf - t2-matched-grouped-transport-ssh_caller_loss t2-matched-grouped-transport-health_stop_during_commit t2-matched-grouped-transport-same_command_replacement' | tar -xf - -C vm-artifacts
           transport_retrieval=("${PIPESTATUS[@]}")
           set -e
           printf 'transport_status=%s retrieval_ssh=%s retrieval_tar=%s\n' \
