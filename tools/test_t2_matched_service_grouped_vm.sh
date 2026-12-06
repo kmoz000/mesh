@@ -90,6 +90,8 @@ service_absent() {
 }
 fixture_guard() {
     addr_dump=$(ip -4 -o addr show) || return 1
+    bridge_path=$(readlink -f /sys/class/net/br-lan) || return 1
+    master_path=$(readlink -f /sys/class/net/eth0/master) || return 1
     [ "$(id -u)" = 0 ] && grep -qi openwrt /etc/os-release &&
         [ -f "$sentinel" ] && [ ! -L "$sentinel" ] &&
         [ "$(stat -c '%u:%a' "$sentinel")" = 0:600 ] &&
@@ -100,7 +102,7 @@ fixture_guard() {
         [ ! -e /sys/class/net/eth5 ] && [ ! -e /sys/class/net/wmbhsta0 ] &&
         [ ! -e /sys/class/net/wmbhsta1 ] &&
         ! printf '%s\n' "$addr_dump" | grep -Eq '10\.(98|99)\.99\.|192\.168\.24\.' &&
-        [ "$(readlink /sys/class/net/eth0/master)" = ../br-lan ] &&
+        [ "$master_path" = "$bridge_path" ] &&
         [ ! -e "$out" ] && [ ! -L "$out" ] &&
         [ -f "$guard_src" ] && [ -f "$init_src" ]
 }
