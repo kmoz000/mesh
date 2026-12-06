@@ -1,0 +1,91 @@
+name: T2 relay rsyslog full-config disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-relay51-rsyslog-fullconfig-vm-20261206
+    paths:
+      - .github/workflows/t2-relay51-rsyslog-fullconfig-vm.yml
+      - tools/t2_relay51_rsyslog_fullconfig_vm.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t2-relay51-rsyslog-fullconfig-vm-20261206
+  cancel-in-progress: false
+
+jobs:
+  disposable-linux-vm:
+    if: github.ref == 'refs/heads/test/t2-relay51-rsyslog-fullconfig-vm-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preserve first-failure layout
+        shell: bash
+        run: |
+          mkdir -p fullconfig-artifacts
+          printf 'run=%s\ncommit=%s\nscope=disposable-hosted-linux-vm-no-t2\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" > fullconfig-artifacts/layout.txt
+      - name: Install and exercise isolated rsyslog configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 513f05d2b42ec56647a1018dc3b70e3eb72ce767e1e3c0fc5e6099737ff033ff
+          sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
+          python3 - <<'PY'
+          import ast
+          from pathlib import Path
+          ast.parse(Path('tools/t2_relay51_rsyslog_fullconfig_vm.py').read_text())
+          PY
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rsyslog iproute2
+          command -v rsyslogd > fullconfig-artifacts/rsyslog.path
+          rsyslogd -v > fullconfig-artifacts/rsyslog.version
+          sha256sum "$(command -v rsyslogd)" > fullconfig-artifacts/rsyslog.sha256
+          if ip -4 -o addr show > fullconfig-artifacts/netstate.txt; then net_rc=0; else net_rc=$?; fi
+          printf '%s\n' "$net_rc" > fullconfig-artifacts/netstate.exit
+          test "$net_rc" -eq 0
+          ! grep -Eq '10\.255\.255\.|192\.168\.24\.|\b(wmbh[0-9]+|ath[0-9]+|eth5)\b' fullconfig-artifacts/netstate.txt
+          root="$RUNNER_TEMP/rsyslog-fullconfig-fixture"
+          install -d -m 700 "$root"
+          for case_name in normal before_hup after_hup unknown_hup; do
+            stage="$root/$case_name"
+            install -d -m 700 "$stage"
+            printf 'I_ACKNOWLEDGE_DISPOSABLE_RSYSLOG_VM_ONLY\n' > "$stage/sentinel"
+            chmod 600 "$stage/sentinel"
+            if timeout 45s python3 -B tools/t2_relay51_rsyslog_fullconfig_vm.py --stage "$stage" \
+              > "fullconfig-artifacts/$case_name.stdout" 2> "fullconfig-artifacts/$case_name.stderr"; then case_rc=0; else case_rc=$?; fi
+            printf '%s\n' "$case_rc" > "fullconfig-artifacts/$case_name.exit"
+          done
+          if timeout 15s tar -cf fullconfig-artifacts/stages.tar -C "$RUNNER_TEMP" rsyslog-fullconfig-fixture; then tar_rc=0; else tar_rc=$?; fi
+          printf '%s\n' "$tar_rc" > fullconfig-artifacts/stages-tar.exit
+          test "$tar_rc" -eq 0
+          for case_name in normal before_hup after_hup unknown_hup; do
+            test "$(cat "fullconfig-artifacts/$case_name.exit")" = 0
+            test -s "$root/$case_name/rsyslog.terminal"
+            test -s "$root/$case_name/reader.terminal"
+          done
+          grep -qx 'fullconfig_hup_old_inode_preserved=normal:passed' fullconfig-artifacts/normal.stdout
+          grep -qx 'caller_loss_before_hup_recovered=passed' fullconfig-artifacts/before_hup.stdout
+          grep -qx 'fullconfig_hup_old_inode_preserved=before_hup:passed' fullconfig-artifacts/before_hup.stdout
+          grep -qx 'caller_loss_after_hup_recovered=passed' fullconfig-artifacts/after_hup.stdout
+          grep -qx 'fullconfig_hup_old_inode_preserved=after_hup:passed' fullconfig-artifacts/after_hup.stdout
+          grep -qx 'unknown_hup_quarantine=passed' fullconfig-artifacts/unknown_hup.stdout
+          test ! -e "$root/unknown_hup/handoff.hup.sent"
+          test ! -e "$root/unknown_hup/handoff.old_closed"
+          printf '%s\n' 'No T2 contact. This is a hosted Linux VM and local caller loss, not QSDK or SSH-loss qualification.' > fullconfig-artifacts/scope.txt
+      - name: Hash all available raw files
+        if: always()
+        shell: bash
+        run: |
+          find fullconfig-artifacts -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > fullconfig-artifacts/SHA256SUMS
+      - name: Upload raw results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-relay51-rsyslog-fullconfig-vm
+          path: fullconfig-artifacts/
+          if-no-files-found: error
