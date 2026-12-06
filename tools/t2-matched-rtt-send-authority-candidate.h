@@ -18,6 +18,14 @@
 #include <unistd.h>
 
 #define RTT_AUTH_LINE 256
+#define RTT_AUTH_CMDLINE 512
+struct rtt_proc_image {
+    uint64_t pid,start;
+    dev_t exe_dev;
+    ino_t exe_ino;
+    unsigned char cmdline[RTT_AUTH_CMDLINE];
+    size_t cmdline_len;
+};
 struct rtt_send_authority {
     int dir, lock;
     dev_t dir_dev, lock_dev, identity_dev, target_dev, done_dev;
@@ -33,6 +41,7 @@ struct rtt_send_authority {
     char socket_ready[RTT_AUTH_LINE], target_ready[RTT_AUTH_LINE];
     char deadline[RTT_AUTH_LINE];
     int64_t target_ns, hard_ns;
+    struct rtt_proc_image child_image, transaction_image, watcher_image;
 };
 static int rtt_auth_u64(const char *s, uint64_t *v) {
     if (!s || !*s) return -1;
@@ -109,6 +118,42 @@ static int rtt_auth_owner(const char *line,const char *boot,const char *nonce,
        (transaction&&strcmp(role,"root"))||rtt_auth_u64(pid,&p)||
        rtt_auth_u64(start,&s)||(own_pid&&p!=own_pid)) return -1;
     return rtt_auth_proc(p,s);
+}
+static int rtt_auth_image_pair(const char *line,int transaction,
+                                uint64_t *pid,uint64_t *start) {
+    char b[64],n[64],role[16],p[32],s[32],tail;
+    int fields=transaction?
+        sscanf(line,"%63s %63s %15s %31s %31s %c",b,n,role,p,s,&tail):
+        sscanf(line,"%63s %63s %31s %31s %c",b,n,p,s,&tail);
+    if(fields!=(transaction?5:4)||rtt_auth_u64(p,pid)||
+       rtt_auth_u64(s,start)) return -1;
+    return 0;
+}
+static int rtt_auth_image_read(struct rtt_proc_image *image) {
+    char path[64]; struct stat st;
+    if(rtt_auth_proc(image->pid,image->start)) return -1;
+    int z=snprintf(path,sizeof(path),"/proc/%" PRIu64 "/exe",image->pid);
+    if(z<0||z>=(int)sizeof(path)||stat(path,&st)||!S_ISREG(st.st_mode))
+        return -1;
+    image->exe_dev=st.st_dev; image->exe_ino=st.st_ino;
+    z=snprintf(path,sizeof(path),"/proc/%" PRIu64 "/cmdline",image->pid);
+    if(z<0||z>=(int)sizeof(path)) return -1;
+    int fd=open(path,O_RDONLY|O_CLOEXEC);
+    if(fd<0) return -1;
+    ssize_t n=read(fd,image->cmdline,sizeof(image->cmdline));
+    unsigned char extra; ssize_t trailing=read(fd,&extra,1); close(fd);
+    if(n<=0||n>=(ssize_t)sizeof(image->cmdline)||trailing!=0||
+       image->cmdline[n-1]!=0||rtt_auth_proc(image->pid,image->start))
+        return -1;
+    image->cmdline_len=(size_t)n;
+    return 0;
+}
+static int rtt_auth_image_same(const struct rtt_proc_image *pinned) {
+    struct rtt_proc_image now={.pid=pinned->pid,.start=pinned->start};
+    return rtt_auth_image_read(&now)||now.exe_dev!=pinned->exe_dev||
+        now.exe_ino!=pinned->exe_ino||
+        now.cmdline_len!=pinned->cmdline_len||
+        memcmp(now.cmdline,pinned->cmdline,pinned->cmdline_len)?-1:0;
 }
 static int rtt_auth_clock(int64_t *now) {
     struct timespec ts;
@@ -222,6 +267,15 @@ static int rtt_auth_open(struct rtt_send_authority *a,char arm,
        rtt_auth_absent(a->dir,"quarantine")||
        rtt_auth_absent(a->dir,"launch.target")||
        rtt_auth_absent(a->dir,"publish.done")) return -1;
+    if(rtt_auth_image_pair(a->child,0,&a->child_image.pid,
+                            &a->child_image.start)||
+       rtt_auth_image_pair(a->transaction,1,&a->transaction_image.pid,
+                            &a->transaction_image.start)||
+       rtt_auth_image_pair(a->watcher,0,&a->watcher_image.pid,
+                            &a->watcher_image.start)||
+       rtt_auth_image_read(&a->child_image)||
+       rtt_auth_image_read(&a->transaction_image)||
+       rtt_auth_image_read(&a->watcher_image)) return -1;
     return 0;
 }
 static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
@@ -258,6 +312,9 @@ static int rtt_auth_precommit_check(struct rtt_send_authority *a) {
        rtt_auth_owner(a->child,a->boot,a->nonce,0,(uint64_t)getpid())||
        rtt_auth_owner(a->transaction,a->boot,a->nonce,1,0)||
        rtt_auth_owner(a->watcher,a->boot,a->nonce,0,0)||
+       rtt_auth_image_same(&a->child_image)||
+       rtt_auth_image_same(&a->transaction_image)||
+       rtt_auth_image_same(&a->watcher_image)||
        rtt_auth_active(a->dir)||rtt_auth_absent(a->dir,"stop.request")||
        rtt_auth_absent(a->dir,"quarantine")) {
         flock(a->lock,LOCK_UN); return -1;
@@ -424,6 +481,9 @@ static int rtt_auth_lock_and_check(struct rtt_send_authority *a) {
        rtt_auth_owner(a->child,a->boot,a->nonce,0,(uint64_t)getpid())||
        rtt_auth_owner(a->transaction,a->boot,a->nonce,1,0)||
        rtt_auth_owner(a->watcher,a->boot,a->nonce,0,0)||
+       rtt_auth_image_same(&a->child_image)||
+       rtt_auth_image_same(&a->transaction_image)||
+       rtt_auth_image_same(&a->watcher_image)||
        rtt_auth_same(a->dir,"launch.target",a->target,
                      a->target_dev,a->target_ino)||
        rtt_auth_same(a->dir,"publish.done",a->done,
