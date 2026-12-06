@@ -12,7 +12,7 @@ pause_before=/tmp/wmesh-matched-service-v1-vm-pause-before-approval
 pause_after=/tmp/wmesh-matched-service-v1-vm-pause-after-approval
 pause_disarm=/tmp/wmesh-matched-service-v1-vm-pause-before-disarm
 trial=; stage=; state=; service=; txn_pid=; txn_start=
-alias6=0; alias5=0
+alias6=0; alias5=0; timeline_pid=
 fail() { echo "grouped_vm_error=$1" >&2; exit 1; }
 num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
 pair() {
@@ -114,6 +114,35 @@ snapshot() {
         fi
     fi
 }
+watch_timeline() {
+    # Failure-only diagnostic. No acceptance predicate reads these files.
+    timeline=$out/$trial-watch-timeline.txt
+    service_timeline=$out/$trial-watch-service-timeline.jsonl
+    read -r wb wn wp ws < "$state/watch.initial" || return 1
+    [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] &&
+        num "$wp" && num "$ws" || return 1
+    tick=0
+    while [ "$tick" -lt 20 ]; do
+        now=$(awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime) || return 1
+        target=-; [ ! -e "$state/launch.target" ] ||
+            target=$(cat "$state/launch.target") || return 1
+        initial=absent
+        if [ -d "/proc/$wp" ]; then
+            initial=$(pair "$wp") || initial=unreadable
+        fi
+        ready=absent; [ ! -e "$state/watch.ready" ] ||
+            ready=$(cat "$state/watch.ready") || return 1
+        tx=absent; [ ! -e "$state/child.0.owner" ] ||
+            tx=$(cat "$state/child.0.owner") || return 1
+        intent=0; [ ! -e "$state/launch.0.intent" ] || intent=1
+        stop=0; [ ! -e "$state/stop.request" ] || stop=1
+        printf 'tick=%s mono_ns=%s target_ns=%s initial_pid=%s initial_start=%s initial_proc=%s ready=%s tx_owner=%s tx_intent=%s stop=%s\n' \
+            "$tick" "$now" "$target" "$wp" "$ws" "$initial" "$ready" "$tx" "$intent" "$stop" >> "$timeline" || return 1
+        ubus -S call service list "{\"name\":\"$service\"}" >> "$service_timeline" || return 1
+        tick=$((tick+1))
+        sleep 1
+    done
+}
 terminal() {
     [ -f "$state/stopped" ] && [ ! -e "$state/quarantine" ] &&
         [ ! -e "$state/active" ] && [ ! -L "$state/active" ]
@@ -141,9 +170,16 @@ fixture_guard() {
 }
 cleanup() {
     rc=$1; set +e
+    if [ -n "$timeline_pid" ]; then
+        kill -TERM "$timeline_pid" 2>/dev/null || :
+        wait "$timeline_pid" 2>/dev/null || :
+    fi
     rm -f "$pause_before" "$pause_after" "$pause_disarm"
     if [ "$rc" -ne 0 ]; then
         [ -z "$trial" ] || snapshot failure
+        if [ -n "$timeline_pid" ]; then
+            logread -l 200 2>&1 | head -c 65536 > "$out/$trial-procd-stderr-tail.txt" || :
+        fi
         echo 'grouped_vm=failed; evidence retained' >&2
     fi
     # A failed case retains aliases and all receipts for diagnosis.
@@ -323,7 +359,11 @@ echo 'six_second_lease_expired=passed'
 
 new_case 50505050505050505050505050505050
 prepared || fail fifth_prepare
+watch_timeline & timeline_pid=$!
 commit || fail commit_first
+kill -TERM "$timeline_pid" 2>/dev/null || :
+wait "$timeline_pid" 2>/dev/null || :
+timeline_pid=
 [ -f "$state/launch.ready" ] && [ -f "$state/launch.target" ] ||
     fail commit_first_receipt
 stop_started=$(awk '{printf "%.0f\n", $1*1000000000}' /proc/uptime) || fail stop_clock
