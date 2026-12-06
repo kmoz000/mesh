@@ -1,0 +1,404 @@
+// Root-clock, source/interface-bound ICMP RTT logger for matched A/B/C arms.
+// No route, bridge, firewall or radio writes. Source only: an independent
+// exact-PID watchdog is required, including for blocked output.
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <errno.h>
+#include <inttypes.h>
+#include <limits.h>
+#include <net/if.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <time.h>
+#include <unistd.h>
+
+#define DATA_BYTES 64U
+#define PACKET_BYTES (8U + DATA_BYTES)
+#define EPOCHS 600U
+#define EPOCH_NS 50000000LL
+#define IDLE_NS 10000000000LL
+#define REPLY_NS 1000000000LL
+#define MAX_LATE_NS 25000000LL
+#define MIN_SEND_GAP_NS 47500000LL
+#define MAX_SCANNED 2400U
+#define MAX_INVALID 600U
+#define MIN_LEAD_NS 10250000000LL
+#define MAX_LEAD_NS 15000000000LL
+#define HARD_RUNTIME_NS 40000000000LL
+
+#ifdef T2_ABC_VM_FIXTURE
+#define ROOT_DEVICE "t2br"
+#define ROOT6_IP "198.18.6.1"
+#define RELAY6_IP "198.18.6.2"
+#define ROOT5_IP "198.18.5.1"
+#define RELAY5_IP "198.18.5.2"
+#else
+#define ROOT_DEVICE "br-lan"
+#define ROOT6_IP "10.98.99.1"
+#define RELAY6_IP "10.98.99.2"
+#define ROOT5_IP "10.99.99.1"
+#define RELAY5_IP "10.99.99.2"
+#endif
+
+struct path {
+    unsigned band;
+    int fd;
+    struct in_addr local;
+    struct sockaddr_in peer;
+};
+struct probe {
+    unsigned band;
+    int64_t planned_ns, sent_ns, reply_ns;
+    unsigned status; // 0 pending, 1 reply, 2 loss, 3 missed, 4 interrupted
+};
+struct logger {
+    char arm;
+    uint8_t nonce[16];
+    uint16_t id;
+    unsigned ifindex;
+    int64_t load_ns, first_ns, hard_ns;
+    struct path path[2];
+    struct probe rows[EPOCHS];
+    unsigned next, sent, replies, missed, invalid, scanned, flooded;
+    int64_t last_sent_ns;
+};
+
+static volatile sig_atomic_t interrupted;
+static void on_signal(int signo) { (void)signo; interrupted = 1; }
+static int64_t mono_ns(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_MONOTONIC, &ts)) return -1;
+    return (int64_t)ts.tv_sec * 1000000000LL + ts.tv_nsec;
+}
+static int parse_ns(const char *text, int64_t *value) {
+    if (!text || !*text) return -1;
+    for (const char *p = text; *p; ++p) if (*p < '0' || *p > '9') return -1;
+    char *end = NULL;
+    errno = 0;
+    long long n = strtoll(text, &end, 10);
+    if (errno || *end || n <= 0) return -1;
+    *value = n;
+    return 0;
+}
+static int parse_index(const char *text, unsigned *value) {
+    int64_t n;
+    if (parse_ns(text, &n) || n > INT_MAX) return -1;
+    *value = (unsigned)n;
+    return 0;
+}
+static int hex_value(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+static int parse_nonce(const char *text, uint8_t out[16]) {
+    if (!text || strlen(text) != 32) return -1;
+    for (unsigned i = 0; i < 16; ++i) {
+        int high = hex_value(text[2 * i]), low = hex_value(text[2 * i + 1]);
+        if (high < 0 || low < 0) return -1;
+        out[i] = (uint8_t)(high << 4 | low);
+    }
+    return 0;
+}
+static unsigned assigned_band(char arm, unsigned epoch) {
+    return arm == 'A' ? 6U : arm == 'B' ? 5U : (epoch & 1U) ? 5U : 6U;
+}
+static const char *phase(unsigned epoch) {
+    return epoch < 200 ? "idle" : epoch < 400 ? "load" : "post";
+}
+static uint16_t checksum(const uint8_t *data, size_t size) {
+    uint32_t sum = 0;
+    for (size_t i = 0; i < size; i += 2)
+        sum += (uint16_t)data[i] << 8 | (i + 1 < size ? data[i + 1] : 0);
+    while (sum >> 16) sum = (sum & 0xffffU) + (sum >> 16);
+    return (uint16_t)~sum;
+}
+static void write_request(const struct logger *log, unsigned epoch,
+                          uint8_t packet[PACKET_BYTES]) {
+    memset(packet, 0, PACKET_BYTES);
+    packet[0] = 8; // echo request
+    packet[4] = (uint8_t)(log->id >> 8); packet[5] = (uint8_t)log->id;
+    packet[6] = (uint8_t)(epoch >> 8); packet[7] = (uint8_t)epoch;
+    memcpy(packet + 8, "WMIC", 4);
+    packet[12] = 1; packet[13] = (uint8_t)log->arm;
+    packet[14] = (uint8_t)assigned_band(log->arm, epoch);
+    memcpy(packet + 16, log->nonce, 16);
+    for (unsigned i = 32; i < PACKET_BYTES; ++i)
+        packet[i] = (uint8_t)(log->nonce[i & 15U] ^ (uint8_t)i ^ (uint8_t)epoch);
+    uint16_t sum = checksum(packet, PACKET_BYTES);
+    packet[2] = (uint8_t)(sum >> 8); packet[3] = (uint8_t)sum;
+}
+static int open_path(struct path *p, unsigned band, unsigned expected_ifindex) {
+    memset(p, 0, sizeof(*p));
+    p->band = band; p->fd = -1;
+    if (if_nametoindex(ROOT_DEVICE) != expected_ifindex) return -1;
+    if (inet_pton(AF_INET, band == 6 ? ROOT6_IP : ROOT5_IP, &p->local) != 1)
+        return -1;
+    p->peer.sin_family = AF_INET;
+    if (inet_pton(AF_INET, band == 6 ? RELAY6_IP : RELAY5_IP,
+                  &p->peer.sin_addr) != 1) return -1;
+    int fd = socket(AF_INET, SOCK_RAW | SOCK_NONBLOCK, IPPROTO_ICMP);
+    if (fd < 0) return -1;
+    int one = 1;
+    struct sockaddr_in local = {.sin_family = AF_INET, .sin_addr = p->local};
+    if (setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, ROOT_DEVICE,
+                   sizeof(ROOT_DEVICE)) ||
+        setsockopt(fd, IPPROTO_IP, IP_PKTINFO, &one, sizeof(one)) ||
+        bind(fd, (struct sockaddr *)&local, sizeof(local))) {
+        close(fd); return -1;
+    }
+    char bound[IFNAMSIZ] = {0};
+    socklen_t bound_len = sizeof(bound), actual_len = sizeof(local);
+    struct sockaddr_in actual = {0};
+    socklen_t option_len = sizeof(one);
+    if (getsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, bound, &bound_len) ||
+        strcmp(bound, ROOT_DEVICE) ||
+        getsockopt(fd, IPPROTO_IP, IP_PKTINFO, &one, &option_len) ||
+        option_len != sizeof(one) || one != 1 ||
+        getsockname(fd, (struct sockaddr *)&actual, &actual_len) ||
+        actual_len != sizeof(actual) ||
+        actual.sin_family != AF_INET ||
+        actual.sin_addr.s_addr != local.sin_addr.s_addr) {
+        close(fd); return -1;
+    }
+    p->fd = fd;
+    return 0;
+}
+static int valid_reply(const struct logger *log, const struct path *p,
+                       const uint8_t *packet, ssize_t size,
+                       const struct sockaddr_in *source, socklen_t source_size,
+                       const struct in_pktinfo *info, unsigned *epoch) {
+    if (size < 20 + PACKET_BYTES || packet[0] >> 4 != 4) return 0;
+    unsigned offset = (packet[0] & 15U) * 4U;
+    if (offset < 20 || (ssize_t)(offset + PACKET_BYTES) != size ||
+        !info || info->ipi_ifindex != (int)log->ifindex ||
+        info->ipi_addr.s_addr != p->local.s_addr ||
+        source_size != sizeof(*source) || source->sin_family != AF_INET ||
+        source->sin_addr.s_addr != p->peer.sin_addr.s_addr) return 0;
+    const uint8_t *icmp = packet + offset;
+    unsigned candidate = (unsigned)icmp[6] << 8 | icmp[7];
+    if (icmp[0] != 0 || icmp[1] != 0 ||
+        ((unsigned)icmp[4] << 8 | icmp[5]) != log->id ||
+        checksum(icmp, PACKET_BYTES) != 0 || candidate >= EPOCHS ||
+        memcmp(icmp + 8, "WMIC", 4) || icmp[12] != 1 ||
+        icmp[13] != (uint8_t)log->arm || icmp[14] != p->band ||
+        memcmp(icmp + 16, log->nonce, 16) ||
+        assigned_band(log->arm, candidate) != p->band) return 0;
+    for (unsigned i = 32; i < PACKET_BYTES; ++i)
+        if (icmp[i] != (uint8_t)(log->nonce[i & 15U] ^ (uint8_t)i ^
+                                  (uint8_t)candidate)) return 0;
+    *epoch = candidate;
+    return 1;
+}
+static void drain_path(struct logger *log, struct path *p) {
+    for (unsigned n = 0; n < 64; ++n) {
+        uint8_t packet[256], control[CMSG_SPACE(sizeof(struct in_pktinfo))];
+        struct sockaddr_in source = {0};
+        struct iovec iov = {.iov_base = packet, .iov_len = sizeof(packet)};
+        struct msghdr msg = {.msg_name = &source, .msg_namelen = sizeof(source),
+                             .msg_iov = &iov, .msg_iovlen = 1,
+                             .msg_control = control, .msg_controllen = sizeof(control)};
+        ssize_t size = recvmsg(p->fd, &msg, MSG_DONTWAIT);
+        if (size < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK) return;
+            if (errno == EINTR) continue;
+            interrupted = 1; return;
+        }
+        if (++log->scanned > MAX_SCANNED) {
+            log->flooded = 1; interrupted = 1; return;
+        }
+        struct in_pktinfo *info = NULL;
+        for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c))
+            if (c->cmsg_level == IPPROTO_IP && c->cmsg_type == IP_PKTINFO &&
+                c->cmsg_len >= CMSG_LEN(sizeof(struct in_pktinfo)))
+                info = (struct in_pktinfo *)CMSG_DATA(c);
+        unsigned epoch = 0;
+        if ((msg.msg_flags & (MSG_TRUNC | MSG_CTRUNC)) ||
+            !valid_reply(log, p, packet, size, &source, msg.msg_namelen,
+                         info, &epoch)) {
+            if (++log->invalid > MAX_INVALID) {
+                log->flooded = 1; interrupted = 1; return;
+            }
+            continue;
+        }
+        struct probe *row = &log->rows[epoch];
+        int64_t now = mono_ns();
+        if (now < 0) { interrupted = 1; return; }
+        if (row->band != p->band || row->status != 0 || row->sent_ns <= 0 ||
+            now - row->sent_ns > REPLY_NS) {
+            if (++log->invalid > MAX_INVALID) {
+                log->flooded = 1; interrupted = 1; return;
+            }
+            continue;
+        }
+        row->reply_ns = now;
+        row->status = 1;
+        log->replies++;
+    }
+}
+static int64_t next_wakeup(const struct logger *log) {
+    if (log->next < EPOCHS) {
+        int64_t planned = log->rows[log->next].planned_ns;
+        int64_t earliest = log->last_sent_ns + MIN_SEND_GAP_NS;
+        if (log->last_sent_ns > 0 && earliest > planned &&
+            earliest <= planned + MAX_LATE_NS) return earliest;
+        return planned;
+    }
+    return log->rows[EPOCHS - 1].planned_ns + REPLY_NS;
+}
+static int run(struct logger *log) {
+    while (!interrupted) {
+        int64_t now = mono_ns();
+        if (now < 0 || now >= log->hard_ns) { interrupted = 1; break; }
+        if (log->next == EPOCHS && now >= next_wakeup(log)) break;
+        int64_t deadline = next_wakeup(log);
+        if (deadline > log->hard_ns) deadline = log->hard_ns;
+        int wait_ms = deadline <= now ? 0 :
+                      (int)((deadline - now + 999999LL) / 1000000LL);
+        if (wait_ms > 50) wait_ms = 50;
+        struct pollfd fds[2];
+        for (unsigned i = 0; i < 2; ++i)
+            fds[i] = (struct pollfd){.fd = log->path[i].fd, .events = POLLIN};
+        int ready = poll(fds, 2, wait_ms);
+        if (ready < 0 && errno != EINTR) { interrupted = 1; break; }
+        for (unsigned i = 0; i < 2; ++i) {
+            if (fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) interrupted = 1;
+            if (fds[i].revents & POLLIN) drain_path(log, &log->path[i]);
+        }
+        if (interrupted) break;
+        now = mono_ns();
+        if (now < 0) { interrupted = 1; break; }
+        while (log->next < EPOCHS && now >= log->rows[log->next].planned_ns) {
+            if (interrupted) break;
+            struct probe *row = &log->rows[log->next];
+            unsigned index = row->band == 6 ? 0U : 1U;
+            int64_t earliest = log->last_sent_ns + MIN_SEND_GAP_NS;
+            if (log->last_sent_ns > 0 && now < earliest &&
+                earliest <= row->planned_ns + MAX_LATE_NS) break;
+            if (now - row->planned_ns > MAX_LATE_NS ||
+                (log->last_sent_ns > 0 &&
+                 earliest > row->planned_ns + MAX_LATE_NS)) {
+                row->status = 3; log->missed++;
+            } else {
+                uint8_t packet[PACKET_BYTES];
+                write_request(log, log->next, packet);
+                ssize_t sent = sendto(log->path[index].fd, packet,
+                                      sizeof(packet), MSG_DONTWAIT,
+                                      (struct sockaddr *)&log->path[index].peer,
+                                      sizeof(log->path[index].peer));
+                if (sent != (ssize_t)sizeof(packet)) {
+                    row->status = 3; log->missed++;
+                } else {
+                    row->sent_ns = mono_ns();
+                    if (row->sent_ns < 0) { interrupted = 1; break; }
+                    log->last_sent_ns = row->sent_ns;
+                    log->sent++;
+                }
+            }
+            log->next++;
+            now = mono_ns();
+            if (now < 0) { interrupted = 1; break; }
+        }
+    }
+    for (unsigned i = 0; i < EPOCHS; ++i)
+        if (log->rows[i].status == 0)
+            log->rows[i].status = interrupted ? 4U : 2U;
+    return interrupted ? 2 : log->missed ? 3 : 0;
+}
+static int output(const struct logger *log, int run_status) {
+    unsigned lost = 0;
+    if (puts("index,phase,path,planned_mono_ns,sent_mono_ns,reply_mono_ns,rtt_ns,status") < 0)
+        return 2;
+    for (unsigned i = 0; i < EPOCHS; ++i) {
+        const struct probe *row = &log->rows[i];
+        const char *status = row->status == 1 ? "ok" :
+                             row->status == 3 ? "missed_epoch" :
+                             row->status == 4 ? "interrupted" : "loss";
+        int64_t rtt = row->status == 1 ? row->reply_ns - row->sent_ns : -1;
+        lost += row->status != 1;
+        if (printf("%u,%s,%u,%" PRId64 ",%" PRId64 ",%" PRId64
+                   ",%" PRId64 ",%s\n", i, phase(i), row->band,
+                   row->planned_ns, row->sent_ns, row->reply_ns, rtt,
+                   status) < 0) return 2;
+    }
+    if (fflush(stdout) || ferror(stdout)) return 2;
+    if (fprintf(stderr, "icmp_rtt_summary arm=%c scheduled=%u sent=%u "
+                "replies=%u lost=%u missed_epoch=%u invalid=%u scanned=%u flooded=%u "
+                "load_start_mono_ns=%" PRId64 " exit=%d\n",
+                log->arm, EPOCHS, log->sent, log->replies, lost, log->missed,
+                log->invalid, log->scanned, log->flooded,
+                log->load_ns, run_status) < 0) return 2;
+    return run_status;
+}
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "clock") == 0) {
+        int64_t now = mono_ns();
+        return now < 0 || printf("%" PRId64 "\n", now) < 0 || fflush(stdout) ? 2 : 0;
+    }
+    if (argc == 4 && strcmp(argv[1], "abi") == 0) {
+        if (strlen(argv[2]) != 1 ||
+            (argv[2][0] != 'A' && argv[2][0] != 'B' && argv[2][0] != 'C')) return 2;
+        unsigned ifindex = 0;
+        if (parse_index(argv[3], &ifindex)) return 2;
+        struct path path[2] = {{.fd = -1}, {.fd = -1}};
+        unsigned count = 0;
+        if (argv[2][0] != 'B' && open_path(&path[count++], 6, ifindex)) return 2;
+        if (argv[2][0] != 'A' && open_path(&path[count++], 5, ifindex)) {
+            for (unsigned i = 0; i + 1 < count; i++) close(path[i].fd);
+            return 2;
+        }
+        for (unsigned i = 0; i < count; i++) close(path[i].fd);
+        return printf("abi_ok=1 protocol=icmp arm=%c ifindex=%u sockets=%u sent=0 received=0\n",
+                      argv[2][0], ifindex, count) < 0 || fflush(stdout) ? 2 : 0;
+    }
+    if (argc != 6 || strcmp(argv[1], "probe") || strlen(argv[2]) != 1 ||
+        (argv[2][0] != 'A' && argv[2][0] != 'B' && argv[2][0] != 'C')) {
+        fprintf(stderr, "usage: %s clock | probe A|B|C NONCE32 ROOT_IFINDEX UDP_LOAD_START_MONO_NS\n", argv[0]);
+        return 2;
+    }
+    struct logger log = {.arm = argv[2][0],
+                         .path = {{.fd = -1}, {.fd = -1}}};
+    int64_t now = mono_ns();
+    if (now < 0 || parse_nonce(argv[3], log.nonce) ||
+        parse_index(argv[4], &log.ifindex) || parse_ns(argv[5], &log.load_ns) ||
+        log.load_ns - now < MIN_LEAD_NS || log.load_ns - now > MAX_LEAD_NS ||
+        log.load_ns > INT64_MAX - IDLE_NS * 2 ||
+        open_path(&log.path[0], 6, log.ifindex) ||
+        open_path(&log.path[1], 5, log.ifindex)) {
+        fprintf(stderr, "icmp_rtt_error=admission\n");
+        for (unsigned i = 0; i < 2; ++i) if (log.path[i].fd >= 0) close(log.path[i].fd);
+        return 2;
+    }
+    int64_t ready_ns = mono_ns();
+    if (ready_ns < 0 || ready_ns >= log.load_ns - IDLE_NS - 100000000LL) {
+        fprintf(stderr, "icmp_rtt_error=ready_too_late\n");
+        close(log.path[0].fd); close(log.path[1].fd);
+        return 2;
+    }
+    log.id = (uint16_t)((unsigned)log.nonce[0] << 8 | log.nonce[1]);
+    log.first_ns = log.load_ns - IDLE_NS;
+    log.hard_ns = now + HARD_RUNTIME_NS;
+    for (unsigned i = 0; i < EPOCHS; ++i) {
+        log.rows[i].band = assigned_band(log.arm, i);
+        log.rows[i].planned_ns = log.first_ns + (int64_t)i * EPOCH_NS;
+        log.rows[i].sent_ns = log.rows[i].reply_ns = -1;
+    }
+    struct sigaction action = {.sa_handler = on_signal};
+    sigemptyset(&action.sa_mask);
+    sigaction(SIGTERM, &action, NULL);
+    sigaction(SIGINT, &action, NULL);
+    if (printf("# ready=1 arm=%c epochs=%u rate_pps=20 payload_bytes=64 "
+               "ifindex=%u load_start_mono_ns=%" PRId64 "\n",
+               log.arm, EPOCHS, log.ifindex, log.load_ns) < 0 || fflush(stdout)) {
+        close(log.path[0].fd); close(log.path[1].fd); return 2;
+    }
+    int status = run(&log);
+    close(log.path[0].fd); close(log.path[1].fd);
+    return output(&log, status);
+}
