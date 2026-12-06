@@ -10,6 +10,12 @@ previous five-file/ompipe fixture. The pipe action runs first, then a
 conditional **all.log action only** excludes captured-shape `procd:`
 `/etc/rc.d/S97repacd:` messages and `repacd.init:` not-ready messages. The
 kernel/authpriv/cron/local7 actions stay below it, without `stop`. Synthetic
+Unix-socket frames use the separately measured bare `<PRI>procd: message`
+and `<PRI>repacd.init: message` shape; a VM-only `parsed.log` sidecar records
+exact `%syslogtag%`, `%programname%`, and `%msg%` and must match the intended
+properties before any filter success. This sidecar is diagnostic and would
+not be part of a target config.
+Synthetic
 storm messages must appear exactly once in the pipe capture and zero times
 in `all.log`; unrelated procd/other lookalikes and normal user messages
 must remain in `all.log`. Distinct kernel/authpriv/cron/local7 tags must

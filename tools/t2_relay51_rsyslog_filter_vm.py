@@ -23,6 +23,13 @@ import t2_relay51_rsyslog_fullconfig_vm as base
 
 def filtered_config(stage: Path) -> bytes:
     original = _ORIGINAL_CONFIG(stage).decode("ascii")
+    template = 'template(name="TestMsg" type="string" string="%msg%\\n")'
+    proof_template = ('template(name="ParseProof" type="string" '
+                      'string="tag=<%syslogtag%>|program=<%programname%>|msg=<%msg%>\\n")')
+    pipe_action = (f'*.* action(type="ompipe" Pipe="{stage / "agent.pipe"}" '
+                   'Template="TestMsg")')
+    proof_action = (f'*.* action(type="omfile" file="{stage / "parsed.log"}" '
+                    'template="ParseProof")')
     action = (f'*.* action(type="omfile" file="{stage / "logs" / "all.log"}" '
               'template="TestMsg")')
     replacement = (
@@ -32,15 +39,19 @@ def filtered_config(stage: Path) -> bytes:
         '$msg contains "some interface(s) are not ready")) then { '
         f'action(type="omfile" file="{stage / "logs" / "all.log"}" '
         'template="TestMsg") }')
-    if original.count(action) != 1:
-        base.fail("all_action_not_unique")
-    return original.replace(action, replacement).encode("ascii")
+    if any(original.count(token) != 1 for token in (template, pipe_action, action)):
+        base.fail("filter_action_not_unique")
+    return (original.replace(template, template + "\n" + proof_template)
+            .replace(pipe_action, pipe_action + "\n" + proof_action)
+            .replace(action, replacement)).encode("ascii")
 
 
 def wire(stage: Path, priority: int, program: str, message: str) -> None:
     if program not in ("procd", "repacd.init", "other"):
         base.fail("synthetic_program")
-    payload = (f"<{priority}>Dec  6 04:00:00 vm {program}: {message}").encode()
+    # The separate parser VM proved this native imuxsock frame yields the
+    # requested exact syslogtag/programname; the old `vm program:` did not.
+    payload = (f"<{priority}>{program}: {message}").encode()
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
         if sender.sendto(payload, str(stage / "in.sock")) != len(payload):
             base.fail("synthetic_short_send")
@@ -54,9 +65,15 @@ def assert_filter(stage: Path, phase: str) -> None:
     init = f"some interface(s) are not ready: ath31 {phase}"
     control = f"UNRELATED_PROCD_{phase}"
     lookalike = f"UNRELATED_OTHER_S97repacd_{phase}"
+    parsed = stage / "parsed.log"
+    expected_storm = (f"tag=<procd:>|program=<procd>|msg=< "
+                      f"/etc/rc.d/{storm}>")
+    expected_init = (f"tag=<repacd.init:>|program=<repacd.init>|msg=< {init}>")
     if not base.wait_until(lambda:
         pipe.exists() and pipe.read_bytes().count(storm.encode()) == 1 and
         pipe.read_bytes().count(init.encode()) == 1 and
+        parsed.exists() and parsed.read_text().splitlines().count(expected_storm) == 1 and
+        parsed.read_text().splitlines().count(expected_init) == 1 and
         all_log.exists() and control.encode() in all_log.read_bytes() and
         lookalike.encode() in all_log.read_bytes(), 5):
         base.fail("filter_delivery_" + phase)
@@ -64,6 +81,7 @@ def assert_filter(stage: Path, phase: str) -> None:
         base.fail("filter_leak_" + phase)
     base.write_once(stage / f"filter.{phase}.json",
         (json.dumps({"phase": phase, "pipe_storm": 1, "pipe_init": 1,
+                     "parsed_storm": expected_storm, "parsed_init": expected_init,
                      "all_storm": 0, "all_init": 0,
                      "all_control": 1, "all_lookalike": 1}, sort_keys=True) + "\n").encode())
 
@@ -81,17 +99,23 @@ def final_filter_proof(stage: Path, phases: tuple[str, ...]) -> None:
     all_data = b"".join(p.read_bytes() for p in (logs / "all.old", logs / "all.log")
                         if p.exists())
     pipe_data = (stage / "pipe.capture").read_bytes()
+    parsed_lines = (stage / "parsed.log").read_text().splitlines()
     counts: dict[str, dict[str, int]] = {}
     for phase in phases:
         storm = f"S97repacd: some interface(s) are not ready: ath3 {phase}".encode()
         init = f"some interface(s) are not ready: ath31 {phase}".encode()
         control = f"UNRELATED_PROCD_{phase}".encode()
         lookalike = f"UNRELATED_OTHER_S97repacd_{phase}".encode()
+        expected_storm = (f"tag=<procd:>|program=<procd>|msg=< "
+                          f"/etc/rc.d/{storm.decode()}>")
+        expected_init = (f"tag=<repacd.init:>|program=<repacd.init>|msg=< {init.decode()}>")
         normal = (base.PREFIX + "_" +
                   ("PRE_USER" if phase == "pre" else "POST_USER" if phase == "post"
                    else "RESTART_" + phase[-1] + "_USER")).encode()
         result = {"pipe_storm": pipe_data.count(storm),
                   "pipe_init": pipe_data.count(init),
+                  "parsed_storm": parsed_lines.count(expected_storm),
+                  "parsed_init": parsed_lines.count(expected_init),
                   "pipe_control": pipe_data.count(control),
                   "pipe_lookalike": pipe_data.count(lookalike),
                   "pipe_normal": pipe_data.count(normal),
@@ -101,7 +125,9 @@ def final_filter_proof(stage: Path, phases: tuple[str, ...]) -> None:
                   "all_lookalike": all_data.count(lookalike),
                   "all_normal": all_data.count(normal)}
         counts[phase] = result
-        if result != {"pipe_storm": 1, "pipe_init": 1, "pipe_control": 1,
+        if result != {"pipe_storm": 1, "pipe_init": 1,
+                      "parsed_storm": 1, "parsed_init": 1,
+                      "pipe_control": 1,
                       "pipe_lookalike": 1, "pipe_normal": 1,
                       "all_storm": 0, "all_init": 0, "all_control": 1,
                       "all_lookalike": 1, "all_normal": 1}:
@@ -128,6 +154,7 @@ def final_filter_proof(stage: Path, phases: tuple[str, ...]) -> None:
             base.fail("filter_specialized_count_" + name + "_" + tag)
     base.write_once(stage / "filter.final.json",
         (json.dumps({"counts": counts, "pipe_sha256": hashlib.sha256(pipe_data).hexdigest(),
+                     "parsed_sha256": hashlib.sha256((stage / "parsed.log").read_bytes()).hexdigest(),
                      "all_sha256": hashlib.sha256(all_data).hexdigest(),
                      "specialized_counts": specialized_counts,
                      "specialized": {name: hashlib.sha256((logs / name).read_bytes()).hexdigest()
