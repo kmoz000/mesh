@@ -446,6 +446,9 @@ owned "$state/child.0.owner" 600 || fail udp_owner_identity
 read -r ub un up us < "$state/child.0.owner" || fail udp_owner_shape
 [ "$ub" = "$boot" ] && [ "$un" = "$trial" ] && live "$up" "$us" || fail udp_live
 cat "$state/child.0.owner" > "$out/child.0.owner" || fail udp_owner_archive
+live "$wp" "$ws" &&
+    [ "$(cat "$state/watch.ready")" = "$(cat "$out/watch.ready")" ] ||
+    fail child_lock_watcher_changed
 owned "$state/vm.child.0.bracket" 600 &&
     [ "$(stat -c '%h' "$state/vm.child.0.bracket")" = 1 ] &&
     [ "$(stat -c '%s' "$state/vm.child.0.bracket")" -le 2048 ] ||
@@ -463,6 +466,9 @@ awk -v watcher="$wp" '
     END { if (NR!=n) exit 1 }
 ' "$state/vm.child.0.bracket" || fail child_lock_bracket_order
 cat "$state/vm.child.0.bracket" > "$out/child.0.bracket" || fail child_lock_bracket_archive
+live "$wp" "$ws" &&
+    [ "$(cat "$state/watch.ready")" = "$(cat "$out/watch.ready")" ] ||
+    fail child_lock_watcher_changed
 for name in publish.intent launch.target publish.done launch.ready child.rtt.target.ready; do
     owned "$state/$name" 600 || fail published_receipt
     cat "$state/$name" > "$out/$name" || fail published_archive
