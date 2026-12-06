@@ -151,15 +151,55 @@ normal)
         [ "$ti" = "$idx" ] && num "$tt" &&
         [ "$(cat "$state/launch.target")" = "$tb $tn $ta $ti $tt" ] || fail normal_target_shape
     repeat_refused;;
-partial-claim|fail-post-link)
+partial-claim)
     printf 'armed\n' > "$marker"
     if run_foreground; then fail injected_passed; fi
     repeat_refused
-    if [ "$mode" = partial-claim ]; then
-        [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail partial_target
-    else
-        [ -f "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail postlink_missing
-    fi;;
+    [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail partial_target;;
+fail-post-link)
+    printf 'armed\n' > "$marker"
+    [ -f "$marker" ] && [ ! -L "$marker" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$marker")" = 0:0:600:1 ] &&
+        [ "$(cat "$marker")" = armed ] || fail postlink_marker
+    if run_foreground; then fail postlink_false_success; else publish_rc=$?; fi
+    printf '%s\n' "$publish_rc" > "$out/publish.rc"
+    [ "$publish_rc" -eq 2 ] || fail postlink_rc
+    [ -f "$state/publish.intent" ] && [ ! -L "$state/publish.intent" ] &&
+        [ "$(stat -c '%u:%g:%a:%h' "$state/publish.intent")" = 0:0:600:1 ] &&
+        [ "$(cat "$state/publish.intent")" = "$boot $nonce root" ] || fail postlink_claim
+    [ -f "$state/launch.target" ] && [ ! -L "$state/launch.target" ] || fail postlink_target
+    read -r tb tn ta ti tt < "$state/launch.target" || fail postlink_target_read
+    [ "$tb" = "$boot" ] && [ "$tn" = "$nonce" ] && [ "$ta" = A ] &&
+        [ "$ti" = "$idx" ] && num "$tt" &&
+        [ "$(cat "$state/launch.target")" = "$tb $tn $ta $ti $tt" ] || fail postlink_target_shape
+    read -r pb pn pr prepared expiry < "$state/launch.prepare" || fail postlink_prepare_read
+    [ "$pb" = "$boot" ] && [ "$pn" = "$nonce" ] && [ "$pr" = root ] &&
+        num "$prepared" && num "$expiry" &&
+        [ "$expiry" -eq "$((prepared+6000000000))" ] &&
+        [ "$(cat "$state/launch.prepare")" = "$pb $pn $pr $prepared $expiry" ] || fail postlink_prepare_shape
+    checked_now=$($bin clock) || fail postlink_clock
+    num "$checked_now" && [ "$checked_now" -lt "$expiry" ] &&
+        [ "$((tt-checked_now))" -ge 11000000000 ] || fail postlink_late
+    printf '%s %s %s %s %s\n' "$prepared" "$expiry" "$checked_now" "$tt" "$((tt-checked_now))" > "$out/admission.ns"
+    found=0
+    for candidate in "$state"/launch.target.tmp.*; do
+        [ -e "$candidate" ] || [ -L "$candidate" ] || continue
+        found=$((found+1)); tmp=$candidate
+    done
+    [ "$found" -eq 1 ] && [ -f "$tmp" ] && [ ! -L "$tmp" ] || fail postlink_temp
+    target_stat=$(stat -c '%u:%g:%a:%h:%s:%d:%i' "$state/launch.target") || fail postlink_target_stat
+    case "$target_stat" in 0:0:600:2:86:*) :;; *) fail postlink_target_identity;; esac
+    [ "$target_stat" = "$(stat -c '%u:%g:%a:%h:%s:%d:%i' "$tmp")" ] &&
+        cmp -s "$state/launch.target" "$tmp" || fail postlink_hardlink
+    [ ! -e "$state/complete" ] && [ ! -L "$state/complete" ] || fail postlink_false_complete
+    cp "$state/publish.intent" "$out/publish.intent" || fail postlink_claim_archive
+    cp "$state/launch.target" "$out/launch.target" || fail postlink_target_archive
+    cp "$tmp" "$out/launch.target.tmp" || fail postlink_temp_archive
+    stat -c '%u:%g:%a:%h:%s:%d:%i' "$state/publish.intent" > "$out/publish.intent.stat" || fail postlink_claim_stat
+    printf '%s\n' "$target_stat" > "$out/launch.target.stat"
+    stat -c '%u:%g:%a:%h:%s:%d:%i' "$tmp" > "$out/launch.target.tmp.stat" || fail postlink_temp_stat
+    sha256sum "$state/publish.intent" "$state/launch.target" "$tmp" > "$out/state.sha256" || fail postlink_sha
+    repeat_refused;;
 after-claim|after-temp)
     printf 'armed\n' > "$marker"
     start_pub
