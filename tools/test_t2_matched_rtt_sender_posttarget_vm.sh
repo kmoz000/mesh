@@ -405,9 +405,9 @@ stat -c '%d:%i:%u:%g:%a:%h' "$state/tx.lock" > "$out/lock.stat" || fail lock_sta
 cat "$state/tx.lock.identity" > "$out/lock.identity" || fail lock_identity
 [ ! -e "$state/launch.target" ] && [ ! -L "$state/launch.target" ] &&
     [ ! -e "$state/publish.done" ] && [ ! -L "$state/publish.done" ] || fail premature_target
-"$capture_src" br-lan 35 "$trial" A > "$out/capture.master" \
+"$capture_src" br-lan 45 "$trial" A > "$out/capture.master" \
     2> "$out/capture.master.err" & master_pid=$!
-"$capture_src" eth0 35 "$trial" A > "$out/capture.slave" \
+"$capture_src" eth0 45 "$trial" A > "$out/capture.slave" \
     2> "$out/capture.slave.err" & slave_pid=$!
 observer_bound master capture br-lan "$master_pid" || fail master_bind
 observer_bound slave capture eth0 "$slave_pid" || fail slave_bind
