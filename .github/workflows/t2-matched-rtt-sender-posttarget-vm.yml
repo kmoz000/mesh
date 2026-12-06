@@ -39,8 +39,8 @@ jobs:
           test "$(sha256sum tools/t2-matched-rtt-epoch-capture-vm.c | cut -d' ' -f1)" = 348f2ac230f9250a1d3a0a2593a7e3c5bd2887b7027e09dc144c208d35bbceb2
           test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = c08108f2bf30c675a5fbf24fc53f9a2ba1404375343063d63331ea20fbf2d472
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 60a31b6083e64ec85f5e65c0b0ced855089385196dd37e330029f331ceca3927
-          test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = 30817853962c7517d39bf7ad1d20d57f5bc7f3f77e43e2c647d745eeb9d4cd9b
-          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = c9db9d9125c7e104de3ce78284b37f81ada7ed0a1d6f1ed35e8e8b17250ad8a4
+          test "$(sha256sum tools/t2-matched-rtt-target-publish-vm.c | cut -d' ' -f1)" = a1c75645b5ad15e8f63b3daf55fc0d89e0e9ba3a57fa8b74e0ad806e850dbfe3
+          test "$(sha256sum tools/test_t2_matched_rtt_sender_posttarget_vm.sh | cut -d' ' -f1)" = d998acddc4147f02076a76d93fb184f345edc03573e3de970cac76204484458c
           sh -n tools/test_t2_matched_rtt_sender_posttarget_vm.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc libc6-dev binutils file qemu-system-arm qemu-utils
