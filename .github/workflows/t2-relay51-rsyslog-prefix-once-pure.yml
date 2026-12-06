@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           test "$(sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py | cut -d' ' -f1)" = 2dd4fc4b871090cc1a05d9781002201e2842f2ed04f7ece320393e71f486fb53
           test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_one_shot.py | cut -d' ' -f1)" = 703ba7ced1a9999e9a0f0dc5cf1201648bdf82d82216aa7bdd5c39a3bf4a9e4f
-          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_sigterm.py | cut -d' ' -f1)" = 258f133e37741f9b11bd2c2da48a821e5f58d6266261ffc7f9c9229063653f0d
+          test "$(sha256sum tools/test_t2_relay51_rsyslog_prefix_sigterm.py | cut -d' ' -f1)" = 5410ee7692303eaa0c5bbc6898fae7d4c0e11046b1dc26c408932b113382f57e
           sha256sum tools/t2-relay51-rsyslog-prefix-archive-v1.py tools/test_t2_relay51_rsyslog_prefix_one_shot.py tools/test_t2_relay51_rsyslog_prefix_sigterm.py > once-artifacts/source-sha256.txt
           if timeout 45s python3 -B tools/test_t2_relay51_rsyslog_prefix_one_shot.py \
             > once-artifacts/test.stdout 2> once-artifacts/test.stderr; then rc=0; else rc=$?; fi

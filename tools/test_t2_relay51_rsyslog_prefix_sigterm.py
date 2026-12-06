@@ -113,7 +113,7 @@ def child(out: Path, *, preowner: bool = False) -> int:
 
             module.subprocess.Popen = signal_before_registration
         module.ssh_stream(LocalCore(), Path("."), Path("."), "local-only", sink,
-                          exact_bytes=None, cap=0, evidence=out / ("preowner.stream" if preowner else "stream"),
+                          exact_bytes=None, cap=0, evidence=out / ("preownerstream" if preowner else "stream"),
                           timeout=40)
         (out / ("preowner.false-success" if preowner else "false-success")).write_text("unexpected\n")
         return 0
@@ -170,7 +170,7 @@ def run(out: Path) -> int:
                 raise RuntimeError("preowner_owner_shape")
             pre_pid, pre_start = map(int, receipt)
             if (pre.returncode != 2 or exact_sleep(pre_pid, pre_start) or
-                (out / "preowner.stream.exit").read_text() != "unresolved\n" or
+                (out / "preownerstream.exit").read_text() != "unresolved\n" or
                 (out / "preowner.error").read_text() != "RuntimeError:host_interrupt\n" or
                 (out / "preowner.false-success").exists()):
                 raise RuntimeError("preowner_signal_drain")
