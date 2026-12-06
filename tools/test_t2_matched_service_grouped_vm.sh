@@ -352,6 +352,56 @@ if [ "${4:-}" = intent_symlink ]; then
     exit 0
 fi
 
+if [ "${4:-}" = intent_malformed ] || [ "${4:-}" = intent_missing_owner ]; then
+    fault=$4
+    : > "$pause_third" || fail intent_pause
+    if [ "$fault" = intent_malformed ]; then
+        new_case 66666666666666666666666666666666
+    else
+        new_case 67676767676767676767676767676767
+    fi
+    printf '4\n' > "$delay_file" || fail intent_delay
+    prepared || fail intent_prepare
+    commit & commit_pid=$!
+    wait_for intent_poll3 test -f "$state/vm.rtt.pause.entered"
+    read -r cb cn cp cs < "$state/child.rtt.owner" || fail intent_child_receipt
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        num "$cp" && num "$cs" && live "$cp" "$cs" || fail intent_child_live
+    child_pid=$cp; child_start=$cs
+    [ ! -e "$state/launch.0.intent" ] && [ ! -L "$state/launch.0.intent" ] ||
+        fail intent_second_prior
+    if [ "$fault" = intent_malformed ]; then
+        mutation=$state/launch.ghost.intent
+        printf '%s\n' "$boot $trial ghost" > "$mutation" ||
+            fail intent_insert
+    else
+        mutation=$state/launch.0.intent
+        printf '%s\n' "$boot $trial 0" > "$mutation" ||
+            fail intent_insert
+    fi
+    [ -f "$mutation" ] && [ ! -L "$mutation" ] &&
+        [ "$(stat -c '%u:%a:%h' "$mutation")" = 0:600:1 ] || fail intent_mode
+    if "$stage/guard.sh" stop root "$trial" > "$out/$trial-$fault-stop.out" \
+        2> "$out/$trial-$fault-stop.err"; then fail intent_stop_passed; fi
+    rm "$pause_third" "$delay_file" || fail intent_pause_release
+    if wait "$commit_pid"; then fail intent_commit_passed; fi
+    wait "$txn_pid" 2>/dev/null || :
+    wait_for intent_txn_exit gone "$txn_pid" "$txn_start"
+    wait_for intent_child_drained gone "$child_pid" "$child_start"
+    [ ! -e "$state/stopped" ] && [ ! -L "$state/stopped" ] &&
+        [ ! -e "$state/disarmed" ] && [ ! -L "$state/disarmed" ] &&
+        [ -f "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        [ ! -e "$state/child.0.owner" ] && [ ! -L "$state/child.0.owner" ] ||
+        fail intent_false_terminal
+    snapshot "$fault-quarantined" || fail intent_snapshot
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo "$fault=passed"
+    exit 0
+fi
+
 if [ "${4:-}" = timing ]; then
     new_case 61616161616161616161616161616161
     printf '1\n' > "$delay_file" || fail timing_delay_file
