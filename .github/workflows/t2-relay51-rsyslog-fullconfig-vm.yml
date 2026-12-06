@@ -33,7 +33,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 4fe5fb6782a223929908209cf6a246e550a542412f3a56999caf974459a543f5
+          test "$(sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py | cut -d' ' -f1)" = 1a2d5d03caf57f50ac0d6f9f655a2efdace6e6f014fb265edd1cd4030e6d8299
           sha256sum tools/t2_relay51_rsyslog_fullconfig_vm.py > fullconfig-artifacts/source-sha256.txt
           python3 - <<'PY'
           import ast
@@ -75,7 +75,7 @@ jobs:
           ! grep -Eq '10\.255\.255\.|192\.168\.24\.|\b(wmbh[0-9]+|ath[0-9]+|eth5)\b' fullconfig-artifacts/netstate.txt
           root="$RUNNER_TEMP/rsyslog-fullconfig-fixture"
           install -d -m 700 "$root"
-          for case_name in normal before_hup after_hup unknown_hup; do
+          for case_name in normal before_hup after_hup unknown_hup fifo_full reader_loss; do
             stage="$root/$case_name"
             install -d -m 700 "$stage"
             printf 'I_ACKNOWLEDGE_DISPOSABLE_RSYSLOG_VM_ONLY\n' > "$stage/sentinel"
@@ -87,7 +87,7 @@ jobs:
           if timeout 15s tar -cf fullconfig-artifacts/stages.tar -C "$RUNNER_TEMP" rsyslog-fullconfig-fixture; then tar_rc=0; else tar_rc=$?; fi
           printf '%s\n' "$tar_rc" > fullconfig-artifacts/stages-tar.exit
           test "$tar_rc" -eq 0
-          for case_name in normal before_hup after_hup unknown_hup; do
+          for case_name in normal before_hup after_hup unknown_hup fifo_full reader_loss; do
             test "$(cat "fullconfig-artifacts/$case_name.exit")" = 0
             test -s "$root/$case_name/rsyslog.terminal"
             test -s "$root/$case_name/reader.terminal"
@@ -110,6 +110,14 @@ jobs:
             test -s "$root/$case_name/message-delivery.json"
           done
           grep -qx 'unknown_hup_quarantine=passed' fullconfig-artifacts/unknown_hup.stdout
+          grep -qx 'fifo_full_hup_recovery=passed' fullconfig-artifacts/fifo_full.stdout
+          grep -qx 'reader_loss_bounded_quarantine=passed' fullconfig-artifacts/reader_loss.stdout
+          test -s "$root/fifo_full/fifo.full.json"
+          test -s "$root/fifo_full/fifo.before-release.json"
+          test -s "$root/fifo_full/fifo.after-release.json"
+          test -s "$root/reader_loss/reader-loss.closed"
+          test -s "$root/reader_loss/reader-loss.quarantine"
+          test -s "$root/reader_loss/reader-loss.paths.json"
           test ! -e "$root/unknown_hup/handoff.hup.sent"
           test ! -e "$root/unknown_hup/handoff.old_closed"
           printf '%s\n' 'No T2 contact. This is a hosted Linux VM and local caller loss, not QSDK or SSH-loss qualification.' > fullconfig-artifacts/scope.txt

@@ -18,8 +18,10 @@ import shutil
 import signal
 import socket
 import stat
+import struct
 import subprocess
 import sys
+import termios
 import threading
 import time
 import types
@@ -38,7 +40,8 @@ def fail(reason: str) -> None:
 def check_stage(path: Path) -> None:
     runner_temp = Path(os.environ["RUNNER_TEMP"]).resolve()
     if (path.parent != runner_temp / "rsyslog-fullconfig-fixture" or
-        path.name not in ("normal", "before_hup", "after_hup", "unknown_hup")):
+        path.name not in ("normal", "before_hup", "after_hup", "unknown_hup",
+                          "fifo_full", "reader_loss")):
         fail("stage_path")
     parent = path.parent.lstat()
     if (not stat.S_ISDIR(parent.st_mode) or parent.st_uid != os.getuid() or
@@ -138,6 +141,18 @@ def count_inode(pid: int, info: os.stat_result) -> int:
                if dev == info.st_dev and ino == info.st_ino)
 
 
+def pipe_has_no_reader_fds(pid: int, info: os.stat_result) -> bool:
+    matches = [fd for fd, (dev, ino, _) in fd_identities(pid).items()
+               if dev == info.st_dev and ino == info.st_ino]
+    for fd in matches:
+        rows = Path(f"/proc/{pid}/fdinfo/{fd}").read_text().splitlines()
+        flags = [row.split()[1] for row in rows if row.startswith("flags:")]
+        if (len(flags) != 1 or re.fullmatch(r"[0-7]+", flags[0]) is None or
+                (int(flags[0], 8) & os.O_ACCMODE) != os.O_WRONLY):
+            return False
+    return True
+
+
 def file_receipt(path: Path) -> dict[str, int | str]:
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 1_048_576:
@@ -230,6 +245,8 @@ class PipeReader:
     def __init__(self, stage: Path):
         self.stage = stage
         self.stop = threading.Event()
+        self.pause = threading.Event()
+        self.paused = threading.Event()
         self.error: BaseException | None = None
         self.thread: threading.Thread | None = None
         self.fd: int | None = None
@@ -245,6 +262,10 @@ class PipeReader:
                 out = os.open(sink, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
                 try:
                     while not self.stop.wait(0.05):
+                        if self.pause.is_set():
+                            self.paused.set()
+                            continue
+                        self.paused.clear()
                         ready, _, _ = select.select([self.fd], [], [], 0)
                         if ready:
                             chunk = os.read(self.fd, 4096)
@@ -260,6 +281,24 @@ class PipeReader:
         self.thread = threading.Thread(target=loop, daemon=True)
         self.thread.start()
 
+    def pause_reads(self) -> None:
+        self.pause.set()
+        if not self.paused.wait(timeout=2):
+            fail("pipe_pause_unconfirmed")
+
+    def resume_reads(self) -> None:
+        self.pause.clear()
+
+    def occupancy(self) -> tuple[int, int]:
+        if self.fd is None:
+            fail("pipe_fd_absent")
+        capacity = fcntl.fcntl(self.fd, fcntl.F_GETPIPE_SZ)
+        available = struct.unpack("i", fcntl.ioctl(self.fd, termios.FIONREAD,
+                                                  struct.pack("i", 0)))[0]
+        if capacity <= 0 or available < 0 or available > capacity:
+            fail("pipe_occupancy_invalid")
+        return available, capacity
+
     def finish(self) -> None:
         self.stop.set()
         if self.thread is not None:
@@ -274,7 +313,8 @@ class PipeReader:
 
 
 def handoff(stage: Path, *, pid: int, start: int, executable: Path,
-            old_info: os.stat_result, pause: str | None = None) -> None:
+            old_info: os.stat_result, pause: str | None = None,
+            close_wait_s: float = 8) -> None:
     """Single output handoff with immutable phases; recovery never re-HUPs."""
     lock = stage / "decision.lock"
     lockfd = os.open(lock, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
@@ -282,13 +322,14 @@ def handoff(stage: Path, *, pid: int, start: int, executable: Path,
         os.fchmod(lockfd, 0o600)
         fcntl.flock(lockfd, fcntl.LOCK_EX)
         _handoff_locked(stage, pid=pid, start=start, executable=executable,
-                        old_info=old_info, pause=pause)
+                        old_info=old_info, pause=pause, close_wait_s=close_wait_s)
     finally:
         os.close(lockfd)
 
 
 def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
-                    old_info: os.stat_result, pause: str | None) -> None:
+                    old_info: os.stat_result, pause: str | None,
+                    close_wait_s: float) -> None:
     logs = stage / "logs"
     active = logs / "all.log"
     old = logs / "all.old"
@@ -317,7 +358,7 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
            (active.stat().st_dev, active.stat().st_ino) ==
            (old_info.st_dev, old_info.st_ino)))):
         fail("renamed_identity")
-    if stage.name != "unknown_hup" and not wait_until(
+    if stage.name in ("normal", "before_hup", "after_hup") and not wait_until(
             lambda: (stage / "producer.old").exists(), 5):
         fail("producer_old_receipt_missing")
     if pause == "before_hup":
@@ -349,11 +390,11 @@ def _handoff_locked(stage: Path, *, pid: int, start: int, executable: Path,
         write_once(stage / "pause.after_hup", b"ready\n")
         while True:
             time.sleep(1)
-    if stage.name != "unknown_hup" and not wait_until(
+    if stage.name in ("normal", "before_hup", "after_hup") and not wait_until(
             lambda: (stage / "producer.after_hup").exists(), 5):
         fail("producer_after_hup_receipt_missing")
     if not wait_until(lambda: exact_proc(pid, start, executable) and
-                      count_inode(pid, old_info) == 0, 8):
+                      count_inode(pid, old_info) == 0, close_wait_s):
         fail("old_writer_fd_not_closed")
     closed = stage / "handoff.old_closed"
     expected = f"{old_info.st_dev}:{old_info.st_ino}\n".encode()
@@ -433,6 +474,126 @@ def inject_caller_loss(stage: Path, pause: str, *, pid: int, start: int,
     return True
 
 
+def fault_paths(stage: Path) -> dict[str, object]:
+    logs = stage / "logs"
+    return {name: (file_receipt(logs / name) if (logs / name).exists() else None)
+            for name in ("all.log", "all.old", "secure", "cron",
+                         "kernel.log", "boot.log")}
+
+
+def fifo_fault(stage: Path, *, pid: int, start: int, executable: Path,
+               reader: PipeReader, old_info: os.stat_result,
+               before: dict[str, dict[str, int | str]]) -> int:
+    pipe_info = (stage / PIPE).stat()
+    if stage.name == "fifo_full":
+        reader.pause_reads()
+        available, capacity = reader.occupancy()
+        for index in range(64):
+            if available >= capacity // 2:
+                break
+            payload = (f"<13>Dec  6 04:00:00 vm t2fixture: {PREFIX}_FILL_{index}_" +
+                       "Q" * 1900).encode()
+            with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
+                sender.settimeout(0.2)
+                if sender.sendto(payload, str(stage / "in.sock")) != len(payload):
+                    fail("fifo_fill_short_send")
+            time.sleep(0.05)
+            available, capacity = reader.occupancy()
+        if available < capacity // 2:
+            fail("fifo_fill_half_missing")
+        if reader.fd is None:
+            fail("fifo_reader_fd_missing")
+        for _ in range(20):
+            available, capacity = reader.occupancy()
+            if available >= capacity - 128:
+                break
+            try:
+                os.write(reader.fd, b"Q" * min(4096, capacity - available))
+            except BlockingIOError:
+                break
+        available, capacity = reader.occupancy()
+        if available < capacity - 128 or not exact_proc(pid, start, executable):
+            fail("fifo_not_full_or_writer_changed")
+        block_payload = f"<13>Dec  6 04:00:00 vm t2fixture: {PREFIX}_BLOCK_USER".encode()
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sender:
+            sender.settimeout(0.2)
+            if sender.sendto(block_payload, str(stage / "in.sock")) != len(block_payload):
+                fail("fifo_block_marker_short_send")
+        time.sleep(0.25)
+        occupied1, _ = reader.occupancy()
+        time.sleep(0.25)
+        occupied2, _ = reader.occupancy()
+        if (occupied1 != occupied2 or occupied2 < capacity - 128 or
+                has(stage / "pipe.capture", "BLOCK_USER")):
+            fail("fifo_progress_not_stalled")
+        try:
+            wchan = Path(f"/proc/{pid}/wchan").read_text().strip()[:80]
+        except OSError:
+            wchan = "unreadable"
+        diagnostic = {"capacity": capacity, "occupied1": occupied1,
+                      "occupied2": occupied2, "writer_pid": pid,
+                      "writer_start": start, "pipe_dev": pipe_info.st_dev,
+                      "pipe_ino": pipe_info.st_ino,
+                      "wchan": wchan}
+        write_once(stage / "fifo.full.json",
+                   (json.dumps(diagnostic, sort_keys=True) + "\n").encode())
+        first = "completed"
+        try:
+            handoff(stage, pid=pid, start=start, executable=executable,
+                    old_info=old_info, close_wait_s=2)
+        except RuntimeError as exc:
+            if str(exc) != "old_writer_fd_not_closed":
+                raise
+            first = "old_fd_open"
+        write_once(stage / "fifo.first-handoff", (first + "\n").encode())
+        write_once(stage / "fifo.before-release.json",
+                   (json.dumps(fault_paths(stage), sort_keys=True) + "\n").encode())
+        reader.resume_reads()
+        if first == "old_fd_open":
+            handoff(stage, pid=pid, start=start, executable=executable,
+                    old_info=old_info)
+        send(stage, 13, "FIFO_POST_USER")
+        if not wait_until(lambda: has(stage / "logs" / "all.log", "FIFO_POST_USER") and
+                          has(stage / "pipe.capture", "FIFO_POST_USER"), 8):
+            fail("fifo_recovery_output_missing")
+        new_pipe_info = (stage / PIPE).stat()
+        if (count_inode(pid, old_info) != 0 or
+                (stage / "logs" / "all.log").stat().st_ino == old_info.st_ino or
+                (new_pipe_info.st_dev, new_pipe_info.st_ino) !=
+                (pipe_info.st_dev, pipe_info.st_ino) or
+                not stat.S_ISFIFO(new_pipe_info.st_mode)):
+            fail("fifo_recovery_identity")
+        for name in ("secure", "cron"):
+            assert_stable_file(stage / "logs" / name, before[name])
+        write_once(stage / "fifo.after-release.json",
+                   (json.dumps(fault_paths(stage), sort_keys=True) + "\n").encode())
+        print("fifo_full_hup_recovery=passed", flush=True)
+        return 0
+    if stage.name == "reader_loss":
+        reader.finish()
+        if (count_inode(os.getpid(), pipe_info) != 0 or
+                not exact_proc(pid, start, executable) or
+                not pipe_has_no_reader_fds(pid, pipe_info)):
+            fail("reader_fd_or_writer_identity")
+        write_once(stage / "reader-loss.closed",
+                   f"{pipe_info.st_dev}:{pipe_info.st_ino} no_fixture_reader\n".encode())
+        outcome = "completed"
+        try:
+            handoff(stage, pid=pid, start=start, executable=executable,
+                    old_info=old_info)
+        except RuntimeError as exc:
+            if str(exc) != "old_writer_fd_not_closed":
+                raise
+            outcome = "old_fd_open"
+        write_once(stage / "reader-loss.handoff", (outcome + "\n").encode())
+        write_once(stage / "reader-loss.quarantine", b"no_second_hup_no_unlink\n")
+        write_once(stage / "reader-loss.paths.json",
+                   (json.dumps(fault_paths(stage), sort_keys=True) + "\n").encode())
+        print("reader_loss_bounded_quarantine=passed", flush=True)
+        return 0
+    fail("fifo_fault_name")
+
+
 def run(stage: Path) -> int:
     check_stage(stage)
     executable = Path(shutil.which("rsyslogd") or "")
@@ -507,6 +668,9 @@ def run(stage: Path) -> int:
         old_prefix = (logs / "all.log").read_bytes()
         write_once(stage / "prefix.bin", old_prefix)
         write_once(stage / "prefix.sha", (hashlib.sha256(old_prefix).hexdigest() + "\n").encode())
+        if stage.name in ("fifo_full", "reader_loss"):
+            return fifo_fault(stage, pid=proc.pid, start=start, executable=executable,
+                              reader=reader, old_info=old_info, before=before)
         if stage.name != "unknown_hup":
             producer = start_transition_producer(stage)
         if stage.name == "normal":
