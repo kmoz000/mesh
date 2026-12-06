@@ -73,13 +73,14 @@ struct logger {
     int64_t load_ns, first_ns, hard_ns;
     struct path path[2];
     struct probe rows[EPOCHS];
-    unsigned next, sent, replies, missed, invalid, scanned, flooded;
+    unsigned next, sent, replies, missed, late_sent, invalid, scanned, flooded;
     int64_t last_sent_ns;
 };
 static struct rtt_send_authority send_authority={.dir=-1,.lock=-1};
 
 static volatile sig_atomic_t interrupted;
-static void on_signal(int signo) { (void)signo; interrupted = 1; }
+static volatile sig_atomic_t signal_seen;
+static void on_signal(int signo) { signal_seen = signo; interrupted = 1; }
 static int64_t mono_ns(void) {
     struct timespec ts;
     if (clock_gettime(CLOCK_MONOTONIC, &ts)) return -1;
@@ -294,14 +295,30 @@ static int run(struct logger *log) {
                 ssize_t sent = rtt_auth_send(
                     &send_authority,log->path[index].fd,packet,sizeof(packet),
                     (struct sockaddr *)&log->path[index].peer,
-                    sizeof(log->path[index].peer),&interrupted);
+                    sizeof(log->path[index].peer),&interrupted,
+                    row->planned_ns+MAX_LATE_NS);
+                if (sent == -2) {
+                    row->status = 3; log->missed++;
+                    log->next++;
+                    now = mono_ns();
+                    if (now < 0) interrupted = 1;
+                    continue;
+                }
                 if (sent != (ssize_t)sizeof(packet)) {
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+                    fprintf(stderr,"icmp_rtt_vm_send_refusal epoch=%u rc=%zd stage=%u errno=%d\n",
+                            log->next,sent,send_authority.vm_last_stage,errno);
+#endif
                     interrupted = 1; break;
                 }
                 row->sent_ns = mono_ns();
                 if (row->sent_ns < 0) { interrupted = 1; break; }
                 log->last_sent_ns = row->sent_ns;
                 log->sent++;
+                if (row->sent_ns > row->planned_ns + MAX_LATE_NS) {
+                    row->status = 5;
+                    log->late_sent++;
+                }
             }
             log->next++;
             now = mono_ns();
@@ -311,7 +328,7 @@ static int run(struct logger *log) {
     for (unsigned i = 0; i < EPOCHS; ++i)
         if (log->rows[i].status == 0)
             log->rows[i].status = interrupted ? 4U : 2U;
-    return interrupted ? 2 : log->missed ? 3 : 0;
+    return interrupted ? 2 : log->missed || log->late_sent ? 3 : 0;
 }
 static int output(const struct logger *log, int run_status) {
     unsigned lost = 0;
@@ -321,7 +338,8 @@ static int output(const struct logger *log, int run_status) {
         const struct probe *row = &log->rows[i];
         const char *status = row->status == 1 ? "ok" :
                              row->status == 3 ? "missed_epoch" :
-                             row->status == 4 ? "interrupted" : "loss";
+                             row->status == 4 ? "interrupted" :
+                             row->status == 5 ? "late_send" : "loss";
         int64_t rtt = row->status == 1 ? row->reply_ns - row->sent_ns : -1;
         lost += row->status != 1;
         if (printf("%u,%s,%u,%" PRId64 ",%" PRId64 ",%" PRId64
@@ -331,11 +349,21 @@ static int output(const struct logger *log, int run_status) {
     }
     if (fflush(stdout) || ferror(stdout)) return 2;
     if (fprintf(stderr, "icmp_rtt_summary arm=%c scheduled=%u sent=%u "
-                "replies=%u lost=%u missed_epoch=%u invalid=%u scanned=%u flooded=%u "
-                "load_start_mono_ns=%" PRId64 " exit=%d\n",
+                "replies=%u lost=%u missed_epoch=%u late_sent=%u invalid=%u scanned=%u flooded=%u "
+                "load_start_mono_ns=%" PRId64 " signal=%d exit=%d\n",
                 log->arm, EPOCHS, log->sent, log->replies, lost, log->missed,
-                log->invalid, log->scanned, log->flooded,
-                log->load_ns, run_status) < 0) return 2;
+                log->late_sent,log->invalid, log->scanned, log->flooded,
+                log->load_ns,(int)signal_seen,run_status) < 0) return 2;
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    if(fprintf(stderr,"icmp_rtt_vm_timing calls=%" PRIu64
+               " lock_wait_ns=%" PRIu64 " identity_ns=%" PRIu64
+               " guard_scan_ns=%" PRIu64 " tail_ns=%" PRIu64
+               " sendto_ns=%" PRIu64 " unlock_ns=%" PRIu64 "\n",
+               send_authority.vm_calls,send_authority.vm_lock_wait_ns,
+               send_authority.vm_identity_ns,send_authority.vm_guard_scan_ns,
+               send_authority.vm_tail_ns,send_authority.vm_sendto_ns,
+               send_authority.vm_unlock_ns)<0) return 2;
+#endif
     return run_status;
 }
 static int preopen_main(int argc,char **argv) {
@@ -356,6 +384,9 @@ static int preopen_main(int argc,char **argv) {
         for(unsigned i=0;i<2;i++) if(log.path[i].fd>=0) close(log.path[i].fd);
         rtt_auth_close(&send_authority); return 2;
     }
+#ifdef T2_RTT_POSTTARGET_VM_DIAG
+    send_authority.vm_measuring=1;
+#endif
     log.load_ns=send_authority.target_ns;
     log.first_ns=log.load_ns-IDLE_NS;
     log.hard_ns=send_authority.hard_ns;

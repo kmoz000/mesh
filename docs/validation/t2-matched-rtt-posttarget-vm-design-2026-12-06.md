@@ -61,6 +61,15 @@ target/done/owner receipt prefixes (256 bytes each), bounded 64 KiB RTT and
 UDP flow prefixes with observed sizes, one raw procd snapshot, and the final
 capture summaries/drop counters after the bounded 35-second observers exit.
 This added sampling can perturb QEMU timing; its result is diagnostic only.
+The source candidate now has a distinct under-lock, fresh-clock late-skip
+result immediately before `MSG_DONTWAIT sendto`, plus a conservative
+post-syscall `late_send` row/status if measured completion exceeds the 25 ms
+cutoff. A late packet already emitted cannot be recalled; any such row fails
+qualification. VM-only aggregate timing records nonblocking lock wait,
+receipt/proc/guard identity checks, the two full guard scans, tail checks,
+sendto and unlock. The watcher writes a VM-only exact PID/start/time/reason
+exit receipt, and failure capture includes bounded logread and flow prefixes.
+These diagnostics do not enlarge the sender's 25 ms cutoff or device deadline.
 
 ## Later modes
 

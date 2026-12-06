@@ -25,7 +25,7 @@ expected_sha=ebbd495c67080febbd9e56ff071dc2068165dd6060b02f29a72f19326206069b
 expected_rtt_sha=f10863d0e3d9abd24e4124c3fc59328aec795627d0c582f6294a562b624c8f3b
 boot=$(cat /proc/sys/kernel/random/boot_id) || exit 1
 
-fail() { echo "matched_service_error=$1" >&2; exit 1; }
+fail() { vm_fail_reason=$1; echo "matched_service_error=$1" >&2; exit 1; }
 num() { case "$1" in ''|*[!0-9]*) return 1;; esac; }
 hex32() {
     [ "${#1}" -eq 32 ] || return 1
@@ -223,6 +223,21 @@ vm_only() {
     [ "$(cat "$vm")" = I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY ] &&
     { cat /proc/device-tree/model /proc/device-tree/compatible /sys/class/dmi/id/product_name 2>/dev/null |
       tr '\000' '\n' | grep -Eiq 'qemu|linux,dummy-virt'; }
+}
+vm_watch_exit() {
+    vm_exit_rc=$1
+    if [ -d "$state" ] && [ ! -L "$state" ]; then
+        vm_pair=$(proc_pair "$$" 9>&- 2>/dev/null || printf unknown)
+        vm_clock=$(mono_ns 9>&- 2>/dev/null || printf unknown)
+        vm_path=$state/vm.watch.exit.$$
+        if [ ! -e "$vm_path" ] && [ ! -L "$vm_path" ]; then
+            printf '%s %s %s %s %s rc=%s reason=%s\n' \
+                "$boot" "$trial" "$$" "$vm_pair" "$vm_clock" \
+                "$vm_exit_rc" "${vm_fail_reason:-unknown}" \
+                > "$vm_path" 9>&- 2>/dev/null || :
+        fi
+    fi
+    return 0
 }
 vm_rtt_poll() {
     # VM-only bounded diagnostic after a failed readiness check. Never changes
@@ -1383,6 +1398,8 @@ status)
         "$(watch_registered && echo yes || echo no)" \
         "$([ -e "$state/stopped" ] && echo yes || echo no)" \
         "$([ -e "$state/quarantine" ] && echo yes || echo no)";;
-watch) watch;;
+watch)
+    if vm_only; then trap 'vm_watch_exit $?' EXIT; fi
+    watch;;
 *) fail action;;
 esac

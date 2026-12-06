@@ -230,6 +230,16 @@ raw_failure() {
         ls -lan "$state" > "$out/failure.state-inventory" 2>/dev/null || :
         ubus -S call service list "{\"name\":\"$service\"}" \
             > "$out/failure.service.json" 2>/dev/null || :
+        logread -e "$service" 2> "$out/failure.logread.err" |
+            head -c 16384 > "$out/failure.logread.prefix" || :
+        for entry in "$state"/vm.watch.exit.*; do
+            if [ -f "$entry" ] && [ ! -L "$entry" ]; then
+                name=${entry##*/}
+                stat -c '%d:%i:%u:%g:%a:%h:%s' "$entry" \
+                    > "$out/failure.$name.stat" 2>/dev/null || :
+                head -c 256 "$entry" > "$out/failure.$name" 2>/dev/null || :
+            fi
+        done
         for name in launch.prepare launch.approved publish.intent \
                     launch.target publish.done child.rtt.target.ready \
                     child.rtt.owner child.0.owner watch.ready; do
