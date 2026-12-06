@@ -349,6 +349,9 @@ if [ "${4:-}" = relay_c_gap ]; then
         "$idx5" "$idx6" C 1924187 5197 \
         > "$out/$trial-arm.out" 2> "$out/$trial-arm.err" & arm_pid=$!
     wait_for relay_between test -f "$state/vm.relay.between.entered"
+    pause_observed_ms=$(awk '{printf "%.0f\n", $1*1000}' /proc/uptime) ||
+        fail relay_pause_clock
+    num "$pause_observed_ms" || fail relay_pause_clock
     arm_pair=$(pair "$arm_pid") || fail relay_arm_identity
     read -r arm_code arm_start <<EOF
 $arm_pair
@@ -366,18 +369,35 @@ EOF
         [ ! -e "$state/child.5.owner" ] && [ ! -L "$state/child.5.owner" ] ||
         fail relay_second_started
     live "$arm_pid" "$arm_start" || fail relay_arm_before_stop
+    stop_invoked_ms=$(awk '{printf "%.0f\n", $1*1000}' /proc/uptime) ||
+        fail relay_stop_clock
+    num "$stop_invoked_ms" || fail relay_stop_clock
     "$stage/guard.sh" stop relay "$trial" > "$out/$trial-stop.out" \
         2> "$out/$trial-stop.err" & stop_pid=$!
     wait_for relay_stop_request test -f "$state/stop.request"
     stop_requested_ms=$(awk '{printf "%.0f\n", $1*1000}' /proc/uptime) ||
         fail relay_stop_clock
+    arm_at_request=absent
+    if [ -d "/proc/$arm_pid" ]; then
+        if ! cat "/proc/$arm_pid/stat" > "$out/$trial-arm-at-request.proc"; then
+            printf 'unreadable\n' > "$out/$trial-arm-at-request.proc"
+            arm_at_request=unreadable
+        else
+            arm_at_request=$(pair "$arm_pid") || arm_at_request=malformed
+        fi
+    else
+        printf 'absent\n' > "$out/$trial-arm-at-request.proc" ||
+            fail relay_arm_proc_archive
+    fi
+    printf 'arm_started_ms=%s pause_observed_ms=%s stop_invoked_ms=%s stop_requested_ms=%s arm_pid=%s arm_start=%s observed=%s\n' \
+        "$arm_started_ms" "$pause_observed_ms" "$stop_invoked_ms" \
+        "$stop_requested_ms" "$arm_pid" "$arm_start" "$arm_at_request" \
+        > "$out/$trial-arm-stop-order.txt" ||
+        fail relay_order_receipt
     num "$stop_requested_ms" &&
         [ "$stop_requested_ms" -ge "$arm_started_ms" ] &&
         [ "$((stop_requested_ms-arm_started_ms))" -lt 5000 ] &&
         live "$arm_pid" "$arm_start" || fail relay_arm_before_request
-    printf 'arm_started_ms=%s stop_requested_ms=%s arm_exact_live_at_request=yes\n' \
-        "$arm_started_ms" "$stop_requested_ms" > "$out/$trial-arm-stop-order.txt" ||
-        fail relay_order_receipt
     [ ! -e "$state/launch.5.intent" ] && [ ! -L "$state/launch.5.intent" ] ||
         fail relay_stop_lost
     rm "$pause_relay" || fail relay_pause_release
