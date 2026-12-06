@@ -670,6 +670,87 @@ if [ "${4:-}" = timing ]; then
     exit 0
 fi
 
+if [ "${4:-}" = contain_positive ]; then
+    [ ! -e "$pause_disarm" ] && [ ! -L "$pause_disarm" ] || fail contain_pause_prior
+    : > "$pause_disarm" || fail contain_pause_create
+    new_case 70707070707070707070707070707070
+    prepared || fail contain_positive_prepare
+    commit || fail contain_positive_commit
+    wait_for contain_positive_stopped test -f "$state/transact.before-disarm.entered"
+    "$stage/guard.sh" verify root "$trial" > "$out/$trial-before-contain-verify.out" \
+        2> "$out/$trial-before-contain-verify.err" || fail contain_positive_stopped_verify
+    target=$(cat "$state/launch.target") || fail contain_positive_target
+    num "$target" || fail contain_positive_target
+    for band in rtt 0; do
+        receipt=$state/child.$band.owner
+        [ -f "$receipt" ] && [ ! -L "$receipt" ] &&
+            [ "$(stat -c '%u:%a:%h' "$receipt")" = 0:600:1 ] || fail contain_positive_child_receipt
+        read -r cb cn cp cs < "$receipt" || fail contain_positive_child_receipt
+        [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] && num "$cp" && num "$cs" &&
+            [ "$(cat "$receipt")" = "$cb $cn $cp $cs" ] && gone "$cp" "$cs" ||
+            fail contain_positive_child_exit
+        [ -f "$state/child.$band.approved" ] && [ ! -L "$state/child.$band.approved" ] &&
+            [ "$(cat "$state/child.$band.approved")" = "$cb $cn $cp $cs" ] &&
+            [ -f "$state/exit.$band.status" ] && [ ! -L "$state/exit.$band.status" ] &&
+            [ "$(stat -c '%u:%a:%h' "$state/exit.$band.status")" = 0:600:1 ] &&
+            [ "$(cat "$state/exit.$band.status")" = 0 ] &&
+            [ ! -s "$state/flow.$band.err" ] || fail contain_positive_child_status
+    done
+    grep -Fqx "# ready=1 arm=A epochs=600 rate_pps=20 payload_bytes=64 ifindex=$idx load_start_mono_ns=$target" \
+        "$state/flow.rtt.csv" || fail contain_positive_rtt_header
+    grep -Fqx "# ready=1 role=tx arm=A path=0 epochs=5197 ifindex=$idx" \
+        "$state/flow.0.csv" || fail contain_positive_udp_header
+    [ "$(wc -l < "$state/flow.rtt.csv")" -eq 1 ] &&
+        [ "$(wc -l < "$state/flow.0.csv")" -eq 1 ] || fail contain_positive_mock_rows
+    [ -f "$state/stopped" ] && [ ! -L "$state/stopped" ] &&
+        [ ! -e "$state/active" ] && [ ! -L "$state/active" ] &&
+        [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        [ ! -e "$state/disarmed" ] && [ ! -L "$state/disarmed" ] ||
+        fail contain_positive_pre_freeze
+    read -r wb wn wp ws < "$state/watch.initial" || fail contain_positive_watch
+    [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] && num "$wp" && num "$ws" &&
+        live "$wp" "$ws" &&
+        [ "$(cat "$state/watch.ready")" = "$wb $wn $wp $ws" ] || fail contain_positive_watch
+    listing=$(ubus -S call service list "{\"name\":\"$service\"}") || fail contain_positive_service
+    printf '%s\n' "$listing" > "$out/$trial-before-contain-service.json" || fail contain_positive_service_archive
+    [ "$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.running")" = true ] &&
+        [ "$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.pid")" = "$wp" ] &&
+        [ "$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[1]")" = "$stage/guard.sh" ] &&
+        [ "$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.command[2]")" = watch ] ||
+        fail contain_positive_service_owner
+    snapshot positive-before-freeze || fail contain_positive_snapshot
+    "$stage/guard.sh" contain root "$trial" > "$out/$trial-contain.out" \
+        2> "$out/$trial-contain.err" || fail contain_positive_freeze
+    grep -Fqx "matched_service=contained $boot $trial root $wp $ws" \
+        "$out/$trial-contain.out" || fail contain_positive_freeze_receipt
+    [ "$(cat "$state/watch.freeze")" = "$boot $trial root $wp $ws" ] &&
+        [ "$(cat "$state/contained")" = "$boot $trial root $wp $ws" ] ||
+        fail contain_positive_freeze_files
+    "$stage/guard.sh" contain_verify root "$trial" > "$out/$trial-contain-verify.out" \
+        2> "$out/$trial-contain-verify.err" || fail contain_positive_contain_verify
+    if "$stage/guard.sh" disarm root "$trial" > "$out/$trial-disarm-refused.out" \
+        2> "$out/$trial-disarm-refused.err"; then fail contain_positive_false_disarm; fi
+    grep -qx 'matched_service_error=contained_no_delete' "$out/$trial-disarm-refused.err" ||
+        fail contain_positive_disarm_reason
+    rm "$pause_disarm" || fail contain_positive_pause_release
+    if wait "$txn_pid"; then fail contain_positive_txn_false_success; fi
+    wait_for contain_positive_txn_exit gone "$txn_pid" "$txn_start"
+    grep -qx 'matched_service_error=contained_no_delete' "$out/$trial-transact.err" ||
+        fail contain_positive_txn_reason
+    [ ! -e "$state/disarmed" ] && [ ! -L "$state/disarmed" ] &&
+        [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        live "$wp" "$ws" || fail contain_positive_terminal_shape
+    "$stage/guard.sh" contain_verify root "$trial" > "$out/$trial-final-verify.out" \
+        2> "$out/$trial-final-verify.err" || fail contain_positive_final_verify
+    snapshot positive-contained || fail contain_positive_final_snapshot
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'contained_positive_retained_service=passed'
+    exit 0
+fi
+
 if [ "${4:-}" = contain ]; then
     : > "$pause_disarm"
     new_case 90909090909090909090909090909090
