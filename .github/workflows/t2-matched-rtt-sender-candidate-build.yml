@@ -1,0 +1,60 @@
+name: T2 RTT preopen sender source compile diagnostic
+
+on:
+  push:
+    branches:
+      - source/t2-matched-rtt-preopen-integration-20261206
+    paths:
+      - .github/workflows/t2-matched-rtt-sender-candidate-build.yml
+
+permissions:
+  contents: read
+
+jobs:
+  static-arm64:
+    if: github.ref == 'refs/heads/source/t2-matched-rtt-preopen-integration-20261206'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin candidate and build static Ubuntu ARM64 diagnostic binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p rtt-candidate-artifacts
+          sha256sum tools/t2-matched-service-icmp-rtt-preopen-candidate.c \
+            tools/t2-matched-rtt-send-authority-candidate.h \
+            docs/validation/t2-matched-service-rtt-production-sender-candidate-2026-12-06.md \
+            > rtt-candidate-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-service-icmp-rtt-preopen-candidate.c | cut -d' ' -f1)" = 3a094e6e5311b11a7ebd24a16ecc1abfab70a071661b3b8b81bee3b77d550a46
+          test "$(sha256sum tools/t2-matched-rtt-send-authority-candidate.h | cut -d' ' -f1)" = d0c8759226bd14bde956e5a5616b6defbf61623a7557d95621c3242a08f19372
+          test "$(sha256sum docs/validation/t2-matched-service-rtt-production-sender-candidate-2026-12-06.md | cut -d' ' -f1)" = e44ae8c3791919b0329b7b088709bab83c64ff3d8106dc265303a68f790da2ca
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc libc6-dev binutils file
+          gcc --version > rtt-candidate-artifacts/compiler-version.txt
+          gcc -DT2_RTT_PREOPEN_SOURCE_REVIEWED=1 -static -fno-pie -no-pie \
+            -O2 -Wall -Wextra -Werror -o rtt-candidate-artifacts/rtt-candidate \
+            tools/t2-matched-service-icmp-rtt-preopen-candidate.c
+          chmod 0700 rtt-candidate-artifacts/rtt-candidate
+          sha256sum rtt-candidate-artifacts/rtt-candidate \
+            > rtt-candidate-artifacts/binary-sha256.txt
+          file rtt-candidate-artifacts/rtt-candidate \
+            > rtt-candidate-artifacts/binary-file.txt
+          readelf -h rtt-candidate-artifacts/rtt-candidate \
+            > rtt-candidate-artifacts/elf-header.txt
+          readelf -l rtt-candidate-artifacts/rtt-candidate \
+            > rtt-candidate-artifacts/program-headers.txt
+          nm rtt-candidate-artifacts/rtt-candidate \
+            > rtt-candidate-artifacts/symbols.txt
+          grep -q 'Machine:.*AArch64' rtt-candidate-artifacts/elf-header.txt
+          grep -q 'ELF 64-bit.*ARM aarch64.*statically linked' rtt-candidate-artifacts/binary-file.txt
+          if grep -q INTERP rtt-candidate-artifacts/program-headers.txt; then exit 1; fi
+          (cd rtt-candidate-artifacts && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum) > rtt-candidate-artifacts/SHA256SUMS
+          (cd rtt-candidate-artifacts && sha256sum -c SHA256SUMS)
+      - name: Always upload raw compile evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-rtt-preopen-sender-source-compile
+          path: rtt-candidate-artifacts/
+          if-no-files-found: error
