@@ -762,6 +762,11 @@ commit)
     clock=$($rtt_helper clock) || fail grouped_clock
     num "$clock" && [ "$clock" -le "$expiry" ] || fail grouped_prepare_expired
     target=$((clock+14000000000))
+    pause=/tmp/wmesh-matched-service-v1-vm-pause-before-approval
+    if vm_only && [ -e "$pause" ]; then
+        : > "$state/commit.before-approval.entered"
+        while [ -e "$pause" ]; do sleep 1; done
+    fi
     lock_take || fail grouped_commit_lock
     [ ! -e "$state/stop.request" ] && [ ! -e "$state/quarantine" ] &&
         [ ! -e "$state/launch.target" ] && ledger_ready &&
@@ -770,6 +775,11 @@ commit)
             lock_drop; fail grouped_commit_admission;
         }
     lock_drop
+    pause=/tmp/wmesh-matched-service-v1-vm-pause-after-approval
+    if vm_only && [ -e "$pause" ]; then
+        : > "$state/commit.after-approval.entered"
+        while [ -e "$pause" ]; do sleep 1; done
+    fi
     "$stage/guard.sh" launch root "$trial" "$target" >/dev/null || fail grouped_launch
     grouped_txn_live || { : > "$state/stop.request"; fail grouped_txn_lost_after_launch; }
     grouped_once "$state/launch.ready" "$boot $trial $target" || fail grouped_launch_receipt
@@ -833,6 +843,11 @@ EOF
     done
     "$stage/guard.sh" stop "$role" "$trial" >/dev/null || fail grouped_stop
     "$stage/guard.sh" verify "$role" "$trial" >/dev/null || fail grouped_verify
+    pause=/tmp/wmesh-matched-service-v1-vm-pause-before-disarm
+    if vm_only && [ -e "$pause" ]; then
+        : > "$state/transact.before-disarm.entered"
+        while [ -e "$pause" ]; do sleep 1; done
+    fi
     "$stage/guard.sh" disarm "$role" "$trial" >/dev/null || fail grouped_disarm
     lock_take || fail grouped_terminal_lock
     [ -e "$state/stopped" ] && [ -e "$state/disarmed" ] &&
