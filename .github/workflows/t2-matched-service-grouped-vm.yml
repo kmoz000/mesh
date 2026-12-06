@@ -36,9 +36,9 @@ jobs:
             tools/test_t2_matched_service_grouped_host.py \
             tools/test_t2_matched_service_grouped_transport_vm.py \
             tools/test_t2_matched_service_grouped_transport_pure.py | tee vm-artifacts/source-sha256.txt
-          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = 667aa473e65514a84c0f9f03d092034bc17c626ad9149eb4f75e6f6f32865a09
+          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = b337bb35de16ee79aee550e70d5f59d39b8e81b65267249de3469a501cc5ff49
           test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
-          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 71e0ab6817fe5092c71947fa23c78ecf172605b8bfc77470c3c9a919ce2ae718
+          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 8031b52d87c4681d908e419889824c9524b05a1360d88226a86fddeb586f3df9
           test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = 6c290cbdfef4fd09779facf5c75d0e0a4284277dbda1a7fe57feffe5431634d5
           test "$(sha256sum tools/test_t2_matched_service_grouped_host.py | cut -d' ' -f1)" = 6e5c209a7f23cdb9df257e73b0195c37d380e9a070515a31f37b5bbafe6c42ed
           test "$(sha256sum tools/test_t2_matched_service_grouped_transport_vm.py | cut -d' ' -f1)" = 27f2c92725487e524224182aa224826a6db62d4ea4075c63d5f91da03a0667d8
@@ -144,6 +144,21 @@ jobs:
             grouped_same_command_replacement_rejected; do
             grep -qx "$marker=passed" vm-artifacts/transport-results.txt
           done
+          set +e
+          timeout 180 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_matched_service_grouped_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/t2-matched-service-contain-fixture contain' \
+            2>&1 | tee vm-artifacts/contain-results.txt
+          contain_status=${PIPESTATUS[0]}
+          timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'test -d /tmp/t2-matched-service-contain-fixture && test ! -L /tmp/t2-matched-service-contain-fixture && tar -cf - -C /tmp t2-matched-service-contain-fixture' | tar -xf - -C vm-artifacts
+          contain_retrieval=("${PIPESTATUS[@]}")
+          set -e
+          printf 'contain_status=%s retrieval_ssh=%s retrieval_tar=%s\n' \
+            "$contain_status" "${contain_retrieval[0]}" "${contain_retrieval[1]}" | tee vm-artifacts/contain-status.txt
+          test "${contain_retrieval[0]}" -eq 0
+          test "${contain_retrieval[1]}" -eq 0
+          test "$contain_status" -eq 0
+          grep -qx 'contained_no_name_stop=passed' vm-artifacts/contain-results.txt
       - name: Preserve raw evidence on every result
         if: always()
         uses: actions/upload-artifact@v4

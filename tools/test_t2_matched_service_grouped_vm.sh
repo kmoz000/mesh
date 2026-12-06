@@ -11,6 +11,7 @@ idx=$(cat /sys/class/net/br-lan/ifindex) || exit 2
 pause_before=/tmp/wmesh-matched-service-v1-vm-pause-before-approval
 pause_after=/tmp/wmesh-matched-service-v1-vm-pause-after-approval
 pause_disarm=/tmp/wmesh-matched-service-v1-vm-pause-before-disarm
+pause_receipt=/tmp/wmesh-matched-service-v1-vm-pause-before-receipt
 trial=; stage=; state=; service=; txn_pid=; txn_start=
 alias6=0; alias5=0; timeline_pid=
 fail() { echo "grouped_vm_error=$1" >&2; exit 1; }
@@ -174,7 +175,7 @@ cleanup() {
         kill -TERM "$timeline_pid" 2>/dev/null || :
         wait "$timeline_pid" 2>/dev/null || :
     fi
-    rm -f "$pause_before" "$pause_after" "$pause_disarm"
+    rm -f "$pause_before" "$pause_after" "$pause_disarm" "$pause_receipt"
     if [ "$rc" -ne 0 ]; then
         [ -z "$trial" ] || snapshot failure
         if [ -n "$timeline_pid" ]; then
@@ -274,6 +275,141 @@ kill_txn() {
     wait "$txn_pid" 2>/dev/null || :
     wait_for txn_exit gone "$txn_pid" "$txn_start"
 }
+
+if [ "${4:-}" = contain ]; then
+    : > "$pause_disarm"
+    new_case 90909090909090909090909090909090
+    prepared || fail contain_prepare
+    commit || fail contain_commit
+    i=0
+    until [ -e "$state/transact.before-disarm.entered" ]; do
+        i=$((i+1)); [ "$i" -le 45 ] || fail contain_before_disarm_timeout
+        sleep 1
+    done
+    "$stage/guard.sh" verify root "$trial" > "$out/$trial-contain-verify.out" \
+        2> "$out/$trial-contain-verify.err" || fail contain_verify_before
+    # VM mutation: a missing child receipt must prevent freeze publication.
+    mv "$state/child.0.owner" "$state/child.0.owner.vm-held" || fail hold_child_owner
+    if "$stage/guard.sh" contain root "$trial" > "$out/$trial-contain-missing.out" \
+        2> "$out/$trial-contain-missing.err"; then fail missing_owner_contained; fi
+    [ ! -e "$state/watch.freeze" ] && [ ! -e "$state/contained" ] ||
+        fail missing_owner_froze
+    mv "$state/child.0.owner.vm-held" "$state/child.0.owner" || fail restore_child_owner
+    printf '1\n' > "$state/exit.0.status" || fail fault_exit_status
+    if "$stage/guard.sh" contain root "$trial" > "$out/$trial-contain-bad-exit.out" \
+        2> "$out/$trial-contain-bad-exit.err"; then fail bad_exit_contained; fi
+    [ ! -e "$state/watch.freeze" ] && [ ! -e "$state/contained" ] ||
+        fail bad_exit_froze
+    printf '0\n' > "$state/exit.0.status" || fail restore_exit_status
+    : > "$state/launch.5.intent"
+    if "$stage/guard.sh" contain root "$trial" > "$out/$trial-contain-extra-intent.out" \
+        2> "$out/$trial-contain-extra-intent.err"; then fail extra_intent_contained; fi
+    [ ! -e "$state/watch.freeze" ] && [ ! -e "$state/contained" ] ||
+        fail extra_intent_froze
+    rm "$state/launch.5.intent" || fail clear_extra_intent
+    "$stage/guard.sh" contain root "$trial" > "$out/$trial-contain.out" \
+        2> "$out/$trial-contain.err" || fail contain_commit
+    "$stage/guard.sh" contain_verify root "$trial" > "$out/$trial-contained-check.out" \
+        2> "$out/$trial-contained-check.err" || fail contain_live_check
+    snapshot contained || fail contain_snapshot
+    kill_txn
+    rm "$pause_disarm" || fail contain_pause_release
+    if "$stage/guard.sh" disarm root "$trial" > "$out/$trial-contain-disarm.out" \
+        2> "$out/$trial-contain-disarm.err"; then fail contained_name_stop; fi
+    grep -qx 'matched_service_error=contained_no_delete' \
+        "$out/$trial-contain-disarm.err" || fail contained_refusal
+    read -r wb wn wp ws < "$state/watch.ready" || fail contained_owner
+    [ "$wb" = "$boot" ] && [ "$wn" = "$trial" ] &&
+        live "$wp" "$ws" || fail contained_owner_live
+    frozen_tx_owner=$(cat "$state/child.0.owner") || fail contained_tx_owner
+    frozen_rtt_owner=$(cat "$state/child.rtt.owner") || fail contained_rtt_owner
+    frozen_tx_output=$(sha256sum "$state/flow.0.csv") || fail contained_tx_output
+    frozen_rtt_output=$(sha256sum "$state/flow.rtt.csv") || fail contained_rtt_output
+    kill -KILL "$wp" || fail contained_kill
+    wait_for contained_old_exit gone "$wp" "$ws"
+    wait_for frozen_respawn_receipt test -f "$state/watch.frozen-respawn"
+    read -r fb fn fp fs < "$state/watch.frozen-respawn" ||
+        fail frozen_respawn_read
+    [ "$fb" = "$boot" ] && [ "$fn" = "$trial" ] &&
+        num "$fp" && num "$fs" && [ "$fp" != "$wp" ] ||
+        fail frozen_respawn_identity
+    wait_for frozen_respawn_exit gone "$fp" "$fs"
+    [ -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] ||
+        fail frozen_respawn_not_quarantined
+    tick=0
+    while [ "$tick" -lt 5 ]; do
+        listing=$(ubus -S call service list "{\"name\":\"$service\"}") ||
+            fail contained_service_read
+        printf 'tick=%s listing=%s\n' "$tick" "$listing" >>
+            "$out/$trial-post-freeze-service.jsonl" || fail contained_service_archive
+        if [ "$listing" != '{}' ]; then
+            running=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.running") ||
+                fail contained_service_shape
+            case "$running" in
+                true)
+                    newpid=$(jsonfilter -s "$listing" -e "@[\"$service\"].instances.instance1.pid") ||
+                        fail contained_new_pid_read
+                    num "$newpid" && [ "$newpid" != "$wp" ] ||
+                        fail contained_new_pid_shape
+                    newpair=$(pair "$newpid") || fail contained_new_proc
+                    printf 'tick=%s pid=%s proc=%s\n' "$tick" "$newpid" "$newpair" >>
+                        "$out/$trial-post-freeze-proc.txt" || fail contained_proc_archive;;
+                false) :;;
+                *) fail contained_service_shape;;
+            esac
+        fi
+        [ ! -e "$state/watch.gen.000002" ] && [ ! -L "$state/watch.gen.000002" ] &&
+            [ "$(cat "$state/child.0.owner")" = "$frozen_tx_owner" ] &&
+            [ "$(cat "$state/child.rtt.owner")" = "$frozen_rtt_owner" ] &&
+            [ "$(sha256sum "$state/flow.0.csv")" = "$frozen_tx_output" ] &&
+            [ "$(sha256sum "$state/flow.rtt.csv")" = "$frozen_rtt_output" ] &&
+            [ ! -e "$state/launch.5.intent" ] && [ ! -e "$state/launch.6.intent" ] ||
+                fail contained_relaunch
+        tick=$((tick+1))
+        sleep 1
+    done
+    if "$stage/guard.sh" contain_verify root "$trial" > "$out/$trial-after-kill.out" \
+        2> "$out/$trial-after-kill.err"; then fail contained_stale_pass; fi
+    snapshot after-kill || fail contain_after_kill_snapshot
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'contained_no_name_stop=passed'
+    exit 0
+fi
+
+if [ "${4:-}" = contain_late ]; then
+    [ ! -e "$pause_receipt" ] && [ ! -L "$pause_receipt" ] || fail prior_pause
+    : > "$pause_receipt"
+    new_case abababababababababababababababab
+    prepared || fail late_prepare
+    if commit; then fail late_commit_passed; fi
+    wait_for late_quarantine test -f "$state/quarantine"
+    [ -e "$state/stop.request" ] &&
+        [ ! -e "$state/child.rtt.approved" ] &&
+        [ ! -L "$state/child.rtt.approved" ] &&
+        [ ! -e "$state/child.0.owner" ] || fail late_pre_release
+    snapshot before-late-release || fail late_before_snapshot
+    rm "$pause_receipt" || fail late_release
+    wait_for late_child_owner test -f "$state/child.rtt.owner"
+    read -r cb cn cp cs < "$state/child.rtt.owner" || fail late_owner_read
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        num "$cp" && num "$cs" || fail late_owner_shape
+    wait_for late_child_exit gone "$cp" "$cs"
+    [ ! -e "$state/child.rtt.approved" ] &&
+        [ ! -L "$state/child.rtt.approved" ] &&
+        [ ! -s "$state/flow.rtt.csv" ] &&
+        [ ! -e "$state/child.0.owner" ] &&
+        [ ! -e "$state/flow.0.csv" ] || fail late_child_executed
+    snapshot after-late-exit || fail late_after_snapshot
+    ip addr del 10.98.99.1/30 dev br-lan || fail del_alias6
+    alias6=0
+    ip addr del 10.99.99.1/30 dev br-lan || fail del_alias5
+    alias5=0
+    echo 'contained_late_child_no_exec=passed'
+    exit 0
+fi
 
 if [ "${4:-}" = transport ]; then
     # Host-side localhost SSH fault orchestrator drives only this one case.

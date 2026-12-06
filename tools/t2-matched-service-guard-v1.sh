@@ -123,7 +123,16 @@ ledger_ready() {
 }
 ledger_register() {
     lock_take || return 1
-    if [ -e "$state/watch.freeze" ] || [ -e "$state/stop.request" ] ||
+    if [ -e "$state/watch.freeze" ] || [ -L "$state/watch.freeze" ]; then
+        if [ ! -e "$state/watch.frozen-respawn" ] &&
+           [ ! -L "$state/watch.frozen-respawn" ]; then
+            grouped_once "$state/watch.frozen-respawn" \
+                "$boot $(cat "$state/nonce" 9>&-) $$ $1" || :
+        fi
+        : > "$state/quarantine"
+        lock_drop; return 1
+    fi
+    if [ -e "$state/stop.request" ] ||
        [ -e "$state/disarmed" ] || ! ledger_scan; then
         lock_drop; return 1
     fi
@@ -298,6 +307,44 @@ children_gone() {
         child_gone "$band" || return 1
     done
 }
+terminal_child_zero() {
+    for band in $(active_bands); do
+        file_owned "$state/launch.$band.intent" 600 &&
+            file_owned "$state/child.$band.owner" 600 &&
+            file_owned "$state/child.$band.approved" 600 &&
+            file_owned "$state/exit.$band.status" 600 &&
+            receipt "$band" && exact_gone "$cp" "$cs" &&
+            [ "$(stat -c '%h' "$state/child.$band.owner" 9>&-)" = 1 ] &&
+            [ "$(stat -c '%h' "$state/child.$band.approved" 9>&-)" = 1 ] &&
+            [ "$(stat -c '%h' "$state/exit.$band.status" 9>&-)" = 1 ] &&
+            [ "$(cat "$state/child.$band.owner" 9>&-)" =
+              "$boot $(cat "$state/nonce" 9>&-) $cp $cs" ] &&
+            [ "$(cat "$state/child.$band.approved" 9>&-)" =
+              "$boot $(cat "$state/nonce" 9>&-) $cp $cs" ] &&
+            [ "$(cat "$state/exit.$band.status" 9>&-)" = 0 ] || return 1
+    done
+    for entry in "$state"/launch.*.intent "$state"/child.*.owner \
+                 "$state"/child.*.approved "$state"/exit.*.status; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        name=${entry##*/}
+        arm=$(cat "$state/arm" 9>&-) || return 1
+        case "$role:$arm:$name" in
+            root:*:launch.rtt.intent|root:*:launch.0.intent|\
+            root:*:child.rtt.owner|root:*:child.0.owner|\
+            root:*:child.rtt.approved|root:*:child.0.approved|\
+            root:*:exit.rtt.status|root:*:exit.0.status|\
+            relay:A:launch.6.intent|relay:A:child.6.owner|\
+            relay:A:child.6.approved|relay:A:exit.6.status|\
+            relay:B:launch.5.intent|relay:B:child.5.owner|\
+            relay:B:child.5.approved|relay:B:exit.5.status|\
+            relay:C:launch.5.intent|relay:C:launch.6.intent|\
+            relay:C:child.5.owner|relay:C:child.6.owner|\
+            relay:C:child.5.approved|relay:C:child.6.approved|\
+            relay:C:exit.5.status|relay:C:exit.6.status) :;;
+            *) return 1;;
+        esac
+    done
+}
 record_exit() {
     band=$1
     receipt "$band" || return 1
@@ -446,31 +493,38 @@ watch_registered() {
 }
 child_launch() {
     band=$1
-    [ -e "$state/launch.$band.intent" ] || return 1
-    if [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; then
-        grouped_txn_live || return 1
+    lock_take || return 1
+    if [ ! -e "$state/launch.$band.intent" ] ||
+       [ -e "$state/child.$band.approved" ] ||
+       [ -L "$state/child.$band.approved" ] ||
+       [ -e "$state/watch.freeze" ] || [ -L "$state/watch.freeze" ] ||
+       [ -e "$state/stop.request" ] || [ -L "$state/stop.request" ] ||
+       [ -e "$state/stopped" ] || [ -L "$state/stopped" ] ||
+       { { [ -e "$state/transact.owner" ] || [ -L "$state/transact.owner" ]; } &&
+         ! grouped_txn_live; }; then
+        lock_drop; return 1
     fi
-    nonce=$(cat "$state/nonce") || return 1
-    arm=$(cat "$state/arm") || return 1
-    epochs=$(cat "$state/epochs") || return 1
+    nonce=$(cat "$state/nonce") || { lock_drop; return 1; }
+    arm=$(cat "$state/arm") || { lock_drop; return 1; }
+    epochs=$(cat "$state/epochs") || { lock_drop; return 1; }
     if [ "$role" = root ]; then
-        ifindex=$(cat "$state/ifindex.6") || return 1
-        target=$(cat "$state/launch.target") || return 1
+        ifindex=$(cat "$state/ifindex.6") || { lock_drop; return 1; }
+        target=$(cat "$state/launch.target") || { lock_drop; return 1; }
         if [ "$band" = rtt ]; then
             set -- "$rtt_helper" probe "$arm" "$nonce" "$ifindex" "$target"
         else
-            interval=$(cat "$state/interval") || return 1
+            interval=$(cat "$state/interval") || { lock_drop; return 1; }
             set -- "$helper" tx "$arm" "$nonce" "$ifindex" "$target" "$interval" "$epochs"
         fi
     else
-        ifindex=$(cat "$state/ifindex.$band") || return 1
+        ifindex=$(cat "$state/ifindex.$band") || { lock_drop; return 1; }
         set -- "$helper" rx "$arm" "$band" "$nonce" "$ifindex" "$epochs"
     fi
     # A child writes its own exact identity before exec. A respawned watcher
     # never launches again; missing receipt stays quarantined for review.
     sh -c '
-        owner=$1; deadline_file=$2; stop_file=$3; boot=$4; nonce=$5
-        band=$6; vm_state=$7; shift 7
+        owner=$1; approved=$2; deadline_file=$3; stop_file=$4
+        boot=$5; nonce=$6; band=$7; vm_state=$8; shift 8
         vm=/tmp/wmesh-disposable-vm-authorized
         pause=/tmp/wmesh-matched-service-v1-vm-pause-before-receipt
         if [ -f "$vm" ] && [ ! -L "$vm" ] &&
@@ -488,14 +542,43 @@ child_launch() {
         s=$(printf "%s\n" "$tail" | awk "NF >= 20 {print \$20}") || exit 2
         case "$s" in ""|*[!0-9]*) exit 2;; esac
         printf "%s %s %s %s\n" "$boot" "$nonce" "$p" "$s" > "$owner" || exit 2
+        i=0
+        while [ ! -e "$approved" ]; do
+            i=$((i+1)); [ "$i" -le 3 ] || exit 2
+            sleep 1
+        done
+        [ -f "$approved" ] && [ ! -L "$approved" ] &&
+            [ "$(cat "$approved")" = "$boot $nonce $p $s" ] || exit 2
         now=$(awk "{split(\$1,a,\".\");print a[1]}" /proc/uptime) || exit 2
         [ "$now" -lt "$(cat "$deadline_file")" ] &&
             [ ! -e "$stop_file" ] || exit 2
         ulimit -t 20 && ulimit -f 65536 || exit 2
         exec "$@"
-    ' _ "$state/child.$band.owner" "$state/deadline" "$state/stop.request" \
+    ' _ "$state/child.$band.owner" "$state/child.$band.approved" \
+        "$state/deadline" "$state/stop.request" \
         "$boot" "$nonce" "$band" "$state" "$@" \
-        > "$state/flow.$band.csv" 2> "$state/flow.$band.err" &
+        > "$state/flow.$band.csv" 2> "$state/flow.$band.err" 9>&- &
+    spawned=$!
+    i=0
+    until receipt "$band"; do
+        i=$((i+1)); [ "$i" -le 3 ] || {
+            : > "$state/quarantine"
+            : > "$state/stop.request"
+            lock_drop; return 1;
+        }
+        sleep 1
+    done
+    [ "$cp" = "$spawned" ] && alive "$cp" "$cs" || {
+        : > "$state/quarantine"
+        : > "$state/stop.request"
+        lock_drop; return 1;
+    }
+    grouped_once "$state/child.$band.approved" "$boot $nonce $cp $cs" || {
+        : > "$state/quarantine"
+        : > "$state/stop.request"
+        lock_drop; return 1;
+    }
+    lock_drop
 }
 reserve_launch() {
     lock_take || return 1
@@ -929,8 +1012,74 @@ verify)
     [ -e "$state/stopped" ] && [ ! -e "$state/active" ] &&
         [ ! -e "$state/quarantine" ] && children_gone || fail not_terminal
     echo matched_service=verified_stopped;;
+contain)
+    # SOURCE-ONLY prototype. Retain the nonce service and stage; never issue
+    # a name-based procd stop after a separate PID/command read.
+    owned
+    lock_take || fail contain_lock
+    file_owned "$state/stopped" 600 &&
+        [ ! -e "$state/active" ] && [ ! -L "$state/active" ] &&
+        file_owned "$state/stop.request" 600 &&
+        [ ! -e "$state/quarantine" ] && [ ! -L "$state/quarantine" ] &&
+        [ ! -e "$state/watch.freeze" ] && [ ! -L "$state/watch.freeze" ] &&
+        [ ! -e "$state/contained" ] && [ ! -L "$state/contained" ] &&
+        terminal_child_zero && watch_registered || {
+            lock_drop; fail contain_not_terminal;
+        }
+    read -r cb cn cp cs < "$state/watch.ready" || {
+        lock_drop; fail contain_watcher_receipt;
+    }
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        num "$cp" && num "$cs" && ledger_scan &&
+        [ "$last_watcher" = "$cb $cn $cp $cs" ] || {
+            lock_drop; fail contain_ledger;
+        }
+    for entry in "$state"/watch.gen.*; do
+        read -r eb en es ep et < "$entry" || {
+            lock_drop; fail contain_generation;
+        }
+        if [ "$ep" != "$cp" ] || [ "$et" != "$cs" ]; then
+            exact_gone "$ep" "$et" || {
+                lock_drop; fail contain_old_watcher_alive;
+            }
+        fi
+    done
+    line="$cb $cn $role $cp $cs"
+    grouped_once "$state/watch.freeze" "$line" || {
+        lock_drop; fail contain_freeze;
+    }
+    grouped_once "$state/contained" "$line" || {
+        lock_drop; fail contain_receipt;
+    }
+    lock_drop
+    "$stage/guard.sh" contain_verify "$role" "$trial" || fail contain_changed
+    printf 'matched_service=contained %s\n' "$line";;
+contain_verify)
+    owned
+    file_owned "$state/watch.freeze" 600 &&
+        file_owned "$state/contained" 600 &&
+        [ "$(stat -c '%h' "$state/watch.freeze")" = 1 ] &&
+        [ "$(stat -c '%h' "$state/contained")" = 1 ] || fail contain_missing
+    freeze=$(cat "$state/watch.freeze") || fail contain_freeze_read
+    [ "$freeze" = "$(cat "$state/contained")" ] || fail contain_receipt_mismatch
+    read -r cb cn cr cp cs < "$state/contained" || fail contain_receipt_read
+    [ "$cb" = "$boot" ] && [ "$cn" = "$trial" ] &&
+        [ "$cr" = "$role" ] && num "$cp" && num "$cs" &&
+        [ "$freeze" = "$cb $cn $cr $cp $cs" ] || fail contain_receipt_shape
+    file_owned "$state/stopped" 600 &&
+        file_owned "$state/stop.request" 600 &&
+        [ ! -e "$state/active" ] &&
+        [ ! -L "$state/active" ] && [ ! -e "$state/quarantine" ] &&
+        [ ! -L "$state/quarantine" ] && terminal_child_zero &&
+        watch_registered || fail contain_not_owned
+    read -r wb wn wp ws < "$state/watch.ready" || fail contain_ready
+    [ "$wb" = "$cb" ] && [ "$wn" = "$cn" ] &&
+        [ "$wp" = "$cp" ] && [ "$ws" = "$cs" ] || fail contain_watcher_changed
+    echo matched_service=contained_verified;;
 disarm)
     owned
+    [ ! -e "$state/contained" ] && [ ! -L "$state/contained" ] ||
+        fail contained_no_delete
     [ -e "$state/stopped" ] && [ ! -e "$state/active" ] &&
         [ ! -e "$state/quarantine" ] && children_gone || fail not_terminal
     file_owned "$state/active.remove.intent" 600 &&

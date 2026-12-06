@@ -1,6 +1,6 @@
 # Grouped loaded transaction: disposable VM fault gate
 
-Status: **source-only, unrun, live NO-GO**. `LIVE_ADMISSION` and
+Status: **disposable VM mock faults passed; live NO-GO**. `LIVE_ADMISSION` and
 `GROUPED_LIVE_ADMISSION` remain false. No T2 device is contacted by this
 workflow. The guest helper is a shell mock that prints headers and sleeps;
 it sends no UDP or ICMP. The fixture checks transaction ordering only.
@@ -32,19 +32,21 @@ synthetic `storage.prune.done` only after exact terminal checks so the next
 case can pass prior-state admission. This is **not** a test of the real
 archive/fsync/prune protocol.
 
-The next hosted fixture (source-only, **unrun**) adds an actual localhost
+Hosted run 47607788046 also passed an actual localhost
 SSH commit caller kill after approval; a health-stop interleaving while
 commit is paused; and a same-name, same-command/new-PID procd replacement
 while `disarm` is paused before name-based stop. It archives both host and
-guest receipts and allows no second commit. A VM-only recheck rejects a
-replacement observed during that pause; the gap after recheck remains.
+guest receipts and allows no second commit. The raw archive and 1487/1487
+SHA manifest are at `docs/validation/evidence/t2-matched-grouped-transport-vm-run7-20261206`.
+A VM-only recheck rejects a replacement observed during that pause; the
+gap after recheck remains.
 
 Remaining mandatory tests and blockers before live qualification:
 
-- The new localhost SSH and same-name procd cases need a pinned hosted
-  result and independent raw audit. The pure host test proves one commit
-  call and exact-namespace stop requests on a lost reply; it does not
-  qualify transport by itself.
+- The localhost SSH and same-name procd cases passed a pinned hosted mock
+  run; independent reviewer audit of the raw archive remains. The pure
+  host test proves one commit call and exact-namespace stop requests on a
+  lost reply, without qualifying target transport.
 - Measure prepare/commit request/reply brackets with injected 2–3.6s
   per-call delay. The six-second lease must either admit within the
   measured interval or abstain before publication. Host source now has a
@@ -56,7 +58,8 @@ Remaining mandatory tests and blockers before live qualification:
   explicit-target launch keeps its [12s,15s] contract. The host overlap
   bound remains prepare-receipt+32s versus relay-arm-request+45s because
   target publication is no later than prepare+6s and load ends target+10s.
-  A pure test checks the distinct bounds, but VM latency proof remains.
+  A pure test checks the distinct bounds. The disposable VM passed the
+  current timing; injected 2–3.6s SSH latency proof remains.
 - Resolve the remaining **same-name procd stop** time-of-check/time-of-use
   gap after the final ownership read. The new VM case tests only an
   observed replacement before that read; a VM pass cannot make name-based

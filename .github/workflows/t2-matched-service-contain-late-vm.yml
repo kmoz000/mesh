@@ -1,0 +1,111 @@
+name: T2 matched-service contained late child disposable VM
+
+on:
+  push:
+    branches:
+      - test/t2-matched-contain-late-vm-20261206
+    paths:
+      - .github/workflows/t2-matched-service-contain-late-vm.yml
+      - tools/t2-matched-service-guard-v1.sh
+      - tools/t2-matched-service-v1-root.init
+      - tools/test_t2_matched_service_grouped_vm.sh
+      - tools/t2-matched-service-pilot-host-v1.py
+      - tools/test_t2_matched_service_grouped_host.py
+      - tools/test_t2_matched_service_grouped_transport_vm.py
+      - tools/test_t2_matched_service_grouped_transport_pure.py
+
+permissions:
+  contents: read
+
+jobs:
+  contained-late-fault:
+    if: github.ref == 'refs/heads/test/t2-matched-contain-late-vm-20261206'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin exact VM sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p late-artifacts
+          sha256sum tools/t2-matched-service-guard-v1.sh \
+            tools/t2-matched-service-v1-root.init \
+            tools/test_t2_matched_service_grouped_vm.sh \
+            tools/t2-matched-service-pilot-host-v1.py \
+            tools/test_t2_matched_service_grouped_host.py \
+            tools/test_t2_matched_service_grouped_transport_vm.py \
+            tools/test_t2_matched_service_grouped_transport_pure.py | tee late-artifacts/source-sha256.txt
+          test "$(sha256sum tools/t2-matched-service-guard-v1.sh | cut -d' ' -f1)" = b337bb35de16ee79aee550e70d5f59d39b8e81b65267249de3469a501cc5ff49
+          test "$(sha256sum tools/t2-matched-service-v1-root.init | cut -d' ' -f1)" = 9134e0669fe87b47482ba9a535d845938e8aec59b20c415eb4fa9eaed214c892
+          test "$(sha256sum tools/test_t2_matched_service_grouped_vm.sh | cut -d' ' -f1)" = 8031b52d87c4681d908e419889824c9524b05a1360d88226a86fddeb586f3df9
+          test "$(sha256sum tools/t2-matched-service-pilot-host-v1.py | cut -d' ' -f1)" = 6c290cbdfef4fd09779facf5c75d0e0a4284277dbda1a7fe57feffe5431634d5
+          test "$(sha256sum tools/test_t2_matched_service_grouped_host.py | cut -d' ' -f1)" = 6e5c209a7f23cdb9df257e73b0195c37d380e9a070515a31f37b5bbafe6c42ed
+          test "$(sha256sum tools/test_t2_matched_service_grouped_transport_vm.py | cut -d' ' -f1)" = 27f2c92725487e524224182aa224826a6db62d4ea4075c63d5f91da03a0667d8
+          test "$(sha256sum tools/test_t2_matched_service_grouped_transport_pure.py | cut -d' ' -f1)" = be5b7949efc5ffabaaec7f79fe92d6f4308769f8a91eb0cf81a0fdcbccd1c1aa
+          sh -n tools/t2-matched-service-guard-v1.sh \
+            tools/t2-matched-service-v1-root.init \
+            tools/test_t2_matched_service_grouped_vm.sh
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest \
+            tools/test_t2_matched_service_grouped_host.py \
+            tools/test_t2_matched_service_grouped_transport_pure.py -q
+      - name: Run bounded localhost OpenWrt QEMU fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils
+          base=https://downloads.openwrt.org/releases/24.10.4/targets/armsr/armv8
+          kernel=openwrt-24.10.4-armsr-armv8-generic-kernel.bin
+          rootfs=openwrt-24.10.4-armsr-armv8-generic-ext4-rootfs.img.gz
+          curl -fsSLO "$base/sha256sums"
+          curl -fsSLO "$base/$kernel"
+          curl -fsSLO "$base/$rootfs"
+          awk -v a="$kernel" -v b="$rootfs" '$2 == a || $2 == "*" a || $2 == b || $2 == "*" b' sha256sums > late-artifacts/openwrt-sha256.txt
+          test "$(wc -l < late-artifacts/openwrt-sha256.txt)" -eq 2
+          sha256sum -c late-artifacts/openwrt-sha256.txt
+          gzip -dc "$rootfs" > disk.img
+          qemu-img resize -f raw disk.img 768M
+          qemu-system-aarch64 -M virt,accel=tcg -cpu cortex-a57 -smp 2 -m 768 \
+            -display none -kernel "$kernel" \
+            -append 'root=/dev/vda rootwait console=ttyAMA0' \
+            -drive file=disk.img,format=raw,if=virtio \
+            -netdev user,id=n0,net=192.168.1.0/24,host=192.168.1.2,dns=192.168.1.3,hostfwd=tcp:127.0.0.1:2222-192.168.1.1:22 \
+            -device virtio-net-pci,netdev=n0 \
+            -serial file:late-artifacts/serial.log -daemonize -pidfile vm.pid
+          trap 'kill "$(cat vm.pid)" 2>/dev/null || true' EXIT
+          ready=no
+          for i in $(seq 1 120); do
+            if ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o BatchMode=yes root@127.0.0.1 true >/dev/null 2>&1; then ready=yes; break; fi
+            sleep 1
+          done
+          test "$ready" = yes
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'ip route replace default via 192.168.1.2; echo "nameserver 192.168.1.3" > /tmp/resolv.conf.d/resolv.conf.auto; opkg update >/dev/null; opkg install ip-full coreutils-stat >/dev/null'
+          tar -cf - tools/t2-matched-service-guard-v1.sh \
+            tools/t2-matched-service-v1-root.init \
+            tools/test_t2_matched_service_grouped_vm.sh | \
+            ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 'tar -xf - -C /tmp'
+          ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'printf "%s\n" I_ACKNOWLEDGE_DISPOSABLE_OPENWRT_VM_ONLY > /tmp/wmesh-disposable-vm-authorized; chmod 0600 /tmp/wmesh-disposable-vm-authorized'
+          set +e
+          timeout 180 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'sh /tmp/tools/test_t2_matched_service_grouped_vm.sh /tmp/tools/t2-matched-service-guard-v1.sh /tmp/tools/t2-matched-service-v1-root.init /tmp/t2-matched-service-contain-late-fixture contain_late' \
+            2>&1 | tee late-artifacts/late-results.txt
+          late_status=${PIPESTATUS[0]}
+          timeout 20 ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o BatchMode=yes root@127.0.0.1 \
+            'test -d /tmp/t2-matched-service-contain-late-fixture && test ! -L /tmp/t2-matched-service-contain-late-fixture && tar -cf - -C /tmp t2-matched-service-contain-late-fixture' | tar -xf - -C late-artifacts
+          retrieval=("${PIPESTATUS[@]}")
+          set -e
+          printf 'late_status=%s retrieval_ssh=%s retrieval_tar=%s\n' "$late_status" "${retrieval[0]}" "${retrieval[1]}" | tee late-artifacts/guest-status.txt
+          test "${retrieval[0]}" -eq 0
+          test "${retrieval[1]}" -eq 0
+          test "$late_status" -eq 0
+          grep -qx 'contained_late_child_no_exec=passed' late-artifacts/late-results.txt
+      - name: Preserve raw evidence on every result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: t2-matched-service-contained-late-vm
+          path: late-artifacts/
+          if-no-files-found: error
