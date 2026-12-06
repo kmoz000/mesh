@@ -422,6 +422,21 @@ commit_invoked_ns=$(observer_now) || fail commit_clock
 commit_return_ns=$(observer_now) || fail commit_clock
 printf 'invoked_ns=%s return_ns=%s\n' "$commit_invoked_ns" "$commit_return_ns" \
     > "$out/commit.bracket" || fail commit_bracket
+owned "$state/vm.publisher.bracket" 600 &&
+    [ "$(stat -c '%h' "$state/vm.publisher.bracket")" = 1 ] &&
+    [ "$(wc -l < "$state/vm.publisher.bracket")" -eq 2 ] ||
+    fail publisher_bracket
+publisher_entry_line=$(sed -n '1p' "$state/vm.publisher.bracket") || fail publisher_bracket
+publisher_return_line=$(sed -n '2p' "$state/vm.publisher.bracket") || fail publisher_bracket
+case "$publisher_entry_line" in entry_mono_ns=*) publisher_entry_ns=${publisher_entry_line#entry_mono_ns=};; *) fail publisher_bracket;; esac
+case "$publisher_return_line" in return_mono_ns=*' rc=0') publisher_return_ns=${publisher_return_line#return_mono_ns=}; publisher_return_ns=${publisher_return_ns% rc=0};; *) fail publisher_bracket;; esac
+num "$publisher_entry_ns" && num "$publisher_return_ns" &&
+    [ "$commit_invoked_ns" -le "$publisher_entry_ns" ] &&
+    [ "$publisher_entry_ns" -le "$publisher_return_ns" ] &&
+    [ "$publisher_return_ns" -le "$commit_return_ns" ] &&
+    [ "$(cat "$state/vm.publisher.bracket")" = "entry_mono_ns=$publisher_entry_ns
+return_mono_ns=$publisher_return_ns rc=0" ] || fail publisher_bracket
+cat "$state/vm.publisher.bracket" > "$out/publisher.bracket" || fail publisher_bracket_archive
 wait_file udp_owner "$state/child.0.owner"
 owned "$state/child.0.owner" 600 || fail udp_owner_identity
 read -r ub un up us < "$state/child.0.owner" || fail udp_owner_shape
@@ -438,7 +453,7 @@ read -r pb pn pa pi target < "$state/launch.target" || fail target_shape
     [ "$(cat "$state/launch.ready")" = "$boot $trial $target" ] &&
     [ "$(cat "$state/child.rtt.target.ready")" = "$boot $trial $cp $cs $idx $target" ] ||
     fail target_content
-num "$target" && [ "$target" -ge "$((commit_return_ns+10000000000))" ] ||
+num "$target" && [ "$target" -ge "$((publisher_return_ns+10000000000))" ] ||
     fail target_lead
 read -r db dn dd di dt < "$state/publish.done" || fail done_shape
 [ "$db" = "$boot" ] && [ "$dn" = "$trial" ] &&
@@ -498,7 +513,7 @@ for side in master slave; do
     end_ns=$(printf '%s\n' "$summary" | sed -n 's/.* end_ns=\([0-9][0-9]*\)$/\1/p') || fail capture_end
     num "$end_ns" && [ "$end_ns" -ge "$((stop_return_ns+2000000000))" ] || fail capture_after_stop
     awk -v stop="$stop_return_ns" '$1=="echo" {split($3,a,"="); if (a[2]>stop) exit 1}' "$out/capture.$side" || fail late_echo
-    awk -v start="$commit_return_ns" '$1=="echo" {split($3,a,"="); if (a[2]<start) exit 1}' "$out/capture.$side" || fail premature_echo
+    awk -v start="$publisher_return_ns" '$1=="echo" {split($3,a,"="); if (a[2]<start) exit 1}' "$out/capture.$side" || fail premature_echo
     awk -v first="$((target-10000000000))" '$1=="echo" {split($3,a,"="); if (a[2]<first) exit 1}' "$out/capture.$side" || fail before_first_planned
     [ "$(grep -c '^echo ' "$out/capture.$side")" -ge 5 ] || fail capture_too_short
 done
