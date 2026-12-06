@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 import signal
 import subprocess
@@ -102,6 +103,20 @@ def wait_remote(command: str, label: str, limit: float = 12) -> None:
     raise RuntimeError(label)
 
 
+def exact_gone_query(pid: str, first: str) -> str:
+    if not re.fullmatch(r"[1-9][0-9]*", pid) or not re.fullmatch(r"[1-9][0-9]*", first):
+        raise RuntimeError("invalid_exact_process_receipt")
+    return (
+        f"if [ -e /proc/{pid} ]; then "
+        f"raw=$(cat /proc/{pid}/stat) || exit 2; "
+        f"case \"$raw\" in '{pid} ('*') '*) :;; *) exit 2;; esac; "
+        f"rest=${{raw##*) }}; set -- $rest; [ $# -ge 20 ] || exit 2; "
+        f"state=$1; shift 19; case $1 in ''|*[!0-9]*) exit 2;; esac; "
+        f"[ \"$1\" != {first} ] || [ \"$state\" = Z ] || [ \"$state\" = X ]; "
+        f"fi"
+    )
+
+
 def main() -> int:
     if len(sys.argv) != 6:
         raise RuntimeError("args")
@@ -127,7 +142,10 @@ def main() -> int:
             owner = must(f"cat {STAGE}/transact.owner", "transact_owner")
             (artifact / "transact.owner").write_bytes(owner)
             fields = owner.decode("ascii").split()
-            if len(fields) != 4 or fields[:2] != [must('cat /proc/sys/kernel/random/boot_id', 'boot').decode().strip(), NONCE] or not all(x.isdigit() for x in fields[2:]):
+            boot = must('cat /proc/sys/kernel/random/boot_id', 'boot').decode("ascii").strip()
+            if len(fields) != 4 or fields[:2] != [boot, NONCE] or \
+               not all(re.fullmatch(r"[1-9][0-9]*", x) for x in fields[2:]) or \
+               owner != f"{boot} {NONCE} {fields[2]} {fields[3]}\n".encode():
                 raise RuntimeError("transact_owner_shape")
             remote_pid, remote_start = fields[2:]
             (artifact / "caller.owner").write_text(f"{caller.pid} {start}\n")
@@ -141,31 +159,52 @@ def main() -> int:
                     drain(caller, start)
     if proc_start(caller.pid) == start:
         raise RuntimeError("caller_still_live")
-    # A lost reply is not permission for a second mutator. Require the exact
-    # remote transaction process to have exited before recovery commands.
-    wait_remote(
-        f"if [ -e /proc/{remote_pid} ]; then "
+    if (artifact / "caller.stdout").read_bytes():
+        raise RuntimeError("lost_caller_false_success_output")
+    # The VM pause itself holds the remote actor alive. Recheck its exact
+    # owner and pause, release ONLY that VM marker, then observe the existing
+    # actor. No second stop/disarm mutator is launched on a lost SSH reply.
+    if must(f"cat {STAGE}/transact.owner", "owner_recheck") != owner:
+        raise RuntimeError("remote_transact_owner_changed")
+    pause_gate = (
+        f"test -f {STAGE}/vm.pause.transact && test ! -L {STAGE}/vm.pause.transact && "
+        f"[ \"$(stat -c '%u:%g:%a:%h' {STAGE}/vm.pause.transact)\" = 0:0:600:1 ] && "
+        f"deadline=$(cat {STAGE}/deadline) && "
+        f"read -r uptime rest < /proc/uptime && now=${{uptime%%.*}} && "
+        f"case $deadline in ''|*[!0-9]*) exit 2;; esac; "
+        f"case $now in ''|*[!0-9]*) exit 2;; esac; "
+        f"[ $((deadline-now)) -ge 25 ]"
+    )
+    (artifact / "pause-deadline-gate.txt").write_bytes(must(pause_gate, "pause_deadline_gate"))
+    live_query = (
         f"raw=$(cat /proc/{remote_pid}/stat) || exit 2; "
         f"case \"$raw\" in '{remote_pid} ('*') '*) :;; *) exit 2;; esac; "
         f"rest=${{raw##*) }}; set -- $rest; [ $# -ge 20 ] || exit 2; "
         f"state=$1; shift 19; case $1 in ''|*[!0-9]*) exit 2;; esac; "
-        f"[ \"$1\" != {remote_start} ] || [ \"$state\" = Z ] || [ \"$state\" = X ]; "
-        f"fi",
-        "remote_transact_still_live", 12,
+        f"[ \"$1\" = {remote_start} ] && "
+        f"{{ [ \"$state\" = S ] || [ \"$state\" = R ]; }}"
     )
+    must(live_query, "remote_transact_owner_not_live")
+    (artifact / "release-pause.txt").write_bytes(must(f"rm {STAGE}/vm.pause.transact", "release_pause"))
+    wait_remote(exact_gone_query(remote_pid, remote_start),
+                "remote_transact_still_live", 30)
     (artifact / "transact-terminal.proc").write_bytes(
         must(f"if [ -e /proc/{remote_pid} ]; then cat /proc/{remote_pid}/stat; else echo absent; fi", "transact_terminal_proc")
     )
-    must(f"rm {STAGE}/vm.pause.transact", "release_pause")
-    (artifact / "reconnected.ready").write_bytes(
-        must(f"{STAGE}/guardian.sh ready root {NONCE}", "reconnect"))
-    (artifact / "stop.txt").write_bytes(
-        must(f"{STAGE}/guardian.sh stop root {NONCE}", "stop"))
-    wait_remote(f"test -f {STAGE}/stopped", "stopped_missing")
-    (artifact / "verify.txt").write_bytes(
-        must(f"{STAGE}/guardian.sh verify root {NONCE}", "verify"))
-    (artifact / "disarm.txt").write_bytes(
-        must(f"{STAGE}/guardian.sh disarm root {NONCE}", "disarm"))
+    receipt = must(f"cat {STAGE}/transact.receipt", "transact_receipt")
+    (artifact / "transact.receipt").write_bytes(receipt)
+    watch = must(f"cat {STAGE}/watch.ready", "watch_ready")
+    (artifact / "watch.ready").write_bytes(watch)
+    watch_fields = watch.decode("ascii").split()
+    if len(watch_fields) != 4 or watch_fields[:2] != fields[:2] or not all(x.isdigit() for x in watch_fields[2:]):
+        raise RuntimeError("watch_receipt_shape")
+    wp, ws = watch_fields[2:]
+    if receipt != f"{fields[0]} {NONCE} root {wp} {ws}\n".encode():
+        raise RuntimeError("transact_receipt_mismatch")
+    disarmed = must(f"cat {STAGE}/disarmed", "disarmed_receipt")
+    (artifact / "disarmed").write_bytes(disarmed)
+    if disarmed != f"{fields[0]} {NONCE} {wp} {ws}\n".encode():
+        raise RuntimeError("disarmed_receipt_mismatch")
     service_json = must(f"ubus -S call service list '{{\"name\":\"{SERVICE}\"}}'", "service")
     (artifact / "terminal.service.json").write_bytes(service_json)
     if service_json.strip() != b"{}":
@@ -173,7 +212,20 @@ def main() -> int:
     for name in ("terminal.watch.proc", "terminal.stop-client.proc",
                  "terminal.child.root-udp.proc", "terminal.child.root-rtt.proc"):
         (artifact / name).write_bytes(must(f"cat {STAGE}/{name}", name))
-    must(f"test -f {STAGE}/disarmed; test ! -e {STAGE}/quarantine", "terminal")
+    must(f"test ! -e {STAGE}/quarantine; test ! -L {STAGE}/quarantine", "no_quarantine")
+    wait_remote(exact_gone_query(wp, ws), "watch_still_live", 5)
+    for child in ("root-udp", "root-rtt"):
+        raw = must(f"cat {STAGE}/child.{child}.owner", f"{child}_owner")
+        (artifact / f"child.{child}.owner").write_bytes(raw)
+        parts = raw.decode("ascii").split()
+        if len(parts) != 4 or parts[:2] != fields[:2] or not all(x.isdigit() for x in parts[2:]):
+            raise RuntimeError(f"{child}_owner_shape")
+        cp, cs = parts[2:]
+        exit_code = must(f"cat {STAGE}/child.{child}.exit", f"{child}_exit")
+        (artifact / f"child.{child}.exit").write_bytes(exit_code)
+        if exit_code != b"0\n":
+            raise RuntimeError(f"{child}_nonzero")
+        wait_remote(exact_gone_query(cp, cs), f"{child}_still_live", 5)
     state_tar = must(f"tar -cf - -C /tmp wmesh-matched-clock-abi-{NONCE}", "state_tar")
     (artifact / "stage.tar").write_bytes(state_tar)
     must(f"rm {STAGE}/{SERVICE}; rm -r {STAGE}; test ! -e {STAGE}", "retire")
