@@ -1,0 +1,324 @@
+{
+  "source_commit": "fdb3e37d7dc19ea9e24002f82fe2a36386057509",
+  "binary_sha256": "742e900995cf41300cad23edcbe0807afdb5e3edf5c9552807432f35cc9bf291",
+  "campaign_sha256": "b798f45ae183bf8d5ff387a55ce8e2e0b9024170b794bc3619976b31416eb4ea",
+  "target": "root T2",
+  "joint": {
+    "down": {
+      "selected": {
+        "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+        "offered_bps": null,
+        "unpaced": true,
+        "qdisc_bps": 2300000000
+      },
+      "decision": "restore_service_budget",
+      "fastest_qualified": {
+        "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+        "offered_bps": null,
+        "unpaced": true,
+        "qdisc_bps": 2300000000,
+        "tcp_windows": [
+          {
+            "run_id": "relay-B1",
+            "receiver_bytes": 2134266568,
+            "sender_tcp_retransmits": 1019,
+            "sender_tcp_retransmits_per_gib": 512.6552301671063
+          },
+          {
+            "run_id": "relay-B2",
+            "receiver_bytes": 2136602192,
+            "sender_tcp_retransmits": 1106,
+            "sender_tcp_retransmits_per_gib": 555.8163619744148
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2123331371,
+        "max_receiver_bps": 2123648326,
+        "qualified": true,
+        "worst_observed_p95_ms": 9.749,
+        "worst_probe_loss_pct": 0
+      },
+      "measured": [
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "tcp_windows": [
+            {
+              "run_id": "relay-A1",
+              "receiver_bytes": 2484440808,
+              "sender_tcp_retransmits": 230,
+              "sender_tcp_retransmits_per_gib": 99.4028993263904
+            },
+            {
+              "run_id": "relay-A2",
+              "receiver_bytes": 2427341824,
+              "sender_tcp_retransmits": 448,
+              "sender_tcp_retransmits_per_gib": 198.1741229833479
+            }
+          ],
+          "runs": 2,
+          "passing_runs": 0,
+          "failing_runs": 2,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 2412265167,
+          "max_receiver_bps": 2459842384,
+          "qualified": false,
+          "worst_observed_p95_ms": 14.514,
+          "worst_probe_loss_pct": 0
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "tcp_windows": [
+            {
+              "run_id": "relay-B1",
+              "receiver_bytes": 2134266568,
+              "sender_tcp_retransmits": 1019,
+              "sender_tcp_retransmits_per_gib": 512.6552301671063
+            },
+            {
+              "run_id": "relay-B2",
+              "receiver_bytes": 2136602192,
+              "sender_tcp_retransmits": 1106,
+              "sender_tcp_retransmits_per_gib": 555.8163619744148
+            }
+          ],
+          "runs": 2,
+          "passing_runs": 2,
+          "failing_runs": 0,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 2123331371,
+          "max_receiver_bps": 2123648326,
+          "qualified": true,
+          "worst_observed_p95_ms": 9.749,
+          "worst_probe_loss_pct": 0
+        }
+      ],
+      "next_probe": {
+        "action": "measure",
+        "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+        "qdisc_bps": 2370000000,
+        "reason": "explore_higher_queue_ceiling"
+      },
+      "capacity_ceiling": "unknown"
+    },
+    "up": {
+      "selected": {
+        "profile": "vlan-noqueue",
+        "offered_bps": null,
+        "unpaced": true
+      },
+      "decision": "retain_baseline",
+      "measured": [
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "tcp_windows": [
+            {
+              "run_id": "root-A1",
+              "receiver_bytes": 2140740576,
+              "sender_tcp_retransmits": 1035,
+              "sender_tcp_retransmits_per_gib": 519.130061951047
+            },
+            {
+              "run_id": "root-A2",
+              "receiver_bytes": 2372817440,
+              "sender_tcp_retransmits": 574,
+              "sender_tcp_retransmits_per_gib": 259.74514372079125
+            }
+          ],
+          "runs": 2,
+          "passing_runs": 0,
+          "failing_runs": 2,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 2122171575,
+          "max_receiver_bps": 2355153787,
+          "qualified": false,
+          "worst_observed_p95_ms": 18.93,
+          "worst_probe_loss_pct": 0
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "tcp_windows": [
+            {
+              "run_id": "root-B1",
+              "receiver_bytes": 2008079160,
+              "sender_tcp_retransmits": 1,
+              "sender_tcp_retransmits_per_gib": 0.5347109045243017
+            }
+          ],
+          "runs": 1,
+          "passing_runs": 0,
+          "failing_runs": 1,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 1993130680,
+          "max_receiver_bps": 1993130680,
+          "qualified": false,
+          "worst_observed_p95_ms": 7.17,
+          "worst_probe_loss_pct": 0
+        }
+      ],
+      "next_probe": {
+        "action": "measure",
+        "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+        "qdisc_bps": 2370000000,
+        "reason": "explore_higher_queue_ceiling"
+      },
+      "capacity_ceiling": "unknown"
+    }
+  },
+  "tcp100": {
+    "down": {
+      "selected": {
+        "profile": "vlan-noqueue",
+        "offered_bps": null,
+        "unpaced": true
+      },
+      "decision": "retain_baseline",
+      "measured": [
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "tcp_windows": [
+            {
+              "run_id": "relay-A1",
+              "receiver_bytes": 2484440808,
+              "sender_tcp_retransmits": 230,
+              "sender_tcp_retransmits_per_gib": 99.4028993263904
+            },
+            {
+              "run_id": "relay-A2",
+              "receiver_bytes": 2427341824,
+              "sender_tcp_retransmits": 448,
+              "sender_tcp_retransmits_per_gib": 198.1741229833479
+            }
+          ],
+          "runs": 2,
+          "passing_runs": 0,
+          "failing_runs": 2,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 2412265167,
+          "max_receiver_bps": 2459842384,
+          "qualified": false,
+          "worst_observed_p95_ms": 14.514,
+          "worst_probe_loss_pct": 0
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "tcp_windows": [
+            {
+              "run_id": "relay-B1",
+              "receiver_bytes": 2134266568,
+              "sender_tcp_retransmits": 1019,
+              "sender_tcp_retransmits_per_gib": 512.6552301671063
+            },
+            {
+              "run_id": "relay-B2",
+              "receiver_bytes": 2136602192,
+              "sender_tcp_retransmits": 1106,
+              "sender_tcp_retransmits_per_gib": 555.8163619744148
+            }
+          ],
+          "runs": 2,
+          "passing_runs": 0,
+          "failing_runs": 2,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 2123331371,
+          "max_receiver_bps": 2123648326,
+          "qualified": false,
+          "worst_observed_p95_ms": 9.749,
+          "worst_probe_loss_pct": 0
+        }
+      ],
+      "next_probe": {
+        "action": "stop",
+        "reason": "queue_boundary_within_resolution"
+      },
+      "capacity_ceiling": "unknown"
+    },
+    "up": {
+      "selected": {
+        "profile": "vlan-noqueue",
+        "offered_bps": null,
+        "unpaced": true
+      },
+      "decision": "retain_baseline",
+      "measured": [
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "tcp_windows": [
+            {
+              "run_id": "root-A1",
+              "receiver_bytes": 2140740576,
+              "sender_tcp_retransmits": 1035,
+              "sender_tcp_retransmits_per_gib": 519.130061951047
+            },
+            {
+              "run_id": "root-A2",
+              "receiver_bytes": 2372817440,
+              "sender_tcp_retransmits": 574,
+              "sender_tcp_retransmits_per_gib": 259.74514372079125
+            }
+          ],
+          "runs": 2,
+          "passing_runs": 0,
+          "failing_runs": 2,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 2122171575,
+          "max_receiver_bps": 2355153787,
+          "qualified": false,
+          "worst_observed_p95_ms": 18.93,
+          "worst_probe_loss_pct": 0
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "tcp_windows": [
+            {
+              "run_id": "root-B1",
+              "receiver_bytes": 2008079160,
+              "sender_tcp_retransmits": 1,
+              "sender_tcp_retransmits_per_gib": 0.5347109045243017
+            }
+          ],
+          "runs": 1,
+          "passing_runs": 0,
+          "failing_runs": 1,
+          "insufficient_runs": 0,
+          "min_receiver_bps": 1993130680,
+          "max_receiver_bps": 1993130680,
+          "qualified": false,
+          "worst_observed_p95_ms": 7.17,
+          "worst_probe_loss_pct": 0
+        }
+      ],
+      "next_probe": {
+        "action": "measure",
+        "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+        "qdisc_bps": 2370000000,
+        "reason": "explore_higher_queue_ceiling"
+      },
+      "capacity_ceiling": "unknown"
+    }
+  },
+  "private_stage_removed": true,
+  "service_pid_start_config_and_ap_ifindex_preserved": true
+}

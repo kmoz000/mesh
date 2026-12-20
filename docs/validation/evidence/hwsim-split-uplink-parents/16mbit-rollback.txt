@@ -1,0 +1,13 @@
+parent-trial: queued id=1 node=d0000000000000000000000000000004 target=b0000000000000000000000000000003
+parent-trial: admission id=1 reason=slow_service current_rssi_dbm=-14 current_noise_dbm=0 retry_permil=0 service_samples=3 min_connect_ms=13 budget_ms=5 oldest_ms=4903
+parent-trial: reconciled id=1 node=d0000000000000000000000000000004 outcome=3 bssid=02ca7742000a
+parent-service: id=1 stage=baseline bssid=02ca7742000a upload_bps=14829273 download_bps=14814549 connect_us=15087 upload_connect_us=14281
+parent-service: id=1 stage=candidate bssid=02ca7742000b upload_bps=14830868 download_bps=13220244 connect_us=394 upload_connect_us=302
+role=A ifname=causta phy=phy62
+role=B ifname=cubsta phy=phy63
+role=A ifname=wmbh0 phy=phy63
+role=B ifname=wmbh1 phy=phy63
+role=C ifname=wmbh0 phy=phy64
+role=C ifname=wmbh1 phy=phy65
+role=L ifname=cleafsta phy=phy65
+export sent=900; export received=885; export lost=15; export longest_no_reply_ms=450;

@@ -1,0 +1,2 @@
+e77dcdd8c52d81540409aa9b45527490023aa93f7648169bcec3eccd26703393  cameshd-live-rule-builtin
+c5593083a88c25172f5e9bc77c99c9be75e8ec3ed3abf5505f4739f9e0a9c0ee  cameshd-scaled-rule

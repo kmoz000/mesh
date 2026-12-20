@@ -1,0 +1,12 @@
+1796016427
+338933.97 1326964.87
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+rx-0 0
+rx-1 0
+rx-2 0
+rx-3 0
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.865/1.865/1.865 ms

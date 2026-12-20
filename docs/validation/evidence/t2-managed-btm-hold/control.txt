@@ -1,0 +1,36 @@
+pre_counter capkfiebmnp1 116 116
+pre_counter capeknhhgga1 0 0
+uptime=312468.19 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+post_counter capkfiebmnp1 183 183
+post_counter capeknhhgga1 0 0
+312443.61 capkfiebmnp1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312468.28 capkfiebmnp1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312469.50 capkfiebmnp1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a capkfiebmnp1
+capkfiebmnp1	get_inact:300
+capkfiebmnp1	get_inact_auth:180
+capkfiebmnp1	get_inact_init:30
+capkfiebmnp1	get_no_disassoc:0
+capkfiebmnp1	getdbgLVL:0x40000080
+owned_mlme_debug=0x41c00080 prior=0x40000080
+b capeknhhgga1
+capeknhhgga1	get_inact:300
+capeknhhgga1	get_inact_auth:180
+capeknhhgga1	get_inact_init:30
+capeknhhgga1	get_no_disassoc:0
+capeknhhgga1	getdbgLVL:0x40000080
+owned_mlme_debug=0x41c00080 prior=0x40000080
+312443.61 capkfiebmnp1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312468.28 capkfiebmnp1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312469.50 capkfiebmnp1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312533.18 capkfiebmnp1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312534.38 capkfiebmnp1 AP-STA-CONNECTED 06:03:7f:12:83:83
+Mon Nov 30 00:36:26 UTC 2026
+root_control_fixture_removed=yes
+ath0	getdbgLVL:0x40000080
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+[312467.992717] wlan: [0:I:ANY] [ASSOC] vap-1(capkfiebmnp1): [06:03:7f:12:83:83]Received Disassoc with reason 8
+[312468.021159] wlan: [0:I:ANY] [ASSOC] vap-1(capkfiebmnp1): [06:03:7f:12:83:83]station free
+[312468.796029] wlan: [0:I:ANY] [AUTH] vap-1(capkfiebmnp1): [06:03:7f:12:83:83]recv auth frame with algorithm 0 seq 1
+[312468.808679] wlan: [0:I:ANY] [AUTH] vap-1(capkfiebmnp1): [06:03:7f:12:83:83]recv auth frame with algorithm 0 seq 1

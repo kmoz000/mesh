@@ -1,0 +1,901 @@
+SAMPLE 1 uptime=284679.87
+UTC 2026-11-29T16:51:34Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518371638
+	rx packets:	18393832
+	tx bytes:	3598987433
+	tx packets:	15282892
+	tx retries:	165960
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38048 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971094565 ms
+cpu  644401 0 1058470 111651266 693 99044 311742 0 0 0
+cpu0 160387 0 281113 27783920 117 49815 148454 0 0 0
+cpu1 163120 0 265229 27985007 161 14423 21233 0 0 0
+cpu2 156937 0 249368 27885830 141 22921 129827 0 0 0
+cpu3 163956 0 262758 27996508 273 11883 12227 0 0 0
+netdev rx_bytes=106657600145
+netdev tx_bytes=65328425717
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 1
+SAMPLE 2 uptime=284680.38
+UTC 2026-11-29T16:51:35Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518373438
+	rx packets:	18393852
+	tx bytes:	3598989233
+	tx packets:	15282912
+	tx retries:	165964
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 105, 113, 108] dBm
+	tx bitrate:	4211.2 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38048 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971095083 ms
+cpu  644408 0 1058474 111651461 693 99044 311743 0 0 0
+cpu0 160389 0 281115 27783967 117 49815 148455 0 0 0
+cpu1 163121 0 265230 27985057 161 14423 21233 0 0 0
+cpu2 156941 0 249369 27885877 141 22921 129827 0 0 0
+cpu3 163956 0 262758 27996558 273 11883 12227 0 0 0
+netdev rx_bytes=106657600145
+netdev tx_bytes=65328425717
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 2
+SAMPLE 3 uptime=284680.90
+UTC 2026-11-29T16:51:35Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518375482
+	rx packets:	18393874
+	tx bytes:	3598991277
+	tx packets:	15282934
+	tx retries:	165965
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 108] dBm
+	tx bitrate:	4211.2 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38049 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971095604 ms
+cpu  644416 0 1058479 111651655 693 99045 311744 0 0 0
+cpu0 160390 0 281115 27784017 117 49816 148455 0 0 0
+cpu1 163121 0 265234 27985107 161 14423 21233 0 0 0
+cpu2 156942 0 249370 27885927 141 22921 129828 0 0 0
+cpu3 163962 0 262758 27996603 273 11883 12227 0 0 0
+netdev rx_bytes=106657603745
+netdev tx_bytes=65328428837
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 3
+SAMPLE 4 uptime=284681.42
+UTC 2026-11-29T16:51:36Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518377416
+	rx packets:	18393895
+	tx bytes:	3598993077
+	tx packets:	15282954
+	tx retries:	165969
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 112, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38049 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971096122 ms
+cpu  644420 0 1058481 111651857 693 99045 311745 0 0 0
+cpu0 160390 0 281115 27784068 117 49816 148456 0 0 0
+cpu1 163122 0 265235 27985157 161 14423 21234 0 0 0
+cpu2 156942 0 249371 27885977 141 22921 129828 0 0 0
+cpu3 163965 0 262758 27996653 273 11883 12227 0 0 0
+netdev rx_bytes=106657603745
+netdev tx_bytes=65328428837
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 4
+SAMPLE 5 uptime=284681.94
+UTC 2026-11-29T16:51:36Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518379274
+	rx packets:	18393916
+	tx bytes:	3598994935
+	tx packets:	15282975
+	tx retries:	165973
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 112, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38050 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971096640 ms
+cpu  644434 0 1058501 111652030 693 99046 311747 0 0 0
+cpu0 160392 0 281119 27784114 117 49816 148457 0 0 0
+cpu1 163128 0 265242 27985197 161 14423 21234 0 0 0
+cpu2 156947 0 249375 27886019 141 22921 129828 0 0 0
+cpu3 163965 0 262763 27996698 273 11883 12227 0 0 0
+netdev rx_bytes=106657607479
+netdev tx_bytes=65328432091
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 5
+SAMPLE 6 uptime=284682.46
+UTC 2026-11-29T16:51:37Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518381074
+	rx packets:	18393936
+	tx bytes:	3598996793
+	tx packets:	15282996
+	tx retries:	165977
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 112, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38050 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971097157 ms
+cpu  644436 0 1058505 111652230 693 99046 311748 0 0 0
+cpu0 160393 0 281120 27784165 117 49816 148457 0 0 0
+cpu1 163129 0 265242 27985247 161 14423 21234 0 0 0
+cpu2 156947 0 249377 27886069 141 22921 129828 0 0 0
+cpu3 163965 0 262764 27996747 273 11883 12227 0 0 0
+netdev rx_bytes=106657607479
+netdev tx_bytes=65328432091
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 6
+SAMPLE 7 uptime=284682.98
+UTC 2026-11-29T16:51:37Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518382932
+	rx packets:	18393957
+	tx bytes:	3598998593
+	tx packets:	15283016
+	tx retries:	165980
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 112, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38051 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971097677 ms
+cpu  644440 0 1058515 111652419 693 99047 311749 0 0 0
+cpu0 160393 0 281121 27784214 117 49817 148458 0 0 0
+cpu1 163129 0 265243 27985298 161 14424 21234 0 0 0
+cpu2 156950 0 249384 27886111 141 22922 129828 0 0 0
+cpu3 163966 0 262765 27996795 273 11884 12227 0 0 0
+netdev rx_bytes=106657611079
+netdev tx_bytes=65328435211
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 7
+SAMPLE 8 uptime=284683.50
+UTC 2026-11-29T16:51:38Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518385078
+	rx packets:	18393980
+	tx bytes:	3599000605
+	tx packets:	15283038
+	tx retries:	165986
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [103, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38051 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971098196 ms
+cpu  644454 0 1058519 111652604 693 99047 311750 0 0 0
+cpu0 160401 0 281122 27784255 117 49817 148459 0 0 0
+cpu1 163133 0 265243 27985344 161 14424 21235 0 0 0
+cpu2 156953 0 249386 27886158 141 22922 129829 0 0 0
+cpu3 163966 0 262766 27996846 273 11884 12227 0 0 0
+netdev rx_bytes=106657614813
+netdev tx_bytes=65328438465
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 8
+SAMPLE 9 uptime=284684.02
+UTC 2026-11-29T16:51:38Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518387042
+	rx packets:	18394002
+	tx bytes:	3599002569
+	tx packets:	15283060
+	tx retries:	165991
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 105, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38052 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971098715 ms
+cpu  644457 0 1058525 111652805 693 99048 311751 0 0 0
+cpu0 160402 0 281124 27784305 117 49817 148459 0 0 0
+cpu1 163134 0 265244 27985394 161 14424 21235 0 0 0
+cpu2 156953 0 249389 27886208 141 22922 129829 0 0 0
+cpu3 163967 0 262766 27996896 273 11884 12227 0 0 0
+netdev rx_bytes=106657614813
+netdev tx_bytes=65328438465
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 9
+SAMPLE 10 uptime=284684.53
+UTC 2026-11-29T16:51:39Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518388900
+	rx packets:	18394023
+	tx bytes:	3599004427
+	tx packets:	15283081
+	tx retries:	165997
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [103, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38053 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971099233 ms
+cpu  644460 0 1058528 111653004 693 99048 311752 0 0 0
+cpu0 160403 0 281124 27784355 117 49817 148460 0 0 0
+cpu1 163135 0 265246 27985443 161 14424 21235 0 0 0
+cpu2 156954 0 249390 27886258 141 22922 129829 0 0 0
+cpu3 163967 0 262766 27996946 273 11884 12227 0 0 0
+netdev rx_bytes=106657618545
+netdev tx_bytes=65328441693
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 10
+SAMPLE 11 uptime=284685.05
+UTC 2026-11-29T16:51:39Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518390700
+	rx packets:	18394043
+	tx bytes:	3599006227
+	tx packets:	15283101
+	tx retries:	166000
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38053 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414691 ms
+	current time:	1795971099754 ms
+cpu  644468 0 1058531 111653199 693 99049 311753 0 0 0
+cpu0 160403 0 281126 27784404 117 49817 148460 0 0 0
+cpu1 163137 0 265247 27985493 161 14424 21235 0 0 0
+cpu2 156960 0 249390 27886303 141 22922 129829 0 0 0
+cpu3 163967 0 262766 27996997 273 11884 12227 0 0 0
+netdev rx_bytes=106657618545
+netdev tx_bytes=65328441693
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 11
+SAMPLE 12 uptime=284685.57
+UTC 2026-11-29T16:51:40Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518392692
+	rx packets:	18394065
+	tx bytes:	3599008085
+	tx packets:	15283122
+	tx retries:	166005
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 105, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38054 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971100273 ms
+cpu  644471 0 1058534 111653399 693 99049 311754 0 0 0
+cpu0 160403 0 281127 27784454 117 49817 148461 0 0 0
+cpu1 163139 0 265247 27985542 161 14424 21235 0 0 0
+cpu2 156961 0 249390 27886354 141 22922 129829 0 0 0
+cpu3 163967 0 262768 27997047 273 11884 12227 0 0 0
+netdev rx_bytes=106657622279
+netdev tx_bytes=65328444947
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 12
+SAMPLE 13 uptime=284686.09
+UTC 2026-11-29T16:51:40Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518394492
+	rx packets:	18394085
+	tx bytes:	3599009885
+	tx packets:	15283142
+	tx retries:	166011
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [103, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38054 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414691 ms
+	current time:	1795971100791 ms
+cpu  644477 0 1058536 111653597 693 99049 311755 0 0 0
+cpu0 160403 0 281127 27784504 117 49818 148462 0 0 0
+cpu1 163143 0 265247 27985591 161 14424 21236 0 0 0
+cpu2 156963 0 249391 27886402 141 22922 129830 0 0 0
+cpu3 163967 0 262769 27997098 273 11884 12227 0 0 0
+netdev rx_bytes=106657622279
+netdev tx_bytes=65328444947
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 13
+SAMPLE 14 uptime=284686.61
+UTC 2026-11-29T16:51:41Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518396536
+	rx packets:	18394107
+	tx bytes:	3599011929
+	tx packets:	15283164
+	tx retries:	166013
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38055 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971101310 ms
+cpu  644485 0 1058541 111653792 693 99050 311757 0 0 0
+cpu0 160406 0 281127 27784553 117 49818 148462 0 0 0
+cpu1 163146 0 265248 27985639 161 14424 21236 0 0 0
+cpu2 156964 0 249394 27886450 141 22922 129830 0 0 0
+cpu3 163968 0 262770 27997148 273 11884 12227 0 0 0
+netdev rx_bytes=106657625879
+netdev tx_bytes=65328448067
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 14
+SAMPLE 15 uptime=284687.13
+UTC 2026-11-29T16:51:41Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518398394
+	rx packets:	18394128
+	tx bytes:	3599013787
+	tx packets:	15283185
+	tx retries:	166018
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38055 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414691 ms
+	current time:	1795971101830 ms
+cpu  644486 0 1058544 111653993 693 99050 311758 0 0 0
+cpu0 160406 0 281127 27784604 117 49818 148463 0 0 0
+cpu1 163146 0 265249 27985689 161 14425 21236 0 0 0
+cpu2 156964 0 249395 27886501 141 22922 129830 0 0 0
+cpu3 163969 0 262771 27997197 273 11884 12227 0 0 0
+netdev rx_bytes=106657625879
+netdev tx_bytes=65328448067
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 15
+SAMPLE 16 uptime=284687.65
+UTC 2026-11-29T16:51:42Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518400328
+	rx packets:	18394149
+	tx bytes:	3599015587
+	tx packets:	15283205
+	tx retries:	166021
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 112, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38056 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971102349 ms
+cpu  644494 0 1058550 111654187 693 99051 311759 0 0 0
+cpu0 160406 0 281128 27784653 117 49818 148464 0 0 0
+cpu1 163146 0 265249 27985739 161 14425 21236 0 0 0
+cpu2 156971 0 249397 27886545 141 22922 129830 0 0 0
+cpu3 163970 0 262774 27997248 273 11884 12227 0 0 0
+netdev rx_bytes=106657629613
+netdev tx_bytes=65328451321
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 16
+SAMPLE 17 uptime=284688.17
+UTC 2026-11-29T16:51:42Z
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518402186
+	rx packets:	18394170
+	tx bytes:	3599017445
+	tx packets:	15283226
+	tx retries:	166025
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38056 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971102869 ms
+cpu  644495 0 1058555 111654389 693 99051 311760 0 0 0
+cpu0 160406 0 281128 27784703 117 49818 148464 0 0 0
+cpu1 163146 0 265251 27985790 161 14425 21236 0 0 0
+cpu2 156972 0 249399 27886596 141 22923 129830 0 0 0
+cpu3 163970 0 262775 27997299 273 11884 12228 0 0 0
+netdev rx_bytes=106657629613
+netdev tx_bytes=65328451321
+netdev rx_dropped=0
+netdev tx_dropped=0
+netdev rx_errors=2420
+netdev tx_errors=0
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+END_SAMPLE 17

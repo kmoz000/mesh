@@ -1,0 +1,14 @@
+watchdog=21340 deadline=331138
+aligned freq=5745 width=80
+restored freq=5580 width=80
+owned_csa_and_tdma_guards_removed
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+1
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless

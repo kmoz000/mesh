@@ -1,0 +1,35 @@
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+ pkts bytes target     prot opt in     out     source               destination         
+    7   420 ndsNET     all  --  br-service *       0.0.0.0/0            0.0.0.0/0           
+    0     0 ACCEPT     all  --  *      wantastic+  0.0.0.0/0            0.0.0.0/0           
+    0     0 ACCEPT     all  --  wantastic+ *       0.0.0.0/0            0.0.0.0/0           
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    0     0 ACCEPT     all  --  wantastic0 *       0.0.0.0/0            0.0.0.0/0           
+    0     0 ACCEPT     all  --  *      wantastic0  0.0.0.0/0            0.0.0.0/0           
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+    5   420 forwarding_rule  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3: Custom forwarding rule chain */
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate RELATED,ESTABLISHED /* !fw3 */
+    5   420 zone_lan_forward  all  --  br-lan *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+    0     0 zone_wan_forward  all  --  eth0   *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+    0     0 zone_service_forward  all  --  br-service *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+    0     0 zone_wired_forward  all  --  br-wired *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+    5   420 reject     all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            PHYSDEV match --physdev-is-bridged
+Chain zone_lan_forward (1 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    5   420 forwarding_lan_rule  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3: Custom lan forwarding rule chain */
+    5   420 zone_wan_dest_ACCEPT  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3: Zone lan to wan forwarding policy */
+    0     0 ACCEPT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            ctstate DNAT /* !fw3: Accept port forwards */
+    5   420 zone_lan_dest_ACCEPT  all  --  *      *       0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+Chain zone_wan_dest_ACCEPT (4 references)
+ pkts bytes target     prot opt in     out     source               destination         
+    0     0 DROP       all  --  *      eth0    0.0.0.0/0            0.0.0.0/0            ctstate INVALID /* !fw3: Prevent NAT leakage */
+  571 46123 ACCEPT     all  --  *      eth0    0.0.0.0/0            0.0.0.0/0            /* !fw3 */
+Chain zone_lan_dest_ACCEPT (2 references)
+ pkts bytes target     prot opt in     out     source               destination         
+   10  1475 ACCEPT     all  --  *      br-lan  0.0.0.0/0            0.0.0.0/0            /* !fw3 */

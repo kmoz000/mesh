@@ -1,0 +1,150 @@
+trial=1
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.54
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=24519773 download_bps=26515567 connect_us=8408
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1681856949 download_bps=1513630710 connect_us=107
+0.01
+sent=105 received=97 max_reply_gap_ms=571.4
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=24519773 download_bps=26515567 connect_us=8408
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1681856949 download_bps=1513630710 connect_us=107
+trial=2
+1.05
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+9.08
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26372373 download_bps=26220749 connect_us=8697
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1340930965 download_bps=1421676280 connect_us=94
+0.00
+sent=175 received=169 max_reply_gap_ms=382.9
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26372373 download_bps=26220749 connect_us=8697
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1340930965 download_bps=1421676280 connect_us=94
+trial=3
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.53
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26444168 download_bps=23257404 connect_us=8877
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1451381550 download_bps=1429165191 connect_us=133
+0.00
+sent=104 received=99 max_reply_gap_ms=348.1
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26444168 download_bps=23257404 connect_us=8877
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1451381550 download_bps=1429165191 connect_us=133
+trial=4
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.03
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26516417 download_bps=26414772 connect_us=9135
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1486383864 download_bps=1788631795 connect_us=81
+0.00
+sent=97 received=92 max_reply_gap_ms=326.7
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26516417 download_bps=26414772 connect_us=9135
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1486383864 download_bps=1788631795 connect_us=81
+trial=5
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.09
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26478532 download_bps=26460113 connect_us=9061
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1334769204 download_bps=1253052937 connect_us=81
+0.00
+sent=98 received=93 max_reply_gap_ms=336.7
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26478532 download_bps=26460113 connect_us=9061
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1334769204 download_bps=1253052937 connect_us=81
+trial=6
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.58
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26349973 download_bps=26496780 connect_us=8890
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1267738322 download_bps=1546299445 connect_us=164
+0.01
+sent=106 received=101 max_reply_gap_ms=348.5
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26349973 download_bps=26496780 connect_us=8890
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1267738322 download_bps=1546299445 connect_us=164
+trial=7
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.05
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26504227 download_bps=26458612 connect_us=8638
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=905116700 download_bps=1446880248 connect_us=107
+0.00
+sent=97 received=92 max_reply_gap_ms=346.1
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26504227 download_bps=26458612 connect_us=8638
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=905116700 download_bps=1446880248 connect_us=107
+trial=8
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.05
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26538874 download_bps=26176765 connect_us=8612
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1145723781 download_bps=1346262162 connect_us=180
+0.00
+sent=96 received=92 max_reply_gap_ms=275.7
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26538874 download_bps=26176765 connect_us=8612
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1145723781 download_bps=1346262162 connect_us=180
+trial=9
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.05
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=24663960 download_bps=26610116 connect_us=8829
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1399690915 download_bps=1705716501 connect_us=97
+0.00
+sent=96 received=92 max_reply_gap_ms=283.7
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=24663960 download_bps=26610116 connect_us=8829
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1399690915 download_bps=1705716501 connect_us=97
+trial=10
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+5.06
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26386633 download_bps=26488609 connect_us=9013
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1527928111 download_bps=1680043420 connect_us=120
+0.00
+sent=97 received=93 max_reply_gap_ms=307.5
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+PASS
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-service: id=1 stage=baseline bssid=420000000300 upload_bps=26386633 download_bps=26488609 connect_us=9013
+parent-service: id=1 stage=candidate bssid=420000000000 upload_bps=1527928111 download_bps=1680043420 connect_us=120

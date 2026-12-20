@@ -1,0 +1,8 @@
+station=06:03:7f:12:15:15 upstream_bss=ath5 bridge_source=0a:f0:51:5d:39:7d child=ath5.sta1 ifindex=530 reverse_source=198.18.54.1 reverse_peer=198.18.54.2 replies=2/2
+station=0e:03:7f:12:41:41 upstream_bss=ath4 bridge_source=0e:f0:51:5d:39:7d child=ath4.sta1 ifindex=531 reverse_source=198.18.55.1 reverse_peer=198.18.55.2 replies=2/2
+split_upstream_forwarding=verified
+lib/modules/5.4.213/umac.ko: OK
+usr/sbin/cfg80211tool.1: OK
+lib/wifi/qcacommands_vap.xml: OK
+athnewind=1 stock=ath1 private=ath4 prior=0 deadline_uptime=402880
+front=a vif=ath4 bssid=12:03:7f:12:41:41 sta=0a:03:7f:12:46:46 source=02:50:03:6c:fd:19 dynamic_child=ath4.sta1 bridge=br-a24w

@@ -1,0 +1,2464 @@
+sample=0 uptime=333632.35 unix=1796011125
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147708 bytes (61733066 packets)
+	TX: 3702752555 bytes (71896314 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=1 uptime=333633.36 unix=1796011126
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147708 bytes (61733066 packets)
+	TX: 3702752555 bytes (71896314 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=2 uptime=333634.37 unix=1796011127
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147708 bytes (61733066 packets)
+	TX: 3702752689 bytes (71896315 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=3 uptime=333635.38 unix=1796011128
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147708 bytes (61733066 packets)
+	TX: 3702752689 bytes (71896315 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=4 uptime=333636.39 unix=1796011129
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147708 bytes (61733066 packets)
+	TX: 3702752823 bytes (71896316 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=5 uptime=333637.40 unix=1796011130
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147708 bytes (61733066 packets)
+	TX: 3702752823 bytes (71896316 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=6 uptime=333638.41 unix=1796011131
+       0        0 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966147972 bytes (61733068 packets)
+	TX: 3702753091 bytes (71896318 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=7 uptime=333639.43 unix=1796011133
+      19     5116 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966153486 bytes (61733089 packets)
+	TX: 3702758539 bytes (71896338 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=8 uptime=333640.44 unix=1796011134
+      57    14316 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966163086 bytes (61733125 packets)
+	TX: 3702768207 bytes (71896374 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=9 uptime=333641.45 unix=1796011135
+     108    27288 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966176772 bytes (61733176 packets)
+	TX: 3702781827 bytes (71896424 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=10 uptime=333642.46 unix=1796011136
+     161    40364 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966190590 bytes (61733229 packets)
+	TX: 3702795581 bytes (71896475 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=11 uptime=333643.47 unix=1796011137
+     213    53388 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966204342 bytes (61733281 packets)
+	TX: 3702809201 bytes (71896525 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=12 uptime=333644.48 unix=1796011138
+     263    66308 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966217962 bytes (61733331 packets)
+	TX: 3702822955 bytes (71896576 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=13 uptime=333645.49 unix=1796011139
+     313    79228 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966233010 bytes (61733387 packets)
+	TX: 3702837871 bytes (71896630 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=14 uptime=333646.50 unix=1796011140
+     371    93596 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966246762 bytes (61733439 packets)
+	TX: 3702851691 bytes (71896682 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=15 uptime=333647.51 unix=1796011141
+     426   106776 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966260712 bytes (61733494 packets)
+	TX: 3702865311 bytes (71896732 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=16 uptime=333648.53 unix=1796011142
+     476   119696 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966274332 bytes (61733544 packets)
+	TX: 3702879065 bytes (71896783 packets)
+	signal: -44 dBm
+	rx bitrate: 2467.5 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=17 uptime=333649.54 unix=1796011143
+     531   132876 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966288282 bytes (61733599 packets)
+	TX: 3702892685 bytes (71896833 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=18 uptime=333650.55 unix=1796011144
+     582   145848 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966301968 bytes (61733650 packets)
+	TX: 3702906439 bytes (71896884 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=19 uptime=333651.56 unix=1796011145
+     635   158924 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966315786 bytes (61733703 packets)
+	TX: 3702920059 bytes (71896934 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=20 uptime=333652.57 unix=1796011146
+     687   171948 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966329538 bytes (61733755 packets)
+	TX: 3702933813 bytes (71896985 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=21 uptime=333653.58 unix=1796011147
+     739   184972 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966343290 bytes (61733807 packets)
+	TX: 3702947433 bytes (71897035 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=22 uptime=333654.59 unix=1796011148
+     798   199392 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966358536 bytes (61733866 packets)
+	TX: 3702962549 bytes (71897091 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=23 uptime=333655.61 unix=1796011149
+     853   212572 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966372486 bytes (61733921 packets)
+	TX: 3702976303 bytes (71897142 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=24 uptime=333656.62 unix=1796011150
+     904   225544 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966386172 bytes (61733972 packets)
+	TX: 3702989923 bytes (71897192 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=25 uptime=333657.63 unix=1796011151
+     955   238516 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966399858 bytes (61734023 packets)
+	TX: 3703003677 bytes (71897243 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=26 uptime=333658.64 unix=1796011152
+    1008   251592 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966413750 bytes (61734077 packets)
+	TX: 3703017371 bytes (71897294 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=27 uptime=333659.65 unix=1796011153
+    1061   264668 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966427568 bytes (61734130 packets)
+	TX: 3703031125 bytes (71897345 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=28 uptime=333660.67 unix=1796011154
+    1114   277744 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966441386 bytes (61734183 packets)
+	TX: 3703044745 bytes (71897395 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=29 uptime=333661.68 unix=1796011155
+    1165   290716 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966455072 bytes (61734234 packets)
+	TX: 3703058499 bytes (71897446 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=30 uptime=333662.69 unix=1796011156
+    1217   303740 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966468824 bytes (61734286 packets)
+	TX: 3703072119 bytes (71897496 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=31 uptime=333663.70 unix=1796011157
+    1274   318056 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 966483938 bytes (61734343 packets)
+	TX: 3703087235 bytes (71897552 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=32 uptime=333664.71 unix=1796011158
+   42516 61820666 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1029004754 bytes (61775878 packets)
+	TX: 3704200261 bytes (71914259 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=33 uptime=333665.73 unix=1796011159
+   95276 140493458 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1108285738 bytes (61828550 packets)
+	TX: 3705546645 bytes (71934505 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=34 uptime=333666.73 unix=1796011160
+  147742 218729482 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1187456256 bytes (61881149 packets)
+	TX: 3706856901 bytes (71954202 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=35 uptime=333667.74 unix=1796011161
+  200572 297508722 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1266464892 bytes (61933643 packets)
+	TX: 3708170755 bytes (71973954 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=36 uptime=333668.75 unix=1796011162
+  253038 375744746 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1345434042 bytes (61986110 packets)
+	TX: 3709437335 bytes (71993002 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=37 uptime=333669.76 unix=1796011163
+  305504 453980770 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1424946028 bytes (62038935 packets)
+	TX: 3710704295 bytes (72012047 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=38 uptime=333670.77 unix=1796011164
+  358317 532735206 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1503923450 bytes (62091406 packets)
+	TX: 3711980645 bytes (72031232 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=39 uptime=333671.78 unix=1796011165
+  410800 610996034 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1582893998 bytes (62143872 packets)
+	TX: 3713262283 bytes (72050492 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=40 uptime=333672.78 unix=1796011166
+  463266 689232058 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1661864546 bytes (62196338 packets)
+	TX: 3714599797 bytes (72070600 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=41 uptime=333673.79 unix=1796011167
+  515732 767468082 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1741358438 bytes (62249152 packets)
+	TX: 3715946759 bytes (72090849 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=42 uptime=333674.80 unix=1796011168
+  638865 951936501 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1927569519 bytes (62372297 packets)
+	TX: 3718298617 bytes (72126302 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=43 uptime=333675.81 unix=1796011169
+  759267 1132480733 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2110145953 bytes (62492926 packets)
+	TX: 3721297869 bytes (72171604 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=44 uptime=333676.82 unix=1796011170
+  893153 1333241445 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2312958207 bytes (62626929 packets)
+	TX: 3724976463 bytes (72227170 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=45 uptime=333677.84 unix=1796011171
+ 1009292 1507387865 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2488159795 bytes (62742691 packets)
+	TX: 3728189531 bytes (72275699 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=46 uptime=333678.85 unix=1796011172
+ 1128382 1685960785 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2669114657 bytes (62862254 packets)
+	TX: 3731642389 bytes (72327860 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=47 uptime=333679.86 unix=1796011173
+ 1259717 1882899757 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2867336681 bytes (62993222 packets)
+	TX: 3735431645 bytes (72385151 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=48 uptime=333680.87 unix=1796011174
+ 1392710 2082327177 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3068441295 bytes (63126093 packets)
+	TX: 3739249895 bytes (72442857 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 2467.5 MBit/s
+sample=49 uptime=333681.88 unix=1796011175
+ 1523435 2278352597 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3266636001 bytes (63257042 packets)
+	TX: 3743002807 bytes (72499572 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=50 uptime=333682.89 unix=1796011176
+ 1656667 2478137069 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3468005631 bytes (63390089 packets)
+	TX: 3746828601 bytes (72557399 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=51 uptime=333683.90 unix=1796011177
+ 1788572 2675928153 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3668068461 bytes (63522276 packets)
+	TX: 3750609607 bytes (72614541 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=52 uptime=333684.91 unix=1796011178
+ 1920400 2873603305 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3867155045 bytes (63653816 packets)
+	TX: 3754384351 bytes (72671577 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=53 uptime=333685.92 unix=1796011179
+ 2052511 3071707725 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 4067678283 bytes (63786303 packets)
+	TX: 3758178345 bytes (72728911 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=54 uptime=333686.93 unix=1796011180
+ 2185782 3271552145 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 4268934387 bytes (63919275 packets)
+	TX: 3761967069 bytes (72786168 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=55 uptime=333687.94 unix=1796011181
+ 2321099 3474464117 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 178744735 bytes (64054573 packets)
+	TX: 3765824759 bytes (72844464 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=56 uptime=333688.95 unix=1796011182
+ 2324867 3479997683 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183725543 bytes (64057942 packets)
+	TX: 3765959879 bytes (72846491 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=57 uptime=333689.96 unix=1796011183
+ 2324917 3480010603 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183739163 bytes (64057992 packets)
+	TX: 3765973633 bytes (72846542 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=58 uptime=333690.96 unix=1796011184
+ 2324967 3480023523 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183752783 bytes (64058042 packets)
+	TX: 3765987253 bytes (72846592 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=59 uptime=333691.97 unix=1796011185
+ 2325018 3480036495 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183766469 bytes (64058093 packets)
+	TX: 3766001007 bytes (72846643 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=60 uptime=333692.97 unix=1796011186
+ 2325068 3480049415 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183780089 bytes (64058143 packets)
+	TX: 3766014627 bytes (72846693 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=61 uptime=333693.98 unix=1796011187
+ 2325118 3480062335 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183793709 bytes (64058193 packets)
+	TX: 3766028381 bytes (72846744 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=62 uptime=333694.99 unix=1796011188
+ 2325168 3480075255 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183807329 bytes (64058243 packets)
+	TX: 3766042001 bytes (72846794 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=63 uptime=333695.99 unix=1796011189
+ 2325219 3480088227 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183822245 bytes (64058297 packets)
+	TX: 3766055895 bytes (72846847 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=64 uptime=333697.00 unix=1796011190
+ 2325276 3480102543 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183836129 bytes (64058351 packets)
+	TX: 3766070737 bytes (72846900 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=65 uptime=333698.01 unix=1796011191
+ 2325327 3480115515 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183849815 bytes (64058402 packets)
+	TX: 3766084491 bytes (72846951 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=66 uptime=333699.02 unix=1796011192
+ 2325378 3480128487 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183863501 bytes (64058453 packets)
+	TX: 3766098111 bytes (72847001 packets)
+	signal: -43 dBm
+	rx bitrate: 2467.5 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=67 uptime=333700.04 unix=1796011193
+ 2325431 3480141563 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183877319 bytes (64058506 packets)
+	TX: 3766111865 bytes (72847052 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=68 uptime=333701.05 unix=1796011194
+ 2325482 3480154535 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183891269 bytes (64058559 packets)
+	TX: 3766125619 bytes (72847103 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=69 uptime=333702.06 unix=1796011195
+ 2325534 3480167559 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183905021 bytes (64058611 packets)
+	TX: 3766139373 bytes (72847154 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=70 uptime=333703.07 unix=1796011196
+ 2325584 3480180479 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183918641 bytes (64058661 packets)
+	TX: 3766152993 bytes (72847204 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=71 uptime=333704.08 unix=1796011197
+ 2325637 3480193555 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183932459 bytes (64058714 packets)
+	TX: 3766166747 bytes (72847255 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=72 uptime=333705.09 unix=1796011198
+ 2325691 3480206683 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183947771 bytes (64058774 packets)
+	TX: 3766181663 bytes (72847309 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=73 uptime=333706.10 unix=1796011199
+ 2325749 3480221051 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183961523 bytes (64058826 packets)
+	TX: 3766195483 bytes (72847361 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=74 uptime=333707.11 unix=1796011200
+ 2325800 3480234023 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 183975341 bytes (64058879 packets)
+	TX: 3766209103 bytes (72847411 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=75 uptime=333708.12 unix=1796011201
+ 2330503 3487191045 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 191548605 bytes (64063946 packets)
+	TX: 3766419911 bytes (72850448 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=76 uptime=333709.14 unix=1796011202
+ 2384488 3567717161 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 272828423 bytes (64117931 packets)
+	TX: 3767657699 bytes (72869046 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=77 uptime=333710.15 unix=1796011203
+ 2437317 3646495597 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 351798971 bytes (64170397 packets)
+	TX: 3768919033 bytes (72888001 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=78 uptime=333711.16 unix=1796011204
+ 2489784 3724732425 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 431317831 bytes (64223227 packets)
+	TX: 3770179339 bytes (72906940 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=79 uptime=333712.17 unix=1796011205
+ 2542250 3802968449 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 510281505 bytes (64275688 packets)
+	TX: 3771429627 bytes (72925729 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=80 uptime=333713.18 unix=1796011206
+ 2594986 3881609473 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 589258927 bytes (64328159 packets)
+	TX: 3772677519 bytes (72944480 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 2467.5 MBit/s
+sample=81 uptime=333714.18 unix=1796011207
+ 2647546 3959983713 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 668229475 bytes (64380625 packets)
+	TX: 3773927141 bytes (72963258 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=82 uptime=333715.19 unix=1796011208
+ 2700012 4038219737 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 747268227 bytes (64433137 packets)
+	TX: 3775173713 bytes (72981990 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=83 uptime=333716.20 unix=1796011209
+ 2752483 4116457053 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 826711735 bytes (64485919 packets)
+	TX: 3776432557 bytes (73000890 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=84 uptime=333717.21 unix=1796011210
+ 2804949 4194693077 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 905689975 bytes (64538391 packets)
+	TX: 3777686797 bytes (73019736 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=85 uptime=333718.22 unix=1796011211
+ 2865567 4285130950 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 997014998 bytes (64599034 packets)
+	TX: 3779068558 bytes (73040504 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=86 uptime=333719.23 unix=1796011212
+ 3013104 4506377690 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1220702728 bytes (64746819 packets)
+	TX: 3781346016 bytes (73074881 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=87 uptime=333720.24 unix=1796011213
+ 3099474 4635865842 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1350779320 bytes (64832779 packets)
+	TX: 3783332760 bytes (73104811 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=88 uptime=333721.25 unix=1796011214
+ 3236597 4841488262 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1558721158 bytes (64970166 packets)
+	TX: 3786481440 bytes (73152370 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=89 uptime=333722.26 unix=1796011215
+ 3379115 5055201734 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1774567656 bytes (65112775 packets)
+	TX: 3789795652 bytes (73202451 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=90 uptime=333723.27 unix=1796011216
+ 3523045 5271034654 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1992453446 bytes (65256730 packets)
+	TX: 3793163614 bytes (73253326 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=91 uptime=333724.28 unix=1796011217
+ 3666091 5485541574 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2208931216 bytes (65399755 packets)
+	TX: 3796461760 bytes (73303151 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=92 uptime=333725.29 unix=1796011218
+ 3806961 5696781598 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2421919348 bytes (65540477 packets)
+	TX: 3799725910 bytes (73352445 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=93 uptime=333726.30 unix=1796011219
+ 3950384 5911851130 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2639081162 bytes (65683956 packets)
+	TX: 3802960878 bytes (73401279 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=94 uptime=333727.31 unix=1796011220
+ 4090957 6122645230 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2851604496 bytes (65824371 packets)
+	TX: 3806206968 bytes (73450310 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=95 uptime=333728.32 unix=1796011221
+ 4235161 6338889150 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3070324500 bytes (65968877 packets)
+	TX: 3809579564 bytes (73501260 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=96 uptime=333729.33 unix=1796011222
+ 4375625 6549521622 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3283114290 bytes (66109468 packets)
+	TX: 3812885286 bytes (73551187 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=97 uptime=333730.34 unix=1796011223
+ 4515953 6759951542 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3494994216 bytes (66249459 packets)
+	TX: 3816155762 bytes (73600587 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=98 uptime=333731.35 unix=1796011224
+ 4658757 6974095462 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3711241858 bytes (66392332 packets)
+	TX: 3819468608 bytes (73650617 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=99 uptime=333732.36 unix=1796011225
+ 4759774 7125493895 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863311155 bytes (66492858 packets)
+	TX: 3821883879 bytes (73687227 packets)
+	signal: -43 dBm
+	rx bitrate: 2467.5 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=100 uptime=333733.36 unix=1796011226
+ 4759824 7125506815 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863324775 bytes (66492908 packets)
+	TX: 3821897499 bytes (73687277 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=101 uptime=333734.37 unix=1796011227
+ 4759874 7125519735 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863338395 bytes (66492958 packets)
+	TX: 3821911253 bytes (73687328 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=102 uptime=333735.37 unix=1796011228
+ 4759927 7125532811 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863352213 bytes (66493011 packets)
+	TX: 3821924873 bytes (73687378 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=103 uptime=333736.38 unix=1796011229
+ 4759977 7125545731 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863365833 bytes (66493061 packets)
+	TX: 3821938627 bytes (73687429 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=104 uptime=333737.39 unix=1796011230
+ 4760029 7125558755 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863379585 bytes (66493113 packets)
+	TX: 3821952247 bytes (73687479 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=105 uptime=333738.39 unix=1796011231
+ 4760079 7125571675 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863393279 bytes (66493164 packets)
+	TX: 3821966075 bytes (73687531 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=106 uptime=333739.40 unix=1796011232
+ 4760133 7125585835 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863408195 bytes (66493218 packets)
+	TX: 3821980991 bytes (73687585 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=107 uptime=333740.40 unix=1796011233
+ 4760188 7125599015 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863422145 bytes (66493273 packets)
+	TX: 3821994811 bytes (73687637 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=108 uptime=333741.41 unix=1796011234
+ 4760242 7125612143 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863436029 bytes (66493327 packets)
+	TX: 3822008431 bytes (73687687 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=109 uptime=333742.43 unix=1796011236
+ 4760296 7125625271 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863449913 bytes (66493381 packets)
+	TX: 3822022185 bytes (73687738 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=110 uptime=333743.44 unix=1796011237
+ 4760347 7125638243 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863463599 bytes (66493432 packets)
+	TX: 3822035805 bytes (73687788 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=111 uptime=333744.45 unix=1796011238
+ 4760397 7125651163 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863477219 bytes (66493482 packets)
+	TX: 3822049559 bytes (73687839 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=112 uptime=333745.46 unix=1796011239
+ 4760447 7125664083 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863490839 bytes (66493532 packets)
+	TX: 3822063179 bytes (73687889 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=113 uptime=333746.47 unix=1796011240
+ 4760498 7125677055 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863504615 bytes (66493584 packets)
+	TX: 3822077023 bytes (73687941 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=114 uptime=333747.48 unix=1796011241
+ 4760551 7125690131 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863518433 bytes (66493637 packets)
+	TX: 3822090643 bytes (73687991 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=115 uptime=333748.49 unix=1796011242
+ 4760602 7125703103 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863533571 bytes (66493694 packets)
+	TX: 3822105783 bytes (73688047 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=116 uptime=333749.51 unix=1796011243
+ 4760657 7125717315 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863547191 bytes (66493744 packets)
+	TX: 3822119469 bytes (73688098 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=117 uptime=333750.52 unix=1796011244
+ 4760712 7125730495 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863561141 bytes (66493799 packets)
+	TX: 3822133223 bytes (73688149 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=118 uptime=333751.53 unix=1796011245
+ 4760762 7125743415 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3863574761 bytes (66493849 packets)
+	TX: 3822146843 bytes (73688199 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=119 uptime=333752.54 unix=1796011246
+ 4783355 7159434781 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3897978401 bytes (66516704 packets)
+	TX: 3822670227 bytes (73695970 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=120 uptime=333753.55 unix=1796011247
+ 4836185 7238214021 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3977331417 bytes (66569424 packets)
+	TX: 3823766435 bytes (73712441 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=121 uptime=333754.56 unix=1796011248
+ 4888806 7316682545 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 4056620149 bytes (66622102 packets)
+	TX: 3824857087 bytes (73728808 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=122 uptime=333755.57 unix=1796011249
+ 4941481 7395229285 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 4135699705 bytes (66674640 packets)
+	TX: 3825868081 bytes (73743969 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=123 uptime=333756.58 unix=1796011250
+ 4994041 7473604861 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 4215109623 bytes (66727399 packets)
+	TX: 3826878237 bytes (73759115 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=124 uptime=333757.59 unix=1796011251
+ 5046779 7552244661 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 4294322127 bytes (66780027 packets)
+	TX: 3827967765 bytes (73775450 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=125 uptime=333758.61 unix=1796011252
+ 5099321 7630589917 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 78632453 bytes (66832700 packets)
+	TX: 3829006031 bytes (73791023 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 2467.5 MBit/s
+sample=126 uptime=333759.61 unix=1796011253
+ 5152079 7709261157 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 158150495 bytes (66885529 packets)
+	TX: 3830046011 bytes (73806621 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=127 uptime=333760.63 unix=1796011254
+ 5204910 7788040449 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 237232017 bytes (66938072 packets)
+	TX: 3831054015 bytes (73821751 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=128 uptime=333761.64 unix=1796011255
+ 5257602 7866614025 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 316641935 bytes (66990831 packets)
+	TX: 3832056681 bytes (73836785 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=129 uptime=333762.65 unix=1796011256
+ 5333984 7980830080 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 432452452 bytes (67067558 packets)
+	TX: 3833409641 bytes (73857117 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=130 uptime=333763.66 unix=1796011257
+ 5468313 8182261500 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 635929504 bytes (67201996 packets)
+	TX: 3835374199 bytes (73886747 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=131 uptime=333764.67 unix=1796011258
+ 5620279 8410148420 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 865881874 bytes (67353921 packets)
+	TX: 3838005901 bytes (73926470 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=132 uptime=333765.68 unix=1796011259
+ 5772477 8638378996 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1096424902 bytes (67506239 packets)
+	TX: 3840600097 bytes (73965629 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=133 uptime=333766.69 unix=1796011260
+ 5916872 8854909416 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1315076850 bytes (67650701 packets)
+	TX: 3843712935 bytes (74012639 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=134 uptime=333767.70 unix=1796011261
+ 6064106 9075693576 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1540046486 bytes (67799339 packets)
+	TX: 3846907199 bytes (74060877 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=135 uptime=333768.72 unix=1796011262
+ 6213272 9299377600 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1763278210 bytes (67946825 packets)
+	TX: 3850082575 bytes (74108853 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=136 uptime=333769.73 unix=1796011263
+ 6356242 9513770520 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 1979917978 bytes (68089957 packets)
+	TX: 3853145913 bytes (74155104 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=137 uptime=333770.74 unix=1796011264
+ 6502915 9733717940 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2201790130 bytes (68236545 packets)
+	TX: 3856253697 bytes (74202045 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=138 uptime=333771.75 unix=1796011265
+ 6647056 9949865912 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2419824358 bytes (68380599 packets)
+	TX: 3859356813 bytes (74248903 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=139 uptime=333772.76 unix=1796011266
+ 6793427 10169360332 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2641475466 bytes (68527041 packets)
+	TX: 3862397925 bytes (74294830 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=140 uptime=333773.77 unix=1796011267
+ 6940437 10389813252 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 2863986526 bytes (68674051 packets)
+	TX: 3865399091 bytes (74340152 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=141 uptime=333774.78 unix=1796011268
+ 7085236 10606949672 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3082904864 bytes (68818688 packets)
+	TX: 3868405739 bytes (74385553 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=142 uptime=333775.79 unix=1796011269
+ 7228388 10821612696 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3299724930 bytes (68961941 packets)
+	TX: 3871472989 bytes (74431875 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=143 uptime=333776.80 unix=1796011270
+ 7280369 10899458111 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377597097 bytes (69013459 packets)
+	TX: 3872648707 bytes (74449690 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=144 uptime=333777.80 unix=1796011271
+ 7280422 10899471187 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377610915 bytes (69013512 packets)
+	TX: 3872662461 bytes (74449741 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=145 uptime=333778.81 unix=1796011272
+ 7280474 10899484211 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377624741 bytes (69013565 packets)
+	TX: 3872676155 bytes (74449792 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=146 uptime=333779.82 unix=1796011273
+ 7280525 10899497183 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377638427 bytes (69013616 packets)
+	TX: 3872689909 bytes (74449843 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=147 uptime=333780.82 unix=1796011274
+ 7280576 10899510155 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377652113 bytes (69013667 packets)
+	TX: 3872703529 bytes (74449893 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=148 uptime=333781.83 unix=1796011275
+ 7280627 10899523127 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377665799 bytes (69013718 packets)
+	TX: 3872717283 bytes (74449944 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=149 uptime=333782.83 unix=1796011276
+ 7280679 10899536151 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377679551 bytes (69013770 packets)
+	TX: 3872730903 bytes (74449994 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=150 uptime=333783.84 unix=1796011277
+ 7280733 10899549279 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377693435 bytes (69013824 packets)
+	TX: 3872744657 bytes (74450045 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=151 uptime=333784.85 unix=1796011278
+ 7280788 10899562459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377707385 bytes (69013879 packets)
+	TX: 3872758277 bytes (74450095 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=152 uptime=333785.86 unix=1796011279
+ 7280840 10899575483 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377721137 bytes (69013931 packets)
+	TX: 3872772031 bytes (74450146 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=153 uptime=333786.87 unix=1796011280
+ 7280892 10899588507 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377734889 bytes (69013983 packets)
+	TX: 3872785651 bytes (74450196 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=154 uptime=333787.88 unix=1796011281
+ 7280944 10899601531 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377748641 bytes (69014035 packets)
+	TX: 3872799405 bytes (74450247 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=155 uptime=333788.89 unix=1796011282
+ 7280994 10899614451 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377763491 bytes (69014088 packets)
+	TX: 3872813099 bytes (74450298 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=156 uptime=333789.90 unix=1796011283
+ 7281051 10899628767 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377777375 bytes (69014142 packets)
+	TX: 3872828141 bytes (74450353 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=157 uptime=333790.91 unix=1796011284
+ 7281102 10899641739 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377791061 bytes (69014193 packets)
+	TX: 3872841761 bytes (74450403 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=158 uptime=333791.93 unix=1796011285
+ 7281154 10899654763 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377805045 bytes (69014249 packets)
+	TX: 3872855747 bytes (74450458 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=159 uptime=333792.94 unix=1796011286
+ 7281205 10899667735 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377818731 bytes (69014300 packets)
+	TX: 3872869367 bytes (74450508 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=160 uptime=333793.95 unix=1796011287
+ 7281257 10899680759 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377832483 bytes (69014352 packets)
+	TX: 3872883121 bytes (74450559 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=161 uptime=333794.96 unix=1796011288
+ 7281309 10899693783 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377846235 bytes (69014404 packets)
+	TX: 3872896741 bytes (74450609 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=162 uptime=333795.97 unix=1796011289
+ 7281363 10899706911 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377860119 bytes (69014458 packets)
+	TX: 3872910495 bytes (74450660 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=163 uptime=333796.98 unix=1796011290
+ 7281414 10899719883 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377873805 bytes (69014509 packets)
+	TX: 3872924115 bytes (74450710 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=164 uptime=333797.99 unix=1796011291
+ 7281467 10899732959 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377888853 bytes (69014565 packets)
+	TX: 3872938009 bytes (74450763 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=165 uptime=333799.00 unix=1796011292
+ 7281525 10899747327 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377902877 bytes (69014621 packets)
+	TX: 3872952925 bytes (74450817 packets)
+	signal: -43 dBm
+	rx bitrate: 2467.5 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=166 uptime=333800.01 unix=1796011293
+ 7281579 10899760455 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377916761 bytes (69014675 packets)
+	TX: 3872966679 bytes (74450868 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=167 uptime=333801.02 unix=1796011294
+ 7281631 10899773479 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377930513 bytes (69014727 packets)
+	TX: 3872980299 bytes (74450918 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=168 uptime=333802.03 unix=1796011295
+ 7281682 10899786451 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377944199 bytes (69014778 packets)
+	TX: 3872994053 bytes (74450969 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=169 uptime=333803.05 unix=1796011296
+ 7281735 10899799527 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377958017 bytes (69014831 packets)
+	TX: 3873007673 bytes (74451019 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=170 uptime=333804.06 unix=1796011297
+ 7281788 10899812603 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377971835 bytes (69014884 packets)
+	TX: 3873021427 bytes (74451070 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=171 uptime=333805.07 unix=1796011298
+ 7281841 10899825679 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377985653 bytes (69014937 packets)
+	TX: 3873035047 bytes (74451120 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=172 uptime=333806.08 unix=1796011299
+ 7281894 10899838755 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3377999471 bytes (69014990 packets)
+	TX: 3873048801 bytes (74451171 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=173 uptime=333807.09 unix=1796011300
+ 7281945 10899851727 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378014387 bytes (69015044 packets)
+	TX: 3873062495 bytes (74451222 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=174 uptime=333808.10 unix=1796011301
+ 7282003 10899866095 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378028337 bytes (69015099 packets)
+	TX: 3873077537 bytes (74451277 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=175 uptime=333809.11 unix=1796011302
+ 7282056 10899879171 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378042245 bytes (69015153 packets)
+	TX: 3873091247 bytes (74451328 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=176 uptime=333810.12 unix=1796011303
+ 7282107 10899892143 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378055931 bytes (69015204 packets)
+	TX: 3873105001 bytes (74451379 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=177 uptime=333811.13 unix=1796011304
+ 7282163 10899905375 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378070037 bytes (69015261 packets)
+	TX: 3873118711 bytes (74451430 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=178 uptime=333812.14 unix=1796011305
+ 7282215 10899918399 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378083789 bytes (69015313 packets)
+	TX: 3873132465 bytes (74451481 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=179 uptime=333813.15 unix=1796011306
+ 7282269 10899931527 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378097673 bytes (69015367 packets)
+	TX: 3873146085 bytes (74451531 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=180 uptime=333814.17 unix=1796011307
+ 7282321 10899944551 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378111425 bytes (69015419 packets)
+	TX: 3873159839 bytes (74451582 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=181 uptime=333815.18 unix=1796011308
+ 7282373 10899957575 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378125177 bytes (69015471 packets)
+	TX: 3873173459 bytes (74451632 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=182 uptime=333816.19 unix=1796011309
+ 7282425 10899970599 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378139003 bytes (69015524 packets)
+	TX: 3873187213 bytes (74451683 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=183 uptime=333817.20 unix=1796011310
+ 7282485 10899985071 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378154241 bytes (69015583 packets)
+	TX: 3873201105 bytes (74451737 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=184 uptime=333818.21 unix=1796011311
+ 7282537 10899998095 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378167993 bytes (69015635 packets)
+	TX: 3873214859 bytes (74451788 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=185 uptime=333819.22 unix=1796011312
+ 7282590 10900011171 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378181811 bytes (69015688 packets)
+	TX: 3873228479 bytes (74451838 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=186 uptime=333820.23 unix=1796011313
+ 7282642 10900024195 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378195563 bytes (69015740 packets)
+	TX: 3873242233 bytes (74451889 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=187 uptime=333821.24 unix=1796011314
+ 7282698 10900037427 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378209579 bytes (69015796 packets)
+	TX: 3873255853 bytes (74451939 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=188 uptime=333822.26 unix=1796011315
+ 7282751 10900050503 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378223397 bytes (69015849 packets)
+	TX: 3873269607 bytes (74451990 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=189 uptime=333823.27 unix=1796011316
+ 7282805 10900063631 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378237545 bytes (69015905 packets)
+	TX: 3873283361 bytes (74452041 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=190 uptime=333824.28 unix=1796011317
+ 7282858 10900076707 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378251363 bytes (69015958 packets)
+	TX: 3873297115 bytes (74452092 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=191 uptime=333825.29 unix=1796011318
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305287 bytes (74452122 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=192 uptime=333826.30 unix=1796011319
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305421 bytes (74452123 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=193 uptime=333827.31 unix=1796011320
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305421 bytes (74452123 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=194 uptime=333828.32 unix=1796011321
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305555 bytes (74452124 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=195 uptime=333829.33 unix=1796011322
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305555 bytes (74452124 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=196 uptime=333830.34 unix=1796011323
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305689 bytes (74452125 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=197 uptime=333831.35 unix=1796011324
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305689 bytes (74452125 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=198 uptime=333832.36 unix=1796011325
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305823 bytes (74452126 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=199 uptime=333833.38 unix=1796011326
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259535 bytes (69015988 packets)
+	TX: 3873305823 bytes (74452126 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=200 uptime=333834.39 unix=1796011327
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259667 bytes (69015990 packets)
+	TX: 3873305957 bytes (74452127 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=201 uptime=333835.40 unix=1796011328
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259667 bytes (69015990 packets)
+	TX: 3873305957 bytes (74452127 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=202 uptime=333836.41 unix=1796011329
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259667 bytes (69015990 packets)
+	TX: 3873306091 bytes (74452128 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=203 uptime=333837.42 unix=1796011331
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259667 bytes (69015990 packets)
+	TX: 3873306091 bytes (74452128 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=204 uptime=333838.43 unix=1796011332
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306299 bytes (74452130 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=205 uptime=333839.44 unix=1796011333
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306299 bytes (74452130 packets)
+	signal: -42 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=206 uptime=333840.45 unix=1796011334
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306433 bytes (74452131 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=207 uptime=333841.46 unix=1796011335
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306433 bytes (74452131 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=208 uptime=333842.47 unix=1796011336
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306567 bytes (74452132 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=209 uptime=333843.48 unix=1796011337
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306567 bytes (74452132 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=210 uptime=333844.49 unix=1796011338
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306701 bytes (74452133 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=211 uptime=333845.50 unix=1796011339
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306701 bytes (74452133 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=212 uptime=333846.52 unix=1796011340
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306835 bytes (74452134 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=213 uptime=333847.53 unix=1796011341
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306835 bytes (74452134 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=214 uptime=333848.54 unix=1796011342
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306969 bytes (74452135 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=215 uptime=333849.55 unix=1796011343
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873306969 bytes (74452135 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 6376.0 MBit/s
+sample=216 uptime=333850.56 unix=1796011344
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873307103 bytes (74452136 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=217 uptime=333851.57 unix=1796011345
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873307103 bytes (74452136 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=218 uptime=333852.58 unix=1796011346
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259741 bytes (69015991 packets)
+	TX: 3873307237 bytes (74452137 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=219 uptime=333853.59 unix=1796011347
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259973 bytes (69015995 packets)
+	TX: 3873307469 bytes (74452141 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=220 uptime=333854.60 unix=1796011348
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259973 bytes (69015995 packets)
+	TX: 3873307603 bytes (74452142 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=221 uptime=333855.62 unix=1796011349
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259973 bytes (69015995 packets)
+	TX: 3873307603 bytes (74452142 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=222 uptime=333856.63 unix=1796011350
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259973 bytes (69015995 packets)
+	TX: 3873307737 bytes (74452143 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=223 uptime=333857.64 unix=1796011351
+ 7282888 10900084459 ACCEPT     tcp  --  wmbhsta0 *       10.98.98.1           10.98.98.2           multiport dports 5202,5203,5204,5205,5206 /* ca-bh6-field */
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378259973 bytes (69015995 packets)
+	TX: 3873307737 bytes (74452143 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=224 uptime=333858.65 unix=1796011352
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260047 bytes (69015996 packets)
+	TX: 3873307945 bytes (74452145 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=225 uptime=333859.66 unix=1796011353
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260047 bytes (69015996 packets)
+	TX: 3873307945 bytes (74452145 packets)
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=226 uptime=333860.67 unix=1796011354
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260047 bytes (69015996 packets)
+	TX: 3873308079 bytes (74452146 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=227 uptime=333861.68 unix=1796011355
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260047 bytes (69015996 packets)
+	TX: 3873308079 bytes (74452146 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=228 uptime=333862.69 unix=1796011356
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260047 bytes (69015996 packets)
+	TX: 3873308213 bytes (74452147 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=229 uptime=333863.70 unix=1796011357
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308297 bytes (74452149 packets)
+	signal: -43 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=230 uptime=333864.72 unix=1796011358
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308431 bytes (74452150 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=231 uptime=333865.73 unix=1796011359
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308431 bytes (74452150 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=232 uptime=333866.74 unix=1796011360
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308565 bytes (74452151 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=233 uptime=333867.75 unix=1796011361
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308565 bytes (74452151 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=234 uptime=333868.76 unix=1796011362
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308699 bytes (74452152 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=235 uptime=333869.77 unix=1796011363
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260131 bytes (69015998 packets)
+	TX: 3873308699 bytes (74452152 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=236 uptime=333870.78 unix=1796011364
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260221 bytes (69015999 packets)
+	TX: 3873308923 bytes (74452154 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=237 uptime=333871.79 unix=1796011365
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260221 bytes (69015999 packets)
+	TX: 3873308923 bytes (74452154 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=238 uptime=333872.80 unix=1796011366
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260311 bytes (69016000 packets)
+	TX: 3873309147 bytes (74452156 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=239 uptime=333873.81 unix=1796011367
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260311 bytes (69016000 packets)
+	TX: 3873309147 bytes (74452156 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=240 uptime=333874.83 unix=1796011368
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260311 bytes (69016000 packets)
+	TX: 3873309281 bytes (74452157 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=241 uptime=333875.84 unix=1796011369
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260311 bytes (69016000 packets)
+	TX: 3873309415 bytes (74452158 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=242 uptime=333876.85 unix=1796011370
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260409 bytes (69016001 packets)
+	TX: 3873309513 bytes (74452159 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=243 uptime=333877.86 unix=1796011371
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260409 bytes (69016001 packets)
+	TX: 3873309647 bytes (74452160 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=244 uptime=333878.87 unix=1796011372
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260409 bytes (69016001 packets)
+	TX: 3873309647 bytes (74452160 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=245 uptime=333879.88 unix=1796011373
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260409 bytes (69016001 packets)
+	TX: 3873309781 bytes (74452161 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=246 uptime=333880.90 unix=1796011374
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260409 bytes (69016001 packets)
+	TX: 3873309781 bytes (74452161 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=247 uptime=333881.91 unix=1796011375
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260409 bytes (69016001 packets)
+	TX: 3873309915 bytes (74452162 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=248 uptime=333882.92 unix=1796011376
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260507 bytes (69016002 packets)
+	TX: 3873310013 bytes (74452163 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=249 uptime=333883.93 unix=1796011377
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260605 bytes (69016003 packets)
+	TX: 3873310245 bytes (74452165 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=250 uptime=333884.94 unix=1796011378
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310379 bytes (74452166 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=251 uptime=333885.95 unix=1796011379
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310513 bytes (74452167 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=252 uptime=333886.97 unix=1796011380
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310513 bytes (74452167 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=253 uptime=333887.98 unix=1796011381
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310647 bytes (74452168 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=254 uptime=333888.99 unix=1796011382
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310647 bytes (74452168 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=255 uptime=333890.00 unix=1796011383
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310781 bytes (74452169 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=256 uptime=333891.01 unix=1796011384
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310781 bytes (74452169 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=257 uptime=333892.02 unix=1796011385
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310915 bytes (74452170 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=258 uptime=333893.03 unix=1796011386
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873310915 bytes (74452170 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=259 uptime=333894.04 unix=1796011387
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311049 bytes (74452171 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=260 uptime=333895.05 unix=1796011388
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311049 bytes (74452171 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=261 uptime=333896.06 unix=1796011389
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311183 bytes (74452172 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=262 uptime=333897.07 unix=1796011390
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311183 bytes (74452172 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=263 uptime=333898.09 unix=1796011391
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311317 bytes (74452173 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=264 uptime=333899.10 unix=1796011392
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311317 bytes (74452173 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=265 uptime=333900.11 unix=1796011393
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311451 bytes (74452174 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=266 uptime=333901.12 unix=1796011394
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311451 bytes (74452174 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=267 uptime=333902.13 unix=1796011395
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311585 bytes (74452175 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=268 uptime=333903.14 unix=1796011396
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260869 bytes (69016005 packets)
+	TX: 3873311585 bytes (74452175 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=269 uptime=333904.15 unix=1796011397
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260943 bytes (69016006 packets)
+	TX: 3873311793 bytes (74452177 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=270 uptime=333905.16 unix=1796011398
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260943 bytes (69016006 packets)
+	TX: 3873311793 bytes (74452177 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=271 uptime=333906.17 unix=1796011399
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260943 bytes (69016006 packets)
+	TX: 3873311927 bytes (74452178 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=272 uptime=333907.18 unix=1796011400
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260943 bytes (69016006 packets)
+	TX: 3873311927 bytes (74452178 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=273 uptime=333908.19 unix=1796011401
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378260943 bytes (69016006 packets)
+	TX: 3873312061 bytes (74452179 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=274 uptime=333909.20 unix=1796011402
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261027 bytes (69016008 packets)
+	TX: 3873312145 bytes (74452181 packets)
+	signal: -43 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=275 uptime=333910.22 unix=1796011403
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261027 bytes (69016008 packets)
+	TX: 3873312279 bytes (74452182 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=276 uptime=333911.23 unix=1796011404
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261027 bytes (69016008 packets)
+	TX: 3873312279 bytes (74452182 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=277 uptime=333912.24 unix=1796011405
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261027 bytes (69016008 packets)
+	TX: 3873312413 bytes (74452183 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=278 uptime=333913.25 unix=1796011406
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261027 bytes (69016008 packets)
+	TX: 3873312413 bytes (74452183 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=279 uptime=333914.26 unix=1796011407
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261027 bytes (69016008 packets)
+	TX: 3873312547 bytes (74452184 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=280 uptime=333915.27 unix=1796011408
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261201 bytes (69016011 packets)
+	TX: 3873312721 bytes (74452187 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=281 uptime=333916.28 unix=1796011409
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873312913 bytes (74452189 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=282 uptime=333917.29 unix=1796011410
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873312913 bytes (74452189 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=283 uptime=333918.30 unix=1796011411
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873313047 bytes (74452190 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=284 uptime=333919.31 unix=1796011412
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873313047 bytes (74452190 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=285 uptime=333920.32 unix=1796011413
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873313181 bytes (74452191 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=286 uptime=333921.33 unix=1796011414
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873313181 bytes (74452191 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=287 uptime=333922.35 unix=1796011415
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261259 bytes (69016012 packets)
+	TX: 3873313315 bytes (74452192 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=288 uptime=333923.36 unix=1796011416
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313389 bytes (74452193 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=289 uptime=333924.37 unix=1796011417
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313523 bytes (74452194 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=290 uptime=333925.38 unix=1796011418
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313523 bytes (74452194 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=291 uptime=333926.39 unix=1796011419
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313657 bytes (74452195 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=292 uptime=333927.41 unix=1796011420
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313657 bytes (74452195 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=293 uptime=333928.42 unix=1796011421
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313791 bytes (74452196 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=294 uptime=333929.43 unix=1796011423
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261333 bytes (69016013 packets)
+	TX: 3873313791 bytes (74452196 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=295 uptime=333930.44 unix=1796011424
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261423 bytes (69016014 packets)
+	TX: 3873314015 bytes (74452198 packets)
+	signal: -42 dBm
+	rx bitrate: 1987.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=296 uptime=333931.45 unix=1796011425
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261423 bytes (69016014 packets)
+	TX: 3873314015 bytes (74452198 packets)
+	signal: -42 dBm
+	rx bitrate: 1987.2 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=297 uptime=333932.46 unix=1796011426
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314239 bytes (74452200 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=298 uptime=333933.47 unix=1796011427
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314239 bytes (74452200 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=299 uptime=333934.48 unix=1796011428
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314373 bytes (74452201 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=300 uptime=333935.49 unix=1796011429
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314373 bytes (74452201 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=301 uptime=333936.50 unix=1796011430
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314507 bytes (74452202 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=302 uptime=333937.51 unix=1796011431
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314507 bytes (74452202 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=303 uptime=333938.53 unix=1796011432
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314641 bytes (74452203 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=304 uptime=333939.54 unix=1796011433
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314641 bytes (74452203 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=305 uptime=333940.55 unix=1796011434
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314775 bytes (74452204 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=306 uptime=333941.56 unix=1796011435
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314775 bytes (74452204 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=307 uptime=333942.57 unix=1796011436
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314909 bytes (74452205 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=308 uptime=333943.58 unix=1796011437
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261513 bytes (69016015 packets)
+	TX: 3873314909 bytes (74452205 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=309 uptime=333944.59 unix=1796011438
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261777 bytes (69016017 packets)
+	TX: 3873315177 bytes (74452207 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=310 uptime=333945.60 unix=1796011439
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261777 bytes (69016017 packets)
+	TX: 3873315177 bytes (74452207 packets)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=311 uptime=333946.61 unix=1796011440
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261777 bytes (69016017 packets)
+	TX: 3873315311 bytes (74452208 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=312 uptime=333947.63 unix=1796011441
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261777 bytes (69016017 packets)
+	TX: 3873315311 bytes (74452208 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=313 uptime=333948.63 unix=1796011442
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261777 bytes (69016017 packets)
+	TX: 3873315445 bytes (74452209 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=314 uptime=333949.65 unix=1796011443
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261819 bytes (69016018 packets)
+	TX: 3873315487 bytes (74452210 packets)
+	signal: -43 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=315 uptime=333950.66 unix=1796011444
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261819 bytes (69016018 packets)
+	TX: 3873315621 bytes (74452211 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=316 uptime=333951.67 unix=1796011445
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261819 bytes (69016018 packets)
+	TX: 3873315621 bytes (74452211 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=317 uptime=333952.68 unix=1796011446
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261819 bytes (69016018 packets)
+	TX: 3873315755 bytes (74452212 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=318 uptime=333953.69 unix=1796011447
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261819 bytes (69016018 packets)
+	TX: 3873315755 bytes (74452212 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+sample=319 uptime=333954.70 unix=1796011448
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	RX: 3378261819 bytes (69016018 packets)
+	TX: 3873315889 bytes (74452213 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s

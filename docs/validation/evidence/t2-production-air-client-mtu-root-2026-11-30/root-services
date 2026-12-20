@@ -1,0 +1,13 @@
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][WDS][HT][VHT][HE]
+ready vlan=eth0.4091 index=215 wds=ath4.sta1 bridge=cint88 deadline=317785
+tcp        0      0 198.18.88.4:5202        0.0.0.0:*               LISTEN
+DHCP_READY namespace=cdnscint88 server=198.18.88.4/29 bridge=cint88 veth=cdvcint88 client=02:ca:fe:88:00:03 reserved=198.18.88.3
+Mon Nov 30 01:56:17 UTC 2026
+eth0 mtu=1500
+ath4 mtu=1500
+ath4.sta1 mtu=1500
+cint88 mtu=1500
+eth0.4091 mtu=1500
+cdvcint88 mtu=1500
+8: cdpcint88@if216: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000\    link/ether 02:cd:32:87:cb:88 brd ff:ff:ff:ff:ff:ff link-netnsid 0
+ROOT_LINKS_MTU_VERIFIED

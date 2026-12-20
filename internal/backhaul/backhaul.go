@@ -1,8 +1,8 @@
 //go:build linux
 
-// Package backhaul forms wmeshd's own wireless backhaul STA link in-process,
-// using only standard Linux wireless interfaces — no QCA vendor command and no
-// shelling out. It is the compiled form of the path proven on the target
+// Package backhaul forms the daemon's wireless STA link with nl80211 and a
+// supplicant control socket. Opt-in QSDK Multi-AP stations also require
+// vendor VIF role configuration. The core path was proven on the target
 // (research/BACKHAUL-FORMATION.md): create a managed (station) vdev via
 // NL80211_CMD_NEW_INTERFACE, hand it to the already-running global
 // wpa_supplicant with INTERFACE_ADD, configure a WPA3-SAE network over the
@@ -33,12 +33,13 @@ import (
 // Link is a formed (or forming) backhaul STA link. It keeps the global-socket
 // connection and the interface name so the link can be queried and torn down.
 type Link struct {
-	cfg     Config
-	ifindex int
-	netID   string
-	ifpfx   string     // "IFNAME=<if> " — routes a command to the iface over the global socket
-	mu      sync.Mutex // serializes control requests with Detach/Teardown
-	g       *hostapd.Conn
+	cfg       Config
+	ifindex   int
+	netID     string
+	ifpfx     string     // "IFNAME=<if> " — routes a command to the iface over the global socket
+	mu        sync.Mutex // serializes control requests with Detach/Teardown
+	g         *hostapd.Conn
+	retryPath string // pending reconnect after an ambiguous control request
 }
 
 var errDetached = errors.New("backhaul: link is detached")
@@ -49,28 +50,53 @@ func (l *Link) request(cmd string, timeout time.Duration) (string, error) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.requestLocked(cmd, timeout)
+}
+
+func (l *Link) requestLocked(cmd string, timeout time.Duration) (string, error) {
 	if l.g == nil {
-		return "", errDetached
+		if l.retryPath == "" {
+			return "", errDetached
+		}
+		g, err := hostapd.Open(l.retryPath)
+		if err != nil {
+			return "", err
+		}
+		l.g, l.retryPath = g, ""
 	}
-	return l.g.Request(cmd, timeout)
+	reply, err := l.g.Request(cmd, timeout)
+	if err != nil {
+		// Supplicant datagrams have no request IDs. Abandon this local
+		// address so a late reply cannot acknowledge a different command.
+		// The original command may have succeeded and must not be replayed.
+		l.retryPath = l.g.Path()
+		l.g.Close()
+		l.g = nil
+	}
+	return reply, err
 }
 
 func (l *Link) requestOK(cmd string, timeout time.Duration) error {
-	if l == nil {
-		return errDetached
+	reply, err := l.request(cmd, timeout)
+	if err != nil {
+		return err
 	}
+	if strings.TrimSpace(reply) != "OK" {
+		return fmt.Errorf("%w: command not acknowledged", hostapd.ErrRequest)
+	}
+	return nil
+}
+
+func (l *Link) attached() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.g == nil {
-		return errDetached
-	}
-	return l.g.RequestOK(cmd, timeout)
+	return l.g != nil || l.retryPath != ""
 }
 
 // Form creates the vdev, adopts it into the running global supplicant, applies
 // the SAE network and waits up to timeout for association. On any failure it
 // rolls back what it created (network, interface adoption, vdev).
-func Form(cfg Config, timeout time.Duration) (*Link, error) {
+func Form(cfg Config, timeout time.Duration) (_ *Link, formErr error) {
 	cfg = cfg.withDefaults()
 	if cfg.IfName == "" || cfg.SSID == "" || cfg.SAEPassword == "" {
 		return nil, errors.New("backhaul: IfName, SSID and SAEPassword are required")
@@ -82,41 +108,108 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 		timeout = 15 * time.Second
 	}
 
-	// 1. Create the managed vdev and bring it up.
-	if err := createVdev(cfg.Phy, cfg.IfName, cfg.FourAddr); err != nil {
-		return nil, err
-	}
+	// 1. A normal WDS station outlives its netlink socket. Keep its actual
+	// creation receipt through setup; never substitute a new occupant of
+	// the configured name if bring-up or supplicant configuration fails.
 	l := &Link{cfg: cfg, ifpfx: "IFNAME=" + cfg.IfName + " "}
+	var created nl80211.Interface
+	var registrationAdded bool
+	var err error
+	if cfg.FourAddr {
+		l.g, err = hostapd.Open(cfg.GlobalCtrl)
+		if err != nil {
+			return nil, fmt.Errorf("backhaul: open global supplicant: %w", err)
+		}
+		registered, err := mloRegistered(l.g.Request, cfg.IfName)
+		if err != nil || registered {
+			l.Detach()
+			return nil, fmt.Errorf("backhaul: WDS supplicant slot %s unavailable", cfg.IfName)
+		}
+		created, err = nl80211.NewPersistentFourAddrStation(cfg.Phy, cfg.IfName)
+		if err != nil {
+			l.Detach()
+			return nil, fmt.Errorf("backhaul: create WDS station %s: %w", cfg.IfName, err)
+		}
+		l.ifindex = created.Ifindex
+		if err := nl80211.SetCreatedStationUp(created); err != nil {
+			l.Detach()
+			return nil, errors.Join(err, nl80211.RemoveIdleCreatedStation(created, true))
+		}
+	} else {
+		if err := createVdev(cfg.Phy, cfg.IfName); err != nil {
+			return nil, err
+		}
+	}
 	ok := false
 	defer func() {
 		if !ok {
-			l.Teardown()
+			if created.Ifindex > 0 {
+				formErr = errors.Join(formErr, l.rollbackCreatedWDS(created, registrationAdded))
+			} else {
+				l.Teardown()
+			}
 		}
 	}()
-
-	ifindex, err := nlwifi.IfIndex(cfg.IfName)
-	if err != nil {
-		return nil, fmt.Errorf("backhaul: resolve ifindex %s: %w", cfg.IfName, err)
+	if cfg.FourAddr {
+		current, err := nl80211.ReadCreatedStation(created)
+		if err != nil {
+			return nil, err
+		}
+		if !current.HaveFourAddr || current.InvalidFourAddr || !current.FourAddr {
+			return nil, errors.New("backhaul: WDS station lost four-address mode on bring-up")
+		}
+	} else {
+		l.ifindex, err = nlwifi.IfIndex(cfg.IfName)
+		if err != nil {
+			return nil, fmt.Errorf("backhaul: resolve ifindex %s: %w", cfg.IfName, err)
+		}
 	}
-	l.ifindex = ifindex
+
+	// Apply QSDK's native Multi-AP role only to the STA just created by
+	// this transaction. Other nl80211 drivers use the standard profile.
+	qsdkMesh := ""
+	if cfg.MultiAPBackhaul {
+		qsdkMesh = findTool("cfg80211tool_mesh")
+		if qsdkMesh != "" {
+			if err := ConfigureQSDKMultiAPStation(cfg.IfName); err != nil {
+				return nil, err
+			}
+		}
+	}
 
 	// 2. Adopt the vdev into the running global supplicant.
-	g, err := hostapd.Open(cfg.GlobalCtrl)
-	if err != nil {
-		return nil, fmt.Errorf("backhaul: open global supplicant %s: %w", cfg.GlobalCtrl, err)
+	if l.g == nil {
+		l.g, err = hostapd.Open(cfg.GlobalCtrl)
+		if err != nil {
+			return nil, fmt.Errorf("backhaul: open global supplicant %s: %w", cfg.GlobalCtrl, err)
+		}
 	}
-	l.g = g
-	if err := g.RequestOK(interfaceAddCmd(cfg.IfName, cfg.CtrlDir), 3*time.Second); err != nil {
-		// A pre-existing adoption answers with an error we tolerate; anything
-		// else is fatal. Probe with a STATUS to decide.
-		if _, serr := g.Request(l.ifpfx+"STATUS", 2*time.Second); serr != nil {
+	if err := l.requestOK(interfaceAddCmd(cfg.IfName, cfg.CtrlDir), 3*time.Second); err != nil {
+		// Existing three-address deployments can find the interface already
+		// adopted. A fresh WDS formation requires an explicit successful ADD.
+		if cfg.FourAddr {
 			return nil, fmt.Errorf("backhaul: INTERFACE_ADD %s: %w", cfg.IfName, err)
 		}
+		if _, serr := l.Observe(); serr != nil {
+			return nil, fmt.Errorf("backhaul: INTERFACE_ADD %s: %w", cfg.IfName, err)
+		}
+	} else {
+		registrationAdded = true
 	}
 
 	// 3. Configure the SAE network over the interface (via the global socket).
-	_ = g.RequestOK(l.ifpfx+"SET sae_pwe 2", 2*time.Second) // 6 GHz needs H2E; best effort
-	reply, err := g.Request(l.ifpfx+"ADD_NETWORK", 3*time.Second)
+	if qsdkMesh != "" {
+		if err := l.requestOK(l.ifpfx+"SET sae_pwe 1", 2*time.Second); err != nil {
+			return nil, fmt.Errorf("backhaul: enable H2E on owned Multi-AP station: %w", err)
+		}
+		pwe, err := l.request(l.ifpfx+"GET sae_pwe", 2*time.Second)
+		if err != nil || strings.TrimSpace(pwe) != "1" {
+			return nil, errors.New("backhaul: owned Multi-AP station did not confirm H2E")
+		}
+	} else {
+		_ = l.requestOK(l.ifpfx+"SET sae_pwe 2", 2*time.Second)
+	}
+	reply, err := l.request(l.ifpfx+"ADD_NETWORK", 3*time.Second)
 	if err != nil {
 		return nil, fmt.Errorf("backhaul: ADD_NETWORK: %w", err)
 	}
@@ -126,8 +219,8 @@ func Form(cfg Config, timeout time.Duration) (*Link, error) {
 	}
 	l.netID = netID
 	for _, cmd := range netCommands(cfg, netID) {
-		if err := g.RequestOK(l.ifpfx+cmd, 2*time.Second); err != nil {
-			return nil, fmt.Errorf("backhaul: %q: %w", cmd, err)
+		if err := l.requestOK(l.ifpfx+cmd, 2*time.Second); err != nil {
+			return nil, fmt.Errorf("backhaul: configure owned supplicant network: %w", err)
 		}
 	}
 
@@ -194,6 +287,21 @@ func (l *Link) Observe() (LinkStatus, error) {
 	return observeStatus(l.cfg, st)
 }
 
+// CarrierAfterStatusError checks the identity and carrier of the original
+// station when the supplicant cannot answer. A reused name belongs to a
+// different netdev and must be detached from the manager without teardown.
+func (l *Link) CarrierAfterStatusError() (gone, down bool) {
+	if l == nil || l.ifindex <= 0 {
+		return false, false
+	}
+	carrier, err := os.ReadFile("/sys/class/net/" + l.cfg.IfName + "/carrier")
+	idx, idxErr := nlwifi.IfIndex(l.cfg.IfName)
+	if os.IsNotExist(idxErr) || (idxErr == nil && idx != l.ifindex) {
+		return true, false
+	}
+	return false, idxErr == nil && err == nil && strings.TrimSpace(string(carrier)) == "0"
+}
+
 // Reconnecting reports whether the supplicant is itself working to bring the
 // configured network back (scanning, authenticating, associating or in the key
 // handshake). After a deauthentication or a brief loss of the AP it normally
@@ -226,6 +334,45 @@ func (l *Link) Scan(freqsMHz []int) error {
 		cmd += strconv.Itoa(f)
 	}
 	return l.requestOK(l.ifpfx+cmd, 2*time.Second)
+}
+
+// ParentScanShared reports whether another virtual interface uses this
+// station's PHY. A missing/replaced station makes the topology indeterminate.
+func (l *Link) ParentScanShared() (bool, error) {
+	if l == nil {
+		return false, ErrParentTrialInvalid
+	}
+	interfaces, err := nl80211.Interfaces()
+	if err != nil {
+		return false, err
+	}
+	own, shared := false, false
+	for _, iface := range interfaces {
+		if iface.Wiphy != l.cfg.Phy {
+			continue
+		}
+		if iface.Ifindex == l.ifindex && iface.Name == l.cfg.IfName && iface.Type == nl80211.InterfaceTypeStation {
+			own = true
+		} else {
+			shared = true
+		}
+	}
+	if !own {
+		return false, ErrParentTrialInvalid
+	}
+	return shared, nil
+}
+
+// ScanParentChannel requests one passive scan, with no network selection.
+// A co-located AP may only be scanned on its present channel.
+func (l *Link) ScanParentChannel(frequency int) error {
+	if l == nil || frequency < 2400 || frequency > 7125 {
+		return ErrParentTrialInvalid
+	}
+	if err := CheckAPChannel(l.cfg.Phy, frequency); err != nil {
+		return err
+	}
+	return l.requestOK(l.ifpfx+"SCAN TYPE=ONLY passive=1 freq="+strconv.Itoa(frequency), 2*time.Second)
 }
 
 // SeesFresh reports whether the last scan contains a recently observed BSS
@@ -409,6 +556,7 @@ func (l *Link) Detach() {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.retryPath = ""
 	if l.g != nil {
 		l.g.Close()
 		l.g = nil
@@ -429,15 +577,18 @@ func (l *Link) Teardown() error {
 		}
 	}
 	l.mu.Lock()
-	if l.g != nil {
+	if l.g != nil || l.retryPath != "" {
 		// Remove any configured networks on the interface, then de-adopt it from
 		// the global supplicant. "all" covers both a link we formed (known netID)
 		// and one we merely Attach-ed to. Results are best-effort: the interface
 		// or networks may already be gone.
-		_, _ = l.g.Request(l.ifpfx+"REMOVE_NETWORK all", 2*time.Second)
-		_, _ = l.g.Request("INTERFACE_REMOVE "+l.cfg.IfName, 2*time.Second)
-		l.g.Close()
-		l.g = nil
+		_, _ = l.requestLocked(l.ifpfx+"REMOVE_NETWORK all", 2*time.Second)
+		_, _ = l.requestLocked("INTERFACE_REMOVE "+l.cfg.IfName, 2*time.Second)
+		if l.g != nil {
+			l.g.Close()
+			l.g = nil
+		}
+		l.retryPath = ""
 	}
 	l.mu.Unlock()
 	if err := delVdevByName(l.cfg.IfName); err != nil {
@@ -448,8 +599,8 @@ func (l *Link) Teardown() error {
 
 // --- standard nl80211 operations ---
 
-func createVdev(phy int, ifname string, fourAddr bool) error {
-	if err := nl80211.NewStationInterface(phy, ifname, fourAddr); err != nil {
+func createVdev(phy int, ifname string) error {
+	if err := nl80211.NewStationInterface(phy, ifname, false); err != nil {
 		return fmt.Errorf("backhaul: create vdev %q on phy%d: %w", ifname, phy, err)
 	}
 	if err := nl80211.SetInterfaceUp(ifname); err != nil {

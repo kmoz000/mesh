@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hash all source inputs that define a wmeshd release and its web installer."""
+"""Hash all source inputs that define a cameshd release and its web installer."""
 
 import hashlib
 from pathlib import Path
@@ -14,6 +14,7 @@ def input_paths():
         ROOT / name
         for name in (
             "go.mod",
+            "internal/predict/rule_student.bundle",
             "LICENSE",
             "install/files/etc/init.d/wmeshd",
             "install/files/etc/init.d/wmeshd-root-ap",

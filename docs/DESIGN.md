@@ -1,7 +1,7 @@
 # WantasticMesh docs — DESIGN.md
 
 Design specification for the WantasticMesh site at
-[wmesh.wantastic.app](https://wmesh.wantastic.app), served from Cloudflare
+[aiwifimesh.wantastic.app](https://aiwifimesh.wantastic.app), served from Cloudflare
 Workers. The site is a single page plus the rendered documentation; motion is
 hand-wired with GSAP and Lenis.
 

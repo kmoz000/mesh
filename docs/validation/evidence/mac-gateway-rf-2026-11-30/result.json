@@ -1,0 +1,54 @@
+{
+  "fixture": {
+    "classes": [
+      63,
+      0,
+      0
+    ],
+    "abstentions": 0,
+    "positive_labels": 0,
+    "quiet_labels": 57,
+    "censored": 6,
+    "eligible_alerts": 0,
+    "alerts_on_quiet": 0,
+    "alerts_on_positive": 0
+  },
+  "fixture_full_int16_box_logit_certificates": 63,
+  "fixture_weights_sha256": "043357613134f3275cd79afa7ec066a59be041556b9a2c6f473f0c89c80c40c6",
+  "gateway_probes": 1400,
+  "max_send_lag_ms": 12.97099999999773,
+  "probe_scheduler_censors": 0,
+  "replies_by_80ms": 1400,
+  "reply_rtt_ms": {
+    "max": 15.047,
+    "p50": 4.216,
+    "p95": 5.267
+  },
+  "rf_samples": 70,
+  "rf_scope": "instantaneous_rssi_only_after_eight_contiguous_station_reads",
+  "rssi_range_dbm": [
+    -57,
+    -55
+  ],
+  "seconds": 140,
+  "shipped_base": {
+    "classes": [
+      0,
+      0,
+      0
+    ],
+    "abstentions": 63,
+    "positive_labels": 0,
+    "quiet_labels": 0,
+    "censored": 0,
+    "eligible_alerts": 0,
+    "alerts_on_quiet": 0,
+    "alerts_on_positive": 0
+  },
+  "shipped_base_abstention_reason": "ap_peer_continuity_unverified",
+  "shipped_base_weights_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+  "target": "station_to_local_gateway_icmp_80ms",
+  "three_miss_episodes": 0,
+  "trace_sha256": "b024e1dba1c8844e562de31eaf672d9acf864d2a6f5f5a435191e5b052051508",
+  "warmup": 7
+}

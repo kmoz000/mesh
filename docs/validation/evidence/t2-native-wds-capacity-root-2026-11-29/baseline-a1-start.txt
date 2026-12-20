@@ -1,0 +1,7 @@
+308358.84 A1 30 ath4.sta1 4972 2309 67 26 0 0
+ath4
+ath4.sta1
+02:ca:fe:88:00:03 dev ath4.sta1 master cint88
+06:03:7f:12:46:46 dev ath4.sta1 master cint88
+198.18.88.3 from 198.18.88.1 dev cint88 uid 0
+Sun Nov 29 23:26:13 UTC 2026

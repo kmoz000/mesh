@@ -1,0 +1,6 @@
+Mon Nov 30 21:02:00 UTC 2026
+192.168.24.250 47850 192.168.24.252 22
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+state=ENABLED
+freq=2462
+num_sta[0]=0

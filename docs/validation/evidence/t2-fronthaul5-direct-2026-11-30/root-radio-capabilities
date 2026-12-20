@@ -1,0 +1,11 @@
+		HE Iftypes: managed, AP
+				TX 1024-QAM and 4096-QAM
+				RX 1024-QAM and 4096-QAM
+			EHT TX/RX MCS and NSS set <= 80 MHz
+				4 streams: MCS 0-13
+			EHT TX/RX MCS and NSS set 160 MHz
+			EHT TX/RX MCS and NSS set 360 MHz
+ath1	g_mcs12_13_supp:1
+ath1	get_eht_txmcsmap:-1
+ath1	get_eht_rxmcsmap:-1
+ath1	get_maxrate:0

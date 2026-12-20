@@ -1,0 +1,5 @@
+replacement socket: rejected
+incomplete timing: rejected
+missing independent monitoring: rejected
+missing return verification: rejected
+incomplete rollback: rejected

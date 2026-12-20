@@ -1,0 +1,5 @@
+Operator command/readback transcript (UTC seconds and relay uptime):
+1796006008 / 328515.10: iw dev capmdpabmph1 set txpower limit 1500 returned success; iw info capmdpabmph1=28.00 dBm, ath1=28.00 dBm; QSDK peer RSSI -32 dBm.
+1796006022 / 328529.38: iw dev capmdpabmph1 set txpower fixed 1500 returned success; iw info capmdpabmph1=28.00 dBm, ath1=28.00 dBm; QSDK peer RSSI -32 dBm.
+328543.68: guarded iw dev capmdpabmph1 set txpower auto returned success; both read 28.00 dBm, /tmp/ca-ai-txpwr/restored present.
+1796006251 / 328758.39: after stock 5580/80 restoration, iw dev ath1 set txpower auto returned success; iw info ath1=28.00 dBm immediately and after 3 seconds. Pretrial stock ath1 read 23.00 dBm, UCI wireless.wifi1.txpower was unset, and phy2 advertises 5580 maximum 24.0 dBm. Numeric discrepancy unresolved; original automatic policy retained.

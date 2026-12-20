@@ -23,8 +23,14 @@ func runTDMA(args []string) error {
 	case "plan":
 		return tdmaPlan(args[1:], false)
 	case "apply", "activate":
+		if !envEnabled("WMESH_TDMA_APPLY_EXPERIMENTAL") {
+			return errors.New("tdma weight writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
+		}
 		return tdmaPlan(args[1:], true)
 	case "reset", "disable":
+		if !envEnabled("WMESH_TDMA_APPLY_EXPERIMENTAL") {
+			return errors.New("tdma weight writes require WMESH_TDMA_APPLY_EXPERIMENTAL=1")
+		}
 		return tdmaReset(args[1:])
 	default:
 		return fmt.Errorf("unknown tdma action %q", args[0])
@@ -87,15 +93,16 @@ func tdmaPlan(args []string, apply bool) error {
 	plan := ptmp.Plan(previous, current, cfg)
 	fmt.Printf("enhanced PTMP plan: interfaces=%d stations=%d sample=%dms apply=%v\n", len(ifaces), len(plan), *sampleMs, apply)
 	for _, a := range plan {
-		fmt.Printf("  if=%s sta=%s weight=%d->%d active=%v demand=%d efficiency=%d reliability=%d\n",
-			a.Interface, ptmp.FormatMAC(a.MAC), a.OldWeight, a.Weight, a.Active, a.Demand, a.Efficiency, a.Reliability)
+		fmt.Printf("  if=%s sta=%s weight=%d->%d active=%v demand=%d efficiency=%d reliability=%d rate_source=%s rate_100kbps=%d tx_bytes=%d rx_bytes=%d tx_phy_100kbps=%d rx_phy_100kbps=%d\n",
+			a.Interface, ptmp.FormatMAC(a.MAC), a.OldWeight, a.Weight, a.Active, a.Demand, a.Efficiency, a.Reliability, a.EfficiencySource, a.EfficiencyRate100Kbps,
+			a.TXBytes, a.RXBytes, a.TXRate100Kbps, a.RXRate100Kbps)
 	}
 	if apply && len(plan) > 0 {
 		writes, err := ptmp.Apply(plan)
 		if err != nil {
 			return err
 		}
-		fmt.Printf("applied and read back successfully (%d changed); daemon activation requires UCI tdma_enabled=1\n", writes)
+		fmt.Printf("applied and read back successfully (%d changed); daemon writes require UCI tdma=1 and tdma_apply_experimental=1\n", writes)
 	}
 	return nil
 }

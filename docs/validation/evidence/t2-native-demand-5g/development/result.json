@@ -1,0 +1,82 @@
+{
+  "results": {
+    "native": {
+      "positive_warnings": 6,
+      "positive_windows": 12,
+      "false_warnings": 2,
+      "quiet_windows": 23,
+      "eligible_episodes": 3,
+      "warned_episodes": 3,
+      "earliest_leads_ms": {
+        "337834238.033173": 4218.033173024654,
+        "337869436.749506": 7416.749505996704,
+        "337923133.937713": 5113.937713027
+      }
+    },
+    "native_load": {
+      "positive_warnings": 5,
+      "positive_windows": 12,
+      "false_warnings": 1,
+      "quiet_windows": 23,
+      "eligible_episodes": 3,
+      "warned_episodes": 3,
+      "earliest_leads_ms": {
+        "337834238.033173": 4218.033173024654,
+        "337869436.749506": 7416.749505996704,
+        "337923133.937713": 3113.9377130270004
+      }
+    },
+    "seven_feature": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 23,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    },
+    "earlier_head": {
+      "positive_warnings": 6,
+      "positive_windows": 12,
+      "false_warnings": 8,
+      "quiet_windows": 23,
+      "eligible_episodes": 3,
+      "warned_episodes": 3,
+      "earliest_leads_ms": {
+        "337834238.033173": 4218.033173024654,
+        "337869436.749506": 7416.749505996704,
+        "337923133.937713": 3113.9377130270004
+      }
+    },
+    "no_alarm": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 23,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    }
+  },
+  "role": "development",
+  "forecast_rows": 60,
+  "all_rf_rows": 67,
+  "independent_congestion_onsets": [
+    337834238.033173,
+    337869436.749506,
+    337923133.937713
+  ],
+  "outright_outages": [
+    337870720,
+    337871320,
+    337874520
+  ],
+  "windows": {
+    "censored": 25,
+    "negative": 23,
+    "positive": 12
+  },
+  "service_attempts": 1321,
+  "rf_sha256": "ce617cacb1cccc681cd8e2753eb43b6831ca3649e974bfa19a6b8f1fb9365680",
+  "service_sha256": "a2463e07b58d896f936b5db7d3d737d513b26d9dd18208e89d0644aaf13c7ce0"
+}

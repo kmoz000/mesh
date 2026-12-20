@@ -1,0 +1,19 @@
+wmeshd controller started ether=0x88b5 multicast-joins=24 observer-joins=24 agents=1 rx_timestamp=true wmm_vo=true busy_poll=0µs
+events: nl80211=true hostapd_listeners=7
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: injected on 6 interfaces
+controller: node 39000000000000000000000000000039 joined
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged
+vendor-ie: inject ath21: hostapd: request failed: command not acknowledged

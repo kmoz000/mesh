@@ -1,0 +1,22 @@
+diff --git a/tools/t2-relay-24ghz-csa.sh b/build/roam10/guard
+index 0e033f9..b447423 100644
+--- a/tools/t2-relay-24ghz-csa.sh
++++ b/build/roam10/guard
+@@ -3,7 +3,7 @@
+ set -eu
+ umask 077
+ case "$0" in
+-/tmp/camesh-relay-24ghz-csa/guard)
++/tmp/ca-managed-roam10-csa/guard)
+     stock=ath0; stock_phy=phy0; sock=/var/run/hostapd-wifi0
+     base=2462; target=2417; width=20; offset=0; mode=ht
+     ;;
+@@ -97,7 +97,7 @@ watch)
+     exit 1;;
+ start)
+     seconds=${2:-8}
+-    case "$seconds" in 8|75) ;; *) exit 2;; esac
++    case "$seconds" in 8|75|300) ;; *) exit 2;; esac
+     [ "$(id -u)" = 0 ] && [ "$0" = "$dir/guard" ] || exit 2
+     set -- ${SSH_CONNECTION:-}
+     [ "$#" = 4 ] && [ "$1" = 192.168.24.250 ] && [ "$3" = 192.168.24.252 ] && [ "$4" = 22 ] || { echo ethernet_ssh_required; exit 2; }

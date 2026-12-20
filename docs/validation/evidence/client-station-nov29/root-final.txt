@@ -1,0 +1,5 @@
+cleanup_ls_exit=1
+boot_id=f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+installed_wmeshd_sha256=921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647
+wmbh0_bssid=02:03:7f:12:dd:df
+wmbh0_associated_station=00:03:7f:12:1b:1b

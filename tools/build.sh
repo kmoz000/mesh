@@ -1,12 +1,12 @@
 #!/bin/sh
-# Cross-build the Go-only wmeshd userspace control plane for Linux/AArch64.
+# Cross-build the Go-only cameshd userspace control plane for Linux/AArch64.
 # No target sysroot, vendor SDK, C compiler, or device libraries are required.
 set -eu
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_ROOT"
 
-OUTPUT_PATH="${1:-build/wmeshd-aarch64}"
+OUTPUT_PATH="${1:-build/cameshd-aarch64}"
 GO_BIN="${GO_BIN:-go}"
 mkdir -p "$(dirname "$OUTPUT_PATH")"
 

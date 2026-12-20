@@ -1,0 +1,11 @@
+carrier=1
+speed=100
+duplex=full
+192.168.24.250 from 192.168.24.252 dev eth0 uid 0 
+    cache 
+ SSDK Init OK![speed]:100(Mbps)
+operation done.
+
+ SSDK Init OK![duplex]:FULL
+operation done.
+

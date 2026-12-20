@@ -1,0 +1,16 @@
+hostapd_accepted=true source=02:00:00:00:00:00 station=02:00:00:00:02:00 target=02:00:00:00:01:00
+managed-roam: native protected target reached without recovery
+bssid=02:00:00:00:01:00
+key_mgmt=SAE
+pmf=2
+wpa_state=COMPLETED
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT]
+3 packets transmitted, 3 received, 0% packet loss, time 2108ms
+hostapd_accepted=true source=02:00:00:00:00:00 station=02:00:00:00:02:00 target=02:00:00:00:01:00
+managed-roam: native protected target reached without recovery
+bssid=02:00:00:00:01:00
+key_mgmt=FT-SAE
+pmf=2
+wpa_state=COMPLETED
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT]
+3 packets transmitted, 3 received, 0% packet loss, time 2104ms

@@ -1,0 +1,15 @@
+G1TK7EY000506
+19472
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+1
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless

@@ -128,6 +128,9 @@ func (p *LinuxProber) fillInterfaces(caps *Capabilities) error {
 			if width, hw, ch, hc, perr := parseOperChannel(attrs); perr == nil && hc && (isOwn || !fromOwn[r.Index] && r.Known&KnownChannel == 0) {
 				r.CurChannel = ch
 				r.Known |= KnownChannel
+				if freq, ok := topU32(attrs, nl80211AttrWiphyFreq); ok {
+					setOperatingBand(r, freq)
+				}
 				if hw {
 					r.CurWidth = width
 					r.Known |= KnownWidth

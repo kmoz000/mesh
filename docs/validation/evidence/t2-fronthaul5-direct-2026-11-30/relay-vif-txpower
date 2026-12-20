@@ -1,0 +1,13 @@
+842138107faa5e772fc69fe9594ba0585f9a946d67f9ed20941b8625fd3d9698  /tmp/ca-vif-power-read.bbJibd
+wiphy=2 feature_flags=0x020482a5 NL80211_FEATURE_VIF_TXPOWER=0x00000200 advertised=true
+	wiphy 2
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+	txpower 23.00 dBm
+cfg80211tool.1: unrecognized option: get_txpower
+parseCmdinputs:1241 Unsupported Command
+cfg80211tool.1: unrecognized option: get_txpower
+Unknown Command : 4
+Unknown Command : 25
+Unknown Command : 3
+persistent_txpower=unset
+reader_removed=1

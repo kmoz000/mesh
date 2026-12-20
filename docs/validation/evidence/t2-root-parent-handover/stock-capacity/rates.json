@@ -1,0 +1,146 @@
+{
+  "forward": {
+    "receiver_bytes": 1463783200,
+    "receiver_seconds": 8.002767,
+    "receiver_gbps": 1.4632770890368292,
+    "sender_retransmits": 0,
+    "root_peer_tx_delta_bytes": 1531798792,
+    "root_peer_rx_delta_bytes": 27739971,
+    "peer_reported_tx_failed_delta": 0,
+    "peer_reported_tx_retries_delta": 4731,
+    "data_origin": "root",
+    "path": "br-lan via wmbh0 on root; wmbhsta0 on relay",
+    "all_eight_connected": true,
+    "pings_sent": 0,
+    "pings_received": 0,
+    "p95_ms_nearest_rank": null,
+    "loaded_sampling_window_uptime": {
+      "before_uptime": 381132.92,
+      "end_uptime": 381140.99,
+      "probe_begin_uptime": 381133.43,
+      "probe_end_uptime": 381133.46
+    },
+    "radio": {
+      "root": {
+        "router_epoch": 1796067550,
+        "tx_phy_mbps": 4211.2,
+        "rx_phy_mbps": 6376.0,
+        "signal_dbm": -45
+      },
+      "relay": {
+        "router_epoch": 1796067550,
+        "tx_phy_mbps": 6376.0,
+        "rx_phy_mbps": 4211.2,
+        "signal_dbm": -42
+      }
+    }
+  },
+  "reverse": {
+    "receiver_bytes": 1364414200,
+    "receiver_seconds": 8.000052,
+    "receiver_gbps": 1.3644053313653461,
+    "sender_retransmits": 11,
+    "root_peer_tx_delta_bytes": 30116031,
+    "root_peer_rx_delta_bytes": 1447577905,
+    "peer_reported_tx_failed_delta": 0,
+    "peer_reported_tx_retries_delta": 4996,
+    "data_origin": "relay",
+    "path": "br-lan via wmbh0 on root; wmbhsta0 on relay",
+    "all_eight_connected": true,
+    "pings_sent": 0,
+    "pings_received": 0,
+    "p95_ms_nearest_rank": null,
+    "loaded_sampling_window_uptime": {
+      "before_uptime": 381141.79,
+      "end_uptime": 381149.95,
+      "probe_begin_uptime": 381142.29,
+      "probe_end_uptime": 381142.31
+    },
+    "radio": {
+      "root": {
+        "router_epoch": 1796067559,
+        "tx_phy_mbps": 4211.2,
+        "rx_phy_mbps": 6376.0,
+        "signal_dbm": -44
+      },
+      "relay": {
+        "router_epoch": 1796067559,
+        "tx_phy_mbps": 6376.0,
+        "rx_phy_mbps": 4211.2,
+        "signal_dbm": -42
+      }
+    }
+  },
+  "forward-corrected": {
+    "receiver_bytes": 1492169792,
+    "receiver_seconds": 8.002818,
+    "receiver_gbps": 1.4916443602740936,
+    "sender_retransmits": 0,
+    "root_peer_tx_delta_bytes": 1560651283,
+    "root_peer_rx_delta_bytes": 25667724,
+    "peer_reported_tx_failed_delta": 0,
+    "peer_reported_tx_retries_delta": 5978,
+    "data_origin": "root",
+    "path": "br-lan via wmbh0 on root; wmbhsta0 on relay",
+    "all_eight_connected": true,
+    "pings_sent": 60,
+    "pings_received": 60,
+    "p95_ms_nearest_rank": 4.848,
+    "loaded_sampling_window_uptime": {
+      "before_uptime": 381291.3,
+      "end_uptime": 381299.36,
+      "probe_begin_uptime": 381291.8,
+      "probe_end_uptime": 381297.98
+    },
+    "radio": {
+      "root": {
+        "router_epoch": 1796067708,
+        "tx_phy_mbps": 4211.2,
+        "rx_phy_mbps": 6376.0,
+        "signal_dbm": -44
+      },
+      "relay": {
+        "router_epoch": 1796067708,
+        "tx_phy_mbps": 6376.0,
+        "rx_phy_mbps": 4211.2,
+        "signal_dbm": -42
+      }
+    }
+  },
+  "reverse-corrected": {
+    "receiver_bytes": 1294726304,
+    "receiver_seconds": 8.000025,
+    "receiver_gbps": 1.2947222579929436,
+    "sender_retransmits": 0,
+    "root_peer_tx_delta_bytes": 29178160,
+    "root_peer_rx_delta_bytes": 1375776552,
+    "peer_reported_tx_failed_delta": 0,
+    "peer_reported_tx_retries_delta": 4071,
+    "data_origin": "relay",
+    "path": "br-lan via wmbh0 on root; wmbhsta0 on relay",
+    "all_eight_connected": true,
+    "pings_sent": 60,
+    "pings_received": 60,
+    "p95_ms_nearest_rank": 4.667,
+    "loaded_sampling_window_uptime": {
+      "before_uptime": 381300.46,
+      "end_uptime": 381308.64,
+      "probe_begin_uptime": 381300.96,
+      "probe_end_uptime": 381307.11
+    },
+    "radio": {
+      "root": {
+        "router_epoch": 1796067718,
+        "tx_phy_mbps": 4211.2,
+        "rx_phy_mbps": 6376.0,
+        "signal_dbm": -44
+      },
+      "relay": {
+        "router_epoch": 1796067718,
+        "tx_phy_mbps": 6376.0,
+        "rx_phy_mbps": 4211.2,
+        "signal_dbm": -42
+      }
+    }
+  }
+}

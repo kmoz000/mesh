@@ -1,5 +1,5 @@
 #!/bin/sh
-# wmeshd installer — ADDITIVE ONLY.
+# cameshd installer — ADDITIVE ONLY.
 #
 # Installs the daemon, a procd service and a default (disabled) config. It NEVER
 # edits /etc/config/wireless, never runs `wifi`, never reboots. The existing
@@ -7,10 +7,10 @@
 # /etc/config/wireless taken before and after. Safe to re-run (upgrade).
 set -e
 SRC="$(cd "$(dirname "$0")" && pwd)"
-BIN_SRC="$SRC/bin/wmeshd-aarch64"
-BIN_DST=/usr/sbin/wmeshd
+BIN_SRC="$SRC/bin/cameshd-aarch64"
+BIN_DST=/usr/sbin/cameshd
 
-echo "== wmeshd installer (additive) =="
+echo "== cameshd installer (additive) =="
 [ -f "$BIN_SRC" ] || { echo "missing $BIN_SRC"; exit 1; }
 
 WPRE=$(sha256sum /etc/config/wireless 2>/dev/null | awk '{print $1}')
@@ -25,8 +25,26 @@ INIT_NEW="/etc/init.d/wmeshd.new.$$"
 AP_INIT_NEW="/etc/init.d/wmeshd-root-ap.new.$$"
 AP_HELPER_NEW="/usr/libexec/wmeshd-root-ap.new.$$"
 CFG_NEW="/etc/config/wmesh.new.$$"
-cleanup() { rm -f "$BIN_NEW" "$INIT_NEW" "$AP_INIT_NEW" "$AP_HELPER_NEW" "$CFG_NEW"; }
-trap cleanup EXIT HUP INT TERM
+changed=''
+committed=0
+cleanup() {
+	restore_ok=1
+	if [ "$committed" != 1 ]; then
+		for dest in $changed; do
+			if [ -f "$dest.bak.$$" ]; then
+				mv -f "$dest.bak.$$" "$dest" || restore_ok=0
+			else
+				rm -f "$dest" || restore_ok=0
+			fi
+		done
+	fi
+	rm -f "$BIN_NEW" "$INIT_NEW" "$AP_INIT_NEW" "$AP_HELPER_NEW" "$CFG_NEW"
+	for dest in "$BIN_DST" /etc/init.d/wmeshd /etc/init.d/wmeshd-root-ap /usr/libexec/wmeshd-root-ap /etc/config/wmesh; do
+		[ "$restore_ok" != 1 ] || rm -f "$dest.bak.$$"
+	done
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 mkdir -p /usr/libexec /etc/wmeshd
 chmod 0700 /etc/wmeshd
 cp "$BIN_SRC" "$BIN_NEW"; chmod 0755 "$BIN_NEW"
@@ -52,16 +70,23 @@ if [ "$WPRE" != "$WPOST" ]; then
 fi
 echo "OK: AP/wireless config unchanged (installer is additive)."
 
+for dest in "$BIN_DST" /etc/init.d/wmeshd /etc/init.d/wmeshd-root-ap /usr/libexec/wmeshd-root-ap /etc/config/wmesh; do
+	[ ! -f "$dest" ] || cp -p "$dest" "$dest.bak.$$"
+done
+# Put the new executable in place before switching the existing service.
+# The previous /usr/sbin/wmeshd binary is never replaced or removed.
+changed="$BIN_DST $changed"; mv -f "$BIN_NEW" "$BIN_DST"
+changed="/etc/init.d/wmeshd $changed"; mv -f "$INIT_NEW" /etc/init.d/wmeshd
+changed="/etc/init.d/wmeshd-root-ap $changed"; mv -f "$AP_INIT_NEW" /etc/init.d/wmeshd-root-ap
+changed="/usr/libexec/wmeshd-root-ap $changed"; mv -f "$AP_HELPER_NEW" /usr/libexec/wmeshd-root-ap
 if [ -f "$CFG_NEW" ]; then
-	mv -f "$CFG_NEW" /etc/config/wmesh
+	changed="/etc/config/wmesh $changed"; mv -f "$CFG_NEW" /etc/config/wmesh
 	echo "config: installed default /etc/config/wmesh (enabled=0)"
 fi
-mv -f "$INIT_NEW" /etc/init.d/wmeshd
-mv -f "$AP_INIT_NEW" /etc/init.d/wmeshd-root-ap
-mv -f "$AP_HELPER_NEW" /usr/libexec/wmeshd-root-ap
 /etc/init.d/wmeshd enable 2>/dev/null || true
 /etc/init.d/wmeshd-root-ap enable 2>/dev/null || true
-mv -f "$BIN_NEW" "$BIN_DST"
+committed=1
+cleanup
 trap - EXIT HUP INT TERM
 
 cat <<'NEXT'
@@ -84,4 +109,15 @@ Next steps:
   4) Verify (on the root): cat /tmp/wmesh-state.txt
 
 The root AP 'wmesh-bh' is stood up once per network (see README, "Root AP").
+Fresh configs use parent_mode=capable. Once enrolled relays are directly
+associated with the root, run this from the source checkout on your admin host:
+       python3 tools/commission-parent-bindings.py --install ROOT_ALIAS RELAY_ALIAS
+Use your verified SSH aliases. The root checks its own AP and agent keystore,
+then loads the commissioned mapping on its next service start. You may also
+provide an explicit private boot-scoped or administrative mapping. A capable
+relay needs a root forwarding address, single-link backhaul key and radio.
+It can discover its own source address after association.
+Existing configs remain unchanged on upgrade. Set parent_mode=off to disable,
+or parent_mode=observe to report v3 topology without switching.
+Documentation: https://aiwifimesh.wantastic.app/
 NEXT

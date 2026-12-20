@@ -16,8 +16,54 @@ type fakeOps struct {
 	failAfterAdd string
 }
 
-func (f *fakeOps) Carrier(string) (bool, error)       { return f.carrier, nil }
-func (f *fakeOps) Master(name string) (string, error) { return f.master[name], nil }
+type dropDuringProbeOps struct{ *fakeOps }
+
+func (o dropDuringProbeOps) WiredReachable(_, _, _ string) (bool, error) {
+	o.carrier = false
+	return false, errors.New("network is down")
+}
+
+func TestCarrierLossDuringProbeSwitchesInSameTick(t *testing.T) {
+	ports := &fakeOps{carrier: true, master: map[string]string{"eth1": "br-lan"}}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "sta0", WiredHealthTarget: "auto"}, dropDuringProbeOps{ports})
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected, changed, err := m.Reconcile(true)
+	if err != nil || !changed || selected != "sta0" || ports.master["eth1"] != "" || ports.master["sta0"] != "br-lan" {
+		t.Fatalf("selected=%q changed=%v ports=%v err=%v", selected, changed, ports.master, err)
+	}
+}
+
+type addressProbeOps struct {
+	*fakeOps
+	conflict bool
+	err      error
+	checks   int
+}
+
+type healthOps struct {
+	*fakeOps
+	healthy bool
+	err     error
+	checks  int
+	target  string
+}
+
+func (h *healthOps) WiredReachable(bridge, wired, target string) (bool, error) {
+	h.checks++
+	h.target = target
+	return h.healthy, h.err
+}
+
+func (p *addressProbeOps) OwnAddressConflict(_, _ string) (bool, error) {
+	p.checks++
+	return p.conflict, p.err
+}
+
+func (f *fakeOps) Carrier(string) (bool, error)                 { return f.carrier, nil }
+func (f *fakeOps) Master(name string) (string, error)           { return f.master[name], nil }
+func (f *fakeOps) OwnAddressConflict(_, _ string) (bool, error) { return false, nil }
 func (f *fakeOps) Add(bridge, name string) error {
 	f.log = append(f.log, "add "+name)
 	if name == f.failAdd {
@@ -75,6 +121,125 @@ func TestWiredMeshFailoverNeverBridgesBoth(t *testing.T) {
 	}
 	if !reflect.DeepEqual(f.log, []string{"del eth1", "add wmbhsta0", "del wmbhsta0", "add eth1"}) {
 		t.Fatalf("restore order: %v", f.log)
+	}
+}
+
+func TestCarrierUpDegradedWiredFailsOverAndRecovers(t *testing.T) {
+	f := &fakeOps{carrier: true, master: map[string]string{"eth1": "br-lan"}}
+	h := &healthOps{fakeOps: f, healthy: true}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0", WiredHealthTarget: "auto"}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Reconcile(true); err != nil {
+		t.Fatal(err)
+	}
+	h.healthy = false
+	if selected, changed, err := m.Reconcile(true); err != nil || changed || selected != "eth1" {
+		t.Fatalf("one failed wired probe must not switch: %s %t %v", selected, changed, err)
+	}
+	if selected, changed, err := m.Reconcile(true); err != nil || !changed || selected != "wmbhsta0" {
+		t.Fatalf("carrier-up degraded wired did not fail over: %s %t %v", selected, changed, err)
+	}
+	if f.master["eth1"] != "" || f.master["wmbhsta0"] != "br-lan" || h.target != "auto" {
+		t.Fatalf("unsafe masters or target: %+v %s", f.master, h.target)
+	}
+	h.healthy = true
+	for i := 0; i < restoreSamples-1; i++ {
+		if selected, changed, err := m.Reconcile(false); err != nil || changed || selected != "wmbhsta0" {
+			t.Fatalf("premature restore %d: %s %t %v", i, selected, changed, err)
+		}
+		if err := m.Restore(); err != nil || f.master["wmbhsta0"] != "br-lan" {
+			t.Fatalf("stop restored wired before stable health: %v %v", err, f.master)
+		}
+	}
+	if selected, changed, err := m.Reconcile(true); err != nil || !changed || selected != "eth1" {
+		t.Fatalf("healthy wired not restored: %s %t %v", selected, changed, err)
+	}
+	if !reflect.DeepEqual(f.log, []string{"del eth1", "add wmbhsta0", "del wmbhsta0", "add eth1"}) {
+		t.Fatalf("bridge change order: %v", f.log)
+	}
+}
+
+func TestProbeErrorHoldsTopologyAndStopPreservesMesh(t *testing.T) {
+	f := &fakeOps{carrier: true, master: map[string]string{"eth1": "br-lan"}}
+	h := &healthOps{fakeOps: f, healthy: true}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0", WiredHealthTarget: "192.0.2.1"}, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := m.Reconcile(true); err != nil {
+		t.Fatal(err)
+	}
+	h.err = errors.New("probe unavailable")
+	if _, changed, err := m.Reconcile(true); err == nil || changed || len(f.log) != 0 {
+		t.Fatalf("probe error changed management bridge: %t %v %v", changed, err, f.log)
+	}
+	h.err = nil
+	h.healthy = false
+	for i := 0; i < failSamples; i++ {
+		if _, _, err := m.Reconcile(true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if f.master["wmbhsta0"] != "br-lan" {
+		t.Fatal("mesh not active")
+	}
+	before := len(f.log)
+	if err := m.Restore(); err != nil || len(f.log) != before || f.master["wmbhsta0"] != "br-lan" {
+		t.Fatalf("stop cut only healthy path: %v %v", err, f.log)
+	}
+	h.err = errors.New("probe unavailable")
+	if err := m.Restore(); err != nil || len(f.log) != before {
+		t.Fatalf("probe error cut mesh on stop: %v %v", err, f.log)
+	}
+}
+
+func TestHealthProbeRequiredWhenConfigured(t *testing.T) {
+	f := &fakeOps{master: map[string]string{}}
+	if _, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "mesh0", WiredHealthTarget: "auto"}, f); err == nil {
+		t.Fatal("accepted health config without a port-pinned health probe")
+	}
+}
+
+func TestMeshHandoffRefusesDuplicateAddressOrFailedPreflight(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		conflict bool
+		err      error
+	}{
+		{name: "duplicate root LAN address", conflict: true},
+		{name: "probe unavailable", err: errors.New("injected raw socket failure")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeOps{carrier: false, master: map[string]string{"eth1": "br-lan"}}
+			p := &addressProbeOps{fakeOps: f, conflict: tc.conflict, err: tc.err}
+			m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0"}, p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, changed, err := m.Reconcile(true); err == nil || changed {
+				t.Fatalf("unsafe handoff accepted: changed=%v err=%v", changed, err)
+			}
+			if p.checks != 1 || len(f.log) != 0 || f.master["eth1"] != "br-lan" || f.master["wmbhsta0"] != "" {
+				t.Fatalf("preflight changed bridge: checks=%d log=%v masters=%v", p.checks, f.log, f.master)
+			}
+		})
+	}
+	f := &fakeOps{carrier: false, master: map[string]string{"eth1": "br-lan"}}
+	p := &addressProbeOps{fakeOps: f}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "wmbhsta0"}, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selected, changed, err := m.Reconcile(true); err != nil || !changed || selected != "wmbhsta0" {
+		t.Fatalf("verified handoff failed: selected=%q changed=%v err=%v", selected, changed, err)
+	}
+	if p.checks != 1 {
+		t.Fatalf("preflight checks=%d", p.checks)
+	}
+	if _, _, err := m.Reconcile(true); err != nil || p.checks != 1 {
+		t.Fatalf("re-probed an already attached mesh: checks=%d err=%v", p.checks, err)
 	}
 }
 
@@ -224,5 +389,34 @@ func TestRejectsUnsafeNames(t *testing.T) {
 		if _, err := New(cfg, f); err == nil {
 			t.Fatalf("accepted unsafe config %+v", cfg)
 		}
+	}
+}
+
+func TestCarrierEventNoiseCannotAdvanceHealthyDebounce(t *testing.T) {
+	o := &healthOps{fakeOps: &fakeOps{carrier: true, master: map[string]string{"sta0": "br-lan"}}, healthy: true}
+	m, err := New(Config{Bridge: "br-lan", Wired: "eth1", Mesh: "sta0", WiredHealthTarget: "auto"}, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < restoreSamples-1; i++ {
+		for j := 0; j < 20; j++ {
+			if _, changed, err := m.CarrierLoss(true); changed || err != nil {
+				t.Fatalf("event %d changed=%v err=%v", j, changed, err)
+			}
+		}
+		if selected, changed, err := m.Reconcile(true); selected != "sta0" || changed || err != nil {
+			t.Fatalf("early restoration: %q %v %v", selected, changed, err)
+		}
+	}
+	if o.checks != restoreSamples-1 {
+		t.Fatalf("event triggered %d unexpected health probes", o.checks-(restoreSamples-1))
+	}
+	if selected, changed, err := m.Reconcile(true); selected != "eth1" || !changed || err != nil {
+		t.Fatalf("missing restoration: %q %v %v", selected, changed, err)
+	}
+	o.master["eth1"] = "foreign"
+	o.carrier = false
+	if _, changed, err := m.CarrierLoss(true); changed || err == nil || o.master["eth1"] != "foreign" {
+		t.Fatalf("touched foreign port: changed=%v err=%v", changed, err)
 	}
 }

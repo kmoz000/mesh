@@ -1,0 +1,49 @@
+{
+  "balanced": {
+    "selected": {
+      "profile": "stock",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "measured": [
+      {
+        "profile": "stock",
+        "offered_bps": null,
+        "unpaced": true,
+        "tcp_windows": [
+          {
+            "run_id": "stock1",
+            "flow": "forward",
+            "receiver_bytes": 514093576,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "stock1",
+            "flow": "reverse",
+            "receiver_bytes": 2552684992,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 1,
+        "passing_runs": 1,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 226847689,
+        "max_receiver_bps": 226847689,
+        "qualified": false,
+        "worst_observed_p95_ms": 5.83155,
+        "worst_probe_loss_pct": 0
+      }
+    ],
+    "next_probe": {
+      "action": "measure",
+      "profile": "bilateral-rps",
+      "offered_bps": 800000000,
+      "reason": "initial_offer"
+    },
+    "capacity_ceiling": "unknown"
+  }
+}

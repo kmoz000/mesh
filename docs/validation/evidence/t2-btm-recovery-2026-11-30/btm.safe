@@ -1,0 +1,8 @@
+1795997554.812654: WNM: Current BSS 06:03:7f:12:15:15 RSSI -20
+1795997554.812693: WNM: Found an acceptable preferred transition candidate BSS 0a:03:7f:12:15:15 (RSSI -19)
+1795997554.812741: WNM: Send BSS Transition Management Response to 06:03:7f:12:15:15 dialog_token=1 status=0 reason=0 delay=0
+1795997554.812946: WNM: Issuing connect
+1795997592.288249: WNM: Current BSS 0a:03:7f:12:15:15 RSSI -19
+1795997592.288288: WNM: Found an acceptable preferred transition candidate BSS 06:03:7f:12:15:15 (RSSI -19)
+1795997592.288349: WNM: Send BSS Transition Management Response to 0a:03:7f:12:15:15 dialog_token=1 status=0 reason=0 delay=0
+1795997592.288546: WNM: Issuing connect

@@ -1,0 +1,2 @@
+enhanced PTMP plan: interfaces=1 stations=1 sample=1000ms apply=false
+  if=wmbh0 sta=00:03:7f:12:1b:1b weight=256->256 active=true demand=256 efficiency=448 reliability=896 rate_source=phy rate_100kbps=41816

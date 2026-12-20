@@ -1,0 +1,29 @@
+1796006288
+328794.56 1288296.05
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+84e97037b342a1e6e0a0699fba1e392f51538d6498d28d27c8d637841c40039d  /etc/config/network
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+1
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+	txpower 23.00 dBm
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+txpower_uci_unset
+3946 /usr/sbin/wmeshd agent -net 0011223344556677 -controller-id 38000000000000000000000000000038 -key-file /etc/wmeshd/control.key -key-id 1 -status /tmp/wmesh-status.json -id 39000000000000000000000000000039
+10396 ash -c date -u +%s; cat /proc/uptime; cat /proc/sys/kernel/random/boot_id; sha256sum /etc/config/network /etc/config/wireless; cat /sys/class/net/eth0/carrier; iw dev ath1 info | grep -E "channel|txpower"; iw dev ath0 info | grep channel; cat /sys/kernel/debug/tdma_radio/wifi1/cfg; uci -q get wireless.wifi1.txpower || echo txpower_uci_unset; pgrep -af wmeshd | head -2; for d in cab88 car88 cac88 capmdpabmph1 capmhonlilo1 capfndaecae1; do test -e /sys/class/net/$d && echo PRESENT:$d || echo absent:$d; done; test ! -e /var/run/netns/caclient88 && echo absent:netns; ip route get 10.98.98.1 from 10.98.98.2; ping -c 1 -W 1 -I 10.98.98.2 10.98.98.1 | tail -2
+absent:cab88
+absent:car88
+absent:cac88
+absent:capmdpabmph1
+absent:capmhonlilo1
+absent:capfndaecae1
+absent:netns
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.995/1.995/1.995 ms

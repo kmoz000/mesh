@@ -23,22 +23,26 @@ experimental modes.
 ## Installing a release
 
 ```sh
-curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh
+curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh
 ```
 
 The installer downloads the ARM64 release archive and `SHA256SUMS` from the
 repository's published GitHub release, requires a matching archive checksum,
 checks the ELF and packaged binary hash, and installs it atomically. On
-OpenWrt it installs `/usr/sbin/wmeshd` and the packaged procd script, writing
+OpenWrt it installs `/usr/sbin/cameshd` and the packaged procd script, writing
 the disabled default `/etc/config/wmesh` only when none exists. Other Linux
-hosts use `/usr/bin/wmeshd` and `/etc/wmesh/wmesh.conf`. It never edits
+hosts use `/usr/bin/cameshd` and `/etc/wmesh/wmesh.conf`. It never edits
 `/etc/config/wireless` or installs firmware-specific kernel modules.
 On OpenWrt, all service payloads are staged and backed up before replacement;
 the daemon binary is committed last, and a failed commit restores the prior
 binary and service files. An existing UCI configuration is preserved.
 A running daemon keeps executing its old binary until the operator restarts
-the service. `sh get.sh --uninstall` removes everything the installer put in
-place.
+the service. The existing `/usr/sbin/wmeshd` binary is retained for rollback;
+the OpenWrt service name remains `wmeshd` to avoid a second daemon. To use the
+legacy binary again, set `wmesh.global.daemon_bin=/usr/sbin/wmeshd`, commit
+`wmesh`, then restart `/etc/init.d/wmeshd`. The root AP helper reads the same
+setting. On systemd, set `WMESH_DAEMON_BIN=/usr/bin/wmeshd` in
+`/etc/wmesh/wmesh.conf` and restart `wmeshd.service`.
 
 ## Release pipeline
 
@@ -91,7 +95,7 @@ components keep their own licensing.
 ```sh
 python3 tools/bundle-platform.py \
   --packages /path/to/extracted/vendor-ipks \
-  --userspace build/release/wmeshd-linux-arm64.tar.gz \
+  --userspace build/release/cameshd-linux-arm64.tar.gz \
   --output build/platform/t2-candidate.tar.gz \
   --profile t2-aarch64-kernel-5.4.213
 ```

@@ -1,0 +1,12 @@
+empty_preallocation_rendezvous_removed
+stage_removed_camesh-split-wds-join
+stage_removed_camesh-split-wds-ap
+stage_removed_camesh-relay-24ghz-csa
+stage_removed_camesh-relay-5ghz-csa
+protected_baseline_ok
+baseline_verified
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+ath1	get_cac_state:0
+2 packets transmitted, 2 packets received, 0% packet loss
+baseline_verified

@@ -1,0 +1,74 @@
+{
+  "case": "parent-service-loss",
+  "controller_trial_id": 1,
+  "controller_outcome": 3,
+  "final_authorized_parent": "42:00:00:00:03:00",
+  "authorized_on": "A",
+  "sent": 159,
+  "received": 149,
+  "maximum_reply_gap_ms": 439.4,
+  "journal": {
+    "clock_resolution_ms": 10,
+    "first_sequence": 1,
+    "origin": "cameshd_agent_action_journal",
+    "version": 1,
+    "boot_id": "9f214091-66aa-4f07-8fc1-7dd30136ff65",
+    "process_epoch": "SS5MEHUC5JOM3GZGT2GUIW2HJ4",
+    "scope": "in_process_parent_trial_calls",
+    "complete": false,
+    "external_owners": "unobserved",
+    "coverage_start_uptime_ms": 868960,
+    "coverage_end_uptime_ms": 873460,
+    "coverage_clock_valid": true,
+    "clock_gaps": 0,
+    "discarded_through_sequence": 0,
+    "last_sequence": 4,
+    "calls_in_progress": 0,
+    "events": [
+      {
+        "sequence": 1,
+        "call_sequence": 1,
+        "at_uptime_ms": 871680,
+        "trial_id": 1,
+        "radio": 187,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "join",
+        "phase": "begin"
+      },
+      {
+        "sequence": 2,
+        "call_sequence": 1,
+        "at_uptime_ms": 872100,
+        "trial_id": 1,
+        "radio": 187,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "join",
+        "phase": "returned"
+      },
+      {
+        "sequence": 3,
+        "call_sequence": 3,
+        "at_uptime_ms": 872910,
+        "trial_id": 1,
+        "radio": 187,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:03:00",
+        "action": "restore",
+        "phase": "begin"
+      },
+      {
+        "sequence": 4,
+        "call_sequence": 3,
+        "at_uptime_ms": 873460,
+        "trial_id": 1,
+        "radio": 187,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:03:00",
+        "action": "restore",
+        "phase": "returned"
+      }
+    ]
+  }
+}

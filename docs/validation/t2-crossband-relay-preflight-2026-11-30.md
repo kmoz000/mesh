@@ -1,0 +1,7 @@
+# Relay crossband MLO preflight, read only
+
+At 2026-11-30 01:12 UTC, the relay T2 boot ID was `ca6c9a17-1b59-4e82-9844-dee69d2c5a70`. Running `tools/t2-crossband-mlo-preflight.sh` by shell stdin returned `wifi1.mld_parent=mld-phy0`, `wifi2.mld_parent=mld-phy0`, `wifi3.mld_parent=mld-phy0`, `crossband_parent=shared`, and `result=capability_candidate_only`. `iw phy mld-phy0 info` exposed Band 2 (5 GHz) and Band 4 (6 GHz), not Band 1 (2.4 GHz).
+
+The physical radios remain disjoint: wifi1/phy2 stock ath1 at 5580/80; wifi3/phy4 stock ath3 at 5955/320; wifi2/phy3 holds the live 6595/160 `wmbhsta0` management backhaul. The route `10.98.98.2 → 10.98.98.1` uses `wmbhsta0`, and `eth0` carrier was 1. Existing `wmbhmld0` is an unassociated, NO-CARRIER, 4addr-on managed MLD parent, absent from the global supplicant's interface list; no private MLD VIF was created. The non-6 GHz 2.4+5 GHz pairing proposed during planning cannot be a real MLO pair on this hardware group. A 5+spare-6 GHz private pair is a capability candidate, conditional on independent AP-side admission, private supplicant support, and guarded cleanup without deleting an MLD parent.
+
+The older T2 MLO hardware report records a kernel crash when the MLD device itself was deleted and a hang when a link was added to a radio with an active station. Any qualification must avoid both operations and retain the separate phy3 6 GHz management route. No radio or service state changed in this preflight.

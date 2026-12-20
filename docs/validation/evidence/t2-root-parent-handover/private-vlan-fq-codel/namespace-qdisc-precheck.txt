@@ -1,0 +1,9 @@
+qdisc tbf 97: root refcnt 2 rate 2180Mbit burst 261872b lat 5.0ms 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 0 drop_overlimit 0 new_flow_count 0 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+qdisc noqueue 0: root refcnt 2 

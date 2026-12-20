@@ -60,7 +60,12 @@ if [ "$i" -eq 5 ]; then
 fi
 [ "$(cat "$save_dir/guard.pid")" = "$guard_pid" ] || { echo 'rollback guard PID mismatch' >&2; exit 1; }
 printf 'guard_armed_pid=%s rollback_seconds=%s save_dir=%s\n' "$guard_pid" "$delay" "$save_dir"
-if ! ROLE="$role" EXPECTED_SHA256="$expected" CANDIDATE="$candidate" BACKUP="$save_dir/helper-daemon.gz" sh "$installer"; then
+helper_dir=/tmp/wmeshd-candidate12-helper-$trial_id
+if ! mkdir -m 0700 "$helper_dir"; then
+    sh "$guard" rollback "$role" "$save_dir"
+    exit 1
+fi
+if ! ROLE="$role" EXPECTED_SHA256="$expected" CANDIDATE="$candidate" BACKUP="$helper_dir/daemon.gz" sh "$installer"; then
     sh "$guard" rollback "$role" "$save_dir"
     exit 1
 fi

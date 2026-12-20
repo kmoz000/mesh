@@ -1,0 +1,5 @@
+mode_direction,wmbh0_tx_bytes,wmbh0_rx_bytes,eth0_tx_bytes,eth0_rx_bytes,native_last_TX_kbps,native_last_RX_kbps,tx_chains,rx_chains
+singleP8-up,1321412115,24467054,5820,8376,3843200,4323600,4,4
+singleP8-down,161144922,1508836268,6118,7407,3843200,3843200,4,4
+multi-up,1752612800,21392886,4052,7850,3843200,4323600,4,4
+multi-down,45610871,1557412489,5911,10438,3843200,4323600,4,4

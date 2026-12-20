@@ -1,0 +1,38 @@
+role=root
+rx-0 0
+rx-1 0
+rx-2 0
+rx-3 0
+online=0-3
+wifi_interface=61
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+test_sessions=0
+1796068073
+role=relay
+rx-0 0
+rx-1 0
+rx-2 0
+rx-3 0
+online=0-3
+wifi_interface=396
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+service_rule_absent=1
+test_listeners_absent=1
+existing_server_and_agent_unchanged=1
+eth_carrier=1
+1796068074
+ethernet_replies=135/135

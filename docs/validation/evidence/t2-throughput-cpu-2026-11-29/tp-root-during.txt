@@ -1,0 +1,193 @@
+Sun Nov 29 06:24:58 UTC 2026
+Mem: 1114936K used, 653876K free, 155996K shrd, 20988K buff, 317964K cached
+CPU:   0% usr  15% sys   0% nic  56% idle   0% io   0% irq  28% sirq
+Load average: 0.28 0.10 0.05 3/186 10976
+  PID  PPID USER     STAT   VSZ %VSZ CPU %CPU COMMAND
+   20     2 root     RW       0   0%   2  27% [ksoftirqd/2]
+ 9641     1 root     S     2120   0%   3  17% iperf3 -s -B 0.0.0.0 -D
+ 9344     1 root     S    1477m  85%   0   0% /usr/bin/wantasticd connect --config /etc/wantastic/config.conf
+ 1632     1 root     S    1237m  71%   1   0% /usr/sbin/wmeshd controller -net 0011223344556677 -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json -id 38000000000000000000000000000038 -agents /etc/wmeshd/agents.txt
+10749  7447 root     S    1232m  71%   0   0% /tmp/t2-probe-throughput-20261129 -source 10.98.98.1 -target 10.98.98.2 -interface br-lan -interval 100ms -duration 35s -wait 1s -output /tmp/tp-root-radio.json
+10750  7447 root     S    1232m  71%   0   0% /tmp/t2-probe-throughput-20261129 -source 10.255.255.38 -target 10.255.255.39 -interface wantastic0 -interval 100ms -duration 35s -wait 1s -output /tmp/tp-root-mgmt.json
+ 1552     1 root     S    16464   1%   0   0% /usr/sbin/rsyslogd -n
+ 6432     1 root     S    12968   1%   2   0% /usr/sbin/ezmesh -d -C /tmp/ezmesh-lan.conf -P 7777 -cfg80211
+ 2381     1 root     S     7440   0%   3   0% wpa_supplicant -g /var/run/wpa_supplicantglobal -B -P /var/run/wpa_supplicant-global.pid
+ 2367     1 root     S     6784   0%   1   0% hostapd -g /var/run/hostapd/global -B -P /var/run/hostapd-global.pid -f tmp/hostapd.txt
+ 5944  5901 root     S     6692   0%   3   0% hostapd /tmp/run/wmeshd-root-ap/hostapd.conf
+ 5941  5902 root     S     6672   0%   1   0% hostapd /tmp/run/wmeshd-root-ap-wmbh1/hostapd.conf
+ 2198     1 root     S     4936   0%   3   0% /usr/sbin/uhttpd -f -h /www -r G1TK7EY000506 -x /cgi-bin -u /ubus -U /var/run/ubus.sock -t 60 -T 30 -k 20 -A 1 -n 3 -N 100 -a -R -p 0.0.0.0:80 -p [::]:80 -C /etc/uhttpd.crt -K /etc/uhttpd.key -s 0.0.0.0:443 -s [::]:443
+  317     1 root     S     3508   0%   2   0% /usr/bin/cnssdaemon -s
+ 5798     1 root     S     2540   0%   1   0% /usr/sbin/wsplcd -c /tmp/wsplcd-lan.conf -M /etc/wsplcd/map/bss-policy.conf -cfg80211
+ 1528     1 root     S     2340   0%   0   0% /sbin/rpcd -s /var/run/ubus.sock -t 30
+ 1903     1 root     S     1772   0%   3   0% /sbin/netifd
+15314     1 root     S     1616   0%   2   0% /usr/sbin/time-services-app
+    1     0 root     S     1596   0%   3   0% /sbin/procd
+  363     1 root     S     1572   0%   2   0% /usr/sbin/acfg_tool -e -s -t 192.168.10.1
+ 5945  5901 root     S     1436   0%   1   0% /bin/sh /usr/libexec/wmeshd-root-ap
+ 5942  5902 root     S     1436   0%   0   0% /bin/sh /usr/libexec/wmeshd-root-ap
+ 5902     1 root     S     1436   0%   2   0% /bin/sh /usr/libexec/wmeshd-root-ap
+ 5901     1 root     S     1436   0%   0   0% /bin/sh /usr/libexec/wmeshd-root-ap
+ 2028     1 dnsmasq  S     1432   0%   0   0% /usr/sbin/dnsmasq -C /var/etc/dnsmasq.conf.cfg01411c -k -x /var/run/dnsmasq/dnsmasq.cfg01411c.pid
+ 5391     1 root     S     1432   0%   1   0% /usr/sbin/mcsd -d -C /tmp/mcs.conf
+10971  5945 root     S     1420   0%   0   0% sleep 1
+10974  5942 root     S     1420   0%   1   0% sleep 1
+ 1941     1 root     S     1416   0%   1   0% /usr/sbin/odhcpd
+ 7447  7254 root     S     1388   0%   3   0% -ash
+10976  7447 root     R     1372   0%   1   0% top -b -n 1
+ 2065     1 root     S     1352   0%   0   0% /usr/sbin/crond -f -c /etc/crontabs -l 5
+15299     1 root     S<    1352   0%   0   0% /usr/sbin/ntpd -n -N -S /usr/sbin/ntpd-hotplug -p 0.openwrt.pool.ntp.org -p 1.openwrt.pool.ntp.org -p 2.openwrt.pool.ntp.org -p 3.openwrt.pool.ntp.org
+ 2394  1903 root     S     1348   0%   3   0% udhcpc -p /var/run/udhcpc-eth0.pid -s /lib/netifd/dhcp.script -f -t 0 -i eth0 -x hostname:G1TK7EY000506 -C -O 212 -O 121
+ 3141  3046 lldp     S     1324   0%   0   0% /usr/sbin/lldpd -d -c -f -s -e -M 4
+ 3046     1 root     S     1288   0%   0   0% /usr/sbin/lldpd -d -c -f -s -e -M 4
+15311     1 root     S<    1164   0%   1   0% /usr/sbin/thermald
+  187     1 root     S     1156   0%   3   0% /sbin/ubusd
+ 9355  1744 root     S     1100   0%   1   0% /usr/sbin/dropbear -F -P /var/run/dropbear.1.pid -p 22 -K 300 -T 3
+ 7254  1744 root     S     1100   0%   1   0% /usr/sbin/dropbear -F -P /var/run/dropbear.1.pid -p 22 -K 300 -T 3
+11585     1 root     S     1008   0%   1   0% /usr/sbin/pppoe-relay -F -S eth0 -C br-lan -n 64 -i 60
+ 1744     1 root     S      992   0%   1   0% /usr/sbin/dropbear -F -P /var/run/dropbear.1.pid -p 22 -K 300 -T 3
+ 2822     1 root     S      980   0%   1   0% /sbin/rngd -f -r /dev/hwrng
+  262     1 root     S      948   0%   0   0% /sbin/urngd
+  188     1 root     S      868   0%   2   0% /usr/sbin/agetty -L 115200 ttyMSM0 vt100
+ 3152     1 root     S      840   0%   0   0% /usr/sbin/gps
+ 1503     1 root     S      828   0%   0   0% /usr/bin/breakpad/breakpad_reporter
+ 1905     2 root     SW<      0   0%   1   0% [scheduler_threa]
+   10     2 root     IW       0   0%   0   0% [rcu_preempt]
+19941     2 root     IW       0   0%   0   0% [kworker/0:2-rcu]
+    9     2 root     SW       0   0%   0   0% [ksoftirqd/0]
+27568     2 root     IW       0   0%   0   0% [kworker/0:0-eve]
+10730     2 root     IW       0   0%   3   0% [kworker/3:2-mm_]
+21554     2 root     SW       0   0%   2   0% [kworker/u8:0+WC]
+   22     2 root     IW<      0   0%   2   0% [kworker/2:0H-ev]
+   15     2 root     SW       0   0%   1   0% [ksoftirqd/1]
+30442     2 root     IW       0   0%   2   0% [kworker/2:2-mm_]
+   25     2 root     SW       0   0%   3   0% [ksoftirqd/3]
+   86     2 root     IW<      0   0%   0   0% [kworker/0:1H-ev]
+ 3094     2 root     IW       0   0%   1   0% [kworker/u8:6-wm]
+   14     2 root     SW       0   0%   1   0% [migration/1]
+   11     2 root     SW       0   0%   0   0% [migration/0]
+   19     2 root     SW       0   0%   2   0% [migration/2]
+   24     2 root     SW       0   0%   3   0% [migration/3]
+   75     2 root     IW<      0   0%   1   0% [kworker/u9:0-mh]
+  109     2 root     IW<      0   0%   3   0% [kworker/3:1H-ev]
+   17     2 root     IW<      0   0%   1   0% [kworker/1:0H-ev]
+17297     2 root     IW       0   0%   1   0% [kworker/1:1-eve]
+ 3820     2 root     IW       0   0%   2   0% [kworker/2:1-eve]
+32052     2 root     IW       0   0%   0   0% [kworker/u8:1-wm]
+   87     2 root     SW       0   0%   0   0% [spi0]
+   81     2 root     SW       0   0%   1   0% [hwrng]
+  102     2 root     SW       0   0%   3   0% [ubi_bgt0d]
+ 6311     2 root     IW       0   0%   0   0% [kworker/u8:4-ev]
+  174     2 root     SW       0   0%   0   0% [ubifs_bgt0_3]
+    2     0 root     SW       0   0%   3   0% [kthreadd]
+ 1486     2 root     SW       0   0%   2   0% [wlan_logging_th]
+  361     2 root     SW       0   0%   2   0% [kworker/u8:2+WC]
+26366     2 root     IW       0   0%   3   0% [kworker/3:0-eve]
+  834     2 root     IW<      0   0%   1   0% [WCNSS_DATA]
+  833     2 root     IW<      0   0%   2   0% [WCNSS_CNTL]
+  835     2 root     IW<      0   0%   1   0% [WCNSS_CMD]
+  822     2 root     IW<      0   0%   1   0% [diag_cntl_wq]
+  820     2 root     IW<      0   0%   1   0% [diag_wq]
+  819     2 root     IW<      0   0%   3   0% [diag_real_time_]
+  821     2 root     IW<      0   0%   0   0% [DIAG_USB_diag]
+  823     2 root     IW<      0   0%   3   0% [diag_dci_wq]
+  836     2 root     IW<      0   0%   0   0% [WCNSS_DCI]
+  431     2 root     IW<      0   0%   3   0% [cfg80211]
+  690     2 root     IW<      0   0%   3   0% [bond0]
+  217     2 root     IW<      0   0%   3   0% [kworker/3:2H]
+ 1725     2 root     IW<      0   0%   2   0% [kworker/2:2H]
+ 1253     2 root     IW<      0   0%   1   0% [ppe_qdisc_stats]
+  863     2 root     IW<      0   0%   0   0% [DIAG_USB_diag_q]
+  862     2 root     IW<      0   0%   1   0% [diag_mhi_MDM_3]
+  889     2 root     IW<      0   0%   0   0% [kworker/0:0H-ev]
+ 1334     2 root     IW<      0   0%   3   0% [ata_sff]
+  859     2 root     IW<      0   0%   1   0% [DIAG_USB_diag_m]
+  858     2 root     IW<      0   0%   1   0% [diag_mhi_MDM]
+  860     2 root     IW<      0   0%   2   0% [diag_mhi_MDM_2]
+  856     2 root     IW<      0   0%   1   0% [DIAG_RPMSG_DIAG]
+  853     2 root     IW<      0   0%   1   0% [DIAG_RPMSG_DIAG]
+  852     2 root     SW       0   0%   3   0% [kworker/u8:3+WC]
+  855     2 root     IW<      0   0%   1   0% [DIAG_RPMSG_DIAG]
+  857     2 root     IW<      0   0%   2   0% [DIAG_RPMSG_DIAG]
+  861     2 root     IW<      0   0%   1   0% [DIAG_USB_diag_m]
+ 3472     2 root     IW<      0   0%   1   0% [kworker/u9:1]
+ 1372     2 root     IW<      0   0%   2   0% [uas]
+  110     2 root     IW<      0   0%   1   0% [kworker/1:2H]
+  101     2 root     SW       0   0%   0   0% [irq/83-pcie-glo]
+  708     2 root     IW<      0   0%   0   0% [cryptodev_queue]
+  837     2 root     IW<      0   0%   1   0% [WCNSS_DCI_CMD]
+   96     2 root     IW<      0   0%   3   0% [ipv6_addrconf]
+   85     2 root     IW<      0   0%   2   0% [nvme-delete-wq]
+   97     2 root     SW       0   0%   0   0% [irq/80-pcie-glo]
+   80     2 root     SW       0   0%   0   0% [irq/87-smp2p]
+   83     2 root     IW<      0   0%   0   0% [nvme-wq]
+   76     2 root     SW       0   0%   0   0% [watchdogd]
+   74     2 root     IW<      0   0%   1   0% [blkcg_punt_bio]
+   73     2 root     IW<      0   0%   2   0% [kblockd]
+   77     2 root     SW       0   0%   1   0% [kswapd0]
+   84     2 root     IW<      0   0%   3   0% [nvme-reset-wq]
+   99     2 root     SW       0   0%   0   0% [irq/81-pcie-glo]
+   29     2 root     SW       0   0%   2   0% [rcu_tasks_kthre]
+   28     2 root     IW<      0   0%   1   0% [netns]
+   31     2 root     SW       0   0%   2   0% [oom_reaper]
+   23     2 root     SW       0   0%   3   0% [cpuhp/3]
+   32     2 root     IW<      0   0%   2   0% [writeback]
+   13     2 root     SW       0   0%   1   0% [cpuhp/1]
+   18     2 root     SW       0   0%   2   0% [cpuhp/2]
+    4     2 root     IW<      0   0%   0   0% [rcu_par_gp]
+    3     2 root     IW<      0   0%   0   0% [rcu_gp]
+    8     2 root     IW<      0   0%   0   0% [mm_percpu_wq]
+   12     2 root     SW       0   0%   0   0% [cpuhp/0]
+   33     2 root     SW       0   0%   3   0% [kcompactd0]
+  100     2 root     SW       0   0%   0   0% [irq/82-pcie-glo]
+  851     2 root     IW<      0   0%   2   0% [DIAG_RPMSG_DIAG]
+19673     2 root     SW       0   0%   0   0% [irq/91-bhi]
+ 9275     2 root     IW       0   0%   1   0% [kworker/1:2-rcu]
+19691     2 root     SW       0   0%   1   0% [qrtr_rx]
+22882     2 root     SW       0   0%   0   0% [irq/155-bhi]
+22866     2 root     SW       0   0%   1   0% [qrtr_rx]
+22888     2 root     SW       0   0%   3   0% [qrtr_rx]
+21870     2 root     SW       0   0%   3   0% [qrtr_rx]
+20950     2 root     SW       0   0%   0   0% [irq/107-bhi]
+22860     2 root     SW       0   0%   0   0% [irq/123-bhi]
+26028     2 root     IW<      0   0%   2   0% [wmmld0]
+
+ADDR               AID CHAN TXRATE RXRATE RSSI MINRSSI MAXRSSI IDLE  TXSEQ  RXSEQ  CAPS XCAPS ACAPS     ERP    STATE MAXRATE(DOT11) HTCAPS   VHTCAPS ASSOCTIME    IEs   MODE RXNSS TXNSS                   PSMODE
+00:03:7f:12:1b:1b    4  129 3843M   3891M  -44     -45     -43    0      0   65535   EPs  cETW NULL    0          3        5764800               Q              00 00:07:32     RSN WME IEEE80211_MODE_11BEA_EHT160  4 4   0  
+      
+ RSSI is combined over chains in dBm
+ Minimum Tx Power		: 0
+ Maximum Tx Power		: 75
+ HT Capability			: No
+ VHT Capability			: No
+ MU capable			: Yes
+ SNR				: 49
+ Operating band			: 6GHz
+ Current Operating class	: 131
+ Supported Operating classes	: 131  132  133  134  135  137 
+ Supported Rates(Mbps)		: 6  9  12  18  24  36  48  54 
+ Max STA phymode		: IEEE80211_MODE_11BEA_EHT160 
+ MLO				: No 
+
+cpu  561471 0 909289 96924855 692 84652 259810 0 0 0
+cpu0 139359 0 241695 24120528 117 43048 124659 0 0 0
+cpu1 142546 0 228677 24290470 161 12361 18122 0 0 0
+cpu2 136850 0 214446 24211218 140 19130 106657 0 0 0
+cpu3 142714 0 224469 24302637 272 10113 10370 0 0 0
+intr 257506027 0 0 0 0 148609457 0 0 0 0 0 0 0 0 38558 584 1475040 926991 599083 0 40617 0 0 0 0 313273 284324 263768 157005 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 402 382 342 341 1246316 454660 425948 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1 1 1 0 0 0 0 0 0 0 4 68 0 436358 472852 147421 63384 7 1551 1541 12418 0 0 0 1 0 4 80 0 430631 881932 219526 63182 9 1558 1577 202011 0 0 0 1 0 4 80 0 463855 3803825 573845 493920 9 318529 259353 709911 311282 182300 0 253214 0 1636872 0 0 362 0 0 1 0 0 0 0 0 0 0 0 0 4 77 0 430594 490711 558065 62710 9 21931 275 788 691 0 0 0 0 1005978 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0
+ctxt 232375666
+btime 1795686414
+processes 3827950
+procs_running 2
+procs_blocked 0
+softirq 203769521 23 33167561 156885 13040509 0 0 97677448 35824087 856 23902152
+                    CPU0       CPU1       CPU2       CPU3       
+          HI:          0          0         23          0
+       TIMER:    8932922    7178637   10072913    6983089
+      NET_TX:      40824      52719      17249      46093
+      NET_RX:    2902373    3378971    5964264     794905
+       BLOCK:          0          0          0          0
+    IRQ_POLL:          0          0          0          0
+     TASKLET:   90631183      30061    6992957      23253
+       SCHED:    9826222    7871530   10486104    7640231
+     HRTIMER:        206        367        282          1
+         RCU:    6799504    5352872    6502165    5247612

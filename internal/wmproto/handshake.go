@@ -18,6 +18,7 @@ const (
 	PubKeySize       = 32
 	AnnounceBodySize = PubKeySize
 	QueryBodySize    = 8 + 8 + PubKeySize
+	QueryBodySizeV3  = QueryBodySize + 1 + 6 + 6
 	AckBodySize      = 8 + 8
 )
 
@@ -27,6 +28,58 @@ type QueryBody struct {
 	AgentSeq  uint64
 	CtrlPub   [PubKeySize]byte
 }
+
+// QueryBodyV3 preserves the v2 prefix and optionally names one exact parent
+// AP/station pair for a post-outcome, off-loop fresh read. An absent request
+// has all-zero appended bytes. The Query header Exchange is its nonce.
+type QueryBodyV3 struct {
+	QueryBody
+	HasParentProof bool
+	ParentBSSID    [6]byte
+	StationMAC     [6]byte
+}
+
+func AppendQueryV3(dst []byte, q *QueryBodyV3) ([]byte, error) {
+	if q == nil || q.AgentBoot == (BootID{}) || q.AgentSeq == 0 ||
+		(q.HasParentProof && (!validHandshakeMAC(q.ParentBSSID) || !validHandshakeMAC(q.StationMAC) || q.ParentBSSID == q.StationMAC)) ||
+		(!q.HasParentProof && (q.ParentBSSID != ([6]byte{}) || q.StationMAC != ([6]byte{}))) {
+		return dst, ErrBody
+	}
+	dst = AppendQuery(dst, &q.QueryBody)
+	if q.HasParentProof {
+		dst = append(dst, 1)
+	} else {
+		dst = append(dst, 0)
+	}
+	dst = append(dst, q.ParentBSSID[:]...)
+	dst = append(dst, q.StationMAC[:]...)
+	return dst, nil
+}
+
+func ParseQueryV3(body []byte, q *QueryBodyV3) error {
+	if q == nil || len(body) != QueryBodySizeV3 {
+		return ErrBody
+	}
+	var parsed QueryBodyV3
+	if err := ParseQuery(body[:QueryBodySize], &parsed.QueryBody); err != nil {
+		return err
+	}
+	if body[QueryBodySize] > 1 {
+		return ErrBody
+	}
+	parsed.HasParentProof = body[QueryBodySize] == 1
+	copy(parsed.ParentBSSID[:], body[QueryBodySize+1:QueryBodySize+7])
+	copy(parsed.StationMAC[:], body[QueryBodySize+7:])
+	if parsed.AgentBoot == (BootID{}) || parsed.AgentSeq == 0 ||
+		(parsed.HasParentProof && (!validHandshakeMAC(parsed.ParentBSSID) || !validHandshakeMAC(parsed.StationMAC) || parsed.ParentBSSID == parsed.StationMAC)) ||
+		(!parsed.HasParentProof && (parsed.ParentBSSID != ([6]byte{}) || parsed.StationMAC != ([6]byte{}))) {
+		return ErrBody
+	}
+	*q = parsed
+	return nil
+}
+
+func validHandshakeMAC(m [6]byte) bool { return m != ([6]byte{}) && m[0]&1 == 0 }
 
 // AckBody is the decoded body of an Ack.
 type AckBody struct {

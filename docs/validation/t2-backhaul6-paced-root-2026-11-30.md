@@ -1,0 +1,15 @@
+# TCP pacing on the two-router T2 backhaul
+
+Pacing eight TCP streams at 270 Mbit/s each delivered **2.152 Gbit/s root to relay** and **2.150 Gbit/s relay to root** on the active 6595 MHz/160 MHz backhaul. The corresponding loaded RTT p95 values were **10.506 ms** and **9.991 ms**. The predeclared goal required at least 2 Gbit/s of receiver payload and p95 at or below 10 ms in the same direction. Only relay to root met both thresholds in this trial. That result cleared the latency threshold by 0.009 ms. [Exact measurements](evidence/t2-backhaul6-paced-root-2026-11-30/results.csv)
+
+| Phase | Root → relay goodput | Root → relay RTT p95 | Relay → root goodput | Relay → root RTT p95 |
+| --- | ---: | ---: | ---: | ---: |
+| A1, unpaced | 2.387 Gbit/s | 20.400 ms | 2.467 Gbit/s | 20.003 ms |
+| B, 270 Mbit/s per stream | 2.152 Gbit/s | 10.506 ms | 2.150 Gbit/s | 9.991 ms |
+| A2, unpaced | 2.273 Gbit/s | 15.739 ms | 2.509 Gbit/s | 23.137 ms |
+
+Each window ran four iperf3 3.10.1 processes with two TCP streams apiece for eight seconds. The paced runs offered 2.160 Gbit/s. All four iperf reports in both paced directions recorded the 270,000,000 bit/s setting. Rates count payload bytes received over the whole interval from the first process launch to the final process exit. The paced root-to-relay run delivered 2,159,987,808 bytes in 8.03 s, with 92 TCP retransmits. Relay-to-root delivered 2,160,532,064 bytes in 8.04 s with zero retransmits. Directions ran separately. These are node-to-node measurements for one short A/B/A session. [Raw benchmark and native peer readbacks](evidence/t2-backhaul6-paced-root-2026-11-30/bench.tgz)
+
+A source-bound ICMP probe sent one 56-byte echo payload every 100 ms on a monotonic schedule, independently of replies. Replies had to match the destination address, identifier, sequence and random test token. The analysis uses send times confidently inside each common transfer window, computes nearest-rank p95, and treats missing replies as infinite latency. There were 81 included probes in each of the six windows and no missing replies. Five paced root-to-relay probes and four paced relay-to-root probes exceeded 10 ms. The idle p95 before the load was 3.587 ms from 92 replies. [Probe source](evidence/t2-backhaul6-paced-root-2026-11-30/echo-clock.go) · [Latency and goodput calculation](evidence/t2-backhaul6-paced-root-2026-11-30/summarize.py)
+
+Both nodes used the same receive-queue CPU masks throughout all six windows. Mask 0xb distributed receive work across CPUs 0, 1 and 3. Only the TCP pacing setting varied between the bracket and treatment. Radio settings, TDMA, Ethernet, bridge queues and hardware IRQ affinities remained as configured. All eight VAP receive queues returned to their original zero masks. The root removed its temporary executable and verified the original boot ID, wireless config digest, Ethernet carrier and wireless peer reachability. [Root restoration](evidence/t2-backhaul6-paced-root-2026-11-30/cleanup) · [Relay mask readback](evidence/t2-backhaul6-paced-root-2026-11-30/relay-final)

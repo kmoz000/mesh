@@ -1,0 +1,89 @@
+{
+  "fault_to_agent_wifi_ms": [
+    1777.968,
+    1784.314
+  ],
+  "clear_to_agent_return_ms": [
+    2802.296,
+    2888.928
+  ],
+  "clock": "one guest CLOCK_REALTIME; delivery gaps measured at application reads",
+  "socket": [
+    "198.18.80.2:53118",
+    "198.18.88.1:8081"
+  ],
+  "directions": {
+    "client_to_server": {
+      "verified_records": 280,
+      "app_bytes": 35840,
+      "receiver_socket_inode": 4280,
+      "max_send_spacing_ms": 109.514,
+      "max_delivery_gap_ms": 3438.803,
+      "fault_delivery_gap_ms": 3438.803,
+      "last_before_gap_seq": 12,
+      "first_after_gap_seq": 13,
+      "fault_to_first_resumed_record_ms": [
+        3385.44,
+        3391.786
+      ],
+      "max_gap_from_clear_to_2s_after_return_ms": 106.697,
+      "delivery_gap_straddling_agent_return_ms": 99.847,
+      "sender_retrans_delta": 5
+    },
+    "server_to_client": {
+      "verified_records": 280,
+      "app_bytes": 35840,
+      "receiver_socket_inode": 4279,
+      "max_send_spacing_ms": 109.471,
+      "max_delivery_gap_ms": 3438.825,
+      "fault_delivery_gap_ms": 3438.825,
+      "last_before_gap_seq": 12,
+      "first_after_gap_seq": 13,
+      "fault_to_first_resumed_record_ms": [
+        3385.509,
+        3391.855
+      ],
+      "max_gap_from_clear_to_2s_after_return_ms": 106.442,
+      "delivery_gap_straddling_agent_return_ms": 99.459,
+      "sender_retrans_delta": 5
+    }
+  },
+  "trace": {
+    "svc-port": {
+      "client_SYN_count": 1,
+      "SYN_ACK_count": 1,
+      "payload_segments": {
+        "before_fault": {
+          "client": 12,
+          "server": 12
+        },
+        "wifi_verified_while_fault_active": {
+          "client": 0,
+          "server": 0
+        },
+        "after_wired_return_verified": {
+          "client": 159,
+          "server": 159
+        }
+      }
+    },
+    "ap-service": {
+      "client_SYN_count": 0,
+      "SYN_ACK_count": 0,
+      "payload_segments": {
+        "before_fault": {
+          "client": 0,
+          "server": 0
+        },
+        "wifi_verified_while_fault_active": {
+          "client": 49,
+          "server": 49
+        },
+        "after_wired_return_verified": {
+          "client": 0,
+          "server": 0
+        }
+      }
+    }
+  }
+}

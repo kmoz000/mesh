@@ -1,0 +1,4 @@
+guest_trial=1 ordered=220x2 cleanup=True exit=0
+guest_trial=2 ordered=220x2 cleanup=True exit=0
+guest_trial=3 ordered=220x2 cleanup=True exit=0
+guest_trial=4 ordered=220x2 cleanup=True exit=0

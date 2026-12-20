@@ -108,8 +108,14 @@ func applyFreqs(payload []byte, r *Radio) error {
 func addChannel(r *Radio, ch Channel) {
 	r.Channels = append(r.Channels, ch)
 	if b := bandForFreq(ch.Freq); b != BandUnknown {
-		r.Band = b
-		r.Known |= KnownBand
+		if r.mixedBands || r.Known&KnownBand != 0 && r.Band != b {
+			r.mixedBands = true
+			r.Band = BandUnknown
+			r.Known &^= KnownBand
+		} else {
+			r.Band = b
+			r.Known |= KnownBand
+		}
 	}
 	if ch.MaxTxPower != 0 {
 		if r.Known&KnownRange == 0 || ch.MaxTxPower > r.TxPowerMax {
@@ -118,6 +124,19 @@ func addChannel(r *Radio, ch Channel) {
 		// TxPowerMin stays at the driver floor (0 dBm) until a device exposes a
 		// real minimum; the validator only needs an upper bound to stay safe.
 		r.Known |= KnownRange
+	}
+}
+
+// setOperatingBand resolves a multi-band wiphy from its actual interface
+// frequency. Channel numbers overlap between 2.4 and 6 GHz; the frequency is
+// the only unambiguous identity for a channel on such a wiphy.
+func setOperatingBand(r *Radio, freq uint32) {
+	if r == nil || freq > 0xffff {
+		return
+	}
+	if band := bandForFreq(uint16(freq)); band != BandUnknown {
+		r.Band = band
+		r.Known |= KnownBand
 	}
 }
 

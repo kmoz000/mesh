@@ -1,0 +1,37 @@
+33:33:00:00:00:01 dev br-c self permanent
+01:00:5e:00:00:6a dev br-c self permanent
+33:33:00:00:00:6a dev br-c self permanent
+01:00:5e:00:00:01 dev br-c self permanent
+33:33:ff:00:00:0c dev br-c self permanent
+03:57:4d:53:48:01 dev br-c self permanent
+01:80:c2:00:00:13 dev br-c self permanent
+02:ca:77:00:00:0c dev br-c vlan 1 master br-c permanent
+02:ca:77:00:00:0c dev br-c master br-c permanent
+22:9b:05:80:b6:99 dev cveth master br-c
+92:a5:a6:e2:74:4a dev cveth vlan 1 master br-c permanent
+92:a5:a6:e2:74:4a dev cveth master br-c permanent
+33:33:00:00:00:01 dev cveth self permanent
+01:00:5e:00:00:01 dev cveth self permanent
+33:33:ff:e2:74:4a dev cveth self permanent
+02:ca:77:42:00:0c dev wmbh0 vlan 1 master br-c permanent
+02:ca:77:42:00:0c dev wmbh0 master br-c permanent
+33:33:00:00:00:01 dev wmbh0 self permanent
+01:00:5e:00:00:01 dev wmbh0 self permanent
+33:33:ff:42:00:0c dev wmbh0 self permanent
+02:ca:77:00:00:0a dev wmbh0.sta1 master br-c
+42:00:00:00:00:00 dev wmbh0.sta1 master br-c
+33:33:00:00:00:01 dev wmbh0.sta1 self permanent
+01:00:5e:00:00:01 dev wmbh0.sta1 self permanent
+33:33:ff:42:00:0c dev wmbh0.sta1 self permanent
+02:ca:77:42:00:1c dev wmbh1 vlan 1 master br-c permanent
+02:ca:77:42:00:1c dev wmbh1 master br-c permanent
+33:33:00:00:00:01 dev wmbh1 self permanent
+01:00:5e:00:00:01 dev wmbh1 self permanent
+33:33:ff:42:00:1c dev wmbh1 self permanent
+02:ca:77:00:00:0d dev wmbh1.sta1 master br-c
+02:00:00:00:03:00 dev wmbh1.sta1 master br-c
+02:ca:77:00:00:0b dev wmbh1.sta1 master br-c
+02:00:00:00:01:00 dev wmbh1.sta1 master br-c
+33:33:00:00:00:01 dev wmbh1.sta1 self permanent
+01:00:5e:00:00:01 dev wmbh1.sta1 self permanent
+33:33:ff:42:00:1c dev wmbh1.sta1 self permanent

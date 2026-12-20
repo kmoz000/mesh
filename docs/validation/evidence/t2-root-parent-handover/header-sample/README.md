@@ -1,0 +1,7 @@
+# Legacy root header sample
+
+A passive 18-second capture sampled the enrolled root and relay's project EtherType, network identity and WMSH magic on the root bridge and its Wi-Fi member. A kernel filter admitted only the two enrolled senders. Each capture used non-promiscuous mode and a 78-byte Ethernet snap length, ending at the protocol sequence number. The retained rows contain only sender role, timestamp, sequence, frame type, version, length, multicast flag and interface. Both captures were stopped at the deadline.
+
+Eight relay Announce sequences and eight root Query sequences were each visible on both interfaces. These are duplicate observations of the same sequences on a bridge and its member. No Report or Ack was captured on those interfaces. Status snapshots spanning the capture were 20 seconds apart and covered all controller interfaces. They counted 30 incoming Announces, 10 incoming Reports, 10 outgoing Acks, 20 decode errors, and zero authentication failures. The sample does not provide a per-packet daemon verdict or identify which interface delivered the accepted Reports. Duplicate delivery to the daemon remains a hypothesis.
+
+Newer source builds expose `metrics.announces_repeated` on the controller. It counts authenticated copies of the newest Announce that the exchange handler identifies as repeats. These copies also contribute to the existing `decode_errors` counter. The physical captures above predate this field.

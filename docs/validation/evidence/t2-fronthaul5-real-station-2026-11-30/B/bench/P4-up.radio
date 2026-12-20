@@ -1,0 +1,41 @@
+Mon Nov 30 02:13:00 UTC 2026
+318365.77 1248219.06
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 683292554 bytes (987113 packets)
+	TX: 1870010419 bytes (1366471 packets)
+	signal: -32 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+Interface csta5
+	ifindex 221
+	wdev 0x20000002e
+	addr 0e:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	ssid camesh-trial-local
+	type managed
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	txpower 28.00 dBm
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+vap count: 2
+round ms: 0
+group id map: 0x0
+198.18.88.4 from 198.18.88.5 dev cawlan5 uid 0
+    cache
+222: cawlan5@if221: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 0e:03:7f:12:41:41 brd ff:ff:ff:ff:ff:ff link-netnsid 0
+    RX: bytes  packets  errors  dropped overrun mcast
+    683289068  987088   0       0       0       0
+    TX: bytes  packets  errors  dropped carrier collsns
+    1791453135 165661   0       0       0       0

@@ -1,0 +1,35 @@
+11.67
+0.00
+initial_signal_dbm=-85
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+7.95
+relay_readback_unavailable_seconds=18
+4.81
+parent-trial: rechecking id=1 node=b0000000000000000000000000000003 parent=a0000000000000000000000000000002 after_ms=20358
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=187523776 download_bps=27718973 connect_us=4687
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=609378223 download_bps=843829860 connect_us=181
+0.01
+sent=527 received=520 max_reply_gap_ms=445.2
+reconciled_parent=42:00:00:00:03:00 authorized_on=A station=42:00:00:00:05:00
+11.51
+Connected to 42:00:00:00:00:00 (on wmbhsta0)
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+5 packets transmitted, 5 received, 0% packet loss, time 441ms
+0.01
+return_sent=218 return_received=212 return_max_gap_ms=413.2
+parent-service: id=2 stage=baseline bssid=420000000300 upload_bps=26422075 download_bps=26238171 connect_us=9847
+parent-service: id=2 stage=candidate bssid=420000000000 upload_bps=1184000831 download_bps=1722641899 connect_us=165
+agent backhaul up: wmbhsta0 <-> 42:00:00:00:00:00 signal=-14dBm rx=1Mbit/s
+agent backhaul up: wmbhsta0 <-> 42:00:00:00:00:00 signal=-14dBm rx=1Mbit/s
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=187523776 download_bps=27718973 connect_us=4687
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=609378223 download_bps=843829860 connect_us=181
+parent-service: id=2 stage=baseline bssid=420000000300 upload_bps=26422075 download_bps=26238171 connect_us=9847
+parent-service: id=2 stage=candidate bssid=420000000000 upload_bps=1184000831 download_bps=1722641899 connect_us=165
+controller: node a0000000000000000000000000000002 joined
+controller: node b0000000000000000000000000000003 joined
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=a0000000000000000000000000000002
+parent-trial: rechecking id=1 node=b0000000000000000000000000000003 parent=a0000000000000000000000000000002 after_ms=20358
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000300
+parent-trial: queued id=2 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=2 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+

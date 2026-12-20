@@ -1,0 +1,33 @@
+{
+  "feature_names": [
+    "log1p_total_bytes_q8",
+    "prior_log_load",
+    "change_log_load",
+    "prior_change_log_load",
+    "tx_phy_q8_div256",
+    "rx_phy_q8_div256",
+    "tx_retry_fraction_q8_div256"
+  ],
+  "intercept": 0.6657660707411168,
+  "coefficients": [
+    0.45370387706965454,
+    0.17164756805384168,
+    0.5497511149685196,
+    0.38920628747916985,
+    0.1357095544087788,
+    -3.176435809957281,
+    -1.8723635110540509
+  ],
+  "threshold": 1.0512127888442528,
+  "load_threshold": 17,
+  "development_counts": {
+    "0": 111,
+    "1": 24
+  },
+  "development_inputs": [
+    "ddbc451d6e449536f7e73b886173198e196a4ce3b7c794e2086a400c7ba321e1",
+    "b6d1f1d1ee77c9320633172d1d3b76aac5732760853013b670fe3f7e4cbac5b4",
+    "c48deab95f147aac29ef42601f7c1ac8baafe952446ab410f7b5779a7f743c4f",
+    "d4ebd6c7153d7ad2174aaa5227a4df20720c636d917aa50e673cf13aca31e151"
+  ]
+}

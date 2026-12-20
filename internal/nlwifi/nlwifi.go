@@ -14,6 +14,9 @@ import (
 )
 
 type Station struct {
+	AssocBootNS       uint64
+	ConnectedSeconds  uint32
+	RXPHY, TXPHY      nl80211.RateDetails
 	MAC               [6]byte
 	SignalDBm         int8
 	RxBitrate100kbps  uint32
@@ -30,6 +33,7 @@ type Station struct {
 	RxDurationUS      uint64
 	TxDurationUS      uint64
 	AirtimeWeight     uint16
+	HaveInactive      bool
 	HaveSignal        bool
 	HaveRx            bool
 	HaveTx            bool
@@ -48,10 +52,22 @@ func (s Station) RxMbps() float64 { return float64(s.RxBitrate100kbps) / 10 }
 func (s Station) TxMbps() float64 { return float64(s.TxBitrate100kbps) / 10 }
 
 type Survey struct {
-	FreqMHz  uint32
-	NoiseDBm int8
-	ActiveMs uint64
-	BusyMs   uint64
+	FreqMHz   uint32
+	NoiseDBm  int8
+	ActiveMs  uint64
+	BusyMs    uint64
+	HaveFreq  bool
+	HaveNoise bool
+	HaveTime  bool
+	HaveBusy  bool
+}
+
+// CompleteForModel requires the raw driver to report every channel feature.
+// A missing busy counter is not an idle channel, and a missing noise value is
+// not a 0 dBm observation.
+func (s Survey) CompleteForModel() bool {
+	return s.HaveFreq && s.HaveNoise && s.HaveTime && s.HaveBusy &&
+		s.FreqMHz > 0 && s.NoiseDBm < 0 && s.ActiveMs > 0 && s.BusyMs <= s.ActiveMs
 }
 
 func (s Survey) Utilization() float64 {
@@ -80,12 +96,15 @@ func convert(s nl80211.Station) Station {
 		}
 	}
 	return Station{
+		RXPHY: s.RXPHY, TXPHY: s.TXPHY,
 		MAC: s.MAC, SignalDBm: signal, RxBitrate100kbps: s.RXBitrate100Kbps,
 		TxBitrate100kbps: s.TXBitrate100Kbps, InactiveMs: s.InactiveMs,
-		HaveSignal: s.Have&nl80211.StationHasSignal != 0,
-		HaveRx:     s.Have&nl80211.StationHasRXBitrate != 0,
-		HaveTx:     s.Have&nl80211.StationHasTXBitrate != 0,
-		RxBytes:    s.RXBytes, TxBytes: s.TXBytes,
+		AssocBootNS: s.AssocBootNS, ConnectedSeconds: s.ConnectedSeconds,
+		HaveInactive: s.Have&nl80211.StationHasInactive != 0,
+		HaveSignal:   s.Have&nl80211.StationHasSignal != 0,
+		HaveRx:       s.Have&nl80211.StationHasRXBitrate != 0,
+		HaveTx:       s.Have&nl80211.StationHasTXBitrate != 0,
+		RxBytes:      s.RXBytes, TxBytes: s.TXBytes,
 		RxBytesBits: s.RXBytesBits, TxBytesBits: s.TXBytesBits,
 		RxPackets: s.RXPackets,
 		TxPackets: s.TXPackets, TxRetries: s.TXRetries, TxFailed: s.TXFailed,
@@ -128,7 +147,13 @@ func SurveyInUse(ifindex int) (Survey, bool, error) {
 	if err != nil || !ok {
 		return Survey{}, ok, err
 	}
-	return Survey{FreqMHz: s.FrequencyMHz, NoiseDBm: s.NoiseDBm, ActiveMs: s.TimeMs, BusyMs: s.BusyMs}, true, nil
+	return Survey{
+		FreqMHz: s.FrequencyMHz, NoiseDBm: s.NoiseDBm, ActiveMs: s.TimeMs, BusyMs: s.BusyMs,
+		HaveFreq:  s.Have&nl80211.SurveyHasFrequency != 0,
+		HaveNoise: s.Have&nl80211.SurveyHasNoise != 0,
+		HaveTime:  s.Have&nl80211.SurveyHasTime != 0,
+		HaveBusy:  s.Have&nl80211.SurveyHasBusy != 0,
+	}, true, nil
 }
 
 func SetStationAirtimeWeight(ifindex int, mac [6]byte, weight uint16) error {

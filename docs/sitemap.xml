@@ -1,37 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://wmesh.wantastic.app/</loc>
+    <loc>https://aiwifimesh.wantastic.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://wmesh.wantastic.app/install/</loc>
+    <loc>https://aiwifimesh.wantastic.app/install/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://wmesh.wantastic.app/validation/t2-live-rate-check-2026-11-28.md</loc>
+    <loc>https://aiwifimesh.wantastic.app/validation/t2-live-rate-check-2026-11-28.md</loc>
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://wmesh.wantastic.app/validation/t2-live-multistream-2026-11-28.md</loc>
+    <loc>https://aiwifimesh.wantastic.app/validation/t2-live-multistream-2026-11-28.md</loc>
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://wmesh.wantastic.app/validation/t2-eht320-guarded-trial-2026-11-28.md</loc>
+    <loc>https://aiwifimesh.wantastic.app/validation/t2-eht320-guarded-trial-2026-11-28.md</loc>
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://wmesh.wantastic.app/validation/t2-tdma-loaded-sample-2026-11-28.md</loc>
+    <loc>https://aiwifimesh.wantastic.app/validation/t2-tdma-loaded-sample-2026-11-28.md</loc>
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://wmesh.wantastic.app/validation/client-path-synthetic-simulation.md</loc>
+    <loc>https://aiwifimesh.wantastic.app/validation/client-path-synthetic-simulation.md</loc>
     <changefreq>never</changefreq>
     <priority>0.5</priority>
   </url>

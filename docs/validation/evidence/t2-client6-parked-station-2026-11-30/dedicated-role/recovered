@@ -1,0 +1,11 @@
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=1.868 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.956 ms
+
+--- 10.98.98.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.868/1.912/1.956 ms
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless

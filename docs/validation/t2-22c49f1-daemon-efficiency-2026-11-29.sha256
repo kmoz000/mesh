@@ -1,0 +1,10 @@
+996e2564f940d037853b5060398e28736e154e7b19bb2b8cf097d829d91443b2  tools/t2-process-sample.sh
+c5a706be6d3334bda4e15931acd0bbea22af134b679fa547dc39a167a0f2596b  build/efficiency-field/raw/root/wmesh-efficiency-root-v2.tar.gz
+b59b7fb9a74efa4787607a394e2e92d5d902abe644afca1533eafe59eda18e03  build/efficiency-field/raw/root/wmesh-efficiency-idle-v2.csv
+b50d95de47fac70e5177a7aee59e6e784a598acb3472cb176baf517f080b9fec  build/efficiency-field/raw/root/wmesh-efficiency-load-v2.csv
+23e474a484e82495c464eb9b525021f9f7f4599def4505c60a5390cf1c3a2b5c  build/efficiency-field/raw/root/wmesh-efficiency-probe-v2.json
+d835ced1be4efa42e105d5b80e63c5da5c9e2a2e8b3b49cd74a2abfc2129e853  build/efficiency-field/raw/relay/wmesh-efficiency-relay-v2.tar.gz
+2c67c94d33643d2740c1690ce03b13ea2b780ab4d393f276589821ee012f28c1  build/efficiency-field/raw/relay/wmesh-efficiency-idle-v2.csv
+2ea2780bbcbb746afc39674ff51539c809b250c374ae8d1428712ac148cfa494  build/efficiency-field/raw/relay/wmesh-efficiency-load-v2.csv
+e6c7518a3e4066a011f4403083393e63e85b5cadc87ffe97dd234abdbc6c4349  build/efficiency-field/raw/relay/wmesh-efficiency-probe-v2.json
+5d13a4100e9f29302d395d4aa0a6c192b5b2a7f6b3ec7e843c26276614fa4eca  build/efficiency-field/raw/relay/wmesh-efficiency-iperf-v2.json

@@ -1,0 +1,2 @@
+{"direction": "up", "streams": 8, "receiver_bytes": 1270412936, "common_elapsed_seconds": 8.18, "goodput_gbps": 1.2425, "probes": 82, "replies": 82, "p95_ms": 3.513}
+{"direction": "down", "streams": 8, "receiver_bytes": 1779690464, "common_elapsed_seconds": 8.05, "goodput_gbps": 1.7686, "probes": 81, "replies": 81, "p95_ms": 5.757}

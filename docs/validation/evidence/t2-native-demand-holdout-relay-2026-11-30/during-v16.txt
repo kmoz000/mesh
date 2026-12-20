@@ -1,0 +1,16 @@
+347659.80 1360933.60
+active=native_holdout16
+restored=no
+quarantined=no
+channel=149
+Connected to 0e:03:7f:12:41:41 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 334790 bytes (841 packets)
+	TX: 203518 bytes (836 packets)
+	signal: -33 dBm
+	rx bitrate: 4270.4 MBit/s
+	tx bitrate: 4270.4 MBit/s
+tcp        0      0 198.18.88.2:5202        0.0.0.0:*               LISTEN      
+tcp        0      0 198.18.88.2:5206        0.0.0.0:*               LISTEN      
+  720  185K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206

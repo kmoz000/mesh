@@ -1,0 +1,13 @@
+eth_carrier=1
+qdisc noqueue 0: root refcnt 2 
+0
+0
+0
+0
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=2.919 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=2.920 ms
+
+--- 10.98.98.1 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 2.919/2.919/2.920 ms

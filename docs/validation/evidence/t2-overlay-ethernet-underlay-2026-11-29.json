@@ -1,0 +1,195 @@
+{
+  "root": {
+    "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+    "udp_ports": [
+      5678,
+      50088
+    ],
+    "management_destination": "10.255.255.38",
+    "phases": [
+      {
+        "ssh_payload_bytes": 0,
+        "sha256": null,
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "7a27945a42e130eb": 15264
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 15264
+          },
+          "wmbh0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 8,
+            "outgoing_owned_udp_bytes": 0
+          },
+          "wmbh1": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      },
+      {
+        "ssh_payload_bytes": 196608,
+        "sha256": "64bf96df5d32d2dac73c0f6ed436608e1ecbe77a81442fde57bb954bf62e9ca9",
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "7a27945a42e130eb": 236996,
+              "1455c3c60acedea3": 128
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 237124
+          },
+          "wmbh0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 8,
+            "outgoing_owned_udp_bytes": 0
+          },
+          "wmbh1": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      },
+      {
+        "ssh_payload_bytes": 0,
+        "sha256": null,
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "7a27945a42e130eb": 27168,
+              "1455c3c60acedea3": 9536
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 36704
+          },
+          "wmbh0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 6,
+            "outgoing_owned_udp_bytes": 0
+          },
+          "wmbh1": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      },
+      {
+        "ssh_payload_bytes": 294912,
+        "sha256": "6094f14a71e5fa7522b266d75541477ead045ac8412eaf7df79bb7b231c462be",
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "7a27945a42e130eb": 360676,
+              "1455c3c60acedea3": 128
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 360804
+          },
+          "wmbh0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 4,
+            "outgoing_owned_udp_bytes": 0
+          },
+          "wmbh1": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      }
+    ]
+  },
+  "relay": {
+    "boot_id": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+    "udp_ports": [
+      5678,
+      43003
+    ],
+    "management_destination": "10.255.255.39",
+    "phases": [
+      {
+        "ssh_payload_bytes": 0,
+        "sha256": null,
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "1455c3c60acedea3": 1088
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 1088
+          },
+          "wmbhsta0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 8,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      },
+      {
+        "ssh_payload_bytes": 196608,
+        "sha256": "15f205ec12b26441ed47e81d7bab391e451a668ce92ce3c84601c01a99e4a909",
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "7a27945a42e130eb": 209812,
+              "1455c3c60acedea3": 128
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 209940
+          },
+          "wmbhsta0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 8,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      },
+      {
+        "ssh_payload_bytes": 0,
+        "sha256": null,
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "7a27945a42e130eb": 48,
+              "1455c3c60acedea3": 128
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 176
+          },
+          "wmbhsta0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 6,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      },
+      {
+        "ssh_payload_bytes": 294912,
+        "sha256": "a3726a6bffadf5d42ecd341f02d4b59d0e5cab6a372a6115e19a093428f9d7cf",
+        "interfaces": {
+          "eth0": {
+            "udp_payload_bytes_by_destination_hash": {
+              "1455c3c60acedea3": 128,
+              "7a27945a42e130eb": 314500
+            },
+            "radio_control_icmp_packets": 0,
+            "outgoing_owned_udp_bytes": 314628
+          },
+          "wmbhsta0": {
+            "udp_payload_bytes_by_destination_hash": {},
+            "radio_control_icmp_packets": 6,
+            "outgoing_owned_udp_bytes": 0
+          }
+        }
+      }
+    ]
+  },
+  "kind": "paired SSH payload and router interface packet capture",
+  "capture_drops_on_all_observed_interfaces": 0,
+  "scope": "Router-side egress observed during the controlled transfer; no radio failure or overlay outage injected."
+}

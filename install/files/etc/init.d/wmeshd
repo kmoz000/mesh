@@ -7,19 +7,25 @@
 USE_PROCD=1
 START=99
 STOP=10
-BIN=/usr/sbin/wmeshd
+BIN=/usr/sbin/cameshd
 
 start_service() {
 	. /lib/functions.sh
 	config_load wmesh
+	# Keep the former executable available as a rollback target after upgrade.
+	config_get BIN global daemon_bin '/usr/sbin/cameshd'
+	case "$BIN" in /usr/sbin/cameshd|/usr/sbin/wmeshd) ;; *) echo 'wmeshd: unsupported daemon_bin' >&2; return 1;; esac
 
 	local enabled role net nodeid controller_id key_file key_id
 	local bh_ssid bh_radio bh_sta_if bh_bssid bh_freq bh_4addr bh_key_file bh_orphan_takeover gps rssi_magnitude
-	local mlo_ssid mlo_radios mlo_freqs gps_file steering busy_poll_us predict_model
-	local bh_route_addr bh_route_gw bh_route_metric
+	local mlo_ssid mlo_radios mlo_freqs gps_file steering steering_ifaces busy_poll_us predict_model predict_rule_student predict_rule_model
+	local bh_route_addr bh_route_gw bh_route_metric bh_route_wired_if bh_route_marked_return
+	local bh_route_service bh_route_scope bh_route_mlo_if bh_route_single_if bh_route_target bh_route_standby_source bh_route_primary_source
+	local bh_route_primary_control bh_route_primary_ssid bh_route_primary_mld
+	local bh_route_same_phy bh_route_standby_control bh_route_standby_ssid bh_route_standby_bssid bh_route_mld_address
 	local mesh11s m11s_id m11s_radio m11s_if m11s_freq m11s_fwd m11s_bridge
-	local uplink_failover uplink_bridge uplink_wired_if
-	local tdma tdma_ifaces tdma_interval
+	local uplink_failover uplink_bridge uplink_wired_if uplink_health_target
+	local tdma tdma_apply tdma_ifaces tdma_interval tdma_min tdma_base tdma_max
 	config_get_bool enabled global enabled 0
 	config_get role          global role 'relay'
 	config_get net           global net ''
@@ -40,17 +46,38 @@ start_service() {
 	config_get_bool uplink_failover global uplink_failover 0
 	config_get uplink_bridge global uplink_bridge ''
 	config_get uplink_wired_if global uplink_wired_if ''
+	config_get uplink_health_target global uplink_health_target ''
 	config_get mlo_ssid      global backhaul_mlo_ssid ''
 	config_get mlo_radios    global backhaul_mlo_radios ''
 	config_get mlo_freqs     global backhaul_mlo_freqs ''
 	config_get bh_route_addr global backhaul_route_addr ''
 	config_get bh_route_gw global backhaul_route_gw ''
 	config_get bh_route_metric global backhaul_route_metric '100'
+	config_get_bool bh_route_service global backhaul_route_service 0
+	config_get_bool bh_route_marked_return global backhaul_route_marked_return 0
+	config_get bh_route_scope global backhaul_route_scope default
+	config_get bh_route_mlo_if global backhaul_route_mlo_if ''
+	config_get bh_route_wired_if global backhaul_route_wired_if ''
+	config_get bh_route_single_if global backhaul_route_single_if ''
+	config_get bh_route_target global backhaul_route_service_target ''
+	config_get bh_route_standby_source global backhaul_route_standby_source ''
+	config_get bh_route_primary_source global backhaul_route_primary_source ''
+	config_get bh_route_primary_control global backhaul_route_primary_control ''
+	config_get bh_route_primary_ssid global backhaul_route_primary_ssid ''
+	config_get bh_route_primary_mld global backhaul_route_primary_mld_address ''
+	config_get_bool bh_route_same_phy global backhaul_route_same_phy 0
+	config_get bh_route_standby_control global backhaul_route_standby_control ''
+	config_get bh_route_standby_ssid global backhaul_route_standby_ssid ''
+	config_get bh_route_standby_bssid global backhaul_route_standby_bssid ''
+	config_get bh_route_mld_address global backhaul_route_mld_address ''
 	config_get_bool gps      global gps 0
 	config_get gps_file      global gps_file ''
 	config_get_bool steering global steering 0
+	config_get steering_ifaces global steering_interfaces ''
 	config_get busy_poll_us  global busy_poll_us ''
 	config_get predict_model global predict_model ''
+	config_get_bool predict_rule_student global predict_rule_student 0
+	config_get predict_rule_model global predict_rule_model ''
 	config_get_bool mesh11s  global mesh11s 0
 	config_get m11s_id       global mesh11s_id ''
 	config_get m11s_radio    global mesh11s_radio ''
@@ -59,6 +86,10 @@ start_service() {
 	config_get_bool m11s_fwd global mesh11s_forwarding 1
 	config_get m11s_bridge   global mesh11s_bridge ''
 	config_get_bool tdma     global tdma 0
+	config_get_bool tdma_apply global tdma_apply_experimental 0
+	config_get tdma_min global tdma_min_weight ''
+	config_get tdma_base global tdma_base_weight ''
+	config_get tdma_max global tdma_max_weight ''
 	config_get tdma_ifaces   global tdma_interfaces ''
 	config_get tdma_interval global tdma_interval_ms ''
 
@@ -81,7 +112,43 @@ start_service() {
 			return 1
 		}
 	fi
-	if [ -n "$bh_route_addr" ] || [ -n "$bh_route_gw" ]; then
+	if [ -n "$bh_route_primary_control$bh_route_primary_ssid$bh_route_primary_mld" ]; then
+		[ "$bh_route_service" = 1 ] && [ "$bh_route_same_phy" != 1 ] && [ -n "$bh_route_primary_source" ] &&
+			[ -n "$bh_route_primary_control" ] && [ -n "$bh_route_primary_ssid" ] && [ -n "$bh_route_primary_mld" ] || {
+			echo 'cameshd: primary repair requires disjoint service mode, a primary source, control socket, SSID and AP MLD address' >&2
+			return 1
+		}
+	fi
+	if [ "$bh_route_marked_return" = 1 ]; then
+		[ "$bh_route_service" = 1 ] && [ -n "$bh_route_wired_if" ] && [ -n "$bh_route_primary_source" ] || {
+			echo 'cameshd: marked return probes require wired service and an independent primary source' >&2; return 1;
+		}
+	fi
+	if [ -n "$bh_route_wired_if" ]; then
+		[ "$bh_route_scope" = service ] && [ "$bh_route_service" = 1 ] && [ -z "$bh_route_mlo_if" ] &&
+			[ "$bh_route_same_phy" != 1 ] && [ -z "$bh_route_primary_control$bh_route_primary_ssid$bh_route_primary_mld" ] || {
+			echo 'cameshd: wired primary requires service host scope without an MLD or radio repair' >&2; return 1;
+		}
+	fi
+	case "$bh_route_scope" in
+	default) ;;
+	service) [ "$bh_route_service" = 1 ] || { echo 'cameshd: service route scope requires backhaul_route_service=1' >&2; return 1; } ;;
+	*) echo 'cameshd: backhaul_route_scope must be default or service' >&2; return 1 ;;
+	esac
+	if [ "$bh_route_service" = 1 ]; then
+		[ "$role" != root ] && [ -z "$bh_ssid" ] && [ -z "$mlo_ssid" ] && [ "$uplink_failover" != 1 ] &&
+			[ -n "$bh_route_addr" ] && [ -n "$bh_route_gw" ] && [ -n "$bh_route_mlo_if$bh_route_wired_if" ] &&
+			[ -n "$bh_route_single_if" ] && [ -n "$bh_route_target" ] && [ -n "$bh_route_standby_source" ] || {
+			echo 'wmeshd: service route requires relay, external primary/standby, dedicated address/gateway, standby source and service target; managed radio/bridge profiles are incompatible' >&2
+			return 1
+		}
+		if [ "$bh_route_same_phy" = 1 ]; then
+			[ -n "$bh_route_standby_control" ] && [ -n "$bh_route_standby_ssid" ] &&
+				[ -n "$bh_route_standby_bssid" ] && [ -n "$bh_route_mld_address" ] || {
+				echo 'wmeshd: same-PHY service route needs exact secure standby identity' >&2; return 1;
+			}
+		fi
+	elif [ -n "$bh_route_addr" ] || [ -n "$bh_route_gw" ]; then
 		[ "$role" != "root" ] && [ -n "$bh_ssid" ] && [ -n "$mlo_ssid" ] &&
 			[ -n "$bh_route_addr" ] && [ -n "$bh_route_gw" ] || {
 			echo 'wmeshd: backhaul_route_addr/gw require relay role, single-link fallback and MLO'
@@ -105,6 +172,128 @@ start_service() {
 		[ -n "$nodeid" ] && set -- "$@" -id "$nodeid"
 	fi
 
+	# Configure the supported v3 roles through normal procd startup.
+	# Only switching nodes need a local forwarding and rollback witness.
+	local parent_mode parent_reason bindings admin_bindings root_ip source_ip owner_marker degraded capable_mode
+	local measure_ip measure_port measure_path measure_bytes service_budget
+	config_get parent_mode global parent_mode 'off'
+	capable_mode=0
+	# An externally owned dedicated route service has exclusive mutation
+	# authority. Capability detection must remain inert even when parent proof
+	# options are also present; explicit auto is rejected below.
+	config_get service_budget global parent_service_budget_ms '0'
+	if [ "$parent_mode" = capable ] && [ "$bh_route_service" = 1 ]; then
+		parent_mode=off
+	fi
+	if [ "$role" = root ]; then
+		config_get bindings global parent_station_bindings ''
+		config_get admin_bindings global parent_admin_station_bindings ''
+		if [ "$parent_mode" = capable ] && [ -z "$bindings$admin_bindings" ] && [ -f /etc/wmeshd/admin-stations.json ]; then
+			admin_bindings=/etc/wmeshd/admin-stations.json
+		fi
+	fi
+	if [ "$parent_mode" = capable ]; then
+		capable_mode=1
+		# The fresh-install template opts into capability detection. A legacy
+		# config without this option remains off, and explicit auto keeps its
+		# strict validation below. Missing proof material must not stop a node.
+		parent_mode=off
+		if [ "$role" = root ]; then
+			if [ -n "$bindings" ] || [ -n "$admin_bindings" ]; then
+				if parent_reason=$("$BIN" parent-capable root -bindings "$bindings" -admin-bindings "$admin_bindings" \
+					-agents /etc/wmeshd/agents.txt -net "$net" -id "$nodeid" 2>&1); then
+					parent_mode=auto
+				else
+					echo "cameshd: capable root preflight failed: $parent_reason; continuing without parent switching" >&2
+				fi
+			fi
+		else
+			config_get root_ip global parent_root_ip ''
+			config_get source_ip global parent_source_ip ''
+			if [ -n "$root_ip" ] && [ -n "$bh_ssid" ] &&
+				[ -n "$bh_radio" ] && [ -n "$bh_key_file" ] &&
+				[ -f "$bh_key_file" ] && [ -r "$bh_key_file" ] && [ -s "$bh_key_file" ]; then
+				# The relay validates an omitted source against the owned path at
+				# runtime, once association and address assignment have completed.
+				config_get measure_ip global parent_measure_ip ''
+				config_get measure_port global parent_measure_port '8080'
+				config_get measure_path global parent_measure_path '/probe.bin'
+				config_get measure_bytes global parent_measure_bytes '1048576'
+				if parent_reason=$("$BIN" parent-capable relay -source-ip "$source_ip" -root-ip "$root_ip" \
+					-station-if "$bh_sta_if" -measure-ip "$measure_ip" -measure-port "$measure_port" \
+					-measure-path "$measure_path" -measure-bytes "$measure_bytes" -service-budget-ms "$service_budget" 2>&1); then
+					parent_mode=auto
+				else
+					echo "cameshd: capable relay preflight failed: $parent_reason; continuing without parent switching" >&2
+				fi
+			fi
+		fi
+	fi
+	if [ "$bh_route_service" = 1 ] && [ "$parent_mode" = auto ]; then
+		echo 'wmeshd: service route and mutating parent trials cannot share route ownership' >&2
+		return 1
+	fi
+	case "$parent_mode" in
+	off) ;;
+	observe) set -- "$@" -protocol-v3-experimental ;;
+	auto)
+		set -- "$@" -protocol-v3-experimental
+		if [ "$role" = root ]; then
+			if [ -n "$bindings" ]; then
+				[ -z "$admin_bindings" ] || { echo 'cameshd: configure only one root station binding source' >&2; return 1; }
+			else
+				[ -n "$admin_bindings" ] || { echo 'cameshd: parent_mode auto requires a root station binding source' >&2; return 1; }
+			fi
+			if [ -n "$bindings" ]; then
+				[ -f "$bindings" ] || { echo 'cameshd: parent_mode auto requires parent_station_bindings on the root' >&2; return 1; }
+				set -- "$@" -parent-stations-file "$bindings"
+			else
+				[ -f "$admin_bindings" ] || { echo 'cameshd: parent_mode auto requires parent_admin_station_bindings on the root' >&2; return 1; }
+				set -- "$@" -parent-admin-stations-file "$admin_bindings"
+			fi
+			set -- "$@" -auto-parent-experimental -remote-parent-proof-experimental
+			config_get_bool degraded global parent_degraded_trials 0
+			[ "$degraded" = 1 ] && set -- "$@" -auto-parent-degraded-explore-experimental
+		else
+			config_get root_ip global parent_root_ip ''
+			config_get source_ip global parent_source_ip ''
+			[ -n "$root_ip" ] && { [ "$capable_mode" = 1 ] || [ -n "$source_ip" ]; } && [ -n "$bh_ssid" ] && { [ "$capable_mode" = 1 ] || [ -z "$mlo_ssid" ]; } || {
+				echo 'cameshd: parent_mode auto requires single-link backhaul, parent_root_ip and parent_source_ip on a relay' >&2
+				return 1
+			}
+			set -- "$@" -parent-trial-experimental -parent-trial-discovered-target-experimental \
+				-parent-trial-root-ip "$root_ip"
+			if [ -n "$source_ip" ]; then
+				set -- "$@" -parent-trial-source-ip "$source_ip"
+			else
+				set -- "$@" -parent-trial-discover-source
+			fi
+			config_get owner_marker global parent_owner_marker ''
+			[ -n "$owner_marker" ] && set -- "$@" -parent-trial-owner-marker "$owner_marker"
+			[ "$service_budget" = 0 ] || set -- "$@" -parent-trial-service-budget-ms "$service_budget"
+			config_get measure_ip global parent_measure_ip ''
+			if [ -n "$measure_ip" ]; then
+				config_get measure_port global parent_measure_port '8080'
+				config_get measure_path global parent_measure_path '/probe.bin'
+				config_get measure_bytes global parent_measure_bytes '1048576'
+				set -- "$@" -parent-trial-measure-experimental -parent-trial-measure-ip "$measure_ip" \
+					-parent-trial-measure-port "$measure_port" -parent-trial-measure-path "$measure_path" \
+					-parent-trial-measure-bytes "$measure_bytes"
+			fi
+		fi
+		;;
+	*) echo 'cameshd: parent_mode must be off, observe, capable or auto' >&2; return 1 ;;
+	esac
+
+	# Existing groups/peers may retain the old rate; never reconnect them.
+	local quota_radios quota_radio
+	config_get quota_radios global qsdk_tdma_radios ''
+	for quota_radio in $quota_radios; do
+		quota_radio=${quota_radio%%:*}
+		"$BIN" qsdk-limit -radio "$quota_radio" -apply ||
+			echo "cameshd: retaining native TDMA profile on $quota_radio" >&2
+	done
+
 	procd_open_instance
 	procd_set_param command "$BIN" "$@"
 	procd_set_param env "WMESH_AP_MODE=$apmode"
@@ -115,15 +304,42 @@ start_service() {
 	[ "$bh_4addr" = "1" ] && procd_append_param env WMESH_BACKHAUL_4ADDR=1
 	[ "$bh_multi_ap" = "1" ] && procd_append_param env WMESH_BACKHAUL_MULTI_AP=1
 	[ "$bh_orphan_takeover" = "1" ] && procd_append_param env WMESH_BACKHAUL_ORPHAN_TAKEOVER=1
-	[ "$uplink_failover" = "1" ] && procd_append_param env WMESH_UPLINK_FAILOVER=1 "WMESH_UPLINK_BRIDGE=$uplink_bridge" "WMESH_UPLINK_WIRED_IF=$uplink_wired_if"
+	[ "$uplink_failover" = "1" ] && procd_append_param env WMESH_UPLINK_FAILOVER=1 "WMESH_UPLINK_BRIDGE=$uplink_bridge" "WMESH_UPLINK_WIRED_IF=$uplink_wired_if" "WMESH_UPLINK_HEALTH_TARGET=$uplink_health_target"
 	[ -n "$mlo_ssid" ] && procd_append_param env "WMESH_BACKHAUL_MLO_SSID=$mlo_ssid" "WMESH_BACKHAUL_MLO_RADIOS=$mlo_radios"
 	[ -n "$mlo_freqs" ] && procd_append_param env "WMESH_BACKHAUL_MLO_FREQS=$mlo_freqs"
 	[ -n "$bh_route_addr" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_ADDR=$bh_route_addr" "WMESH_BACKHAUL_ROUTE_GW=$bh_route_gw" "WMESH_BACKHAUL_ROUTE_METRIC=$bh_route_metric"
+	if [ "$bh_route_service" = 1 ]; then
+		[ "$bh_route_marked_return" != 1 ] || procd_append_param env WMESH_BACKHAUL_ROUTE_MARKED_RETURN=1
+		[ -z "$bh_route_wired_if" ] || procd_append_param env "WMESH_BACKHAUL_ROUTE_WIRED_IF=$bh_route_wired_if"
+		procd_append_param env WMESH_BACKHAUL_ROUTE_SERVICE=1 "WMESH_BACKHAUL_ROUTE_SCOPE=$bh_route_scope" \
+			"WMESH_BACKHAUL_ROUTE_MLO_IF=$bh_route_mlo_if" "WMESH_BACKHAUL_ROUTE_SINGLE_IF=$bh_route_single_if" \
+			"WMESH_BACKHAUL_ROUTE_SERVICE_TARGET=$bh_route_target" "WMESH_BACKHAUL_ROUTE_STANDBY_SOURCE=$bh_route_standby_source"
+		[ -n "$bh_route_primary_source" ] && procd_append_param env "WMESH_BACKHAUL_ROUTE_PRIMARY_SOURCE=$bh_route_primary_source"
+		if [ -n "$bh_route_primary_control" ]; then
+			procd_append_param env "WMESH_BACKHAUL_ROUTE_PRIMARY_CONTROL=$bh_route_primary_control" \
+				"WMESH_BACKHAUL_ROUTE_PRIMARY_SSID=$bh_route_primary_ssid" \
+				"WMESH_BACKHAUL_ROUTE_PRIMARY_MLD_ADDRESS=$bh_route_primary_mld"
+		fi
+		if [ "$bh_route_same_phy" = 1 ]; then
+			procd_append_param env WMESH_BACKHAUL_ROUTE_SAME_PHY=1 \
+				"WMESH_BACKHAUL_ROUTE_STANDBY_CONTROL=$bh_route_standby_control" \
+				"WMESH_BACKHAUL_ROUTE_STANDBY_SSID=$bh_route_standby_ssid" \
+				"WMESH_BACKHAUL_ROUTE_STANDBY_BSSID=$bh_route_standby_bssid" \
+				"WMESH_BACKHAUL_ROUTE_MLD_ADDRESS=$bh_route_mld_address"
+		fi
+	fi
 	[ "$rssi_magnitude" = "1" ] && procd_append_param env WMESH_QCA_RSSI_MAGNITUDE=1
 	[ "$gps" = "1" ] && procd_append_param env WMESH_GPS=1
 	[ -n "$gps_file" ] && procd_append_param env "WMESH_GPS_FILE=$gps_file"
-	[ "$steering" = "1" ] && procd_append_param env WMESH_STEERING=1
+	if [ "$steering" = "1" ]; then
+		procd_append_param env WMESH_STEERING=1
+		[ -n "$steering_ifaces" ] && procd_append_param env "WMESH_STEERING_INTERFACES=$steering_ifaces"
+	fi
 	[ -n "$busy_poll_us" ] && procd_append_param env "WMESH_BUSY_POLL_US=$busy_poll_us"
+	if [ "$role" != "root" ] && [ "$predict_rule_student" = "1" ]; then
+		procd_append_param env WMESH_PREDICT_RULE_STUDENT=1
+		[ -n "$predict_rule_model" ] && procd_append_param env "WMESH_PREDICT_RULE_MODEL=$predict_rule_model"
+	fi
 	[ "$role" != "root" ] && [ -n "$predict_model" ] && procd_append_param env "WMESH_PREDICT_WEIGHTS=$predict_model"
 	if [ "$mesh11s" = "1" ]; then
 		if [ -n "$m11s_id" ]; then
@@ -136,11 +352,33 @@ start_service() {
 	fi
 	if [ "$tdma" = "1" ]; then
 		procd_append_param env WMESH_TDMA_ENABLE=1
+		[ "$tdma_apply" = "1" ] && procd_append_param env WMESH_TDMA_APPLY_EXPERIMENTAL=1
+		[ -n "$tdma_min" ] && procd_append_param env "WMESH_TDMA_MIN_WEIGHT=$tdma_min"
+		[ -n "$tdma_base" ] && procd_append_param env "WMESH_TDMA_BASE_WEIGHT=$tdma_base"
+		[ -n "$tdma_max" ] && procd_append_param env "WMESH_TDMA_MAX_WEIGHT=$tdma_max"
 		[ -n "$tdma_ifaces" ] && procd_append_param env "WMESH_TDMA_INTERFACES=$tdma_ifaces"
 		[ -n "$tdma_interval" ] && procd_append_param env "WMESH_TDMA_INTERVAL_MS=$tdma_interval"
 	fi
 	procd_set_param respawn
 	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+
+	local native_demand native_if native_peer
+	config_get_bool native_demand global native_demand_enabled 0
+	[ "$native_demand" = 1 ] || return 0
+	config_get native_if global native_demand_interface ''
+	config_get native_peer global native_demand_peer ''
+	case "$native_if" in ''|.|..|*[!a-zA-Z0-9_.-]*) native_if='';; esac
+	if [ -z "$native_if" ] || [ "${#native_if}" -gt 15 ] || [ "${#native_peer}" -ne 17 ] || [ "$native_peer" = '00:00:00:00:00:00' ] ||
+		! printf '%s' "$native_peer" | grep -Eq '^[[:xdigit:]][02468aAcCeE](:[[:xdigit:]]{2}){5}$'; then
+		echo 'wmeshd: native demand needs one AP interface and a unicast station MAC; sampler disabled' >&2
+		return 0
+	fi
+	procd_open_instance native_demand
+	procd_set_param command "$BIN" predict-sample -native-service-demand -publish-native-status -continue-on-missing \
+		-interface "$native_if" -peer "$native_peer" -samples 0
+	procd_set_param respawn 3600 5 0
 	procd_set_param stderr 1
 	procd_close_instance
 }

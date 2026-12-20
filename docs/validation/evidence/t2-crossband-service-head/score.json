@@ -1,0 +1,199 @@
+{
+  "baseline_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "failed_echoes": 257,
+  "head_sha256": "be28803442a2e3a0db11c023719cfc6d7d9f5fb2ff3f694911f09d5350c4ff4e",
+  "included_probes": 1824,
+  "metrics": {
+    "abrupt_outage": {
+      "episodes_with_eligible_rf": 2,
+      "forecasts": {
+        "always_warn": {
+          "episode_leads_ms": [
+            8590,
+            8330
+          ],
+          "false_warnings": 48,
+          "negative_windows": 48,
+          "positive_warnings": 8,
+          "positive_windows": 8
+        },
+        "healthy": {
+          "episode_leads_ms": [
+            null,
+            null
+          ],
+          "false_warnings": 0,
+          "negative_windows": 48,
+          "positive_warnings": 0,
+          "positive_windows": 8
+        },
+        "original": {
+          "episode_leads_ms": [
+            null,
+            null
+          ],
+          "false_warnings": 0,
+          "negative_windows": 48,
+          "positive_warnings": 0,
+          "positive_windows": 8
+        },
+        "traffic": {
+          "episode_leads_ms": [
+            null,
+            null
+          ],
+          "false_warnings": 0,
+          "negative_windows": 48,
+          "positive_warnings": 0,
+          "positive_windows": 8
+        },
+        "transfer": {
+          "episode_leads_ms": [
+            8590,
+            8330
+          ],
+          "false_warnings": 48,
+          "negative_windows": 48,
+          "positive_warnings": 8,
+          "positive_windows": 8
+        }
+      },
+      "service_onsets_uptime_ms": [
+        319650560,
+        319713660
+      ],
+      "windows": {
+        "censored": 9,
+        "negative": 48,
+        "positive": 8
+      }
+    },
+    "rolling_congestion": {
+      "episodes_with_eligible_rf": 2,
+      "forecasts": {
+        "always_warn": {
+          "episode_leads_ms": [
+            8870.58,
+            8610.75
+          ],
+          "false_warnings": 48,
+          "negative_windows": 48,
+          "positive_warnings": 8,
+          "positive_windows": 8
+        },
+        "healthy": {
+          "episode_leads_ms": [
+            null,
+            null
+          ],
+          "false_warnings": 0,
+          "negative_windows": 48,
+          "positive_warnings": 0,
+          "positive_windows": 8
+        },
+        "original": {
+          "episode_leads_ms": [
+            null,
+            null
+          ],
+          "false_warnings": 0,
+          "negative_windows": 48,
+          "positive_warnings": 0,
+          "positive_windows": 8
+        },
+        "traffic": {
+          "episode_leads_ms": [
+            null,
+            null
+          ],
+          "false_warnings": 0,
+          "negative_windows": 48,
+          "positive_warnings": 0,
+          "positive_windows": 8
+        },
+        "transfer": {
+          "episode_leads_ms": [
+            8870.58,
+            8610.75
+          ],
+          "false_warnings": 48,
+          "negative_windows": 48,
+          "positive_warnings": 8,
+          "positive_windows": 8
+        }
+      },
+      "service_onsets_uptime_ms": [
+        319650840.579916,
+        319713940.746998
+      ],
+      "windows": {
+        "censored": 9,
+        "negative": 48,
+        "positive": 8
+      }
+    }
+  },
+  "scored_rows": 65,
+  "segments": {
+    "predict-001.jsonl": {
+      "rows": 50,
+      "sha256": "a09cec274cd768d779ca3107bf9308b357eb0f759654431ae4703afe56703f7d"
+    },
+    "predict-002.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-003.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-004.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-005.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-006.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-007.jsonl": {
+      "rows": 26,
+      "sha256": "ce6418053a6c0f7ca35ffcdc2de0b16bdf65b46b8dd9001f90c06d7a276bb8ee"
+    },
+    "predict-008.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-009.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-010.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-011.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-012.jsonl": {
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "predict-013.jsonl": {
+      "rows": 10,
+      "sha256": "7ef195108f82dd5a50326bcb4da9b830315fe1042748c62e22fe5b512d8cc461"
+    }
+  },
+  "service_cutoff_uptime_ms": 319734280,
+  "service_sha256": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
+  "slow_successful_echoes": 5,
+  "total_probes": 1900,
+  "transfer_classes_all_scored": {
+    "1": 65
+  },
+  "warmup_rows": 21
+}

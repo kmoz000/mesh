@@ -1,0 +1,69 @@
+{
+  "stamp": "20261129T172322Z",
+  "remote_tmpfs": "/tmp/wmesh-ai-brief-20261129T172322Z",
+  "read_only_to_network_configuration": true,
+  "capture_duration_s": 60,
+  "probe_interval_ms": 100,
+  "traffic_duration_s": 15,
+  "preflight": {
+    "root": {
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "daemon_sha256": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647"
+    },
+    "relay": {
+      "boot": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "daemon_sha256": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647",
+      "agent_boot": "a19692a20fc7d762"
+    }
+  },
+  "binary_sha256": {
+    "field-ai-capture": "eaad426da45eec0f2252a18cb4f44b18e11d55eba9ab6c999cf6e8d696174379",
+    "t2-probe": "a4b0922d61d4f46e1a8f1488d103f3681f78d4d96a89227596b8a464e128232d"
+  },
+  "started_at": "2026-11-29T17:24:26.820924+00:00",
+  "traffic_started_at": "2026-11-29T17:24:33.751219+00:00",
+  "traffic_finished_at": "2026-11-29T17:24:50.911853+00:00",
+  "postflight": {
+    "root": {
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "daemon_sha256": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647"
+    },
+    "relay": {
+      "boot": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "daemon_sha256": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647",
+      "agent_boot": "a19692a20fc7d762"
+    }
+  },
+  "capture_rows": 30,
+  "probe_summary": {
+    "sent": 600,
+    "transmitted": 600,
+    "received": 600,
+    "lost": 0,
+    "scheduler_misses": 0,
+    "timing_valid": true,
+    "max_send_lateness_ms": 6.985131
+  },
+  "status_flags": {
+    "anomaly": 0,
+    "degrading": 0
+  },
+  "telemetry_presence": {
+    "tx_rate_available": 30,
+    "rx_rate_available": 30,
+    "tx_packets_available": 30,
+    "tx_retries_available": 30,
+    "tx_failed_available": 30,
+    "tx_bytes_available": 30,
+    "rx_bytes_available": 30,
+    "tx_duration_available": 0,
+    "rx_duration_available": 0
+  },
+  "raw_sha256": {
+    "capture.jsonl": "4cdcb53ab9f75eb9182137946fc74a708acc70800dfd5ac69160d53b641338ff",
+    "probe.json": "f775515b522d3bec03d0d51e05dcc02db4412a22017a0333bfa4e10d11d19e6e",
+    "traffic.json": "e6df7c5049cf1360e1e3e4ad110761230184a56e09ead934cab7d01ee2188f5f"
+  },
+  "completed": true,
+  "cleanup": "remote trial directory removed"
+}

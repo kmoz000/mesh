@@ -1,0 +1,7 @@
+{
+  "stamp": "20261129T163914Z",
+  "remote_tmpfs": "/tmp/wmesh-capqueue-20261129T163914Z",
+  "plan": "docs/validation/t2-capability-queue-next-trial-2026-11-29.md",
+  "probe_duration_s": 270,
+  "source": "traffic only"
+}

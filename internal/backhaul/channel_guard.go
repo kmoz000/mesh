@@ -23,6 +23,25 @@ func CheckAPChannel(phy, stationFreqMHz int) error {
 	return checkAPChannel(phy, stationFreqMHz, interfaces)
 }
 
+// CompatibleParentCandidates filters before ranking so a stronger AP on an
+// incompatible channel cannot hide a usable alternate on a shared PHY.
+func CompatibleParentCandidates(phy int, candidates []Candidate) ([]Candidate, error) {
+	if len(candidates) == 0 {
+		return nil, nil
+	}
+	interfaces, err := nl80211.Interfaces()
+	if err != nil {
+		return nil, err
+	}
+	eligible := make([]Candidate, 0, len(candidates))
+	for _, c := range candidates {
+		if checkAPChannel(phy, c.FrequencyMHz, interfaces) == nil {
+			eligible = append(eligible, c)
+		}
+	}
+	return eligible, nil
+}
+
 func checkAPChannel(phy, stationFreqMHz int, interfaces []nl80211.Interface) error {
 	for _, iface := range interfaces {
 		if iface.Wiphy != phy || iface.Type != nl80211.InterfaceTypeAP {

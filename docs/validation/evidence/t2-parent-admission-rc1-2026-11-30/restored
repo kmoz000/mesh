@@ -1,0 +1,24 @@
+stock_controller_restored
+350622.09 1372955.90
+/etc/init.d/wmeshd: OK
+/usr/sbin/wmeshd: OK
+/etc/config/wmesh: OK
+/etc/config/wireless: OK
+./cameshd: OK
+/usr/sbin/wmeshd
+/usr/sbin/wmeshd controller -net 0011223344556677 -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json -id 38000000000000000000000000000038 -agents /etc/wmeshd/agents.txt
+	ifindex 61
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+connected_time=3563
+10.98.98.2 dev br-lan lladdr 00:03:7f:12:1b:1b REACHABLE
+00:03:7f:12:1b:1b dev wmbh0 master br-lan
+1
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.706 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.768 ms
+64 bytes from 10.98.98.2: seq=2 ttl=64 time=2.003 ms
+
+--- 10.98.98.2 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.768/2.159/2.706 ms

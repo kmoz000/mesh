@@ -1,0 +1,6 @@
+1065ff3b75a6888c4d0285bd0b63c17a92586ecaad5d986f0ec376113a699ce9  tools/t2-dhcp-pool-guard.sh
+34ddb9364116c6a8334419048754d8293552bfb3c3f77fffb3a4a9696bcb4df6  tools/t2-dhcp-lease-check.sh
+9033f54e022005a025d9bf77f40bb09d1291f7c5571d0beae570cc639b568039  docs/validation/evidence/t2-dhcp-split-2026-11-29/t2-dhcp-mgmt-relay.json
+b6440c4f21bd54b7c3b1be9dd6109d3cba76d0f8e9fdbaf4a1394d209b970e3a  docs/validation/evidence/t2-dhcp-split-2026-11-29/t2-dhcp-mgmt-root.json
+e691c4b07909720d8c7b1408a20b9c69c1bf34ff70c5c2d558fddf5758d4f58c  docs/validation/evidence/t2-dhcp-split-2026-11-29/t2-dhcp-radio-relay.json
+39b6872639f6b6a8317dc86934eea4b237d386d3851422f188492d5e5ff5ddb1  docs/validation/evidence/t2-dhcp-split-2026-11-29/t2-dhcp-radio-root.json

@@ -1,0 +1,29 @@
+Sun Nov 29 23:49:20 UTC 2026
+a capokhgjoji1 06:03:7f:12:15:15
+b caphilacgbh1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=8
+ext_capab=05000f00000000400040000000
+309737.27 caphilacgbh1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a-m1.headers 0
+a-m2.headers 0
+a-m3.headers 0
+a-m4.headers 0
+b-m1.headers 0
+b-m2.headers 0
+b-m3.headers 0
+b-m4.headers 0
+a capokhgjoji1
+b caphilacgbh1
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+caphilacgbh1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+caphilacgbh1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (2/4 Pairwise)
+caphilacgbh1: STA 06:03:7f:12:83:83 WPA: sending 3/4 msg of 4-Way Handshake
+caphilacgbh1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (4/4 Pairwise)
+owned_stage_and_test_interfaces_absent=yes
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Sun Nov 29 23:49:44 UTC 2026

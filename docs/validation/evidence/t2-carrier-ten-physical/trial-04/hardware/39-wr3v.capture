@@ -1,0 +1,7 @@
+2026-11-30T21:48:49.847+00:00 rc=0
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on wr3v, link-type EN10MB (Ethernet), capture size 262144 bytes
+tcpdump: pcap_loop: The interface went down
+116 packets captured
+117 packets received by filter
+0 packets dropped by kernel

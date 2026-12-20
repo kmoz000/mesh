@@ -16,11 +16,21 @@ hostapd and wpa_supplicant, not radio range or throughput.
 Usage:
   tools/vlab/vlab.py setup          download OpenWrt, boot the VM, install packages
   tools/vlab/vlab.py test [--json OUT] [--only W4,W7] [--bin wmeshd]
+  tools/vlab/vlab.py client-roam [--dispatch hostapd|cameshd] [--akm SAE|FT-SAE] [--prune-source] [--json result.json]
+  tools/vlab/vlab.py parent-switch       test automatic two-hop to one-hop reelection
+  tools/vlab/vlab.py parent-proof-recovery  reconcile after the relay AP control socket returns
+  tools/vlab/vlab.py parent-rollback     reject an associated parent that drops traffic
+  tools/vlab/vlab.py parent-service-gain  verify a measured move toward a root service
+  tools/vlab/vlab.py parent-service-rotation  verify weaker owned root beats stronger unowned BSSID
+  tools/vlab/vlab.py parent-service-loss  verify rollback for a slower candidate service path
   tools/vlab/vlab.py sh CMD...      run a command in the VM
   tools/vlab/vlab.py stop           shut the VM down
 Needs qemu-system-aarch64 with HVF or KVM on an arm64 host, and Go.
 """
-import argparse, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.request
+import argparse, gzip, hashlib, hmac, json, os, re, subprocess, sys, time, urllib.request
+
+from client_roam_results import summarize as summarize_roam
+from mlo_survivor_results import summarize as summarize_mlo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DIR = os.path.join(ROOT, "build", "vlab")
@@ -29,7 +39,7 @@ BASE = f"https://downloads.openwrt.org/releases/{REL}/targets/armsr/armv8"
 KERNEL = f"openwrt-{REL}-armsr-armv8-generic-kernel.bin"
 ROOTFS = f"openwrt-{REL}-armsr-armv8-generic-ext4-rootfs.img.gz"
 PKGS = ("kmod-mac80211-hwsim wpad-openssl hostapd-utils wpa-cli iw-full ip-full ip-bridge "
-        "tcpdump resize2fs unshare nsenter coreutils-sleep iputils-ping")
+        "tcpdump resize2fs unshare nsenter coreutils-sleep iputils-ping kmod-netem tc-full kmod-veth nftables-json")
 PORT = 2222
 SSH = ["ssh", "-p", str(PORT), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null",
        "-o", "ConnectTimeout=5", "-o", "LogLevel=ERROR", "-o", "ControlMaster=auto",
@@ -106,8 +116,8 @@ def setup():
     vm("ip route replace default via 192.168.1.2; uci set network.lan.gateway=192.168.1.2; "
        "uci -q del network.lan.dns; uci add_list network.lan.dns=192.168.1.3; uci commit network; "
        "echo 'nameserver 192.168.1.3' > /tmp/resolv.conf.d/resolv.conf.auto")
-    vm(f"command -v hostapd_cli >/dev/null && command -v unshare >/dev/null && lsmod | grep -q . && opkg list-installed | grep -q kmod-mac80211-hwsim || "
-       f"(opkg update >/dev/null && opkg install {PKGS} >/dev/null && resize2fs /dev/vda >/dev/null 2>&1; true)", timeout=600)
+    vm(f"command -v hostapd_cli >/dev/null && command -v unshare >/dev/null && lsmod | grep -q . && opkg list-installed | grep -q kmod-mac80211-hwsim && opkg list-installed | grep -q kmod-netem && command -v tc >/dev/null && command -v nft >/dev/null && opkg list-installed | grep -q kmod-veth || "
+       f"(opkg update >/dev/null && opkg install {PKGS} >/dev/null && (resize2fs /dev/vda >/dev/null 2>&1 || true))", timeout=600)
     print(vm("cat /etc/openwrt_release | grep DESCRIPTION; uname -r; opkg list-installed | grep -E '^(wpad|kmod-mac80211-hwsim)'"))
 
 
@@ -141,8 +151,11 @@ def push(binary=None):
         subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-o", binary, "./cmd/wmeshd"], cwd=ROOT, env=env, check=True)
     psk = hmac.new(bytes.fromhex(NETKEY), b"WMSH-v0-backhaul", hashlib.sha256).hexdigest()
     vm("rm -f /root/wmeshd; cat > /root/wmeshd; chmod +x /root/wmeshd", stdin=open(binary, "rb").read())
+    vm("ln -sf /root/wmeshd /root/cameshd")
     vm("cat > /root/bhpsk", stdin=(psk + "\n").encode())
-    vm("cat > /root/lab.sh", stdin=open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lab.sh"), "rb").read())
+    for script in ("lab.sh", "parent-switch.sh", "client-roam.sh", "agent-wired.sh"):
+        with open(os.path.join(os.path.dirname(__file__), script), "rb") as source:
+            vm(f"cat > /root/{script}", stdin=source.read())
 
 
 def wait(seconds, cond):
@@ -296,15 +309,67 @@ def run_cases(only):
                f"longest gap {gap} ms, {lost}/{sent} lost", "longest gap <= 3000 ms", seconds=gap / 1000)
 
 
+def parent_journal_result(case, traffic, control, journal):
+    """Verify the agent's actual mutation calls against the controller and station."""
+    opening = re.search(r"initial_parent=([0-9a-f:]+) target=([0-9a-f:]+)", traffic)
+    final = re.search(r"reconciled_parent=([0-9a-f:]+) authorized_on=(\w+)", traffic)
+    packets = re.search(r"sent=(\d+) received=(\d+) max_reply_gap_ms=([0-9.]+)", traffic)
+    terminal = re.search(rf"reconciled id=(\d+) node={BID} outcome=(\d+) bssid=([0-9a-f]+)", control)
+    if not all((opening, final, packets, terminal)):
+        raise ValueError("missing reconciled parent, station proof or continuous probe result")
+    before, target = opening.groups()
+    applied = case in ("parent-switch", "parent-partial-revocation", "parent-service-gain", "parent-service-rotation", "parent-degraded-relay", "parent-proof-recovery")
+    expected = target if applied else before
+    outcome = 2 if applied else 3
+    if final.group(1) != expected or terminal.group(2) != str(outcome) or terminal.group(3) != expected.replace(":", ""):
+        raise ValueError("controller terminal outcome does not match final station association")
+    receipts = [json.loads(line) for line in journal.splitlines() if line.startswith("{")]
+    receipts = [r for r in receipts if r.get("origin") == "cameshd_agent_action_journal"]
+    if not receipts:
+        raise ValueError("missing daemon parent action journal")
+    last = receipts[-1]
+    if not last["boot_id"] or not last["process_epoch"] or last["scope"] != "in_process_parent_trial_calls" or (
+        last["complete"] or last["external_owners"] != "unobserved" or not last["coverage_clock_valid"]
+        or last["clock_gaps"] or last["discarded_through_sequence"] or last["calls_in_progress"]
+        or any((r["boot_id"], r["process_epoch"]) != (last["boot_id"], last["process_epoch"]) for r in receipts)
+    ):
+        raise ValueError("partial, restarted or inconsistent parent journal")
+    events = last["events"]
+    operations = ["join", "join", "commit", "commit"] if applied else ["join", "join", "restore", "restore"]
+    if [e["action"] for e in events] != operations or last["first_sequence"] != 1 or last["last_sequence"] != len(events):
+        raise ValueError("missing parent mutation or terminal receipt")
+    previous = last["coverage_start_uptime_ms"]
+    for index, event in enumerate(events):
+        if event["trial_id"] != int(terminal.group(1)) or event["interface"] != "wmbhsta0" or (
+            event["phase"] != ("begin" if index % 2 == 0 else "returned")
+            or event["bssid"] != (target if index < 2 else expected)
+            or event["sequence"] != index + 1 or event["call_sequence"] != 1 + (index // 2) * 2
+            or not previous <= event["at_uptime_ms"] <= last["coverage_end_uptime_ms"]
+        ):
+            raise ValueError("trial, BSSID, operation interval or recorded sequence differs")
+        previous = event["at_uptime_ms"]
+    return {"case": case, "controller_trial_id": int(terminal.group(1)), "controller_outcome": outcome,
+            "final_authorized_parent": expected, "authorized_on": final.group(2),
+            "sent": int(packets.group(1)), "received": int(packets.group(2)),
+            "maximum_reply_gap_ms": float(packets.group(3)), "journal": last}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["setup", "test", "sh", "stop"])
+    ap.add_argument("cmd", choices=["setup", "test", "agent-wired", "agent-wired-bounded", "agent-control-ingress", "client-roam", "mlo-survivor", "mlo-service-fallback", "parent-switch", "parent-partial-revocation", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery", "sh", "stop"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--json")
     ap.add_argument("--bin", help="linux/arm64 wmeshd binary to test (built from the tree if omitted)")
+    ap.add_argument("--loss", choices=("disable","remove"), default="disable", help="MLO abrupt disable or announced removal")
+    ap.add_argument("--hostapd", help="optional Linux arm64 lab hostapd with LINK_REMOVE for announced removal")
+    ap.add_argument("--dispatch", choices=("hostapd", "cameshd"), default="hostapd")
+    ap.add_argument("--akm", choices=("SAE", "FT-SAE"), default="SAE", help="client roaming security profile")
+    ap.add_argument("--prune-source", action="store_true", help="FT lab contrast: clear a stale source AP record after target service verification")
     ap.add_argument("--only", default="")
     ap.add_argument("--keep", action="store_true", help="leave the mesh running after the tests")
     a = ap.parse_args()
+    if a.prune_source and (a.cmd != "client-roam" or a.akm != "FT-SAE"):
+        ap.error("--prune-source requires client-roam --akm FT-SAE")
     os.makedirs(DIR, exist_ok=True)
     if a.cmd == "setup":
         return setup()
@@ -316,7 +381,163 @@ def main():
         print(vm(" ".join(a.rest), check=False))
         return
     push(a.bin)
+    if a.cmd in ("client-roam", "mlo-survivor", "mlo-service-fallback"):
+        probe = os.path.join(DIR, "t2-probe")
+        env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
+        subprocess.run(["go", "build", "-trimpath", "-o", probe, "./tools/t2-probe"], cwd=ROOT, env=env, check=True)
+        with open(probe, "rb") as source:
+            vm("cat > /root/t2-probe && chmod 755 /root/t2-probe", stdin=source.read())
+        if a.cmd == "mlo-service-fallback":
+            for name in ("mlo-survivor.sh", "mlo-service-fallback.sh"):
+                with open(os.path.join(ROOT, "tools/vlab", name), "rb") as source:
+                    vm("cat > /root/" + name, stdin=source.read())
+            try:
+                print(vm("sh /root/mlo-service-fallback.sh up"))
+                outcome = vm("sh /root/mlo-service-fallback.sh run")
+                print(outcome)
+                raw = vm("cat /tmp/vlab-mlo/recovery.json")
+                probe = json.loads(raw)
+                replies = sorted(p["reply_uptime_ms"] for p in probe["samples"] if "reply_uptime_ms" in p)
+                fault = 1000 * float(re.search(r"^fault_uptime ([\d.]+)",outcome,re.M)[1])
+                verified = 1000 * float(re.search(r"^verified_uptime ([\d.]+)",outcome,re.M)[1])
+                post = [p for p in probe["samples"] if p["sent_uptime_ms"] > verified + probe["uptime_anchor_error_ms"]]
+                guarded = ("service_verified_on_disjoint_fallback" in outcome and "state=DISABLED" in outcome
+                           and "from 198.18.78.2 dev single0" in outcome and any(t < fault-10 for t in replies)
+                           and bool(post) and all("reply_uptime_ms" in p for p in post))
+                result = {"verified_recovery": guarded, "fault_uptime_ms": fault, "verified_uptime_ms": verified,
+                          "received": probe["received"], "sent": probe["sent"], "post_verification_requests": len(post),
+                          "max_reply_gap_ms": round(max((b-a for a,b in zip(replies,replies[1:])),default=0),3),
+                          "events": outcome.splitlines()}
+                if a.json:
+                    with open(a.json, "w") as output:
+                        json.dump(result,output,indent=2)
+                        output.write("\n")
+                    with open(a.json + ".traffic.json.gz", "wb") as output:
+                        output.write(gzip.compress(raw.encode(),mtime=0))
+                if not guarded:
+                    raise SystemExit(1)
+            finally:
+                if not a.keep:
+                    vm("sh /root/mlo-survivor.sh down",check=False)
+            return
+        if a.cmd == "mlo-survivor":
+            guest = "sh /root/mlo-survivor.sh"
+            with open(os.path.join(ROOT, "tools/vlab/mlo-survivor.sh"), "rb") as source:
+                vm("cat > /root/mlo-survivor.sh", stdin=source.read())
+            if a.hostapd:
+                with open(a.hostapd, "rb") as source:
+                    vm("cat > /root/hostapd-mlo-test && chmod 755 /root/hostapd-mlo-test", stdin=source.read())
+                guest = "MLO_HOSTAPD=/root/hostapd-mlo-test " + guest
+            try:
+                print(vm(guest + " up"))
+                states = vm(guest + " run " + a.loss)
+                raw = vm("cat /tmp/vlab-mlo/" + a.loss + ".json")
+                result = summarize_mlo(states, json.loads(raw))
+                print(json.dumps(result, indent=2))
+                if a.json:
+                    with open(a.json, "w") as output:
+                        json.dump(result, output, indent=2)
+                        output.write("\n")
+                    with open(a.json + ".traffic.json.gz", "wb") as output:
+                        output.write(gzip.compress(raw.encode(), mtime=0))
+                if not result["single_link_data_survived"]:
+                    raise SystemExit(1)
+            finally:
+                if not a.keep:
+                    vm(guest + " down", check=False)
+            return
+        try:
+            print(lab("client-roam up " + a.akm))
+            print(lab("client-roam run " + a.dispatch + (" prune" if a.prune_source else "")))
+            directory = "/tmp/vlab-client-roam"
+            raw = vm("cat " + directory + "/traffic.json")
+            result = summarize_roam(a.dispatch, vm("cat " + directory + "/events"),
+                                    vm("cat " + directory + "/ap-events"), json.loads(raw))
+            result["old_ap_cleanup"] = a.prune_source
+            result["akm"] = a.akm
+            result["ft_authorizations"] = sum(row["ft_authentication"] for row in result["attempts"])
+            result["dispatcher_output"] = vm("cat " + directory + "/dispatch.log").splitlines()
+            if a.json:
+                with open(a.json, "w") as out:
+                    json.dump(result, out, indent=2)
+                    out.write("\n")
+                with open(a.json + ".traffic.json.gz", "wb") as out:
+                    out.write(gzip.compress(raw.encode(), mtime=0))
+            print(f"{result['authorized']}/10 authorized, {result['accepted_responses']}/10 BTM accepted, "
+                  f"{result['verified_service']}/10 service verified")
+            if (not all(result[k] == 10 for k in ("authorized", "accepted_responses", "verified_service"))
+                    or (a.akm == "FT-SAE" and result["ft_authorizations"] != 10)
+                    or any(row["max_bracketing_reply_gap_ms"] is None or row["control_reply"] != "OK"
+                           for row in result["attempts"])):
+                raise SystemExit(1)
+        finally:
+            if not a.keep:
+                lab("client-roam down", check=False)
+        return
     try:
+        if a.cmd == "agent-control-ingress":
+            helper = os.path.join(DIR, "control-peer")
+            env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
+            subprocess.run(["go", "build", "-trimpath", "-o", helper, "./tools/vlab/control-peer"], cwd=ROOT, env=env, check=True)
+            with open(helper, "rb") as source:
+                vm("cat >/root/control-peer && chmod 755 /root/control-peer", stdin=source.read())
+        if a.cmd in ("agent-wired", "agent-wired-bounded", "agent-control-ingress"):
+            print(lab(a.cmd))
+            return
+        if a.cmd in ("parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
+            endpoint = os.path.join(DIR, "wmesh-measure-endpoint")
+            env = dict(os.environ, CGO_ENABLED="0", GOOS="linux", GOARCH="arm64")
+            subprocess.run(["go", "build", "-trimpath", "-o", endpoint, "./cmd/wmesh-measure-endpoint"], cwd=ROOT, env=env, check=True)
+            with open(endpoint, "rb") as source:
+                vm("cat > /root/wmesh-measure-endpoint && chmod 755 /root/wmesh-measure-endpoint", stdin=source.read())
+        if a.cmd in ("parent-switch", "parent-partial-revocation", "parent-rollback", "parent-service-gain", "parent-service-rotation", "parent-service-loss", "parent-degraded-relay", "parent-proof-recovery"):
+            traffic = lab(a.cmd)
+            print(traffic)
+            if a.json or a.cmd in ("parent-proof-recovery", "parent-service-rotation"):
+                receipt = parent_journal_result(a.cmd, traffic, lab("in C cat /tmp/wmeshd.log"),
+                                                lab("in B cat /tmp/wmeshd.log"))
+            if a.cmd == "parent-service-rotation":
+                stronger = re.search(r"unowned_bssid=([0-9a-f:]+) signal=(-?\d+) verified_root=([0-9a-f:]+) signal=(-?\d+)", traffic)
+                if not stronger or int(stronger[2]) <= int(stronger[4]) or (
+                    f"unowned_bssid_still_observed={stronger[1]}" not in traffic
+                    or stronger[3] != receipt["final_authorized_parent"]):
+                    raise ValueError("stronger unowned BSSID or final verified root proof missing")
+                receipt["unowned_bssid"] = stronger[1]
+                receipt["unowned_signal_dbm"] = int(stronger[2])
+                receipt["verified_root_signal_dbm"] = int(stronger[4])
+                if a.json:
+                    raw = {"fixture_stdout": traffic, "scan_before": vm("cat /tmp/rotation-scan"),
+                           "scan_after": lab("in B wpa_cli -i wmbhsta0 scan_results"),
+                           "controller_log": lab("in C cat /tmp/wmeshd.log"),
+                           "relay_log": lab("in A cat /tmp/wmeshd.log"),
+                           "leaf_log": lab("in B cat /tmp/wmeshd.log"),
+                           "leaf_ping": lab("in B cat /tmp/parent-pings"),
+                           "final_association": lab("in B iw dev wmbhsta0 link"),
+                           "rogue_ap_status": lab("in C hostapd_cli -p /var/run/hostapd-$(sed -n '2p' /lab/phys) -i wmbh-rogue status")}
+                    with open(a.json + ".raw.json.gz", "wb") as stream:
+                        stream.write(gzip.compress(json.dumps(raw, sort_keys=True).encode(), mtime=0))
+            if a.cmd == "parent-proof-recovery":
+                reverse = lab("parent-proof-return")
+                print(reverse)
+                returned = re.search(r"return_sent=(\d+) return_received=(\d+) return_max_gap_ms=([0-9.]+)", reverse)
+                logs = lab("in B cat /tmp/wmeshd.log")
+                journals = [json.loads(line) for line in logs.splitlines() if line.startswith("{")]
+                final = [r for r in journals if r.get("origin") == "cameshd_agent_action_journal"][-1]
+                initial = receipt["journal"]
+                events = final["events"]
+                if (not returned or final["process_epoch"] != initial["process_epoch"] or final["boot_id"] != initial["boot_id"]
+                        or final["clock_gaps"] or final["calls_in_progress"] or final["discarded_through_sequence"]
+                        or events[:4] != initial["events"] or len(events) != 8 or
+                        [(e["trial_id"], e["action"], e["phase"]) for e in events[4:]] !=
+                        [(2, action, phase) for action in ("join", "commit") for phase in ("begin", "returned")]):
+                    raise ValueError("return trip missing a continuous two-switch action journal or traffic result")
+                receipt["return_trip"] = {"sent": int(returned[1]), "received": int(returned[2]),
+                                          "maximum_reply_gap_ms": float(returned[3]), "journal": final}
+            if a.json:
+                with open(a.json, "w") as stream:
+                    json.dump(receipt, stream, indent=2)
+                    stream.write("\n")
+            return
         run_cases(set(filter(None, a.only.split(","))))
     finally:
         if not a.keep:

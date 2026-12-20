@@ -1,0 +1,64 @@
+boot_id=0df2d583-0a92-4fa2-88ad-11e8ddb5bb22
+enabled=yes
+pid=3126
+/usr/sbin/cameshd
+controller
+-net
+574d534801020304
+-state
+/tmp/wmesh-state.txt
+-status
+/tmp/wmesh-status.json
+-id
+c0000000000000000000000000000001
+-agents
+/etc/wmeshd/agents.txt
+-protocol-v3-experimental
+-parent-admin-stations-file
+/etc/wmeshd/admin-stations.json
+-auto-parent-experimental
+-remote-parent-proof-experimental
+{
+	"wmeshd": {
+		"instances": {
+			"instance1": {
+				"running": true,
+				"pid": 3126,
+				"command": [
+					"/usr/sbin/cameshd",
+					"controller",
+					"-net",
+					"574d534801020304",
+					"-state",
+					"/tmp/wmesh-state.txt",
+					"-status",
+					"/tmp/wmesh-status.json",
+					"-id",
+					"c0000000000000000000000000000001",
+					"-agents",
+					"/etc/wmeshd/agents.txt",
+					"-protocol-v3-experimental",
+					"-parent-admin-stations-file",
+					"/etc/wmeshd/admin-stations.json",
+					"-auto-parent-experimental",
+					"-remote-parent-proof-experimental"
+				],
+				"term_timeout": 5,
+				"env": {
+					"WMESH_AP_MODE": "root",
+					"WMESH_BACKHAUL_KEY_FILE": "/etc/wmeshd/net.key"
+				},
+				"respawn": {
+					"threshold": 3600,
+					"timeout": 5,
+					"retry": 5
+				}
+			}
+		}
+	}
+}
+1f827d705cccd2251b5faf08a0d4b66122dd4b99084d33bb74144e50589c3437  /usr/sbin/cameshd
+052c163bd1119bb3e586bb00a212ad899f30e27a91c6dba39b2245814353f93a  /etc/init.d/wmeshd
+38ed4f88e161b5360f4b269ce68de01e6be7717c94c3220036c25e26bd8b6af8  /etc/config/wmesh
+cad04b77688099ecc47c79805f71ce70b5e6a7848ec74f53f9f3ea7daa01ef53  /etc/wmeshd/admin-stations.json
+69c745f6419f5576e03202b75d552539097313691fc01d621831889c8a9bd845  /etc/wmeshd/agents.txt

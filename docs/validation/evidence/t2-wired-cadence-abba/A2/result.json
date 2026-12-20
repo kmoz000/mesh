@@ -1,0 +1,125 @@
+{
+  "fault_to_agent_wifi_ms": [
+    1361.478,
+    2508.873
+  ],
+  "clear_to_agent_return_ms": [
+    1102.831,
+    2278.622
+  ],
+  "clock": "Two router clocks. Each delivery gap uses the receiver clock. Watcher transitions use relay clock brackets around root actions. No cross-router one-way latency.",
+  "socket": [
+    "198.18.210.2:53118",
+    "198.18.213.1:54210"
+  ],
+  "directions": {
+    "client_to_server": {
+      "verified_records": 420,
+      "app_bytes": 53760,
+      "receiver_socket_inode": 12478409,
+      "max_send_spacing_ms": 104.302,
+      "max_delivery_gap_ms": 3430.889,
+      "fault_delivery_gap_ms": 3430.889,
+      "last_before_gap_seq": 29,
+      "first_after_gap_seq": 30,
+      "fault_to_first_resumed_record_ms": [
+        3374.32,
+        3386.919
+      ],
+      "max_delivery_gap_after_wired_unblock_ms": 101.671,
+      "sender_retrans_delta": 5
+    },
+    "server_to_client": {
+      "verified_records": 420,
+      "app_bytes": 53760,
+      "receiver_socket_inode": 30191608,
+      "max_send_spacing_ms": 101.014,
+      "max_delivery_gap_ms": 6853.946,
+      "fault_delivery_gap_ms": 6853.946,
+      "last_before_gap_seq": 29,
+      "first_after_gap_seq": 30,
+      "fault_to_first_resumed_record_ms": [
+        6235.325,
+        7382.72
+      ],
+      "max_delivery_gap_after_wired_unblock_ms": 101.495,
+      "sender_retrans_delta": 6
+    }
+  },
+  "trace": {
+    "wired": {
+      "client_SYN_count": 1,
+      "SYN_ACK_count": 1,
+      "payload_segments": {
+        "before_fault": {
+          "client": 29,
+          "server": 29
+        },
+        "wired_block_in_place": {
+          "client": 0,
+          "server": 8
+        },
+        "after_wired_unblock": {
+          "client": 256,
+          "server": 254
+        }
+      }
+    },
+    "wifi": {
+      "client_SYN_count": 0,
+      "SYN_ACK_count": 0,
+      "payload_segments": {
+        "before_fault": {
+          "client": 0,
+          "server": 0
+        },
+        "wired_block_in_place": {
+          "client": 91,
+          "server": 58
+        },
+        "after_wired_unblock": {
+          "client": 16,
+          "server": 17
+        }
+      }
+    }
+  },
+  "relay_interfaces": {
+    "wired": {
+      "client_SYN_count": 1,
+      "SYN_ACK_count": 1,
+      "payload_segments": {
+        "before_fault": {
+          "client": 23,
+          "server": 23
+        },
+        "wired_block_in_place": {
+          "client": 2,
+          "server": 0
+        },
+        "after_wired_unblock": {
+          "client": 256,
+          "server": 254
+        }
+      }
+    },
+    "wifi": {
+      "client_SYN_count": 0,
+      "SYN_ACK_count": 0,
+      "payload_segments": {
+        "before_fault": {
+          "client": 0,
+          "server": 0
+        },
+        "wired_block_in_place": {
+          "client": 85,
+          "server": 53
+        },
+        "after_wired_unblock": {
+          "client": 10,
+          "server": 11
+        }
+      }
+    }
+  }
+}

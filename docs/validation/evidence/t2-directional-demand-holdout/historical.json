@@ -1,0 +1,56 @@
+{
+  "historical_first": {
+    "rf_sha256": "70760cb91759bdeda91b02d5dded850efdfed802cadf509c71c707e3a938f110",
+    "service_sha256": "b5ebb91b2d9fd127c60eb361d7e19947eaacc38727de298d850f9afbaac05445",
+    "scores": {
+      "v2": {
+        "warned_episodes": 2,
+        "eligible_episodes": 3,
+        "quiet_warnings": 2,
+        "quiet_windows": 32
+      },
+      "challenger": {
+        "warned_episodes": 0,
+        "eligible_episodes": 3,
+        "quiet_warnings": 0,
+        "quiet_windows": 32
+      }
+    }
+  },
+  "historical_rc": {
+    "rf_sha256": "4c0542ed7411008c0171a1aeefbe910dc03ea5b738c98455678c98c0e77bd84f",
+    "service_sha256": "c9154adb035d776b62c50f4f9d76976f926fc063c77fa565b054053c50157013",
+    "scores": {
+      "v2": {
+        "warned_episodes": 2,
+        "eligible_episodes": 3,
+        "quiet_warnings": 2,
+        "quiet_windows": 29
+      },
+      "challenger": {
+        "warned_episodes": 0,
+        "eligible_episodes": 3,
+        "quiet_warnings": 0,
+        "quiet_windows": 29
+      }
+    }
+  },
+  "prospective_v2": {
+    "rf_sha256": "775ef7cd1071815a07f4a1d765175dcf88fc9e576116a806f4a7b023a074517f",
+    "service_sha256": "e6c9e042d6c2e5d5cc3d800825a2b7781fc7fc1d9b1768a891d6f532b6636430",
+    "scores": {
+      "v2": {
+        "warned_episodes": 2,
+        "eligible_episodes": 3,
+        "quiet_warnings": 2,
+        "quiet_windows": 27
+      },
+      "challenger": {
+        "warned_episodes": 0,
+        "eligible_episodes": 3,
+        "quiet_warnings": 0,
+        "quiet_windows": 27
+      }
+    }
+  }
+}

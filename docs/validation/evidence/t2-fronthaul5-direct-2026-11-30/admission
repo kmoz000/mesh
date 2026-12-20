@@ -1,0 +1,35 @@
+bssid=06:03:7f:12:46:46
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+198.18.88.2 from 198.18.88.5 dev csta5 uid 0
+verified_client_mtu_1500
+armed watchdog=19633 until=330078
+rx-0 d
+rx-1 d
+rx-2 d
+rx-3 d
+PING 198.18.88.2 (198.18.88.2) from 198.18.88.5: 56 data bytes
+64 bytes from 198.18.88.2: seq=0 ttl=64 time=15.180 ms
+64 bytes from 198.18.88.2: seq=1 ttl=64 time=5.392 ms
+
+--- 198.18.88.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 5.392/10.286/15.180 ms
+198.18.88.2 lladdr 02:27:9d:3c:f7:ca REACHABLE
+Connected to 06:03:7f:12:46:46 (on csta5)
+	SSID: camesh-trial-local
+	freq: 5745
+	RX: 912 bytes (8 packets)
+	TX: 1156 bytes (11 packets)
+	signal: -28 dBm
+	rx bitrate: 5201.6 MBit/s
+	tx bitrate: 6494.4 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	2
+	beacon int:	100
+vap count: 2
+round ms: 0
+group id map: 0x0

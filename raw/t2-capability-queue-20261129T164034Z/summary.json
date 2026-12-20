@@ -1,0 +1,479 @@
+{
+  "source": "raw/t2-capability-queue-20261129T164034Z",
+  "diagnostic_valid": false,
+  "followup_actuator_qualified": false,
+  "gate": {
+    "snapshots": true,
+    "probe": false,
+    "qsdk": true,
+    "host": false,
+    "all_three_triplets": true,
+    "all_triplets_combined": true
+  },
+  "triplets": {
+    "1": {
+      "throughput_pass": true,
+      "latency_pass": true,
+      "combined_pass": true
+    },
+    "2": {
+      "throughput_pass": true,
+      "latency_pass": true,
+      "combined_pass": true
+    },
+    "3": {
+      "throughput_pass": true,
+      "latency_pass": true,
+      "combined_pass": true
+    }
+  },
+  "rows": {
+    "t1-a1": {
+      "forward_mbps": 1167.2313877024205,
+      "reverse_mbps": 380.77700690591195,
+      "aggregate_mbps": 1548.0083946083325,
+      "weak_mbps": 380.77700690591195,
+      "retransmits": 0,
+      "start": 1795970512.0,
+      "end": 1795970527.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.980176,
+        "p99_ms": 8.440013
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 39.413557,
+        "p99_ms": 54.620245
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 6.446457,
+        "p99_ms": 9.629914
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 38.07482,
+        "p99_ms": 54.529155
+      }
+    },
+    "t1-b": {
+      "forward_mbps": 799.4743177164374,
+      "reverse_mbps": 776.3483266326687,
+      "aggregate_mbps": 1575.8226443491062,
+      "weak_mbps": 776.3483266326687,
+      "retransmits": 0,
+      "start": 1795970535.0,
+      "end": 1795970550.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.970176,
+        "p99_ms": 7.259385
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 20.775822,
+        "p99_ms": 28.457499
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 6.133787,
+        "p99_ms": 7.967435
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 21.984406,
+        "p99_ms": 25.687412
+      }
+    },
+    "t1-a2": {
+      "forward_mbps": 1019.1646239759608,
+      "reverse_mbps": 485.71444048632935,
+      "aggregate_mbps": 1504.8790644622902,
+      "weak_mbps": 485.71444048632935,
+      "retransmits": 0,
+      "start": 1795970557.0,
+      "end": 1795970572.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.74155,
+        "p99_ms": 7.383219
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 35.181091,
+        "p99_ms": 43.308353
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 5.391027,
+        "p99_ms": 7.477137
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 37.196142,
+        "p99_ms": 40.202431
+      }
+    },
+    "t2-a1": {
+      "forward_mbps": 1070.598068588369,
+      "reverse_mbps": 423.6250348391076,
+      "aggregate_mbps": 1494.2231034274766,
+      "weak_mbps": 423.6250348391076,
+      "retransmits": 0,
+      "start": 1795970580.0,
+      "end": 1795970595.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 6.109884,
+        "p99_ms": 8.586512
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 35.184007,
+        "p99_ms": 43.585228
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 5.840491,
+        "p99_ms": 6.771962
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 35.980543,
+        "p99_ms": 39.908468
+      }
+    },
+    "t2-b": {
+      "forward_mbps": 799.3477884622622,
+      "reverse_mbps": 744.609903830314,
+      "aggregate_mbps": 1543.9576922925762,
+      "weak_mbps": 744.609903830314,
+      "retransmits": 0,
+      "start": 1795970603.0,
+      "end": 1795970618.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.514007,
+        "p99_ms": 6.711009
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 20.411153,
+        "p99_ms": 24.249867
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 5.762823,
+        "p99_ms": 7.667889
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 19.43554,
+        "p99_ms": 25.428533
+      }
+    },
+    "t2-a2": {
+      "forward_mbps": 1106.3550988808113,
+      "reverse_mbps": 374.7826664000919,
+      "aggregate_mbps": 1481.1377652809033,
+      "weak_mbps": 374.7826664000919,
+      "retransmits": 0,
+      "start": 1795970627.0,
+      "end": 1795970642.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.542133,
+        "p99_ms": 7.513677
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 31.321668,
+        "p99_ms": 37.543094
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 5.882242,
+        "p99_ms": 7.853309
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 30.182636,
+        "p99_ms": 43.127468
+      }
+    },
+    "t3-a1": {
+      "forward_mbps": 1011.3290080661143,
+      "reverse_mbps": 473.4858152846931,
+      "aggregate_mbps": 1484.8148233508073,
+      "weak_mbps": 473.4858152846931,
+      "retransmits": 0,
+      "start": 1795970649.0,
+      "end": 1795970664.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.979758,
+        "p99_ms": 8.66897
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 33.823463,
+        "p99_ms": 35.481382
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 6.692377,
+        "p99_ms": 12.017904
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 34.273855,
+        "p99_ms": 37.704024
+      }
+    },
+    "t3-b": {
+      "forward_mbps": 799.7192259242263,
+      "reverse_mbps": 799.9971465789137,
+      "aggregate_mbps": 1599.71637250314,
+      "weak_mbps": 799.7192259242263,
+      "retransmits": 1,
+      "start": 1795970672.0,
+      "end": 1795970687.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 6.009216,
+        "p99_ms": 8.008011
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 17.215981,
+        "p99_ms": 19.082943
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 6.208288,
+        "p99_ms": 7.57093
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 18.762073,
+        "p99_ms": 20.975727
+      }
+    },
+    "t3-a2": {
+      "forward_mbps": 1038.2280171790185,
+      "reverse_mbps": 453.7642105557238,
+      "aggregate_mbps": 1491.9922277347423,
+      "weak_mbps": 453.7642105557238,
+      "retransmits": 0,
+      "start": 1795970695.0,
+      "end": 1795970710.0,
+      "root-radio": {
+        "count": 150,
+        "p95_ms": 5.052257,
+        "p99_ms": 6.071967
+      },
+      "root-overlay": {
+        "count": 150,
+        "p95_ms": 33.800546,
+        "p99_ms": 37.628801
+      },
+      "relay-radio": {
+        "count": 150,
+        "p95_ms": 6.110828,
+        "p99_ms": 7.359302
+      },
+      "relay-overlay": {
+        "count": 150,
+        "p95_ms": 33.520303,
+        "p99_ms": 37.299351
+      }
+    }
+  },
+  "probes": {
+    "root-radio": {
+      "sent": 2700,
+      "transmitted": null,
+      "received": 2700,
+      "lost": 0,
+      "timing_valid": null,
+      "scheduler_misses": null,
+      "late_replies": null
+    },
+    "root-overlay": {
+      "sent": 2700,
+      "transmitted": null,
+      "received": 2700,
+      "lost": 0,
+      "timing_valid": null,
+      "scheduler_misses": null,
+      "late_replies": null
+    },
+    "relay-radio": {
+      "sent": 2700,
+      "transmitted": null,
+      "received": 2700,
+      "lost": 0,
+      "timing_valid": null,
+      "scheduler_misses": null,
+      "late_replies": null
+    },
+    "relay-overlay": {
+      "sent": 2700,
+      "transmitted": null,
+      "received": 2700,
+      "lost": 0,
+      "timing_valid": null,
+      "scheduler_misses": null,
+      "late_replies": null
+    }
+  },
+  "qsdk": {
+    "t1-a1": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 0,
+      "tx_driver_bytes": 774378600,
+      "rx_driver_bytes": 2229624903
+    },
+    "t1-b": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 0,
+      "tx_driver_bytes": 1516006230,
+      "rx_driver_bytes": 1563175109
+    },
+    "t1-a2": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 2,
+      "tx_driver_bytes": 918478730,
+      "rx_driver_bytes": 1849873473
+    },
+    "t2-a1": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 2,
+      "tx_driver_bytes": 807271530,
+      "rx_driver_bytes": 1933405689
+    },
+    "t2-b": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 2,
+      "tx_driver_bytes": 1346034234,
+      "rx_driver_bytes": 1461274353
+    },
+    "t2-a2": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 0,
+      "tx_driver_bytes": 769064672,
+      "rx_driver_bytes": 2137897833
+    },
+    "t3-a1": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 2,
+      "tx_driver_bytes": 883362630,
+      "rx_driver_bytes": 1844159649
+    },
+    "t3-b": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 2,
+      "tx_driver_bytes": 1479293120,
+      "rx_driver_bytes": 1475987087
+    },
+    "t3-a2": {
+      "windows": 30,
+      "valid_bytes": 30,
+      "valid_drops": 30,
+      "tx_dropped_packets": 0,
+      "rx_dropped_packets": 0,
+      "valid_quota": 1,
+      "tx_driver_bytes": 868276050,
+      "rx_driver_bytes": 1906996007
+    }
+  },
+  "host_samples": {
+    "root": {
+      "starts": 480,
+      "ends": 480,
+      "duration_s": 6.959999999962747,
+      "cadence_coverage": 32.17158176959765
+    },
+    "relay": {
+      "starts": 480,
+      "ends": 480,
+      "duration_s": 9.080000000016298,
+      "cadence_coverage": 25.052192066763226
+    }
+  },
+  "qsdk_config": [
+    {
+      "enabled": true,
+      "group_policy": 0,
+      "limit_mbps": 5000,
+      "slot_ms": 10,
+      "guard_ms": 0,
+      "slot_count": 10
+    },
+    {
+      "enabled": true,
+      "group_policy": 0,
+      "limit_mbps": 5000,
+      "slot_ms": 10,
+      "guard_ms": 0,
+      "slot_count": 10
+    },
+    {
+      "enabled": true,
+      "group_policy": 0,
+      "limit_mbps": 5000,
+      "slot_ms": 10,
+      "guard_ms": 0,
+      "slot_count": 10
+    },
+    {
+      "enabled": true,
+      "group_policy": 0,
+      "limit_mbps": 5000,
+      "slot_ms": 10,
+      "guard_ms": 0,
+      "slot_count": 10
+    },
+    {
+      "enabled": true,
+      "group_policy": 0,
+      "limit_mbps": 5000,
+      "slot_ms": 10,
+      "guard_ms": 0,
+      "slot_count": 10
+    }
+  ]
+}

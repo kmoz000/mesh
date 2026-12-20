@@ -1,0 +1,29 @@
+wmeshd controller started ether=0x88b5 multicast-joins=3 observer-joins=3 agents=1 rx_timestamp=true wmm_vo=true busy_poll=0µs
+events: nl80211=true hostapd_listeners=1
+vendor-ie: injected on 1 interfaces
+decision=invite source_rcpi=120 target_rcpi=160 min_gain_db=6
+hostapd_accepted=true source=02:00:00:00:00:00 station=02:00:00:00:02:00 target=02:00:00:00:01:00
+steering: observed BTM response sta=020000000200 status=0 iface=ap0 (association outcome unverified)
+{ "available": true, "enabled": true, "opt_in_requested": true, "client_roaming": "measured_neighbor_discovery", "fronthaul_interfaces": [ "ap0" ], "evaluations": 1, "evaluation_errors": 0, "backhaul_relocation": "deferred_to_verified_parent_trial", "sent": 1, "responses_observed": 1, "accepted_observed": 1, "rejected_observed": 0 }
+Connected to 02:00:00:00:01:00 (on sta0)
+	SSID: vlab-roam
+	freq: 2412.0
+	RX: 399679 bytes (4026 packets)
+	TX: 37819 bytes (483 packets)
+	signal: -30 dBm
+	rx bitrate: 11.0 MBit/s
+	tx bitrate: 1.0 MBit/s
+	bss flags: short-slot-time
+	dtim period: 2
+	beacon int: 100
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT]
+connected_time=180
+ext_capab=04004a02014000400001
+PING 198.18.40.1 (198.18.40.1) from 198.18.40.2 sta0: 56(84) bytes of data.
+64 bytes from 198.18.40.1: icmp_seq=1 ttl=64 time=0.179 ms
+64 bytes from 198.18.40.1: icmp_seq=2 ttl=64 time=0.276 ms
+64 bytes from 198.18.40.1: icmp_seq=3 ttl=64 time=0.148 ms
+
+--- 198.18.40.1 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2060ms
+rtt min/avg/max/mdev = 0.148/0.201/0.276/0.054 ms

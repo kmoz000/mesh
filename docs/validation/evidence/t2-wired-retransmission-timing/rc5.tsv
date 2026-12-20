@@ -1,0 +1,30 @@
+after_fault_ms	interface	sender	first_byte	end_exclusive	ack_next_byte	sack_present	flags
+-114.847	wired	client	3456	3584	3456	False	P.
+-114.797	wired	server			3584	False	.
+-114.718	wired	server	3456	3584	3584	False	P.
+-114.469	wired	client			3584	False	.
+-14.351	wired	server	3584	3712	3584	False	P.
+-14.093	wired	client	3584	3712	3584	False	P.
+-14.025	wired	client			3712	False	.
+30.876	wired	server			3712	False	.
+85.372	wired	server	3712	3840	3712	False	P.
+185.723	wired	server	3840	3968	3712	False	P.
+220.865	wired	server	3840	3968	3712	False	P.
+286.096	wired	server	3968	4096	3712	False	P.
+320.869	wired	server	3712	4096	3712	False	P.
+750.897	wired	server	3712	4096	3712	False	P.
+1630.892	wired	server	3712	4096	3712	False	P.
+3331.7	wifi	client	3584	3968	3712	False	P.
+3331.825	wifi	server			3968	True	.
+3334.499	wifi	client	3968	5416	3712	False	.
+3334.529	wifi	client	5416	6144	3712	False	P.
+3334.554	wifi	client	6144	7592	3712	False	.
+3334.596	wifi	server			5416	False	.
+3334.638	wifi	server			6144	False	.
+3334.66	wifi	server			7592	False	.
+3336.088	wifi	client	7592	7936	3712	False	P.
+3336.124	wifi	server			7936	False	.
+3386.301	wifi	client	7936	8064	3712	False	P.
+3386.385	wifi	server			8064	False	.
+3390.963	wifi	server	3712	4096	8064	False	P.
+3392.91	wifi	client			4096	False	.

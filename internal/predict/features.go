@@ -77,6 +77,11 @@ type Observation struct {
 // one entry; with fewer samples than a feature requires, that feature
 // is set to the neutral midpoint (128 = 0.5 in Q8.8).
 func Extract(ring []Observation) Features {
+	return ExtractV1(ring)
+}
+
+// ExtractV1 preserves the exact 17 inputs expected by version-1 weights.
+func ExtractV1(ring []Observation) Features {
 	var f Features
 	n := len(ring)
 	if n == 0 {

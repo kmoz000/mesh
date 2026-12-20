@@ -1,0 +1,19 @@
+agent=A uplink=causta parent=02:ca:77:42:00:0c
+agent=B uplink=cubsta parent=02:ca:77:42:00:1c
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+agent=L uplink=cleafsta parent=02:ca:77:42:00:0a
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+10.77.0.1 from 10.77.0.3 dev br-l uid 0
+root authorized A=42:00:00:00:00:00 dev=wmbh0.sta1 B=02:00:00:00:01:00 dev=wmbh1.sta1 leaf_before=wmbh0.sta1
+parent-trial: queued id=1 node=d0000000000000000000000000000004 target=b0000000000000000000000000000003
+parent-trial: admission id=1 reason=slow_service current_rssi_dbm=-14 current_noise_dbm=0 retry_permil=0 service_samples=3 min_connect_ms=13 budget_ms=5 oldest_ms=4930
+parent-trial: reconciled id=1 node=d0000000000000000000000000000004 outcome=2 bssid=02ca7742000b
+parent-service: id=1 stage=baseline bssid=02ca7742000a upload_bps=7542198 download_bps=7526205 connect_us=14003 upload_connect_us=13023
+parent-service: id=1 stage=candidate bssid=02ca7742000b upload_bps=7621698 download_bps=7623849 connect_us=756 upload_connect_us=441
+Connected to 02:ca:77:42:00:0b (on cleafsta)
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+5 packets transmitted, 5 received, 0% packet loss, time 422ms
+root leaf_after=wmbh1.sta1
+export sent=900; export received=889; export lost=11; export longest_no_reply_ms=550;
+c85e70b6736dfc22a31a6557f43db0e1b3d44390f32e4d07732a0a976430a5f4  /tmp/camesh-fouraddr-normal-daemon

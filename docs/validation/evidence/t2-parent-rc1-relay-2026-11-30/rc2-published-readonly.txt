@@ -1,0 +1,30 @@
+archive_sha=6f4ac6a141d512ceaea1c15ff69594cec8c414a3d8a4bbf356e487784b709006
+binary_sha=a8e6d07df6df76101c9dcd217082bea3bd6c01e13c769ac102e60f7b2cb9de11
+extracted_owner_mode=1001:700
+version
+cameshd v0.2.0-rc.2
+version_rc=0
+physical_source
+10.98.98.2
+physical_rc=0
+overlay_reject
+wmeshd parent-capable: root route uses unrelated management or overlay interface
+overlay_rc=1
+wrong_interface_reject
+wmeshd parent-capable: intended interface is not a live managed station
+wrong_interface_rc=1
+identity
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+c35691bb8442673e24993cf094a201d13df31c2f8dac2ae2106518431fe37711  /etc/config/wmesh
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+old_pid=5242
+rc2_pid=
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	freq: 6595
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+10.255.255.38 from 10.98.98.2 dev wantastic0 uid 0 
+    cache 
+rc2_private_stage_removed
+old_pid=5242
+360683.21 1411394.21

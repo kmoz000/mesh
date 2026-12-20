@@ -1,0 +1,52 @@
+These lines are copied from the agent's interactive SSH PTY outputs at trial time.
+They were not independently persisted on the routers. The retained router files
+in adjacent directories are the primary raw DHCP/guard evidence.
+
+d1q7 first client DHCP attempt:
+udhcpc: started, v1.35.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting discover
+udhcpc: broadcasting discover
+udhcpc: no lease, failing
+
+d2q7 client DHCP attempt:
+udhcpc: started, v1.35.0
+udhcpc: broadcasting discover
+udhcpc: broadcasting select for 192.168.201.10, server 192.168.201.1
+udhcpc: lease of 192.168.201.10 obtained from 192.168.201.1, lease time 3600
+    inet 192.168.201.10/24 scope global vcd2q7
+default via 192.168.201.1 dev vcd2q7
+ip=192.168.201.10 router=192.168.201.1 serverid=192.168.201.1 interface=vcd2q7
+
+d2q7 virtual client to root:
+PING 10.98.98.1 (10.98.98.1) from 192.168.201.10: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=63 time=2.093 ms
+64 bytes from 10.98.98.1: seq=1 ttl=63 time=1.802 ms
+64 bytes from 10.98.98.1: seq=2 ttl=63 time=2.833 ms
+--- 10.98.98.1 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.802/2.242/2.833 ms
+
+d2q7 root route and reverse probe:
+192.168.201.10 from 10.98.98.1 via 10.98.98.2 dev br-lan uid 0
+    cache
+PING 192.168.201.10 (192.168.201.10) from 10.98.98.1: 56 data bytes
+64 bytes from 192.168.201.10: seq=0 ttl=63 time=1.717 ms
+64 bytes from 192.168.201.10: seq=1 ttl=63 time=2.676 ms
+64 bytes from 192.168.201.10: seq=2 ttl=63 time=1.983 ms
+--- 192.168.201.10 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.717/2.125/2.676 ms
+
+d2q7 relay firewall snapshot after the client probe and before reverse probe:
+Chain INPUT (policy DROP 0 packets, 0 bytes)
+ pkts bytes target     prot opt in     out     source               destination
+    2   656 ACCEPT     udp  --  bld2q7 *       0.0.0.0              255.255.255.255      udp spt:68 dpt:67
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+ pkts bytes target     prot opt in     out     source               destination
+    3   252 ACCEPT     all  --  wmbhsta0 bld2q7  10.98.98.1           192.168.201.10
+    3   252 ACCEPT     all  --  bld2q7 wmbhsta0  192.168.201.10       10.98.98.1
+
+d2q7 explicit cleanup responses:
+cleaned=relay:d2q7
+cleaned=root:d2q7

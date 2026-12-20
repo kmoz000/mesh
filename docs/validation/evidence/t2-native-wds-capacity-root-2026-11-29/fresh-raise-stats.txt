@@ -1,0 +1,31 @@
+vap count: 3
+round ms: 64
+group id map: 0x1
+--------------group 0----------------
+diaglogue token: 168
+limit_mbps: 5000 Mbps
+slot ms: 64
+guard ms: 0
+slot cnt: 1000
+
+STA[06:03:7f:12:46:46] BSSID[0e:03:7f:12:41:41]:
+active: 1
+allocated slot time: 10752 ms
+quota bytes: 41943040
+limit_mbps: 5000 Mbps
+tx queue:
+	queue bytes: 0
+	inbound pkts: 27
+	inbound bytes: 2423
+	outbound pkts: 27
+	outbound bytes: 2423
+	drop pkts: 0
+	drop bytes: 0
+rx queue:
+	queue bytes: 0
+	inbound pkts: 50
+	inbound bytes: 3466
+	outbound pkts: 50
+	outbound bytes: 3466
+	drop pkts: 0
+	drop bytes: 0

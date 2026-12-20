@@ -1,0 +1,11 @@
+{
+  "fault_to_wireless_verified": {
+    "min_ms": 1431.908426,
+    "max_ms": 2515.162426
+  },
+  "wired_rule_removed_to_return_verified": {
+    "min_ms": 3842.823258,
+    "max_ms": 4941.625258
+  },
+  "third_failure_to_wifi_service_ms": 573.258683
+}

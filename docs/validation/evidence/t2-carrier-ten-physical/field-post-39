@@ -1,0 +1,20 @@
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+ SSDK Init OK![Status]:ENABLE
+2 packets transmitted, 2 packets received, 0% packet loss
+396
+00:03:7f:12:1b:1b
+23267
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+3
+e0:5d:54:4b:e5:de
+1
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+84e97037b342a1e6e0a0699fba1e392f51538d6498d28d27c8d637841c40039d  /etc/config/network
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+0:	from all lookup local 
+32766:	from all lookup main 
+32767:	from all lookup default 
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.252 
+default via 10.98.98.1 dev wmbhsta0 metric 100 

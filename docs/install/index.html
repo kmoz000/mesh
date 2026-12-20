@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Install WantasticMesh</title>
+  <title>Install CyberAntennas Wi-Fi Mesh</title>
   <meta name="description" content="Install wmeshd v0.1.0 on supported Qualcomm QSDK T2 routers. Stable two-node single-link Wi-Fi 7 mesh profile.">
-  <link rel="canonical" href="https://wmesh.wantastic.app/install/">
+  <link rel="canonical" href="https://aiwifimesh.wantastic.app/install/">
   <style>
     :root { --bg: #fff; --fg: #1a1a1a; --code-bg: #f4f4f5; --accent: #2563eb; }
     @media (prefers-color-scheme: dark) {
@@ -21,15 +21,18 @@
   </style>
 </head>
 <body>
-  <h1>Install WantasticMesh</h1>
+  <h1>Install CyberAntennas Wi-Fi Mesh</h1>
   <p>On a supported Qualcomm QSDK T2 router, this command verifies the release checksum and installs the v0.1.0 ARM64 package:</p>
-  <pre><code>curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh</code></pre>
+  <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh</code></pre>
   <p>Or, if only <code>wget</code> is available:</p>
-  <pre><code>wget -qO- https://wmesh.wantastic.app/install/get.sh | sh</code></pre>
+  <pre><code>wget -qO- https://aiwifimesh.wantastic.app/install/get.sh | sh</code></pre>
+  <p>To install cameshd v0.2.0-rc.7 explicitly on ARM64 OpenWrt, run the following commands. This release adapts wired failover timing to the service’s measured TCP handshake time. <a href="https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.7">Release notes and hardware results</a>.</p>
+  <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh -o /tmp/cameshd-get.sh &amp;&amp;
+  WMESH_RELEASE_URL=https://github.com/kmoz000/mesh/releases/download/v0.2.0-rc.7 sh /tmp/cameshd-get.sh</code></pre>
   <p>For more options:</p>
-  <pre><code>curl -fsSL https://wmesh.wantastic.app/install/get.sh | sh -s -- --help</code></pre>
+  <pre><code>curl -fsSL https://aiwifimesh.wantastic.app/install/get.sh | sh -s -- --help</code></pre>
   <p>The installer leaves the daemon disabled until you configure the two nodes and enable the service. It does not change the wireless configuration.</p>
   <p>Continue with the <a href="/#docs">configuration documentation</a> and read the <a href="https://github.com/kmoz000/mesh/releases/tag/v0.1.0">release scope</a> before enabling advanced modes.</p>
-  <p class="redirect"><a href="/">Back to wmesh.wantastic.app</a></p>
+  <p class="redirect"><a href="/">Back to aiwifimesh.wantastic.app</a></p>
 </body>
 </html>

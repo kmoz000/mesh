@@ -1,0 +1,29 @@
+Mon Nov 30 21:41:22 UTC 2026
+192.168.24.250 46626 192.168.24.252 22
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+state=ENABLED
+freq=2462
+num_sta[0]=0
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+64 bytes from 10.98.98.1: seq=0 ttl=64 time=1.958 ms
+64 bytes from 10.98.98.1: seq=1 ttl=64 time=1.790 ms
+64 bytes from 10.98.98.1: seq=2 ttl=64 time=1.920 ms
+64 bytes from 10.98.98.1: seq=3 ttl=64 time=1.829 ms
+64 bytes from 10.98.98.1: seq=4 ttl=64 time=2.650 ms
+64 bytes from 10.98.98.1: seq=5 ttl=64 time=1.576 ms
+64 bytes from 10.98.98.1: seq=6 ttl=64 time=2.870 ms
+64 bytes from 10.98.98.1: seq=7 ttl=64 time=1.802 ms
+64 bytes from 10.98.98.1: seq=8 ttl=64 time=3.748 ms
+64 bytes from 10.98.98.1: seq=9 ttl=64 time=1.768 ms
+64 bytes from 10.98.98.1: seq=10 ttl=64 time=2.825 ms
+64 bytes from 10.98.98.1: seq=11 ttl=64 time=1.697 ms
+
+--- 10.98.98.1 ping statistics ---
+12 packets transmitted, 12 packets received, 0% packet loss
+round-trip min/avg/max = 1.576/2.202/3.748 ms
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+state=ENABLED
+freq=2462
+num_sta[0]=0

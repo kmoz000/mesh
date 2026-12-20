@@ -1,0 +1,121 @@
+{
+  "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+  "limits": {
+    "max_p95_ms": 10,
+    "max_loss_pct": 0,
+    "min_probes": 60,
+    "min_repeats": 2,
+    "min_gain_pct": 2
+  },
+  "search": {
+    "profile": "rps-bilateral-b",
+    "min_offered_bps": 1600000000,
+    "max_offered_bps": 2560000000,
+    "resolution_bps": 10000000,
+    "max_runs_per_direction": 4
+  },
+  "directions": {
+    "up": {
+      "baseline": {
+        "profile": "stock-rps",
+        "unpaced": true,
+        "offered_bps": null
+      },
+      "runs": [
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2120000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "F265-up",
+          "receiver_bps": 2099165591,
+          "loaded_p95_ms": 10.606,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2112285376,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2080000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "F260a-up",
+          "receiver_bps": 2075048571,
+          "loaded_p95_ms": 7.105,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2080236192,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2080000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "F260b-up",
+          "receiver_bps": 2072403280,
+          "loaded_p95_ms": 7.494,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2080174792,
+          "sender_tcp_retransmits": 1
+        }
+      ]
+    },
+    "down": {
+      "baseline": {
+        "profile": "stock-rps",
+        "unpaced": true,
+        "offered_bps": null
+      },
+      "runs": [
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2080000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "R260a-down",
+          "receiver_bps": 2071862611,
+          "loaded_p95_ms": 8.314,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2079632096,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2080000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "R260b-down",
+          "receiver_bps": 2072465949,
+          "loaded_p95_ms": 7.915,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2080237696,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2100000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "R262a-down",
+          "receiver_bps": 2092443545,
+          "loaded_p95_ms": 6.525,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2100290208,
+          "sender_tcp_retransmits": 0
+        },
+        {
+          "profile": "rps-bilateral-b",
+          "offered_bps": 2100000000,
+          "condition": "T2-directional-followup-4proc-2streams-2026-11-30",
+          "run_id": "R262b-down",
+          "receiver_bps": 2092186875,
+          "loaded_p95_ms": 7.941,
+          "probes_sent": 60,
+          "probes_received": 60,
+          "receiver_bytes": 2100032576,
+          "sender_tcp_retransmits": 0
+        }
+      ]
+    }
+  }
+}

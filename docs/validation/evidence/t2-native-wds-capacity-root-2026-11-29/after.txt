@@ -1,0 +1,25 @@
+numeric_AP_control_credential_socket_netdev_bridge_and_trial_vlan_absent
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+1632
+829b9841156e2b263bb5fb5c5369eeef0598c73174396d61f73ac8bf4d60927a  /etc/config/network
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+	ifindex 45
+	addr 00:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.880/2.880/2.880 ms
+1 0 30 64 0 1000
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+vap count: 2
+round ms: 0
+group id map: 0x0
+Sun Nov 29 23:32:26 UTC 2026
+completed_speed_guard_removed
+private_staging_removed

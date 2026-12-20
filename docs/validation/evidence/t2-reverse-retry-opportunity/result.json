@@ -1,0 +1,185 @@
+[
+  {
+    "slot": "T1",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1746.533,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 344.069,
+        "ms_before_flow_wifi_ingress": 13.457,
+        "ms_before_strict_zero_end": 1178.392
+      }
+    ]
+  },
+  {
+    "slot": "T2",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1746.401,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 298.352,
+        "ms_before_flow_wifi_ingress": 13.62,
+        "ms_before_strict_zero_end": 1195.449
+      }
+    ]
+  },
+  {
+    "slot": "T3",
+    "measured_reverse_wifi_payload_during_zero": true,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 359.967,
+    "old_gateway_data_after_verification": []
+  },
+  {
+    "slot": "T4",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1746.507,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 417.609,
+        "ms_before_flow_wifi_ingress": 13.475,
+        "ms_before_strict_zero_end": 1246.723
+      }
+    ]
+  },
+  {
+    "slot": "T5",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1746.533,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 341.653,
+        "ms_before_flow_wifi_ingress": 13.456,
+        "ms_before_strict_zero_end": 1353.336
+      }
+    ]
+  },
+  {
+    "slot": "T6",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1744.811,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 278.503,
+        "ms_before_flow_wifi_ingress": 15.202,
+        "ms_before_strict_zero_end": 1304.75
+      }
+    ]
+  },
+  {
+    "slot": "T7",
+    "measured_reverse_wifi_payload_during_zero": true,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 836.498,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 202.678,
+        "ms_before_flow_wifi_ingress": 13.466,
+        "ms_before_strict_zero_end": 1685.735
+      }
+    ]
+  },
+  {
+    "slot": "D1",
+    "measured_reverse_wifi_payload_during_zero": true,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 883.958,
+    "old_gateway_data_after_verification": []
+  },
+  {
+    "slot": "D2",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1746.682,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 733.711,
+        "ms_before_flow_wifi_ingress": 13.35,
+        "ms_before_strict_zero_end": 1155.109
+      }
+    ]
+  },
+  {
+    "slot": "D3",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1736.369,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 282.267,
+        "ms_before_flow_wifi_ingress": 13.621,
+        "ms_before_strict_zero_end": 1562.468
+      }
+    ]
+  },
+  {
+    "slot": "W1",
+    "measured_reverse_wifi_payload_during_zero": true,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 6.824,
+    "old_gateway_data_after_verification": []
+  },
+  {
+    "slot": "W2",
+    "measured_reverse_wifi_payload_during_zero": false,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 1756.78,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 302.4,
+        "ms_before_flow_wifi_ingress": 13.197,
+        "ms_before_strict_zero_end": 1159.266
+      }
+    ]
+  },
+  {
+    "slot": "W3",
+    "measured_reverse_wifi_payload_during_zero": true,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 886.742,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 184.473,
+        "ms_before_flow_wifi_ingress": 3.224,
+        "ms_before_strict_zero_end": 1612.627
+      }
+    ]
+  },
+  {
+    "slot": "W4",
+    "measured_reverse_wifi_payload_during_zero": true,
+    "next_reverse_wifi_data_after_first_wifi_ingress_ms": 856.73,
+    "old_gateway_data_after_verification": [
+      {
+        "bytes": 384,
+        "prior_identical_send": true,
+        "range_matches_first_wifi_data": true,
+        "ms_after_fallback_proved": 41.195,
+        "ms_before_flow_wifi_ingress": 3.238,
+        "ms_before_strict_zero_end": 1736.273
+      }
+    ]
+  }
+]

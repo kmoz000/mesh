@@ -50,6 +50,8 @@ The limits are release targets for unattended service. The old-binary T2
 probes, and the relay overlay did not return. Passing mac80211_hwsim or veth
 tests does not satisfy these hardware gates.
 
+The [published alpha.8 on two T2s](t2-production-air-client-root-2026-11-30.md) met the wired-loss and return timing targets for a real Wi-Fi client in ten physical carrier cycles. Captures showed each transaction on a single uplink. The stock LANs were preserved. A [separate matched-MTU run](t2-production-air-client-mtu-root-2026-11-30.md) verified default-MSS TCP in both directions over each uplink. The 2.4 GHz fronthaul had a 30 Mbit/s TDMA limit.
+
 ## Prediction and efficiency gates
 
 Keep the neural model optional until labelled T2 RF histories cover normal

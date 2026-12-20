@@ -1,0 +1,135 @@
+{
+  "balanced": {
+    "selected": {
+      "profile": "stock",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "fastest_qualified": {
+      "profile": "bilateral-rps",
+      "offered_bps": 1081250000,
+      "tcp_windows": [
+        {
+          "run_id": "tuned1",
+          "flow": "forward",
+          "receiver_bytes": 2432696320,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "tuned1",
+          "flow": "reverse",
+          "receiver_bytes": 2432698464,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "tuned2",
+          "flow": "forward",
+          "receiver_bytes": 2432562240,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "tuned2",
+          "flow": "reverse",
+          "receiver_bytes": 2432661400,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        }
+      ],
+      "runs": 2,
+      "passing_runs": 2,
+      "failing_runs": 0,
+      "insufficient_runs": 0,
+      "min_receiver_bps": 1079339873,
+      "max_receiver_bps": 1079399365,
+      "qualified": true,
+      "worst_observed_p95_ms": 5.998008,
+      "worst_probe_loss_pct": 0
+    },
+    "measured": [
+      {
+        "profile": "bilateral-rps",
+        "offered_bps": 1081250000,
+        "tcp_windows": [
+          {
+            "run_id": "tuned1",
+            "flow": "forward",
+            "receiver_bytes": 2432696320,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "tuned1",
+            "flow": "reverse",
+            "receiver_bytes": 2432698464,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "tuned2",
+            "flow": "forward",
+            "receiver_bytes": 2432562240,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "tuned2",
+            "flow": "reverse",
+            "receiver_bytes": 2432661400,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 1079339873,
+        "max_receiver_bps": 1079399365,
+        "qualified": true,
+        "worst_observed_p95_ms": 5.998008,
+        "worst_probe_loss_pct": 0
+      },
+      {
+        "profile": "stock",
+        "offered_bps": null,
+        "unpaced": true,
+        "tcp_windows": [
+          {
+            "run_id": "stock1",
+            "flow": "forward",
+            "receiver_bytes": 198441160,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "stock1",
+            "flow": "reverse",
+            "receiver_bytes": 2720207008,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 1,
+        "passing_runs": 1,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 87660368,
+        "max_receiver_bps": 87660368,
+        "qualified": false,
+        "worst_observed_p95_ms": 4.356589,
+        "worst_probe_loss_pct": 0
+      }
+    ],
+    "next_probe": {
+      "action": "measure",
+      "profile": "bilateral-rps",
+      "offered_bps": 1137500000,
+      "reason": "explore_above_confirmed_offer"
+    },
+    "capacity_ceiling": "unknown"
+  }
+}

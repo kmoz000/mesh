@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "role": "agent",
+  "node_id": "39000000000000000000000000000039",
+  "controller": {
+    "id": "38000000000000000000000000000038",
+    "alive": true
+  },
+  "backhaul": {
+    "managed": true,
+    "up": true,
+    "ssid": "wmesh-bh",
+    "interface": "wmbhsta0",
+    "selected_path": "single"
+  },
+  "metrics": {
+    "reports_sent": 46,
+    "reports_recv": 0,
+    "auth_failures": 0
+  }
+}

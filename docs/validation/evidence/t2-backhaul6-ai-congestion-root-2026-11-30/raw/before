@@ -1,0 +1,60 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+324718.42 1272520.44
+62ecd61b7d16b54dca7338d7dc2f0f5a5e877ec72ac2783942b0f70bcf2cf738  cameshd
+7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4  synthetic.bundle
+863ef47fb30fea5de0f710948360723b1cf078ee872e1cec419ba11846346955  probe
+1f370b1d0e63113942447b580c2445c58331273990c84d0a912fc80d6010224f  plan
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+10.98.98.2 dev br-lan lladdr 00:03:7f:12:1b:1b REACHABLE
+00:03:7f:12:1b:1b dev wmbh0 master br-lan
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+61
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	3938960050
+	rx packets:	72139113
+	tx bytes:	798569227
+	tx packets:	61522100
+	tx retries:	645326
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [104, 104, 113, 109] dBm
+	tx bitrate:	4211.2 MBit/s
+	rx bitrate:	6376.0 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	78087 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1796011133456 ms
+00:03:7f:12:1b:1b    4  129 3843M   4323M  -43     -47     -42    0      0   65535   EPs  cETW NULL    0          3        5764800               Q              00 21:41:27     RSN WME IEEE80211_MODE_11BEA_EHT160  4 4   0
+/sys/class/net/wmbh0/queues/rx-0/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-1/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-2/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-3/rps_cpus=0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+1

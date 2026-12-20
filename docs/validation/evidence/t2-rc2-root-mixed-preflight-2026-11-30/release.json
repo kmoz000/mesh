@@ -1,0 +1,19 @@
+{
+    "assets": [
+        {
+            "digest": "sha256:6f4ac6a141d512ceaea1c15ff69594cec8c414a3d8a4bbf356e487784b709006",
+            "name": "cameshd-linux-arm64.tar.gz",
+            "size": 4903548,
+            "url": "https://github.com/kmoz000/mesh/releases/download/v0.2.0-rc.2/cameshd-linux-arm64.tar.gz"
+        },
+        {
+            "digest": "sha256:3698e27e2a6f9f6197ce5738979919fabc959417f9815400db957c93e4f9504d",
+            "name": "SHA256SUMS",
+            "size": 748,
+            "url": "https://github.com/kmoz000/mesh/releases/download/v0.2.0-rc.2/SHA256SUMS"
+        }
+    ],
+    "isDraft": false,
+    "tagName": "v0.2.0-rc.2",
+    "url": "https://github.com/kmoz000/mesh/releases/tag/v0.2.0-rc.2"
+}

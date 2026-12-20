@@ -1,0 +1,38 @@
+{
+  "binary_sha256": "2ee48820c9ad19ffa5c8ab478adb41c6fd4ea4319239f630b82dcd2fe5809a35",
+  "baseline_to_prefault_marker_s": 5.514,
+  "wifi_verified_ms_ssh": [
+    696.599,
+    1862.591
+  ],
+  "ethernet_verified_ms_ssh": [
+    364.651,
+    1569.717
+  ],
+  "clock_offset_us_pre": [
+    1289,
+    1452,
+    38,
+    36
+  ],
+  "clock_offset_us_post": [
+    1279,
+    1436,
+    58,
+    59
+  ],
+  "wifi_verified_ms_paired": [
+    1287.513,
+    1299.949
+  ],
+  "ethernet_verified_ms_paired": [
+    993.604,
+    1006.151
+  ],
+  "first_wifi_ingress_ms": 1611.501,
+  "first_reverse_hole_fill_ms": 3343.777,
+  "upload_gap_ms": 1687.658,
+  "download_gap_ms": 3423.543,
+  "upload_retrans": 4,
+  "download_retrans": 5
+}

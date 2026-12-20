@@ -1,0 +1,17 @@
+Sun Nov 29 22:52:13 UTC 2026
+	addr 00:03:7f:12:46:46
+	mld_addr 00:00:00:00:00:00
+	type AP
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+state=ENABLED
+freq=5580
+channel=116
+sta_absent
+bridge_absent
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+1
+10.255.255.38 dev wantastic0 src 10.255.255.39 uid 0 
+    cache 
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless

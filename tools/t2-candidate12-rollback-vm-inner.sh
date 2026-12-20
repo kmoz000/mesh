@@ -34,6 +34,8 @@ SERVICE
         cp "$0" /root/wmeshd-candidate12-vm-inner.sh
         cat > "$lab/mock-installer" <<'MOCK'
 #!/bin/sh
+case "$BACKUP" in /tmp/wmeshd-candidate12-helper-vmtest/daemon.gz) ;; *) exit 3 ;; esac
+printf 'temporary old daemon backup\n' > "$BACKUP"
 printf '#!/bin/sh\nexit 0\n# new daemon\n' > /usr/sbin/wmeshd
 printf "config wmesh 'global'\n\toption role 'relay'\n# new config\n" > /etc/config/wmesh
 printf '#!/bin/sh\nexit 0\n# new service\n' > /etc/init.d/wmeshd
@@ -80,6 +82,7 @@ PIDOF
             echo 'guard markers remain' >&2; exit 1;
         }
         [ ! -d "$save_dir/finalize.lock" ] || { echo 'guard lock remains' >&2; exit 1; }
+        [ ! -e /tmp/wmeshd-candidate12-helper-vmtest ] || { echo 'tmpfs helper remains after rollback' >&2; exit 1; }
         [ ! -e /etc/wmeshd-candidate12-rollback.active ] && [ ! -e /etc/init.d/wmeshd-candidate12-rollback ] || {
             echo 'boot guard remains armed' >&2; exit 1;
         }
@@ -93,6 +96,7 @@ PIDOF
         [ ! -e "$save_dir/guard.pid" ] && [ ! -e "$save_dir/guard.ready" ] || exit 1
         [ ! -e /etc/wmeshd-candidate12-rollback.active ] && [ ! -e /etc/init.d/wmeshd-candidate12-rollback ] || exit 1
         [ ! -e /etc/rc.d/S15wmeshd-candidate12-rollback ] || exit 1
+        [ ! -e /tmp/wmeshd-candidate12-helper-vmtest ] || exit 1
         echo 'PASS reboot restored old files before daemon startup and disarmed boot hook'
         ;;
     verify_commit)
@@ -103,6 +107,7 @@ PIDOF
         grep -q '# new AP service' /etc/init.d/wmeshd-root-ap
         grep -q '# new helper' /usr/libexec/wmeshd-root-ap
         [ ! -e "$save_dir/guard.pid" ] && [ ! -e "$save_dir/guard.ready" ] || exit 1
+        [ ! -e /tmp/wmeshd-candidate12-helper-vmtest ] || exit 1
         [ ! -e /etc/wmeshd-candidate12-rollback.active ] && [ ! -e /etc/init.d/wmeshd-candidate12-rollback ] || exit 1
         [ ! -e /etc/rc.d/S15wmeshd-candidate12-rollback ] || exit 1
         echo 'PASS committed trial stayed installed across reboot with boot hook disarmed'

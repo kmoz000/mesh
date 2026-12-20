@@ -1,0 +1,43 @@
+192.168.24.250 49968 192.168.24.252 22
+	addr 00:03:7f:12:1b:1b
+	mld_addr 00:00:00:00:00:00
+	type managed
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 1308345 bytes (10463 packets)
+	TX: 1260505 bytes (10545 packets)
+	signal: -43 dBm
+	rx bitrate: 600.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+
+	bss flags:	CTS-protection short-slot-time
+	dtim period:	1
+	beacon int:	100
+wmbhsta0	get_nss:4
+wmbhsta0	get_he_rxmcsmap:-1
+wmbhsta0	get_he_txmcsmap:-1
+wmbhsta0	get_eht_rxmcsmap:-1
+wmbhsta0	get_eht_txmcsmap:-1
+Error received: -1 
+Last Packet Error Rate (PER)    = 0
+Last tx rate                    = 4804000
+Last rx rate                    = 6000
+Last mgmt rx rate               = 6000
+Rx ppdu count                   = 16935
+Tx ppdu count                   = 10464
+Avg ppdu Tx rate(kbps)          = 4805706
+Avg ppdu Rx rate(kbps)          = 1869844
+chainmask (NSS)                 tx(4) rx(4)
+RSSI=-43
+LINKSPEED=1987
+NOISE=9999
+FREQUENCY=6595
+WIDTH=160 MHz
+CENTER_FRQ1=6665
+AVG_RSSI=-43
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+1

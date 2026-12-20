@@ -1,0 +1,233 @@
+{
+  "control-forward": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 7,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 5000000,
+    "sender": {
+      "start": 0,
+      "end": 7.000106,
+      "seconds": 7.000106,
+      "bytes": 4456448,
+      "bits_per_second": 5093006.30590451,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 7.002817,
+      "seconds": 7.002817,
+      "bytes": 4456448,
+      "bits_per_second": 5091034.650769826,
+      "sender": true
+    }
+  },
+  "control-reverse": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 6,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 1,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 4000000,
+    "sender": {
+      "start": 0,
+      "end": 6.001887,
+      "seconds": 6.001887,
+      "bytes": 3014656,
+      "bits_per_second": 4018277.5850328407,
+      "retransmits": 0,
+      "sender": false
+    },
+    "receiver": {
+      "start": 0,
+      "end": 6.000283,
+      "seconds": 6.000283,
+      "bytes": 3014656,
+      "bits_per_second": 4019351.753908941,
+      "sender": false
+    }
+  },
+  "down-46m": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 2,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 10,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 1,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 23000000,
+    "sender": {
+      "start": 0,
+      "end": 10.057393,
+      "seconds": 10.057393,
+      "bytes": 42205184,
+      "bits_per_second": 33571470.45959127,
+      "retransmits": 44,
+      "sender": false
+    },
+    "receiver": {
+      "start": 0,
+      "end": 10.000099,
+      "seconds": 10.000099,
+      "bytes": 37312176,
+      "bits_per_second": 29849445.290491622,
+      "sender": false
+    }
+  },
+  "down-ramp": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 5,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 1,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 9000000,
+    "sender": {
+      "start": 0,
+      "end": 5.002115,
+      "seconds": 5.002115,
+      "bytes": 5636096,
+      "bits_per_second": 9013940.703082597,
+      "retransmits": 0,
+      "sender": false
+    },
+    "receiver": {
+      "start": 0,
+      "end": 5.000182,
+      "seconds": 5.000182,
+      "bytes": 5636096,
+      "bits_per_second": 9017425.36571669,
+      "sender": false
+    }
+  },
+  "up-42m": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 2,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 10,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 21000000,
+    "sender": {
+      "start": 0,
+      "end": 10.000089,
+      "seconds": 10.000089,
+      "bytes": 38535168,
+      "bits_per_second": 30827860.03204572,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 10.05486,
+      "seconds": 10.05486,
+      "bytes": 37090688,
+      "bits_per_second": 29510654.946960974,
+      "sender": true
+    }
+  },
+  "up-ramp": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 7,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 20000000,
+    "sender": {
+      "start": 0,
+      "end": 7.000085,
+      "seconds": 7.000085,
+      "bytes": 17563648,
+      "bits_per_second": 20072496.833967015,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 7.002596,
+      "seconds": 7.002596,
+      "bytes": 17563648,
+      "bits_per_second": 20065299.211892277,
+      "sender": true
+    }
+  },
+  "up-unpaced": {
+    "start": {
+      "protocol": "TCP",
+      "num_streams": 3,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 11,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "source": "198.18.88.1",
+    "destination": "198.18.88.2",
+    "target_bps": 0,
+    "sender": {
+      "start": 0,
+      "end": 11.000136,
+      "seconds": 11.000136,
+      "bytes": 41980416,
+      "bits_per_second": 30530834.164232153,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 11.024898,
+      "seconds": 11.024898,
+      "bytes": 40685904,
+      "bits_per_second": 29522924.565832715,
+      "sender": true
+    }
+  }
+}

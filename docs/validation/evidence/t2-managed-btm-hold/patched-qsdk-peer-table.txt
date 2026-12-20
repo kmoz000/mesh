@@ -1,0 +1,404 @@
+a capedgkgdim1
+capedgkgdim1	get_inact:300
+capedgkgdim1	get_inact_auth:180
+capedgkgdim1	get_inact_init:30
+capedgkgdim1	get_no_disassoc:0
+capedgkgdim1	getdbgLVL:0x40000080
+owned_mlme_debug=0x41c00080 prior=0x40000080
+b capemghmpph1
+capemghmpph1	get_inact:300
+capemghmpph1	get_inact_auth:180
+capemghmpph1	get_inact_init:30
+capemghmpph1	get_no_disassoc:0
+capemghmpph1	getdbgLVL:0x40000080
+owned_mlme_debug=0x41c00080 prior=0x40000080
+312686.67 a not_in_qsdk_table
+312686.67 b not_in_qsdk_table
+312687.68 a not_in_qsdk_table
+312687.68 b not_in_qsdk_table
+312688.69 a not_in_qsdk_table
+312688.69 b not_in_qsdk_table
+312689.71 a not_in_qsdk_table
+312689.71 b not_in_qsdk_table
+312690.72 a not_in_qsdk_table
+312690.72 b not_in_qsdk_table
+312691.73 a not_in_qsdk_table
+312691.73 b not_in_qsdk_table
+312692.74 a not_in_qsdk_table
+312692.74 b not_in_qsdk_table
+312693.76 a not_in_qsdk_table
+312693.76 b not_in_qsdk_table
+312694.78 a not_in_qsdk_table
+312694.78 b not_in_qsdk_table
+312695.79 a not_in_qsdk_table
+312695.79 b not_in_qsdk_table
+312696.80 a not_in_qsdk_table
+312696.80 b not_in_qsdk_table
+312697.81 a not_in_qsdk_table
+312697.81 b not_in_qsdk_table
+312698.83 a not_in_qsdk_table
+312698.83 b not_in_qsdk_table
+312699.84 a not_in_qsdk_table
+312699.84 b not_in_qsdk_table
+312700.86 a not_in_qsdk_table
+312700.86 b not_in_qsdk_table
+312701.87 a not_in_qsdk_table
+312701.87 b not_in_qsdk_table
+312702.88 a not_in_qsdk_table
+312702.88 b not_in_qsdk_table
+312703.89 a not_in_qsdk_table
+312703.89 b not_in_qsdk_table
+312704.91 a not_in_qsdk_table
+312704.91 b not_in_qsdk_table
+312705.92 a not_in_qsdk_table
+312705.92 b not_in_qsdk_table
+312706.93 a not_in_qsdk_table
+312706.93 b not_in_qsdk_table
+312707.94 a not_in_qsdk_table
+312707.94 b not_in_qsdk_table
+312708.95 a not_in_qsdk_table
+312708.95 b not_in_qsdk_table
+312709.97 a aid=1 rssi=-15 idle=1
+312709.97 b not_in_qsdk_table
+312710.98 a aid=1 rssi=-14 idle=0
+312710.98 b not_in_qsdk_table
+312711.99 a aid=1 rssi=-14 idle=0
+312711.99 b not_in_qsdk_table
+312713.00 a aid=1 rssi=-14 idle=0
+312713.00 b not_in_qsdk_table
+312714.02 a aid=1 rssi=-14 idle=0
+312714.02 b not_in_qsdk_table
+312715.03 a aid=1 rssi=-14 idle=0
+312715.03 b not_in_qsdk_table
+312716.04 a aid=1 rssi=-14 idle=0
+312716.04 b not_in_qsdk_table
+312717.06 a aid=1 rssi=-13 idle=0
+312717.06 b not_in_qsdk_table
+312718.07 a aid=1 rssi=-14 idle=0
+312718.07 b not_in_qsdk_table
+312719.08 a aid=1 rssi=-14 idle=0
+312719.08 b not_in_qsdk_table
+312720.10 a aid=1 rssi=-14 idle=0
+312720.10 b not_in_qsdk_table
+312721.11 a aid=1 rssi=-14 idle=0
+312721.11 b not_in_qsdk_table
+312722.12 a aid=1 rssi=-14 idle=0
+312722.12 b not_in_qsdk_table
+312723.13 a aid=1 rssi=-18 idle=0
+312723.13 b not_in_qsdk_table
+312724.15 a aid=1 rssi=-19 idle=0
+312724.15 b not_in_qsdk_table
+312725.16 a aid=1 rssi=-19 idle=0
+312725.16 b not_in_qsdk_table
+312726.17 a aid=1 rssi=-19 idle=0
+312726.17 b not_in_qsdk_table
+312727.19 a aid=1 rssi=-19 idle=0
+312727.19 b not_in_qsdk_table
+312728.20 a aid=1 rssi=-19 idle=0
+312728.20 b not_in_qsdk_table
+312729.21 a aid=1 rssi=-18 idle=0
+312729.21 b not_in_qsdk_table
+312730.23 a aid=1 rssi=-19 idle=0
+312730.23 b not_in_qsdk_table
+312731.24 a aid=1 rssi=-19 idle=0
+312731.24 b not_in_qsdk_table
+312732.25 a aid=1 rssi=-19 idle=0
+312732.25 b not_in_qsdk_table
+312733.26 a aid=1 rssi=-18 idle=0
+312733.26 b not_in_qsdk_table
+312734.28 a aid=1 rssi=-18 idle=0
+312734.28 b not_in_qsdk_table
+312735.29 a not_in_qsdk_table
+312735.29 b aid=1 rssi=-14 idle=0
+312736.47 a not_in_qsdk_table
+312736.47 b aid=1 rssi=-15 idle=0
+312737.48 a not_in_qsdk_table
+312737.48 b aid=1 rssi=-18 idle=0
+312738.49 a not_in_qsdk_table
+312738.49 b aid=1 rssi=-18 idle=0
+312739.52 a not_in_qsdk_table
+312739.52 b aid=1 rssi=-19 idle=0
+312740.53 a not_in_qsdk_table
+312740.53 b aid=1 rssi=-18 idle=0
+312741.54 a not_in_qsdk_table
+312741.54 b aid=1 rssi=-19 idle=0
+312742.56 a not_in_qsdk_table
+312742.56 b aid=1 rssi=-19 idle=0
+312743.57 a not_in_qsdk_table
+312743.57 b aid=1 rssi=-18 idle=0
+312744.58 a not_in_qsdk_table
+312744.58 b aid=1 rssi=-19 idle=0
+312745.60 a not_in_qsdk_table
+312745.60 b aid=1 rssi=-19 idle=0
+312746.61 a not_in_qsdk_table
+312746.61 b aid=1 rssi=-19 idle=0
+312747.62 a not_in_qsdk_table
+312747.62 b aid=1 rssi=-18 idle=0
+312748.63 a not_in_qsdk_table
+312748.63 b aid=1 rssi=-18 idle=0
+312749.65 a not_in_qsdk_table
+312749.65 b aid=1 rssi=-19 idle=0
+312750.66 a not_in_qsdk_table
+312750.66 b aid=1 rssi=-19 idle=0
+312751.67 a not_in_qsdk_table
+312751.67 b aid=1 rssi=-18 idle=0
+312752.69 a not_in_qsdk_table
+312752.69 b aid=1 rssi=-18 idle=0
+312753.70 a not_in_qsdk_table
+312753.70 b aid=1 rssi=-19 idle=0
+312754.72 a not_in_qsdk_table
+312754.72 b aid=1 rssi=-18 idle=0
+312755.73 a not_in_qsdk_table
+312755.73 b aid=1 rssi=-19 idle=0
+312756.74 a not_in_qsdk_table
+312756.74 b aid=1 rssi=-19 idle=0
+312757.76 a not_in_qsdk_table
+312757.76 b aid=1 rssi=-19 idle=0
+312758.77 a not_in_qsdk_table
+312758.77 b aid=1 rssi=-19 idle=0
+312759.78 a not_in_qsdk_table
+312759.78 b aid=1 rssi=-18 idle=0
+312760.79 a not_in_qsdk_table
+312760.79 b aid=1 rssi=-19 idle=0
+312761.81 a not_in_qsdk_table
+312761.81 b not_in_qsdk_table
+312762.82 a aid=1 rssi=-15 idle=1
+312762.82 b not_in_qsdk_table
+312763.87 a aid=1 rssi=-14 idle=0
+312763.87 b not_in_qsdk_table
+312764.88 a aid=1 rssi=-19 idle=0
+312764.88 b not_in_qsdk_table
+312765.89 a aid=1 rssi=-19 idle=0
+312765.89 b not_in_qsdk_table
+312766.91 a aid=1 rssi=-19 idle=0
+312766.91 b not_in_qsdk_table
+312767.92 a aid=1 rssi=-19 idle=0
+312767.92 b not_in_qsdk_table
+312768.93 a aid=1 rssi=-19 idle=0
+312768.93 b not_in_qsdk_table
+312769.94 a aid=1 rssi=-18 idle=0
+312769.94 b not_in_qsdk_table
+312770.96 a aid=1 rssi=-19 idle=0
+312770.96 b not_in_qsdk_table
+312771.97 a aid=1 rssi=-19 idle=0
+312771.97 b not_in_qsdk_table
+312772.99 a aid=1 rssi=-19 idle=0
+312772.99 b not_in_qsdk_table
+312774.00 a aid=1 rssi=-18 idle=0
+312774.00 b not_in_qsdk_table
+312775.01 a aid=1 rssi=-19 idle=0
+312775.01 b not_in_qsdk_table
+312776.02 a aid=1 rssi=-19 idle=0
+312776.02 b not_in_qsdk_table
+312777.04 a aid=1 rssi=-19 idle=0
+312777.04 b not_in_qsdk_table
+312778.05 a aid=1 rssi=-19 idle=0
+312778.05 b not_in_qsdk_table
+312779.06 a aid=1 rssi=-19 idle=0
+312779.06 b not_in_qsdk_table
+312780.08 a aid=1 rssi=-19 idle=0
+312780.08 b not_in_qsdk_table
+312781.09 a aid=1 rssi=-19 idle=0
+312781.09 b not_in_qsdk_table
+312782.10 a aid=1 rssi=-19 idle=0
+312782.10 b not_in_qsdk_table
+312783.12 a aid=1 rssi=-18 idle=0
+312783.12 b not_in_qsdk_table
+312784.13 a aid=1 rssi=-19 idle=0
+312784.13 b not_in_qsdk_table
+312785.15 a aid=1 rssi=-19 idle=0
+312785.15 b not_in_qsdk_table
+312786.16 a aid=1 rssi=-19 idle=0
+312786.16 b not_in_qsdk_table
+312787.17 a aid=1 rssi=-19 idle=0
+312787.17 b not_in_qsdk_table
+312788.19 a aid=1 rssi=-19 idle=0
+312788.19 b not_in_qsdk_table
+312789.20 a aid=1 rssi=-18 idle=0
+312789.20 b not_in_qsdk_table
+312790.21 a aid=1 rssi=-19 idle=0
+312790.21 b not_in_qsdk_table
+312791.23 a aid=1 rssi=-19 idle=0
+312791.23 b not_in_qsdk_table
+312792.24 a aid=1 rssi=-19 idle=0
+312792.24 b not_in_qsdk_table
+312793.25 a aid=1 rssi=-18 idle=0
+312793.25 b not_in_qsdk_table
+312794.27 a aid=1 rssi=-19 idle=0
+312794.27 b not_in_qsdk_table
+312795.28 a aid=1 rssi=-18 idle=0
+312795.28 b not_in_qsdk_table
+312796.29 a aid=1 rssi=-19 idle=0
+312796.29 b not_in_qsdk_table
+312797.31 a aid=1 rssi=-19 idle=0
+312797.31 b not_in_qsdk_table
+312798.32 a aid=1 rssi=-19 idle=0
+312798.32 b not_in_qsdk_table
+312799.33 a aid=1 rssi=-19 idle=0
+312799.33 b not_in_qsdk_table
+312800.34 a aid=1 rssi=-19 idle=0
+312800.34 b not_in_qsdk_table
+312801.36 a aid=1 rssi=-19 idle=0
+312801.36 b not_in_qsdk_table
+312802.37 a aid=1 rssi=-19 idle=0
+312802.37 b not_in_qsdk_table
+312803.38 a not_in_qsdk_table
+312803.38 b not_in_qsdk_table
+312804.39 a not_in_qsdk_table
+312804.39 b aid=1 rssi=-15 idle=1
+312805.40 a not_in_qsdk_table
+312805.40 b aid=1 rssi=-15 idle=0
+312806.41 a not_in_qsdk_table
+312806.41 b aid=1 rssi=-19 idle=0
+312807.43 a not_in_qsdk_table
+312807.43 b aid=1 rssi=-19 idle=0
+312808.44 a not_in_qsdk_table
+312808.44 b aid=1 rssi=-19 idle=0
+312809.45 a not_in_qsdk_table
+312809.45 b aid=1 rssi=-19 idle=0
+312810.46 a not_in_qsdk_table
+312810.46 b aid=1 rssi=-18 idle=0
+312811.48 a not_in_qsdk_table
+312811.48 b aid=1 rssi=-19 idle=0
+312812.49 a not_in_qsdk_table
+312812.49 b aid=1 rssi=-18 idle=0
+312813.50 a not_in_qsdk_table
+312813.50 b aid=1 rssi=-19 idle=0
+312814.51 a not_in_qsdk_table
+312814.51 b aid=1 rssi=-19 idle=0
+312815.53 a not_in_qsdk_table
+312815.53 b aid=1 rssi=-19 idle=0
+312816.54 a not_in_qsdk_table
+312816.54 b aid=1 rssi=-18 idle=0
+312817.55 a not_in_qsdk_table
+312817.55 b aid=1 rssi=-19 idle=0
+312818.57 a not_in_qsdk_table
+312818.57 b aid=1 rssi=-19 idle=0
+312819.58 a not_in_qsdk_table
+312819.58 b aid=1 rssi=-19 idle=0
+312820.59 a not_in_qsdk_table
+312820.59 b aid=1 rssi=-19 idle=0
+312821.61 a not_in_qsdk_table
+312821.61 b aid=1 rssi=-18 idle=0
+312822.62 a not_in_qsdk_table
+312822.62 b aid=1 rssi=-18 idle=0
+312823.63 a not_in_qsdk_table
+312823.63 b aid=1 rssi=-18 idle=0
+312824.64 a not_in_qsdk_table
+312824.64 b aid=1 rssi=-18 idle=0
+312825.66 a not_in_qsdk_table
+312825.66 b aid=1 rssi=-18 idle=0
+312826.67 a not_in_qsdk_table
+312826.67 b aid=1 rssi=-19 idle=0
+312827.68 a not_in_qsdk_table
+312827.68 b aid=1 rssi=-19 idle=0
+312828.69 a not_in_qsdk_table
+312828.69 b aid=1 rssi=-18 idle=0
+312829.71 a not_in_qsdk_table
+312829.71 b aid=1 rssi=-18 idle=0
+312830.72 a not_in_qsdk_table
+312830.72 b aid=1 rssi=-19 idle=0
+312831.73 a not_in_qsdk_table
+312831.73 b aid=1 rssi=-18 idle=0
+312832.75 a not_in_qsdk_table
+312832.75 b aid=1 rssi=-18 idle=0
+312833.76 a not_in_qsdk_table
+312833.76 b aid=1 rssi=-18 idle=0
+312834.77 a not_in_qsdk_table
+312834.77 b aid=1 rssi=-19 idle=0
+312835.79 a not_in_qsdk_table
+312835.79 b aid=1 rssi=-19 idle=0
+312836.80 a not_in_qsdk_table
+312836.80 b aid=1 rssi=-19 idle=0
+312837.81 a not_in_qsdk_table
+312837.81 b aid=1 rssi=-18 idle=0
+312838.82 a not_in_qsdk_table
+312838.82 b aid=1 rssi=-19 idle=0
+312839.84 a not_in_qsdk_table
+312839.84 b aid=1 rssi=-19 idle=0
+312840.85 a not_in_qsdk_table
+312840.85 b aid=1 rssi=-18 idle=0
+312841.86 a not_in_qsdk_table
+312841.86 b aid=1 rssi=-18 idle=0
+312842.88 a not_in_qsdk_table
+312842.88 b aid=1 rssi=-19 idle=0
+312843.89 a not_in_qsdk_table
+312843.89 b aid=1 rssi=-19 idle=0
+312844.90 a not_in_qsdk_table
+312844.90 b aid=1 rssi=-19 idle=0
+312845.92 a not_in_qsdk_table
+312845.92 b aid=1 rssi=-18 idle=0
+312846.93 a not_in_qsdk_table
+312846.93 b aid=1 rssi=-18 idle=0
+312847.95 a not_in_qsdk_table
+312847.95 b aid=1 rssi=-19 idle=0
+312848.96 a not_in_qsdk_table
+312848.96 b aid=1 rssi=-18 idle=0
+312849.97 a not_in_qsdk_table
+312849.97 b aid=1 rssi=-19 idle=0
+312850.98 a not_in_qsdk_table
+312850.98 b aid=1 rssi=-19 idle=0
+312852.00 a not_in_qsdk_table
+312852.00 b aid=1 rssi=-19 idle=0
+312853.01 a not_in_qsdk_table
+312853.01 b aid=1 rssi=-19 idle=0
+312854.02 a not_in_qsdk_table
+312854.02 b aid=1 rssi=-18 idle=0
+312855.04 a not_in_qsdk_table
+312855.04 b aid=1 rssi=-18 idle=0
+312856.05 a not_in_qsdk_table
+312856.05 b aid=1 rssi=-19 idle=0
+312857.06 a not_in_qsdk_table
+312857.06 b aid=1 rssi=-19 idle=0
+312858.07 a not_in_qsdk_table
+312858.07 b aid=1 rssi=-19 idle=0
+312859.09 a not_in_qsdk_table
+312859.09 b aid=1 rssi=-19 idle=0
+312860.10 a not_in_qsdk_table
+312860.10 b aid=1 rssi=-19 idle=0
+312861.11 a not_in_qsdk_table
+312861.11 b aid=1 rssi=-19 idle=0
+312862.13 a not_in_qsdk_table
+312862.13 b aid=1 rssi=-18 idle=0
+312863.14 a not_in_qsdk_table
+312863.14 b aid=1 rssi=-19 idle=0
+312864.16 a not_in_qsdk_table
+312864.16 b aid=1 rssi=-18 idle=0
+312865.17 a not_in_qsdk_table
+312865.17 b aid=1 rssi=-18 idle=0
+312866.18 a not_in_qsdk_table
+312866.18 b aid=1 rssi=-19 idle=0
+312867.19 a not_in_qsdk_table
+312867.19 b aid=1 rssi=-19 idle=0
+312868.21 a not_in_qsdk_table
+312868.21 b aid=1 rssi=-18 idle=0
+312869.22 a not_in_qsdk_table
+312869.22 b aid=1 rssi=-18 idle=0
+312870.23 a not_in_qsdk_table
+312870.23 b aid=1 rssi=-18 idle=1
+312871.24 a not_in_qsdk_table
+312871.24 b aid=1 rssi=-18 idle=0
+312872.26 a not_in_qsdk_table
+312872.26 b aid=1 rssi=-18 idle=1
+312873.27 a not_in_qsdk_table
+312873.27 b aid=1 rssi=-18 idle=0
+312874.28 a not_in_qsdk_table
+312874.28 b not_in_qsdk_table
+312875.30 a not_in_qsdk_table
+312875.30 b not_in_qsdk_table
+312876.31 a not_in_qsdk_table
+312876.31 b not_in_qsdk_table
+312877.32 a not_in_qsdk_table
+312877.32 b not_in_qsdk_table
+312878.33 a not_in_qsdk_table
+312878.33 b not_in_qsdk_table
+312879.35 a not_in_qsdk_table
+312879.35 b not_in_qsdk_table
+312880.36 a not_in_qsdk_table
+312880.36 b not_in_qsdk_table
+312881.37 a not_in_qsdk_table
+312881.37 b not_in_qsdk_table
+312882.38 a not_in_qsdk_table
+312882.38 b not_in_qsdk_table
+312883.39 a not_in_qsdk_table
+312883.39 b not_in_qsdk_table

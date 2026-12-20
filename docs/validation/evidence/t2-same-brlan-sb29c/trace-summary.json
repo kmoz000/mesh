@@ -1,0 +1,26 @@
+[
+  {
+    "source": "192.168.201.10",
+    "target": "10.98.98.1",
+    "sent": 100,
+    "received": 100,
+    "lost": 0,
+    "interval_ms": 100,
+    "rtt_p50_ms": 2.121944,
+    "rtt_p95_ms": 3.202624,
+    "rtt_max_ms": 4.456391,
+    "boot_id": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70"
+  },
+  {
+    "source": "10.98.98.1",
+    "target": "192.168.201.10",
+    "sent": 100,
+    "received": 100,
+    "lost": 0,
+    "interval_ms": 100,
+    "rtt_p50_ms": 2.322792,
+    "rtt_p95_ms": 3.417333,
+    "rtt_max_ms": 4.295917,
+    "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35"
+  }
+]

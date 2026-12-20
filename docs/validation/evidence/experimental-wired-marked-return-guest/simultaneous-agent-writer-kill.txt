@@ -1,0 +1,41 @@
+evidence_dir=/tmp/wired-service.gmLAiN
+198.18.88.1 from 198.18.80.2 via 198.18.80.1 dev svc-wire uid 0
+    cache
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.026/0.026/0.026/0.000 ms
+Downloading 'http://198.18.88.1:8080/index.html'
+Connecting to 198.18.88.1:8080
+Writing to stdout
+-                    100% |*******************************|    10   0:00:00 ETA
+Download completed (10 bytes)
+HTTP payload verified via svc-wire
+WAIT_FOR_HOST_CARRIER_DOWN
+default via 192.0.2.1 dev mgmt0
+default via 198.18.82.1 dev sta-service metric 100
+4: svc-wire    inet 198.18.80.2/30 scope global svc-wire\       valid_lft forever preferred_lft forever
+carrier_zero_and_platform_host_route_withdrawn
+table inet carrier_gate {
+	chain out {
+		type filter hook output priority filter; policy accept;
+		ip saddr 198.18.82.2 tcp dport 8080 counter packets 2 bytes 120 reject with icmp port-unreachable
+	}
+}
+198.18.88.1 from 198.18.80.2 via 198.18.80.1 dev sta-service uid 0
+    cache
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.016/0.016/0.016/0.000 ms
+Downloading 'http://198.18.88.1:8080/index.html'
+Connecting to 198.18.88.1:8080
+Writing to stdout
+-                    100% |*******************************|    10   0:00:00 ETA
+Download completed (10 bytes)
+HTTP payload verified via sta-service
+WAIT_FOR_HOST_CARRIER_UP
+10430:	from 198.18.81.2 to 198.18.88.1 fwmark 0x672739d2 oif svc-wire lookup 1488638276 proto static
+198.18.88.1 via 198.18.81.1 dev svc-wire table 1488638276 proto static metric 1800399445 onlink
+Simultaneous agent and writer SIGKILL: independent watcher removed both entries
+Guest cleanup verified: namespaces removed, both spare NICs down, default route preserved

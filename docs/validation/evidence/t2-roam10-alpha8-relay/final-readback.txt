@@ -1,0 +1,7 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+329942.87 1292739.44
+wpa_state=SCANNING
+address=06:03:7f:12:83:83
+f60b8a7f1dc14e44e7226d9fda8fe97b0f1d0b19f50306b02dd48b26ee9b3c66  /tmp/ca-prod8-agent/cameshd
+236070bd86671416dcaa5fd25bc3d36d278d7aae17025ba0cc2120bf391a778f  /tmp/ca-btm10-helper
+a1990121b624dc5af34e7e5752d10779b3ade863cb5a53b0eb28ab50ca3a9de4  /tmp/ca-roam10-policy-connect

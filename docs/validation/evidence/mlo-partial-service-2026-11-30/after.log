@@ -1,0 +1,54 @@
+Successfully initialized wpa_supplicant
+PING 198.18.78.1 (198.18.78.1) from 198.18.78.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.183/0.183/0.183/0.000 ms
+Configuration file: Reading configuration file '/tmp/vlab-mlo/backup-ap.conf'
+single0: interface state UNINITIALIZED->ENABLED
+single0: AP-ENABLED 
+Successfully initialized wpa_supplicant
+198.18.78.1 from 198.18.78.2 dev mld0 uid 0 
+    cache 
+198.18.78.1 from 198.18.79.2 via 198.18.79.1 dev single0 table 210 uid 0 
+    cache 
+PING 198.18.78.1 (198.18.78.1) from 198.18.78.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.202/0.202/0.202/0.000 ms
+PING 198.18.78.1 (198.18.78.1) from 198.18.79.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.126/0.126/0.126/0.000 ms
+fault_uptime 477.21
+guard_return 0 uptime 481.10
+2026-11-30T06:32:44.142382036Z baseline_verified
+2026-11-30T06:32:48.058279315Z primary_service_intermittent
+2026-11-30T06:32:48.073199211Z primary_service_recovered_before_move
+2026-11-30T06:32:48.733249179Z primary_service_intermittent
+2026-11-30T06:32:49.138472252Z address_and_route_moved
+2026-11-30T06:32:49.139494267Z service_verified_on_disjoint_fallback
+table netdev service_loss {
+	chain receive {
+		type filter hook ingress device "mld0" priority filter; policy accept;
+		ip saddr 198.18.78.2 tcp dport 8080 tcp flags & (syn | ack) == syn numgen inc mod 3 != 2 counter packets 6 bytes 360 drop
+		ip saddr 198.18.78.2 icmp type echo-request numgen inc mod 3 != 2 counter packets 52 bytes 1872 drop
+	}
+}
+198.18.78.1 from 198.18.78.2 dev single0 uid 0 
+    cache 
+Connected to 02:00:00:00:00:00 (on mld0)
+	SSID: sim-mlo
+	Link 0 BSSID 02:00:00:4f:22:3c
+		freq: 2412.0
+	Link 1 BSSID 02:00:00:e8:79:1c
+		freq: 2437.0
+MLD 02:00:00:00:00:00 stats:
+	RX: 62034 bytes (597 packets)
+	TX: 11996 bytes (151 packets)
+	signal: -50 dBm
+	bss flags: 
+	dtim period: 0
+	beacon int: 0

@@ -1,0 +1,5 @@
+# Automatic parent mode through OpenWrt service startup
+
+On an ARM64 OpenWrt guest, the shipped UCI and init files started the real `cameshd` controller under procd. The provisioned profile supplied an agent key and a private station binding for the current boot. The lab left `parent_mode` at its fresh-install value, `capable`. The live controller process received the v3, automatic-parent, remote-proof and binding-file arguments. With malformed station bindings, the service logged the parse error and started a controller with the base configuration. The fixture removed its files and stopped the service. [Process arguments and result](evidence/openwrt-procd-capable-2026-11-30/service-start.log) · [Guest procedure](evidence/openwrt-procd-capable-2026-11-30/run.sh)
+
+A capable relay needs the single-link backhaul configuration, wireless key and valid source/root forwarding witness. Existing installations with an explicit mode retain it. The separate three-node radio simulation exercised selection and commit while a stronger unowned AP remained visible. [Parent decision and service results](openwrt-parent-rotation-2026-11-30.md)

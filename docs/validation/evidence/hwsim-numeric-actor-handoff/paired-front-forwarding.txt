@@ -1,0 +1,42 @@
+wpa_state=COMPLETED
+	4addr: on
+Connected to 02:ca:32:51:01:01 (on cawds25)
+wmeshd root-ap: pair station lost its selected BSSID
+	type AP
+allocated=ath4 ifindex=118 mac=02:00:00:00:00:00
+	type AP
+allocated=ath5 ifindex=119 mac=42:00:00:00:00:00
+Connected to 02:ca:32:51:01:01 (on cawds25)
+OK
+wmeshd root-ap: pair station lost its selected BSSID
+pair_released_after_incumbent_disconnect
+OK
+a_ifname=ath4
+a_bssid=02:00:00:00:00:00
+b_ifname=ath5
+b_bssid=42:00:00:00:00:00
+	type AP
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+state=ENABLED
+freq=5745
+bssid[0]=02:00:00:00:00:00
+	type AP
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+state=ENABLED
+freq=5745
+bssid[0]=42:00:00:00:00:00
+Connected to 02:ca:32:51:01:01 (on cawds25)
+both_protected_front_bsses_enabled
+wpa_state=COMPLETED
+Connected to 02:00:00:00:00:00 (on ca-front-leaf)
+2 packets transmitted, 2 received, 0% packet loss, time 1004ms
+front=a vif=ath4 bssid=02:00:00:00:00:00 sta=02:ca:32:51:03:07 source=02:ca:32:51:03:08 dynamic_child=ath4.sta1 bridge=br-a24w
+OK
+OK
+OK
+wpa_state=COMPLETED
+Connected to 42:00:00:00:00:00 (on ca-front-leaf)
+2 packets transmitted, 2 received, 0% packet loss, time 1046ms
+front=b vif=ath5 bssid=42:00:00:00:00:00 sta=02:ca:32:51:03:07 source=02:ca:32:51:03:08 dynamic_child=ath5.sta1 bridge=br-b24w
+same_leaf_forwarded_through_each_distinct_front_ap
+all_private_aps_station_and_bridges_restored

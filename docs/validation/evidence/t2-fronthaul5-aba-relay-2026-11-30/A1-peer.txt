@@ -1,0 +1,47 @@
+327196.08 1282149.74
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+vap count: 2
+round ms: 64
+group id map: 0x1
+--------------group 0----------------
+diaglogue token: 466
+limit_mbps: 30 Mbps
+slot ms: 64
+guard ms: 0
+slot cnt: 1000
+
+STA[0e:03:7f:12:41:41] BSSID[06:03:7f:12:46:46]:
+active: 1
+allocated slot time: 29824 ms
+quota bytes: 251658
+limit_mbps: 30 Mbps
+tx queue:
+	queue bytes: 0
+	inbound pkts: 39452
+	inbound bytes: 48537205
+	outbound pkts: 39452
+	outbound bytes: 48537205
+	drop pkts: 0
+	drop bytes: 0
+rx queue:
+	queue bytes: 0
+	inbound pkts: 40779
+	inbound bytes: 49985008
+	outbound pkts: 40779
+	outbound bytes: 49985008
+	drop pkts: 0
+	drop bytes: 0
+ADDR               AID CHAN TXRATE RXRATE RSSI MINRSSI MAXRSSI IDLE  TXSEQ  RXSEQ  CAPS XCAPS ACAPS     ERP    STATE MAXRATE(DOT11) HTCAPS   VHTCAPS ASSOCTIME    IEs   MODE RXNSS TXNSS                   PSMODE
+0e:03:7f:12:41:41    1  149 2402M   2402M  -32     -35     -21    0      0   65535   EPs  ETWt NULL    0          b        2882400           AWPSM           gGTRs 00:00:29     RSN WME IEEE80211_MODE_11BEA_EHT80  4 4   1  
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HT][VHT][HE]
+dot11RSNAStatsSTAAddress=0e:03:7f:12:41:41
+capecfaahje1
+car88
+1500
+1500

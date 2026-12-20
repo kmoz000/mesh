@@ -1,0 +1,42 @@
+Mon Nov 30 00:02:38 UTC 2026
+dd922542c496228b493d442501c99cef67d87aa81ed5cdb4e17c564e7d375082  /usr/sbin/hostapd
+hostapd lacks LINK_REMOVE
+hostapd has REMOVE_LINK
+hostapd lacks ML_RECONFIG
+hostapd lacks MLO_RECONFIG
+hostapd lacks MLD_LINK_REMOVE
+2556bf43ab87dde355dfda4dbc2352fcb9d6e88cd518b6cb576eaf3d917391a4  /usr/sbin/hostapd_cli
+hostapd_cli lacks LINK_REMOVE
+hostapd_cli lacks REMOVE_LINK
+hostapd_cli lacks ML_RECONFIG
+hostapd_cli lacks MLO_RECONFIG
+hostapd_cli lacks MLD_LINK_REMOVE
+  reconfig-remove = reconfig remove interface
+  enable-reconfig = enable-reconfig hostapd on current interface
+ERROR!! Attempt to use AFC with link reconfig. Currently this is not supported %s
+NL80211_CMD_REMOVE_LINK
+NL80211_CMD_REMOVE_LINK_STA
+NO_IR: Attempting Link Removal for ctx=%s iface=%s
+NO_IR: Link Removal of 6 GHz link. Partner link updation
+PONG
+  close_log = disable debug log output file
+  reconfig-remove = reconfig remove interface
+  wps_ap_pin <cmd> [params..] = enable/disable AP PIN
+  enable-reconfig = enable-reconfig hostapd on current interface
+  disable = disable hostapd on current interface
+	Interface wmml3
+	Interface ath3
+	Interface wifi3
+	Interface wmbh0
+	Interface ath21
+	Interface ath2
+	Interface wifi2
+	Interface wmml1
+	Interface wmbh1
+	Interface ath1
+	Interface wifi1
+	Interface wmmld0
+	Interface mld-wifi0
+	Interface ath0
+	Interface wifi0
+/usr/sbin/cfg80211tool

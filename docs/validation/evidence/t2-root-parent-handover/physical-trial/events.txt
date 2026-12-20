@@ -1,0 +1,8 @@
+2026-11-30T16:14:29.147430928Z watchdog_armed
+2026-11-30T16:14:29.169250739Z launcher_bound
+2026-11-30T16:14:29.175779537Z stock_term_requested
+2026-11-30T16:14:34.866030073Z candidate_verified pid=6134 start=36885963 status=fresh registration=original
+2026-11-30T16:15:59.225601422Z rollback_started
+2026-11-30T16:15:59.226072381Z launcher_unmounted
+2026-11-30T16:15:59.257613784Z candidate_term_requested
+2026-11-30T16:16:04.953082128Z stock_restored pid=8153 start=36894964 status=fresh registration=original

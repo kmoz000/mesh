@@ -57,3 +57,47 @@ not identify the formulas or units of the 17 features.
   any on-device model action is enabled. Simulated labels alone do not pass.
 
 No production feature formula or live model activation changes in this design.
+
+## Implemented schema plumbing
+
+`ExtractV1` preserves the original 17-input formulas; `Extract` remains its
+compatibility alias. A V2 observation carries the raw `uint32` nl80211 rates
+in 100 kbit/s units and explicit presence flags. V2 maps the full `uint32`
+range using deterministic octave encoding (`log2(1+rate)` with integer
+interpolation) and maps TX-rate change relative to the larger endpoint.
+This retains distinct Q8.8 values at 2.4, 4.8, 6.4, 12 and 16 Gbit/s
+without assuming a radio, channel width, stream count or MLO profile.
+Its first 17 channels follow the v1 layout with widened rate
+channels 7–9. Channels 17–26 identify whether TX/RX rate, TX/RX duration,
+survey, TX packet/retry/fail and TX/RX byte counters are present. The five
+counter presence channels require both endpoints of a delta to be present.
+Missing
+measurements use midpoint 128 in their value channels, while the matching
+presence channel is zero. RX retry is always unavailable and uses midpoint
+128. A generation
+change, counter reset or byte-counter width change starts a new window.
+
+Set `WMESH_PREDICT_V2_SHADOW=1` on the agent to emit one JSON trace per
+accepted link sample, bounded by the existing one-second per-link gate and
+maximum link count and a 10,000-row process lifetime cap. Each trace-version-3 line contains the schema hash, all
+27 Q8.8 features, the ten-bit presence mask, radio, peer, timestamp and a
+monotonic trace sequence. It explicitly says whether a V2 score exists.
+Without a verified V2 bundle it says `no_v2_model`; before eight consecutive
+samples it says `window_not_ready`. After a complete window, the line adds
+the weight SHA-256, integer logits and an **uncalibrated** proposed class.
+Missing rule counters still produce a shadow sample while the live rule path
+returns no health flags and clears its V1 window. The trace needs no
+model file to record features and never changes link flags. It can be paired
+with independent traffic outcomes for field training and calibration.
+
+The V2 bundle has an 80-byte header: the original magic, version 2, 27 input
+count, 611 weight count, reserved zero, SHA-256 of the canonical descriptor
+in `SchemaV2Descriptor`, and SHA-256 of the 1,222-byte payload. The parser
+rejects any other layout or digest. The agent decodes and scores a V2 bundle
+in shadow mode using fixed-point integer arithmetic after eight consecutive
+samples. Its link flags still come from deterministic rules. A V1 bundle
+continues through the original 902-byte, 950-byte-on-disk inference path.
+
+This is shadow scoring only. No V2 weights are field-qualified; a synthetic
+fixture tests wiring but is not a deployable model. V2 weights need labeled
+field training and independent device/time validation before any action.

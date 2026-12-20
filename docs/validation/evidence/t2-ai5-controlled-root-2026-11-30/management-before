@@ -1,0 +1,8 @@
+0:	from all lookup local
+32766:	from all lookup main
+32767:	from all lookup default
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+048b1a44b3f0fed199a20af596e17ffd7ed8b10a42308ed0314393029ffb4b91  -
+f88fdb2afb4fbe8e8a8ee526fe19d449385435806eff31a421fedb146dbe2303  -
+0
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz

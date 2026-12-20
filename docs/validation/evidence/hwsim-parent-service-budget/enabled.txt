@@ -1,0 +1,15 @@
+1.06
+0.00
+0.11
+incumbent_rssi_dbm=-14 survey_noise_dbm=unreported tx_packets_delta=30 retry_permil=0
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+22.63
+parent-trial: admission id=1 reason=slow_service current_rssi_dbm=-14 current_noise_dbm=0 retry_permil=0 service_samples=3 min_connect_ms=13 budget_ms=5 oldest_ms=4662
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000300
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=14843162 download_bps=14806462 connect_us=14161 upload_connect_us=15218
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=15199522 download_bps=15244242 connect_us=268 upload_connect_us=240
+packet_capture_connect_ms baseline_upload=15.065 baseline_download=13.972 candidate_upload=0.099 candidate_download=0.119
+0.01
+sent=393 received=387 max_reply_gap_ms=421.5
+reconciled_parent=42:00:00:00:03:00 authorized_on=A station=42:00:00:00:05:00

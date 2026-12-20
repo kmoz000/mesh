@@ -1,0 +1,33 @@
+--- a/tools/vlab/wired-service-agent.sh
++++ b/tools/vlab/wired-service-agent.sh
+@@ -193,6 +193,10 @@
+ c tcpdump -nn -l -p -i svc-wire 'arp or tcp port 8080' > "$d/client-diag" &
+ selected svc-wire
+ if [ "$carrier" = 1 ]; then
++    p nft 'add chain netdev wired_test pending { type filter hook ingress device "ap-service" priority -100; policy accept; }'
++    p nft add rule netdev wired_test pending ip saddr 198.18.80.2 ip daddr 198.18.88.1 tcp dport 8081 counter drop
++    # A guest-only 800ms asymmetric app-flow ingress occlusion. Health
++    # traffic and reverse data remain untouched in both experiment arms.
+     # The QEMU host toggles ONLY the spare client NIC at each marker.
+     port=${WMESH_LAB_STREAM_PORT:?}
+     for iface in svc-port ap-service; do
+@@ -219,6 +223,19 @@
+         n=$((n+1)); [ "$n" -lt 400 ]; sleep .005
+     done
+     echo "first_zero_ns=$("$stream" -clock)"
++    (
++        sleep .8
++        p nft list chain netdev wired_test pending > "$d/asymmetric-count"
++        p nft flush chain netdev wired_test pending
++        "$stream" -clock > "$d/asymmetric-end"
++    ) &
++    (
++        while [ "$(c cat /sys/class/net/svc-wire/carrier)" = 0 ]; do
++            "$stream" -clock > "$d/last-zero"
++            sleep .02
++        done
++        "$stream" -clock > "$d/first-up"
++    ) &
+     c ip route del 198.18.88.1/32 via 198.18.80.1 dev svc-wire metric 100 ||
+         test -z "$(c ip route show exact 198.18.88.1/32)"
+     echo "withdrawal_readback_ns=$("$stream" -clock)"

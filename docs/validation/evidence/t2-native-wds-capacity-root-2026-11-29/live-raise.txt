@@ -1,0 +1,12 @@
+308392.49 A1 30 ath4.sta1 25617384 23723603 21033 24083 0 0
+setter_reported_error
+readback=1 0 5000 64 0 1000
+applied watchdog=30628 deadline=308492
+308393.60 B 5000 ath4.sta1 25617384 23723603 21033 24083 0 0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+Sun Nov 29 23:26:48 UTC 2026

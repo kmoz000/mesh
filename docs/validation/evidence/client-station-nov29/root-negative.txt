@@ -1,0 +1,2 @@
+wmeshd client-station: exact client station unavailable
+negative_exit=1

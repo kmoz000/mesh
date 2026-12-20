@@ -1,0 +1,26 @@
+--- stock-role-guard
++++ two-stream-role-guard
+@@ -156,6 +156,23 @@
+     printf 'created_identity=%s\n' "$(cat "$stage/created_identity")"
+     [ ! -e /sys/class/net/$old_if ] && [ -z "$(pidof wmeshd)" ] || { restore; exit 3; }
+     cfg80211tool "$new_if" get_wds | grep -q 'get_wds:0' || { restore; exit 3; }
++    # Set only the owned station VIF before the first association. The AP is untouched.
++    cfg80211tool "$new_if" get_nss > "$stage/nss.before" && grep -q 'get_nss:4' "$stage/nss.before" || { restore; exit 3; }
++    cfg80211tool "$new_if" nss 2 || { restore; exit 3; }
++    cfg80211tool "$new_if" get_nss > "$stage/nss.applied" && grep -q 'get_nss:2' "$stage/nss.applied" || { restore; exit 3; }
++    cat "$stage/nss.before" "$stage/nss.applied"
++    for side in rx tx; do
++        name="eht_${side}mcsmap"
++        cfg80211tool "$new_if" "get_$name" | grep -q ':-1' || { restore; exit 3; }
++        cfg80211tool "$new_if" "$name" 8738 8738 8738 || { restore; exit 3; }
++        receipt=$(cfg80211tool "$new_if" "get_$name")
++        echo "$receipt"
++        echo "$receipt" | grep -Eq ':(8738|0x2222)$' || { restore; exit 3; }
++        direction=$(echo "$side" | tr a-z A-Z)
++        dmesg | tail -25 | grep -F "Getting EHT $direction MCS MAP set: 80Mhz 2222 160MHz 2222 320Mhz 2222" | tail -1 > "$stage/$side.map"
++        [ -s "$stage/$side.map" ] || { restore; exit 3; }
++        cat "$stage/$side.map"
++    done
+     ip link set dev "$new_if" up || { restore; exit 3; }
+     /tmp/ca-client6-vif/private-join join "$linux_mac" || { restore; exit 3; }
+     [ "$(cat /sys/class/net/$new_if/address)" = "$linux_mac" ] && owned_private || { restore; exit 3; }

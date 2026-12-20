@@ -1,0 +1,51 @@
+{
+  "root": {
+    "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+    "phy": "phy4",
+    "backhaul_phy": "phy3",
+    "frequency": 5955,
+    "width": 160,
+    "center": 6025,
+    "ap_state": "ENABLED",
+    "ap_frequency": 5955,
+    "bssid": "02:03:7f:12:43:43",
+    "beacon_interval": 100,
+    "clients": 0,
+    "interface_types": [
+      "AP",
+      "AP",
+      "AP"
+    ],
+    "limits": {
+      "AP": 17,
+      "managed": 30,
+      "monitor": 1,
+      "total": 17
+    }
+  },
+  "relay": {
+    "boot": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+    "phy": "phy4",
+    "backhaul_phy": "phy3",
+    "frequency": 5955,
+    "width": 320,
+    "center": 6105,
+    "ap_state": "ENABLED",
+    "ap_frequency": 5955,
+    "bssid": "02:03:7f:12:0a:0a",
+    "beacon_interval": 100,
+    "clients": 0,
+    "interface_types": [
+      "AP",
+      "AP"
+    ],
+    "limits": {
+      "AP": 17,
+      "managed": 30,
+      "monitor": 1,
+      "total": 17
+    }
+  },
+  "reasons": [],
+  "candidate_for_guarded_vif_admission": true
+}

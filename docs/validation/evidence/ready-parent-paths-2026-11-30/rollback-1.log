@@ -1,0 +1,31 @@
+1.06
+0.06
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+8.06
+		ip saddr 10.77.0.3 icmp type echo-request meta mark != 0x00000309 counter packets 20 bytes 1680 drop
+0.00
+sent=139 received=112 max_reply_gap_ms=1753.6
+reconciled_parent=42:00:00:00:03:00 authorized_on=A station=42:00:00:00:05:00
+root parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=3 bssid=420000000300
+leaf 
+nft table inet parent_fault {
+	chain input {
+		type filter hook input priority -100; policy accept;
+		ip saddr 10.77.0.3 icmp type echo-request meta mark != 0x00000309 counter packets 20 bytes 1680 drop
+	}
+}
+assoc Connected to 42:00:00:00:03:00 (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 2412.0
+	RX: 23672 bytes (225 packets)
+	TX: 15073 bytes (122 packets)
+	signal: -14 dBm
+	rx bitrate: 54.0 MBit/s
+	tx bitrate: 54.0 MBit/s
+	bss flags: short-slot-time
+	dtim period: 2
+	beacon int: 100
+ping --- 10.77.0.1 ping statistics ---
+139 packets transmitted, 112 received, 19.4245% packet loss, time 8492ms
+rtt min/avg/max/mdev = 0.020/0.046/0.179/0.021 ms

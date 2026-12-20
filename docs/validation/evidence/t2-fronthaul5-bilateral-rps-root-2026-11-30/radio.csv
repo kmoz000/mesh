@@ -1,0 +1,5 @@
+phase,direction,peer_last_TX_kbps,peer_last_RX_kbps,tx_chainmask,rx_chainmask
+A1,up,2402000,2402000,4,4
+A1,down,2402000,2402000,4,4
+B,up,2402000,2402000,4,4
+B,down,2402000,2402000,4,4

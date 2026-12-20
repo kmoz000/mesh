@@ -1,0 +1,23 @@
+{
+  "root": {
+    "residual_mounts": "0",
+    "sole_installed_controller": "1",
+    "mapping_uid_mode": "0:600",
+    "procd_parent": "1",
+    "ap_pid": "2367",
+    "ap_ifindex": "61",
+    "pending_uci_lines": "0",
+    "same_boot": true,
+    "ifindex_unchanged": true,
+    "stock_binary_and_init_unchanged": true,
+    "watchdog_absent": true,
+    "private_trial_stage_removed": true
+  },
+  "relay": {
+    "original_agent_pid": "23267",
+    "sta_ifindex": "396",
+    "eth_carrier": "1",
+    "same_boot": true,
+    "ifindex_unchanged": true
+  }
+}

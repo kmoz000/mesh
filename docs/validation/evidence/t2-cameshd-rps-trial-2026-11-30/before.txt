@@ -1,0 +1,8 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+61
+0-3
+/sys/class/net/wmbh0/queues/rx-0/rps_cpus 0
+/sys/class/net/wmbh0/queues/rx-1/rps_cpus 0
+/sys/class/net/wmbh0/queues/rx-2/rps_cpus 0
+/sys/class/net/wmbh0/queues/rx-3/rps_cpus 0
+f1f6dade6715ca72f6e310e2c2a748775ca1464e6d16be53559d45302cf093f2  /tmp/ca-auto-rps.MmnhiH/cameshd

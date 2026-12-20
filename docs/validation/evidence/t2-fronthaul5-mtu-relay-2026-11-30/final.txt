@@ -1,0 +1,27 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+334767.26 1310949.46
+	type AP
+	wiphy 2
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+1500
+parseCmdinputs:1241 Unsupported Command 
+Unknown Command : 4
+Unknown Command : 25
+Unknown Command : 3
+vap count: 1
+round ms: 0
+group id map: 0x0
+cab88_absent
+client_namespace_absent
+private_ap_absent
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.738/1.738/1.738 ms
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000

@@ -1,0 +1,36 @@
+role=root
+rx-0 0
+rx-1 0
+rx-2 0
+rx-3 0
+online=0-3
+ifindex=61
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+eth_carrier=1
+queue_guard_stage_removed=1
+scoped_listener_and_rule_removed=1
+role=relay
+rx-0 0
+rx-1 0
+rx-2 0
+rx-3 0
+online=0-3
+ifindex=396
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+eth_carrier=1
+queue_guard_stage_removed=1
+ethernet_replies=81/81

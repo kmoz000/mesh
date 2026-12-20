@@ -1,0 +1,28 @@
+{
+  "action": "prepare",
+  "result": "untrusted directory: /etc/rc.d",
+  "service_and_prior_transaction_unchanged": true,
+  "candidate_binary_absent_at_persistent_destination": true,
+  "original_controller_pid": 8153,
+  "original_agent_pid": 23267,
+  "rc_d": {
+    "rootfs": "0:0:0775",
+    "rom": "0:0:0775",
+    "upper": "0:0:0775"
+  },
+  "init_d": "0:0:0755",
+  "service_first_link": "S98wmeshd-root-ap -> ../init.d/wmeshd-root-ap",
+  "service_link": "S99wmeshd -> ../init.d/wmeshd",
+  "boot_hooks_added": 0,
+  "stock_wmesh_uci_sha256": "59e9b2e64d237c167b34d3267c8c6f12ea889db7d8acab631739a7302b25d1c1",
+  "stock_installed_binary_sha256": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647",
+  "stock_init_sha256": "a3f0ce8e57ea63b843c9f94b72d7e7f8a5389354008509550e8b0486c96e35f1",
+  "existing_enrollment_sha256": "341cdca6f58a9126d565cbcaedb24a24f270334f16a377990afb764f172617af",
+  "wireless_sha256": "53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf",
+  "guard_sha256": "2cbef2e4668bd46b8e9fd6a8db34adb41e55d0a87c818f2ea7b896de3b0ff788",
+  "candidate_sha256": "a83a233a3e06b16c5b994e9a9df55c2b795f399e26a9e1dbeba4b9c5530eb0df",
+  "future_config_sha256": "61126b90f08b6984c1bb1048bbe3360f9f4723afe2fa3623476eef8a13d3ea3b",
+  "baseline_wifi_replies_each_direction": "6/6",
+  "baseline_numbered_ethernet_ssh_replies": "6/6",
+  "stock_uci_or_rf_mutations": 0
+}

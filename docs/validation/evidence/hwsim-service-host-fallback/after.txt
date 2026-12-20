@@ -1,0 +1,10 @@
+1796038955.
+8716.72 34761.59
+84adbd56-c435-4a8b-b3db-780c854accfb
+default via 192.0.2.1 dev mg-sta 
+198.18.87.1 via 198.18.78.1 dev single0 metric 100 
+3: single0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    inet 198.18.79.2/30 scope global single0
+       valid_lft forever preferred_lft forever
+    inet 198.18.78.2/30 scope global single0
+       valid_lft forever preferred_lft forever

@@ -1,0 +1,14 @@
+diff --git a/tools/t2-vif-admission/ap_trial_linux.go b/build/roam10/aptool/ap_trial_linux.go
+index 38129f7..a36683a 100644
+--- a/tools/t2-vif-admission/ap_trial_linux.go
++++ b/build/roam10/aptool/ap_trial_linux.go
+@@ -577 +577 @@ func runAPTrial(stock string, transmit bool, saeFile, bridge, ftRole string, btm
+-				until = time.Now().Add(205 * time.Second)
++				until = time.Now().Add(325 * time.Second)
+diff --git a/tools/t2-vif-admission/main_linux.go b/build/roam10/aptool/main_linux.go
+index 0d70b3d..d3e4e27 100644
+--- a/tools/t2-vif-admission/main_linux.go
++++ b/build/roam10/aptool/main_linux.go
+@@ -291 +291 @@ func main() {
+-		deadline = 260 * time.Second
++		deadline = 350 * time.Second

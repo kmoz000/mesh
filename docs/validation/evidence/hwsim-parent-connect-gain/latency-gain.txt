@@ -1,0 +1,16 @@
+1.06
+0.00
+0.06
+initial_signal_dbm=-85
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+7.57
+parent-service: id=1 stage=baseline bssid=420000000000 upload_bps=14892567 download_bps=14839679 connect_us=14629 upload_connect_us=12412
+parent-service: id=1 stage=candidate bssid=420000000300 upload_bps=15244556 download_bps=15246479 connect_us=456 upload_connect_us=302
+packet_capture_connect_ms baseline_upload=12.192 baseline_download=14.381 candidate_upload=0.116 candidate_download=0.197
+0.01
+sent=138 received=131 max_reply_gap_ms=447.6
+reconciled_parent=42:00:00:00:03:00 authorized_on=A station=42:00:00:00:05:00
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000300
+--- 10.77.0.1 ping statistics ---
+5 packets transmitted, 5 received, 0% packet loss, time 436ms
+rtt min/avg/max/mdev = 0.220/0.399/0.577/0.144 ms

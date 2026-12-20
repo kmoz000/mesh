@@ -33,18 +33,26 @@ func TestParseInterfaceChannelAndType(t *testing.T) {
 	attrs := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
 		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP),
-		u32attr(nl80211AttrWiphyFreq, 5580))
+		u32attr(nl80211AttrWiphyFreq, 5580), u32attr(nl80211AttrChannelWidth, 3), u8attr(nl80211Attr4Addr, 1))
 	iface, ok, err := parseInterface(attrs)
 	if err != nil || !ok || iface.Ifindex != 27 || iface.Name != "ath1" ||
-		iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 {
+		!iface.HaveFourAddr || iface.InvalidFourAddr || !iface.FourAddr || iface.Wiphy != 2 || iface.Type != InterfaceTypeAP || !iface.HaveFreq || iface.FreqMHz != 5580 || iface.WidthMHz != 80 {
 		t.Fatalf("AP interface parse: %+v ok=%t err=%v", iface, ok, err)
 	}
 	noFreq := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
 		u32attr(nl80211AttrWiphy, 2), u32attr(nl80211AttrIftype, nl80211IftypeAP))
 	iface, ok, err = parseInterface(noFreq)
-	if err != nil || !ok || iface.HaveFreq {
+	if err != nil || !ok || iface.HaveFreq || iface.HaveFourAddr || iface.FourAddr || iface.WidthMHz != 0 {
 		t.Fatalf("unknown AP channel not preserved: %+v ok=%t err=%v", iface, ok, err)
+	}
+	mac := [6]byte{2, 3, 4, 5, 6, 7}
+	for _, raw := range [][]byte{{0}, {2}, {0, 0}} {
+		extra := encodedAttrs(t, attribute{nl80211Attr4Addr, raw}, attribute{nl80211AttrMAC, mac[:]})
+		got, ok, err := parseInterface(append(append([]byte(nil), noFreq...), extra...))
+		if err != nil || !ok || !got.HaveFourAddr || got.FourAddr || got.InvalidFourAddr != (len(raw) != 1 || raw[0] != 0) || !got.HaveMAC || got.MAC != mac {
+			t.Fatalf("four-address attribute %x: %+v ok=%t err=%v", raw, got, ok, err)
+		}
 	}
 	missingPhy := encodedAttrs(t,
 		u32attr(nl80211AttrIfindex, 27), stringAttr(nl80211AttrIfname, "ath1"),
@@ -64,6 +72,8 @@ func TestParseStation(t *testing.T) {
 		attribute{typ: nl80211AttrMAC, data: mac},
 		nestedAttr(nl80211AttrStaInfo,
 			attribute{typ: staInfoInactive, data: inactive[:]},
+			attribute{typ: staInfoAssocAtBootTime, data: binary.NativeEndian.AppendUint64(nil, 88888888)},
+			attribute{typ: staInfoConnectedTime, data: binary.NativeEndian.AppendUint32(nil, 30)},
 			attribute{typ: staInfoSignal, data: []byte{0xd4}}, // int8(-44)
 			nestedAttr(staInfoRxRate, attribute{typ: rateInfoBitrate32, data: rx[:]}),
 			nestedAttr(staInfoTxRate, attribute{typ: rateInfoBitrate32, data: tx[:]}),
@@ -73,13 +83,13 @@ func TestParseStation(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("parseStation ok=%v err=%v", ok, err)
 	}
-	if s.MAC != ([6]byte{2, 1, 2, 3, 4, 5}) || s.SignalDBm != -44 || s.InactiveMs != 1234 {
+	if s.MAC != ([6]byte{2, 1, 2, 3, 4, 5}) || s.SignalDBm != -44 || s.InactiveMs != 1234 || s.AssocBootNS != 88888888 || s.ConnectedSeconds != 30 {
 		t.Fatalf("station identity/metrics: %+v", s)
 	}
 	if s.RXBitrate100Kbps != 64350 || s.TXBitrate100Kbps != 38100 {
 		t.Fatalf("station rates: %+v", s)
 	}
-	wantHave := StationHasSignal | StationHasRXBitrate | StationHasTXBitrate
+	wantHave := StationHasInactive | StationHasSignal | StationHasRXBitrate | StationHasTXBitrate
 	if s.Have != wantHave {
 		t.Fatalf("Have=%#x want %#x", s.Have, wantHave)
 	}
@@ -292,5 +302,24 @@ func TestMalformedInputRejected(t *testing.T) {
 	binary.NativeEndian.PutUint32(bad[:4], uint32(nlHeaderLen+4))
 	if err := parseMessages(bad, func(message) error { return nil }); !errors.Is(err, ErrMalformed) {
 		t.Fatalf("parseMessages error=%v", err)
+	}
+}
+
+func TestStationInactivityPresence(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		have   bool
+		fields []attribute
+	}{
+		{"omitted", false, nil},
+		{"short", false, []attribute{{typ: staInfoInactive, data: []byte{0}}}},
+		{"oversized", false, []attribute{{typ: staInfoInactive, data: make([]byte, 5)}}},
+		{"zero", true, []attribute{u32attr(staInfoInactive, 0)}},
+	} {
+		attrs := encodedAttrs(t, attribute{typ: nl80211AttrMAC, data: []byte{2, 1, 2, 3, 4, 5}}, nestedAttr(nl80211AttrStaInfo, tc.fields...))
+		s, ok, err := parseStation(attrs)
+		if err != nil || !ok || (s.Have&StationHasInactive != 0) != tc.have || s.InactiveMs != 0 {
+			t.Fatalf("%s: station=%+v ok=%v err=%v", tc.name, s, ok, err)
+		}
 	}
 }

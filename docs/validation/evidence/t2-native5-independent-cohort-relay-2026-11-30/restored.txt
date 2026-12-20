@@ -1,0 +1,23 @@
+boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+uptime=357158.29
+csa=active=
+restored=yes
+quarantined=no
+channel=116
+stock_ap=state=ENABLED
+freq=5580
+channel=116
+he_oper_centr_freq_seg0_idx=122
+stock_iw=	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+cac=ath1	get_cac_state:0
+stock_clients=0
+private_vif=absent
+private_addr=absent
+private_rules=absent
+private_listeners=absent
+air_restored=yes
+service_active=no
+fallback=2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.769/2.176/2.584 ms
+eth=1
+wireless_sha=23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless

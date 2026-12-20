@@ -1,0 +1,8 @@
+PING 198.18.88.4 (198.18.88.4) from 198.18.88.5: 1472 data bytes
+1480 bytes from 198.18.88.4: seq=0 ttl=64 time=16.514 ms
+1480 bytes from 198.18.88.4: seq=1 ttl=64 time=2.747 ms
+1480 bytes from 198.18.88.4: seq=2 ttl=64 time=2.993 ms
+
+--- 198.18.88.4 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 2.747/7.418/16.514 ms

@@ -1,0 +1,16 @@
+2026-11-30T12:47:43.537+00:00 rc=0
+wr3gw
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+       4      240 DROP       tcp  --  wr3v   backend  198.18.210.0/23      198.18.213.1         tcp dpt:54209
+      38     2224 ACCEPT     tcp  --  wr3v   backend  198.18.210.2         198.18.213.1         tcp dpt:54209
+      22     1710 ACCEPT     tcp  --  backend wr3v    198.18.213.1         198.18.210.2         tcp spt:54209 ctstate ESTABLISHED
+       7      464 ACCEPT     tcp  --  wr3v   backend  198.18.211.2         198.18.213.1         tcp dpt:54209
+       5      519 ACCEPT     tcp  --  backend wr3v    198.18.213.1         198.18.211.2         tcp spt:54209 ctstate ESTABLISHED
+wr3air
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+      15      896 ACCEPT     tcp  --  wr3a   backend  198.18.210.2         198.18.213.1         tcp dpt:54209
+       9      743 ACCEPT     tcp  --  backend wr3a    198.18.213.1         198.18.210.2         tcp spt:54209 ctstate ESTABLISHED
+      15      896 ACCEPT     tcp  --  wr3a   backend  198.18.212.2         198.18.213.1         tcp dpt:54209
+       9      743 ACCEPT     tcp  --  backend wr3a    198.18.213.1         198.18.212.2         tcp spt:54209 ctstate ESTABLISHED

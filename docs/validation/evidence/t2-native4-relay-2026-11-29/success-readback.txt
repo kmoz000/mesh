@@ -1,0 +1,34 @@
+Sun Nov 29 22:55:32 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+	addr 00:03:7f:12:46:46
+	mld_addr 00:00:00:00:00:00
+	type AP
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	addr 06:03:7f:12:46:46
+	mld_addr 00:00:00:00:00:00
+	type managed
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	4addr: on
+csta88	get_wds:1
+csta88	get_map:1
+csta88	get_MapBSSType:128
+wpa_state=SCANNING
+address=06:03:7f:12:46:46
+1173: csta88: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue master cab88 state DOWN mode DORMANT group default \    link/ether 06:03:7f:12:46:46 brd ff:ff:ff:ff:ff:ff
+174: cab88    inet 198.18.88.2/29 scope global cab88\       valid_lft forever preferred_lft forever
+175: cac88    inet 198.18.88.3/29 scope global cac88\       valid_lft forever preferred_lft forever
+198.18.88.1 lladdr 02:af:c9:ff:c7:ba STALE
+06:03:7f:12:46:46 dev csta88 master cab88 permanent
+02:ca:fe:88:00:03 dev car88 master cab88 
+173: csta88: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue master cab88 state DOWN mode DORMANT group default 
+    link/ether 06:03:7f:12:46:46 brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    52570415   49708    17      260     0       0       
+    TX: bytes  packets  errors  dropped carrier collsns 
+    49692432   41694    0       0       0       0       
+10.255.255.38 dev wantastic0 src 10.255.255.39 uid 0 
+    cache 
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless

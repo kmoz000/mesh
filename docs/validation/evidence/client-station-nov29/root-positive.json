@@ -1,0 +1,1 @@
+{"source":"local_hostapd_status_get_config_sta_netdev","boot_id":"f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35","socket":"/var/run/hostapd-wifi2/wmbh0","interface":"wmbh0","ifindex":61,"station_mac":"00:03:7f:12:1b:1b","bssid":"02:03:7f:12:dd:df","ssid":"wmesh-bh","ap_akm":"SAE","ap_pmf":2,"frequency_mhz":6595,"observed_at":"2026-11-29T06:43:47.554686597Z","associated":true}

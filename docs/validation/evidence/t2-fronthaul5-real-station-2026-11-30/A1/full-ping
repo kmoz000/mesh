@@ -1,0 +1,22 @@
+connect.log
+ctrl
+ifindex
+ns-id
+ready
+station.conf
+status
+watch.log
+wpa.pid
+bssid=06:03:7f:12:46:46
+freq=5745
+wpa_state=COMPLETED
+address=0e:03:7f:12:41:41
+drwx------    2 root     root           160 Nov 30 10:11 bench
+PING 198.18.88.4 (198.18.88.4) from 198.18.88.5: 1472 data bytes
+1480 bytes from 198.18.88.4: seq=0 ttl=64 time=55.073 ms
+1480 bytes from 198.18.88.4: seq=1 ttl=64 time=15.046 ms
+1480 bytes from 198.18.88.4: seq=2 ttl=64 time=38.048 ms
+
+--- 198.18.88.4 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 15.046/36.055/55.073 ms

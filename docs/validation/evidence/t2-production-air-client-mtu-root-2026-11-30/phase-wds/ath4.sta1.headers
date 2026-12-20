@@ -1,0 +1,32 @@
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on ath4.sta1, link-type EN10MB (Ethernet), capture size 128 bytes
+1796003878.071186 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1142: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2589, seq 0, length 1108
+1796003878.071316 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1142: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2589, seq 0, length 1108
+1796003878.109506 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1142: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2610, seq 0, length 1108
+1796003878.109620 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1142: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2610, seq 0, length 1108
+1796003878.149285 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1142: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2613, seq 0, length 1108
+1796003878.149405 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1142: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2613, seq 0, length 1108
+1796003878.188221 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1442: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2616, seq 0, length 1408
+1796003878.188334 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1442: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2616, seq 0, length 1408
+1796003878.226115 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1442: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2619, seq 0, length 1408
+1796003878.226203 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1442: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2619, seq 0, length 1408
+1796003878.263813 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1442: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2622, seq 0, length 1408
+1796003878.263928 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1442: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2622, seq 0, length 1408
+1796003878.308971 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1514: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2625, seq 0, length 1480
+1796003878.309086 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2625, seq 0, length 1480
+1796003878.348402 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1514: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2628, seq 0, length 1480
+1796003878.348537 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2628, seq 0, length 1480
+1796003878.386270 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 1514: 198.18.88.5 > 198.18.88.4: ICMP echo request, id 2635, seq 0, length 1480
+1796003878.386380 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 1514: 198.18.88.4 > 198.18.88.5: ICMP echo reply, id 2635, seq 0, length 1480
+1796003878.392593 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.42931 > 198.18.88.4.5202: Flags [S], seq 974922157, win 64240, options [mss 1460,sackOK,TS val 3051168525 ecr 0,nop,wscale 7], length 0
+1796003878.392723 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.42931: Flags [S.], seq 483542909, ack 974922158, win 65160, options [mss 1460,sackOK,TS val 4225768478 ecr 3051168525,nop,wscale 7], length 0
+1796003878.411923 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.35017 > 198.18.88.4.5202: Flags [S], seq 6133196, win 64240, options [mss 1460,sackOK,TS val 3051168537 ecr 0,nop,wscale 7], length 0
+1796003878.412022 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.35017: Flags [S.], seq 1518661625, ack 6133197, win 65160, options [mss 1460,sackOK,TS val 4225768497 ecr 3051168537,nop,wscale 7], length 0
+1796003888.698832 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.45295 > 198.18.88.4.5202: Flags [S], seq 2961811557, win 64240, options [mss 1460,sackOK,TS val 3051178831 ecr 0,nop,wscale 7], length 0
+1796003888.698957 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.45295: Flags [S.], seq 2052713473, ack 2961811558, win 65160, options [mss 1460,sackOK,TS val 4225778784 ecr 3051178831,nop,wscale 7], length 0
+1796003888.716248 06:03:7f:12:15:15 > 02:cd:32:87:cb:88, ethertype IPv4 (0x0800), length 74: 198.18.88.5.47427 > 198.18.88.4.5202: Flags [S], seq 2962937910, win 64240, options [mss 1460,sackOK,TS val 3051178849 ecr 0,nop,wscale 7], length 0
+1796003888.716315 02:cd:32:87:cb:88 > 06:03:7f:12:15:15, ethertype IPv4 (0x0800), length 74: 198.18.88.4.5202 > 198.18.88.5.47427: Flags [S.], seq 1311983201, ack 2962937911, win 65160, options [mss 1460,sackOK,TS val 4225778802 ecr 3051178849,nop,wscale 7], length 0
+
+26 packets captured
+26 packets received by filter
+0 packets dropped by kernel

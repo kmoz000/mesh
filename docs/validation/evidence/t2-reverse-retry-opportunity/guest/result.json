@@ -1,0 +1,138 @@
+{
+  "natural": [
+    {
+      "slot": "1a",
+      "guard_ms_after_first_zero": 108.298,
+      "reverse": {
+        "first_new_record_delivered_ms": 146.589,
+        "max_delivery_gap_ms": 199.889
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 47.715,
+        "max_delivery_gap_ms": 113.398
+      },
+      "owned_override_packets": 0
+    },
+    {
+      "slot": "2b",
+      "guard_ms_after_first_zero": 106.865,
+      "reverse": {
+        "first_new_record_delivered_ms": 175.985,
+        "max_delivery_gap_ms": 199.816
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 75.634,
+        "max_delivery_gap_ms": 107.616
+      },
+      "owned_override_packets": 109
+    },
+    {
+      "slot": "3b",
+      "guard_ms_after_first_zero": 108.598,
+      "reverse": {
+        "first_new_record_delivered_ms": 133.529,
+        "max_delivery_gap_ms": 200.291
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 33.804,
+        "max_delivery_gap_ms": 113.548
+      },
+      "owned_override_packets": 111
+    },
+    {
+      "slot": "4a",
+      "guard_ms_after_first_zero": 106.28,
+      "reverse": {
+        "first_new_record_delivered_ms": 144.907,
+        "max_delivery_gap_ms": 199.011
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 45.883,
+        "max_delivery_gap_ms": 112.33
+      },
+      "owned_override_packets": 0
+    }
+  ],
+  "app_ingress_held": [
+    {
+      "slot": "1a",
+      "guard_ms_after_first_zero": 109.228,
+      "reverse": {
+        "first_new_record_delivered_ms": 3386.07,
+        "max_delivery_gap_ms": 3450.9,
+        "new_records_before_asymmetric-end": 0,
+        "new_records_before_last-zero": 0
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 1695.579,
+        "max_delivery_gap_ms": 1760.356,
+        "new_records_before_asymmetric-end": 0,
+        "new_records_before_last-zero": 20
+      },
+      "ingress_unblocked_ms": 876.863,
+      "carrier_last_zero_ms": 1996.12,
+      "suppressed_ingress_packets": 6,
+      "owned_override_packets": 0
+    },
+    {
+      "slot": "2b",
+      "guard_ms_after_first_zero": 120.389,
+      "reverse": {
+        "first_new_record_delivered_ms": 269.833,
+        "max_delivery_gap_ms": 1299.447,
+        "new_records_before_asymmetric-end": 3,
+        "new_records_before_last-zero": 20
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 1569.242,
+        "max_delivery_gap_ms": 1648.894,
+        "new_records_before_asymmetric-end": 0,
+        "new_records_before_last-zero": 20
+      },
+      "ingress_unblocked_ms": 879.842,
+      "carrier_last_zero_ms": 1983.212,
+      "suppressed_ingress_packets": 11,
+      "owned_override_packets": 88
+    },
+    {
+      "slot": "3b",
+      "guard_ms_after_first_zero": 119.497,
+      "reverse": {
+        "first_new_record_delivered_ms": 221.023,
+        "max_delivery_gap_ms": 1340.498,
+        "new_records_before_asymmetric-end": 2,
+        "new_records_before_last-zero": 20
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 1571.116,
+        "max_delivery_gap_ms": 1680.883,
+        "new_records_before_asymmetric-end": 0,
+        "new_records_before_last-zero": 20
+      },
+      "ingress_unblocked_ms": 844.342,
+      "carrier_last_zero_ms": 1990.7,
+      "suppressed_ingress_packets": 11,
+      "owned_override_packets": 92
+    },
+    {
+      "slot": "4a",
+      "guard_ms_after_first_zero": 112.58,
+      "reverse": {
+        "first_new_record_delivered_ms": 1596.946,
+        "max_delivery_gap_ms": 1670.809,
+        "new_records_before_asymmetric-end": 0,
+        "new_records_before_last-zero": 20
+      },
+      "forward": {
+        "first_new_record_delivered_ms": 1584.684,
+        "max_delivery_gap_ms": 1658.532,
+        "new_records_before_asymmetric-end": 0,
+        "new_records_before_last-zero": 20
+      },
+      "ingress_unblocked_ms": 858.685,
+      "carrier_last_zero_ms": 1978.144,
+      "suppressed_ingress_packets": 6,
+      "owned_override_packets": 0
+    }
+  ]
+}

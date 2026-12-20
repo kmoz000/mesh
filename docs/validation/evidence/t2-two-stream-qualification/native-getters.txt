@@ -1,0 +1,11 @@
+config_vendor_GET
+FAIL
+0
+wmbhsta0	get_eht_rxmcsmap:-1
+[369461.493399] wlan: [13951:I:ANY] ieee80211_ucfg_getparam: Getting EHT RX MCS MAP set: 80Mhz ffffffff 160MHz ffffffff 320Mhz ffffffff
+[369556.214385] wlan: [14349:I:ANY] ieee80211_ucfg_getparam: Getting EHT RX MCS MAP set: 80Mhz ffffffff 160MHz ffffffff 320Mhz ffffffff
+wifi2	get_rxchainmask:15
+4851:	config_get rxchainmask "$device" rxchainmask
+4852:	[ -n "$rxchainmask" ] && "$device_if" "$phy" rxchainmask "$rxchainmask"
+wifi2 MLD group mld-phy0
+wifi3 MLD group mld-phy0

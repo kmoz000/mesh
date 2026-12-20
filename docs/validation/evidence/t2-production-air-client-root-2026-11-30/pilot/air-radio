@@ -1,0 +1,34 @@
+Mon Nov 30 01:39:06 UTC 2026
+Connected to 06:03:7f:12:83:83 (on csta24)
+	SSID: camesh-trial-local
+	freq: 2417
+	RX: 24968 bytes (309 packets)
+	TX: 37614 bytes (538 packets)
+	signal: -19 dBm
+	rx bitrate: 3304.0 MBit/s
+	tx bitrate: 3304.0 MBit/s
+
+	bss flags:	CTS-protection short-preamble short-slot-time
+	dtim period:	2
+	beacon int:	100
+	rx bytes:	24968
+	tx bytes:	37614
+	tx retries:	5
+	tx failed:	0
+	signal:  	-19 dBm
+	signal avg:	-19 [-115, -117, -118, -113] dBm
+	tx bitrate:	3304.0 MBit/s
+	rx bitrate:	3304.0 MBit/s
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+1: lo    inet6 ::1/128 scope host \       valid_lft forever preferred_lft forever
+204: cawlan24    inet 198.18.88.5/29 scope global cawlan24\       valid_lft forever preferred_lft forever
+204: cawlan24    inet6 fe80::403:7fff:fe12:1515/64 scope link \       valid_lft forever preferred_lft forever
+198.18.88.4 from 198.18.88.5 dev cawlan24 uid 0
+    cache
+198.18.88.5 from 198.18.88.4 dev cdpcint88 uid 0
+    cache
+257 316332.131810 316332.133799
+258 316332.233903 316332.235844
+        2 external-capture/ath4.sta1
+      766 external-capture/eth0.4091
+      768 total

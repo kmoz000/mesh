@@ -1,0 +1,9 @@
+setter_reported_error
+readback=1 0 5000 64 0 1000
+applied watchdog=14550 deadline=330016
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000

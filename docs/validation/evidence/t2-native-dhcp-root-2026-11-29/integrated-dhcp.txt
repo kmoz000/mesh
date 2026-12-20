@@ -1,0 +1,16 @@
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][WDS][HT][VHT][HE]
+aid=1
+	ifindex 133
+	type AP/VLAN
+	wiphy 2
+Nov 30 07:17:54 dnsmasq-dhcp[7936]: 2755154222 DHCPDISCOVER(cdpcint88) 02:ca:fe:88:00:03
+Nov 30 07:17:54 dnsmasq-dhcp[7936]: 2755154222 DHCPOFFER(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:17:54 dnsmasq-dhcp[7936]: 2755154222 DHCPREQUEST(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:17:54 dnsmasq-dhcp[7936]: 2755154222 DHCPACK(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:18:06 dnsmasq-dhcp[7936]: 2755154222 DHCPREQUEST(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:18:06 dnsmasq-dhcp[7936]: 2755154222 DHCPACK(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:18:21 dnsmasq-dhcp[7936]: 2755154222 DHCPREQUEST(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+Nov 30 07:18:21 dnsmasq-dhcp[7936]: 2755154222 DHCPACK(cdpcint88) 198.18.88.3 02:ca:fe:88:00:03
+1795994421 02:ca:fe:88:00:03 198.18.88.3 * 01:02:ca:fe:88:00:03
+131: cint88    inet 198.18.88.1/29 scope global cint88\       valid_lft forever preferred_lft forever
+Sun Nov 29 23:19:03 UTC 2026

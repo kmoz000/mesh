@@ -1,0 +1,38 @@
+root parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=4 bssid=000000000000
+leaf parent-trial: rejected id=1 stage=target_readback
+nft table inet parent_fault {
+	chain input {
+		type filter hook input priority -100; policy accept;
+		ip saddr 10.77.0.3 icmp type echo-request meta mark != 0x00000309 counter packets 0 bytes 0 drop
+	}
+}
+assoc Connected to 42:00:00:00:03:00 (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 2412.0
+	RX: 32402 bytes (304 packets)
+	TX: 19349 bytes (153 packets)
+	signal: -14 dBm
+	rx bitrate: 54.0 MBit/s
+	tx bitrate: 54.0 MBit/s
+	bss flags: short-slot-time
+	dtim period: 2
+	beacon int: 100
+ping [1796018741.445666] 64 bytes from 10.77.0.1: icmp_seq=96 ttl=64 time=0.298 ms
+[1796018741.505834] 64 bytes from 10.77.0.1: icmp_seq=97 ttl=64 time=0.253 ms
+[1796018741.567139] 64 bytes from 10.77.0.1: icmp_seq=98 ttl=64 time=0.082 ms
+Traceback (most recent call last):
+  File "/tmp/ca-ready-parent-sim/trial.py", line 10, in <module>
+    vlab.main()
+    ~~~~~~~~~^^
+  File "/Users/kimo/wantasticmesh/build/candidate22-address-guard/tools/vlab/vlab.py", line 494, in main
+    traffic = lab(a.cmd)
+  File "/Users/kimo/wantasticmesh/build/candidate22-address-guard/tools/vlab/vlab.py", line 68, in lab
+    return vm("sh /root/lab.sh " + args, **kw)
+  File "/Users/kimo/wantasticmesh/build/candidate22-address-guard/tools/vlab/vlab.py", line 63, in vm
+    raise RuntimeError(f"vm: {cmd!r} failed: {out[-400:]} {r.stderr if isinstance(r.stderr, str) else r.stderr.decode()}")
+RuntimeError: vm: 'sh /root/lab.sh parent-rollback' failed: 1.06
+0.01
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+6.05
+ 

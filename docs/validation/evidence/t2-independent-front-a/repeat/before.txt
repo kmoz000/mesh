@@ -1,0 +1,21 @@
+Mon Nov 30 23:20:12 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+ath1	get_athnewind:0
+ath0	get_athnewind:0
+num_sta[0]=0
+firmware_clients=0
+ath1	get_cac_state:0
+
+Mon Nov 30 23:20:12 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+	channel 11 (2462 MHz), width: 20 MHz, center1: 2462 MHz
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+ath1	get_athnewind:0
+ath0	get_athnewind:0
+num_sta[0]=0
+firmware_clients=0
+ath1	get_cac_state:0

@@ -1,0 +1,837 @@
+{
+  "method": "iperf3 3.10.1 TCP, eight unpaced streams, 20 s each in sequence from relay source 10.98.98.2 to root existing listener 10.98.98.1:5201. Active station queries start 2 s after launching client and finish during its run.",
+  "runs": [
+    {
+      "direction": "relay_to_root",
+      "route_before": {
+        "root": [
+          "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+          "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+          "    cache ",
+          "  5\t00:03:7f:12:1b:1b\tno\t\t   0.90",
+          "0x5",
+          "tcp        0      0 0.0.0.0:5201            0.0.0.0:*               LISTEN      "
+        ],
+        "relay": [
+          "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+          "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+          "    cache ",
+          "Connected to 02:03:7f:12:dd:df (on wmbhsta0)",
+          "\tSSID: wmesh-bh",
+          "\tfreq: 6595"
+        ]
+      },
+      "before": {
+        "root": {
+          "host_start_ms": 1795985276500,
+          "host_end_ms": 1795985276886,
+          "driver_current_ms": 1795985276787,
+          "rx_bytes": 1786644966,
+          "tx_bytes": 736985638,
+          "rx_mbps": 1987.2,
+          "tx_mbps": 4211.2,
+          "rssi_dbm": -43
+        },
+        "relay": {
+          "host_start_ms": 1795985276502,
+          "host_end_ms": 1795985276888,
+          "driver_current_ms": 1795985276787,
+          "rx_bytes": 757225163,
+          "tx_bytes": 1690997787,
+          "rx_mbps": 730.0,
+          "tx_mbps": 1987.2,
+          "rssi_dbm": -42
+        }
+      },
+      "active": [
+        {
+          "root": {
+            "host_start_ms": 1795985278896,
+            "host_end_ms": 1795985279282,
+            "driver_current_ms": 1795985279191,
+            "rx_bytes": 2058220226,
+            "tx_bytes": 742826054,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985278897,
+            "host_end_ms": 1795985279281,
+            "driver_current_ms": 1795985279190,
+            "rx_bytes": 763071585,
+            "tx_bytes": 1968223295,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985279837,
+            "host_end_ms": 1795985280226,
+            "driver_current_ms": 1795985280137,
+            "rx_bytes": 2242036644,
+            "tx_bytes": 746827468,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985279837,
+            "host_end_ms": 1795985280224,
+            "driver_current_ms": 1795985280133,
+            "rx_bytes": 767064023,
+            "tx_bytes": 2153906475,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985280781,
+            "host_end_ms": 1795985281170,
+            "driver_current_ms": 1795985281079,
+            "rx_bytes": 2426376320,
+            "tx_bytes": 750847692,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -43
+          },
+          "relay": {
+            "host_start_ms": 1795985280777,
+            "host_end_ms": 1795985281171,
+            "driver_current_ms": 1795985281078,
+            "rx_bytes": 771099031,
+            "tx_bytes": 2338509653,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985281725,
+            "host_end_ms": 1795985282119,
+            "driver_current_ms": 1795985282030,
+            "rx_bytes": 2613035058,
+            "tx_bytes": 754911088,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985281725,
+            "host_end_ms": 1795985282117,
+            "driver_current_ms": 1795985282026,
+            "rx_bytes": 775152857,
+            "tx_bytes": 2524216019,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985282674,
+            "host_end_ms": 1795985283060,
+            "driver_current_ms": 1795985282971,
+            "rx_bytes": 2795642784,
+            "tx_bytes": 758891382,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985282674,
+            "host_end_ms": 1795985283062,
+            "driver_current_ms": 1795985282972,
+            "rx_bytes": 779153413,
+            "tx_bytes": 2708484735,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985283618,
+            "host_end_ms": 1795985284014,
+            "driver_current_ms": 1795985283922,
+            "rx_bytes": 2977663674,
+            "tx_bytes": 762854582,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -43
+          },
+          "relay": {
+            "host_start_ms": 1795985283618,
+            "host_end_ms": 1795985284015,
+            "driver_current_ms": 1795985283924,
+            "rx_bytes": 783120903,
+            "tx_bytes": 2890395103,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985284567,
+            "host_end_ms": 1795985284949,
+            "driver_current_ms": 1795985284858,
+            "rx_bytes": 3156401224,
+            "tx_bytes": 766746106,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985284568,
+            "host_end_ms": 1795985284949,
+            "driver_current_ms": 1795985284858,
+            "rx_bytes": 787018829,
+            "tx_bytes": 3068590641,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985285504,
+            "host_end_ms": 1795985285890,
+            "driver_current_ms": 1795985285799,
+            "rx_bytes": 3337061688,
+            "tx_bytes": 770674062,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -43
+          },
+          "relay": {
+            "host_start_ms": 1795985285507,
+            "host_end_ms": 1795985285890,
+            "driver_current_ms": 1795985285798,
+            "rx_bytes": 790945597,
+            "tx_bytes": 3249664427,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985286442,
+            "host_end_ms": 1795985286856,
+            "driver_current_ms": 1795985286766,
+            "rx_bytes": 3521764200,
+            "tx_bytes": 774704054,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -43
+          },
+          "relay": {
+            "host_start_ms": 1795985286442,
+            "host_end_ms": 1795985286857,
+            "driver_current_ms": 1795985286769,
+            "rx_bytes": 794999481,
+            "tx_bytes": 3434612405,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985287410,
+            "host_end_ms": 1795985287781,
+            "driver_current_ms": 1795985287692,
+            "rx_bytes": 3695715380,
+            "tx_bytes": 778498534,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985287409,
+            "host_end_ms": 1795985287787,
+            "driver_current_ms": 1795985287696,
+            "rx_bytes": 798801485,
+            "tx_bytes": 3608551275,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985288340,
+            "host_end_ms": 1795985288713,
+            "driver_current_ms": 1795985288623,
+            "rx_bytes": 3875628376,
+            "tx_bytes": 782417572,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -43
+          },
+          "relay": {
+            "host_start_ms": 1795985288338,
+            "host_end_ms": 1795985288717,
+            "driver_current_ms": 1795985288626,
+            "rx_bytes": 802716959,
+            "tx_bytes": 3787212061,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985289272,
+            "host_end_ms": 1795985289653,
+            "driver_current_ms": 1795985289562,
+            "rx_bytes": 4057467124,
+            "tx_bytes": 786380442,
+            "rx_mbps": 2467.5,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985289275,
+            "host_end_ms": 1795985289662,
+            "driver_current_ms": 1795985289570,
+            "rx_bytes": 806701147,
+            "tx_bytes": 3970433289,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 2467.5,
+            "rssi_dbm": -42
+          }
+        }
+      ],
+      "after": {
+        "root": {
+          "host_start_ms": 1795985297897,
+          "host_end_ms": 1795985298270,
+          "driver_current_ms": 1795985298181,
+          "rx_bytes": 1266577356,
+          "tx_bytes": 819339160,
+          "rx_mbps": 4211.2,
+          "tx_mbps": 4211.2,
+          "rssi_dbm": -43
+        },
+        "relay": {
+          "host_start_ms": 1795985297897,
+          "host_end_ms": 1795985298272,
+          "driver_current_ms": 1795985298182,
+          "rx_bytes": 839649743,
+          "tx_bytes": 1167315997,
+          "rx_mbps": 4211.2,
+          "tx_mbps": 4211.2,
+          "rssi_dbm": -42
+        }
+      },
+      "route_after": {
+        "root": [
+          "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+          "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+          "    cache ",
+          "  5\t00:03:7f:12:1b:1b\tno\t\t   1.14",
+          "0x5",
+          "tcp        0      0 0.0.0.0:5201            0.0.0.0:*               LISTEN      "
+        ],
+        "relay": [
+          "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+          "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+          "    cache ",
+          "Connected to 02:03:7f:12:dd:df (on wmbhsta0)",
+          "\tSSID: wmesh-bh",
+          "\tfreq: 6595"
+        ]
+      },
+      "ping_from_relay": [
+        "PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes",
+        "64 bytes from 10.98.98.1: seq=0 ttl=64 time=2.488 ms",
+        "64 bytes from 10.98.98.1: seq=1 ttl=64 time=2.977 ms",
+        "64 bytes from 10.98.98.1: seq=2 ttl=64 time=2.412 ms",
+        "64 bytes from 10.98.98.1: seq=3 ttl=64 time=3.048 ms",
+        "64 bytes from 10.98.98.1: seq=4 ttl=64 time=2.141 ms",
+        "64 bytes from 10.98.98.1: seq=5 ttl=64 time=3.523 ms",
+        "64 bytes from 10.98.98.1: seq=6 ttl=64 time=2.185 ms",
+        "64 bytes from 10.98.98.1: seq=7 ttl=64 time=3.383 ms",
+        "64 bytes from 10.98.98.1: seq=8 ttl=64 time=2.622 ms",
+        "64 bytes from 10.98.98.1: seq=9 ttl=64 time=3.260 ms",
+        "64 bytes from 10.98.98.1: seq=10 ttl=64 time=3.382 ms",
+        "64 bytes from 10.98.98.1: seq=11 ttl=64 time=2.817 ms",
+        "64 bytes from 10.98.98.1: seq=12 ttl=64 time=3.236 ms",
+        "64 bytes from 10.98.98.1: seq=13 ttl=64 time=3.214 ms",
+        "",
+        "--- 10.98.98.1 ping statistics ---",
+        "14 packets transmitted, 14 packets received, 0% packet loss",
+        "round-trip min/avg/max = 2.141/2.906/3.523 ms"
+      ],
+      "sum_sent": {
+        "start": 0,
+        "end": 20.000131,
+        "seconds": 20.000131,
+        "bytes": 3614834688,
+        "bits_per_second": 1445924404.3951511,
+        "retransmits": 1,
+        "sender": true
+      },
+      "sum_received": {
+        "start": 0,
+        "end": 20.054533,
+        "seconds": 20.054533,
+        "bytes": 3598007776,
+        "bits_per_second": 1435289578.07195,
+        "sender": true
+      },
+      "connection": {
+        "socket": 5,
+        "local_host": "10.98.98.2",
+        "local_port": 60395,
+        "remote_host": "10.98.98.1",
+        "remote_port": 5201
+      },
+      "interval_mbps": [
+        892.25,
+        1441.7,
+        1502.97,
+        1499.44,
+        1499.46,
+        1478.53,
+        1447.0,
+        1488.98,
+        1457.51,
+        1457.55,
+        1467.51,
+        1458.0,
+        1499.45,
+        1468.01,
+        1457.54,
+        1478.5,
+        1477.72,
+        1521.22,
+        1488.98,
+        1436.5
+      ]
+    },
+    {
+      "direction": "root_to_relay",
+      "route_before": {
+        "root": [
+          "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+          "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+          "    cache ",
+          "  5\t00:03:7f:12:1b:1b\tno\t\t   0.19",
+          "0x5",
+          "tcp        0      0 0.0.0.0:5201            0.0.0.0:*               LISTEN      "
+        ],
+        "relay": [
+          "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+          "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+          "    cache ",
+          "Connected to 02:03:7f:12:dd:df (on wmbhsta0)",
+          "\tSSID: wmesh-bh",
+          "\tfreq: 6595"
+        ]
+      },
+      "before": {
+        "root": {
+          "host_start_ms": 1795985299861,
+          "host_end_ms": 1795985300243,
+          "driver_current_ms": 1795985300155,
+          "rx_bytes": 1266577490,
+          "tx_bytes": 819339160,
+          "rx_mbps": 4211.2,
+          "tx_mbps": 4211.2,
+          "rssi_dbm": -42
+        },
+        "relay": {
+          "host_start_ms": 1795985299862,
+          "host_end_ms": 1795985300241,
+          "driver_current_ms": 1795985300151,
+          "rx_bytes": 839649743,
+          "tx_bytes": 1167316131,
+          "rx_mbps": 730.0,
+          "tx_mbps": 4211.2,
+          "rssi_dbm": -42
+        }
+      },
+      "active": [
+        {
+          "root": {
+            "host_start_ms": 1795985302248,
+            "host_end_ms": 1795985302621,
+            "driver_current_ms": 1795985302532,
+            "rx_bytes": 1270985711,
+            "tx_bytes": 1283977028,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985302249,
+            "host_end_ms": 1795985302623,
+            "driver_current_ms": 1795985302535,
+            "rx_bytes": 1305616903,
+            "tx_bytes": 1171728048,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985303176,
+            "host_end_ms": 1795985303567,
+            "driver_current_ms": 1795985303477,
+            "rx_bytes": 1273088109,
+            "tx_bytes": 1513569170,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985303180,
+            "host_end_ms": 1795985303567,
+            "driver_current_ms": 1795985303476,
+            "rx_bytes": 1534468699,
+            "tx_bytes": 1173821932,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985304122,
+            "host_end_ms": 1795985304513,
+            "driver_current_ms": 1795985304421,
+            "rx_bytes": 1275170573,
+            "tx_bytes": 1737981918,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985304122,
+            "host_end_ms": 1795985304513,
+            "driver_current_ms": 1795985304420,
+            "rx_bytes": 1759368955,
+            "tx_bytes": 1175903208,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985305068,
+            "host_end_ms": 1795985305449,
+            "driver_current_ms": 1795985305362,
+            "rx_bytes": 1277187789,
+            "tx_bytes": 1956624812,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985305069,
+            "host_end_ms": 1795985305449,
+            "driver_current_ms": 1795985305359,
+            "rx_bytes": 1977495575,
+            "tx_bytes": 1177915276,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985306004,
+            "host_end_ms": 1795985306394,
+            "driver_current_ms": 1795985306304,
+            "rx_bytes": 1279251933,
+            "tx_bytes": 2180397750,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985306007,
+            "host_end_ms": 1795985306398,
+            "driver_current_ms": 1795985306308,
+            "rx_bytes": 2202938513,
+            "tx_bytes": 1179992950,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985306950,
+            "host_end_ms": 1795985307329,
+            "driver_current_ms": 1795985307239,
+            "rx_bytes": 1281303451,
+            "tx_bytes": 2399293482,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985306951,
+            "host_end_ms": 1795985307331,
+            "driver_current_ms": 1795985307239,
+            "rx_bytes": 2421146889,
+            "tx_bytes": 1182032786,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985307886,
+            "host_end_ms": 1795985308272,
+            "driver_current_ms": 1795985308182,
+            "rx_bytes": 1283258367,
+            "tx_bytes": 2617311094,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985307887,
+            "host_end_ms": 1795985308272,
+            "driver_current_ms": 1795985308179,
+            "rx_bytes": 2638514995,
+            "tx_bytes": 1183982950,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985308825,
+            "host_end_ms": 1795985309210,
+            "driver_current_ms": 1795985309122,
+            "rx_bytes": 1285273649,
+            "tx_bytes": 2831540678,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985308825,
+            "host_end_ms": 1795985309210,
+            "driver_current_ms": 1795985309120,
+            "rx_bytes": 2853011043,
+            "tx_bytes": 1185996438,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985309766,
+            "host_end_ms": 1795985310153,
+            "driver_current_ms": 1795985310063,
+            "rx_bytes": 1287228135,
+            "tx_bytes": 3045606750,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985309766,
+            "host_end_ms": 1795985310153,
+            "driver_current_ms": 1795985310061,
+            "rx_bytes": 3067172497,
+            "tx_bytes": 1187952376,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985310704,
+            "host_end_ms": 1795985311095,
+            "driver_current_ms": 1795985311004,
+            "rx_bytes": 1289262503,
+            "tx_bytes": 3267374540,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985310704,
+            "host_end_ms": 1795985311094,
+            "driver_current_ms": 1795985311003,
+            "rx_bytes": 3289246115,
+            "tx_bytes": 1189985886,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985311650,
+            "host_end_ms": 1795985312039,
+            "driver_current_ms": 1795985311947,
+            "rx_bytes": 1291319835,
+            "tx_bytes": 3490128034,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985311653,
+            "host_end_ms": 1795985312035,
+            "driver_current_ms": 1795985311943,
+            "rx_bytes": 3511124517,
+            "tx_bytes": 1192039192,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        },
+        {
+          "root": {
+            "host_start_ms": 1795985312593,
+            "host_end_ms": 1795985312983,
+            "driver_current_ms": 1795985312893,
+            "rx_bytes": 1293430109,
+            "tx_bytes": 3712574096,
+            "rx_mbps": 6376.0,
+            "tx_mbps": 4211.2,
+            "rssi_dbm": -44
+          },
+          "relay": {
+            "host_start_ms": 1795985312596,
+            "host_end_ms": 1795985312983,
+            "driver_current_ms": 1795985312891,
+            "rx_bytes": 3734291243,
+            "tx_bytes": 1194146958,
+            "rx_mbps": 4211.2,
+            "tx_mbps": 6376.0,
+            "rssi_dbm": -42
+          }
+        }
+      ],
+      "after": {
+        "root": {
+          "host_start_ms": 1795985321051,
+          "host_end_ms": 1795985321435,
+          "driver_current_ms": 1795985321348,
+          "rx_bytes": 1311346414,
+          "tx_bytes": 1224614705,
+          "rx_mbps": 6376.0,
+          "tx_mbps": 4211.2,
+          "rssi_dbm": -44
+        },
+        "relay": {
+          "host_start_ms": 1795985321051,
+          "host_end_ms": 1795985321434,
+          "driver_current_ms": 1795985321346,
+          "rx_bytes": 1247046460,
+          "tx_bytes": 1212055013,
+          "rx_mbps": 730.0,
+          "tx_mbps": 6376.0,
+          "rssi_dbm": -42
+        }
+      },
+      "route_after": {
+        "root": [
+          "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+          "10.98.98.2 from 10.98.98.1 dev br-lan uid 0 ",
+          "    cache ",
+          "  5\t00:03:7f:12:1b:1b\tno\t\t   0.54",
+          "0x5",
+          "tcp        0      0 0.0.0.0:5201            0.0.0.0:*               LISTEN      "
+        ],
+        "relay": [
+          "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+          "10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 ",
+          "    cache ",
+          "Connected to 02:03:7f:12:dd:df (on wmbhsta0)",
+          "\tSSID: wmesh-bh",
+          "\tfreq: 6595"
+        ]
+      },
+      "ping_from_relay": [
+        "PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes",
+        "64 bytes from 10.98.98.1: seq=0 ttl=64 time=2.297 ms",
+        "64 bytes from 10.98.98.1: seq=1 ttl=64 time=3.828 ms",
+        "64 bytes from 10.98.98.1: seq=2 ttl=64 time=3.518 ms",
+        "64 bytes from 10.98.98.1: seq=3 ttl=64 time=3.630 ms",
+        "64 bytes from 10.98.98.1: seq=4 ttl=64 time=2.306 ms",
+        "64 bytes from 10.98.98.1: seq=5 ttl=64 time=2.993 ms",
+        "64 bytes from 10.98.98.1: seq=6 ttl=64 time=4.067 ms",
+        "64 bytes from 10.98.98.1: seq=7 ttl=64 time=4.601 ms",
+        "64 bytes from 10.98.98.1: seq=8 ttl=64 time=2.483 ms",
+        "64 bytes from 10.98.98.1: seq=9 ttl=64 time=3.409 ms",
+        "64 bytes from 10.98.98.1: seq=10 ttl=64 time=2.415 ms",
+        "64 bytes from 10.98.98.1: seq=11 ttl=64 time=2.430 ms",
+        "64 bytes from 10.98.98.1: seq=12 ttl=64 time=2.899 ms",
+        "64 bytes from 10.98.98.1: seq=13 ttl=64 time=4.441 ms",
+        "",
+        "--- 10.98.98.1 ping statistics ---",
+        "14 packets transmitted, 14 packets received, 0% packet loss",
+        "round-trip min/avg/max = 2.297/3.236/4.601 ms"
+      ],
+      "sum_sent": {
+        "start": 0,
+        "end": 20.002778,
+        "seconds": 20.002778,
+        "bytes": 4521197568,
+        "bits_per_second": 1808227864.3496418,
+        "retransmits": 0,
+        "sender": false
+      },
+      "sum_received": {
+        "start": 0,
+        "end": 20.000093,
+        "seconds": 20.000093,
+        "bytes": 4492806616,
+        "bits_per_second": 1797114289.8185523,
+        "sender": false
+      },
+      "connection": {
+        "socket": 5,
+        "local_host": "10.98.98.2",
+        "local_port": 37013,
+        "remote_host": "10.98.98.1",
+        "remote_port": 5201
+      },
+      "interval_mbps": [
+        1772.58,
+        1859.61,
+        1855.71,
+        1816.64,
+        1776.5,
+        1792.9,
+        1793.81,
+        1742.56,
+        1737.97,
+        1823.68,
+        1802.21,
+        1803.14,
+        1814.52,
+        1820.36,
+        1828.74,
+        1823.79,
+        1789.7,
+        1761.45,
+        1764.55,
+        1761.88
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+0a:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=0a037f121515af49000051020706030002000301ff
+06:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=06037f121515af49000051020706030002000301ff
+a capochhndad1 06:03:7f:12:15:15
+b capdghpmhoe1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=10
+ext_capab=05000f00000000400040000000
+309451.36 capdghpmhoe1 AP-STA-CONNECTED 06:03:7f:12:83:83
+capdghpmhoe1.packets
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on capdghpmhoe1, link-type EN10MB (Ethernet), capture size 96 bytes
+capochhndad1.packets
+tcpdump: verbose output suppressed, use -v or -vv for full protocol decode
+listening on capochhndad1, link-type EN10MB (Ethernet), capture size 96 bytes
+attempt=1
+uptime=309473.60 source=0a:03:7f:12:15:15 target=06:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=0a:03:7f:12:15:15 station=06:03:7f:12:83:83 target=06:03:7f:12:15:15
+target_or_response_unverified
+Sun Nov 29 23:45:17 UTC 2026
+309451.36 capdghpmhoe1 AP-STA-CONNECTED 06:03:7f:12:83:83
+309473.66 capdghpmhoe1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+309478.27 capdghpmhoe1 AP-STA-CONNECTED 06:03:7f:12:83:83
+309478.85 capdghpmhoe1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+iface=capdghpmhoe1
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 100 ms (retry counter 1)
+WPA: Increase initial EAPOL-Key 1/4 timeout by 1000 ms because of acknowledged frame
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (2/4 Pairwise)
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: sending 3/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 100 ms (retry counter 1)
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (4/4 Pairwise)
+WNM: Send BSS Transition Management Request to 06:03:7f:12:83:83 req_mode=0x3 disassoc_timer=0 valid_int=0x1 dialog_token=1
+nl80211: send_mlme - da=06:03:7f:12:83:83 noack=0 freq=0 no_cck=0 offchanok=0 wait_time=0 no_encrypt=0 fc=0xd0 (WLAN_FC_STYPE_ACTION) nlmode=3
+mgmt::action cb ok=1
+mgmt::action cb ok=1
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 100 ms (retry counter 1)
+WPA: Increase initial EAPOL-Key 1/4 timeout by 1000 ms because of acknowledged frame
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (2/4 Pairwise)
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: sending 3/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 100 ms (retry counter 1)
+capdghpmhoe1: STA 06:03:7f:12:83:83 WPA: received EAPOL-Key frame (4/4 Pairwise)
+iface=capochhndad1
+capochhndad1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 100 ms (retry counter 1)
+WPA: Increase initial EAPOL-Key 1/4 timeout by 1000 ms because of acknowledged frame
+capochhndad1: STA 06:03:7f:12:83:83 WPA: EAPOL-Key timeout
+capochhndad1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 1000 ms (retry counter 2)
+capochhndad1: STA 06:03:7f:12:83:83 WPA: EAPOL-Key timeout
+capochhndad1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 1000 ms (retry counter 3)
+capochhndad1: STA 06:03:7f:12:83:83 WPA: EAPOL-Key timeout
+capochhndad1: STA 06:03:7f:12:83:83 WPA: sending 1/4 msg of 4-Way Handshake
+WPA: Use EAPOL-Key timeout of 1000 ms (retry counter 4)
+capochhndad1: STA 06:03:7f:12:83:83 WPA: EAPOL-Key timeout
+capochhndad1: ap_sta_disconnect addr 06:03:7f:12:83:83 reason=15
+capdghpmhoe1.packets
+syn=49 synack=61
+capochhndad1.packets
+syn=0 synack=10
+a capochhndad1 06:03:7f:12:15:15
+b capdghpmhoe1 0a:03:7f:12:15:15
+iface=capdghpmhoe1
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 (from queue)
+authentication reply: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 resp=126 (IE len=98) (dbg=sae-send-commit)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x20
+authentication reply: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 resp=0 (IE len=34) (dbg=sae-send-confirm)
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+capdghpmhoe1: STA 06:03:7f:12:83:83 IEEE 802.11: associated (aid 1)
+capdghpmhoe1: STA 06:03:7f:12:83:83 IEEE 802.11: disassociated
+authentication: STA=06:03:7f:12:83:83 auth_alg=0 auth_transaction=1 status_code=0 wep=0 seq_ctrl=0x10
+authentication reply: STA=06:03:7f:12:83:83 auth_alg=0 auth_transaction=2 resp=0 (IE len=0) (dbg=handle-auth)
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=0 ft_over_ds=0 reassoc=0 authorized=0 ft_tk=0 fils_tk=0)
+capdghpmhoe1: STA 06:03:7f:12:83:83 IEEE 802.11: associated (aid 1)
+capdghpmhoe1: STA 06:03:7f:12:83:83 IEEE 802.11: disassociated
+iface=capochhndad1
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 (from queue)
+authentication reply: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 resp=126 (IE len=98) (dbg=sae-send-commit)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 retry
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=1 status_code=126 wep=0 seq_ctrl=0x10 retry (from queue)
+authentication: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 status_code=0 wep=0 seq_ctrl=0x20
+authentication reply: STA=06:03:7f:12:83:83 auth_alg=3 auth_transaction=2 resp=0 (IE len=34) (dbg=sae-send-confirm)
+Add associated STA 06:03:7f:12:83:83 (added_unassoc=1 auth_alg=3 ft_over_ds=0 reassoc=1 authorized=0 ft_tk=0 fils_tk=0)
+nl80211: send_mlme - da=06:03:7f:12:83:83 noack=0 freq=0 no_cck=0 offchanok=0 wait_time=0 no_encrypt=0 fc=0x30 (WLAN_FC_STYPE_REASSOC_RESP) nlmode=3
+capochhndad1: STA 06:03:7f:12:83:83 IEEE 802.11: associated (aid 1)
+capochhndad1: STA 06:03:7f:12:83:83 IEEE 802.11: disassociated
+capochhndad1: STA 06:03:7f:12:83:83 IEEE 802.11: disassociated
+owned_stage_ports_bridge_absent=yes
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+1
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0 
+    cache 
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Sun Nov 29 23:45:33 UTC 2026

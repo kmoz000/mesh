@@ -1,0 +1,15 @@
+BSS_RADIO iface=capecihnalm1 width_mhz=80 center_mhz=5775
+BSS_ENABLED iface=capecihnalm1 bssid=0e:03:7f:12:41:41 frequency=5745 beacon=100 key_mgmt=SAE required_pmf_config=2 bridge=none
+ENDPOINT iface=capecihnalm1 src=198.18.88.1 dst=198.18.88.2 bssid=0e:03:7f:12:41:41 device=capecihnalm1
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=1 status_code=126
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=1 status_code=126
+AP_EVENT authentication: STA auth_alg=3 auth_transaction=2 status_code=0
+AP_EVENT association request
+AP_EVENT IEEE 802.11: associated
+AP_EVENT WPA: sending 1/4 msg of 4-Way Handshake
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED

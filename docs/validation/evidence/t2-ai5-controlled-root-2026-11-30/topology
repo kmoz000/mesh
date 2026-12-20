@@ -1,0 +1,18 @@
+Mon Nov 30 02:34:35 UTC 2026
+319660.91 1253222.60
+227: csta5: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN mode DORMANT group default \    link/ether 0e:03:7f:12:41:41 brd ff:ff:ff:ff:ff:ff
+Interface csta5
+	ifindex 227
+	wdev 0x200000031
+	addr 0e:03:7f:12:41:41
+	mld_addr 00:00:00:00:00:00
+	type managed
+	wiphy 2
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	txpower 28.00 dBm
+228: cawlan5@if227: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state LOWERLAYERDOWN mode DEFAULT group default qlen 1000\    link/ether 0e:03:7f:12:41:41 brd ff:ff:ff:ff:ff:ff link-netnsid 0 promiscuity 0 minmtu 68 maxmtu 2290 \    macvlan mode passthru nopromisc addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535
+198.18.88.4 from 198.18.88.5 dev cawlan5 uid 0
+    cache
+198.18.88.4 dev cawlan5  INCOMPLETE
+parent_ifindex=227 child_iflink=227 parent_mac=0e:03:7f:12:41:41 child_mac=0e:03:7f:12:41:41
+Not connected.

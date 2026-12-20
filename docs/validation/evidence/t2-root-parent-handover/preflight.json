@@ -1,0 +1,155 @@
+{
+  "root": {
+    "instance": "instance1",
+    "service": "wmeshd",
+    "registered_exec": "/usr/sbin/wmeshd",
+    "flags": [
+      "-net",
+      "-state",
+      "-status",
+      "-id",
+      "-agents"
+    ],
+    "running": true,
+    "environment_names": [
+      "WMESH_AP_MODE",
+      "WMESH_BACKHAUL_4ADDR",
+      "WMESH_GPS"
+    ],
+    "term_timeout": 5,
+    "respawn": {
+      "threshold": 3600,
+      "timeout": 5,
+      "retry": 5
+    },
+    "role": "controller",
+    "live_environment_names": [
+      "HOME",
+      "LD_PRELOAD",
+      "PATH",
+      "TERM",
+      "WMESH_AP_MODE",
+      "WMESH_BACKHAUL_4ADDR",
+      "WMESH_GPS"
+    ],
+    "service_executable_sha": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647",
+    "service_init_sha": "a3f0ce8e57ea63b843c9f94b72d7e7f8a5389354008509550e8b0486c96e35f1",
+    "mount_namespace_shared_with_procd": "yes",
+    "overlay_available_kib": "16560",
+    "tmpfs_available_kib": "718456",
+    "eth_carrier": "1",
+    "ifindex": "61",
+    "rc_boot_hooks": "K10wmeshd K11wmeshd-root-ap S98wmeshd-root-ap S99wmeshd ",
+    "rollout_active_marker": "absent",
+    "candidate_boot_recovery_hook": "absent",
+    "public_status_path": "/tmp/wmesh-status.json",
+    "public_status_role": "controller",
+    "ethernet_management_route": "yes",
+    "state_api": "/tmp/wmesh-state.txt",
+    "installed_enrollment_mode": "root:0600",
+    "incumbent_hostapd_authorized_and_mfp": "yes",
+    "root_bridge_learned_peer": "yes",
+    "root_supervisor_binding_matches": "yes"
+  },
+  "relay": {
+    "instance": "instance1",
+    "service": "wmeshd",
+    "registered_exec": "/usr/sbin/wmeshd",
+    "flags": [
+      "-net",
+      "-controller-id",
+      "-key-file",
+      "-key-id",
+      "-status",
+      "-id"
+    ],
+    "running": true,
+    "environment_names": [
+      "WMESH_AP_MODE",
+      "WMESH_BACKHAUL_FREQ",
+      "WMESH_BACKHAUL_KEY_FILE",
+      "WMESH_BACKHAUL_MLO_FREQS",
+      "WMESH_BACKHAUL_MLO_RADIOS",
+      "WMESH_BACKHAUL_MLO_SSID",
+      "WMESH_BACKHAUL_ORPHAN_TAKEOVER",
+      "WMESH_BACKHAUL_RADIO",
+      "WMESH_BACKHAUL_ROUTE_ADDR",
+      "WMESH_BACKHAUL_ROUTE_GW",
+      "WMESH_BACKHAUL_ROUTE_METRIC",
+      "WMESH_BACKHAUL_SSID",
+      "WMESH_BACKHAUL_STA_IF",
+      "WMESH_GPS",
+      "WMESH_QCA_RSSI_MAGNITUDE"
+    ],
+    "term_timeout": 5,
+    "respawn": {
+      "threshold": 3600,
+      "timeout": 5,
+      "retry": 5
+    },
+    "role": "agent",
+    "live_environment_names": [
+      "HOME",
+      "LD_PRELOAD",
+      "PATH",
+      "TERM",
+      "WMESH_AP_MODE",
+      "WMESH_BACKHAUL_FREQ",
+      "WMESH_BACKHAUL_KEY_FILE",
+      "WMESH_BACKHAUL_MLO_FREQS",
+      "WMESH_BACKHAUL_MLO_RADIOS",
+      "WMESH_BACKHAUL_MLO_SSID",
+      "WMESH_BACKHAUL_ORPHAN_TAKEOVER",
+      "WMESH_BACKHAUL_RADIO",
+      "WMESH_BACKHAUL_ROUTE_ADDR",
+      "WMESH_BACKHAUL_ROUTE_GW",
+      "WMESH_BACKHAUL_ROUTE_METRIC",
+      "WMESH_BACKHAUL_SSID",
+      "WMESH_BACKHAUL_STA_IF",
+      "WMESH_GPS",
+      "WMESH_QCA_RSSI_MAGNITUDE"
+    ],
+    "service_executable_sha": "921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647",
+    "service_init_sha": "a3f0ce8e57ea63b843c9f94b72d7e7f8a5389354008509550e8b0486c96e35f1",
+    "mount_namespace_shared_with_procd": "yes",
+    "overlay_available_kib": "12864",
+    "tmpfs_available_kib": "516276",
+    "eth_carrier": "1",
+    "ifindex": "396",
+    "rc_boot_hooks": "K10wmeshd S99wmeshd ",
+    "rollout_active_marker": "absent",
+    "candidate_boot_recovery_hook": "absent",
+    "public_status_path": "/tmp/wmesh-status.json",
+    "public_status_role": "agent",
+    "ethernet_management_route": "yes",
+    "authenticated_direct_ethernet_session": "yes",
+    "associated": "yes",
+    "supplicant_completed": "yes"
+  },
+  "rehearsal": {
+    "relay_ethernet": {
+      "sent": 8,
+      "received": 0
+    },
+    "relay_wifi": {
+      "sent": 8,
+      "received": 8
+    },
+    "root_ethernet": {
+      "sent": 8,
+      "received": 0
+    },
+    "root_wifi": {
+      "sent": 8,
+      "received": 8
+    },
+    "already_authenticated_ethernet_ssh": {
+      "sent": 5,
+      "received": 5
+    },
+    "fresh_ethernet_source_bound_tcp22": {
+      "root_to_relay": "SSH identification string received",
+      "relay_to_root": "SSH identification string received"
+    }
+  }
+}

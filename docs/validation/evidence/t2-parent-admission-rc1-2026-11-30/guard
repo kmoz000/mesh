@@ -1,0 +1,101 @@
+#!/bin/sh
+set -eu
+umask 077
+cd "$(dirname "$0")"
+stage=$(pwd -P)
+case "$stage" in /tmp/ca-parent-root.??????) :;; *) exit 2;; esac
+[ "$(stat -c '%u:%a' .)" = 0:700 ]
+[ ! -L "$stage" ]
+[ "$(stat -c %d .)" = "$(stat -c %d /tmp)" ]
+[ "$(cat /proc/sys/kernel/random/boot_id)" = f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35 ]
+peer=00:03:7f:12:1b:1b
+controller=38000000000000000000000000000038
+network=0011223344556677
+now(){ cut -d. -f1 /proc/uptime; }
+validate(){
+  sha256sum -c identities >/dev/null
+  [ "$(stat -c '%u:%a' binding.json)" = 0:600 ]
+  [ "$(stat -c '%u:%a' /etc/wmeshd/agents.txt)" = 0:600 ]
+  [ "$(cat /sys/class/net/eth0/carrier)" = 1 ]
+  ip route get 192.168.24.252 | grep -q 'dev eth0 src 192.168.24.250'
+  [ "$(cat /sys/class/net/wmbh0/ifindex)" = 61 ]
+  [ "$(cat /sys/class/net/wmbh0/address)" = 02:03:7f:12:dd:df ]
+  [ "$(readlink /sys/class/net/wmbh0/master)" = ../br-lan ]
+  iw dev wmbh0 info | grep -q 'channel 129 (6595 MHz), width: 160 MHz'
+  ./cameshd parent-capable root -admin-bindings "$stage/binding.json" -agents /etc/wmeshd/agents.txt -net "$network" -id "$controller"
+}
+stock(){
+  p=$(pidof wmeshd)
+  [ "$(readlink "/proc/$p/exe")" = /usr/sbin/wmeshd ]
+  tr '\000' ' ' <"/proc/$p/cmdline" | grep -q '^/usr/sbin/wmeshd controller '
+}
+proof(){
+  hostapd_cli -p /var/run/hostapd-wifi2 -i wmbh0 sta "$peer" | grep -E '^flags=|^connected_time='
+  bridge fdb show | grep -F "$peer dev wmbh0 master br-lan"
+  ip -4 neigh show 10.98.98.2 | grep -F "$peer"
+  ping -c 2 -W 2 -I 10.98.98.1 10.98.98.2
+}
+stop_one(){
+  [ -s "$1.pid" ] || return 0
+  p=$(cat "$1.pid")
+  [ -d "/proc/$p" ] || return 0
+  [ "$(readlink /proc/$p/exe)" = "$2" ] || return 0
+  [ "$(readlink /proc/$p/cwd)" = "$stage" ] || return 0
+  sig=TERM
+  [ "$1" != bound ] || sig=INT
+  kill -"$sig" "$p" 2>/dev/null || :
+}
+restore(){
+  [ -f active ] || return 0
+  mkdir restoring 2>/dev/null || return 0
+  stop_one candidate "$stage/cameshd"
+  for i in $(seq 1 20); do
+    [ ! -f candidate.pid ] || [ "$(readlink /proc/$(cat candidate.pid)/exe 2>/dev/null || :)" != "$stage/cameshd" ] && break
+    usleep 100000
+  done
+  if [ -s candidate.pid ] && [ "$(readlink /proc/$(cat candidate.pid)/exe 2>/dev/null || :)" = "$stage/cameshd" ]; then
+    kill -KILL "$(cat candidate.pid)"
+    sleep 1
+  fi
+  if ! stock; then /etc/init.d/wmeshd start; fi
+  for i in $(seq 1 12); do if stock; then break; fi; sleep 1; done
+  stock
+  stop_one header "$(readlink -f "$(which tcpdump)")"
+  stop_one bound "$(readlink -f "$(which ping)")"
+  date +%s >restored
+  rm -f active
+  rmdir restoring
+}
+case "${1:-}" in
+check) validate; stock; proof; echo static_capable_ok ;;
+watch)
+  while [ -f active ] && [ "$(now)" -lt "$(cat due)" ]; do sleep 1; done
+  restore
+  ;;
+start)
+  validate; stock; test ! -e active; test ! -e due
+  proof >before
+  [ -n "$(grep -F '[AUTHORIZED]' before | grep -F '[MFP]')" ]
+  date +%s >active; echo $(( $(now)+250 )) >due
+  nohup sh "$stage/guard" watch </dev/null >watch.log 2>&1 & echo $! >watch.pid
+  trap 'restore' EXIT
+  nohup tcpdump -p -n -i any -s 80 -U -w headers.pcap 'ether proto 0x88b5' </dev/null 2>header.log >/dev/null & echo $! >header.pid
+  nohup ping -I 10.98.98.1 -i 1 10.98.98.2 </dev/null >pings 2>&1 & echo $! >bound.pid
+  sleep 1
+  kill -0 "$(cat header.pid)"; kill -0 "$(cat bound.pid)"; kill -0 "$(cat watch.pid)"
+  /etc/init.d/wmeshd stop
+  for i in $(seq 1 20); do if ! pidof wmeshd >/dev/null; then break; fi; usleep 100000; done
+  if pidof wmeshd >/dev/null; then echo original_controller_still_running; exit 1; fi
+  WMESH_AP_MODE=root nohup "$stage/cameshd" controller -net "$network" -id "$controller" -agents /etc/wmeshd/agents.txt -state "$stage/state" -status "$stage/status.json" -protocol-v3-experimental -parent-admin-stations-file "$stage/binding.json" -auto-parent-experimental -remote-parent-proof-experimental </dev/null >controller.log 2>&1 & echo $! >candidate.pid
+  for i in $(seq 1 15); do
+    kill -0 "$(cat candidate.pid)"
+    if grep -q 'controller started' controller.log; then break; fi
+    usleep 200000
+  done
+  grep 'controller started' controller.log
+  trap - EXIT
+  echo "rc1_controller_ready uptime=$(now) due=$(cat due)"
+  ;;
+stop) restore; validate; stock; echo stock_controller_restored ;;
+*) exit 2;;
+esac

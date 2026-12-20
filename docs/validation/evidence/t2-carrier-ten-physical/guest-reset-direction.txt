@@ -1,0 +1,4 @@
+1796075808.809212 wr3v  In  IP 198.18.213.1.54210 > 198.18.210.2.53124: Flags [R.], seq 0, ack 843747012, win 0, length 0
+1796075808.812619 wr3v  In  IP 198.18.213.1.54210 > 198.18.210.2.53124: Flags [R.], seq 0, ack 843800629, win 0, length 0
+1796075808.813806 wr3v  Out IP 198.18.210.2.53124 > 198.18.213.1.54210: Flags [R.], seq 0, ack 164051353, win 0, length 0
+Two incoming kernel resets, before and after link-down, and one outgoing reset; same two observers throughout.

@@ -1,0 +1,8 @@
+{
+  "verified": true,
+  "restored": true,
+  "errors": [],
+  "strict_zero_both": false,
+  "upper_bound_within_5s": true,
+  "all_gates": false
+}

@@ -1,0 +1,93 @@
+Sun Nov 29 04:50:51 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+1632 /usr/sbin/wmeshd controller -net 0011223344556677 -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json -id 38000000000000000000000000000038 -agents /etc/wmeshd/agents.txt
+5901 /bin/sh /usr/libexec/wmeshd-root-ap
+5902 /bin/sh /usr/libexec/wmeshd-root-ap
+5941 hostapd /tmp/run/wmeshd-root-ap-wmbh1/hostapd.conf
+5942 /bin/sh /usr/libexec/wmeshd-root-ap
+5944 hostapd /tmp/run/wmeshd-root-ap/hostapd.conf
+5945 /bin/sh /usr/libexec/wmeshd-root-ap
+9344 /usr/bin/wantasticd connect --config /etc/wantastic/config.conf
+9641 iperf3 -s -B 0.0.0.0 -D
+lo               UNKNOWN        127.0.0.1/8 
+eth0             UP             192.168.24.250/24 
+br-service       UP             192.168.100.1/24 
+br-lan           UP             192.168.200.1/24 10.98.98.1/30 
+wantastic0       UNKNOWN        10.255.255.38/32 
+10.98.98.2 dev br-lan src 10.98.98.1 uid 0 
+    cache 
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+  gre0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth0: 1725138466 2163307    0   51    0     0          0    258694 928249009 1815776    0    0    0     0       0          0
+gretap0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wmbh0: 51520717471 41752646  842    0    0     0          0         0 32360477538 36904120    0    0    0     0       0          0
+  ath3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+wmmld0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ip6tnl0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  sit0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wifi3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ifb0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ ath21:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth2:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wifi0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ bond0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+br-service: 3873342   24205    0    0    0     0          0     16159   247649    1476    0    0    0     0       0          0
+mld-wifi0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wmml1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+    lo: 173892041 1703998    0    0    0     0          0         0 173892041 1703998    0    0    0     0       0          0
+ wifi2: 51520717471 41752646  842    0    0     0          0         0 32360477538 36904120    0    0    0     0       0          0
+  ath0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth4:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc2:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ifb1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  ath1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wmml3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ teql0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wmbh1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  soc3:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+  eth5: 5644668   32251    0    1    0     0          0     24205   254531    1473    0    0    0     0       0          0
+  ath2:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+miireg:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+br-lan: 54443127300 45448212    0    0    0     0          0     18685 38258321944 41989081    0    0    0     0       0          0
+ip6gre0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+ wifi1:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+wantastic0:  588276    5683    0    0    0     0          0         0  2387109    5203    0    0    0     0       0          0
+erspan0:       0       0    0    0    0     0          0         0        0       0    0    0    0     0       0          0
+00:03:7f:12:1b:1b
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+aid=1
+capability=0x511
+listen_interval=1
+supported_rates=8c 12 98 24 b0 48 60 6c
+timeout_next=NULLFUNC POLL
+dot11RSNAStatsSTAAddress=00:03:7f:12:1b:1b
+dot11RSNAStatsVersion=1
+dot11RSNAStatsSelectedPairwiseCipher=00-0f-ac-4
+dot11RSNAStatsTKIPLocalMICFailures=0
+dot11RSNAStatsTKIPRemoteMICFailures=0
+wpa=2
+AKMSuiteSelector=00-0f-ac-8
+hostapdWPAPTKState=11
+hostapdWPAPTKGroupState=0
+rx_packets=18830500
+tx_packets=15015066
+rx_bytes=3119515139
+tx_bytes=3375986817
+inactive_msec=300000
+signal=-43
+rx_rate_info=19872
+tx_rate_info=19872
+connected_time=3359
+supp_op_classes=83838485868789
+min_txpower=0
+max_txpower=75
+ext_capab=05004f00000000400040090000

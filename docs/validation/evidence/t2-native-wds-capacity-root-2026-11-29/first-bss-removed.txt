@@ -1,0 +1,6 @@
+fixed_numeric_control_dir_removed
+hostapd_socket_removed
+vap count: 2
+round ms: 0
+group id map: 0x0
+Sun Nov 29 23:28:51 UTC 2026

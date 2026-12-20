@@ -1,0 +1,106 @@
+0a:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=0a037f121515af49000051020706030002000301ff
+06:03:7f:12:15:15 ssid=63616d6573682d747269616c2d6c6f63616c nr=06037f121515af49000051020706030002000301ff
+pre_counter capedgkgdim1 116 116
+pre_counter capemghmpph1 0 0
+uptime=312734.69 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+target_authorized uptime=312735.53 invite_checked=312734.71
+a capedgkgdim1 06:03:7f:12:15:15
+b capemghmpph1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+post_counter capedgkgdim1 121 121
+post_counter capemghmpph1 14 14
+312709.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312734.78 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312735.50 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+dwell_anchor=312735.50 planned_reciprocal_after=312760.50
+pre_counter capemghmpph1 263 263
+pre_counter capedgkgdim1 121 121
+uptime=312761.60 source=0a:03:7f:12:15:15 target=06:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=0a:03:7f:12:15:15 station=06:03:7f:12:83:83 target=06:03:7f:12:15:15
+target_authorized uptime=312762.92 invite_checked=312761.61
+a capedgkgdim1 06:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+b capemghmpph1 0a:03:7f:12:15:15
+post_counter capemghmpph1 267 267
+post_counter capedgkgdim1 121 121
+312709.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312734.78 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312735.50 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312761.68 capemghmpph1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312762.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+dwell_anchor=312762.89 planned_reciprocal_after=312802.89
+pre_counter capedgkgdim1 525 525
+pre_counter capemghmpph1 267 267
+uptime=312803.06 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+target_authorized uptime=312804.38 invite_checked=312803.07
+a capedgkgdim1 06:03:7f:12:15:15
+b capemghmpph1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=05000f00000000400040000000
+post_counter capedgkgdim1 528 528
+post_counter capemghmpph1 279 279
+312709.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312734.78 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312735.50 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312761.68 capemghmpph1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312762.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312803.14 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312804.34 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+matched_syn_synack_samples 1367
+a->b previous_synack=1795999149.337510 previous_port=56139 next_synack=1795999150.549500 next_port=46975 gap_s=1.211990
+b->a previous_synack=1795999176.236777 previous_port=49029 next_synack=1795999177.999941 next_port=43163 gap_s=1.763164
+a->b previous_synack=1795999217.762249 previous_port=58583 next_synack=1795999219.522031 next_port=37155 gap_s=1.759782
+312709.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312734.78 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312735.50 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312761.68 capemghmpph1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312762.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312803.14 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312804.34 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+a capedgkgdim1 06:03:7f:12:15:15
+b capemghmpph1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=64
+ext_capab=05000f00000000400040000000
+312868.86
+Mon Nov 30 00:41:23 UTC 2026
+[312709.629047] wlan: [2410:I:ANY] [AUTH] vap-1(capedgkgdim1): [06:03:7f:12:83:83]ol_ath_node_authorize: authorize:1
+[312734.497162] wlan: [0:I:ANY] [ASSOC] vap-1(capedgkgdim1): [06:03:7f:12:83:83]Received Disassoc with reason 8
+[312734.525285] wlan: [0:I:ANY] [ASSOC] vap-1(capedgkgdim1): [06:03:7f:12:83:83]station free
+[312735.239016] wlan: [2513:I:ANY] [AUTH] vap-2(capemghmpph1): [06:03:7f:12:83:83]ol_ath_node_authorize: authorize:1
+[312761.392193] wlan: [0:I:ANY] [ASSOC] vap-2(capemghmpph1): [06:03:7f:12:83:83]Received Disassoc with reason 8
+[312761.420632] wlan: [0:I:ANY] [ASSOC] vap-2(capemghmpph1): [06:03:7f:12:83:83]station free
+[312762.637017] wlan: [2410:I:ANY] [AUTH] vap-1(capedgkgdim1): [06:03:7f:12:83:83]ol_ath_node_authorize: authorize:1
+[312802.854185] wlan: [0:I:ANY] [ASSOC] vap-1(capedgkgdim1): [06:03:7f:12:83:83]Received Disassoc with reason 8
+[312802.882553] wlan: [0:I:ANY] [ASSOC] vap-1(capedgkgdim1): [06:03:7f:12:83:83]station free
+[312804.077653] wlan: [2513:I:ANY] [AUTH] vap-2(capemghmpph1): [06:03:7f:12:83:83]ol_ath_node_authorize: authorize:1
+[312873.690434] wlan: [0:I:ANY] [ASSOC] vap-2(capemghmpph1): [06:03:7f:12:83:83]Received Disassoc with reason 8
+[312873.719137] wlan: [0:I:ANY] [ASSOC] vap-2(capemghmpph1): [06:03:7f:12:83:83]station free
+Mon Nov 30 00:41:43 UTC 2026
+312709.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312734.78 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312735.50 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312761.68 capemghmpph1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312762.89 capedgkgdim1 AP-STA-CONNECTED 06:03:7f:12:83:83
+312803.14 capedgkgdim1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+312804.34 capemghmpph1 AP-STA-CONNECTED 06:03:7f:12:83:83
+scoped_stage_and_devices_absent=yes
+ath0	getdbgLVL:0x40000080
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+    cache
+1
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Mon Nov 30 00:41:56 UTC 2026

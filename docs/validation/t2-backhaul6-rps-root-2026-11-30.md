@@ -1,0 +1,15 @@
+# Receive packet steering on the T2 backhaul
+
+Steering the root T2's four wmbh0 receive queues to CPUs 0, 1 and 3 moved network processing away from CPU 2. With four iperf3 processes carrying two TCP streams each, the fastest direction reached **1.752 Gbit/s from relay to root** over the full launch-to-finish interval. That direction also had higher loaded p95 RTT during steering. No production configuration was changed. This experiment covers two router endpoints on one already-active 6595 MHz/160 MHz backhaul. [Receiver bytes, rates, CPU and latency](evidence/t2-backhaul6-rps-root-2026-11-30/results.csv)
+
+| Root four-queue RPS setting | Root → relay / relay → root (Gbit/s) | Loaded RTT p95, same directions (ms) | CPU 2 time in softirq (%) |
+| --- | ---: | ---: | ---: |
+| Original, mask 0 | 1.577 / 1.607 | 4.688 / 7.207 | 91.0 / 93.5 |
+| Mask 0xb, CPUs 0, 1 and 3 | 1.582 / 1.752 | 5.304 / 9.971 | 13.4 / 34.7 |
+| Restored, mask 0 | 1.369 / 1.440 | 4.713 / 4.732 | 96.5 / 96.7 |
+
+The kernel recorded RPS wakeups on exactly the enabled CPUs during treatment. For root-to-relay traffic, the per-CPU increments were 4,528, 4,189, 0 and 4,989. For relay-to-root traffic they were 4,403, 4,799, 0 and 5,139. The increments were zero on every CPU during both baseline phases. The softnet drop and time-squeeze counts did not increase in any phase. Together with the per-core time measurements, this verifies that the workload moved. [Per-CPU softnet deltas](evidence/t2-backhaul6-rps-root-2026-11-30/softnet.csv)
+
+Each direction used six seconds of default-MSS unpaced TCP. The root bound 10.98.98.1, the relay bound 10.98.98.2, and the bridge FDB mapped the peer to wmbh0. The relay retained its queue settings. Per-window native peer statistics, CPU counters, VAP and Ethernet byte deltas, and loaded ICMP observations accompany the iperf JSON. There was one ordered A/B/A sequence. The two baselines differ enough to limit throughput attribution, particularly for the root-to-relay direction. The result does not establish a general scheduling default or 2 Gbit/s throughput. [Original measurements](evidence/t2-backhaul6-rps-root-2026-11-30/bench.tgz)
+
+The fixture verified both direct management sessions and independent Ethernet SSH before changing any queue mask. Its local deadline guard verified boot, VAP ifindex, MAC, PHY, master, online CPUs and wireless configuration identity. The first restore invocation stopped partway through the four sysfs writes. The operator retried and changed the helper to verify each individual queue after a reset write, accepting an error return only when the value already matched the original. All four masks read zero before the restored baseline and again after cleanup. The pause between the last treatment transfer and the restored baseline was about 73 seconds. Bridge and Ethernet queue masks, hardware IRQ affinity and RF configuration stayed untouched. [Original queue and IRQ inventory](evidence/t2-backhaul6-rps-root-2026-11-30/rps-inventory) · [Management paths](evidence/t2-backhaul6-rps-root-2026-11-30/mgmt) · [Cleanup receipt](evidence/t2-backhaul6-rps-root-2026-11-30/cleanup)

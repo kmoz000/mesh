@@ -1,0 +1,11 @@
+Mon Nov 30 07:29:44 UTC 2026
+337369.76 1321543.81
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+temporary_stage_absent
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+	type AP
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+trial_processes_absent

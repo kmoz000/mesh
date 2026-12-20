@@ -1,0 +1,48 @@
+{
+  "verified_traffic_processes": 20,
+  "shared_predictions": 141,
+  "rf_rows": 148,
+  "eligible_episodes": 4,
+  "all_observed_onsets": [
+    393448999.515597,
+    393530975.712522,
+    393612796.017009,
+    393654871.599558
+  ],
+  "eligible_onsets": [
+    393448999.515597,
+    393530975.712522,
+    393612796.017009,
+    393654871.599558
+  ],
+  "positive_windows": 16,
+  "quiet_windows": 83,
+  "heads": {
+    "v2": {
+      "leads_ms": {
+        "393448999.515597": 9029.515596985817,
+        "393654871.599558": 8901.599557995796
+      },
+      "quiet_warnings": 14,
+      "positive_warnings": 8,
+      "by_block": {
+        "outside": 2,
+        "2-decoy": 6,
+        "4-decoy": 6
+      }
+    },
+    "challenger": {
+      "leads_ms": {
+        "393448999.515597": 9029.515596985817,
+        "393654871.599558": 8901.599557995796
+      },
+      "quiet_warnings": 10,
+      "positive_warnings": 4,
+      "by_block": {
+        "2-decoy": 5,
+        "4-decoy": 5
+      }
+    }
+  },
+  "passes_comparison": true
+}

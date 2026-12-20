@@ -1,0 +1,7 @@
+wmeshd agent started ether=0x88b5 observer-joins=1 boot=de1f5583c3a06c7e rx_timestamp=true wmm_vo=true busy_poll=0µs
+2026-11-30T07:39:35.704653974Z baseline_verified
+2026-11-30T07:39:38.690308528Z primary_service_failed_three_times
+2026-11-30T07:39:39.114913346Z address_and_route_moved
+2026-11-30T07:39:39.154214476Z service_verified_on_disjoint_fallback
+2026-11-30T07:39:39.155588707Z verified_fallback_held
+2026-11-30T07:39:45.194120396Z service_route_observation_error: unverified station association on mld0

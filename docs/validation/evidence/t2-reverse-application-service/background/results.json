@@ -1,0 +1,110 @@
+{
+  "a1": {
+    "receiver_bps": 2093779391,
+    "receiver_bytes": 4724089752,
+    "transfer_seconds": 18.05,
+    "retransmits": 1070,
+    "attempts": 160,
+    "echoes": 160,
+    "complete_replies": 160,
+    "within_10ms": 50,
+    "all_attempt_p95_ms": 18.539983,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 1.9760429999999998,
+    "qualified": false,
+    "bulk_dscp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "echo_dscp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mark_verified": true
+  },
+  "b1": {
+    "receiver_bps": 2096566213,
+    "receiver_bytes": 4725136104,
+    "transfer_seconds": 18.03,
+    "retransmits": 4,
+    "attempts": 160,
+    "echoes": 160,
+    "complete_replies": 160,
+    "within_10ms": 15,
+    "all_attempt_p95_ms": 24.747659000000002,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 3.2942940000000003,
+    "qualified": false,
+    "bulk_dscp": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "echo_dscp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mark_verified": true
+  },
+  "b2": {
+    "receiver_bps": 2096451443,
+    "receiver_bytes": 4724877440,
+    "transfer_seconds": 18.03,
+    "retransmits": 225,
+    "attempts": 160,
+    "echoes": 160,
+    "complete_replies": 160,
+    "within_10ms": 24,
+    "all_attempt_p95_ms": 23.263074000000003,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 6.786607,
+    "qualified": false,
+    "bulk_dscp": [
+      8,
+      8,
+      8,
+      8
+    ],
+    "echo_dscp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mark_verified": true
+  },
+  "a2": {
+    "receiver_bps": 2095290305,
+    "receiver_bytes": 4724879640,
+    "transfer_seconds": 18.04,
+    "retransmits": 0,
+    "attempts": 160,
+    "echoes": 160,
+    "complete_replies": 160,
+    "within_10ms": 49,
+    "all_attempt_p95_ms": 19.464527,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 2.23915,
+    "qualified": false,
+    "bulk_dscp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "echo_dscp": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "mark_verified": true
+  }
+}

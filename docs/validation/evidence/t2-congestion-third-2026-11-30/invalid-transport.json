@@ -1,0 +1,50 @@
+{
+  "disposition": "discarded before service scoring",
+  "reason": "relay INPUT allowance absent at first attempt",
+  "load_errors": {
+    "abrupt-heavy-5202.json": "error - unable to connect to server: Connection refused",
+    "abrupt-heavy-5203.json": "error - unable to connect to server: Connection refused",
+    "abrupt-heavy-5204.json": "error - unable to connect to server: Connection refused",
+    "abrupt-heavy-5205.json": "error - unable to connect to server: Connection refused",
+    "reverse-heavy-5202.json": "error - unable to connect to server: Connection refused",
+    "reverse-heavy-5203.json": "error - unable to connect to server: Connection refused",
+    "reverse-heavy-5204.json": "error - unable to connect to server: Connection refused",
+    "reverse-heavy-5205.json": "error - unable to connect to server: Connection refused",
+    "reverse-moderate-5202.json": "error - unable to connect to server: Connection refused",
+    "rise-heavy-5202.json": "error - unable to connect to server: Connection refused",
+    "rise-heavy-5203.json": "error - unable to connect to server: Connection refused",
+    "rise-heavy-5204.json": "error - unable to connect to server: Connection refused",
+    "rise-heavy-5205.json": "error - unable to connect to server: Connection refused",
+    "rise-moderate-5202.json": "error - unable to connect to server: Connection refused",
+    "steady-moderate-5202.json": "error - unable to connect to server: Connection refused"
+  },
+  "markers": [
+    "start utc=1796019703 uptime=333288.80",
+    "rise-moderate.start utc=1796019725 uptime=333310.81",
+    "rise-moderate.end.rc=1 utc=1796019725 uptime=333310.81",
+    "rise-heavy.start utc=1796019725 uptime=333310.82",
+    "rise-heavy.end.rc=1 utc=1796019725 uptime=333310.83",
+    "rise.recovery.start utc=1796019725 uptime=333310.83",
+    "rise.recovery.end utc=1796019744 uptime=333329.83",
+    "steady-moderate.start utc=1796019744 uptime=333329.84",
+    "steady-moderate.end.rc=1 utc=1796019744 uptime=333329.85",
+    "steady.recovery.start utc=1796019744 uptime=333329.85",
+    "steady.recovery.end utc=1796019763 uptime=333348.85",
+    "reverse-moderate.start utc=1796019763 uptime=333348.86",
+    "reverse-moderate.end.rc=1 utc=1796019763 uptime=333348.86",
+    "reverse-heavy.start utc=1796019763 uptime=333348.87",
+    "reverse-heavy.end.rc=1 utc=1796019763 uptime=333348.87",
+    "reverse.recovery.start utc=1796019763 uptime=333348.88",
+    "reverse.recovery.end utc=1796019782 uptime=333367.88",
+    "abrupt-heavy.start utc=1796019782 uptime=333367.88",
+    "abrupt-heavy.end.rc=1 utc=1796019782 uptime=333367.89",
+    "abrupt.recovery.start utc=1796019782 uptime=333367.90",
+    "abrupt.recovery.end utc=1796019801 uptime=333386.90"
+  ],
+  "post_rearm_echo_reply_bytes": [
+    1024,
+    1024,
+    1024
+  ],
+  "post_rearm_iperf_received_bytes": 131072
+}

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "wifi6-single-radio-roam", "seed": 101,
+    "client": {"wifi_generation": 6, "radios": 1, "mlo": false},
+    "event": "roam", "active_links": 1, "surviving_links": 0,
+    "before": {"capacity_mbps": [800], "delay_us": [1000]},
+    "after": {"capacity_mbps": [600, 900], "delay_us": [1000, 1000]},
+    "duration_us": 2000000, "event_at_us": 1000000, "recovery_us": 80000,
+    "packet_interval_us": 10000, "packet_bytes": 1500,
+    "queue_packets": 64, "buffer_packets": 64, "jitter_us": 100
+  },
+  {
+    "name": "wifi6-single-radio-small-buffer", "seed": 101,
+    "client": {"wifi_generation": 6, "radios": 1, "mlo": false},
+    "event": "roam", "active_links": 1, "surviving_links": 0,
+    "before": {"capacity_mbps": [800], "delay_us": [1000]},
+    "after": {"capacity_mbps": [600, 900], "delay_us": [1000, 1000]},
+    "duration_us": 2000000, "event_at_us": 1000000, "recovery_us": 80000,
+    "packet_interval_us": 10000, "packet_bytes": 1500,
+    "queue_packets": 64, "buffer_packets": 2, "jitter_us": 100
+  },
+  {
+    "name": "wifi7-one-radio-no-mlo-roam", "seed": 102,
+    "client": {"wifi_generation": 7, "radios": 1, "mlo": false},
+    "event": "roam", "active_links": 1, "surviving_links": 0,
+    "before": {"capacity_mbps": [1400], "delay_us": [900]},
+    "after": {"capacity_mbps": [1200, 1300], "delay_us": [900, 900]},
+    "duration_us": 2000000, "event_at_us": 1000000, "recovery_us": 50000,
+    "packet_interval_us": 10000, "packet_bytes": 1500,
+    "queue_packets": 64, "buffer_packets": 64, "jitter_us": 100
+  },
+  {
+    "name": "wifi7-two-radio-mlo-one-link-survives", "seed": 103,
+    "client": {"wifi_generation": 7, "radios": 2, "mlo": true},
+    "event": "link_loss", "active_links": 2, "surviving_links": 1,
+    "before": {"capacity_mbps": [2000, 1800], "delay_us": [800, 800]},
+    "after": {"capacity_mbps": [900, 900], "delay_us": [800, 800]},
+    "duration_us": 2000000, "event_at_us": 1000000, "recovery_us": 100000,
+    "packet_interval_us": 10000, "packet_bytes": 1500,
+    "queue_packets": 64, "buffer_packets": 64, "jitter_us": 100
+  },
+  {
+    "name": "wifi7-two-radio-mlo-no-link-survives", "seed": 104,
+    "client": {"wifi_generation": 7, "radios": 2, "mlo": true},
+    "event": "link_loss", "active_links": 2, "surviving_links": 0,
+    "before": {"capacity_mbps": [2000, 1800], "delay_us": [800, 800]},
+    "after": {"capacity_mbps": [900, 900], "delay_us": [800, 800]},
+    "duration_us": 2000000, "event_at_us": 1000000, "recovery_us": 100000,
+    "packet_interval_us": 10000, "packet_bytes": 1500,
+    "queue_packets": 64, "buffer_packets": 64, "jitter_us": 100
+  },
+  {
+    "name": "wifi7-two-radio-single-link-roam", "seed": 105,
+    "client": {"wifi_generation": 7, "radios": 2, "mlo": false},
+    "event": "roam", "active_links": 1, "surviving_links": 0,
+    "before": {"capacity_mbps": [1500], "delay_us": [900]},
+    "after": {"capacity_mbps": [1100, 1300], "delay_us": [900, 900]},
+    "duration_us": 2000000, "event_at_us": 1000000, "recovery_us": 65000,
+    "packet_interval_us": 10000, "packet_bytes": 1500,
+    "queue_packets": 64, "buffer_packets": 64, "jitter_us": 100
+  }
+]

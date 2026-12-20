@@ -1,0 +1,77 @@
+{
+  "results": {
+    "native": {
+      "positive_warnings": 4,
+      "positive_windows": 12,
+      "false_warnings": 4,
+      "quiet_windows": 32,
+      "eligible_episodes": 3,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "338775830.747325": 2380.747325003147,
+        "338835582.135995": 6132.1359949707985
+      }
+    },
+    "native_load": {
+      "positive_warnings": 2,
+      "positive_windows": 12,
+      "false_warnings": 7,
+      "quiet_windows": 32,
+      "eligible_episodes": 3,
+      "warned_episodes": 1,
+      "earliest_leads_ms": {
+        "338835582.135995": 4132.1359949707985
+      }
+    },
+    "seven_feature": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 32,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    },
+    "earlier_head": {
+      "positive_warnings": 4,
+      "positive_windows": 12,
+      "false_warnings": 9,
+      "quiet_windows": 32,
+      "eligible_episodes": 3,
+      "warned_episodes": 2,
+      "earliest_leads_ms": {
+        "338775830.747325": 2380.747325003147,
+        "338835582.135995": 6132.1359949707985
+      }
+    },
+    "no_alarm": {
+      "positive_warnings": 0,
+      "positive_windows": 12,
+      "false_warnings": 0,
+      "quiet_windows": 32,
+      "eligible_episodes": 3,
+      "warned_episodes": 0,
+      "earliest_leads_ms": {}
+    }
+  },
+  "role": "holdout",
+  "forecast_rows": 69,
+  "all_rf_rows": 76,
+  "independent_congestion_onsets": [
+    338775830.747325,
+    338801407.732976,
+    338835582.135995
+  ],
+  "outright_outages": [
+    338775550,
+    338777050
+  ],
+  "windows": {
+    "censored": 25,
+    "negative": 32,
+    "positive": 12
+  },
+  "service_attempts": 1500,
+  "rf_sha256": "70760cb91759bdeda91b02d5dded850efdfed802cadf509c71c707e3a938f110",
+  "service_sha256": "b5ebb91b2d9fd127c60eb361d7e19947eaacc38727de298d850f9afbaac05445"
+}

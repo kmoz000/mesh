@@ -1,0 +1,19 @@
+Mon Nov 30 06:29:06 UTC 2026
+342652.69 1341368.81
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+stage_absent
+scoped_rule_absent
+scoped_listeners_absent
+owned_processes_absent
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 579603913 bytes (82189791 packets)
+	TX: 2631036430 bytes (80740426 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+
+    inet 10.98.98.2/30 scope global wmbhsta0

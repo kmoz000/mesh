@@ -15,11 +15,11 @@
 # (lib/libc.so, usr/lib/libnl*, the vendor .so). Run tools/mkstubs.sh once after
 # refreshing vendor-sysroot.
 #
-# Usage: tools/build-cgo.sh [output-path]   (default: build/wmeshd-aarch64)
+# Usage: tools/build-cgo.sh [output-path]   (default: build/cameshd-aarch64)
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-OUT="${1:-build/wmeshd-aarch64}"
+OUT="${1:-build/cameshd-aarch64}"
 GO="${GO:-go}"
 SR="${SYSROOT:-$ROOT/vendor-sysroot}"
 STUB="$SR/stublib"

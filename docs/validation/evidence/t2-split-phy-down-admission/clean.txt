@@ -1,0 +1,38 @@
+protected_baseline_ok
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+phy0 ath0
+phy0 wifi0
+phy2 ath1
+phy2 wifi1
+phy2 wmbh1
+phy2 wmml1
+3
+e0:5d:54:4b:e6:d1
+44
+00:03:7f:12:15:15
+../br-service
+../../../platform/soc/28000000.pci/pci0001:00/0001:00:00.0/0001:01:00.0/ieee80211/phy0
+20
+00:03:7f:12:15:15
+../../ieee80211/phy0
+61
+02:03:7f:12:dd:df
+../br-lan
+../../../platform/soc/20000000.pci/pci0003:00/0003:00:00.0/0003:01:00.0/ieee80211/phy3
+24
+00:03:7f:12:41:41
+../../ieee80211/phy2
+45
+00:03:7f:12:41:41
+../br-service
+../../../platform/soc/10000000.pci/pci0002:00/0002:00:00.0/0002:01:00.0/ieee80211/phy2
+50
+06:03:7f:12:41:41
+../br-lan
+../../../platform/soc/10000000.pci/pci0002:00/0002:00:00.0/0002:01:00.0/ieee80211/phy2
+52
+0a:03:7f:12:41:41
+../wmmld0
+../../../platform/soc/10000000.pci/pci0002:00/0002:00:00.0/0002:01:00.0/ieee80211/phy2
+removed_private_stage

@@ -1,0 +1,28 @@
+boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+uptime=354875.91
+old_vif=absent
+daemon=absent
+csta6_ifindex=333
+csta6_mac=00:03:7f:12:1b:1b
+csta6_wds=csta6	get_wds:0
+csta6_info=	ifindex 333
+	addr 00:03:7f:12:1b:1b
+	mld_addr 00:00:00:00:00:00
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+csta6_link=Connected to 02:03:7f:12:dd:df (on csta6)
+	freq: 6595
+	signal: -41 dBm
+	rx bitrate: 4211.2 MBit/s
+	tx bitrate: 6376.0 MBit/s
+csta6_wpa=bssid=02:03:7f:12:dd:df
+freq=6595
+id=0
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=00:03:7f:12:1b:1b
+csta6_addr=333: csta6    inet 198.18.96.2/30 scope global csta6\       valid_lft forever preferred_lft forever
+csta6_route=198.18.96.1 from 198.18.96.2 dev csta6 uid 0
+    cache
+created_identity=ifindex=333 firmware_mac=00:03:7f:12:1b:1b linux_mac=00:03:7f:12:1b:1b vdev=[354835.588388] wlan: [10550:I:ANY] osifp_create_wlan_vap: VDEV Create 00:03:7f:12:1b:1b device=[354835.702096] dev:000000004d57e286, dev->name:csta6 osnetdev:00000000446d749f, allocated VP # 67
+guard_due=354976
+eth_carrier=1

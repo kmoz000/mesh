@@ -18,6 +18,6 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go build -trimpath -buildvcs=false -o bu
     python3 -c 'import runpy; print(runpy.run_path("tools/mesh3-l2-validate.py")["source_digest"]())'
     printf 'script_sha256='
     shasum -a 256 tools/routefailover-lab-inner.sh | awk '{print $1}'
-    docker run --rm --privileged -v "$PWD/build/routefailover-lab:/routefailover-lab:ro" -v "$PWD/tools/routefailover-lab-inner.sh:/lab.sh:ro" alpine:3.20 sh /lab.sh
+    docker run --rm --privileged -v "$PWD/build/routefailover-lab:/routefailover-lab:ro" -v "$PWD/tools/routefailover-lab-inner.sh:/lab.sh:ro" -v "$PWD/tools/routefailover-service-host-lab.sh:/host-lab.sh:ro" alpine:3.20 sh /lab.sh
 } > "$out"
 cat "$out"

@@ -1,0 +1,16 @@
+# Native routed 5 GHz client through a 6 GHz mesh backhaul
+
+A real QSDK T2 station transmitted on 5745 MHz/80 MHz to the other T2’s WPA3-SAE/PMF AP. The relay routed the original IPv4 packets over its existing 6595 MHz/160 MHz mesh backhaul to a dedicated iperf3 server bound to 10.98.98.1 on the root T2. The client lived in a separate network namespace on that root, used its own wireless station MAC and had a single server host route via the relay’s 5 GHz gateway. The destination and the client could communicate only through the relay. A temporary source-specific return rule sent the root server’s replies to the relay over the same 6 GHz interface. The test used MTU 1500, default TCP MSS and no tunnel or NAT. The 5 GHz radios admitted a fresh peer with the temporary 5000 Mbps TDMA setting previously checked in the direct-client A/B/A. The 6 GHz radio kept its existing settings. [Client address and route](evidence/t2-fronthaul5-routed6-2026-11-30/admission) · [Bound server and return policy](evidence/t2-fronthaul5-routed6-2026-11-30/server-ready) · [6 GHz peer, channel and bridge-port readback](evidence/t2-fronthaul5-routed6-2026-11-30/root-underlay)
+
+| Six-second unpaced TCP test | Receiver goodput | Loaded ICMP p95 | ICMP loss |
+| --- | ---: | ---: | ---: |
+| Single stream, client to root | 839.815 Mbps | 6.297 ms | 0/43 |
+| Single stream, root to client | 747.816 Mbps | 6.965 ms | 0/45 |
+| Four streams, client to root | **1034.582 Mbps** | 9.109 ms | 0/45 |
+| Four streams, root to client | **1001.848 Mbps** | 9.489 ms | 0/44 |
+
+Each direction ran independently. Four-stream upload delivered 779,632,160 bytes in 6.028579 s. Download delivered 751,400,504 bytes in 6.000116 s. The TCP senders reported zero retransmissions in all four runs. Three 1,472-byte IPv4 ICMP payloads also received replies. Concurrent latency samples used 56-byte ICMP payloads from the client, waiting 100 ms after each response or timeout. [Receiver bytes, durations and loss](evidence/t2-fronthaul5-routed6-2026-11-30/results.csv) · [Raw iperf, radio counters, RTTs and packet sizes](evidence/t2-fronthaul5-routed6-2026-11-30/bench)
+
+The root observed 28 distinct TCP SYN and SYN-ACK headers at the 5 GHz client endpoint. Every one matched a header at the physical 6 GHz root AP port and its bridge. The IP endpoints, TCP sequence and IP identifier matched, the Ethernet neighbors changed, and TTL decreased from 64 to 63 at the relay in each direction. Ethernet captured zero matching handshakes. These observations distinguish two-hop forwarding from delivery through a local route on the host that held both endpoint namespaces. [Per-header matches](evidence/t2-fronthaul5-routed6-2026-11-30/hops.csv) · [Recompute matches from capture text](evidence/t2-fronthaul5-routed6-2026-11-30/compare-hops.py)
+
+This experiment validates a manually provisioned, source-specific routed path on this T2 pair. The 5 GHz rate treatment used a bounded guard and applied before peer admission. The root main-table snapshots matched after cleanup. The dedicated firewall rules, policy route, listener, station, namespace, credentials and temporary TDMA setting were removed. [Restoration and scoped counters](evidence/t2-fronthaul5-routed6-2026-11-30/restored) · [Direct 5 GHz client comparison](t2-fronthaul5-real-station-2026-11-30.md)

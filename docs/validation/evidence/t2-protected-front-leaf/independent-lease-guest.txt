@@ -1,0 +1,6 @@
+Linux 6.6.110 aarch64 GNU/Linux
+ce31bdf0069943828dfc5d137f2b4199e6ab243fd33f582adca8cec62f1b57f0  /tmp/ca-rptr-tests/policy-write
+enabled: recovered=0 stale_apply_refused=1
+frozen-before-send: recovered=0 stale_apply_refused=1
+writer-died: recovered=0 stale_apply_refused=1
+primary killed after activation: independent deadline restored prior zero

@@ -1,0 +1,46 @@
+set -eu
+umask 077
+test ! -d raw
+test "$(cat air/ns-id)" = "$(stat -Lc '%d:%i' /var/run/netns/cawcli5)"
+test "$(cat air/ifindex)" = "$(cat /sys/class/net/csta5/ifindex)"
+test "$(dirname "$(readlink /proc/self/cwd)")" = /tmp
+mkdir -m700 raw
+start=$(cut -d. -f1 /proc/uptime)
+end=$((start+193))
+{
+ date -u; cat /proc/sys/kernel/random/boot_id; cat /proc/uptime; sha256sum ./cameshd ./synthetic.bundle ./probe
+ ip -n cawcli5 route get 198.18.88.4 from 198.18.88.5
+ iw dev csta5 info; iw dev csta5 link
+ printf 'collector_uptime=%s deadline_uptime=%s\n' "$start" "$end"
+} >raw/identity
+ip netns exec cawcli5 "$PWD/probe" client 1900 >raw/service.jsonl 2>raw/service.stderr &
+probe=$!; echo "$probe" >air/probe.pid
+(
+ while [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ]; do
+  echo "--- uptime=$(cut -d' ' -f1 /proc/uptime) utc_s=$(date +%s)"
+  iw dev csta5 link || :
+  wpa_cli -p "$PWD/air/ctrl" -i csta5 status | grep -E '^(wpa_state|bssid|freq|key_mgmt|address)=' || :
+  echo "rx=$(cat /sys/class/net/csta5/statistics/rx_bytes) tx=$(cat /sys/class/net/csta5/statistics/tx_bytes)"
+  sleep 1
+ done
+) >raw/link.log 2>&1 & link=$!
+(
+ seq=0
+ while [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ]; do
+  seq=$((seq+1))
+  id=$(printf '%03u' "$seq")
+  echo "start segment=$id uptime=$(cut -d' ' -f1 /proc/uptime) utc_s=$(date +%s)" >>raw/segments.log
+  ./cameshd predict-sample -interface csta5 -peer 06:03:7f:12:46:46 -model "$PWD/synthetic.bundle" -samples 105 >"raw/predict-$id.jsonl" 2>"raw/predict-$id.stderr" &
+  s=$!
+  while kill -0 "$s" 2>/dev/null && [ "$(cut -d. -f1 /proc/uptime)" -lt "$end" ]; do sleep 1; done
+  if kill -0 "$s" 2>/dev/null && [ "$(readlink /proc/$s/exe || :)" = "$PWD/cameshd" ]; then kill -TERM "$s" || :; fi
+  wait "$s" && code=0 || code=$?
+  echo "end segment=$id uptime=$(cut -d' ' -f1 /proc/uptime) utc_s=$(date +%s) rc=$code rows=$(wc -l <"raw/predict-$id.jsonl")" >>raw/segments.log
+  [ "$(cut -d. -f1 /proc/uptime)" -ge "$end" ] || sleep 1
+ done
+) & r=$!
+echo "collection_live $start $end pid=$probe"
+wait "$probe"; wait "$link"; wait "$r"
+cat raw/predict-*.jsonl >raw/rf.jsonl
+wc -l raw/rf.jsonl raw/service.jsonl
+date -u; cat /proc/uptime

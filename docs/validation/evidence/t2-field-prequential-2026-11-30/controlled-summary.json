@@ -1,0 +1,85 @@
+{
+  "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+  "excluded_fixture_teardown_attempts": 76,
+  "interface": "csta5",
+  "missing_rule_counters": 0,
+  "model_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+  "models": {
+    "always_healthy": {
+      "censored_warnings": 0,
+      "censored_windows": 9,
+      "eligible_onsets": 2,
+      "missed_onsets": 2,
+      "negative_observed_hours": 0.02666666666666667,
+      "negative_warnings": 0,
+      "negative_windows": 48,
+      "positive_warnings": 0,
+      "positive_windows": 8,
+      "unobservable_onsets": 0,
+      "warned_onsets": 0
+    },
+    "frozen": {
+      "censored_warnings": 3,
+      "censored_windows": 9,
+      "eligible_onsets": 2,
+      "missed_onsets": 2,
+      "negative_observed_hours": 0.02666666666666667,
+      "negative_warnings": 0,
+      "negative_windows": 48,
+      "positive_warnings": 0,
+      "positive_windows": 8,
+      "unobservable_onsets": 0,
+      "warned_onsets": 0
+    },
+    "preupdate_student": {
+      "censored_warnings": 3,
+      "censored_windows": 9,
+      "eligible_onsets": 2,
+      "missed_onsets": 2,
+      "negative_observed_hours": 0.02666666666666667,
+      "negative_warnings": 0,
+      "negative_windows": 48,
+      "positive_warnings": 0,
+      "positive_windows": 8,
+      "unobservable_onsets": 0,
+      "warned_onsets": 0
+    },
+    "previous_teacher": {
+      "censored_warnings": 2,
+      "censored_windows": 9,
+      "eligible_onsets": 2,
+      "missed_onsets": 2,
+      "negative_observed_hours": 0.02666666666666667,
+      "negative_warnings": 0,
+      "negative_windows": 48,
+      "positive_warnings": 0,
+      "positive_windows": 8,
+      "unobservable_onsets": 0,
+      "warned_onsets": 0
+    }
+  },
+  "peer": "06:03:7f:12:46:46",
+  "provenance": "controlled",
+  "rf_presence_masks": {
+    "995": 65
+  },
+  "rf_sessions": 3,
+  "rf_trace_sha256": [
+    "a09cec274cd768d779ca3107bf9308b357eb0f759654431ae4703afe56703f7d",
+    "ce6418053a6c0f7ca35ffcdc2de0b16bdf65b46b8dd9001f90c06d7a276bb8ee",
+    "7ef195108f82dd5a50326bcb4da9b830315fe1042748c62e22fe5b512d8cc461"
+  ],
+  "role": "holdout",
+  "scored_rf": 65,
+  "service_onset_uptime_ms": [
+    319650560,
+    319713660
+  ],
+  "service_sha256": "381d90d930032798eaecdb33c94d32a3b64deb18168fda20460b08e75eb0db0a",
+  "service_stop_uptime_ms": 319734280.0,
+  "windows": {
+    "censored": 9,
+    "negative": 48,
+    "positive": 8
+  }
+}

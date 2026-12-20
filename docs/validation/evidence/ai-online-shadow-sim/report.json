@@ -1,0 +1,43 @@
+{
+  "evidence": "synthetic adapter and probe replay only",
+  "reproduce": "go test ./internal/predict -run 'TestSyntheticAdaptationCleanAndAdversarialHoldout|TestShadowAdapt' -v",
+  "test_source_sha256": "6b29671086c35ad6a3df0bd17e87c70b2003c1ffd919f22c7ed4d297916f6b4d",
+  "candidate_updates": 3,
+  "suspected_attack_updates_refused": 3,
+  "frozen_clean_holdout": {
+    "correct_before": 4,
+    "correct_after": 4,
+    "total": 4
+  },
+  "separate_adversarial_indistinguishable_holdout": {
+    "correct_before": 2,
+    "correct_after": 2,
+    "total": 4
+  },
+  "missing_gps_verified_update_test": "passed; GPS was provenance, independent traffic was the label",
+  "other_refusal_tests": [
+    "injected fault",
+    "model-influenced action",
+    "missing action journal",
+    "recorded radio action",
+    "journal coverage gap",
+    "probe route missing",
+    "missing retry counter",
+    "wrong peer",
+    "wrong source",
+    "deterministic/probe disagreement",
+    "single-loss negative",
+    "ambiguous uptime bound",
+    "replayed outcome",
+    "tampered persistent state",
+    "absent journal event list",
+    "reply after measured deadline",
+    "overlapping clock uncertainty",
+    "degradation-logit holdout regression",
+    "outage improvement masking healthy regression",
+    "unknown external action owners",
+    "legacy unspecified action coverage"
+  ],
+  "field_accuracy_qualified": false,
+  "limitation": "Hand-built strict-profile probe and action-journal fixtures and 4-row holdouts do not estimate field recall, attack attribution, calibration or router-day false alarms. No trusted live action-journal producer or training integration exists."
+}

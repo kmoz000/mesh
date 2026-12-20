@@ -1,0 +1,996 @@
+{
+  "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+  "interface": "caplpoaimel1",
+  "missing_counters": 0,
+  "model_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+  "models": {
+    "always_healthy": {
+      "false_warnings_per_observed_hour": 0.0,
+      "negative_hours": 0.01611111111111111,
+      "negative_warnings": 0,
+      "onsets_missed": 3,
+      "onsets_unobservable": 0,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 3,
+      "positive_warnings": 0
+    },
+    "frozen": {
+      "false_warnings_per_observed_hour": 0.0,
+      "negative_hours": 0.01611111111111111,
+      "negative_warnings": 0,
+      "onsets_missed": 3,
+      "onsets_unobservable": 0,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 3,
+      "positive_warnings": 0
+    },
+    "preupdate_student": {
+      "false_warnings_per_observed_hour": 0.0,
+      "negative_hours": 0.01611111111111111,
+      "negative_warnings": 0,
+      "onsets_missed": 3,
+      "onsets_unobservable": 0,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 3,
+      "positive_warnings": 0
+    },
+    "previous_teacher": {
+      "false_warnings_per_observed_hour": 0.0,
+      "negative_hours": 0.01611111111111111,
+      "negative_warnings": 0,
+      "onsets_missed": 3,
+      "onsets_unobservable": 0,
+      "onsets_warned": 0,
+      "onsets_with_eligible_rf": 3,
+      "positive_warnings": 0
+    }
+  },
+  "outcome": "rolling_congestion",
+  "peer": "06:03:7f:12:46:46",
+  "provenance": {
+    "excluded_fixture_teardown_attempts": 0,
+    "kind": "controlled",
+    "model_path": "internal/predict/rule_student.bundle",
+    "service_destination": "198.18.88.2:5206",
+    "service_interface": "caplpoaimel1",
+    "service_path": "/tmp/camesh-native-procd/docs/validation/evidence/t2-native-demand-rc-cohort-2026-11-30/service.jsonl.gz",
+    "service_sha256": "c9154adb035d776b62c50f4f9d76976f926fc063c77fa565b054053c50157013",
+    "service_source": "198.18.88.1",
+    "service_stop_uptime_ms": null,
+    "trace_path": "/tmp/camesh-native-procd/docs/validation/evidence/t2-native-demand-rc-cohort-2026-11-30/rf.jsonl.gz"
+  },
+  "rf_presence_masks": {
+    "995": 69
+  },
+  "rf_sha256": "4c0542ed7411008c0171a1aeefbe910dc03ea5b738c98455678c98c0e77bd84f",
+  "rf_warmup_rows": 7,
+  "role": "holdout",
+  "scored_rf": 69,
+  "service_attempts": 1500,
+  "service_onset_uptime_ms": [
+    347984201.80239,
+    348009289.659644,
+    348041802.392099
+  ],
+  "service_onsets": 3,
+  "service_outage_onset_uptime_ms": [
+    348012070
+  ],
+  "service_sha256": "c9154adb035d776b62c50f4f9d76976f926fc063c77fa565b054053c50157013",
+  "window_rows": [
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 8,
+      "teacher": 0,
+      "uptime_ms": 347954680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 9,
+      "teacher": 0,
+      "uptime_ms": 347956680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 10,
+      "teacher": 0,
+      "uptime_ms": 347958680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 11,
+      "teacher": 0,
+      "uptime_ms": 347960680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 12,
+      "teacher": 0,
+      "uptime_ms": 347962680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 13,
+      "teacher": 0,
+      "uptime_ms": 347964680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 14,
+      "teacher": 0,
+      "uptime_ms": 347966680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 15,
+      "teacher": 0,
+      "uptime_ms": 347968680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 16,
+      "teacher": 0,
+      "uptime_ms": 347970680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 17,
+      "teacher": 0,
+      "uptime_ms": 347972680
+    },
+    {
+      "onset_uptime_ms": 347984201.80239,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 18,
+      "teacher": 0,
+      "uptime_ms": 347974680
+    },
+    {
+      "onset_uptime_ms": 347984201.80239,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 19,
+      "teacher": 0,
+      "uptime_ms": 347976680
+    },
+    {
+      "onset_uptime_ms": 347984201.80239,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 20,
+      "teacher": 0,
+      "uptime_ms": 347978680
+    },
+    {
+      "onset_uptime_ms": 347984201.80239,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 21,
+      "teacher": 0,
+      "uptime_ms": 347980680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 22,
+      "teacher": 0,
+      "uptime_ms": 347982680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 23,
+      "teacher": 0,
+      "uptime_ms": 347984680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 24,
+      "teacher": 0,
+      "uptime_ms": 347986680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 25,
+      "teacher": 0,
+      "uptime_ms": 347988680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 26,
+      "teacher": 0,
+      "uptime_ms": 347990680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 27,
+      "teacher": 0,
+      "uptime_ms": 347992680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 28,
+      "teacher": 0,
+      "uptime_ms": 347994680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 29,
+      "teacher": 0,
+      "uptime_ms": 347996680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 30,
+      "teacher": 0,
+      "uptime_ms": 347998680
+    },
+    {
+      "onset_uptime_ms": 348009289.659644,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 31,
+      "teacher": 0,
+      "uptime_ms": 348000680
+    },
+    {
+      "onset_uptime_ms": 348009289.659644,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 32,
+      "teacher": 0,
+      "uptime_ms": 348002680
+    },
+    {
+      "onset_uptime_ms": 348009289.659644,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 33,
+      "teacher": 0,
+      "uptime_ms": 348004680
+    },
+    {
+      "onset_uptime_ms": 348009289.659644,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 34,
+      "teacher": 0,
+      "uptime_ms": 348006680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 35,
+      "teacher": 0,
+      "uptime_ms": 348008680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 36,
+      "teacher": 0,
+      "uptime_ms": 348010680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 37,
+      "teacher": 0,
+      "uptime_ms": 348012680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 38,
+      "teacher": 0,
+      "uptime_ms": 348014680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 39,
+      "teacher": 0,
+      "uptime_ms": 348016680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 40,
+      "teacher": 0,
+      "uptime_ms": 348018680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 41,
+      "teacher": 0,
+      "uptime_ms": 348020680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 42,
+      "teacher": 0,
+      "uptime_ms": 348022680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 43,
+      "teacher": 0,
+      "uptime_ms": 348024680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 44,
+      "teacher": 0,
+      "uptime_ms": 348026680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 45,
+      "teacher": 0,
+      "uptime_ms": 348028680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 46,
+      "teacher": 0,
+      "uptime_ms": 348030680
+    },
+    {
+      "onset_uptime_ms": 348041802.392099,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 47,
+      "teacher": 0,
+      "uptime_ms": 348032680
+    },
+    {
+      "onset_uptime_ms": 348041802.392099,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 48,
+      "teacher": 0,
+      "uptime_ms": 348034680
+    },
+    {
+      "onset_uptime_ms": 348041802.392099,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 49,
+      "teacher": 0,
+      "uptime_ms": 348036680
+    },
+    {
+      "onset_uptime_ms": 348041802.392099,
+      "outcome": "positive",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 50,
+      "teacher": 0,
+      "uptime_ms": 348038680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 51,
+      "teacher": 0,
+      "uptime_ms": 348040680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 52,
+      "teacher": 0,
+      "uptime_ms": 348042680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 53,
+      "teacher": 0,
+      "uptime_ms": 348044680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 54,
+      "teacher": 0,
+      "uptime_ms": 348046680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 55,
+      "teacher": 0,
+      "uptime_ms": 348048680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 56,
+      "teacher": 0,
+      "uptime_ms": 348050680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 57,
+      "teacher": 0,
+      "uptime_ms": 348052680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 58,
+      "teacher": 0,
+      "uptime_ms": 348054680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 59,
+      "teacher": 0,
+      "uptime_ms": 348056680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 60,
+      "teacher": 0,
+      "uptime_ms": 348058680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 61,
+      "teacher": 0,
+      "uptime_ms": 348060680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 62,
+      "teacher": 0,
+      "uptime_ms": 348062680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 63,
+      "teacher": 0,
+      "uptime_ms": 348064680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 64,
+      "teacher": 0,
+      "uptime_ms": 348066680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 65,
+      "teacher": 0,
+      "uptime_ms": 348068680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 66,
+      "teacher": 0,
+      "uptime_ms": 348070680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 67,
+      "teacher": 0,
+      "uptime_ms": 348072680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 68,
+      "teacher": 0,
+      "uptime_ms": 348074680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 69,
+      "teacher": 0,
+      "uptime_ms": 348076680
+    },
+    {
+      "outcome": "negative",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 70,
+      "teacher": 0,
+      "uptime_ms": 348078680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 71,
+      "teacher": 0,
+      "uptime_ms": 348080680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 72,
+      "teacher": 0,
+      "uptime_ms": 348082680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 73,
+      "teacher": 0,
+      "uptime_ms": 348084680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 74,
+      "teacher": 0,
+      "uptime_ms": 348086680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 75,
+      "teacher": 0,
+      "uptime_ms": 348088680
+    },
+    {
+      "outcome": "censored_service_or_lead",
+      "presence_mask": 995,
+      "scores": {
+        "always_healthy": 0,
+        "frozen": 0,
+        "preupdate_student": 0,
+        "previous_teacher": 0
+      },
+      "sequence": 76,
+      "teacher": 0,
+      "uptime_ms": 348090680
+    }
+  ],
+  "windows": {
+    "censored": 28,
+    "negative": 29,
+    "positive": 12
+  }
+}

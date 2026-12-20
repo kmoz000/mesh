@@ -1,0 +1,2 @@
+BSS_ENABLED iface=capbfclpfhb1 bssid=06:03:7f:12:15:15 frequency=2417 beacon=100 key_mgmt=SAE required_pmf_config=2 bridge=none
+ENDPOINT iface=capbfclpfhb1 src=198.18.88.1 dst=198.18.88.2 bssid=06:03:7f:12:15:15 device=crb1be631eb

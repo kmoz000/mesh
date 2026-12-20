@@ -1,0 +1,22 @@
+Sun Nov 29 06:22:45 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+84e97037b342a1e6e0a0699fba1e392f51538d6498d28d27c8d637841c40039d  /etc/config/network
+2a8ee46cb71d8137b8598d430c9c4283c856b3d0687ceb85936138ad58a5b8bd  /etc/config/dhcp
+192.168.200.2
+3
+249
+123: br-lan    inet 192.168.200.2/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+192.168.200.2
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+10.255.255.38 from 10.255.255.39 dev wantastic0 uid 0 
+    cache 
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 65942 bytes (841 packets)
+	TX: 65015 bytes (849 packets)
+guard_active=absent
+old_lan_hook=absent
+temp_probe=absent

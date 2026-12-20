@@ -1,0 +1,26 @@
+agent=A uplink=causta parent=02:ca:77:42:00:0c
+agent=B uplink=cubsta parent=02:ca:77:42:00:1c
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+Not connected.
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+station=42:00:00:00:00:00 upstream_bss=wmbh0 bridge_source=02:b5:10:c6:e8:4a child=wmbh0.sta1 ifindex=8 reverse_source=198.18.56.1 reverse_peer=198.18.56.2 replies=2/2
+198.18.56.2 from 198.18.56.1 dev ca-c-end uid 0 
+2 packets transmitted, 2 received, 0% packet loss, time 207ms
+198.18.56.2 dev ca-c-end lladdr 02:b5:10:c6:e8:4a DELAY 
+02:b5:10:c6:e8:4a dev wmbh0.sta1 master br-c 
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+station=02:00:00:00:01:00 upstream_bss=wmbh1 bridge_source=02:b5:10:c6:e8:4a child=wmbh1.sta1 ifindex=9 reverse_source=198.18.56.1 reverse_peer=198.18.56.2 replies=2/2
+198.18.56.2 from 198.18.56.1 dev ca-c-end uid 0 
+2 packets transmitted, 2 received, 0% packet loss, time 202ms
+198.18.56.2 dev ca-c-end lladdr 02:b5:10:c6:e8:4a REACHABLE 
+02:b5:10:c6:e8:4a dev wmbh1.sta1 master br-c 
+stale_parent_path_rejected
+pre_set {name=cawds26 ifindex=12 phy=122 type=2 mac=02:00:00:00:03:00 fouraddr=on} admin=down unassociated=true
+post_verify {name=cawds26 ifindex=12 phy=122 type=2 mac=02:00:00:00:03:00 fouraddr=on} admin=down unassociated=true
+phase=a bssid=02:ca:77:42:00:0a station=02:00:00:00:03:00 forwarded=02:b5:10:c6:e8:4a source=198.18.56.2 destination=198.18.56.1 replies=2/2
+phase=b bssid=02:ca:77:42:00:0b station=02:00:00:00:03:00 forwarded=02:b5:10:c6:e8:4a source=198.18.56.2 destination=198.18.56.1 replies=2/2
+shared_policy_read_on_all_three_vifs_before_each_transition
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+leaf_stopped_with_foreground_frozen_both_upstreams_still_authorized

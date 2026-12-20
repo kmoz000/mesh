@@ -1,0 +1,15 @@
+d601edcebadcfd13cdb52f9743b8867bc981ce0323e54daa0576298ced34ebd7  vif
+ea850862469a017c35068491759fe7d4e2728cdfd6a9aa3ec16f24a06f8050c8  cameshd
+e3653e7740297efc677619630c36a069e1bdab278cf5a553c65ecfda25deb44d  probe
+53a7b5321e63ccf3e439e04eb69d6a54e622de968ec945e2f73ee050b40e5e76  plan
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+cameshd v0.2.0-rc.1
+stock_frequency=5745 op_class=128 beacon=100 center=155 fallback=reachable
+0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35

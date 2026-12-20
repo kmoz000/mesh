@@ -1,0 +1,24 @@
+Successfully initialized wpa_supplicant
+PING 198.18.78.1 (198.18.78.1) from 198.18.78.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.050/0.050/0.050/0.000 ms
+Configuration file: Reading configuration file '/tmp/vlab-mlo/backup-ap.conf'
+single0: interface state UNINITIALIZED->ENABLED
+single0: AP-ENABLED 
+Successfully initialized wpa_supplicant
+198.18.78.1 from 198.18.78.2 dev mld0 uid 0 
+    cache 
+198.18.78.1 from 198.18.79.2 via 198.18.79.1 dev single0 table 210 uid 0 
+    cache 
+PING 198.18.78.1 (198.18.78.1) from 198.18.78.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.201/0.201/0.201/0.000 ms
+PING 198.18.78.1 (198.18.78.1) from 198.18.79.2 : 56(84) bytes of data.
+
+--- 198.18.78.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.121/0.121/0.121/0.000 ms

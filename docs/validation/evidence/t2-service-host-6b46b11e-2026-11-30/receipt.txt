@@ -1,0 +1,22 @@
+GOARCH=arm64
+GOOS=linux
+vcs.revision=6b46b11ec3e14211c40d62ff714f065d31871fbc
+vcs.modified=false
+e95deed9acd9dd05669494682e44e834ea157269fbd8a4d5cd38e77c39c44f83  runner
+fa18cf58f184c200e70109d1123d42efafc9af56b5b33ea7a2e137a66903e19e  lab.sh
+exit_code=0
+ping_sent=14 ping_received=14
+a4dc449673e5a1ce8ef38a26b252c8b1f1db1015ea9f063e4dc611f6b3f67002  before
+a4dc449673e5a1ce8ef38a26b252c8b1f1db1015ea9f063e4dc611f6b3f67002  after
+temporary_stage_removed
+1
+192.168.24.252 dev eth0 src 192.168.24.250 uid 0
+    cache
+default_route
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.250
+daemon_pids
+wmeshd 5242
+hostapd 5944 5941 2367
+wpa_supplicant 2381
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+The matching snapshot hashes cover kernel boot, host default, daemon PIDs, wireless and mesh config hashes, radio interfaces/channels, the serving protected association, and the empty namespace inventory. All route changes ran on virtual links inside private namespaces.

@@ -1,0 +1,38 @@
+1796018298
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+phy#2 (self-managed)
+country US: DFS-FCC
+	(2402 - 2472 @ 40), (6, 30), (N/A), AUTO-BW
+	(5170 - 5330 @ 160), (6, 24), (N/A), AUTO-BW
+	(5490 - 5730 @ 240), (6, 24), (N/A), AUTO-BW
+	(5735 - 5895 @ 160), (6, 30), (N/A), AUTO-BW
+	(5925 - 7125 @ 320), (N/A, 30), (N/A), NO-OUTDOOR, AUTO-BW
+
+phy#0 (self-managed)
+			Supported Channel Width: 160 MHz
+				HE160/HE80+80/5GHz
+			EHT TX/RX MCS and NSS set 160 MHz
+			* 5180 MHz [36] (24.0 dBm)
+			* 5260 MHz [52] (24.0 dBm)
+			* 5320 MHz [64] (24.0 dBm)
+			* 5500 MHz [100] (24.0 dBm)
+			* 5580 MHz [116] (24.0 dBm)
+			* 5640 MHz [128] (24.0 dBm)
+			* 5720 MHz [144] (24.0 dBm)
+			* 5745 MHz [149] (30.0 dBm)
+			* 5825 MHz [165] (30.0 dBm)
+		   total <= 17, #channels <= 1, STA/AP BI must match, radar detect widths: { 20 MHz (no HT), 20 MHz, 40 MHz, 80 MHz }
+	wiphy 2
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+state=ENABLED
+freq=5580
+secondary_channel=1
+bssid[0]=00:03:7f:12:46:46
+num_sta[0]=0
+ath1	get_DFS_enable:1
+ath1	get_DFS_support:1
+ath1	get_dfsdomain:1
+ath1	get_cac_state:0
+ath1	get_no_wradar:0
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 

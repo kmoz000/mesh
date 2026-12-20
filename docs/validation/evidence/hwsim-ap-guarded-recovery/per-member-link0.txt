@@ -1,0 +1,45 @@
+local=198.18.80.2:58645 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+fault uptime=15339.70 utc=2026-11-30T13:32:58Z
+OK
+fallback_selected uptime=15341.50 utc=2026-11-30T13:33:00Z
+local=198.18.78.2:51287 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+foreground_exit=0
+controller_done uptime=15343.17 utc=2026-11-30T13:33:02Z
+owned_mld_members_reset_verified
+198.18.87.1 from 198.18.78.2 via 198.18.78.1 dev single0 uid 0
+    cache
+valid=0x3 active=0x3
+local=198.18.79.2:42845 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+final uptime=15355.81 utc=2026-11-30T13:33:14Z
+state=ENABLED
+num_links=2
+link_id=0
+link_addr=02:00:00:aa:00:00
+num_sta[0]=1
+02:00:00:00:01:00
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE][EHT]
+state=ENABLED
+num_links=2
+link_id=1
+link_addr=02:00:00:aa:00:01
+num_sta[0]=1
+02:00:00:00:01:00
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE][EHT]
+valid_links=0x3
+active_links=0x3
+	Link 0 BSSID 02:00:00:aa:00:00
+	Link 1 BSSID 02:00:00:aa:00:01
+local=198.18.80.2:51347 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+198.18.87.1 from 198.18.78.2 via 198.18.78.1 dev mld0 uid 0
+198.18.87.1 from 198.18.78.2 via 198.18.78.1 dev mld0 uid 0
+    cache
+local=198.18.78.2:46711 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+
+--- 192.0.2.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1033ms
+rtt min/avg/max/mdev = 0.013/0.017/0.021/0.004 ms
+b22138f4ccdedd0bc2e9d22f15022b03bde2b6ae412de6f3a499824f119f0214  /tmp/cameshd-ap-guarded
+2026-11-30T13:33:00.443629881Z verified_fallback_held
+2026-11-30T13:33:14.760946213Z primary_service_verified_after_return
+probe_summary {"target":"198.18.87.1","source":"198.18.78.2","started_at":"2026-11-30T13:32:58.738176144Z","boot_id":"84adbd56-c435-4a8b-b3db-780c854accfb","started_uptime_ms":15339710,"uptime_anchor_error_ms":10,"interval_ms":50,"reply_wait_ms":1000,"sent":700,"received":667,"lost":33,"loss_percent":4.714285714285714,"longest_no_reply_run":33}

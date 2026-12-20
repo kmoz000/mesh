@@ -1,0 +1,17 @@
+350585.49 1372814.07
+350728
+1736
+ea850862469a017c35068491759fe7d4e2728cdfd6a9aa3ec16f24a06f8050c8  /proc/1736/exe
+61
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+connected_time=3527
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+10.98.98.2 dev br-lan lladdr 00:03:7f:12:1b:1b REACHABLE
+00:03:7f:12:1b:1b dev wmbh0 master br-lan
+1
+64 bytes from 10.98.98.2: seq=106 ttl=64 time=1.830 ms
+64 bytes from 10.98.98.2: seq=107 ttl=64 time=2.897 ms

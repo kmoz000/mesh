@@ -55,6 +55,12 @@ func TestMLOState(t *testing.T) {
 		{"both links", map[string]string{"wmbhml0": partner, "wmbhml1": done}, "wmbhml1", 2, true, false},
 		{"stale associated partner from T2", map[string]string{"wmbhml0": stalePartner, "wmbhml1": done}, "wmbhml1", 1, false, false},
 		{"missing partner frequency", map[string]string{"wmbhml0": "bssid=02:03:7f:12:cd:cf\nwpa_state=ASSOCIATED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"partner on wrong channel", map[string]string{"wmbhml0": "bssid=02:03:7f:12:cd:cf\nfreq=5955\nwpa_state=ASSOCIATED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"partner on other network", map[string]string{"wmbhml0": "bssid=02:03:7f:12:cd:cf\nfreq=6595\nssid=guest\nwpa_state=ASSOCIATED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"partner missing BSSID", map[string]string{"wmbhml0": "freq=6595\nwpa_state=ASSOCIATED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"partner invalid BSSID", map[string]string{"wmbhml0": "bssid=ff:ff:ff:ff:ff:ff\nfreq=6595\nwpa_state=ASSOCIATED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
+		{"primary on wrong channel", map[string]string{"wmbhml0": partner, "wmbhml1": "bssid=02:03:7f:12:56:57\nfreq=6595\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"}, "", 0, false, true},
+		{"primary missing BSSID", map[string]string{"wmbhml0": partner, "wmbhml1": "freq=5955\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"}, "", 0, false, true},
 		{"stale completed primary", map[string]string{"wmbhml0": stalePartner, "wmbhml1": "bssid=02:03:7f:12:56:57\nfreq=0\nssid=wmesh-mlo\nwpa_state=COMPLETED\n"}, "", 0, false, true},
 		{"one link", map[string]string{"wmbhml0": "wpa_state=DISCONNECTED\n", "wmbhml1": done}, "wmbhml1", 1, false, false},
 		{"handshake", map[string]string{"wmbhml0": partner, "wmbhml1": "wpa_state=4WAY_HANDSHAKE\n"}, "", 0, false, true},
@@ -70,5 +76,9 @@ func TestMLOState(t *testing.T) {
 	}
 	if st := mloState(cfg, cases[0].status); st.Active[0] != "wmbhml1" || st.PeerBSSIDs["wmbhml0"] != "02:03:7f:12:cd:cf" {
 		t.Errorf("primary must lead the active list and partner BSSIDs be kept: %+v", st)
+	}
+	cfg.Links[0].FreqMHz = 0
+	if st := mloState(cfg, map[string]string{"wmbhml0": "bssid=02:03:7f:12:cd:cf\nfreq=5745\nwpa_state=ASSOCIATED\n", "wmbhml1": done}); !st.Complete(2) {
+		t.Errorf("scan-based link rejected an observed channel: %+v", st)
 	}
 }

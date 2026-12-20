@@ -1,0 +1,4 @@
+	addr 06:03:7f:12:46:46
+	mld_addr 00:00:00:00:00:00
+	type AP
+	channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz

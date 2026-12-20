@@ -1,0 +1,14 @@
+# Recovering a routed service from intermittent MLO forwarding loss
+
+A T2-independent OpenWrt ARM64 radio simulation compared the earlier `f2d624d` service monitor with the monitor in `a52ecd0`. Both began with a working two-member MLD and an independently associated standby radio. The client and service ran in different network namespaces. The simulated AP dropped two of every three incoming TCP SYNs to the service on the MLD and two of every three independent ICMP probes on the same path. The standby was unaffected. This tests intermittent forwarding loss while the MLD stays associated. The packet filter did not simulate the physical cause of that loss.
+
+| Service monitor | Action | Independent probes following fault onset | Independent replies after monitor exit |
+|---|---|---:|---:|
+| Previous build | Remained on MLD until observation timed out | 99 / 297 | 27 / 79 |
+| Updated build | Moved the dedicated service address and route to the standby and verified TCP service within 3.89 s of fault insertion | 245 / 297 | 219 / 219 |
+
+Each run sent 320 source-bound ICMP probes at 50 ms intervals. The counts exclude starts within 20 ms of the relevant event to cover clock-anchor uncertainty. Before migration the updated monitor detected intermittent loss, saw a primary success on its final check and deferred the move. On a subsequent check, two standby TCP connections succeeded and the primary failed again. After migration, the MLD still reported both BSSIDs; the dedicated address routed through the separate standby station. This result does not measure survival on an individual MLO member. [Previous trace](evidence/mlo-partial-service-2026-11-30/before.log) · [Updated trace](evidence/mlo-partial-service-2026-11-30/after.log) · [Previous probes](evidence/mlo-partial-service-2026-11-30/before.json.gz) · [Updated probes](evidence/mlo-partial-service-2026-11-30/after.json.gz)
+
+The monitor retains its three-consecutive-miss response for complete outages. For intermittent loss it now requires four failed connections in the most recent six, including the latest, followed by two successful source-bound standby checks, fresh association and route ownership readback, and another primary failure before the move. A failed post-move service check triggers the existing rollback.
+
+To reproduce, start the repository's disposable OpenWrt radio guest and install `tools/vlab/mlo-service-fallback.sh`, `tools/vlab/mlo-survivor.sh` and the ARM64 `tools/t2-probe` under `/root`. Cross-build `./cmd/wmeshd` at both revisions with `CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags='-s -w'`. Install the resulting executables as `/root/ca-before` and `/root/ca-after`. Run the [comparison script](evidence/mlo-partial-service-2026-11-30/trial.sh) once with argument `before` and once with `after` inside the guest. It resets the radio fixture between arms.

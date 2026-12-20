@@ -1,0 +1,60 @@
+{
+  "train_seed": 61521,
+  "test_seed": 71343,
+  "init_seed": 1024,
+  "numpy_version": "2.5.5",
+  "train_episodes": 1800,
+  "holdout_episodes": 600,
+  "ticks": 120,
+  "train_class_counts": [
+    166850,
+    13752,
+    3496
+  ],
+  "holdout_ready_rows": 67800,
+  "bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "payload_sha256": "5431a4f5d13947360ce5b4618f6fdd0913119cfa703486d782a7e3e97253266e",
+  "by_scenario": {
+    "stable": {
+      "events": 0,
+      "hits": 0,
+      "false_alerts": 0,
+      "late_alerts": 0
+    },
+    "fade": {
+      "events": 223,
+      "hits": 53,
+      "false_alerts": 35,
+      "late_alerts": 109
+    },
+    "interference": {
+      "events": 0,
+      "hits": 0,
+      "false_alerts": 0,
+      "late_alerts": 0
+    },
+    "congestion": {
+      "events": 0,
+      "hits": 0,
+      "false_alerts": 0,
+      "late_alerts": 0
+    },
+    "abrupt_loss": {
+      "events": 100,
+      "hits": 0,
+      "false_alerts": 0,
+      "late_alerts": 0
+    },
+    "idle": {
+      "events": 0,
+      "hits": 0,
+      "false_alerts": 0,
+      "late_alerts": 0
+    }
+  },
+  "false_alerts": 35,
+  "healthy_exposure_seconds": 123364,
+  "false_alerts_per_router_day": 24.51282383839694,
+  "median_warning_seconds": 4.0,
+  "late_alerts": 109
+}

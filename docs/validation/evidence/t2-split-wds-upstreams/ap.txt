@@ -1,0 +1,26 @@
+ifname=ath5
+bssid=06:03:7f:12:83:83
+five_ifname=ath4
+five_bssid=06:03:7f:12:46:46
+ath5: AP-ENABLED 
+ath5: STA 06:03:7f:12:15:15 IEEE 802.11: associated (aid 1)
+ath5: AP-STA-CONNECTED 06:03:7f:12:15:15
+ath5: STA 06:03:7f:12:15:15 WPA: pairwise key handshake completed (RSN)
+ath5: WDS-STA-INTERFACE-ADDED ifname=ath5.sta1 sta_addr=06:03:7f:12:15:15
+ath5: AP-STA-DISCONNECTED 06:03:7f:12:15:15
+ath5: WDS-STA-INTERFACE-REMOVED ifname=ath5.sta1 sta_addr=06:03:7f:12:15:15
+ath5: AP-DISABLED 
+ath4: AP-ENABLED 
+ath4: STA 0e:03:7f:12:41:41 IEEE 802.11: associated (aid 1)
+ath4: AP-STA-CONNECTED 0e:03:7f:12:41:41
+ath4: STA 0e:03:7f:12:41:41 WPA: pairwise key handshake completed (RSN)
+ath4: WDS-STA-INTERFACE-ADDED ifname=ath4.sta1 sta_addr=0e:03:7f:12:41:41
+ath4: AP-STA-DISCONNECTED 0e:03:7f:12:41:41
+ath4: WDS-STA-INTERFACE-REMOVED ifname=ath4.sta1 sta_addr=0e:03:7f:12:41:41
+ath4: AP-DISABLED 
+aligned freq=2417 width=20
+restored freq=2462 width=20
+file=trial/restored
+aligned freq=5745 width=80
+restored freq=5580 width=80
+file=trial/restored

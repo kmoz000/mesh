@@ -1,0 +1,27 @@
+# T2 four-address backhaul feasibility: live read-only audit
+
+Read-only commands on the root (`10.255.255.38`, serial ending `0506`) and relay (`10.255.255.39`, serial ending `023A`) on 2026-11-29. No radio, bridge, firewall, or DHCP setting was changed for this audit. The finding applies to this QSDK T2 pair; it is not a general claim about all Wi-Fi 6/7 hardware.
+
+| Item | Root | Relay |
+| --- | --- | --- |
+| Active 6 GHz backhaul | `wmbh0`, AP on phy3, BSSID `02:03:7f:12:dd:df`, 6595 MHz/160, bridge port of `br-lan` | `wmbhsta0`, managed on phy3, associated to that BSSID, 6595 MHz/160, address `10.98.98.2/30`, **outside** `br-lan` |
+| 5 GHz backhaul candidate | `wmbh1`, AP on phy2, BSSID `06:03:7f:12:41:41`, 5745 MHz/80, bridge port of `br-lan`; hostapd reports `ENABLED` but no station | phy2 currently hosts client AP `ath1` at 5580 MHz/80; no dedicated `wmbhsta1` exists |
+| Client bridge | `br-lan` has `ath2`, `ath21`, `ath3`, `wmbh0`, `wmbh1` | `br-lan` has `ath3` only; `eth5` remains in `br-wired` with carrier 0 |
+| Forwarding evidence | `bridge fdb show dev wmbh0` learns relay station MAC `00:03:7f:12:1b:1b`; `wmbh1` has no downstream dynamic station | `bridge fdb show dev ath3` has no downstream dynamic client; `bridge vlan show` lists no VLAN entries on either node |
+
+`iw dev wmbhsta0 info` does not report `4addr: on`. Relay UCI reports `wmesh.global.backhaul_4addr='0'`; root reports `backhaul_4addr='1'`, but this is a configuration key, not proof that the active relay station is four-address. Root's rendered 5 GHz hostapd configuration has SAE/PMF and no `wds_sta`, `wds_bridge`, or `multi_ap`; root WDS/Multi-AP opt-in keys are absent. `wlanconfig wmbh1 list sta` is empty. The active LANs still share `192.168.200.0/24`; their DHCP pools were made disjoint separately from this audit, but the LANs are not bridged together.
+
+`iw phy phy2 info` on the relay and `iw phy phy3 info` on both nodes advertise `managed`, `AP`, and `AP/VLAN`, with interface combinations up to 17 AP and 30 managed interfaces, total 17, **one channel per radio**, and matching STA/AP beacon intervals. This advertises interface combinations, not successful concurrent association or end-to-end four-address forwarding. In particular, joining relay phy2 to root 5745 MHz while its `ath1` AP remains at 5580 MHz is incompatible with the one-channel constraint. Moving `ath1` or root's 5 GHz AP is a service-impacting radio change.
+
+## What is already proven
+
+An earlier guarded 5 GHz Multi-AP trial created `wmbhsta1`; `iw dev ... info` reported `4addr: on`, root hostapd authorized the station, and an isolated relay-to-root `/30` source-bound probe delivered 300/300 replies at 100 ms. It did **not** attach a downstream client or test client MAC learning, wired-to-mesh failover, or MLO link survival. See [the trial](t2-candidate21-multiap-trial-2026-11-27.md). A separate disposable virtual client on the **current routed three-address** relay reached local relay `192.168.200.2` (2/2) but failed to reach root `10.98.98.1` (0/5); relay `FORWARD` and final reject counters increased by exactly five packets. See [the client trial](t2-virtual-client-forwarding-2026-11-29.md). These observations do not qualify physical client forwarding on four-address backhaul.
+
+## Capability-gated implementation path
+
+1. Discover per-radio mode combinations, channel limits, active BSS channels, 4addr support, hostapd Multi-AP/WDS support, and actual wired carrier at runtime. Reject a requested topology if it conflicts with an active AP channel or lacks a recovery path. Configuration flags alone cannot satisfy the gate.
+2. Prefer a **dedicated, guarded 5 GHz four-address pilot**, because this exact pair already completed that association and direct relay-to-root transport. First arrange an independent management path and adapt the rollback guard to current boot IDs, daemon hashes, relay `.2` LAN address, and actual interface names. The prior candidate21 wired guard assumed older state and must not be applied live unchanged. A radio change to align relay phy2 with root 5745 MHz must be planned as a service event.
+3. Before switching client traffic, require `4addr: on` at the station, authorized AP station, expected `wds_sta=1`, `wds_bridge=br-lan`, `multi_ap=1` render, and bidirectional isolated IP probes with firewall counters/captures that separate a driver drop from policy DROP. Then join only the selected uplink to the relay client bridge, with unique LAN addressing and **one** active uplink bridge port. Verify a downstream test client's DHCP, root-side FDB learning of its MAC, client-to-root and beyond-root L2/L3 traffic, and return packets. Local DHCP or router-originated ping does not pass this gate.
+4. Only after the client path passes, run guarded wired loss/restore cycles and record client packet gaps, selected bridge port, carrier, association, and topology each 100 ms. A second same-radio or MLO path requires its own combination, channel, association, and client-forwarding proof. Do not advertise seamless client forwarding or failover from the existing pilot.
+
+The current `uplink_manager_linux.go` selector is gated on a single-link `FourAddr` configuration and excludes MLO; `internal/backhaul/supplicant.go` can request Multi-AP backhaul STA signaling, while `root_ap_linux.go` can render WDS/Multi-AP hostapd settings. These are implementation hooks. They do not override the current three-address live state or establish a qualified production client path.

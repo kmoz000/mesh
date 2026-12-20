@@ -1,0 +1,120 @@
+39-executable
+2026-11-30T15:41:11.978+00:00 rc=0
+fa4cd262911fa8efd1bebc0f0d921eb02a7ceec52e24c28da1d19f5dffbf53b4  cameshd
+cameshd v0.2.0-rc.6
+
+38-sync-first
+2026-11-30T15:41:20.318+00:00 rc=0
+1796053280.193472 366865.50 1796053280.193556
+
+38-sync-last
+2026-11-30T15:41:35.868+00:00 rc=0
+1796053295.733703 366881.04 1796053295.733787
+
+39-wired
+2026-11-30T15:41:16.339+00:00 rc=0
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wr3v uid 0
+    cache
+dedicated-source HTTP payload verified 375782.61
+1
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.744/1.744/1.744 ms
+
+39-fresh-arp
+2026-11-30T15:41:22.610+00:00 rc=0
+PING 198.18.211.1 (198.18.211.1) from 198.18.211.2: 56 data bytes
+
+--- 198.18.211.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.499/0.499/0.499 ms
+198.18.211.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE
+
+39-wireless
+2026-11-30T15:41:24.054+00:00 rc=0
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wmbhsta0 uid 0
+    cache
+dedicated-source HTTP payload verified 375790.33
+1
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.598/1.598/1.598 ms
+
+39-returned
+2026-11-30T15:41:36.553+00:00 rc=0
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wr3v uid 0
+    cache
+dedicated-source HTTP payload verified 375802.81
+1
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.134/2.134/2.134 ms
+
+38-counter-fault
+2026-11-30T15:41:24.682+00:00 rc=0
+wr3gw
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+       7     2028 DROP       tcp  --  backend wr3v    198.18.213.1         198.18.210.0/23      tcp spts:54209:54210
+      11     2268 DROP       tcp  --  wr3v   backend  198.18.210.0/23      198.18.213.1         tcp dpts:54209:54210
+     167    12796 ACCEPT     tcp  --  wr3v   backend  198.18.210.2         198.18.213.1         tcp dpts:54209:54210
+     115    10410 ACCEPT     tcp  --  backend wr3v    198.18.213.1         198.18.210.2         tcp spts:54209:54210 ctstate ESTABLISHED
+       7      464 ACCEPT     tcp  --  wr3v   backend  198.18.211.2         198.18.213.1         tcp dpts:54209:54210
+       5      519 ACCEPT     tcp  --  backend wr3v    198.18.213.1         198.18.211.2         tcp spts:54209:54210 ctstate ESTABLISHED
+wr3air
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+      15      896 ACCEPT     tcp  --  wr3a   backend  198.18.210.2         198.18.213.1         tcp dpts:54209:54210
+       9      743 ACCEPT     tcp  --  backend wr3a    198.18.213.1         198.18.210.2         tcp spts:54209:54210 ctstate ESTABLISHED
+      15      896 ACCEPT     tcp  --  wr3a   backend  198.18.212.2         198.18.213.1         tcp dpts:54209:54210
+       9      743 ACCEPT     tcp  --  backend wr3a    198.18.213.1         198.18.212.2         tcp spts:54209:54210 ctstate ESTABLISHED
+
+38-backend-routes
+2026-11-30T15:42:02.008+00:00 rc=0
+0:	from all lookup local
+201:	from all to 198.18.210.2 fwmark 0xc9 lookup 201
+202:	from all to 198.18.210.2 fwmark 0xca lookup 202
+32766:	from all lookup main
+32767:	from all lookup default
+Chain PREROUTING (policy ACCEPT 1340 packets, 125200 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+    1085    94128 CONNMARK   tcp  --  wr3gw  *       198.18.210.2         198.18.213.1         tcp dpts:54209:54210 CONNMARK set 0xc9
+     217    28848 CONNMARK   tcp  --  wr3air *       198.18.210.2         198.18.213.1         tcp dpts:54209:54210 CONNMARK set 0xca
+Chain OUTPUT (policy ACCEPT 1027 packets, 111926 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+     804    81913 CONNMARK   tcp  --  *      *       198.18.213.1         198.18.210.2         tcp spts:54209:54210 connmark match  0xc9 CONNMARK restore
+     201    28303 CONNMARK   tcp  --  *      *       198.18.213.1         198.18.210.2         tcp spts:54209:54210 connmark match  0xca CONNMARK restore
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+-P PREROUTING ACCEPT
+-P INPUT ACCEPT
+-P OUTPUT ACCEPT
+-P POSTROUTING ACCEPT
+
+38-local-rollback
+2026-11-30T15:42:19.662+00:00 rc=0
+baseline-restored
+
+39-local-rollback
+2026-11-30T15:42:11.823+00:00 rc=0
+baseline-restored
+
+38-stage-removed
+2026-11-30T15:42:20.794+00:00 rc=0
+owned-stage-removed
+
+39-stage-removed
+2026-11-30T15:42:12.430+00:00 rc=0
+owned-stage-removed

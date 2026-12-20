@@ -1,0 +1,23 @@
+cint88=absent
+eth0.4091=absent
+ath4=absent
+ath4.sta1=absent
+cdvcint88=absent
+namespace=absent
+verified_fixture_config_removed
+runtime_socket_absent
+3501cac159e1685ab45d73148e31025f1f76231130e366c7deb6b52473240340  /tmp/camesh-5g-limit/guard
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 30 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+1632
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.680/2.680/2.680 ms
+udp        0      0 0.0.0.0:67              0.0.0.0:*
+Sun Nov 29 23:21:02 UTC 2026
+integrated_private_stage_absent

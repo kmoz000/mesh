@@ -1,0 +1,32 @@
+file=state/independent5/identity
+file=state/independent5/journal
+file=state/independent5/active
+file=state/independent5/closing
+file=state/independent5/restored
+file=state/independent5/primary.log
+file=state/independent5/backup.log
+file=state/leaf/identity
+0a:03:7f:12:46:46 02:50:03:6c:fd:19
+file=state/leaf/a-service
+0a:03:7f:12:46:46 02:50:03:6c:fd:19
+pre_set {name=cawds26 ifindex=533 phy=2 type=2 mac=0a:03:7f:12:46:46 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=533 fouraddr=1 ack=success
+post_verify {name=cawds26 ifindex=533 phy=2 type=2 mac=0a:03:7f:12:46:46 fouraddr=on} admin=down unassociated=true
+qsdk_multi_ap_verified station=cawds26 wds=1 map=1 map_bss_type=128
+phase=a bssid=12:03:7f:12:41:41 station=0a:03:7f:12:46:46 forwarded=02:50:03:6c:fd:19 source=198.18.56.2 destination=198.18.56.1 replies=2/2
+ath5: AP-STA-CONNECTED 06:03:7f:12:15:15
+ath5: EAPOL-4WAY-HS-COMPLETED 06:03:7f:12:15:15
+ath5: WDS-STA-INTERFACE-ADDED ifname=ath5.sta1 sta_addr=06:03:7f:12:15:15
+ath5: WDS-STA-INTERFACE-REMOVED ifname=ath5.sta1 sta_addr=06:03:7f:12:15:15
+ath4: AP-STA-CONNECTED 0e:03:7f:12:41:41
+ath4: EAPOL-4WAY-HS-COMPLETED 0e:03:7f:12:41:41
+ath4: WDS-STA-INTERFACE-ADDED ifname=ath4.sta1 sta_addr=0e:03:7f:12:41:41
+ath4: WDS-STA-INTERFACE-REMOVED ifname=ath4.sta1 sta_addr=0e:03:7f:12:41:41
+aligned freq=2417 width=20
+restored freq=2462 width=20
+aligned freq=5745 width=80
+restored freq=5580 width=80
+
+    print(ap(f"sh {AP}/guard leaf-verify {side} {source} {values[1]}"), flush=True)
+    raise RuntimeError(f"{alias}: rc={p.returncode}, {p.stderr.strip()} {p.stdout.strip()}")
+RuntimeError: proof-relay: rc=1,

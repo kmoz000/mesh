@@ -1,0 +1,12 @@
+Mon Nov 30 07:39:29 UTC 2026
+346876.01 1357872.99
+wpa_state=SCANNING
+ 6719 1691K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206
+80692  106M ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5202
+active=native_dev14
+restored=no
+quarantined=no
+channel=149
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595

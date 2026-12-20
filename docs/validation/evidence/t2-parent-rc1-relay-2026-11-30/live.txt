@@ -1,0 +1,22 @@
+359509.98 1406798.60
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+4248
+ifname=wmbhsta0
+ifindex=350
+network_id=0
+bssid=02:03:7f:12:dd:df
+350
+00:03:7f:12:1b:1b
+bssid=02:03:7f:12:dd:df
+freq=6595
+ssid=wmesh-bh
+id=0
+key_mgmt=SAE
+wpa_state=COMPLETED
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+c35691bb8442673e24993cf094a201d13df31c2f8dac2ae2106518431fe37711  /etc/config/wmesh
+23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+64 bytes from 10.98.98.1: seq=44 ttl=64 time=2.450 ms
+64 bytes from 10.98.98.1: seq=45 ttl=64 time=2.587 ms
+64 bytes from 10.98.98.1: seq=46 ttl=64 time=1.716 ms

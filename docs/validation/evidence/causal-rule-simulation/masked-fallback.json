@@ -1,0 +1,604 @@
+{
+  "builtin_bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "by_gap_age": {
+    "1": {
+      "cold_policy_abstentions": 4800,
+      "frozen": [
+        [
+          4011,
+          181,
+          0
+        ],
+        [
+          0,
+          61,
+          7
+        ],
+        [
+          152,
+          200,
+          188
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          4102,
+          22,
+          68
+        ],
+        [
+          14,
+          46,
+          8
+        ],
+        [
+          75,
+          10,
+          455
+        ]
+      ],
+      "oracle_differs_from_last_known": 197,
+      "retained_correct_when_teacher_changed": 65,
+      "retained_student": [
+        [
+          4110,
+          39,
+          43
+        ],
+        [
+          9,
+          50,
+          9
+        ],
+        [
+          51,
+          25,
+          464
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 44,
+      "rows": 4800
+    },
+    "2": {
+      "cold_policy_abstentions": 4800,
+      "frozen": [
+        [
+          3987,
+          182,
+          0
+        ],
+        [
+          0,
+          63,
+          4
+        ],
+        [
+          158,
+          203,
+          203
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          4080,
+          17,
+          72
+        ],
+        [
+          22,
+          41,
+          4
+        ],
+        [
+          89,
+          20,
+          455
+        ]
+      ],
+      "oracle_differs_from_last_known": 224,
+      "retained_correct_when_teacher_changed": 66,
+      "retained_student": [
+        [
+          4083,
+          40,
+          46
+        ],
+        [
+          13,
+          41,
+          13
+        ],
+        [
+          62,
+          33,
+          469
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 49,
+      "rows": 4800
+    },
+    "3": {
+      "cold_policy_abstentions": 4800,
+      "frozen": [
+        [
+          3958,
+          180,
+          0
+        ],
+        [
+          0,
+          68,
+          9
+        ],
+        [
+          179,
+          196,
+          210
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          4038,
+          17,
+          83
+        ],
+        [
+          30,
+          44,
+          3
+        ],
+        [
+          123,
+          17,
+          445
+        ]
+      ],
+      "oracle_differs_from_last_known": 273,
+      "retained_correct_when_teacher_changed": 70,
+      "retained_student": [
+        [
+          4030,
+          43,
+          65
+        ],
+        [
+          18,
+          45,
+          14
+        ],
+        [
+          86,
+          36,
+          463
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 59,
+      "rows": 4800
+    },
+    "4-12": {
+      "cold_policy_abstentions": 21600,
+      "frozen": [
+        [
+          17204,
+          821,
+          0
+        ],
+        [
+          0,
+          333,
+          42
+        ],
+        [
+          1070,
+          1050,
+          1080
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          17143,
+          114,
+          768
+        ],
+        [
+          251,
+          101,
+          23
+        ],
+        [
+          1353,
+          100,
+          1747
+        ]
+      ],
+      "oracle_differs_from_last_known": 2609,
+      "retained_correct_when_teacher_changed": 695,
+      "retained_student": [
+        [
+          17083,
+          262,
+          680
+        ],
+        [
+          55,
+          241,
+          79
+        ],
+        [
+          862,
+          318,
+          2020
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 342,
+      "rows": 21600
+    }
+  },
+  "by_scenario": {
+    "abrupt_loss": {
+      "cold_policy_abstentions": 6000,
+      "frozen": [
+        [
+          5054,
+          222,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          625,
+          99,
+          0
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          4933,
+          3,
+          340
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          473,
+          0,
+          251
+        ]
+      ],
+      "oracle_differs_from_last_known": 816,
+      "retained_correct_when_teacher_changed": 66,
+      "retained_student": [
+        [
+          4842,
+          86,
+          348
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          446,
+          22,
+          256
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 152,
+      "rows": 6000
+    },
+    "congestion": {
+      "cold_policy_abstentions": 6000,
+      "frozen": [
+        [
+          5664,
+          293,
+          0
+        ],
+        [
+          0,
+          21,
+          0
+        ],
+        [
+          2,
+          20,
+          0
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          5907,
+          27,
+          23
+        ],
+        [
+          21,
+          0,
+          0
+        ],
+        [
+          18,
+          0,
+          4
+        ]
+      ],
+      "oracle_differs_from_last_known": 89,
+      "retained_correct_when_teacher_changed": 60,
+      "retained_student": [
+        [
+          5894,
+          47,
+          16
+        ],
+        [
+          14,
+          7,
+          0
+        ],
+        [
+          9,
+          2,
+          11
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 59,
+      "rows": 6000
+    },
+    "fade": {
+      "cold_policy_abstentions": 6000,
+      "frozen": [
+        [
+          2875,
+          371,
+          0
+        ],
+        [
+          0,
+          319,
+          62
+        ],
+        [
+          1,
+          691,
+          1681
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          3134,
+          58,
+          54
+        ],
+        [
+          174,
+          172,
+          35
+        ],
+        [
+          277,
+          106,
+          1990
+        ]
+      ],
+      "oracle_differs_from_last_known": 704,
+      "retained_correct_when_teacher_changed": 386,
+      "retained_student": [
+        [
+          3086,
+          149,
+          11
+        ],
+        [
+          40,
+          230,
+          111
+        ],
+        [
+          15,
+          123,
+          2235
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 131,
+      "rows": 6000
+    },
+    "idle": {
+      "cold_policy_abstentions": 6000,
+      "frozen": [
+        [
+          4917,
+          119,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          917,
+          47,
+          0
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          4736,
+          13,
+          287
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          535,
+          2,
+          427
+        ]
+      ],
+      "oracle_differs_from_last_known": 837,
+      "retained_correct_when_teacher_changed": 34,
+      "retained_student": [
+        [
+          4738,
+          9,
+          289
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          544,
+          15,
+          405
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 54,
+      "rows": 6000
+    },
+    "interference": {
+      "cold_policy_abstentions": 6000,
+      "frozen": [
+        [
+          4804,
+          226,
+          0
+        ],
+        [
+          0,
+          185,
+          0
+        ],
+        [
+          13,
+          772,
+          0
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          4675,
+          69,
+          286
+        ],
+        [
+          122,
+          60,
+          3
+        ],
+        [
+          318,
+          39,
+          428
+        ]
+      ],
+      "oracle_differs_from_last_known": 837,
+      "retained_correct_when_teacher_changed": 341,
+      "retained_student": [
+        [
+          4770,
+          91,
+          169
+        ],
+        [
+          41,
+          140,
+          4
+        ],
+        [
+          40,
+          245,
+          500
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 94,
+      "rows": 6000
+    },
+    "stable": {
+      "cold_policy_abstentions": 6000,
+      "frozen": [
+        [
+          5846,
+          133,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          20,
+          0
+        ]
+      ],
+      "last_known_teacher": [
+        [
+          5978,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          19,
+          0,
+          2
+        ]
+      ],
+      "oracle_differs_from_last_known": 20,
+      "retained_correct_when_teacher_changed": 9,
+      "retained_student": [
+        [
+          5976,
+          2,
+          1
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          5,
+          9
+        ]
+      ],
+      "retained_wrong_when_teacher_unchanged": 4,
+      "rows": 6000
+    }
+  },
+  "class_order": [
+    "healthy",
+    "degrading",
+    "failing"
+  ],
+  "episodes": 2400,
+  "gaps": 4800,
+  "generator": "tools/ai-game/simulate.py:make_episode",
+  "masked_rows": 36000,
+  "observations_sha256": "bfe45ef5c6c807c608650ebd82d4d66869a868533973292c4abf808fdd44a342",
+  "raw_observations": 288000,
+  "seed": 260114,
+  "student_version": 2,
+  "target": "current CheckRules severity",
+  "ticks_per_episode": 120,
+  "unmasked_warmup_rows": 50400,
+  "visible_teacher_examples": 201600
+}

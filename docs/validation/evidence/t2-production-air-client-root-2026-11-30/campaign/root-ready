@@ -1,0 +1,12 @@
+stock_frequency=5745 op_class=128 beacon=100 center=155 fallback=reachable
+SUPERVISOR_READY ifindex=206 bssid=0e:03:7f:12:41:41 bridge=cint88 mac=02:af:32:87:cb:88
+205: cint88    inet 198.18.88.1/29 scope global cint88\       valid_lft forever preferred_lft forever
+ath4	get_map:1
+ath4	get_MapBSSType:64
+ath4	get_wds:1
+state=ENABLED
+freq=5745
+beacon_int=100
+bssid[0]=0e:03:7f:12:41:41
+Mon Nov 30 01:45:57 UTC 2026
+316743.28 1241973.65

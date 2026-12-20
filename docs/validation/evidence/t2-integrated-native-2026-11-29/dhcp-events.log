@@ -1,0 +1,9 @@
+2026-11-29T23:10:35Z event=deconfig
+2026-11-29T23:10:35Z event=bound address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03
+2026-11-29T23:11:35Z event=renew address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03
+2026-11-29T23:11:36Z event=renew address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03
+2026-11-29T23:12:16Z event=renew address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03
+2026-11-29T23:17:54Z event=deconfig
+2026-11-29T23:17:55Z event=bound address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03
+2026-11-29T23:18:06Z event=renew address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03
+2026-11-29T23:18:21Z event=renew address=198.18.88.3 server=198.18.88.4 lease=120 mac=02:ca:fe:88:00:03

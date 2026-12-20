@@ -1,0 +1,226 @@
+[
+  {
+    "phase": "A1",
+    "elapsed": 8.059999999997672,
+    "receiver_bytes": 2110807520,
+    "goodput_gbps": 2.095094312655692,
+    "retransmissions": 1052,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 12.482,
+    "iperf_processes": [
+      {
+        "port": 5202,
+        "receiver_cpu_pct": 15.251462379149228,
+        "sender_cpu_pct": 1.8118852746318441,
+        "receiver_bytes": 458219600,
+        "sender_retransmissions": 104
+      },
+      {
+        "port": 5203,
+        "receiver_cpu_pct": 21.7423072566039,
+        "sender_cpu_pct": 2.7064843337929885,
+        "receiver_bytes": 709740096,
+        "sender_retransmissions": 228
+      },
+      {
+        "port": 5204,
+        "receiver_cpu_pct": 16.11432569067043,
+        "sender_cpu_pct": 1.82740902349201,
+        "receiver_bytes": 492758744,
+        "sender_retransmissions": 492
+      },
+      {
+        "port": 5205,
+        "receiver_cpu_pct": 15.76762146615761,
+        "sender_cpu_pct": 1.748071928079412,
+        "receiver_bytes": 450089080,
+        "sender_retransmissions": 228
+      }
+    ],
+    "wifi_ap_peer_tx_bytes_mod32": 2196694744,
+    "wifi_sta_peer_rx_bytes_mod32": 2222209721,
+    "vlan_root_tx_bytes": 2216351551,
+    "vlan_relay_rx_bytes": 2195068895
+  },
+  {
+    "phase": "B1",
+    "elapsed": 8.059999999997672,
+    "receiver_bytes": 2072980464,
+    "goodput_gbps": 2.0575488476432744,
+    "retransmissions": 0,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 7.077,
+    "qdisc_bytes": 2175176280,
+    "iperf_processes": [
+      {
+        "port": 5202,
+        "receiver_cpu_pct": 11.20883280694124,
+        "sender_cpu_pct": 2.1633209097160933,
+        "receiver_bytes": 550978480,
+        "sender_retransmissions": 0
+      },
+      {
+        "port": 5203,
+        "receiver_cpu_pct": 11.318223486471,
+        "sender_cpu_pct": 2.271653761189775,
+        "receiver_bytes": 543591280,
+        "sender_retransmissions": 0
+      },
+      {
+        "port": 5204,
+        "receiver_cpu_pct": 12.81706818386518,
+        "sender_cpu_pct": 2.314967361031137,
+        "receiver_bytes": 569058208,
+        "sender_retransmissions": 0
+      },
+      {
+        "port": 5205,
+        "receiver_cpu_pct": 8.762008149777097,
+        "sender_cpu_pct": 1.758945896506952,
+        "receiver_bytes": 409352496,
+        "sender_retransmissions": 0
+      }
+    ],
+    "wifi_ap_peer_tx_bytes_mod32": 2179084008,
+    "wifi_sta_peer_rx_bytes_mod32": 2180925244,
+    "vlan_root_tx_bytes": 2175176280,
+    "vlan_relay_rx_bytes": 2155060394,
+    "tbf": {
+      "bytes": 2175176280,
+      "pkts": 1436849,
+      "drops": 0,
+      "overlimits": 2394,
+      "requeues": 0,
+      "backlog_samples": 18,
+      "max_sampled_backlog_bytes": 545040,
+      "max_sampled_backlog_packets": 8
+    },
+    "fq_codel": {
+      "bytes": 2175176280,
+      "pkts": 1436849,
+      "drops": 0,
+      "overlimits": 0,
+      "requeues": 0,
+      "backlog_samples": 18,
+      "max_sampled_backlog_bytes": 545040,
+      "max_sampled_backlog_packets": 8,
+      "drop_overlimit": 0,
+      "new_flow_count": 27745,
+      "ecn_mark": 0
+    }
+  },
+  {
+    "phase": "B2",
+    "elapsed": 8.049999999988358,
+    "receiver_bytes": 1982170096,
+    "goodput_gbps": 1.9698584804997432,
+    "retransmissions": 229,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 8.007,
+    "qdisc_bytes": 2080224906,
+    "iperf_processes": [
+      {
+        "port": 5202,
+        "receiver_cpu_pct": 13.043556841674647,
+        "sender_cpu_pct": 1.9373993351356988,
+        "receiver_bytes": 537219584,
+        "sender_retransmissions": 45
+      },
+      {
+        "port": 5203,
+        "receiver_cpu_pct": 12.369652338907784,
+        "sender_cpu_pct": 1.8061211225716693,
+        "receiver_bytes": 451867224,
+        "sender_retransmissions": 93
+      },
+      {
+        "port": 5204,
+        "receiver_cpu_pct": 13.238069614311351,
+        "sender_cpu_pct": 2.3845696223649915,
+        "receiver_bytes": 496936224,
+        "sender_retransmissions": 33
+      },
+      {
+        "port": 5205,
+        "receiver_cpu_pct": 11.93301928090302,
+        "sender_cpu_pct": 1.8659684012065612,
+        "receiver_bytes": 496147064,
+        "sender_retransmissions": 58
+      }
+    ],
+    "wifi_ap_peer_tx_bytes_mod32": 2083775676,
+    "wifi_sta_peer_rx_bytes_mod32": 2085722976,
+    "vlan_root_tx_bytes": 2080224906,
+    "vlan_relay_rx_bytes": 2060809806,
+    "tbf": {
+      "bytes": 2080224906,
+      "pkts": 1374150,
+      "drops": 0,
+      "overlimits": 372,
+      "requeues": 0,
+      "backlog_samples": 18,
+      "max_sampled_backlog_bytes": 0,
+      "max_sampled_backlog_packets": 6
+    },
+    "fq_codel": {
+      "bytes": 2080224906,
+      "pkts": 1374150,
+      "drops": 0,
+      "overlimits": 0,
+      "requeues": 0,
+      "backlog_samples": 18,
+      "max_sampled_backlog_bytes": 0,
+      "max_sampled_backlog_packets": 0,
+      "drop_overlimit": 0,
+      "new_flow_count": 30368,
+      "ecn_mark": 0
+    }
+  },
+  {
+    "phase": "A2",
+    "elapsed": 8.059999999997672,
+    "receiver_bytes": 2249560200,
+    "goodput_gbps": 2.232814094293449,
+    "retransmissions": 875,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 16.393,
+    "iperf_processes": [
+      {
+        "port": 5202,
+        "receiver_cpu_pct": 14.67601740585799,
+        "sender_cpu_pct": 1.871247482100029,
+        "receiver_bytes": 544559496,
+        "sender_retransmissions": 223
+      },
+      {
+        "port": 5203,
+        "receiver_cpu_pct": 15.176680416060362,
+        "sender_cpu_pct": 2.020033601657002,
+        "receiver_bytes": 557802432,
+        "sender_retransmissions": 0
+      },
+      {
+        "port": 5204,
+        "receiver_cpu_pct": 18.481100223213478,
+        "sender_cpu_pct": 2.4110013037301474,
+        "receiver_bytes": 659904280,
+        "sender_retransmissions": 204
+      },
+      {
+        "port": 5205,
+        "receiver_cpu_pct": 13.953955545152267,
+        "sender_cpu_pct": 1.830160368387769,
+        "receiver_bytes": 487293992,
+        "sender_retransmissions": 448
+      }
+    ],
+    "wifi_ap_peer_tx_bytes_mod32": 2351118124,
+    "wifi_sta_peer_rx_bytes_mod32": 2371242267,
+    "vlan_root_tx_bytes": 2364991471,
+    "vlan_relay_rx_bytes": 2342489439
+  }
+]

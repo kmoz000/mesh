@@ -1,0 +1,135 @@
+{
+  "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+  "limits": {
+    "max_p95_ms": 10,
+    "max_loss_pct": 0,
+    "min_probes": 60,
+    "min_repeats": 2,
+    "min_receiver_bps": 2000000000,
+    "min_gain_pct": 0
+  },
+  "queue_search": {
+    "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+    "min_qdisc_bps": 2300000000,
+    "max_qdisc_bps": 2370000000,
+    "resolution_bps": 70000000,
+    "max_runs_per_direction": 6
+  },
+  "directions": {
+    "up": {
+      "baseline": {
+        "profile": "vlan-noqueue",
+        "offered_bps": null,
+        "unpaced": true
+      },
+      "runs": [
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "root-A1",
+          "receiver_bps": 2122171575,
+          "receiver_bytes": 2140740576,
+          "sender_tcp_retransmits": 1035,
+          "loaded_p95_ms": 13.362,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "qdisc_sent_bytes": 2105482327,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "root-B1",
+          "receiver_bps": 1993130680,
+          "receiver_bytes": 2008079160,
+          "sender_tcp_retransmits": 1,
+          "loaded_p95_ms": 7.17,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "root-A2",
+          "receiver_bps": 2355153787,
+          "receiver_bytes": 2372817440,
+          "sender_tcp_retransmits": 574,
+          "loaded_p95_ms": 18.93,
+          "probes_sent": 60,
+          "probes_received": 60
+        }
+      ]
+    },
+    "down": {
+      "baseline": {
+        "profile": "vlan-noqueue",
+        "offered_bps": null,
+        "unpaced": true
+      },
+      "runs": [
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "relay-A1",
+          "receiver_bps": 2459842384,
+          "receiver_bytes": 2484440808,
+          "sender_tcp_retransmits": 230,
+          "loaded_p95_ms": 13.199,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "qdisc_sent_bytes": 2235247506,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "relay-B1",
+          "receiver_bps": 2123648326,
+          "receiver_bytes": 2134266568,
+          "sender_tcp_retransmits": 1019,
+          "loaded_p95_ms": 8.918,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "vlan-tbf-256KiB-5ms-fq_codel-512p-2ms-40ms-ecn",
+          "offered_bps": null,
+          "unpaced": true,
+          "qdisc_bps": 2300000000,
+          "qdisc_sent_bytes": 2236555437,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "relay-B2",
+          "receiver_bps": 2123331371,
+          "receiver_bytes": 2136602192,
+          "sender_tcp_retransmits": 1106,
+          "loaded_p95_ms": 9.749,
+          "probes_sent": 60,
+          "probes_received": 60
+        },
+        {
+          "profile": "vlan-noqueue",
+          "offered_bps": null,
+          "unpaced": true,
+          "condition": "t2-160mhz-private-vlan4090-unpaced-4x2-8s-bilateral-rps-b",
+          "run_id": "relay-A2",
+          "receiver_bps": 2412265167,
+          "receiver_bytes": 2427341824,
+          "sender_tcp_retransmits": 448,
+          "loaded_p95_ms": 14.514,
+          "probes_sent": 60,
+          "probes_received": 60
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+The first setup for the hold-deadline binary ended before permission to operate the PHY. Its checked guard still required the previous run's SSH firewall comment, while the new authenticated Wi-Fi management connection had its own fresh comment. The guard returned 2, no physical fault was issued, both route fixtures restored and the unused PHY stage was removed. The only guard revision was replacing the required comment with the exact fresh waiver comment. The source, destination, input interface, SSH port and other guard predicates stayed identical.
+39-arm-phy
+2026-11-30T21:27:22.037+00:00 rc=2
+39-phy-stop
+2026-11-30T21:27:23.424+00:00 rc=0
+phy_stage_removed
+38-local-rollback
+2026-11-30T21:27:31.118+00:00 rc=0
+baseline-restored
+39-local-rollback
+2026-11-30T21:27:27.541+00:00 rc=0
+baseline-restored
+38-stage-removed
+2026-11-30T21:27:31.883+00:00 rc=0
+owned-stage-removed
+39-stage-removed
+2026-11-30T21:27:27.956+00:00 rc=0
+owned-stage-removed

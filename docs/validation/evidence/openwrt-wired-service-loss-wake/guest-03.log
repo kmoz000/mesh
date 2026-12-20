@@ -1,0 +1,75 @@
+a: OK
+b: OK
+stream: OK
+guest-flow.sh: OK
+evidence_dir=/tmp/wired-service.ndIDnN
+198.18.88.1 from 198.18.80.2 via 198.18.80.1 dev svc-wire uid 0 
+    cache 
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.091/0.091/0.091/0.000 ms
+Downloading 'http://198.18.88.1:8080/index.html'
+Connecting to 198.18.88.1:8080
+Writing to stdout
+
+-                    100% |*******************************|    10   0:00:00 ETA
+Download completed (10 bytes)
+HTTP payload verified via svc-wire
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on svc-wire, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+1 packet captured
+4 packets received by filter
+0 packets dropped by kernel
+pre_fault_ns=1796077524393794423
+WAIT_FOR_HOST_CARRIER_DOWN
+first_zero_ns=1796077524405869823
+withdrawal_readback_ns=1796077524408833447
+carrier_zero_and_platform_host_route_withdrawn
+198.18.88.1 from 198.18.80.2 via 198.18.80.1 dev sta-service uid 0 
+    cache 
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.048/0.048/0.048/0.000 ms
+Downloading 'http://198.18.88.1:8080/index.html'
+Connecting to 198.18.88.1:8080
+Writing to stdout
+
+-                    100% |*******************************|    10   0:00:00 ETA
+Download completed (10 bytes)
+HTTP payload verified via sta-service
+WAIT_FOR_HOST_CARRIER_UP
+198.18.88.1 from 198.18.80.2 via 198.18.80.1 dev svc-wire uid 0 
+    cache 
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.026/0.026/0.026/0.000 ms
+Downloading 'http://198.18.88.1:8080/index.html'
+Connecting to 198.18.88.1:8080
+Writing to stdout
+
+-                    100% |*******************************|    10   0:00:00 ETA
+Download completed (10 bytes)
+HTTP payload verified via svc-wire
+2026-11-30T22:25:20.249731087Z baseline_verified
+2026-11-30T22:25:24.412896718Z wired_carrier_down_service_route_withdrawn
+2026-11-30T22:25:24.464096788Z service_verified_on_wireless_fallback
+2026-11-30T22:25:30.126348276Z primary_service_verified_after_return
+2026-11-30T22:25:30.133422843Z baseline_verified
+0:	from all lookup local
+211:	from 198.18.81.2 lookup 211
+212:	from 198.18.82.2 lookup 212
+32766:	from all lookup main
+32767:	from all lookup default
+socket,start,1796077520666330980,10599,198.18.80.2:53120,198.18.88.1:8081,0
+socket,end,1796077542669826184,10599,198.18.80.2:53120,198.18.88.1:8081,0
+socket,start,1796077520666009246,9587,198.18.88.1:8081,198.18.80.2:53120,0
+socket,end,1796077542669826184,9587,198.18.88.1:8081,198.18.80.2:53120,0
+PASS 220 ordered bidirectional frames on original sockets
+PASS carrier recovery with both independent defaults preserved
+Guest cleanup verified: namespaces removed, both spare NICs down, default route preserved

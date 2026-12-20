@@ -1,0 +1,6 @@
+original_stock_agent_pid=23267
+active_single_station_ifindex=396
+stock_mlo_preference_present=true
+no_pending_wmesh_changes=true
+candidate_or_init_installed=false
+stage_removed=true

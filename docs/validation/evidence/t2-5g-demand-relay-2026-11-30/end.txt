@@ -1,0 +1,8 @@
+Mon Nov 30 07:16:44 UTC 2026
+345510.92 1352540.69
+ 6089 1524K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206
+67487   86M ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5202
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 579696047 bytes (82190891 packets)

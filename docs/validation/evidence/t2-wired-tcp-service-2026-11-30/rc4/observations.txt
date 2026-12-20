@@ -1,0 +1,140 @@
+[39-executable]
+2026-11-30T12:57:23.669+00:00 rc=0
+b56d4b3f7843f5d1665c8ee536b504882826ec9be9eb8a5fd699760a39812657  cameshd
+cameshd v0.2.0-rc.4
+
+[39-start]
+2026-11-30T12:57:27.213+00:00 rc=0
+198.18.213.1 from 198.18.211.2 via 198.18.211.1 dev wr3v table 2417 uid 0
+smoke passed: wr3v
+198.18.213.1 from 198.18.212.2 via 198.18.212.1 dev wmbhsta0 table 2418 uid 0
+smoke passed: wmbhsta0
+2026-11-30T12:57:26.96197862Z baseline_verified
+READY 365953.51
+
+[39-wired]
+2026-11-30T12:57:27.817+00:00 rc=0
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wr3v uid 0
+    cache
+dedicated-source HTTP payload verified 365954.09
+1
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.748/1.748/1.748 ms
+
+[39-clock-before-fault]
+2026-11-30T12:57:28.359+00:00 rc=0
+1796043448.234444
+365954.65
+
+[38-fault]
+2026-11-30T12:57:28.908+00:00 rc=0
+FAULT 357034.09
+
+[39-clock-after-fault]
+2026-11-30T12:57:29.458+00:00 rc=0
+1796043449.317698
+365955.74
+
+[39-fresh-arp]
+2026-11-30T12:57:30.051+00:00 rc=0
+PING 198.18.211.1 (198.18.211.1) from 198.18.211.2: 56 data bytes
+
+--- 198.18.211.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 0.488/0.488/0.488 ms
+198.18.211.1 lladdr e0:5d:54:4b:e6:d1 REACHABLE
+
+[39-wireless]
+2026-11-30T12:57:31.655+00:00 rc=0
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wmbhsta0 uid 0
+    cache
+dedicated-source HTTP payload verified 365957.92
+1
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.700/1.700/1.700 ms
+
+[38-counter-fault]
+2026-11-30T12:57:32.208+00:00 rc=0
+wr3gw
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+       4      240 DROP       tcp  --  wr3v   backend  198.18.210.0/23      198.18.213.1         tcp dpt:54209
+      46     2656 ACCEPT     tcp  --  wr3v   backend  198.18.210.2         198.18.213.1         tcp dpt:54209
+      26     1934 ACCEPT     tcp  --  backend wr3v    198.18.213.1         198.18.210.2         tcp spt:54209 ctstate ESTABLISHED
+       7      464 ACCEPT     tcp  --  wr3v   backend  198.18.211.2         198.18.213.1         tcp dpt:54209
+       5      519 ACCEPT     tcp  --  backend wr3v    198.18.213.1         198.18.211.2         tcp spt:54209 ctstate ESTABLISHED
+wr3air
+Chain FORWARD (policy DROP 0 packets, 0 bytes)
+    pkts      bytes target     prot opt in     out     source               destination
+      15      896 ACCEPT     tcp  --  wr3a   backend  198.18.210.2         198.18.213.1         tcp dpt:54209
+       9      743 ACCEPT     tcp  --  backend wr3a    198.18.213.1         198.18.210.2         tcp spt:54209 ctstate ESTABLISHED
+      15      896 ACCEPT     tcp  --  wr3a   backend  198.18.212.2         198.18.213.1         tcp dpt:54209
+       9      743 ACCEPT     tcp  --  backend wr3a    198.18.213.1         198.18.212.2         tcp spt:54209 ctstate ESTABLISHED
+
+[39-clock-before-recover]
+2026-11-30T12:57:32.755+00:00 rc=0
+1796043452.625588
+365959.05
+
+[38-wire-returns]
+2026-11-30T12:57:33.303+00:00 rc=0
+RECOVER 357038.49
+
+[39-clock-after-recover]
+2026-11-30T12:57:33.851+00:00 rc=0
+1796043453.724390
+365960.14
+
+[39-returned]
+2026-11-30T12:57:38.468+00:00 rc=0
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wr3v uid 0
+    cache
+dedicated-source HTTP payload verified 365964.73
+1
+PING 10.98.98.1 (10.98.98.1) from 10.98.98.2: 56 data bytes
+
+--- 10.98.98.1 ping statistics ---
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.873/1.873/1.873 ms
+
+[39-agent-log]
+2026-11-30T12:57:39.564+00:00 rc=0
+2026-11-30T12:57:26.96197862Z baseline_verified
+2026-11-30T12:57:30.176347743Z primary_service_failed_three_times
+2026-11-30T12:57:30.66783333Z address_and_route_moved
+2026-11-30T12:57:30.749606426Z service_verified_on_wireless_fallback
+2026-11-30T12:57:30.765877519Z verified_fallback_held
+2026-11-30T12:57:37.567213258Z primary_service_verified_after_return
+2026-11-30T12:57:37.634015736Z baseline_verified
+
+[38-rf-witness]
+2026-11-30T12:57:43.667+00:00 rc=0
+0 /tmp/ca-service-wired-38/air.packets
+47 /tmp/ca-service-wired-38/edge.packets
+20:57:36.877541 IP 198.18.210.2.45185 > 198.18.213.1.54209: Flags [.], ack 1837380792, win 502, options [nop,nop,TS val 3732391698 ecr 4196537302], length 0
+20:57:36.877589 IP 198.18.210.2.45185 > 198.18.213.1.54209: Flags [F.], seq 0, ack 1, win 502, options [nop,nop,TS val 3732391698 ecr 4196537302], length 0
+20:57:36.879352 IP 198.18.210.2.45185 > 198.18.213.1.54209: Flags [.], ack 2, win 502, options [nop,nop,TS val 3732391701 ecr 4196537305], length 0
+20:57:37.636831 IP 198.18.212.2.39309 > 198.18.213.1.54209: Flags [S], seq 2905386024, win 64240, options [mss 1460,sackOK,TS val 3537449497 ecr 0,nop,wscale 7], length 0
+20:57:37.638513 IP 198.18.212.2.39309 > 198.18.213.1.54209: Flags [.], ack 886961140, win 502, options [nop,nop,TS val 3537449499 ecr 4196538064], length 0
+20:57:37.638557 IP 198.18.212.2.39309 > 198.18.213.1.54209: Flags [F.], seq 0, ack 1, win 502, options [nop,nop,TS val 3537449499 ecr 4196538064], length 0
+20:57:37.640849 IP 198.18.212.2.39309 > 198.18.213.1.54209: Flags [.], ack 2, win 502, options [nop,nop,TS val 3537449500 ecr 4196538066], length 0
+
+[39-local-rollback]
+2026-11-30T12:57:41.428+00:00 rc=0
+baseline-restored
+
+[38-local-rollback]
+2026-11-30T12:57:43.129+00:00 rc=0
+baseline-restored
+
+[39-cleanup-readback]
+test interfaces, routes, addresses, namespaces and stage absent; Ethernet carrier 1; installed daemon running
+
+[38-cleanup-readback]
+test interfaces, routes, addresses, namespaces and stage absent; Ethernet carrier 1; installed daemon running

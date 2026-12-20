@@ -1,0 +1,25 @@
+set -eu
+phase=$1
+case "$phase" in A1|B1|B2|A2) ;;*) exit 2;; esac
+test ! -e "$phase.window"; test ! -e restored; test "$(cut -d. -f1 /proc/uptime)" -lt "$(( $(cat due)-15 ))"
+for q in /sys/class/net/wmbhsta0/queues/rx-*/rps_cpus; do test "$(cat "$q")" = b; done
+case "$phase" in B*) tc qdisc show dev cavls4090 | grep -q '^qdisc tbf 97:';; *) tc qdisc show dev cavls4090 | grep -q '^qdisc noqueue 0:';; esac
+sh guard snap >"$phase.before"; cut -d' ' -f1 /proc/uptime >"$phase.window"
+(
+ for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+  printf 'uptime=%s\n' "$(cut -d' ' -f1 /proc/uptime)"
+  tc -s qdisc show dev cavls4090
+  usleep 500000
+ done
+) >"$phase.qdisc" & qs=$!
+pids=
+for p in 5202 5203 5204 5205; do ip netns exec caqclient iperf3 -c 198.18.97.1 -B 198.18.97.6 -p "$p" -P 2 -t 8 --connect-timeout 1500 -J > "$phase.$p.json" & pids="$pids $!"; done
+(
+ usleep 500000; i=0
+ while [ "$i" -lt 60 ]; do
+ ( begin=$(cut -d' ' -f1 /proc/uptime); ms=$(ip netns exec caqclient ping -I 198.18.97.6 -c1 -W1 198.18.97.1 | sed -n 's/.*time[=<]\([0-9.]*\) ms.*/\1/p'); echo "$i $begin $(cut -d' ' -f1 /proc/uptime) ${ms:-timeout}" ) &
+ usleep 100000; i=$((i+1))
+ done; wait
+) >"$phase.latency" & probe=$!
+rc=0; for p in $pids; do wait "$p" || rc=1; done
+cut -d' ' -f1 /proc/uptime >>"$phase.window"; wait "$probe"; wait "$qs"; sh guard snap >"$phase.after"; [ "$rc" = 0 ]

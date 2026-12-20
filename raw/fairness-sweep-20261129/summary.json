@@ -1,0 +1,90 @@
+{
+  "one_way_mbps": {
+    "up": 1235.708,
+    "down": 1544.021
+  },
+  "runs": {
+    "base1": {
+      "relay_to_root_mbps": 1282.595,
+      "root_to_relay_mbps": 294.156,
+      "aggregate_mbps": 1576.751,
+      "retransmits": 0
+    },
+    "s70": {
+      "relay_to_root_mbps": 786.396,
+      "root_to_relay_mbps": 803.354,
+      "aggregate_mbps": 1589.75,
+      "retransmits": 0
+    },
+    "s60": {
+      "relay_to_root_mbps": 671.128,
+      "root_to_relay_mbps": 853.998,
+      "aggregate_mbps": 1525.126,
+      "retransmits": 0
+    },
+    "s80": {
+      "relay_to_root_mbps": 891.577,
+      "root_to_relay_mbps": 671.7,
+      "aggregate_mbps": 1563.277,
+      "retransmits": 0
+    },
+    "base2": {
+      "relay_to_root_mbps": 1134.99,
+      "root_to_relay_mbps": 413.846,
+      "aggregate_mbps": 1548.836,
+      "retransmits": 1
+    },
+    "confirm": {
+      "relay_to_root_mbps": 786.631,
+      "root_to_relay_mbps": 727.326,
+      "aggregate_mbps": 1513.957,
+      "retransmits": 0
+    },
+    "confirm-unpaced": {
+      "relay_to_root_mbps": 1062.207,
+      "root_to_relay_mbps": 462.802,
+      "aggregate_mbps": 1525.009,
+      "retransmits": 2
+    }
+  },
+  "probes": {
+    "root": {
+      "sent": 1100,
+      "received": 1100,
+      "boot_id": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "confirm": {
+        "samples": 150,
+        "p50_rtt_ms": 4.772,
+        "p95_rtt_ms": 8.033,
+        "p99_rtt_ms": 9.505,
+        "max_rtt_ms": 9.579
+      },
+      "confirm-unpaced": {
+        "samples": 160,
+        "p50_rtt_ms": 3.037,
+        "p95_rtt_ms": 5.471,
+        "p99_rtt_ms": 6.726,
+        "max_rtt_ms": 7.498
+      }
+    },
+    "relay": {
+      "sent": 1100,
+      "received": 1100,
+      "boot_id": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "confirm": {
+        "samples": 150,
+        "p50_rtt_ms": 4.604,
+        "p95_rtt_ms": 7.982,
+        "p99_rtt_ms": 8.922,
+        "max_rtt_ms": 11.711
+      },
+      "confirm-unpaced": {
+        "samples": 160,
+        "p50_rtt_ms": 3.26,
+        "p95_rtt_ms": 5.782,
+        "p99_rtt_ms": 8.299,
+        "max_rtt_ms": 9.568
+      }
+    }
+  }
+}

@@ -1,0 +1,4 @@
+2026-11-30T03:01:05.363033895Z baseline_verified
+2026-11-30T03:01:09.382532379Z primary_service_failed_three_times
+2026-11-30T03:01:09.799244389Z address_and_route_moved
+2026-11-30T03:01:09.80154438Z service_verified_on_same_phy_fallback

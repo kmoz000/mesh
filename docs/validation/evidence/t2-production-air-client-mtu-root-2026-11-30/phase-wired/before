@@ -1,0 +1,21 @@
+Mon Nov 30 01:56:43 UTC 2026
+317388.71 1244445.24
+Connected to 06:03:7f:12:83:83 (on csta24)
+	SSID: camesh-trial-local
+	freq: 2417
+	RX: 1422 bytes (7 packets)
+	TX: 1868 bytes (13 packets)
+	signal: -14 dBm
+	rx bitrate: 100.0 MBit/s
+	tx bitrate: 1632.0 MBit/s
+
+	bss flags:	CTS-protection short-preamble short-slot-time
+	dtim period:	2
+	beacon int:	100
+csta24 mtu=1500 rx=1422 tx=1712 drop_rx=11 drop_tx=0
+eth0.4091 mtu=1500 rx=8578 tx=4762 drop_rx=0 drop_tx=0
+ath4.sta1 mtu=1500 rx=3688 tx=1378 drop_rx=0 drop_tx=0
+cint88 mtu=1500 rx=11926 tx=3136 drop_rx=0 drop_tx=0
+cdvcint88 mtu=1500 rx=2066 tx=12522 drop_rx=0 drop_tx=0
+218: cawlan24@if217: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000\    link/ether 06:03:7f:12:15:15 brd ff:ff:ff:ff:ff:ff link-netnsid 0
+8: cdpcint88@if216: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000\    link/ether 02:cd:32:87:cb:88 brd ff:ff:ff:ff:ff:ff link-netnsid 0

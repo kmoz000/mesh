@@ -1,6 +1,8 @@
 config wmesh 'global'
 	option enabled '0'
 	option role 'relay'
+	# Release executable. Set to /usr/sbin/wmeshd to roll back to the legacy binary.
+	option daemon_bin '/usr/sbin/cameshd'
 	option net ''
 	option id ''
 	option controller_id ''
@@ -13,14 +15,20 @@ config wmesh 'global'
 	option root_ap_enabled '0'
 	option root_ap_sae_file '/etc/wmeshd/backhaul.sae'
 	option root_ap_radio 'wifi2'
+	# On QSDK, choose 'auto-ath' with WDS and Multi-AP enabled for native
+	# four-address clients. The supervisor creates a free dedicated ath4..ath31.
 	option root_ap_if 'wmbh0'
+	# 2g requires auto-ath/WDS, matching control and center (1–13), width 20.
 	option root_ap_band '6g'
 	option root_ap_bridge 'br-lan'
+	# Set to 0 when the network service owns addressing on this bridge.
+	option root_ap_manage_address '1'
 	option root_ap_ssid 'wmesh-bh'
 	option root_ap_channel '129'
 	option root_ap_center '143'
 	option root_ap_width_mhz '160'
 	option root_ap_wds '0'
+	option root_ap_multi_ap '0'
 	# Optional independent 5 GHz fallback AP on the root's wifi1 radio.
 	# Requires hardware qualification before enabling on T2.
 	option root_fallback_ap_enabled '0'
@@ -28,11 +36,34 @@ config wmesh 'global'
 	option root_fallback_ap_if 'wmbh1'
 	option root_fallback_ap_band '5g'
 	option root_fallback_ap_bridge 'br-lan'
+	option root_fallback_ap_manage_address '1'
 	option root_fallback_ap_ssid 'wmesh-bh'
 	option root_fallback_ap_channel '149'
 	option root_fallback_ap_center '155'
 	option root_fallback_ap_width_mhz '80'
 	option root_fallback_ap_wds '0'
+	option root_fallback_ap_multi_ap '0'
+
+	# Automatic parent trials on qualified single-link installations.
+	# capable enables guarded auto only after the role's local proof inputs exist.
+	# Existing configs are preserved on upgrade; an absent option still means off.
+	# off disables v3; observe reports v3 without switching; auto is strict opt-in.
+	option parent_mode 'capable'
+	# Root: private boot-scoped NodeID/STA bindings, optionally measured degraded-link trials.
+	option parent_station_bindings ''
+	# Durable, root-owned 0600 administrative NodeID/STA mapping in /etc/wmeshd.
+	# With both paths blank, capable mode checks /etc/wmeshd/admin-stations.json.
+	option parent_admin_station_bindings ''
+	option parent_degraded_trials '0'
+	# Relay: reachable root forwarding witness. In capable mode a blank source
+	# follows the owned station route once the station has an address.
+	option parent_source_ip ''
+	option parent_root_ip ''
+	option parent_owner_marker ''
+	# Optional endpoint for bidirectional comparisons (port 8080, /probe.bin, 1 MiB).
+	option parent_measure_ip ''
+	# Optional successful TCP connect budget in milliseconds (1-998, zero disables).
+	option parent_service_budget_ms '0'
 
 	# --- optional wireless backhaul (leave backhaul_ssid empty to disable) ---
 	option backhaul_ssid ''
@@ -41,6 +72,8 @@ config wmesh 'global'
 	option backhaul_bssid ''
 	option backhaul_freq ''
 	option backhaul_4addr '0'
+	# Enable the Multi-AP backhaul role together with four-address mode.
+	option backhaul_multi_ap '0'
 	# Reclaim a stale, unassociated wmbhsta0 after an 8-second grace (opt-in).
 	option backhaul_orphan_takeover '0'
 	# --- optional bridge failover for a dedicated wired uplink and the
@@ -48,6 +81,9 @@ config wmesh 'global'
 	option uplink_failover '0'
 	option uplink_bridge ''
 	option uplink_wired_if ''
+	# Wired ARP health target: auto uses the bridge's IPv4 default gateway.
+	# Explicit target must be on the bridge LAN. Empty disables health probing.
+	option uplink_health_target ''
 	# --- optional multi-link backhaul (802.11be MLO): one association over several
 	#     radios, preferred over the single link above, which stays the fallback ---
 	option backhaul_mlo_ssid ''
@@ -58,6 +94,33 @@ config wmesh 'global'
 	option backhaul_route_addr ''
 	option backhaul_route_gw ''
 	option backhaul_route_metric '100'
+	# Optional service recovery for externally provisioned L3 paths. The standby
+	# must be an associated station. The daemon owns the dedicated address/route.
+	# An empty primary_source holds a verified fallback across daemon restarts.
+	option backhaul_route_service '0'
+	# service moves only the preconfigured /32 route to the TCP service target.
+	option backhaul_route_scope 'default'
+	option backhaul_route_mlo_if ''
+	# Instead of an MLD, select an unbridged Ethernet interface or an 802.1Q VLAN
+	# over Ethernet. Requires service /32 scope and an associated wireless standby.
+	option backhaul_route_wired_if ''
+	# Experimental wired return probe using a temporary marked /32 lookup.
+	# Requires a healthy wired service observation and a dedicated primary source.
+	option backhaul_route_marked_return '0'
+	option backhaul_route_single_if ''
+	option backhaul_route_service_target ''
+	option backhaul_route_standby_source ''
+	option backhaul_route_primary_source ''
+	# Optional repair of a stalled MLD while a disjoint standby carries service.
+	# Configure all three fields to authorize a rejoin of the existing AP.
+	option backhaul_route_primary_control ''
+	option backhaul_route_primary_ssid ''
+	option backhaul_route_primary_mld_address ''
+	option backhaul_route_same_phy '0'
+	option backhaul_route_standby_control ''
+	option backhaul_route_standby_ssid ''
+	option backhaul_route_standby_bssid ''
+	option backhaul_route_mld_address ''
 
 	# --- optional GPS distance sync ---
 	option gps '0'
@@ -65,6 +128,8 @@ config wmesh 'global'
 
 	# --- client steering (requires a verified target BSS; opt-in) ---
 	option steering '0'
+	# Space- or comma-separated client-facing AP netdevs allowed to steer.
+	option steering_interfaces ''
 
 	# --- optional 802.11s mesh path (runtime vdev; used only when mesh11s is '1') ---
 	option mesh11s '0'
@@ -78,11 +143,29 @@ config wmesh 'global'
 	# --- optional TDMA airtime scheduling (used only when tdma is '1';
 	#     tdma_interval_ms is the re-plan period, 1000..60000, empty = 2000) ---
 	option tdma '0'
+	# Planning is read-only unless experimental station-weight writes are enabled.
+	option tdma_apply_experimental '0'
 	option tdma_interfaces ''
 	option tdma_interval_ms ''
+	# Native QSDK radio quota reconciliation before new associations.
+	# Space-separated wifiN:expected-live-Mbps entries, e.g. wifi1:30.
+	# The committed wireless.wifiN.tdma limit is the operator ceiling.
+	# Empty preserves the driver settings.
+	option qsdk_tdma_radios ''
 
 	# --- socket busy-poll in microseconds (empty or 0 = off) ---
 	option busy_poll_us ''
 
 	# --- optional observation-only link classifier (versioned bundle) ---
 	option predict_model ''
+	# Learn current deterministic severity per relay peer in RAM.
+	# The embedded V2 base is used when no separate V2 model is configured.
+	option predict_rule_student '1'
+	# Optional separate V2 bundle when predict_model is a V1 model.
+	option predict_rule_model ''
+
+	# Optional read-only AP congestion advisory for one associated station on either role.
+	# Read the latest observation with cameshd status -native-demand.
+	option native_demand_enabled '0'
+	option native_demand_interface ''
+	option native_demand_peer ''

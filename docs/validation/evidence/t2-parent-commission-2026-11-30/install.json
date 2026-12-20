@@ -1,0 +1,40 @@
+{
+  "utc": "2026-11-30T15:59:19+00:00",
+  "clean_candidate_commit": "0ea8d25",
+  "clean_candidate_sha256": "e67382ffa64f37f72dc8eec2f749c7b5047b607cd1652a28a8e41d78ede51631",
+  "host_helper_sha256": "48d91196d7d743290332fcca48cb7f11ff30374218e5fe4594688c20bd75f464",
+  "release_preflight": "cameshd v0.2.0-rc.7 rc=0 on installed file",
+  "path": "/etc/wmeshd/admin-stations.json",
+  "directory_uid_gid_mode": "0:0:700",
+  "binding_uid_gid_mode": "0:0:600",
+  "binding_size_bytes": 208,
+  "single_enrolled_record": true,
+  "before": "absent",
+  "after": "intentionally retained regular file",
+  "clean_dry_run": "canonical mapping matches two-endpoint observation; persistent path still absent",
+  "install_rc": 0,
+  "second_install_rc": 0,
+  "unchanged_on_second_install": [
+    "inode",
+    "size",
+    "mtime_seconds",
+    "sha256"
+  ],
+  "binding_sha256": "341cdca6f58a9126d565cbcaedb24a24f270334f16a377990afb764f172617af",
+  "unchanged_on_both_endpoints": [
+    "boot",
+    "running daemon PID and executable",
+    "other enrollment directory entries and metadata",
+    "UCI and wireless hashes",
+    "installed daemon and init hashes",
+    "default/backhaul/management routes",
+    "Ethernet carrier",
+    "associated AP/station identity and ifindices"
+  ],
+  "role_restarts": 0,
+  "uci_changes": 0,
+  "final_helper_sha256": "540c2de8cd91d66156e98b75f050cdbb84869f811d5101dd966b6095f36c411d",
+  "final_helper_dry_run_rc": 0,
+  "final_helper_idempotent_install_rc": 0,
+  "all_private_device_stages_removed": true
+}

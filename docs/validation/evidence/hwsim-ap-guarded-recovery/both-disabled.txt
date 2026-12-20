@@ -1,0 +1,53 @@
+ARM64 OpenWrt / Linux 6.6.110 mac80211_hwsim. Stock guest hostapd.
+AP_RECOVERY_BACKEND=per_member sh spec.sh
+AP_FAULT_MEMBER=both AP_VERIFY_FINAL=1 sh guest.sh
+binary_sha256=dc313a5a3ec7c20db4b5898a07e97071bd1b9131d1d837067c2b7d0af4e9c72d
+owner pid=7985 start=2689552 link0=02:00:00:aa:00:00 link1=02:00:00:aa:00:01
+local=198.18.80.2:60521 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+fault uptime=26901.91 utc=2026-11-30T20:17:50Z
+OK
+OK
+state=DISABLED
+state=DISABLED
+fallback_selected uptime=26903.71 utc=2026-11-30T20:17:52Z
+local=198.18.78.2:40893 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+foreground_exit=0
+controller_done uptime=26904.13 utc=2026-11-30T20:17:53Z
+owned_mld_members_enable_only_verified
+198.18.87.1 from 198.18.78.2 via 198.18.78.1 dev single0 uid 0
+    cache
+valid=0x3 active=0x3
+local=198.18.79.2:40119 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+final uptime=26917.90 utc=2026-11-30T20:18:06Z
+state=ENABLED
+num_links=2
+link_id=0
+link_addr=02:00:00:aa:00:00
+num_sta[0]=1
+02:00:00:00:01:00
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE][EHT]
+state=ENABLED
+num_links=2
+link_id=1
+link_addr=02:00:00:aa:00:01
+num_sta[0]=1
+02:00:00:00:01:00
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE][EHT]
+valid_links=0x3
+active_links=0x3
+	Link 0 BSSID 02:00:00:aa:00:00
+	Link 1 BSSID 02:00:00:aa:00:01
+local=198.18.80.2:46371 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+198.18.87.1 from 198.18.78.2 via 198.18.78.1 dev mld0 uid 0
+198.18.87.1 from 198.18.78.2 via 198.18.78.1 dev mld0 uid 0
+    cache
+local=198.18.78.2:39465 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+
+--- 192.0.2.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1037ms
+rtt min/avg/max/mdev = 0.018/0.060/0.102/0.042 ms
+initial source-bound primary retry after AP return: TCP connect timed out. Later source-bound and routed HTTP attempts succeeded as recorded above.
+traffic interval_ms=50 sent=700 received=667 lost=33 longest_no_reply_ms=1650
+2026-11-30T20:17:52.49613355Z verified_fallback_held
+2026-11-30T20:18:06.725110159Z primary_service_verified_after_return

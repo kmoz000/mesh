@@ -1,0 +1,18 @@
+[386107.374397] wlan: [32459:E:ANY] osif_create_vap_netdev_alloc: Failed to extract unit number
+[386107.374448] wlan: [32459:I:ANY] osif_create_vap:create netdev failed
+[386107.374448] 
+[386107.382185] wlan: [32459:I:ANY] wlan_cfg80211_add_virtual_intf: Failed to create VAP. osif_create_vap returned NULL!
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+ARPING 192.168.24.252 from 192.168.24.250 eth0
+Unicast reply from 192.168.24.252 [e0:5d:54:4b:e5:de] 0.225ms
+Sent 1 probe(s) (0 broadcast(s))
+Received 1 response(s) (0 request(s), 0 broadcast(s))
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.074 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.942 ms
+64 bytes from 10.98.98.2: seq=2 ttl=64 time=2.855 ms
+
+--- 10.98.98.2 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.942/2.290/2.855 ms
+protected_baseline_ok

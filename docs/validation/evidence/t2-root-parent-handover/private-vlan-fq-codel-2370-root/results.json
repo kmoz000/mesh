@@ -1,0 +1,68 @@
+[
+  {
+    "phase": "A1",
+    "elapsed": 8.070000000006985,
+    "receiver_bytes": 2118365384,
+    "goodput_gbps": 2.0999904674083436,
+    "retransmissions": 406,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 10.557,
+    "wifi_ap_peer_tx_bytes_mod32": 2203075857,
+    "wifi_sta_peer_rx_bytes_mod32": 2232756906,
+    "vlan_root_tx_bytes": 2226870824,
+    "vlan_relay_rx_bytes": 2205983976
+  },
+  {
+    "phase": "B1",
+    "elapsed": 8.049999999988358,
+    "receiver_bytes": 1971260168,
+    "goodput_gbps": 1.9590163160276777,
+    "retransmissions": 1226,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 8.078,
+    "qdisc_bytes": 2069963864,
+    "wifi_ap_peer_tx_bytes_mod32": 2073440901,
+    "wifi_sta_peer_rx_bytes_mod32": 2075434962,
+    "vlan_root_tx_bytes": 2069963864,
+    "vlan_relay_rx_bytes": 2049782166,
+    "tbf": {
+      "bytes": 2069963864,
+      "pkts": 1367407,
+      "drops": 0,
+      "overlimits": 2983,
+      "requeues": 0,
+      "backlog_samples": 18,
+      "max_sampled_backlog_bytes": 204390,
+      "max_sampled_backlog_packets": 7
+    },
+    "fq_codel": {
+      "bytes": 2069963864,
+      "pkts": 1367407,
+      "drops": 0,
+      "overlimits": 0,
+      "requeues": 0,
+      "backlog_samples": 18,
+      "max_sampled_backlog_bytes": 204390,
+      "max_sampled_backlog_packets": 3,
+      "drop_overlimit": 0,
+      "new_flow_count": 33323,
+      "ecn_mark": 0
+    }
+  },
+  {
+    "phase": "A2",
+    "elapsed": 8.07999999995809,
+    "receiver_bytes": 2325748864,
+    "goodput_gbps": 2.3027216475366963,
+    "retransmissions": 406,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 16.424,
+    "wifi_ap_peer_tx_bytes_mod32": 2425812761,
+    "wifi_sta_peer_rx_bytes_mod32": 2454113661,
+    "vlan_root_tx_bytes": 2447644347,
+    "vlan_relay_rx_bytes": 2424755705
+  }
+]

@@ -1,0 +1,3 @@
+mld0: CTRL-EVENT-CONNECTED - Connection to 02:00:00:00:00:00 completed [id=0 id_str=] ap_mld_addr=02:00:00:00:00:00
+mld0: CTRL-EVENT-LINK-RECONFIG valid_links=0x2
+mld0: CTRL-EVENT-DISCONNECTED bssid=02:00:00:00:00:00 reason=3 locally_generated=1

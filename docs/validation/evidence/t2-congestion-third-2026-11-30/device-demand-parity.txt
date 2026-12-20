@@ -1,0 +1,34 @@
+28c3fb1ac3856f861f874659b9ff18dbf44712f574d84df2f34f6c50199dbe05  cameshd
+a7d01e9a06168108537f6fe5d2d7d8f6dcd225a408e55540510840fdde789a74  demand.test
+47b2ca640ae4ddbf276ca4c7020a9020ff80340e23a7b46b1fa1cf5cdfc0062e  rf.gz
+=== RUN   TestServiceDemandFieldParity
+    service_demand_linux_test.go:119: rows=111 scored=104 warmup=7 warning=33 max_absolute_logit_error=6.6613381477509392e-16
+--- PASS: TestServiceDemandFieldParity (0.00s)
+=== RUN   TestServiceDemandResets
+=== RUN   TestServiceDemandResets/scope
+=== RUN   TestServiceDemandResets/absent_counter
+=== RUN   TestServiceDemandResets/rejoin
+=== RUN   TestServiceDemandResets/ifindex
+=== RUN   TestServiceDemandResets/sequence
+=== RUN   TestServiceDemandResets/cadence
+=== RUN   TestServiceDemandResets/warmup
+--- PASS: TestServiceDemandResets (0.00s)
+    --- PASS: TestServiceDemandResets/scope (0.00s)
+    --- PASS: TestServiceDemandResets/absent_counter (0.00s)
+    --- PASS: TestServiceDemandResets/rejoin (0.00s)
+    --- PASS: TestServiceDemandResets/ifindex (0.00s)
+    --- PASS: TestServiceDemandResets/sequence (0.00s)
+    --- PASS: TestServiceDemandResets/cadence (0.00s)
+    --- PASS: TestServiceDemandResets/warmup (0.00s)
+=== RUN   TestServiceDemandComparableTelemetry
+--- PASS: TestServiceDemandComparableTelemetry (0.00s)
+goos: linux
+goarch: arm64
+pkg: wantasticmesh/cmd/wmeshd
+BenchmarkServiceDemand
+BenchmarkServiceDemand-4   	  250000	       459.0 ns/op	      64 B/op	       1 allocs/op
+PASS
+8 live-final.jsonl
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+private_tmpfs_removed

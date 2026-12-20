@@ -1,0 +1,360 @@
+{
+  "builtin_bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "by_retry_regime": {
+    "original": {
+      "always_healthy_errors": [
+        0,
+        0,
+        9086
+      ],
+      "episodes": 1200,
+      "episodes_with_eligible_windows": 600,
+      "episodes_with_teacher_class": [
+        600,
+        0,
+        422
+      ],
+      "frozen_errors": [
+        876,
+        0,
+        6798
+      ],
+      "missing_rule_counter": 72258,
+      "preupdate_student_errors": [
+        1011,
+        0,
+        1142
+      ],
+      "previous_teacher_errors": [
+        1443,
+        0,
+        1525
+      ],
+      "raw_observations": 144000,
+      "scored_by_teacher_class": [
+        57854,
+        0,
+        9086
+      ],
+      "updates": 4850,
+      "warming_up": 4802
+    },
+    "up_to_three_attempts": {
+      "always_healthy_errors": [
+        0,
+        2337,
+        7221
+      ],
+      "episodes": 1200,
+      "episodes_with_eligible_windows": 600,
+      "episodes_with_teacher_class": [
+        600,
+        230,
+        364
+      ],
+      "frozen_errors": [
+        4200,
+        266,
+        2991
+      ],
+      "missing_rule_counter": 72258,
+      "preupdate_student_errors": [
+        1205,
+        823,
+        864
+      ],
+      "previous_teacher_errors": [
+        941,
+        943,
+        823
+      ],
+      "raw_observations": 144000,
+      "scored_by_teacher_class": [
+        57382,
+        2337,
+        7221
+      ],
+      "updates": 5728,
+      "warming_up": 4802
+    }
+  },
+  "by_scenario": {
+    "abrupt_loss": {
+      "always_healthy_errors": [
+        0,
+        3,
+        2171
+      ],
+      "episodes": 400,
+      "episodes_with_eligible_windows": 200,
+      "episodes_with_teacher_class": [
+        200,
+        2,
+        200
+      ],
+      "frozen_errors": [
+        837,
+        0,
+        2171
+      ],
+      "missing_rule_counter": 24087,
+      "preupdate_student_errors": [
+        773,
+        3,
+        703
+      ],
+      "previous_teacher_errors": [
+        754,
+        3,
+        751
+      ],
+      "raw_observations": 48000,
+      "scored_by_teacher_class": [
+        20136,
+        3,
+        2171
+      ],
+      "updates": 2791,
+      "warming_up": 1603
+    },
+    "congestion": {
+      "always_healthy_errors": [
+        0,
+        126,
+        108
+      ],
+      "episodes": 400,
+      "episodes_with_eligible_windows": 200,
+      "episodes_with_teacher_class": [
+        200,
+        26,
+        11
+      ],
+      "frozen_errors": [
+        1039,
+        0,
+        108
+      ],
+      "missing_rule_counter": 24084,
+      "preupdate_student_errors": [
+        213,
+        43,
+        37
+      ],
+      "previous_teacher_errors": [
+        161,
+        60,
+        94
+      ],
+      "raw_observations": 48000,
+      "scored_by_teacher_class": [
+        22086,
+        126,
+        108
+      ],
+      "updates": 777,
+      "warming_up": 1596
+    },
+    "fade": {
+      "always_healthy_errors": [
+        0,
+        1730,
+        8963
+      ],
+      "episodes": 400,
+      "episodes_with_eligible_windows": 200,
+      "episodes_with_teacher_class": [
+        200,
+        119,
+        173
+      ],
+      "frozen_errors": [
+        1509,
+        266,
+        2446
+      ],
+      "missing_rule_counter": 24087,
+      "preupdate_student_errors": [
+        507,
+        643,
+        478
+      ],
+      "previous_teacher_errors": [
+        657,
+        735,
+        715
+      ],
+      "raw_observations": 48000,
+      "scored_by_teacher_class": [
+        11617,
+        1730,
+        8963
+      ],
+      "updates": 3054,
+      "warming_up": 1603
+    },
+    "idle": {
+      "always_healthy_errors": [
+        0,
+        10,
+        2741
+      ],
+      "episodes": 400,
+      "episodes_with_eligible_windows": 200,
+      "episodes_with_teacher_class": [
+        200,
+        4,
+        200
+      ],
+      "frozen_errors": [
+        561,
+        0,
+        2741
+      ],
+      "missing_rule_counter": 24087,
+      "preupdate_student_errors": [
+        302,
+        10,
+        405
+      ],
+      "previous_teacher_errors": [
+        294,
+        10,
+        285
+      ],
+      "raw_observations": 48000,
+      "scored_by_teacher_class": [
+        19559,
+        10,
+        2741
+      ],
+      "updates": 1713,
+      "warming_up": 1603
+    },
+    "interference": {
+      "always_healthy_errors": [
+        0,
+        468,
+        2254
+      ],
+      "episodes": 400,
+      "episodes_with_eligible_windows": 200,
+      "episodes_with_teacher_class": [
+        200,
+        79,
+        191
+      ],
+      "frozen_errors": [
+        863,
+        0,
+        2253
+      ],
+      "missing_rule_counter": 24087,
+      "preupdate_student_errors": [
+        365,
+        124,
+        357
+      ],
+      "previous_teacher_errors": [
+        451,
+        135,
+        438
+      ],
+      "raw_observations": 48000,
+      "scored_by_teacher_class": [
+        19588,
+        468,
+        2254
+      ],
+      "updates": 1853,
+      "warming_up": 1603
+    },
+    "stable": {
+      "always_healthy_errors": [
+        0,
+        0,
+        70
+      ],
+      "episodes": 400,
+      "episodes_with_eligible_windows": 200,
+      "episodes_with_teacher_class": [
+        200,
+        0,
+        11
+      ],
+      "frozen_errors": [
+        267,
+        0,
+        70
+      ],
+      "missing_rule_counter": 24084,
+      "preupdate_student_errors": [
+        56,
+        0,
+        26
+      ],
+      "previous_teacher_errors": [
+        67,
+        0,
+        65
+      ],
+      "raw_observations": 48000,
+      "scored_by_teacher_class": [
+        22250,
+        0,
+        70
+      ],
+      "updates": 390,
+      "warming_up": 1596
+    }
+  },
+  "class_order": [
+    "healthy",
+    "degrading",
+    "failing"
+  ],
+  "generator": "tools/ai-game/simulate.py:make_episode",
+  "observations_sha256": "bfe45ef5c6c807c608650ebd82d4d66869a868533973292c4abf808fdd44a342",
+  "seed": 260114,
+  "student_version": 2,
+  "target": "current CheckRules severity",
+  "ticks_per_episode": 120,
+  "total": {
+    "always_healthy_errors": [
+      0,
+      2337,
+      16307
+    ],
+    "episodes": 2400,
+    "episodes_with_eligible_windows": 1200,
+    "episodes_with_teacher_class": [
+      1200,
+      230,
+      786
+    ],
+    "frozen_errors": [
+      5076,
+      266,
+      9789
+    ],
+    "missing_rule_counter": 144516,
+    "preupdate_student_errors": [
+      2216,
+      823,
+      2006
+    ],
+    "previous_teacher_errors": [
+      2384,
+      943,
+      2348
+    ],
+    "raw_observations": 288000,
+    "scored_by_teacher_class": [
+      115236,
+      2337,
+      16307
+    ],
+    "updates": 10578,
+    "warming_up": 9604
+  }
+}

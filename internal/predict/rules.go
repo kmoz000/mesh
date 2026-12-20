@@ -45,12 +45,20 @@ type RuleResult struct {
 //   - retry_spike:  degrading (retry ratio > 40%)
 //   - fail_spike:   failing  (fail ratio > 10%)
 //   - mcs_collapse: degrading (TX rate < 25% of max)
-//   - silence:      failing  (InactiveMs > 4000)
+//   - silence:      failing  (InactiveMs > 4000 without contradictory peer RX progress)
 //   - weak_rssi:    degrading (RSSI ≤ −75 dBm)
 //
 // Note: rssi_drop checks previous.RSSI - current.RSSI > 12 (a drop
 // means the current reading is lower than the previous one).
 func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
+	return CheckRulesWithTXRate(current, previous, uint32(current.TXRateKbps), true, uint32(maxTXRate))
+}
+
+// CheckRulesWithTXRate uses the full nl80211 TX bitrate (100 kbps units) for
+// the relative collapse rule. Presence is explicit: an unavailable rate must
+// not be interpreted as a measured zero. Other V1 rules and features are
+// identical to CheckRules.
+func CheckRulesWithTXRate(current, previous Observation, txRate100Kbps uint32, hasTXRate bool, maxTXRate100Kbps uint32) RuleResult {
 	var r RuleResult
 
 	// Rule 0: rssi_drop — RSSI fell more than 12 dB.
@@ -81,16 +89,23 @@ func CheckRules(current, previous Observation, maxTXRate uint16) RuleResult {
 	}
 
 	// Rule 3: mcs_collapse — TX rate < 25% of max observed.
-	if maxTXRate > 0 {
-		threshold := uint32(maxTXRate) * mcsCollapsePercent / 100
-		if uint32(current.TXRateKbps) < threshold {
+	if hasTXRate && maxTXRate100Kbps > 0 {
+		// Widen before multiplying so even a maximum near MaxUint32 cannot
+		// overflow. Integer truncation preserves the old threshold for
+		// every rate representable in the V1 observation.
+		threshold := uint64(maxTXRate100Kbps) * mcsCollapsePercent / 100
+		if uint64(txRate100Kbps) < threshold {
 			r.Triggered |= RuleMCSCollapse
 			r.Severity = escalate(r.Severity, SeverityDegrading)
 		}
 	}
 
 	// Rule 4: silence — InactiveMs > 4000.
-	if current.InactiveMs > silenceThresholdMs {
+	// Some AP drivers leave inactive time high while receiving from this
+	// peer. Progress between two fresh reads contradicts a longer silence.
+	// Require matching, present counter widths and a strictly increasing
+	// value so a reset or newly available counter cannot clear the rule.
+	if current.InactiveMs > silenceThresholdMs && !current.ReceivedSince(previous, silenceThresholdMs) {
 		r.Triggered |= RuleSilence
 		r.Severity = escalate(r.Severity, SeverityFailing)
 	}
@@ -110,4 +125,12 @@ func escalate(current, proposed uint8) uint8 {
 		return proposed
 	}
 	return current
+}
+
+// ReceivedSince reports fresh, same-width peer RX progress inside a measured
+// time interval. It never infers reception from a reset, wrap or missing counter.
+func (current Observation) ReceivedSince(previous Observation, maxElapsedMS uint32) bool {
+	return current.DeltaMs > 0 && current.DeltaMs <= maxElapsedMS &&
+		(current.RXBytesBits == 32 || current.RXBytesBits == 64) &&
+		current.RXBytesBits == previous.RXBytesBits && current.RXBytes > previous.RXBytes
 }

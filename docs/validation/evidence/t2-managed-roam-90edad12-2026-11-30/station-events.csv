@@ -1,0 +1,3 @@
+source,target,try_associate_utc,explicit_disconnect_utc,first_target_m1_utc,outcome
+a,b,1796036213.201358,1796036213.631187,1796036214.484472,guarded_recovery
+b,a,1796036265.666511,1796036266.088480,1796036266.955115,guarded_recovery

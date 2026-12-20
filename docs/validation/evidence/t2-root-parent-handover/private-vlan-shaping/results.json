@@ -1,0 +1,47 @@
+[
+  {
+    "phase": "A1",
+    "elapsed": 8.070000000006985,
+    "receiver_bytes": 2377668128,
+    "goodput_gbps": 2.357043993058679,
+    "retransmissions": 123,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 13.064,
+    "wifi_ap_peer_rx_bytes_mod32": 2499634199,
+    "wifi_sta_peer_tx_bytes_mod32": 2473651296,
+    "vlan_root_rx_bytes": 2469615475,
+    "vlan_relay_tx_bytes": 2493044279
+  },
+  {
+    "phase": "B1",
+    "elapsed": 8.039999999979045,
+    "receiver_bytes": 1994391968,
+    "goodput_gbps": 1.9844696199056697,
+    "retransmissions": 1529,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 11.218,
+    "qdisc_bytes": 2088205125,
+    "wifi_ap_peer_rx_bytes_mod32": 2093725299,
+    "wifi_sta_peer_tx_bytes_mod32": 2091698579,
+    "vlan_root_rx_bytes": 2068893295,
+    "vlan_relay_tx_bytes": 2088205125,
+    "tbf_drops": 49,
+    "tbf_overlimits": 66018
+  },
+  {
+    "phase": "A2",
+    "elapsed": 8.049999999988358,
+    "receiver_bytes": 2354776752,
+    "goodput_gbps": 2.3401508094443777,
+    "retransmissions": 187,
+    "probes": 60,
+    "replies": 60,
+    "p95_ms": 12.603,
+    "wifi_ap_peer_rx_bytes_mod32": 2474079178,
+    "wifi_sta_peer_tx_bytes_mod32": 2453913759,
+    "vlan_root_rx_bytes": 2444692294,
+    "vlan_relay_tx_bytes": 2467557014
+  }
+]

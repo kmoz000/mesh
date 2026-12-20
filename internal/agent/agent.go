@@ -17,6 +17,7 @@ import (
 	"io"
 	"time"
 
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -55,19 +56,68 @@ type PositionSource interface {
 	Position(now time.Time) (wmproto.PositionRecord, bool)
 }
 
+// PathTelemetrySource returns a cached, bounded snapshot. Implementations must
+// not read sockets, scan, or block in the Report hot path. A false result omits
+// extras; candidate observations remain advisory, never verified ownership.
+type PathTelemetrySource interface {
+	Snapshot(now time.Time) (pathtelemetry.Extras, bool)
+}
+
+// ParentProofRequestSource accepts one authenticated v3 Query request without
+// socket I/O in the packet loop. Its worker must start a fresh owned-AP read
+// after QueueParentProof returns and tag only that result with the exchange.
+type ParentProofRequestSource interface {
+	QueueParentProof(challenge [16]byte, bssid, station [6]byte) bool
+}
+
+// PathTrialExecutor accepts one authenticated directive without doing socket
+// I/O in the packet loop. Queue must be bounded and nonblocking; its worker
+// owns the local rollback deadline and retains terminal outcome until replaced.
+type PathTrialExecutor interface {
+	Queue(wmproto.PathDirective) bool
+	Snapshot() PathTrialSnapshot
+}
+
+// RouteTransactionExecutor is an optional nonblocking, independently guarded
+// worker. The production daemon does not supply one. Its Snapshot must be
+// based on exact route/firewall readback, not merely queued work.
+type RouteTransactionExecutor interface {
+	Queue(wmproto.RouteDirective) bool
+	Snapshot() pathtelemetry.RouteOutcome
+	ControllerEpochChanged()
+}
+
+type PathTrialSnapshot struct {
+	Outcome   wmproto.PathOutcome
+	Active    bool
+	Readiness pathtelemetry.TrialReadiness
+}
+
 // Agent holds one agent's identity, codec, and liveness state.
 type Agent struct {
-	self       wmproto.NodeID
-	controller wmproto.NodeID
-	network    wmproto.NetworkID
-	codec      *wmproto.Codec
-	keyID      uint16
-	boot       wmproto.BootID
-	seq        uint64
+	serviceProof func(time.Time) pathtelemetry.ServicePath
+	self         wmproto.NodeID
+	controller   wmproto.NodeID
+	network      wmproto.NetworkID
+	codec        *wmproto.Codec
+	keyID        uint16
+	boot         wmproto.BootID
+	seq          uint64
 
 	neighbors      NeighborSource
 	radios         RadioSource
 	position       PositionSource
+	pathTelemetry  PathTelemetrySource
+	pathTrial      PathTrialExecutor
+	routeTxn       RouteTransactionExecutor
+	directiveGate  wmproto.DirectiveGate
+	pathOutcome    wmproto.PathOutcome
+	ackedOutcomeID uint64
+	pathActive     bool
+	pathReadiness  pathtelemetry.TrialReadiness
+	routeGate      wmproto.RouteGate
+	routeOutcome   pathtelemetry.RouteOutcome
+	reportRoute    pathtelemetry.ClientRoute
 	protocolV3     bool // explicit opt-in; default runtime remains v2
 	peerMaxVersion uint8
 	peerCapBoot    wmproto.BootID
@@ -97,9 +147,10 @@ type Agent struct {
 	lastChal wmproto.ExchangeID
 
 	// The Report awaiting an Ack; an Ack must name exactly this one.
-	reportSeq   uint64
-	reportAt    time.Time
-	reannounced bool // an Announce has gone out since the unacknowledged Report
+	reportSeq     uint64
+	reportOutcome wmproto.PathOutcome
+	reportAt      time.Time
+	reannounced   bool // an Announce has gone out since the unacknowledged Report
 
 	urgent    bool   // announce now: a controller that has not verified this boot is waiting for its cookie
 	urgentAnn uint16 // flags OR'd into the next Announce header (e.g. wmproto.Urgent on link-state change)
@@ -119,16 +170,20 @@ type Agent struct {
 
 // Config carries the agent's identity and shared key with its controller.
 type Config struct {
-	Network    wmproto.NetworkID
-	Self       wmproto.NodeID
-	Controller wmproto.NodeID
-	KeyID      uint16
-	Key        []byte // 32 bytes
-	Neighbors  NeighborSource
-	Radios     RadioSource    // optional; nil means no radio records
-	Position   PositionSource // optional; nil means GPS reporting disabled
-	ProtocolV3 bool           // opt-in for v3 negotiation; no path actuation
-	RNG        io.Reader      // nil uses crypto/rand for the boot id and ephemeral key
+	ServiceProof  func(time.Time) pathtelemetry.ServicePath
+	Network       wmproto.NetworkID
+	Self          wmproto.NodeID
+	Controller    wmproto.NodeID
+	KeyID         uint16
+	Key           []byte // 32 bytes
+	Neighbors     NeighborSource
+	Radios        RadioSource              // optional; nil means no radio records
+	Position      PositionSource           // optional; nil means GPS reporting disabled
+	PathTelemetry PathTelemetrySource      // optional cached v3 AP/candidate telemetry
+	PathTrial     PathTrialExecutor        // optional nonblocking v3 transaction worker
+	RouteTxn      RouteTransactionExecutor // optional; no production implementation wired
+	ProtocolV3    bool                     // opt-in for v3 negotiation; no path actuation
+	RNG           io.Reader                // nil uses crypto/rand for the boot id and ephemeral key
 }
 
 // New builds an agent. It draws a random per-process boot id so a restart is
@@ -167,17 +222,20 @@ func New(cfg Config) (*Agent, error) {
 	var pub [wmproto.PubKeySize]byte
 	copy(pub[:], priv.PublicKey().Bytes())
 	return &Agent{
-		priv:       priv,
-		pub:        pub,
-		self:       cfg.Self,
-		controller: cfg.Controller,
-		network:    cfg.Network,
-		codec:      codec,
-		keyID:      cfg.KeyID,
-		boot:       boot,
-		neighbors:  cfg.Neighbors,
-		radios:     cfg.Radios,
-		position:   cfg.Position,
+		priv:          priv,
+		pub:           pub,
+		self:          cfg.Self,
+		controller:    cfg.Controller,
+		network:       cfg.Network,
+		codec:         codec,
+		keyID:         cfg.KeyID,
+		boot:          boot,
+		neighbors:     cfg.Neighbors,
+		radios:        cfg.Radios,
+		position:      cfg.Position,
+		pathTelemetry: cfg.PathTelemetry, serviceProof: cfg.ServiceProof,
+		pathTrial:  cfg.PathTrial,
+		routeTxn:   cfg.RouteTxn,
 		protocolV3: cfg.ProtocolV3,
 	}, nil
 }
@@ -273,8 +331,16 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 	switch h.Type {
 	case wmproto.Query:
 		var q wmproto.QueryBody
-		if err := wmproto.ParseQuery(body, &q); err != nil {
-			return nil, err
+		var qv3 wmproto.QueryBodyV3
+		if h.WireVersion >= 3 {
+			if err := wmproto.ParseQueryV3(body, &qv3); err != nil {
+				return nil, err
+			}
+			q = qv3.QueryBody
+		} else {
+			if err := wmproto.ParseQuery(body, &q); err != nil {
+				return nil, err
+			}
 		}
 		// The echo must name this boot and a recent sequence of ours, so the
 		// controller has demonstrably heard us since we started.
@@ -299,6 +365,22 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			clear(key[:])
 			a.sessBoot, a.sessPub, a.haveSess = h.Boot, q.CtrlPub, true
 		}
+		if a.haveCtrl && a.ctrlBoot != h.Boot {
+			if resetter, ok := a.pathTrial.(interface{ ControllerEpochChanged() }); ok {
+				resetter.ControllerEpochChanged()
+			}
+			a.directiveGate = wmproto.DirectiveGate{}
+			a.pathOutcome = wmproto.PathOutcome{}
+			a.ackedOutcomeID = 0
+			a.pathActive = false
+			a.pathReadiness = pathtelemetry.TrialReadiness{}
+			a.routeGate = wmproto.RouteGate{}
+			a.routeOutcome = pathtelemetry.RouteOutcome{}
+			a.reportRoute = pathtelemetry.ClientRoute{}
+			if a.routeTxn != nil {
+				a.routeTxn.ControllerEpochChanged()
+			}
+		}
 		a.ctrlBoot, a.ctrlSeq, a.haveCtrl = h.Boot, h.Sequence, true
 		a.peerCapBoot, a.peerMaxVersion = h.Boot, h.MaxVersion
 		if q.AgentSeq > a.lastEcho {
@@ -322,6 +404,13 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 			return nil, nil
 		}
 		a.verified = true
+		if h.WireVersion >= 3 && qv3.HasParentProof {
+			if source, ok := a.pathTelemetry.(ParentProofRequestSource); ok {
+				// A missing or busy worker yields no proof; the ordinary Report
+				// still answers this Query. No cached sighting is retagged.
+				source.QueueParentProof(h.Exchange, qv3.ParentBSSID, qv3.StationMAC)
+			}
+		}
 		n, buildErr := a.buildReport(h.Exchange, dst, now)
 		if buildErr != nil {
 			return nil, buildErr
@@ -329,13 +418,10 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		return dst[:n], nil
 	case wmproto.Ack:
 		var ack wmproto.AckBody
+		var v3 wmproto.AckBodyV3
 		if h.WireVersion >= 3 {
-			var v3 wmproto.AckBodyV3
 			if err := wmproto.ParseAckV3(body, &v3); err != nil {
 				return nil, err
-			}
-			if v3.HasDirective { // directive actuation is not wired in this slice
-				return nil, wmproto.ErrBody
 			}
 			ack = v3.AckBody
 		} else {
@@ -346,6 +432,53 @@ func (a *Agent) HandleInbound(data, dst []byte, now time.Time) (out []byte, err 
 		if !pinned || !a.haveReport || ack.AgentBoot != a.boot ||
 			ack.ReportSeq != a.reportSeq || h.Exchange != a.reportChal {
 			return nil, wmproto.ErrStale
+		}
+		if h.WireVersion >= 3 {
+			d, err := a.directiveGate.Accept(h, v3, a.boot, a.reportSeq, a.reportChal)
+			if err != nil {
+				return nil, err
+			}
+			// An authenticated Ack for the exact Report proves the controller
+			// received its terminal statement. A lost Ack leaves it in place.
+			if isTerminalPathOutcome(a.reportOutcome) && a.pathOutcome == a.reportOutcome {
+				a.ackedOutcomeID = a.pathOutcome.ID
+				a.pathOutcome = wmproto.PathOutcome{}
+			}
+			if d.ID != 0 {
+				a.pathOutcome = wmproto.PathOutcome{ID: d.ID, Status: wmproto.PathOutcomeRejected}
+				a.pathActive = false
+				if a.pathTrial != nil && a.pathTrial.Queue(d) {
+					a.pathOutcome.Status = wmproto.PathOutcomeAccepted
+					a.pathActive = true
+				}
+			}
+			if v3.HasRouteDirective {
+				if v3.RouteDirective.Phase != wmproto.RouteWithdraw {
+					if !a.reportRoute.Present {
+						return nil, wmproto.ErrStale
+					}
+					digest, err := pathtelemetry.ClientRouteDigest(a.reportRoute)
+					if err != nil || digest != v3.RouteDirective.PlanHash ||
+						a.reportRoute.Prefix != v3.RouteDirective.ClientPrefix ||
+						a.reportRoute.Gateway != v3.RouteDirective.ClientGateway ||
+						a.reportRoute.DHCPGeneration != v3.RouteDirective.DHCPGeneration ||
+						a.reportRoute.LeaseGeneration != v3.RouteDirective.LeaseGeneration {
+						return nil, wmproto.ErrStale
+					}
+				}
+				rd, err := a.routeGate.Accept(h, v3, a.boot, a.reportSeq, a.reportChal)
+				if err != nil {
+					return nil, err
+				}
+				if a.routeTxn == nil || !a.routeTxn.Queue(rd) {
+					// The installed daemon supplies no executor: it reports a
+					// terminal rejection and never touches Linux networking.
+					a.routeOutcome = pathtelemetry.RouteOutcome{Present: true, ID: rd.ID,
+						Phase: uint8(rd.Phase), Status: pathtelemetry.RouteRejected,
+						PlanHash: rd.PlanHash, DHCPGeneration: rd.DHCPGeneration,
+						LeaseGeneration: rd.LeaseGeneration}
+				}
+			}
 		}
 		a.ctrlSeq = h.Sequence
 		a.haveReport = false
@@ -384,6 +517,57 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 	var encoded []byte
 	var err error
 	if useV3 {
+		a.refreshPathTrial()
+		rb.Outcome = a.pathOutcome
+		var extras pathtelemetry.Extras
+		if a.pathTelemetry != nil {
+			if snapshot, ok := a.pathTelemetry.Snapshot(now); ok {
+				extras = snapshot
+			}
+		}
+		extras.ServicePath = pathtelemetry.ServicePath{} // Only the dedicated post-move observer produces this claim.
+		if a.serviceProof != nil {
+			extras.ServicePath = a.serviceProof(now)
+		}
+		extras.DirectiveState = pathtelemetry.DirectiveState{Present: true,
+			HighestAcceptedID: a.directiveGate.LastID, TrialActive: a.pathActive}
+		extras.TrialReadiness = a.pathReadiness
+		if a.routeTxn != nil {
+			if snapshot := a.routeTxn.Snapshot(); snapshot.Present {
+				a.routeOutcome = snapshot
+			}
+		}
+		extras.RouteOutcome = a.routeOutcome
+		var raw [pathtelemetry.MaxBytes]byte
+		var encodedExtras []byte
+		for {
+			var e error
+			encodedExtras, e = pathtelemetry.Append(raw[:0], extras)
+			if e != pathtelemetry.ErrCapacity {
+				if e != nil {
+					return 0, e
+				}
+				break
+			}
+			// Preserve owned AP identity and directive state before the
+			// advisory scan-cache tail when the fixed v3 budget fills.
+			if extras.ServicePath.Generation != 0 {
+				extras.ServicePath = pathtelemetry.ServicePath{}
+			} else if extras.NumCandidates > 0 {
+				extras.NumCandidates--
+			} else if extras.NumParentStations > 0 {
+				extras.NumParentStations--
+			} else if extras.ParentProof.Present {
+				extras.ParentProof = pathtelemetry.ParentProof{}
+			} else if extras.NumAPBSS > 0 {
+				extras.NumAPBSS--
+			} else {
+				return 0, e
+			}
+		}
+		copy(rb.Extras[:], encodedExtras)
+		rb.NumExtras = len(encodedExtras)
+		a.reportRoute = extras.ClientRoute
 		encoded, err = wmproto.AppendReportV3(body[:0], &rb)
 	} else {
 		encoded, err = wmproto.AppendReport(body[:0], &rb)
@@ -413,6 +597,40 @@ func (a *Agent) buildReport(challenge wmproto.ExchangeID, dst []byte, now time.T
 		return 0, err
 	}
 	a.reportSeq, a.reportChal, a.haveReport = a.seq, challenge, true
+	a.reportOutcome = rb.Outcome
 	a.reportAt, a.reannounced = now, false
 	return n, nil
+}
+
+func (a *Agent) refreshPathTrial() {
+	if a.pathTrial == nil {
+		return
+	}
+	s := a.pathTrial.Snapshot()
+	a.pathReadiness = s.Readiness
+	if s.Outcome.ID == a.directiveGate.LastID && s.Outcome.ID != 0 &&
+		s.Outcome.ID != a.ackedOutcomeID {
+		switch s.Outcome.Status {
+		case wmproto.PathOutcomeAccepted:
+			if s.Active {
+				a.pathOutcome, a.pathActive = s.Outcome, true
+			}
+		case wmproto.PathOutcomeApplied, wmproto.PathOutcomeRolledBack, wmproto.PathOutcomeRejected:
+			if !s.Active {
+				a.pathOutcome, a.pathActive = s.Outcome, false
+			}
+		}
+	} else {
+		// A controller reboot does not cancel an already running local
+		// trial. Clear the active bit once that old local trial terminates.
+		a.pathActive = s.Active
+	}
+}
+
+func isTerminalPathOutcome(o wmproto.PathOutcome) bool {
+	switch o.Status {
+	case wmproto.PathOutcomeApplied, wmproto.PathOutcomeRolledBack, wmproto.PathOutcomeRejected:
+		return o.ID != 0
+	}
+	return false
 }

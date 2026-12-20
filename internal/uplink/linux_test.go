@@ -58,3 +58,23 @@ func TestMissingWiredPortStopsSelectionBeforeBridgeChanges(t *testing.T) {
 		t.Fatalf("mesh membership changed: %v", statErr)
 	}
 }
+
+func TestPortAdminDownRequiresKernelFlags(t *testing.T) {
+	dir := t.TempDir()
+	if portAdminDown(dir) {
+		t.Fatal("missing port flags accepted")
+	}
+	for _, tt := range []struct {
+		flags string
+		down  bool
+	}{
+		{"0x1002\n", true}, {"0x1003\n", false}, {"garbled", false}, {"", false},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "flags"), []byte(tt.flags), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if got := portAdminDown(dir); got != tt.down {
+			t.Errorf("flags=%q down=%v, want %v", tt.flags, got, tt.down)
+		}
+	}
+}

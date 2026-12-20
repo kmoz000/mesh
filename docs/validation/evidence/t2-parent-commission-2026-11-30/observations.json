@@ -1,0 +1,32 @@
+{
+  "utc": "2026-11-30T15:54:43+00:00",
+  "release": "cameshd v0.2.0-rc.7",
+  "elf_sha256": "2ee48820c9ad19ffa5c8ab478adb41c6fd4ea4319239f630b82dcd2fe5809a35",
+  "network_and_node_ids": "matched UCI and live daemon status at both endpoints",
+  "relay_controller": "matches root from relay UCI and live status",
+  "station_interface": "wmbhsta0",
+  "relay_selected_path": "single",
+  "relay_managed_up": true,
+  "association": "SAE COMPLETED; supplicant station/BSSID equal sysfs identity and live kernel peer",
+  "frequency_mhz": 6595,
+  "station_ifindex": 396,
+  "ap_interface": "wmbh0",
+  "ap_ifindex": 61,
+  "ap_identity": "unique control socket for matching live netdev and hostapd BSSID",
+  "ap_flags": "[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]",
+  "ap_kernel_authorized": true,
+  "root_node_report": "fresh, non-stale, exact enrolled relay and backhaul peer BSSID",
+  "ap_owner_receipt": "matches live phy and BSS; root-owned 0700 dir, 0600 config and owner",
+  "socket_minus_config_mtime_s": 0,
+  "keystore_source": "running controller -agents path",
+  "binding_entries": 1,
+  "root_cli_rc": 0,
+  "stock_parent_inputs": [
+    "parent_mode=unset",
+    "parent_station_bindings=unset",
+    "parent_admin_station_bindings=unset",
+    "backhaul_route_service=unset",
+    "init_capable=no"
+  ],
+  "stock_baselines_restored": true
+}

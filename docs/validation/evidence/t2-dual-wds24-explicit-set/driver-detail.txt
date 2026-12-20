@@ -1,0 +1,20 @@
+[388024.700175] wlan: [8827:I:ANY] osif_pltfrm_create_ppe_vp: vp user type: ds vpai.core_mask: 3 target type: 32 vpnum: 73 icp_flags: 400001
+[388024.700175] 
+[388024.700210] wlan: [8827:I:ANY] osif_pltfrm_create_ppe_vp_802_3_redir_vap: 
+[388024.700210] dev:00000000b9cfc9c4, dev->name:cawds24 osnetdev:0000000094c2aedc, allocated VP # 73 
+[388024.713052] wlan: [8827:I:RPTR] RPTR vdev flags:0 pdev flags:0 vdev_id:1 pdev_id:0
+[388024.745371] wlan: [8825:I:MBSSIE] osif_mbssid_sanity_check: mbssid_sanity_ok: YES
+[388024.745403] wlan: [8825:I:ANY] osifp_create_wlan_vap: VDEV Create 0a:03:7f:12:15:15
+[388024.751861] wlan: [8825:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[388024.751861] 
+[388024.759911] wlan: [8825:I:ANY] wlan_vap_create: devhandle=0x00000000c4e20db4, opmode=IEEE80211_M_STA, flags=0x1
+[388024.759911] 
+[388024.770119] wlan: [8825:E:CMN_MLME] mlme_ext_vap_create: failed to create a vap object
+[388024.782054] wlan: [8825:I:ANY] wlan_vap_create: failed to create a vap object
+[388024.782054] 
+[388024.789580] wlan: [8825:E:CMN_MLME] mlme_vdev_ext_obj_create:  VDEV MLME legacy obj creation failed
+[388024.798752] wlan: [8825:E:CMN_MLME] mlme_vdev_obj_create_handler: Legacy vdev object creation failed
+[388024.807730] wlan: [8825:I:ANY] osifp_create_wlan_vap: VDEV (creation) failed 
+[388024.816835] wlan: [8825:I:ANY] osif_create_vap: wlan vap failed
+[388024.816835] 
+[388024.823943] wlan: [8825:I:ANY] wlan_cfg80211_add_virtual_intf: Failed to create VAP. osif_create_vap returned NULL!

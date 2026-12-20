@@ -1,0 +1,27 @@
+file=run/guard.log
+holder_exit=0
+bridge_cleanup_failed
+file=run/holder.log
+pre_set {name=cawds24 ifindex=345 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=345 fouraddr=1 ack=success
+post_verify {name=cawds24 ifindex=345 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=on} admin=down unassociated=true
+created=cawds24 ifindex=345 phy=0 mac=06:03:7f:12:15:15 fouraddr=on admin=down
+pre_set {name=cawds25 ifindex=346 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=off} admin=down unassociated=true
+SET_INTERFACE ifindex=346 fouraddr=1 ack=success
+post_verify {name=cawds25 ifindex=346 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=on} admin=down unassociated=true
+created=cawds25 ifindex=346 phy=2 mac=0e:03:7f:12:41:41 fouraddr=on admin=down
+simultaneous {name=cawds24 ifindex=345 phy=0 type=2 mac=06:03:7f:12:15:15 fouraddr=on} admin=down unassociated=true
+simultaneous {name=cawds25 ifindex=346 phy=2 type=2 mac=0e:03:7f:12:41:41 fouraddr=on} admin=down unassociated=true
+held_pair=ready
+qsdk_multi_ap_verified station=cawds24 wds=1 map=1 map_bss_type=128
+qsdk_multi_ap_verified station=cawds25 wds=1 map=1 map_bss_type=128
+protected_association peer=06:03:7f:12:83:83 station=06:03:7f:12:15:15 bridge=br-a24w bridge_mac=02:7c:8a:28:ef:07 forwarded_source=0a:7c:8a:28:ef:07 service=198.18.54.2->198.18.54.1
+protected_association peer=06:03:7f:12:46:46 station=0e:03:7f:12:41:41 bridge=br-b24w bridge_mac=06:7c:8a:28:ef:07 forwarded_source=0e:7c:8a:28:ef:07 service=198.18.55.2->198.18.55.1
+file=local-service
+06:03:7f:12:15:15 0a:7c:8a:28:ef:07 0e:03:7f:12:41:41 0e:7c:8a:28:ef:07
+file=join
+06:03:7f:12:83:83 06:03:7f:12:46:46 389748
+file=pair-ready
+ready
+file=restored
+file=stop

@@ -1,0 +1,24 @@
+initial_30
+STA_COMPLETED iface=cstagiidpeeg1 ifindex=156 station_mac=06:03:7f:12:46:46 bssid=0e:03:7f:12:41:41 frequency=5745 pmf_required=true key_mgmt=SAE
+TCP_START direction=station_to_ap duration_s=10 streams=4
+TCP_RECEIVER direction=station_to_ap bytes=38164936 mbit_per_second=29.777
+TCP_START direction=ap_to_station duration_s=10 streams=4
+TCP_RECEIVER direction=ap_to_station bytes=37299032 mbit_per_second=29.839
+
+temporary_5000
+STA_COMPLETED iface=cstaacjfolfa1 ifindex=157 station_mac=06:03:7f:12:46:46 bssid=0e:03:7f:12:41:41 frequency=5745 pmf_required=true key_mgmt=SAE
+TCP_START direction=station_to_ap argv=iperf3 -c 198.18.88.1 -B 198.18.88.2 -t 10 -P 4 -J
+TCP_JSON direction=station_to_ap protocol=TCP num_streams=4 duration=10 reverse=0 target_bitrate=absent sent_bytes=1708916736 sender_mbps=1367.118 retransmits=10
+TCP_RECEIVER direction=station_to_ap bytes=1696159688 mbit_per_second=1354.853
+TCP_START direction=ap_to_station argv=iperf3 -c 198.18.88.1 -B 198.18.88.2 -t 10 -P 4 -J -R
+TCP_JSON direction=ap_to_station protocol=TCP num_streams=4 duration=10 reverse=1 target_bitrate=absent sent_bytes=1784545280 sender_mbps=1426.231 retransmits=0
+TCP_RECEIVER direction=ap_to_station bytes=1771153056 mbit_per_second=1416.884
+
+restored_30
+STA_COMPLETED iface=cstapcbkelpj1 ifindex=158 station_mac=06:03:7f:12:46:46 bssid=0e:03:7f:12:41:41 frequency=5745 pmf_required=true key_mgmt=SAE
+TCP_START direction=station_to_ap argv=iperf3 -c 198.18.88.1 -B 198.18.88.2 -t 10 -P 4 -J
+TCP_JSON direction=station_to_ap protocol=TCP num_streams=4 duration=10 reverse=0 target_bitrate=absent sent_bytes=44595504 sender_mbps=35.675 retransmits=144
+TCP_RECEIVER direction=station_to_ap bytes=38160592 mbit_per_second=29.896
+TCP_START direction=ap_to_station argv=iperf3 -c 198.18.88.1 -B 198.18.88.2 -t 10 -P 4 -J -R
+TCP_JSON direction=ap_to_station protocol=TCP num_streams=4 duration=10 reverse=1 target_bitrate=absent sent_bytes=38874456 sender_mbps=31.012 retransmits=0
+TCP_RECEIVER direction=ap_to_station bytes=37294688 mbit_per_second=29.835

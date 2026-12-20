@@ -1,0 +1,15 @@
+trial,source_port,direction,records,gap_ms,strict_zero_mirrored_payload,strict_zero_mirrored_empty,tcp_socket_ino,rise_to_first_wired_min_s,rise_to_first_wired_max_s,verified,restored,all_gates
+1,53118,relay_to_root,420,1648.848,15,0,13604409,4.243176,4.366062,True,True,False
+1,53118,root_to_relay,420,3398.98,0,14,32932375,4.342932,4.465818,True,True,False
+2,53119,relay_to_root,420,1675.376,14,0,13610978,4.29585,4.422524,True,True,False
+2,53119,root_to_relay,420,3421.25,0,13,32948554,4.297114,4.423788,True,True,False
+3,53120,relay_to_root,420,402.502,20,15,13618651,4.018431,4.143175,True,True,True
+3,53120,root_to_relay,420,762.736,16,19,32966075,4.117899,4.242643,True,True,True
+4,53121,relay_to_root,420,1674.944,16,0,13622994,4.050716,4.17252,True,True,False
+4,53121,root_to_relay,420,3421.004,0,15,32981331,4.050989,4.172793,True,True,False
+5,53122,relay_to_root,420,1674.765,17,0,13629953,4.04172,4.165391,True,True,False
+5,53122,root_to_relay,420,3423.191,0,16,32999649,4.141139,4.26481,True,True,False
+6,53123,relay_to_root,420,1656.969,15,0,13633447,4.21654,4.33416,True,True,False
+6,53123,root_to_relay,420,3402.544,0,14,33015357,4.315903,4.433523,True,True,False
+7,53124,relay_to_root,96,785.293,18,11,13642290,3.811019,3.922616,False,True,False
+7,53124,root_to_relay,96,1622.233,11,18,33031740,3.811244,3.922841,False,True,False

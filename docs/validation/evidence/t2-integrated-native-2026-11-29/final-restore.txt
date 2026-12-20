@@ -1,0 +1,9 @@
+Relay explicit cleanup: 2026-11-29 23:20:21 UTC
+eth0.4091, csta88, cab88, caclient88: all absent
+ath1: channel 116 (5580 MHz), width 80 MHz, center1 5610 MHz
+eth0 carrier: 1
+10.255.255.38: dev wantastic0 src 10.255.255.39
+10.98.98.1 from 10.98.98.2: dev wmbhsta0
+boot ID: ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+/etc/config/wireless SHA-256: 23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56
+wifi1 TDMA speed limit: 30 Mbps (stock)

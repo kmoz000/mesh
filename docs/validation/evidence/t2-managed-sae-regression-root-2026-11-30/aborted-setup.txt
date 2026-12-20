@@ -1,0 +1,21 @@
+330833.63 1296151.73
+AP_EVENT WPA: sending 3/4 msg of 4-Way Handshake
+AP_EVENT AP-STA-CONNECTED
+AP_EVENT WPA: pairwise key handshake completed
+AP_EVENT NL80211_CMD_DEL_STATION
+AP_EVENT IEEE 802.11: disassociated
+AP_EVENT AP-STA-DISCONNECTED
+route ip+net: no such network interface
+stock_frequency=2417 op_class=81 beacon=100 center=2 fallback=reachable
+restored=stock,backhaul,bridge,prefix
+        5 capaionnccc1.packets
+        5 caplhgekfgk1.packets
+       10 total
+330697.21 capaionnccc1 AP-STA-CONNECTED 06:03:7f:12:83:83
+330757.39 capaionnccc1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+330759.18 caplhgekfgk1 AP-STA-CONNECTED 06:03:7f:12:83:83
+330767.00 caplhgekfgk1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+330768.75 capaionnccc1 AP-STA-CONNECTED 06:03:7f:12:83:83
+330772.66 capaionnccc1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+bridge_absent
+	channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz

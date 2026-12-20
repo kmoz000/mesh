@@ -1,0 +1,44 @@
+t=403451.33 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82
+stock ath0 state=ENABLED
+stock ath0 freq=2417
+stock ath0 num_sta[0]=0
+kernel_client_count ath0 0
+firmware_station_rows_including_header ath0 1
+stock ath1 state=ENABLED
+stock ath1 freq=5745
+stock ath1 num_sta[0]=0
+kernel_client_count ath1 0
+firmware_station_rows_including_header ath1 1
+t=403452.36 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82
+t=403453.37 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82
+t=403454.38 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+stock ath0 state=ENABLED
+stock ath0 freq=2417
+stock ath0 num_sta[0]=0
+kernel_client_count ath0 0
+firmware_station_rows_including_header ath0 1
+stock ath1 state=ENABLED
+stock ath1 freq=5745
+stock ath1 num_sta[0]=0
+kernel_client_count ath1 0
+firmware_station_rows_including_header ath1 1
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 DELAY
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w
+t=403455.41 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 DELAY
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w
+t=403456.42 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 DELAY
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w
+t=403457.43 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 DELAY
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w
+t=403458.44 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 DELAY
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w
+t=403459.79 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 PROBE
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w
+t=403460.80 leaf=0a:03:7f:12:46:46 source=02:6a:ba:2f:f6:82 a-service
+root_neighbor 198.18.56.2 lladdr 02:6a:ba:2f:f6:82 PROBE
+root_fdb 02:6a:ba:2f:f6:82 dev ath5.sta1 master br-c24w

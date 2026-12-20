@@ -1,0 +1,11 @@
+BSS_RADIO iface=capmcipnmlp1 width_mhz=80 center_mhz=5775
+BSS_ENABLED iface=capmcipnmlp1 bssid=0e:03:7f:12:41:41 frequency=5745 beacon=100 key_mgmt=SAE required_pmf_config=2 bridge=none
+ENDPOINT iface=capmcipnmlp1 src=198.18.88.1 dst=198.18.88.2 bssid=0e:03:7f:12:41:41 device=capmcipnmlp1
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 64 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 1000
+1 0 30 64 0 1000
+31954

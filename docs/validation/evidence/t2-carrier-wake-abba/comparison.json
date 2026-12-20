@@ -1,0 +1,190 @@
+[
+  {
+    "trial": 1,
+    "slot": "W1",
+    "arm": "A",
+    "source_port": 53124,
+    "elf_sha256": "f21fc9a711fa4c96bfd1e8e5fed1bf6579354b2181ae500d01be25edbebc9a32",
+    "status": "pass",
+    "lease": "active=carrier10 pid=21647 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=760",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": true,
+    "upper_bound_within_5s": true,
+    "all_gates": true,
+    "resets": 0,
+    "withdrawal_ms": [
+      207.4,
+      334.4
+    ],
+    "wifi_verified_ms": [
+      328.2,
+      455.2
+    ],
+    "worst_wire_return_seconds": [
+      4.108,
+      4.208
+    ],
+    "strict_wifi_segments": [
+      19,
+      19
+    ],
+    "records": [
+      420,
+      420
+    ],
+    "max_receive_gaps_ms": [
+      772.2,
+      779.5
+    ],
+    "management": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.00600004196167,
+      "received": 75,
+      "sent": 75
+    }
+  },
+  {
+    "trial": 2,
+    "slot": "W2",
+    "arm": "B",
+    "source_port": 53125,
+    "elf_sha256": "e34594c331ec65d6527bdb16d7f0c747ecefffe08c4a1042a3749357a5a42eb8",
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=21647 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=675",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false,
+    "resets": 0,
+    "withdrawal_ms": [
+      381.2,
+      503.6
+    ],
+    "wifi_verified_ms": [
+      485.6,
+      608.1
+    ],
+    "worst_wire_return_seconds": [
+      4.476,
+      4.476
+    ],
+    "strict_wifi_segments": [
+      14,
+      0
+    ],
+    "records": [
+      420,
+      420
+    ],
+    "max_receive_gaps_ms": [
+      1658.1,
+      3415.6
+    ],
+    "management": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.0149998664855957,
+      "received": 74,
+      "sent": 74
+    }
+  },
+  {
+    "trial": 3,
+    "slot": "W3",
+    "arm": "B",
+    "source_port": 53126,
+    "elf_sha256": "e34594c331ec65d6527bdb16d7f0c747ecefffe08c4a1042a3749357a5a42eb8",
+    "status": "pass",
+    "lease": "active=carrier10 pid=21647 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=592",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": true,
+    "upper_bound_within_5s": true,
+    "all_gates": true,
+    "resets": 0,
+    "withdrawal_ms": [
+      67.3,
+      196.5
+    ],
+    "wifi_verified_ms": [
+      263.4,
+      392.7
+    ],
+    "worst_wire_return_seconds": [
+      4.101,
+      4.201
+    ],
+    "strict_wifi_segments": [
+      17,
+      10
+    ],
+    "records": [
+      420,
+      420
+    ],
+    "max_receive_gaps_ms": [
+      770.0,
+      1657.2
+    ],
+    "management": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.0350000858306885,
+      "received": 75,
+      "sent": 75
+    }
+  },
+  {
+    "trial": 4,
+    "slot": "W4",
+    "arm": "A",
+    "source_port": 53127,
+    "elf_sha256": "f21fc9a711fa4c96bfd1e8e5fed1bf6579354b2181ae500d01be25edbebc9a32",
+    "status": "pass",
+    "lease": "active=carrier10 pid=21647 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=508",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": true,
+    "upper_bound_within_5s": true,
+    "all_gates": true,
+    "resets": 0,
+    "withdrawal_ms": [
+      32.0,
+      157.3
+    ],
+    "wifi_verified_ms": [
+      157.1,
+      282.3
+    ],
+    "worst_wire_return_seconds": [
+      4.082,
+      4.181
+    ],
+    "strict_wifi_segments": [
+      18,
+      11
+    ],
+    "records": [
+      420,
+      420
+    ],
+    "max_receive_gaps_ms": [
+      766.0,
+      1623.1
+    ],
+    "management": {
+      "consecutive": true,
+      "covers_fault_and_return": true,
+      "max_interval_s": 1.055999994277954,
+      "received": 75,
+      "sent": 75
+    }
+  }
+]

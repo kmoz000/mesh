@@ -1,0 +1,230 @@
+{
+  "a1": {
+    "paired_samples": 8,
+    "transfer_root_uptime_s": [
+      392468.33,
+      392486.37
+    ],
+    "root": {
+      "uptime_span_s": [
+        392469.79,
+        392483.84
+      ],
+      "busiest_cpu": "cpu3",
+      "busiest_softirq_cpu": "cpu3",
+      "per_cpu_busy_pct": {
+        "cpu0": 57.1,
+        "cpu1": 62.1,
+        "cpu2": 62.7,
+        "cpu3": 65.1
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 20.1,
+        "cpu1": 53.1,
+        "cpu2": 32.6,
+        "cpu3": 57.9
+      },
+      "peer_tx_packets": 2077901,
+      "peer_tx_retries": 43290,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 2.0834,
+      "failed_per_100_reported_tx_packets": 0.0
+    },
+    "relay": {
+      "uptime_span_s": [
+        401390.9,
+        401404.94
+      ],
+      "busiest_cpu": "cpu2",
+      "busiest_softirq_cpu": "cpu0",
+      "per_cpu_busy_pct": {
+        "cpu0": 47.8,
+        "cpu1": 51.9,
+        "cpu2": 54.1,
+        "cpu3": 48.3
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 38.8,
+        "cpu1": 24.0,
+        "cpu2": 34.5,
+        "cpu3": 32.1
+      },
+      "peer_tx_packets": 1829769,
+      "peer_tx_retries": 60282,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 3.2945,
+      "failed_per_100_reported_tx_packets": 0.0
+    }
+  },
+  "b1": {
+    "paired_samples": 8,
+    "transfer_root_uptime_s": [
+      392488.5,
+      392506.53
+    ],
+    "root": {
+      "uptime_span_s": [
+        392489.82,
+        392503.89
+      ],
+      "busiest_cpu": "cpu3",
+      "busiest_softirq_cpu": "cpu3",
+      "per_cpu_busy_pct": {
+        "cpu0": 54.5,
+        "cpu1": 55.5,
+        "cpu2": 56.9,
+        "cpu3": 94.3
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 41.4,
+        "cpu1": 12.2,
+        "cpu2": 35.0,
+        "cpu3": 91.5
+      },
+      "peer_tx_packets": 2004357,
+      "peer_tx_retries": 37132,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 1.8526,
+      "failed_per_100_reported_tx_packets": 0.0
+    },
+    "relay": {
+      "uptime_span_s": [
+        401410.94,
+        401425.0
+      ],
+      "busiest_cpu": "cpu1",
+      "busiest_softirq_cpu": "cpu0",
+      "per_cpu_busy_pct": {
+        "cpu0": 53.7,
+        "cpu1": 58.6,
+        "cpu2": 54.8,
+        "cpu3": 47.3
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 47.5,
+        "cpu1": 32.7,
+        "cpu2": 33.7,
+        "cpu3": 29.7
+      },
+      "peer_tx_packets": 2051880,
+      "peer_tx_retries": 55217,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 2.691,
+      "failed_per_100_reported_tx_packets": 0.0
+    }
+  },
+  "b2": {
+    "paired_samples": 8,
+    "transfer_root_uptime_s": [
+      392508.66,
+      392526.69
+    ],
+    "root": {
+      "uptime_span_s": [
+        392509.88,
+        392523.91
+      ],
+      "busiest_cpu": "cpu0",
+      "busiest_softirq_cpu": "cpu0",
+      "per_cpu_busy_pct": {
+        "cpu0": 76.6,
+        "cpu1": 64.3,
+        "cpu2": 63.6,
+        "cpu3": 59.8
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 69.6,
+        "cpu1": 39.6,
+        "cpu2": 32.7,
+        "cpu3": 41.9
+      },
+      "peer_tx_packets": 2121422,
+      "peer_tx_retries": 39449,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 1.8596,
+      "failed_per_100_reported_tx_packets": 0.0
+    },
+    "relay": {
+      "uptime_span_s": [
+        401431.0,
+        401445.03
+      ],
+      "busiest_cpu": "cpu2",
+      "busiest_softirq_cpu": "cpu3",
+      "per_cpu_busy_pct": {
+        "cpu0": 51.7,
+        "cpu1": 58.8,
+        "cpu2": 59.9,
+        "cpu3": 52.0
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 41.7,
+        "cpu1": 26.4,
+        "cpu2": 36.2,
+        "cpu3": 44.1
+      },
+      "peer_tx_packets": 2117958,
+      "peer_tx_retries": 52144,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 2.462,
+      "failed_per_100_reported_tx_packets": 0.0
+    }
+  },
+  "a2": {
+    "paired_samples": 7,
+    "transfer_root_uptime_s": [
+      392528.94,
+      392546.97
+    ],
+    "root": {
+      "uptime_span_s": [
+        392531.92,
+        392543.95
+      ],
+      "busiest_cpu": "cpu2",
+      "busiest_softirq_cpu": "cpu1",
+      "per_cpu_busy_pct": {
+        "cpu0": 63.0,
+        "cpu1": 59.2,
+        "cpu2": 63.9,
+        "cpu3": 62.2
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 46.3,
+        "cpu1": 51.6,
+        "cpu2": 32.1,
+        "cpu3": 37.2
+      },
+      "peer_tx_packets": 1711319,
+      "peer_tx_retries": 34643,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 2.0243,
+      "failed_per_100_reported_tx_packets": 0.0
+    },
+    "relay": {
+      "uptime_span_s": [
+        401453.05,
+        401465.06
+      ],
+      "busiest_cpu": "cpu2",
+      "busiest_softirq_cpu": "cpu1",
+      "per_cpu_busy_pct": {
+        "cpu0": 50.2,
+        "cpu1": 51.5,
+        "cpu2": 56.8,
+        "cpu3": 55.0
+      },
+      "per_cpu_softirq_pct": {
+        "cpu0": 35.6,
+        "cpu1": 38.4,
+        "cpu2": 33.5,
+        "cpu3": 25.1
+      },
+      "peer_tx_packets": 1711719,
+      "peer_tx_retries": 48554,
+      "peer_tx_failed": 0,
+      "retries_per_100_reported_tx_packets": 2.8366,
+      "failed_per_100_reported_tx_packets": 0.0
+    }
+  }
+}

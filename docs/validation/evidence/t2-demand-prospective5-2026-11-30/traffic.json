@@ -1,0 +1,194 @@
+{
+  "1-moderate": {
+    "arguments": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 4,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "local_host": "198.18.88.1",
+    "remote_host": "198.18.88.2",
+    "sender": {
+      "start": 0,
+      "end": 4.00009,
+      "seconds": 4.00009,
+      "bytes": 5111808,
+      "bits_per_second": 10223385.973815588,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 4.002534,
+      "seconds": 4.002534,
+      "bytes": 5111808,
+      "bits_per_second": 10217143.439630995,
+      "sender": true
+    }
+  },
+  "1-saturated": {
+    "arguments": {
+      "protocol": "TCP",
+      "num_streams": 4,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 9,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "local_host": "198.18.88.1",
+    "remote_host": "198.18.88.2",
+    "sender": {
+      "start": 0,
+      "end": 9.000105,
+      "seconds": 9.000105,
+      "bytes": 34334976,
+      "bits_per_second": 30519622.604402952,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 9.016467,
+      "seconds": 9.016467,
+      "bytes": 33230152,
+      "bits_per_second": 29483967.0571633,
+      "sender": true
+    }
+  },
+  "2-moderate": {
+    "arguments": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 4,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "local_host": "198.18.88.1",
+    "remote_host": "198.18.88.2",
+    "sender": {
+      "start": 0,
+      "end": 4.000117,
+      "seconds": 4.000117,
+      "bytes": 5111808,
+      "bits_per_second": 10223316.967978686,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 4.002954,
+      "seconds": 4.002954,
+      "bytes": 5111808,
+      "bits_per_second": 10216071.431248024,
+      "sender": true
+    }
+  },
+  "2-saturated": {
+    "arguments": {
+      "protocol": "TCP",
+      "num_streams": 4,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 9,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 1,
+      "tos": 0
+    },
+    "local_host": "198.18.88.1",
+    "remote_host": "198.18.88.2",
+    "sender": {
+      "start": 0,
+      "end": 9.010168,
+      "seconds": 9.010168,
+      "bytes": 40500560,
+      "bits_per_second": 35959871.11450086,
+      "retransmits": 64,
+      "sender": false
+    },
+    "receiver": {
+      "start": 0,
+      "end": 9.00013,
+      "seconds": 9.00013,
+      "bytes": 33179472,
+      "bits_per_second": 29492437.9981178,
+      "sender": false
+    }
+  },
+  "3-moderate": {
+    "arguments": {
+      "protocol": "TCP",
+      "num_streams": 1,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 4,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "local_host": "198.18.88.1",
+    "remote_host": "198.18.88.2",
+    "sender": {
+      "start": 0,
+      "end": 4.000091,
+      "seconds": 4.000091,
+      "bytes": 5111808,
+      "bits_per_second": 10223383.418027239,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 4.001596,
+      "seconds": 4.001596,
+      "bytes": 5111808,
+      "bits_per_second": 10219538.404176733,
+      "sender": true
+    }
+  },
+  "3-saturated": {
+    "arguments": {
+      "protocol": "TCP",
+      "num_streams": 4,
+      "blksize": 131072,
+      "omit": 0,
+      "duration": 9,
+      "bytes": 0,
+      "blocks": 0,
+      "reverse": 0,
+      "tos": 0
+    },
+    "local_host": "198.18.88.1",
+    "remote_host": "198.18.88.2",
+    "sender": {
+      "start": 0,
+      "end": 9.000118,
+      "seconds": 9.000118,
+      "bytes": 34152528,
+      "bits_per_second": 30357404.64736129,
+      "retransmits": 0,
+      "sender": true
+    },
+    "receiver": {
+      "start": 0,
+      "end": 9.011797,
+      "seconds": 9.011797,
+      "bytes": 33304000,
+      "bits_per_second": 29564802.669212367,
+      "sender": true
+    }
+  }
+}

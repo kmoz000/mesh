@@ -1,0 +1,41 @@
+{
+  "guest_uptime_ms": [
+    85288540,
+    85292570
+  ],
+  "phase_guard_ms": 20,
+  "sent_replied_replied_inside_fault": {
+    "before": [
+      60,
+      60,
+      0
+    ],
+    "boundary": [
+      2,
+      2,
+      0
+    ],
+    "strict_fault": [
+      80,
+      19,
+      19
+    ],
+    "after": [
+      178,
+      178,
+      0
+    ]
+  },
+  "first_to_last_suppressed_frame": {
+    "freq5180_drop1": 63,
+    "freq2412_drop0": 61
+  },
+  "suppressed_frames": 102,
+  "old_frame_command_einval": 10,
+  "probe_all": [
+    320,
+    259,
+    61,
+    350
+  ]
+}

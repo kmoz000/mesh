@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"wantasticmesh/internal/coord"
+	"wantasticmesh/internal/pathtelemetry"
 	"wantasticmesh/internal/wmproto"
 )
 
@@ -35,6 +36,8 @@ type PathTransactionSim struct {
 	outcome         wmproto.PathOutcome
 	lastOutcome     *coord.ParentSwitchOutcome
 	lastReportSeq   uint64
+	ackBoundSeq     uint64
+	lastProof       *coord.LostCommandProof
 }
 
 type PathSimBSS struct {
@@ -168,6 +171,7 @@ func (s *PathTransactionSim) IssueAck() ([]byte, error) {
 		return nil, err
 	}
 	s.controllerSeq++
+	s.ackBoundSeq = s.agentSeq
 	h := wmproto.Header{Type: wmproto.Ack, Network: pathSimNetwork, Sender: s.Root,
 		Boot: s.ControllerBoot, Exchange: s.Exchange, Sequence: s.controllerSeq, KeyID: 7}
 	var wire [wmproto.MaxDatagram]byte
@@ -278,7 +282,24 @@ func (s *PathTransactionSim) IssueOutcomeReport() ([]byte, error) {
 	if s == nil || s.outcome == (wmproto.PathOutcome{}) {
 		return nil, ErrPathSimState
 	}
+	return s.IssueStateReport()
+}
+
+// IssueStateReport advances the agent Report sequence and carries an explicit
+// directive-gate snapshot even when there is no outcome. A dropped wire still
+// advances the local Ack binding, so an older Ack is rejected on arrival.
+func (s *PathTransactionSim) IssueStateReport() ([]byte, error) {
+	if s == nil {
+		return nil, ErrPathSimState
+	}
 	rb := wmproto.ReportBody{Outcome: s.outcome}
+	extras, err := pathtelemetry.Append(nil, pathtelemetry.Extras{DirectiveState: pathtelemetry.DirectiveState{
+		Present: true, HighestAcceptedID: s.Gate.LastID, TrialActive: s.trial != nil,
+	}})
+	if err != nil {
+		return nil, err
+	}
+	rb.NumExtras = copy(rb.Extras[:], extras)
 	body, err := wmproto.AppendReportV3(nil, &rb)
 	if err != nil {
 		return nil, err
@@ -298,6 +319,13 @@ func (s *PathTransactionSim) IssueOutcomeReport() ([]byte, error) {
 // DeliverOutcomeReport authenticates and parses the Report, rejects replayed
 // sequences, and maps the observed BSSID back to an unambiguous trusted node.
 func (s *PathTransactionSim) DeliverOutcomeReport(wire []byte) error {
+	return s.DeliverStateReport(wire)
+}
+
+// DeliverStateReport accepts only a new authenticated same-boot report. A
+// state snapshot can prove a command was never accepted; an outcome still
+// requires independent applied-state evidence before reconciliation.
+func (s *PathTransactionSim) DeliverStateReport(wire []byte) error {
 	if s == nil {
 		return ErrPathSimState
 	}
@@ -306,6 +334,7 @@ func (s *PathTransactionSim) DeliverOutcomeReport(wire []byte) error {
 		return err
 	}
 	if h.Type != wmproto.Report || h.WireVersion != wmproto.MaxVersion ||
+		h.Boot != s.AgentBoot || h.Exchange != s.Exchange ||
 		h.Sequence <= s.lastReportSeq {
 		return wmproto.ErrReplay
 	}
@@ -313,9 +342,25 @@ func (s *PathTransactionSim) DeliverOutcomeReport(wire []byte) error {
 	if err := wmproto.ParseReport(body, &rb, h.WireVersion); err != nil {
 		return err
 	}
+	var extras pathtelemetry.Extras
+	if err := pathtelemetry.Parse(rb.Extras[:rb.NumExtras], &extras); err != nil {
+		return err
+	}
 	s.lastReportSeq = h.Sequence
-	if rb.Outcome.ID == 0 || (rb.Outcome.Status != wmproto.PathOutcomeApplied &&
-		rb.Outcome.Status != wmproto.PathOutcomeRolledBack) {
+	if extras.DirectiveState.Present {
+		s.lastProof = &coord.LostCommandProof{Node: s.Node, AgentBoot: h.Boot,
+			ControllerBoot: s.ControllerBoot, Exchange: h.Exchange,
+			ReportSeq:         h.Sequence,
+			HighestAcceptedID: extras.DirectiveState.HighestAcceptedID,
+			TrialActive:       extras.DirectiveState.TrialActive, Present: true,
+			SeenAt: s.Now, Verified: true}
+	}
+	if rb.Outcome.ID == 0 {
+		s.reconcile()
+		return nil
+	}
+	if rb.Outcome.Status != wmproto.PathOutcomeApplied &&
+		rb.Outcome.Status != wmproto.PathOutcomeRolledBack {
 		return ErrPathSimState
 	}
 	var parent wmproto.NodeID
@@ -339,11 +384,17 @@ func (s *PathTransactionSim) DeliverOutcomeReport(wire []byte) error {
 }
 
 func (s *PathTransactionSim) reconcile() {
-	if s.pending == nil || s.lastOutcome == nil {
+	if s.pending == nil {
 		return
 	}
-	if coord.ParentSwitchResolved(s.Now, *s.pending, *s.lastOutcome, s.Applied, s.Policy.MaxAge) {
+	resolved := s.lastOutcome != nil && coord.ParentSwitchResolved(s.Now, *s.pending, *s.lastOutcome, s.Applied, s.Policy.MaxAge)
+	if !resolved && s.lastProof != nil {
+		resolved = coord.LostCommandResolved(s.Now, *s.pending, s.ackBoundSeq, *s.lastProof,
+			s.AgentBoot, s.ControllerBoot, s.Exchange, s.Applied, s.Policy.MaxAge)
+	}
+	if resolved {
 		s.pending = nil
 		s.lastOutcome = nil
+		s.lastProof = nil
 	}
 }

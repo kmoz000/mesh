@@ -1,0 +1,173 @@
+{
+  "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+  "limits": {
+    "max_p95_ms": 10,
+    "max_loss_pct": 0,
+    "min_probes": 160,
+    "min_repeats": 2,
+    "min_gain_pct": 0
+  },
+  "search": {
+    "profile": "bilateral-rps",
+    "initial_offered_bps": 800000000,
+    "min_offered_bps": 200000000,
+    "max_offered_bps": 1250000000,
+    "resolution_bps": 25000000,
+    "max_runs_per_direction": 7
+  },
+  "directions": {
+    "balanced": {
+      "baseline": {
+        "profile": "stock",
+        "unpaced": true,
+        "offered_bps": null
+      },
+      "runs": [
+        {
+          "run_id": "stock1",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "stock",
+          "offered_bps": null,
+          "unpaced": true,
+          "receiver_bytes": 514093576,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 226847689,
+          "counterflow": {
+            "receiver_bytes": 2552684992,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 1126391612
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 5.83155
+        },
+        {
+          "run_id": "tuned1",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "bilateral-rps",
+          "offered_bps": 800000000,
+          "unpaced": false,
+          "receiver_bytes": 1800401984,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 798404427,
+          "counterflow": {
+            "receiver_bytes": 1800142096,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 798289177
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 5.315007
+        },
+        {
+          "run_id": "tuned2",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "bilateral-rps",
+          "offered_bps": 800000000,
+          "unpaced": false,
+          "receiver_bytes": 1800212296,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 798763081,
+          "counterflow": {
+            "receiver_bytes": 1800141344,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 798731600
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 5.784966
+        },
+        {
+          "run_id": "tuned3",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "bilateral-rps",
+          "offered_bps": 1250000000,
+          "unpaced": false,
+          "receiver_bytes": 2564933624,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 1136183222,
+          "counterflow": {
+            "receiver_bytes": 2772746288,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 1228237558
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 11.06864
+        },
+        {
+          "run_id": "tuned4",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "bilateral-rps",
+          "offered_bps": 1025000000,
+          "unpaced": false,
+          "receiver_bytes": 2306342160,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 1023335401,
+          "counterflow": {
+            "receiver_bytes": 2306297216,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 1023315459
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 6.615717
+        },
+        {
+          "run_id": "tuned5",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "bilateral-rps",
+          "offered_bps": 1025000000,
+          "unpaced": false,
+          "receiver_bytes": 2306210336,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 1022709683,
+          "counterflow": {
+            "receiver_bytes": 2306472480,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 1022825933
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 6.843176
+        },
+        {
+          "run_id": "tuned6",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "bilateral-rps",
+          "offered_bps": 1137500000,
+          "unpaced": false,
+          "receiver_bytes": 2559456616,
+          "sender_tcp_retransmits": 0,
+          "receiver_bps": 1135643534,
+          "counterflow": {
+            "receiver_bytes": 2559078632,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 1135475821
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 12.750767
+        },
+        {
+          "run_id": "stock2",
+          "condition": "t2-eht160-simultaneous-4tcp-per-direction-18s",
+          "profile": "stock",
+          "offered_bps": null,
+          "unpaced": true,
+          "receiver_bytes": 603881160,
+          "sender_tcp_retransmits": 1,
+          "receiver_bps": 266908800,
+          "counterflow": {
+            "receiver_bytes": 2518089376,
+            "sender_tcp_retransmits": 0,
+            "receiver_bps": 1112967680
+          },
+          "probes_sent": 160,
+          "probes_received": 160,
+          "loaded_p95_ms": 6.042425
+        }
+      ]
+    }
+  }
+}

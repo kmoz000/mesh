@@ -1,0 +1,6 @@
+=== RUN   TestPrivateProbeFDReceipt
+    probe_netlink_linux_test.go:159: write SIGKILL, 1 submitted, private route/rule absent
+    probe_netlink_linux_test.go:159: write SIGKILL, 2 submitted, private route/rule absent
+    probe_netlink_linux_test.go:159: parent SIGKILL, 0 submitted, private route/rule absent
+--- PASS: TestPrivateProbeFDReceipt (0.02s)
+PASS

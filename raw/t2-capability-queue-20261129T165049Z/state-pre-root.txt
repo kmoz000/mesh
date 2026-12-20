@@ -1,0 +1,49 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	1518332634
+	rx packets:	18393376
+	tx bytes:	3598951507
+	tx packets:	15282459
+	tx retries:	165863
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-43 dBm
+	signal avg:	-43 [103, 105, 113, 108] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	38005 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1795971051802 ms
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0 
+    cache 
+10.255.255.39 from 10.255.255.38 dev wantastic0 uid 0 
+    cache 
+qdisc noqueue 0: root refcnt 2 
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10

@@ -1,0 +1,4 @@
+	build	vcs=git
+	build	vcs.revision=03e2c05479b1ffc4b387c948544e8346659f6df5
+	build	vcs.time=2026-11-30T21:19:26Z
+	build	vcs.modified=false

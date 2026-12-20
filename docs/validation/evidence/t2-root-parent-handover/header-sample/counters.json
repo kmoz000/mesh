@@ -1,0 +1,36 @@
+{
+  "before": {
+    "reports_recv": 2135,
+    "queries_sent": 4079,
+    "at": "2026-11-30T17:27:18Z",
+    "role": "controller",
+    "announces_recv": 6408,
+    "auth_failures": 0,
+    "tx_frames": 6214,
+    "decode_errors": 4270,
+    "rx_frames": 8543,
+    "acks_sent": 2135
+  },
+  "after": {
+    "reports_recv": 2145,
+    "queries_sent": 4099,
+    "at": "2026-11-30T17:27:38Z",
+    "role": "controller",
+    "announces_recv": 6438,
+    "auth_failures": 0,
+    "tx_frames": 6244,
+    "decode_errors": 4290,
+    "rx_frames": 8583,
+    "acks_sent": 2145
+  },
+  "delta": {
+    "reports_recv": 10,
+    "queries_sent": 20,
+    "announces_recv": 30,
+    "auth_failures": 0,
+    "tx_frames": 30,
+    "decode_errors": 20,
+    "rx_frames": 40,
+    "acks_sent": 10
+  }
+}

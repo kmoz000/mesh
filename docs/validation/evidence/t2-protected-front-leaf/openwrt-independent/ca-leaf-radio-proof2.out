@@ -1,0 +1,7 @@
+agent=A uplink=causta parent=02:ca:77:42:00:0c
+agent=B uplink=cubsta parent=02:ca:77:42:00:1c
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][MFP][WDS]
+flags=[AUTH][ASSOC][AUTHORIZED][MFP][WDS]
+Not connected.
+independent repeater mode unverified on ath1
+shared_policy_disabled_join_refused

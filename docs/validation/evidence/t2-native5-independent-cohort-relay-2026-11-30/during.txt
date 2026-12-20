@@ -1,0 +1,26 @@
+boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+uptime=356902.19
+stage=0:700
+csa=active=native5cohort17
+restored=no
+quarantined=no
+channel=149
+sta_ifindex=351
+sta_mac=06:03:7f:12:46:46
+sta_wpa=bssid=0e:03:7f:12:41:41
+freq=5745
+key_mgmt=SAE
+wpa_state=COMPLETED
+address=06:03:7f:12:46:46
+sta_ip=351: csta5    inet 198.18.88.2/30 scope global csta5\       valid_lft forever preferred_lft forever
+sta_route=198.18.88.1 from 198.18.88.2 dev csta5 uid 0
+    cache
+listeners=tcp        0      0 198.18.88.2:5202        0.0.0.0:*               LISTEN
+tcp        0      0 198.18.88.2:5206        0.0.0.0:*               LISTEN
+input_rules= 2096  537K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206
+ 9223   12M ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5202
+fallback=Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+eth=1
+wireless_sha=23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless

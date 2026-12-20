@@ -1,0 +1,10 @@
+pre_set {name=cawds24 ifindex=6 phy=0 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+post_verify {name=cawds24 ifindex=6 phy=0 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+created=cawds24 ifindex=6 phy=0 mac=02:00:00:00:00:00 fouraddr=on admin=down
+pre_set {name=cawds25 ifindex=7 phy=1 type=2 mac=02:00:00:00:01:00 fouraddr=on} admin=down unassociated=true
+post_verify {name=cawds25 ifindex=7 phy=1 type=2 mac=02:00:00:00:01:00 fouraddr=on} admin=down unassociated=true
+created=cawds25 ifindex=7 phy=1 mac=02:00:00:00:01:00 fouraddr=on admin=down
+simultaneous {name=cawds24 ifindex=6 phy=0 type=2 mac=02:00:00:00:00:00 fouraddr=on} admin=down unassociated=true
+simultaneous {name=cawds25 ifindex=7 phy=1 type=2 mac=02:00:00:00:01:00 fouraddr=on} admin=down unassociated=true
+held_pair=ready
+both_split_vifs_released

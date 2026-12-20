@@ -1,0 +1,26 @@
+Station 00:03:7f:12:1b:1b (on wmbh0)
+	inactive time:	300000 ms
+	rx bytes:	2871814446
+	rx packets:	81028187
+	tx bytes:	401577676
+	tx packets:	81968708
+	tx retries:	782486
+	tx failed:	0
+	rx drop misc:	0
+	signal:  	-44 dBm
+	signal avg:	-44 [104, 105, 113, 109] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+	authorized:	yes
+	authenticated:	yes
+	associated:	yes
+	preamble:	long
+	WMM/WME:	yes
+	DTIM period:	2
+	beacon interval:10
+	CTS protection:	yes
+	short slot time:yes
+	connected time:	90600 seconds
+	associated at [boottime]:	0.000s
+	associated at:	1795686414690 ms
+	current time:	1796023646474 ms

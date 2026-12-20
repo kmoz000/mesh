@@ -10,7 +10,7 @@ result_tmp="${out}.tmp.$$"
 trap 'test ! -s "$result_tmp" || cat "$result_tmp" >&2; rm -f "$result_tmp"' EXIT HUP INT TERM
 tools/release-build.sh arm64 build/installer-lab/release
 tools/release-build.sh amd64 build/installer-lab/other
-archive=wmeshd-linux-arm64.tar.gz
+archive=cameshd-linux-arm64.tar.gz
 docker_arch=$(docker info --format '{{.Architecture}}')
 case "$docker_arch" in
     aarch64|arm64) docker_platform=linux/arm64 ;;
@@ -24,7 +24,7 @@ sha() {
     fi
 }
 archive_hash=$(sha "build/installer-lab/release/$archive")
-binary_hash=$(tar -xOzf "build/installer-lab/release/$archive" ./bin/wmeshd | {
+binary_hash=$(tar -xOzf "build/installer-lab/release/$archive" ./bin/cameshd | {
     if command -v shasum >/dev/null 2>&1; then shasum -a 256 | awk '{print $1}'
     else sha256sum | awk '{print $1}'; fi
 })
@@ -41,8 +41,8 @@ tar -czf "build/installer-lab/tampered/$archive" -C build/installer-lab/stage .
 printf '%s  %s\n' "$(sha "build/installer-lab/tampered/$archive")" "$archive" > build/installer-lab/tampered/SHA256SUMS
 
 tar -xzf "build/installer-lab/release/$archive" -C build/installer-lab/badarch-stage
-tar -xOzf build/installer-lab/other/wmeshd-linux-amd64.tar.gz ./bin/wmeshd > build/installer-lab/badarch-stage/bin/wmeshd
-wrong_binary_hash=$(sha build/installer-lab/badarch-stage/bin/wmeshd)
+tar -xOzf build/installer-lab/other/cameshd-linux-amd64.tar.gz ./bin/cameshd > build/installer-lab/badarch-stage/bin/cameshd
+wrong_binary_hash=$(sha build/installer-lab/badarch-stage/bin/cameshd)
 sed "s/^binary_sha256=.*/binary_sha256=$wrong_binary_hash/" \
     build/installer-lab/badarch-stage/BUILD.txt > build/installer-lab/badarch-stage/BUILD.txt.new
 mv build/installer-lab/badarch-stage/BUILD.txt.new build/installer-lab/badarch-stage/BUILD.txt
@@ -69,17 +69,17 @@ case_run() {
         case "$TEST_MODE" in
           linux)
             WMESH_RELEASE_URL=file:///release sh /get.sh --no-service > /tmp/install.log 2>&1
-            test "$(sha256sum /usr/bin/wmeshd | awk '\''{print $1}'\'')" = "$EXPECTED_BINARY"
+            test "$(sha256sum /usr/bin/cameshd | awk '\''{print $1}'\'')" = "$EXPECTED_BINARY"
             test -f /etc/wmesh/wmesh.conf
             printf "PASS verified generic ARM64 archive installed exact binary\n" ;;
           openwrt)
             mkdir -p /etc/config /etc/init.d; touch /etc/openwrt_release
             WMESH_RELEASE_URL=file:///release sh /get.sh > /tmp/install.log 2>&1
-            test "$(sha256sum /usr/sbin/wmeshd | awk '\''{print $1}'\'')" = "$EXPECTED_BINARY"
-            grep -q "BIN=/usr/sbin/wmeshd" /etc/init.d/wmeshd
-            tar -xOzf /release/wmeshd-linux-arm64.tar.gz ./files/etc/init.d/wmeshd | cmp - /etc/init.d/wmeshd
-            tar -xOzf /release/wmeshd-linux-arm64.tar.gz ./files/etc/init.d/wmeshd-root-ap | cmp - /etc/init.d/wmeshd-root-ap
-            tar -xOzf /release/wmeshd-linux-arm64.tar.gz ./files/usr/libexec/wmeshd-root-ap | cmp - /usr/libexec/wmeshd-root-ap
+            test "$(sha256sum /usr/sbin/cameshd | awk '\''{print $1}'\'')" = "$EXPECTED_BINARY"
+            grep -q "BIN=/usr/sbin/cameshd" /etc/init.d/wmeshd
+            tar -xOzf /release/cameshd-linux-arm64.tar.gz ./files/etc/init.d/wmeshd | cmp - /etc/init.d/wmeshd
+            tar -xOzf /release/cameshd-linux-arm64.tar.gz ./files/etc/init.d/wmeshd-root-ap | cmp - /etc/init.d/wmeshd-root-ap
+            tar -xOzf /release/cameshd-linux-arm64.tar.gz ./files/usr/libexec/wmeshd-root-ap | cmp - /usr/libexec/wmeshd-root-ap
             grep -q "option enabled '\''0'\''" /etc/config/wmesh
             grep -q "option root_ap_enabled '\''0'\''" /etc/config/wmesh
             grep -q "option root_ap_wds '\''0'\''" /etc/config/wmesh
@@ -113,6 +113,14 @@ MOCK
             grep -qx WMESH_BACKHAUL_ORPHAN_TAKEOVER=1 /tmp/procd-params
             grep -qx WMESH_BACKHAUL_MLO_SSID=multi /tmp/procd-params
             grep -qx WMESH_BACKHAUL_MLO_RADIOS=wifi2,wifi3 /tmp/procd-params
+            grep -qx /usr/sbin/cameshd /tmp/procd-params
+            : > /usr/sbin/wmeshd; chmod 0755 /usr/sbin/wmeshd
+            : > /tmp/procd-params
+            WCFG_enabled=1 WCFG_role=relay WCFG_net=0011223344556677 \
+              WCFG_controller_id=00112233445566778899aabbccddeeff \
+              WCFG_daemon_bin=/usr/sbin/wmeshd \
+              sh -ec ". /etc/init.d/wmeshd; start_service"
+            grep -qx /usr/sbin/wmeshd /tmp/procd-params
             if WCFG_enabled=1 WCFG_role=relay WCFG_net=0011223344556677 \
               WCFG_controller_id=00112233445566778899aabbccddeeff \
               WCFG_backhaul_mlo_ssid=multi WCFG_backhaul_mlo_radios=wifi2,wifi3 \
@@ -127,6 +135,7 @@ MOCK
             grep -qx /usr/libexec/wmeshd-root-ap /tmp/procd-params
             grep -qx WMESH_ROOT_AP_SAE_FILE=/etc/wmeshd/backhaul.sae /tmp/procd-params
             grep -qx WMESH_ROOT_AP_WDS=1 /tmp/procd-params
+            grep -qx WMESH_ROOT_AP_BIN=/usr/sbin/cameshd /tmp/procd-params
             printf "operator-config\n" > /etc/config/wmesh
             WMESH_RELEASE_URL=file:///release sh /get.sh --no-service > /tmp/upgrade.log 2>&1
             grep -qx operator-config /etc/config/wmesh
@@ -141,8 +150,8 @@ MOCK
               tampered) grep -q "does not match its build manifest" /tmp/install.log ;;
               badarch) grep -q "not little-endian ARM64 ELF" /tmp/install.log ;;
             esac
-            test ! -e /usr/bin/wmeshd
-            test ! -e /usr/sbin/wmeshd
+            test ! -e /usr/bin/cameshd
+            test ! -e /usr/sbin/cameshd
             printf "PASS %s release rejected before binary install\n" "$TEST_MODE" ;;
         esac'
 }

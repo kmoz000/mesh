@@ -1,0 +1,39 @@
+BOOT=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+WIRELESS_SHA=23349427fff3536227ff4e4836fab23770efcd35d0fb786c42a1a4e313e4ae56  /etc/config/wireless
+CLEANED=yes
+VIF_ABSENT=yes
+ROUTE_ABSENT=yes
+CONFIG_ABSENT=yes
+PROD_INFO
+	addr 00:03:7f:12:1b:1b
+	mld_addr 00:00:00:00:00:00
+	type managed
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+PROD_LINK
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 1707235649 bytes (76449808 packets)
+PROD_STATUS
+bssid=02:03:7f:12:dd:df
+ssid=wmesh-bh
+key_mgmt=SAE
+pmf=2
+wpa_state=COMPLETED
+address=00:03:7f:12:1b:1b
+PROD_ROUTE
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+ETH_CARRIER=1
+VIF_ERROR
+[341288.936173] wlan: [29518:I:ANY] osifp_create_wlan_vap: VDEV Create 06:03:7f:12:1b:1b
+[341288.943623] wlan: [29518:I:ANY] osifp_create_wlan_vap: mlo_mbssid disabled in lower band radios
+[341288.951296] wlan: [29518:I:ANY] wlan_vap_create: devhandle=0x000000006537a4a2, opmode=IEEE80211_M_STA, flags=0x1
+[341288.961596] wlan: [29518:E:CMN_MLME] mlme_ext_vap_create: failed to create a vap object
+[341288.973742] wlan: [29518:I:ANY] wlan_vap_create: failed to create a vap object
+[341288.982241] wlan: [29518:E:CMN_MLME] mlme_vdev_ext_obj_create:  VDEV MLME legacy obj creation failed
+[341288.990348] wlan: [29518:E:CMN_MLME] mlme_vdev_obj_create_handler: Legacy vdev object creation failed
+[341288.999755] wlan: [29518:I:ANY] osifp_create_wlan_vap: VDEV (creation) failed 
+[341289.008674] wlan: [29518:I:ANY] osif_create_vap: wlan vap failed
+[341289.016109] wlan: [29518:I:ANY] wlan_cfg80211_add_virtual_intf: Failed to create VAP. osif_create_vap returned NULL!

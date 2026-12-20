@@ -1,0 +1,38 @@
+[
+  {
+    "trial": 1,
+    "source_port": 53124,
+    "status": "pass",
+    "lease": "active=carrier10 pid=2536 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=762",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": true,
+    "upper_bound_within_5s": true,
+    "all_gates": true
+  },
+  {
+    "trial": 2,
+    "source_port": 53125,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=2536 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=679",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  },
+  {
+    "trial": 3,
+    "source_port": 53126,
+    "status": "measured_failure",
+    "lease": "active=carrier10 pid=2536 boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70\nremaining_seconds=595",
+    "verified": true,
+    "restored": true,
+    "errors": [],
+    "strict_zero_both": false,
+    "upper_bound_within_5s": true,
+    "all_gates": false
+  }
+]

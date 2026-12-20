@@ -1,0 +1,7 @@
+Sun Nov 29 05:58:05 UTC 2026
+49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\       valid_lft forever preferred_lft forever
+49: br-lan    inet 10.98.98.1/30 scope global br-lan\       valid_lft forever preferred_lft forever
+192.168.200.1
+0
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35

@@ -1,0 +1,13 @@
+wmeshd controller started ether=0x88b5 multicast-joins=1 observer-joins=1 agents=3 rx_timestamp=true wmm_vo=true busy_poll=0µs
+events: nl80211=true hostapd_listeners=1
+vendor-ie: injected on 1 interfaces
+controller: node b0000000000000000000000000000003 joined
+controller: node a0000000000000000000000000000002 joined
+controller: node d0000000000000000000000000000004 joined
+parent-trial: queued id=1 node=d0000000000000000000000000000004 target=b0000000000000000000000000000003
+parent-trial: admission id=1 reason=slow_service current_rssi_dbm=-14 current_noise_dbm=0 retry_permil=0 service_samples=3 min_connect_ms=12 budget_ms=5 oldest_ms=4910
+nl80211: cmd=20 ifindex=10 mac=020000000100
+nl80211: cmd=19 ifindex=10 mac=420000000100
+parent-trial: reconciled id=1 node=d0000000000000000000000000000004 outcome=2 bssid=420000000100
+sta-disconnect: 020000000000 iface=wmbh0
+Killed

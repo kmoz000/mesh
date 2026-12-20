@@ -1,0 +1,257 @@
+{
+  "bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "historical": {
+    "brief": {
+      "begin": "2026-11-29T17:24:24.917766618Z",
+      "capture_sha256": "4cdcb53ab9f75eb9182137946fc74a708acc70800dfd5ac69160d53b641338ff",
+      "classes": {
+        "0": 12,
+        "1": 7
+      },
+      "deterministic_precursor_event_hits": 0,
+      "end": "2026-11-29T17:25:22.919106465Z",
+      "model_precursor_event_hits": 0,
+      "negative_label_alarms": 0,
+      "observed_deterministic_rows": 19,
+      "outages": 0,
+      "probe_sha256": "f775515b522d3bec03d0d51e05dcc02db4412a22017a0333bfa4e10d11d19e6e",
+      "received": 600,
+      "rows_with_anomaly_or_degrading": 0,
+      "scored_and_labelled": 19,
+      "scored_precursors": {},
+      "sent": 600
+    },
+    "c22nov29b": {
+      "begin": "2026-11-29T03:50:01.28832279Z",
+      "capture_sha256": "0bafe75fedf7970357fdead8b3a6dc090a624d50305ff68589ffe681b98022f4",
+      "classes": {
+        "0": 142,
+        "1": 71
+      },
+      "deterministic_precursor_event_hits": 0,
+      "end": "2026-11-29T03:59:59.288520146Z",
+      "injected_commands": 10,
+      "model_precursor_event_hits": 0,
+      "negative_label_alarms": 0,
+      "observed_deterministic_rows": 213,
+      "outages": 2,
+      "probe_sha256": "8f16b8d9747ef82318c22c27732a0c47552f29db1280795c8af07fb001ef1a12",
+      "received": 5960,
+      "root_markers_sha256": "7978c6fb36b2788a83f1c1efdd63fa47d5e2c83e9f7efa3d53d42a33e9a09d58",
+      "rows_with_anomaly_or_degrading": 0,
+      "scored_and_labelled": 213,
+      "scored_precursors": {
+        "0": 5,
+        "1": 3
+      },
+      "sent": 6000
+    },
+    "hour": {
+      "begin": "2026-11-29T00:45:35.705299188Z",
+      "capture_sha256": "34bca748608dfffdcb3541d963a1f7ccb8dee14eab0d46e90b1835c228cf8366",
+      "classes": {
+        "0": 1219,
+        "1": 574
+      },
+      "deterministic_precursor_event_hits": 0,
+      "end": "2026-11-29T01:45:33.705416268Z",
+      "model_precursor_event_hits": 0,
+      "negative_label_alarms": 0,
+      "observed_deterministic_rows": 1793,
+      "outages": 0,
+      "probe_sha256": "e623105d461fcc7e74debfc35026f7cd9f8e73ea50acb66a0b0a9a623b7c7de9",
+      "received": 36000,
+      "rows_with_anomaly_or_degrading": 0,
+      "scored_and_labelled": 1793,
+      "scored_precursors": {},
+      "sent": 36000
+    },
+    "live2927": {
+      "begin": "2026-11-29T02:39:27.979607425Z",
+      "capture_sha256": "d58a2aea12ad4b82bb08c4cee698528a66879c417cda635e6f20fd02a47dfbd8",
+      "classes": {
+        "0": 14,
+        "1": 12
+      },
+      "deterministic_precursor_event_hits": 0,
+      "end": "2026-11-29T02:40:55.981467257Z",
+      "injected_commands": 1,
+      "model_precursor_event_hits": 0,
+      "negative_label_alarms": 0,
+      "observed_deterministic_rows": 26,
+      "outages": 0,
+      "probe_sha256": "5a7e148c74687579bf3ae1fa53ebcedca7cf2429f6e7be33f77e7b11900ef5b3",
+      "received": 899,
+      "root_markers_sha256": "9df124e8e947e489c1e71d0ce8e8172b60f9c107511969f648d7ab15418fe0a8",
+      "rows_with_anomaly_or_degrading": 0,
+      "scored_and_labelled": 26,
+      "scored_precursors": {},
+      "sent": 900
+    },
+    "live2928": {
+      "begin": "2026-11-29T02:42:23.029589971Z",
+      "capture_sha256": "3876691fed2312c258331b6286da253ec0866c53dd42ee4ffe6e59a22f9ece92",
+      "classes": {
+        "0": 126,
+        "1": 115
+      },
+      "deterministic_precursor_event_hits": 0,
+      "end": "2026-11-29T02:52:21.031137492Z",
+      "injected_commands": 7,
+      "model_precursor_event_hits": 0,
+      "negative_label_alarms": 0,
+      "observed_deterministic_rows": 241,
+      "outages": 0,
+      "probe_sha256": "7788d50af34d02d5ca070db400c1d05b54cbcb5abfecdeae0cb9d30907312b7d",
+      "received": 5989,
+      "root_markers_sha256": "b3660d3b196767c183c5ee192e8c42bf0d329c728065cdca622552c84ff562e6",
+      "rows_with_anomaly_or_degrading": 0,
+      "scored_and_labelled": 241,
+      "scored_precursors": {},
+      "sent": 6000
+    },
+    "live2929": {
+      "begin": "2026-11-29T02:53:49.750869189Z",
+      "capture_sha256": "6e6bdb38f45b5d3e65603aafcaafffb60eed333ae6c56c332708116c07871902",
+      "classes": {
+        "0": 21,
+        "1": 13
+      },
+      "deterministic_precursor_event_hits": 0,
+      "end": "2026-11-29T02:55:47.752465399Z",
+      "injected_commands": 2,
+      "model_precursor_event_hits": 0,
+      "negative_label_alarms": 0,
+      "observed_deterministic_rows": 34,
+      "outages": 0,
+      "probe_sha256": "69a252e50c2eb957daf404dd33f225fd0c00b54251ae6f8892d7eda5f0638861",
+      "received": 1197,
+      "root_markers_sha256": "07215c79af78fe0b8e410845277ef594eb3be9a602106cf233a21ed91fcc2fa2",
+      "rows_with_anomaly_or_degrading": 0,
+      "scored_and_labelled": 34,
+      "scored_precursors": {},
+      "sent": 1200
+    }
+  },
+  "injected_fault_commands": 10,
+  "injected_matched_trials": [
+    2,
+    4
+  ],
+  "older_utc_only": {
+    "alignment": "UTC and recorded route trace only; historical probe lacks a kernel boot identity",
+    "capture_sha256": "3fcafecc4890c9b71b7b64c105d95a010f9835b8e7c182725d63b70d67a6db30",
+    "classes": {
+      "0": 749,
+      "1": 144
+    },
+    "count": 893,
+    "probe_sha256": "fc51f3289a91f4596c6621a1e96518a37aa2cfdf345e190ce074f733079d8ff2"
+  },
+  "post_freeze": {
+    "paired-corrected": {
+      "38": {
+        "classes": {
+          "0": 17
+        },
+        "eligible_elapsed_seconds": 32.0,
+        "probe_sha256": "f938e4753af62a35af2b3d0d443de6c30fe6d49c6c861141686c1d2a13964fe5",
+        "probe_started": "2026-11-29T21:27:35.666818131Z",
+        "received": 600,
+        "scored_future_covered": 17,
+        "teacher_severities": {
+          "0": 17
+        },
+        "trace_sha256": "3867329f32feea287cfb5826275b11939d19aea3397247820b3c8777cb0ec7ac"
+      },
+      "39": {
+        "classes": {
+          "0": 4,
+          "1": 13
+        },
+        "eligible_elapsed_seconds": 32.0,
+        "probe_sha256": "a713169922047e26011e18c747507b77899b634c7e6fd9f61d56182d7426e024",
+        "probe_started": "2026-11-29T21:27:35.213449706Z",
+        "received": 600,
+        "scored_future_covered": 17,
+        "teacher_severities": {
+          "0": 17
+        },
+        "trace_sha256": "b38747fc71be1ed2e2f3f52176e9d2baeafff9ddd00bcd2b585de039748b9685"
+      }
+    },
+    "paired-first": {
+      "38": {
+        "classes": {
+          "0": 17
+        },
+        "eligible_elapsed_seconds": 32.0,
+        "probe_sha256": "c9f661570f12a61b9b3da9a28c65f54c09aea032ba3956b2d94b3c1552e932a7",
+        "probe_started": "2026-11-29T21:20:14.116580803Z",
+        "received": 600,
+        "scored_future_covered": 17,
+        "teacher_severities": {},
+        "trace_sha256": "7eb76a921ab3175c6155bd2951b3e7068ef49d340558c5fe52d9448d8999b4d6"
+      },
+      "39": {
+        "classes": {
+          "0": 4,
+          "1": 13
+        },
+        "eligible_elapsed_seconds": 32.0,
+        "probe_sha256": "b145d1c83539c2e96d31ab641d4c71646e65c79c669d79dc3567e406c602b3bb",
+        "probe_started": "2026-11-29T21:20:13.751728503Z",
+        "received": 600,
+        "scored_future_covered": 17,
+        "teacher_severities": {},
+        "trace_sha256": "bb4e0f970cd2b960ccca080537ecc25b7371c18e0a8454ba2cdfec7728f1d037"
+      }
+    },
+    "paired-teacher": {
+      "38": {
+        "classes": {
+          "0": 17
+        },
+        "eligible_elapsed_seconds": 32.0,
+        "probe_sha256": "888e90008e3ba0bba124bdc07391cae0907abaf925488019632d2f01c34389c7",
+        "probe_started": "2026-11-29T21:24:47.872275505Z",
+        "received": 600,
+        "scored_future_covered": 17,
+        "teacher_severities": {
+          "2": 17
+        },
+        "trace_sha256": "5dda6fbe0c6feae16a148f6523523aebba4ead4d53b5890d7e424486a267cda2"
+      },
+      "39": {
+        "classes": {
+          "0": 14,
+          "1": 3
+        },
+        "eligible_elapsed_seconds": 32.0,
+        "probe_sha256": "802ee70bf05242460947f786a9ed1feeee4bd4240103c99cc5b9032460550440",
+        "probe_started": "2026-11-29T21:24:47.366177513Z",
+        "received": 600,
+        "scored_future_covered": 17,
+        "teacher_severities": {
+          "0": 17
+        },
+        "trace_sha256": "cbc7c3f643c812e589cd77c2b814e2060dcb1a9edfe312fe07b4cae6ded7d63f"
+      }
+    }
+  },
+  "schema_sha256": "dd54c7bc65ca26c884e9b303881d54059caf18cc03026ccd0a4205c0f5add8c7",
+  "traffic_only_aba": {
+    "classes": {
+      "0": 79
+    },
+    "excluded_relay_reason": "iw link output does not report inactivity; V2 feature 10 has no missingness indicator",
+    "host_sha256": "9d7cdedca2e7f7b1dbecd6d2817629f3f40148c1daed3c4a165772ce48ce38f0",
+    "incomplete_or_width_ambiguous_rows": 63,
+    "overlay_probe_sha256": "c274484642d601aa15228960403f9ada8f032efc9a9e2e8437aac482d6008702",
+    "radio_probe_sha256": "e44a74913e649173b2fea2c8377a98a0592e4057b7d7206d6f429db837347d76",
+    "relay_probe_healthy_samples": 572,
+    "resampled": 171,
+    "root_probe_healthy_samples": 571,
+    "source_samples": 660
+  }
+}

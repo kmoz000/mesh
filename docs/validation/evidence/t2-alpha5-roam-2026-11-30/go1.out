@@ -1,0 +1,3 @@
+managed-roam: armed private supplicant monitor
+cameshd managed-roam: disconnect refused
+station profile changed during handoff

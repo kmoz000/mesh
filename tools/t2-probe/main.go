@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,8 +29,15 @@ type sample struct {
 }
 
 type report struct {
+	EvidenceMode           string    `json:"evidence_mode,omitempty"`
+	EvidenceComplete       bool      `json:"evidence_complete,omitempty"`
+	RouteVerifiedStart     bool      `json:"route_verified_start,omitempty"`
+	RouteVerifiedEnd       bool      `json:"route_verified_end,omitempty"`
+	BootIDEnd              string    `json:"boot_id_end,omitempty"`
+	RunSequence            uint64    `json:"run_sequence,omitempty"`
 	Target                 string    `json:"target"`
 	Source                 string    `json:"source"`
+	Interface              string    `json:"interface,omitempty"`
 	StartedAt              time.Time `json:"started_at"`
 	BootID                 string    `json:"boot_id"`
 	StartedUptimeMS        float64   `json:"started_uptime_ms"`
@@ -144,17 +153,32 @@ func slotLateness(start time.Time, interval time.Duration, index int, now time.T
 func run() error {
 	targetText := flag.String("target", "10.98.98.2", "relay backhaul IPv4 address")
 	sourceText := flag.String("source", "10.98.98.1", "root backhaul IPv4 address to bind")
+	interfaceName := flag.String("interface", "", "optional device to bind raw ICMP socket (Linux)")
 	interval := flag.Duration("interval", 100*time.Millisecond, "time between ICMP requests")
 	duration := flag.Duration("duration", 60*time.Second, "probe duration")
 	wait := flag.Duration("wait", time.Second, "maximum reply age and final collection time")
 	output := flag.String("output", "", "JSON output file (default stdout)")
+	adaptation := flag.Bool("adaptation-evidence", false, "strict 100ms source/device-bound outcome evidence; never trains a model")
 	flag.Parse()
 	target, source := net.ParseIP(*targetText).To4(), net.ParseIP(*sourceText).To4()
 	if target == nil || source == nil {
 		return errors.New("target and source must be IPv4 addresses")
 	}
+	if *interfaceName != "" && !regexp.MustCompile(`^[A-Za-z0-9_.-]{1,15}$`).MatchString(*interfaceName) {
+		return errors.New("invalid interface name")
+	}
 	if *interval <= 0 || *duration <= 0 || *wait <= 0 {
 		return errors.New("interval, duration, and wait must be positive")
+	}
+	if *adaptation {
+		if *interfaceName == "" || validateEvidenceOutputPath(*output) != nil ||
+			*interval != 100*time.Millisecond || *duration < 15*time.Second || *duration > 60*time.Second ||
+			*wait > time.Second {
+			return errors.New("adaptation evidence requires exact interface, absolute new output, 100ms interval, 15–60s duration and <=1s wait")
+		}
+		if err := verifyProbePath(*interfaceName, source.String(), target.String()); err != nil {
+			return err
+		}
 	}
 	count := int((*duration-1)/(*interval)) + 1
 	if count > 65535 {
@@ -165,6 +189,11 @@ func run() error {
 		return fmt.Errorf("open raw ICMP socket (requires root or CAP_NET_RAW): %w", err)
 	}
 	defer conn.Close()
+	if *interfaceName != "" {
+		if err := bindProbeInterface(conn, *interfaceName); err != nil {
+			return fmt.Errorf("bind raw ICMP socket to %s: %w", *interfaceName, err)
+		}
+	}
 	var token [10]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return fmt.Errorf("create per-run ICMP token: %w", err)
@@ -189,7 +218,7 @@ func run() error {
 		return errors.New("uptime decreased across probe start")
 	}
 	anchor := (before + after) / 2
-	r := report{Target: target.String(), Source: source.String(), StartedAt: start,
+	r := report{Target: target.String(), Source: source.String(), Interface: *interfaceName, StartedAt: start,
 		BootID: strings.TrimSpace(string(boot)), StartedUptimeMS: anchor,
 		UptimeAnchorErrorMS: (after-before)/2 + 10, // /proc/uptime is centisecond-rounded
 		IntervalMs:          float64(*interval) / float64(time.Millisecond),
@@ -197,6 +226,14 @@ func run() error {
 		TimingValid:         true, Samples: make([]sample, count)}
 	if r.BootID == "" {
 		return errors.New("empty boot ID")
+	}
+	if *adaptation {
+		r.EvidenceMode = "adaptation_v1"
+		r.RouteVerifiedStart = true
+		r.RunSequence = uint64(anchor)
+		if r.RunSequence == 0 {
+			return errors.New("zero kernel uptime sequence")
+		}
 	}
 	var mu sync.Mutex
 	done := make(chan struct{})
@@ -279,6 +316,19 @@ func run() error {
 	r.Lost = count - r.Received
 	r.LossPercent = 100 * float64(r.Lost) / float64(count)
 	r.LongestNoReplyMs = float64(r.LongestNoReplyRun) * r.IntervalMs
+	if *adaptation {
+		endBoot, readErr := os.ReadFile("/proc/sys/kernel/random/boot_id")
+		if readErr == nil {
+			r.BootIDEnd = strings.TrimSpace(string(endBoot))
+		}
+		r.RouteVerifiedEnd = verifyProbePath(*interfaceName, source.String(), target.String()) == nil
+		r.EvidenceComplete = r.BootIDEnd == r.BootID && r.RouteVerifiedEnd && r.TimingValid &&
+			r.SchedulerMisses == 0 && r.LateReplies == 0 && r.Transmitted == r.Sent &&
+			r.UptimeAnchorErrorMS > 0 && r.UptimeAnchorErrorMS <= 1000
+	}
+	if *adaptation {
+		return writeAdaptationReport(*output, r)
+	}
 	var f *os.File
 	if *output == "" {
 		f = os.Stdout
@@ -292,6 +342,63 @@ func run() error {
 	e := json.NewEncoder(f)
 	e.SetIndent("", "  ")
 	return e.Encode(r)
+}
+
+func writeAdaptationReport(path string, r report) error {
+	if err := validateEvidenceOutputPath(path); err != nil {
+		return err
+	}
+	if _, err := os.Lstat(path); err == nil {
+		return errors.New("adaptation output already exists")
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	dir := filepath.Dir(path)
+	f, err := os.CreateTemp(dir, ".probe-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	encoder := json.NewEncoder(f)
+	if err := encoder.Encode(r); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Sync(); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	if err := os.Link(f.Name(), path); err != nil {
+		return err // atomic no-overwrite publish
+	}
+	parent, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer parent.Close()
+	return parent.Sync()
+}
+
+func validateEvidenceOutputPath(path string) error {
+	if !filepath.IsAbs(path) || !strings.HasPrefix(filepath.Clean(path), "/tmp/") {
+		return errors.New("adaptation output must be a new absolute path under /tmp")
+	}
+	root, err := filepath.EvalSymlinks("/tmp")
+	if err != nil {
+		return err
+	}
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, "../") {
+		return errors.New("adaptation output directory escapes /tmp")
+	}
+	return nil
 }
 
 func main() {

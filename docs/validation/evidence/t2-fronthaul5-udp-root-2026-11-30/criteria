@@ -1,0 +1,4 @@
+Date 2026-11-30, predeclared before any UDP traffic.
+5GHz T2 STA on .38 to private AP plus namespace endpoint on .39.
+UDP application block 1400B, UDP header 8B, IPv4 header 20B, MTU1500; four separate simultaneous processes/sockets, default iperf UDP counters, 1000us software pacing.
+Aggregate sender requests: 1.60 Gbit/s (4x400M), 2.05 Gbit/s (4x512.5M), 2.25 Gbit/s (4x562.5M). One 6s interval in each direction/offer. Gate ≥2 Gbit/s measured receiver payload and ≤1% packet loss, p95 loaded ICMP echo ≤10ms reported separately. Preserve every window, including unsatisfied pacing offers.

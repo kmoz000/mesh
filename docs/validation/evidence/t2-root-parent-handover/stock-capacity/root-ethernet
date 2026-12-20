@@ -1,0 +1,5 @@
+carrier=1
+speed=100
+duplex=full
+192.168.24.252 from 192.168.24.250 dev eth0 uid 0 
+    cache 

@@ -1,0 +1,13 @@
+2026-11-30T21:52:41.317+00:00 rc=0
+wmeshd agent started ether=0x88b5 observer-joins=1 boot=320784d48d0998c4 rx_timestamp=true wmm_vo=true busy_poll=0µs
+wired_return_probe_path_pinned
+2026-11-30T21:51:46.035474499Z baseline_verified
+2026-11-30T21:51:53.592299953Z wired_carrier_down_service_route_withdrawn
+2026-11-30T21:51:53.63271328Z address_and_route_moved
+2026-11-30T21:51:53.710480393Z service_verified_on_wireless_fallback
+2026-11-30T21:51:53.720420942Z verified_fallback_held
+marked_wired_return_tcp_verified
+marked_wired_return_tcp_verified
+marked_wired_return_tcp_verified
+2026-11-30T21:51:59.668114835Z primary_service_verified_after_return
+2026-11-30T21:51:59.71169987Z baseline_verified

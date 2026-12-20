@@ -1,0 +1,15 @@
+8f72b6191aaf88129d845a1c73a1004a3cab6893351d6eab55c4ad4dfa0b18c0  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/ap-final.txt
+fea284b20ef507016be26fcf37c9844faeb1dfbc1eec20ce565df2549d67b092  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/capture.tgz
+84e9048041b1d9588a623eba5a2fda3b53e64545907edb5bb82e838043bedcfc  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/collect.sh
+0efabfec2678df2d5c60da5dafbc3fb38f33cab89849086ae9c8394ad174c832  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/csa-phases.txt
+3bc4effda3fbb506ee1c6df610db06b621c242684d5e16fe96794fc5040ee35f  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/oracle.json
+5c08b5e520d6541e941b9249a210aeadded753d0eb7ce9df876c0623199a82c5  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/relay-restored.txt
+9b6b681382c09d91b151e041f2632d959b914b944dfa86a6cef010343c8b5841  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/relay-wired-control.tgz
+3301f63ce0d69bdbae3d20f1c33de6a07a89a284bb6a4edb79c25619ec0e6694  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/root-restored.txt
+2068b532ecfd4d3170c57a15c4ce2f57851b5133563a5eabc4698784dff4d65e  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/v1-score.json
+da627fec3742f8e25b27c28238b5259f6ea75125c482af1f9b25907c42185aa2  docs/validation/evidence/t2-native-demand-v2-prospective-2026-11-30/v2-score.json
+ec22bde8cb9c3c2e1a6feb057190df7c224e6139cafca92611a89cb418ed3a65  internal/predict/native_demand_v2.json
+7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4  internal/predict/rule_student.bundle
+b62304a6089a1d29983a2c9187fab5dfa732ba8e29951e5cf1944b97b321934f  tools/field-service-eval/evaluate.py
+5d5fc4b7718a700677c43c25b5f4f2816dc841ecaa51da490c6937171cc2644a  tools/field-service-eval/native_demand.py
+7b5e8309237c43c7e29fadbfb1f5561f34627ba4257c696f1d2f1b3d5b26d63a  build/v2-field/cameshd

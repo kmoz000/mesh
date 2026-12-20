@@ -1,0 +1,25 @@
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+1
+	mld_addr 00:00:00:00:00:00
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0
+    cache
+/sys/class/net/wmbh0/queues/rx-0/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-1/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-2/rps_cpus=0
+/sys/class/net/wmbh0/queues/rx-3/rps_cpus=0
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.684 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=1.951 ms
+
+--- 10.98.98.2 ping statistics ---
+2 packets transmitted, 2 packets received, 0% packet loss
+round-trip min/avg/max = 1.951/2.317/2.684 ms
+owned_stage_removed

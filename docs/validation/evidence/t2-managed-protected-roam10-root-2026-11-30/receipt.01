@@ -1,0 +1,17 @@
+1796007262
+pre_counter capbemkjgho1 142 142
+pre_counter caplijjdjpc1 0 0
+uptime=320848.29 source=06:03:7f:12:15:15 target=0a:03:7f:12:15:15 sta=06:03:7f:12:83:83 flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+hostapd_accepted=true source=06:03:7f:12:15:15 station=06:03:7f:12:83:83 target=0a:03:7f:12:15:15
+target_authorized uptime=320848.73 invite_checked=320848.30
+a capbemkjgho1 06:03:7f:12:15:15
+b caplijjdjpc1 0a:03:7f:12:15:15
+flags=[AUTH][ASSOC][AUTHORIZED][SHORT_PREAMBLE][WMM][MFP][HT][HE]
+aid=1
+connected_time=0
+ext_capab=04000f00000000400040000000
+post_counter capbemkjgho1 143 143
+post_counter caplijjdjpc1 0 0
+320820.05 capbemkjgho1 AP-STA-CONNECTED 06:03:7f:12:83:83
+320848.35 capbemkjgho1 AP-STA-DISCONNECTED 06:03:7f:12:83:83
+320848.72 caplijjdjpc1 AP-STA-CONNECTED 06:03:7f:12:83:83

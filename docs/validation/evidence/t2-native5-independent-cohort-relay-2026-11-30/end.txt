@@ -1,0 +1,12 @@
+boot=ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+uptime=357033.46
+sta_status=wpa_state=DISCONNECTED
+address=06:03:7f:12:46:46
+sta_ifindex=351
+private_route=198.18.88.1 from 198.18.88.2 dev csta5 uid 0
+    cache
+input_counters= 7384 1859K ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5206
+82026  104M ACCEPT     tcp  --  csta5  *       198.18.88.1          198.18.88.2          tcp dpt:5202
+fallback=1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 1.781/1.781/1.781 ms
+eth=1

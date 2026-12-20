@@ -1,0 +1,27 @@
+up=384031.44
+	rx bytes:	3176469226
+	tx bytes:	216085092
+	signal:  	-44 dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	1987.2 MBit/s
+qdisc noqueue 0: root refcnt 2 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+313: cavlr4090@br-lan: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc tbf state UP mode DEFAULT group default qlen 1000
+    link/ether e0:5d:54:4b:e6:d1 brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    40572323   780208   0       0       0       14      
+    TX: bytes  packets  errors  dropped carrier collsns 
+    4391533830 2901020  0       0       0       0       
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 2175176280 bytes 1436849 pkt (dropped 0, overlimits 2394 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 2175176280 bytes 1436849 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 27745 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+b
+b
+b
+b

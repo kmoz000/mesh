@@ -1,0 +1,13 @@
+OK
+OK
+OK
+key_mgmt=OWE
+wpa_state=COMPLETED
+ap_mld_addr=02:00:00:00:00:00
+valid=0x3 active=0x3
+local=198.18.78.2:48455 remote=198.18.87.1:8080 bytes=16 prefix="HTTP/1.0 200 OK\r"
+PING 192.0.2.1 (192.0.2.1) from 192.0.2.2 : 56(84) bytes of data.
+
+--- 192.0.2.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 0.054/0.054/0.054/0.000 ms

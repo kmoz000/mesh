@@ -1,0 +1,13 @@
+=== RUN   TestParentCapableRootUsesBootScopedPrivateBindingParser
+--- PASS: TestParentCapableRootUsesBootScopedPrivateBindingParser (0.00s)
+=== RUN   TestParentCapableRelayReusesStaticForwardAndMeasureChecks
+--- PASS: TestParentCapableRelayReusesStaticForwardAndMeasureChecks (0.00s)
+=== RUN   TestRuntimeParentTrialOptInAndMissingProofFailClosed
+--- PASS: TestRuntimeParentTrialOptInAndMissingProofFailClosed (0.00s)
+=== RUN   TestDiscoveredParentTrialRequiresSeparateOptInAndNoFixedTarget
+--- PASS: TestDiscoveredParentTrialRequiresSeparateOptInAndNoFixedTarget (0.00s)
+=== RUN   TestParentCapableWaitsForLocalSource
+--- PASS: TestParentCapableWaitsForLocalSource (0.00s)
+=== RUN   TestRuntimeParentMeasurementRequiresExplicitBoundedEndpoint
+--- PASS: TestRuntimeParentMeasurementRequiresExplicitBoundedEndpoint (0.00s)
+PASS

@@ -1,0 +1,5 @@
+02e70d31e84a9e0affd8db4dc58bd207466c564967f6242a66f9a91282fcc006  docs/validation/evidence/netifd-reconcile-nov29g/attempted-guard.sh
+5b036a7411d442b4a99006a703e6fbb76f0eee7e026bd567d43a04aa8ea09ec7  raw/netifd-reconcile-nov29g/final-readback.txt
+66a3ab387f88dedd25a6767b6e49c4100beb682f8c538f75c156f5f853314aeb  raw/netifd-reconcile-nov29g/relay-guard-evidence.tgz
+cc22c9cd767c236e16c4fabe21a34e08b6d8fdf8a223ec7b5919560e09edff1d  raw/netifd-reconcile-nov29g/relay-probe.json
+ea99cba8e9ba3313e6a43773d90d8dfa665af94e0a2fdd6bb552acaac0e0aa3e  raw/netifd-reconcile-nov29g/root-probe.json

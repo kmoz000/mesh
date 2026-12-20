@@ -1,0 +1,7 @@
+Sun Nov 29 23:07:24 UTC 2026
+relay_artifacts_absent
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+10.255.255.38 dev wantastic0 src 10.255.255.39 uid 0 
+    cache 
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 

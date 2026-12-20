@@ -3,13 +3,18 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"strconv"
+	"time"
 
+	"wantasticmesh/internal/calibration"
 	"wantasticmesh/internal/radio"
+	"wantasticmesh/internal/rpsplan"
 )
 
 // runRadio implements `wmeshd radio <show|txpower>`: a read-only radio
@@ -17,18 +22,56 @@ import (
 // internal/radio; all the nl80211/sysfs work lives in that package.
 func runRadio(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: wmeshd radio <show|txpower|channel>")
+		return errors.New("usage: wmeshd radio <show|txpower|channel|peer-rate|rps-plan|rps-trial|calibrate>")
 	}
 	switch args[0] {
+	case "calibrate":
+		if len(args) != 2 {
+			return errors.New("usage: cameshd radio calibrate CAMPAIGN.json (use - for stdin)")
+		}
+		if args[1] == "-" {
+			return calibration.Run(os.Stdin, os.Stdout)
+		}
+		input, err := os.Open(args[1])
+		if err != nil {
+			return err
+		}
+		defer input.Close()
+		return calibration.Run(input, os.Stdout)
+	case "peer-rate":
+		return radioPeerRate(args[1:])
 	case "show":
 		return radioShow(args[1:])
 	case "txpower":
 		return radioTxPower(args[1:])
 	case "channel":
 		return radioChannel(args[1:])
+	case "_rps-worker":
+		return rpsWorker(args[1:])
+	case "rps-trial":
+		return radioRPSTrial(args[1:])
+	case "rps-plan":
+		return radioRPSPlan(args[1:])
 	default:
-		return fmt.Errorf("unknown radio subcommand %q (want show|txpower|channel)", args[0])
+		return fmt.Errorf("unknown radio subcommand %q (want show|txpower|channel|peer-rate|rps-plan)", args[0])
 	}
+}
+
+// radioRPSPlan is diagnostic only. A candidate is never applied here.
+func radioRPSPlan(args []string) error {
+	fs := flag.NewFlagSet("radio rps-plan", flag.ContinueOnError)
+	window := fs.Duration("window", 6*time.Second, "sampling duration (4s to 12s)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return errors.New("usage: wmeshd radio rps-plan [-window 6s] INTERFACE")
+	}
+	plan, err := rpsplan.PlanFor(context.Background(), fs.Arg(0), *window)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(os.Stdout).Encode(plan)
 }
 
 // radioShow enumerates the node's radios and prints one line each. It is

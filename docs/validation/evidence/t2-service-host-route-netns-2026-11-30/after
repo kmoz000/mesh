@@ -1,0 +1,107 @@
+boot=f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+default_route
+default via 192.168.24.1 dev eth0 proto static src 192.168.24.250
+daemon_pids
+wmeshd 5242
+hostapd 5944 5941 2367
+wpa_supplicant 2381
+wireless_config
+53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+59e9b2e64d237c167b34d3267c8c6f12ea889db7d8acab631739a7302b25d1c1  /etc/config/wmesh
+radio_interfaces
+phy#4
+	Interface wmml3
+		ifindex 53
+		addr 02:03:7f:12:43:44
+		mld_addr 02:03:7f:12:dd:d0
+		type AP
+		channel 1 (5955 MHz), width: 160 MHz, center1: 6025 MHz
+	Interface ath3
+		ifindex 48
+		addr 02:03:7f:12:43:43
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 1 (5955 MHz), width: 160 MHz, center1: 6025 MHz
+	Interface wifi3
+		ifindex 32
+		addr 00:03:7f:12:43:43
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 1 (5955 MHz), width: 160 MHz, center1: 6025 MHz
+phy#3
+	Interface wmbh0
+		ifindex 61
+		addr 02:03:7f:12:dd:df
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	Interface ath21
+		ifindex 60
+		addr 02:03:7f:12:dd:de
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	Interface ath2
+		ifindex 59
+		addr 02:03:7f:12:dd:dd
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	Interface wifi2
+		ifindex 27
+		addr 00:03:7f:12:dd:dd
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+phy#2
+	Interface wmml1
+		ifindex 52
+		addr 0a:03:7f:12:41:41
+		mld_addr 02:03:7f:12:dd:d0
+		type AP
+		channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	Interface wmbh1
+		ifindex 50
+		addr 06:03:7f:12:41:41
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	Interface ath1
+		ifindex 45
+		addr 00:03:7f:12:41:41
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+	Interface wifi1
+		ifindex 24
+		addr 00:03:7f:12:41:41
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 149 (5745 MHz), width: 80 MHz, center1: 5775 MHz
+phy#1
+	Interface wmmld0
+		ifindex 37
+		addr 02:03:7f:12:dd:d0
+		mld_addr 00:00:00:00:00:00
+		type AP
+	Interface mld-wifi0
+		ifindex 23
+		addr 00:00:00:00:00:00
+		mld_addr 00:00:00:00:00:00
+		type AP
+phy#0
+	Interface ath0
+		ifindex 44
+		addr 00:03:7f:12:15:15
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+	Interface wifi0
+		ifindex 20
+		addr 00:03:7f:12:15:15
+		mld_addr 00:00:00:00:00:00
+		type AP
+		channel 2 (2417 MHz), width: 20 MHz, center1: 2417 MHz
+peer
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+namespaces

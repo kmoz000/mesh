@@ -1,0 +1,11 @@
+root_route=198.18.88.3 from 198.18.88.1 dev crb000935b5 uid 0
+ARPING 198.18.88.3 from 198.18.88.1 crb000935b5
+Sent 4 probe(s) (0 broadcast(s))
+Received 0 response(s) (0 request(s), 0 broadcast(s))
+PING 198.18.88.3 (198.18.88.3) from 198.18.88.1: 56 data bytes
+
+--- 198.18.88.3 ping statistics ---
+5 packets transmitted, 0 packets received, 100% packet loss
+198.18.88.3  INCOMPLETE
+06:03:7f:12:46:46 dev capndhb1 master crb000935b5
+capndhb1

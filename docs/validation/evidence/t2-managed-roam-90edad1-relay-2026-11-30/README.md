@@ -1,0 +1,16 @@
+# Matched protected BTM confirmation: clean 90edad1 relay receipt
+
+On 2026-11-30 the relay T2 (`.39`) ran only a private Linux ARM64 `cameshd managed-roam` binary with SHA-256 `587b98af428230d1d64443b5ac2706c818874d3988c969026ddc9186f25c00f6`, `vcs.revision=90edad12416ff2147bfaf413ef3515031f77d8cd`, `vcs.modified=false`. Root `.38` provided the same two private 2417 MHz WPA3-SAE/PMF2 BSSIDs and isolated `.88.1/30` TCP service as the immediately preceding `71d5a136` trial. The relay used disposable `csta24` at `.88.2/30`, separate from its production 6 GHz backhaul. Root companion receipt is `docs/validation/evidence/t2-managed-roam-90edad12-2026-11-30/README.md` (commit `3c092217`).
+
+The private supplicant actually wrote `/tmp/ca-btm-sta10/debug.raw` (`root:0600`) via its `-f` argument, and the candidate used that identical file as `-selection-log`. A sanitized pre-invitation source record was `1796036167.031882: csta24: Trying to associate with 06:03:7f:12:15:15 (SSID='camesh-trial-local' freq=2417 MHz)`, matching the new target-attempt parser format. The candidate opened the file at end of file after it had 64,781 bytes before A→B, and 125,754 bytes before B→A, then reported `armed private supplicant monitor`. Its logged selection thus came from fresh records, not the initial association. No raw supplicant DEBUG file or key was copied into this receipt.
+
+| Move | BTM request | Target `TRY_ASSOC` | Candidate `DISCONNECT` | First target M1 | Target connected | Bound TCP gap |
+| --- | --- | --- | --- | --- | --- | --- |
+| A→B | 1796036213.199965 | 1796036213.201358 | 1796036213.631187 | 1796036214.484472 | 1796036214.500392 | 2.099855 s |
+| B→A | 1796036265.664985 | 1796036265.666511 | 1796036266.088480 | 1796036266.955115 | 1796036266.971905 | 1.999948 s |
+
+The new candidate waited 429.8 and 422.0 ms after the first target association attempt, compared with ~46 ms on the preceding build. It nevertheless issued an explicit control-interface `DISCONNECT` in both moves before any target EAPOL M1. The first target handshake occurred on the post-disconnect retry. Both candidate invocations returned `authorized target with unpinned network policy`, the guarded fallback success path. This pair does not demonstrate native handshake preservation. A started target association was observed, but the intermediate `STATUS` BSSID field between `TRY_ASSOC` and `DISCONNECT` was not sampled.
+
+`traffic.csv` contains 1,004 scheduled source-bound TCP connect attempts from `.88.2` to `.88.1:5201` at 100 ms cadence with an 80 ms deadline; 965 succeeded. The only missed runs were seq 226–245 (20) and 751–769 (19). Gap is the interval between the starts of the last successful and first resumed successful attempts. Both gaps exceed the corresponding 1.200495/1.300408 s relay gaps on the immediately preceding candidate, though each build has only one move in each direction. Root independently captured packets and authorization; its separate gap and event receipt should be used for corroboration.
+
+The installed daemon and 6 GHz radio were untouched. Station and 2.4 GHz CSA guards were local, identity-bound and timed. The isolated client and root private APs were removed after the probe ended; stock channel, production backhaul, config digest, boot ID, and private artifact absence are in `cleanup.txt`.

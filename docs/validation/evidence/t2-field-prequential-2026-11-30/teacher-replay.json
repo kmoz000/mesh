@@ -1,0 +1,218 @@
+{
+  "model_bundle_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4",
+  "note": "Teacher classes are deterministic rule assessments, not independent service outcomes. Original-teacher root falsely labelled a working link failing and is retained only as a regression; corrected and no-teacher sessions are separately listed. Paired sides and repeated sessions are not independent sites or positive incidents.",
+  "sessions": [
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "frozen_teacher_errors": [
+        14,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "02:03:7f:12:dd:df",
+      "preupdate_student_teacher_errors": [
+        2,
+        0,
+        0
+      ],
+      "scored": 18,
+      "session": "corrected_teacher-relay.jsonl.gz",
+      "teacher_classes": [
+        18,
+        0,
+        0
+      ],
+      "total_rows": 25,
+      "trace_sha256": "b38747fc71be1ed2e2f3f52176e9d2baeafff9ddd00bcd2b585de039748b9685",
+      "unlabelled": 0
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "frozen_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "00:03:7f:12:1b:1b",
+      "preupdate_student_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "scored": 18,
+      "session": "corrected_teacher-root.jsonl.gz",
+      "teacher_classes": [
+        18,
+        0,
+        0
+      ],
+      "total_rows": 25,
+      "trace_sha256": "3867329f32feea287cfb5826275b11939d19aea3397247820b3c8777cb0ec7ac",
+      "unlabelled": 0
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "frozen_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "02:03:7f:12:dd:df",
+      "preupdate_student_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "scored": 18,
+      "session": "no_recorded_teacher-relay.jsonl.gz",
+      "teacher_classes": [
+        0,
+        0,
+        0
+      ],
+      "total_rows": 25,
+      "trace_sha256": "bb4e0f970cd2b960ccca080537ecc25b7371c18e0a8454ba2cdfec7728f1d037",
+      "unlabelled": 18
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "frozen_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "00:03:7f:12:1b:1b",
+      "preupdate_student_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "scored": 18,
+      "session": "no_recorded_teacher-root.jsonl.gz",
+      "teacher_classes": [
+        0,
+        0,
+        0
+      ],
+      "total_rows": 25,
+      "trace_sha256": "7eb76a921ab3175c6155bd2951b3e7068ef49d340558c5fe52d9448d8999b4d6",
+      "unlabelled": 18
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70",
+      "frozen_teacher_errors": [
+        4,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "02:03:7f:12:dd:df",
+      "preupdate_student_teacher_errors": [
+        1,
+        0,
+        0
+      ],
+      "scored": 18,
+      "session": "original_teacher-relay.jsonl.gz",
+      "teacher_classes": [
+        18,
+        0,
+        0
+      ],
+      "total_rows": 25,
+      "trace_sha256": "cbc7c3f643c812e589cd77c2b814e2060dcb1a9edfe312fe07b4cae6ded7d63f",
+      "unlabelled": 0
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        18
+      ],
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "frozen_teacher_errors": [
+        0,
+        0,
+        18
+      ],
+      "missing_rule_counters": 0,
+      "peer": "00:03:7f:12:1b:1b",
+      "preupdate_student_teacher_errors": [
+        0,
+        0,
+        3
+      ],
+      "scored": 18,
+      "session": "original_teacher-root.jsonl.gz",
+      "teacher_classes": [
+        0,
+        0,
+        18
+      ],
+      "total_rows": 25,
+      "trace_sha256": "5dda6fbe0c6feae16a148f6523523aebba4ead4d53b5890d7e424486a267cda2",
+      "unlabelled": 0
+    },
+    {
+      "always_healthy_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "boot": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35",
+      "frozen_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "missing_rule_counters": 0,
+      "peer": "06:03:7f:12:83:83",
+      "preupdate_student_teacher_errors": [
+        0,
+        0,
+        0
+      ],
+      "qualification": "Different 2.4 GHz campaign; observed injected Ethernet-underlay failures are not RF positives.",
+      "scored": 53,
+      "session": "air-client-2g",
+      "source_path": "docs/validation/evidence/t2-production-air-client-root-2026-11-30/campaign/predictions.ndjson.gz",
+      "teacher_classes": [
+        53,
+        0,
+        0
+      ],
+      "total_rows": 60,
+      "trace_sha256": "28a7d4bec59ab0d9746bcd6849ff0d44723e3418df8221de8e0799fceb1c9f50",
+      "unlabelled": 0
+    }
+  ]
+}

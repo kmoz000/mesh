@@ -1,0 +1,174 @@
+{
+  "development": {
+    "all_windows": 67800,
+    "scored_file_sha256": "45d7e1786581385a842c10445cae188475d0bffd2c14b596d594b776b359eccb",
+    "seed": 675239,
+    "shared_episodes": 300,
+    "shared_windows": 33900,
+    "systems": {
+      "frozen": {
+        "shared": {
+          "by_scenario": {
+            "abrupt_loss": {
+              "events": 50,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "congestion": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "fade": {
+              "events": 67,
+              "false_alerts": 1,
+              "hits": 4,
+              "late_alerts": 35
+            },
+            "idle": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "interference": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "stable": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            }
+          },
+          "false_alerts": 1,
+          "false_alerts_per_router_day": 1.3967473891816742,
+          "healthy_exposure_seconds": 61858,
+          "late_alerts": 35,
+          "median_warning_seconds": 3.0
+        },
+        "threshold": 512
+      },
+      "precursor": {
+        "shared": {
+          "by_scenario": {
+            "abrupt_loss": {
+              "events": 50,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "congestion": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "fade": {
+              "events": 67,
+              "false_alerts": 1,
+              "hits": 1,
+              "late_alerts": 36
+            },
+            "idle": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "interference": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "stable": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            }
+          },
+          "false_alerts": 1,
+          "false_alerts_per_router_day": 1.3967473891816742,
+          "healthy_exposure_seconds": 61858,
+          "late_alerts": 36,
+          "median_warning_seconds": 6.0
+        },
+        "threshold": 512
+      },
+      "rules": {
+        "shared": {
+          "by_scenario": {
+            "abrupt_loss": {
+              "events": 50,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "congestion": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "fade": {
+              "events": 67,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "idle": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "interference": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            },
+            "stable": {
+              "events": 0,
+              "false_alerts": 0,
+              "hits": 0,
+              "late_alerts": 0
+            }
+          },
+          "false_alerts": 0,
+          "false_alerts_per_router_day": 0.0,
+          "healthy_exposure_seconds": 61858,
+          "late_alerts": 0,
+          "median_warning_seconds": null
+        },
+        "threshold": 2147483647
+      }
+    }
+  },
+  "false_alert_budget_per_day": 5,
+  "fit": {
+    "candidate_sha256": "aa25001e4f406437092842e98dfa10122824d2eace92edd93c76b5469ac64280",
+    "development_seed": 675239,
+    "episodes_per_seed": 600,
+    "excluded_abrupt_warning_rows": 1000,
+    "numpy": "2.5.5",
+    "sealed_seed": 846091,
+    "train_class_counts": [
+      110938,
+      9623,
+      1223
+    ],
+    "train_seeds": [
+      392731,
+      514819
+    ]
+  },
+  "frozen_sha256": "7c39c50f96254c9d0a80261172634cf07d15a0158dcfb5ee06aa19c8b876eff4"
+}

@@ -1,0 +1,60 @@
+{
+  "source_commit": "ff749594fbe75f0f2b44bb92dd86f5ec2ff5339f",
+  "new_binary_sha256": "a83a233a3e06b16c5b994e9a9df55c2b795f399e26a9e1dbeba4b9c5530eb0df",
+  "guard_sha256": "87db35fde08e24ecbafd4f0d267c639e6b84d87b98291759f45dbcf2cb04f35d",
+  "deadline_seconds": 90,
+  "qualified_controller_snapshots": 42,
+  "first_fresh": "2026-11-30T16:14:35Z",
+  "last_fresh": "2026-11-30T16:15:57Z",
+  "candidate_reports": [
+    1,
+    42
+  ],
+  "candidate_acks": [
+    1,
+    42
+  ],
+  "candidate_auth_failures": 0,
+  "candidate_decode_errors": 84,
+  "root_ap_samples": 60,
+  "root_ap_fully_verified": 60,
+  "root_ap_pids": [
+    "2367"
+  ],
+  "root_ap_ifindices": [
+    "61"
+  ],
+  "relay_alive_samples": 60,
+  "relay_snapshots": 60,
+  "relay_reports": [
+    3522,
+    3605
+  ],
+  "relay_acks": [
+    3522,
+    3605
+  ],
+  "traffic": {
+    "root_wifi": {
+      "sent": 170,
+      "received": 170,
+      "first_seq": 0,
+      "last_seq": 169,
+      "sequence_holes": 0
+    },
+    "relay_wifi": {
+      "sent": 170,
+      "received": 170,
+      "first_seq": 0,
+      "last_seq": 169,
+      "sequence_holes": 0
+    },
+    "ethernet-ssh": {
+      "sent": 170,
+      "received": 170,
+      "first_seq": 0,
+      "last_seq": 169,
+      "sequence_holes": 0
+    }
+  }
+}

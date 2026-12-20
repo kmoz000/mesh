@@ -1,0 +1,194 @@
+{
+  "down": {
+    "selected": {
+      "profile": "stock",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "fastest_qualified": {
+      "profile": "bilateral-rps",
+      "offered_bps": 2100000000,
+      "tcp_windows": [
+        {
+          "run_id": "relay1",
+          "receiver_bytes": 7874988848,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "relay2",
+          "receiver_bytes": 7874998984,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        }
+      ],
+      "runs": 2,
+      "passing_runs": 2,
+      "failing_runs": 0,
+      "insufficient_runs": 0,
+      "min_receiver_bps": 2097899127,
+      "max_receiver_bps": 2097901827,
+      "qualified": true,
+      "worst_observed_p95_ms": 8.838258,
+      "worst_probe_loss_pct": 0
+    },
+    "measured": [
+      {
+        "profile": "bilateral-rps",
+        "offered_bps": 2100000000,
+        "tcp_windows": [
+          {
+            "run_id": "relay1",
+            "receiver_bytes": 7874988848,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "relay2",
+            "receiver_bytes": 7874998984,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2097899127,
+        "max_receiver_bps": 2097901827,
+        "qualified": true,
+        "worst_observed_p95_ms": 8.838258,
+        "worst_probe_loss_pct": 0
+      },
+      {
+        "profile": "bilateral-rps",
+        "offered_bps": 2120000000,
+        "tcp_windows": [
+          {
+            "run_id": "relay3",
+            "receiver_bytes": 7949979296,
+            "sender_tcp_retransmits": 1903,
+            "sender_tcp_retransmits_per_gib": 257.0233977967834
+          },
+          {
+            "run_id": "relay4",
+            "receiver_bytes": 7695252456,
+            "sender_tcp_retransmits": 2006,
+            "sender_tcp_retransmits_per_gib": 279.9032405057199
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 0,
+        "failing_runs": 2,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2048652900,
+        "max_receiver_bps": 2117876602,
+        "qualified": false,
+        "worst_observed_p95_ms": 10.552093,
+        "worst_probe_loss_pct": 0.7142857142857143
+      }
+    ],
+    "next_probe": {
+      "action": "stop",
+      "reason": "run_budget_exhausted"
+    },
+    "capacity_ceiling": "unknown"
+  },
+  "up": {
+    "selected": {
+      "profile": "stock",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "fastest_qualified": {
+      "profile": "bilateral-rps",
+      "offered_bps": 2080000000,
+      "tcp_windows": [
+        {
+          "run_id": "root1",
+          "receiver_bytes": 7800348592,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        },
+        {
+          "run_id": "root2",
+          "receiver_bytes": 7800211144,
+          "sender_tcp_retransmits": 0,
+          "sender_tcp_retransmits_per_gib": 0
+        }
+      ],
+      "runs": 2,
+      "passing_runs": 2,
+      "failing_runs": 0,
+      "insufficient_runs": 0,
+      "min_receiver_bps": 2076631905,
+      "max_receiver_bps": 2077978327,
+      "qualified": true,
+      "worst_observed_p95_ms": 7.895715,
+      "worst_probe_loss_pct": 0
+    },
+    "measured": [
+      {
+        "profile": "bilateral-rps",
+        "offered_bps": 2080000000,
+        "tcp_windows": [
+          {
+            "run_id": "root1",
+            "receiver_bytes": 7800348592,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "root2",
+            "receiver_bytes": 7800211144,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 2,
+        "failing_runs": 0,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2076631905,
+        "max_receiver_bps": 2077978327,
+        "qualified": true,
+        "worst_observed_p95_ms": 7.895715,
+        "worst_probe_loss_pct": 0
+      },
+      {
+        "profile": "bilateral-rps",
+        "offered_bps": 2120000000,
+        "tcp_windows": [
+          {
+            "run_id": "root3",
+            "receiver_bytes": 7950298720,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          },
+          {
+            "run_id": "root4",
+            "receiver_bytes": 7950296464,
+            "sender_tcp_retransmits": 0,
+            "sender_tcp_retransmits_per_gib": 0
+          }
+        ],
+        "runs": 2,
+        "passing_runs": 1,
+        "failing_runs": 1,
+        "insufficient_runs": 0,
+        "min_receiver_bps": 2115847963,
+        "max_receiver_bps": 2117961096,
+        "qualified": false,
+        "worst_observed_p95_ms": 10.137635,
+        "worst_probe_loss_pct": 0
+      }
+    ],
+    "next_probe": {
+      "action": "stop",
+      "reason": "run_budget_exhausted"
+    },
+    "capacity_ceiling": "unknown"
+  }
+}

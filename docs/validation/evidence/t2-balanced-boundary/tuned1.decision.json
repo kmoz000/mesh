@@ -1,0 +1,18 @@
+{
+  "balanced": {
+    "selected": {
+      "profile": "stock",
+      "offered_bps": null,
+      "unpaced": true
+    },
+    "decision": "retain_baseline",
+    "measured": [],
+    "next_probe": {
+      "action": "measure",
+      "profile": "bilateral-rps",
+      "offered_bps": 1200000000,
+      "reason": "initial_offer"
+    },
+    "capacity_ceiling": "unknown"
+  }
+}

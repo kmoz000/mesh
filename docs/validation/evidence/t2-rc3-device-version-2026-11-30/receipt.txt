@@ -1,0 +1,6 @@
+Published ARM64 archive cameshd-linux-arm64.tar.gz
+Archive SHA-256 matched release SHA256SUMS: 3150faa767fa527406ace9df3e0c5fa7c6d20ccc5bfd7cf9a3bd18dca04d3c9a
+
+device  executable_sha256                                                 version_output       exit  private_stage_removed
+.38     3aa7d136312835bb674fd152bd1557e89069c15bcbff365cc0b5297d09d1b7e5  cameshd v0.2.0-rc.3  0     yes
+.39     3aa7d136312835bb674fd152bd1557e89069c15bcbff365cc0b5297d09d1b7e5  cameshd v0.2.0-rc.3  0     yes

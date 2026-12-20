@@ -1,0 +1,21 @@
+# MTU and 5 GHz Wi-Fi client throughput on two T2 routers
+
+**The 5 GHz client reached 1.672 Gbit/s sending and 1.658 Gbit/s receiving across the standard-MTU windows. Increasing both endpoints to MTU 2200 reduced goodput in both directions and reduced loaded latency.** None of the six measurements reached the 2 Gbit/s client target.
+
+| Phase | Client MTU / TCP MSS | Client → AP goodput | AP → client goodput | Loaded RTT p95, forward / reverse |
+|---|---:|---:|---:|---:|
+| A1 | 1500 / 1448 | 1.672 Gbit/s | 1.628 Gbit/s | 38.720 / 27.296 ms |
+| B | 2200 / 2148 | 1.607 Gbit/s | 1.473 Gbit/s | 18.770 / 11.115 ms |
+| A2 | 1500 / 1448 | 1.645 Gbit/s | 1.658 Gbit/s | 34.533 / 33.449 ms |
+
+The station was a real T2 radio on the root chassis. A private namespace bound traffic to 198.18.88.5 on a macvlan over the associated station. The relay's isolated WPA3-SAE AP bridged to a second namespace at 198.18.88.4 on that chassis. The measured path included one over-air hop. The production Ethernet and 6 GHz management paths remained separate. [Station identity and route](evidence/t2-fronthaul5-mtu-root-2026-11-30/admission)
+
+Both routers advertised a wireless netdev maximum MTU of 2290. The test changed only the temporary station, macvlan, AP, bridge and server veth pair. Both stock radio interfaces retained MTU 1500. Each phase required three full-size ICMP echo replies. In phase B, packet captures on the station, AP and server-facing veth independently showed 2200-byte IPv4 requests with DF set, and matching 2200-byte replies. Each of the four TCP clients reported the expected default MSS. [Raw captures and iperf3 JSON](evidence/t2-fronthaul5-mtu-root-2026-11-30/raw.tgz)
+
+Every window used four simultaneous iperf3 processes with two TCP streams each, a six-second duration, default socket buffers and source binding. Goodput is the sum of receiver bytes divided by the common elapsed time from before launching the first process until all four clients exited. Loaded RTT is the 95th percentile of source-bound 56-byte-payload ICMP echoes scheduled at 100 ms intervals whose send times fell inside that window. All 366 in-window probes received replies. The comparison had one treatment window per direction. [Exact measurements, retransmissions and denominators](evidence/t2-fronthaul5-mtu-root-2026-11-30/results.csv)
+
+The association stayed at 5745 MHz, EHT80, center 5775 MHz. Both ends used four RX and four TX chains. All six mid-transfer client-side QSDK per-peer snapshots showed last RX and TX PHY rates of 2402 Mbit/s. Paired QSDK counter differences put 99.335% to 99.831% of the EHT MCS observations at MCS 11. The Linux station rate getter and native per-peer last-rate getter returned different figures. The table reports application receiver goodput. The QSDK TDMA limit was read back at 5000 Mbit/s before admission on both nodes. The four private RX queues on each end kept CPU mask d for all six windows. [Paired radio counters](evidence/t2-fronthaul5-mtu-root-2026-11-30/radio.csv) · [Root cap](evidence/t2-fronthaul5-mtu-root-2026-11-30/tdma38) · [Relay cap](evidence/t2-fronthaul5-mtu-root-2026-11-30/tdma39)
+
+Independent local watchdogs protected the trial settings. Readbacks confirmed both private paths returned to MTU 1500 and all eight RX queue masks returned to zero. Both radios returned to the stock 30 Mbit/s TDMA limit. Root stayed on 5745/80. Relay returned to 5580/80. Both retained their boot identities and production wireless configurations, and passed source-bound fallback pings. The disposable station, AP, bridge, namespaces, services and test credentials were removed. [Root restoration](evidence/t2-fronthaul5-mtu-root-2026-11-30/root-final) · [Relay restoration](evidence/t2-fronthaul5-mtu-root-2026-11-30/relay-final) · [Root queue and MTU readback](evidence/t2-fronthaul5-mtu-root-2026-11-30/root-restored) · [Relay queue and MTU readback](evidence/t2-fronthaul5-mtu-root-2026-11-30/relay-restored)
+
+To reproduce the table, unpack the raw archive in a temporary directory and pass that directory to the scoring script. The archive includes the phase runner and ICMP header summaries. [Scoring script](evidence/t2-fronthaul5-mtu-root-2026-11-30/score.py) · [DF and latency probe source](evidence/t2-fronthaul5-mtu-root-2026-11-30/mtuprobe.go)

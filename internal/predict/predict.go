@@ -26,11 +26,9 @@ type Assessment struct {
 //  4. If a model is loaded, run the NN and take the greater severity.
 //  5. Without a model, return the rule verdict.
 func (p *Predictor) Assess(ring []Observation) Assessment {
-	var a Assessment
-
 	n := len(ring)
 	if n == 0 {
-		return a // healthy, no data
+		return Assessment{} // healthy, no data
 	}
 
 	cur := ring[n-1]
@@ -48,8 +46,28 @@ func (p *Predictor) Assess(ring []Observation) Assessment {
 		prev = cur // single sample: previous = current (no deltas)
 	}
 
-	// Run rules.
-	a.Rules = CheckRules(cur, prev, p.MaxTXRate)
+	return p.assessWithRules(ring, CheckRules(cur, prev, p.MaxTXRate))
+}
+
+// AssessMeasured keeps the V1 neural input but applies deterministic rate
+// collapse to the full-width, presence-checked measurement.
+func (p *Predictor) AssessMeasured(ring []Observation, txRate100Kbps uint32, hasTXRate bool, maxTXRate100Kbps uint32) Assessment {
+	if len(ring) == 0 {
+		return Assessment{}
+	}
+	cur := ring[len(ring)-1]
+	if cur.TXRateKbps > p.MaxTXRate {
+		p.MaxTXRate = cur.TXRateKbps
+	}
+	prev := cur
+	if len(ring) >= 2 {
+		prev = ring[len(ring)-2]
+	}
+	return p.assessWithRules(ring, CheckRulesWithTXRate(cur, prev, txRate100Kbps, hasTXRate, maxTXRate100Kbps))
+}
+
+func (p *Predictor) assessWithRules(ring []Observation, rules RuleResult) Assessment {
+	a := Assessment{Rules: rules}
 
 	if a.Rules.Severity == SeverityFailing {
 		// A severe deterministic fault must not be hidden by the model.

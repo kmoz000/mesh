@@ -9,6 +9,9 @@ import (
 	"wantasticmesh/internal/controller"
 	"wantasticmesh/internal/coord"
 	"wantasticmesh/internal/gnss"
+	"wantasticmesh/internal/nl80211"
+	"wantasticmesh/internal/predict"
+	"wantasticmesh/internal/qsdk/peerstats"
 	"wantasticmesh/internal/radio"
 	"wantasticmesh/internal/transport"
 	"wantasticmesh/internal/wmproto"
@@ -183,6 +186,17 @@ func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
 		w.open("", '{')
 		w.hex("peer_mac", t.Peer[:])
 		w.num("radio", int64(t.LocalRadio))
+		if t.Interface != "" {
+			w.str("interface", t.Interface)
+			w.num("ifindex", int64(t.Ifindex))
+		}
+		if r := t.NativeRate; r != nil {
+			w.open("qsdk_data_rate", '{')
+			w.unum("last_tx_kbps", uint64(r.LastTXKbps))
+			w.unum("last_rx_kbps", uint64(r.LastRXKbps))
+			w.str("sampled_at", r.SampledAt.Format(time.RFC3339Nano))
+			w.close('}')
+		}
 		w.num("signal_dbm", int64(t.SignalDBm))
 		w.float("tx_mbps", t.TxMbps, 1)
 		w.float("rx_mbps", t.RxMbps, 1)
@@ -190,8 +204,24 @@ func writeLinkTelemetry(w *jsonWriter, telem []linkTelemetry) {
 		w.num("rx_bytes", int64(t.RxBytes))
 		w.num("tx_bytes_bits", int64(t.TxBytesBits))
 		w.num("rx_bytes_bits", int64(t.RxBytesBits))
+		w.flag("signal_available", t.HaveSignal)
+		writeRateDetails(w, "tx_phy", t.TXPHY)
+		writeRateDetails(w, "rx_phy", t.RXPHY)
+		w.flag("tx_rate_available", t.HaveTxRate)
+		w.flag("rx_rate_available", t.HaveRxRate)
+		w.flag("tx_packets_available", t.HaveTxPackets)
+		w.flag("tx_retries_available", t.HaveTxRetries)
+		w.flag("tx_failed_available", t.HaveTxFailed)
+		w.flag("tx_bytes_available", t.HaveTxBytes)
+		w.flag("rx_bytes_available", t.HaveRxBytes)
 		w.flag("tx_duration_available", t.HaveTxDuration)
 		w.flag("rx_duration_available", t.HaveRxDuration)
+		if t.HaveTxDuration {
+			w.unum("tx_duration_us", t.TxDurationUs)
+		}
+		if t.HaveRxDuration {
+			w.unum("rx_duration_us", t.RxDurationUs)
+		}
 		w.flag("model_sample_complete", t.ModelSampleComplete)
 		w.num("tx_packets", int64(t.TxPackets))
 		w.num("rx_packets", int64(t.RxPackets))
@@ -666,9 +696,39 @@ func controllerStatusJSON(self wmproto.NodeID, network wmproto.NetworkID, nodes 
 	return append(w.b, '\n')
 }
 
+func writeRateDetails(w *jsonWriter, key string, d nl80211.RateDetails) {
+	if d == (nl80211.RateDetails{}) {
+		return
+	}
+	w.open(key, '{')
+	if d.Mode != "" {
+		w.str("mode", d.Mode)
+	}
+	if d.MCS != nil {
+		w.num("mcs", int64(*d.MCS))
+	}
+	if d.NSS != 0 {
+		w.num("nss", int64(d.NSS))
+	}
+	if d.WidthMHz != 0 {
+		w.num("width_mhz", int64(d.WidthMHz))
+	}
+	if d.GuardNS != 0 {
+		w.num("guard_interval_ns", int64(d.GuardNS))
+	}
+	if d.Noncontiguous {
+		w.flag("noncontiguous", true)
+	}
+	w.close('}')
+}
+
 // linkTelemetry holds per-station counters from nl80211 that are too heavy for
 // the wire protocol but valuable in the local status file.
 type linkTelemetry struct {
+	Interface           string
+	Ifindex             int
+	NativeRate          *peerstats.Rates
+	TXPHY, RXPHY        nl80211.RateDetails
 	Peer                [6]byte
 	LocalRadio          uint8
 	SignalDBm           int8
@@ -678,8 +738,18 @@ type linkTelemetry struct {
 	RxBytes             uint64
 	TxBytesBits         uint8
 	RxBytesBits         uint8
+	HaveSignal          bool
+	HaveTxRate          bool
+	HaveRxRate          bool
+	HaveTxPackets       bool
+	HaveTxRetries       bool
+	HaveTxFailed        bool
+	HaveTxBytes         bool
+	HaveRxBytes         bool
 	HaveTxDuration      bool
 	HaveRxDuration      bool
+	TxDurationUs        uint64
+	RxDurationUs        uint64
 	ModelSampleComplete bool
 	TxPackets           uint32
 	RxPackets           uint32
@@ -702,8 +772,31 @@ type ifaceCoalesce struct {
 	Coalesce transport.EthtoolCoalesce
 }
 
+// This record describes only the current masked sample. It is never an input
+// to healthFlags, path selection, or the ordinary student update.
+type missingCounterAdvisory struct {
+	Source               string `json:"source"`
+	Class                uint8  `json:"class"`
+	FloorSource          string `json:"floor_source"`
+	RawStudentClass      uint8  `json:"raw_student_class"`
+	VisibleSeverityFloor uint8  `json:"visible_severity_floor"`
+	VisibleRuleBits      uint8  `json:"visible_rule_bits"`
+	MissingSamples       uint8  `json:"missing_samples"`
+	AgeMS                int64  `json:"age_since_training_ms"`
+}
+
+type currentRuleLinkStatus struct {
+	advisory *missingCounterAdvisory
+	radio    uint8
+	peer     [6]byte
+	iface    string
+	at       time.Time
+	stats    predict.RuleStudentStats
+}
+
 // agentStatus is what a leaf knows about itself.
 type agentStatus struct {
+	CurrentRuleShadow    []currentRuleLinkStatus
 	Self                 wmproto.NodeID
 	Network              wmproto.NetworkID
 	Controller           wmproto.NodeID
@@ -756,6 +849,47 @@ func agentStatusJSON(s agentStatus, now, started time.Time, met *ctrlMetrics, ks
 	w.hex("id", s.Controller[:])
 	w.flag("alive", s.ControllerAlive)
 	w.close('}')
+	if s.CurrentRuleShadow != nil {
+		w.open("current_rule_shadow", '[')
+		for _, link := range s.CurrentRuleShadow {
+			w.open("", '{')
+			w.num("rule_student_version", predict.RuleStudentVersion)
+			w.num("radio", int64(link.radio))
+			w.hex("peer", link.peer[:])
+			w.str("interface", link.iface)
+			w.num("observed_unix_ms", link.at.UnixMilli())
+			if a := link.advisory; a != nil {
+				w.open("advisory_missing_counter_fallback", '{')
+				w.str("source", a.Source)
+				w.num("class", int64(a.Class))
+				w.str("floor_source", a.FloorSource)
+				w.num("raw_student_class", int64(a.RawStudentClass))
+				w.num("visible_severity_floor", int64(a.VisibleSeverityFloor))
+				w.num("visible_rule_bits", int64(a.VisibleRuleBits))
+				w.num("missing_samples", int64(a.MissingSamples))
+				w.num("age_since_training_ms", a.AgeMS)
+				w.close('}')
+				w.close('}')
+				continue
+			}
+			w.num("frozen_class", int64(link.stats.LastFrozen))
+			w.num("preupdate_student_class", int64(link.stats.LastStudent))
+			w.num("teacher_class", int64(link.stats.LastTeacher))
+			w.unum("updates", link.stats.Updates)
+			w.open("by_teacher_class", '[')
+			for k, n := range link.stats.Examples {
+				w.open("", '{')
+				w.num("class", int64(k))
+				w.unum("examples", n)
+				w.unum("frozen_errors", link.stats.FrozenErrors[k])
+				w.unum("preupdate_student_errors", link.stats.StudentErrors[k])
+				w.close('}')
+			}
+			w.close(']')
+			w.close('}')
+		}
+		w.close(']')
+	}
 	w.open("backhaul", '{')
 	w.flag("managed", s.BackhaulWanted)
 	if s.BackhaulWanted {
@@ -829,14 +963,15 @@ type ctrlMetrics struct {
 	RxBytes  uint64
 
 	// Per-message-type counters
-	AnnouncesSent uint64
-	AnnouncesRecv uint64
-	QueriesSent   uint64
-	QueriesRecv   uint64
-	ReportsSent   uint64
-	ReportsRecv   uint64
-	AcksSent      uint64
-	AcksRecv      uint64
+	AnnouncesSent     uint64
+	AnnouncesRecv     uint64
+	RepeatedAnnounces uint64
+	QueriesSent       uint64
+	QueriesRecv       uint64
+	ReportsSent       uint64
+	ReportsRecv       uint64
+	AcksSent          uint64
+	AcksRecv          uint64
 
 	// Error counters
 	DecodeErrors uint64
@@ -949,6 +1084,9 @@ func writeMetrics(w *jsonWriter, met *ctrlMetrics, role string, now time.Time, n
 	w.unum("rx_bytes", met.RxBytes)
 	w.unum("announces_sent", met.AnnouncesSent)
 	w.unum("announces_recv", met.AnnouncesRecv)
+	if role == "controller" {
+		w.unum("announces_repeated", met.RepeatedAnnounces)
+	}
 	w.unum("queries_sent", met.QueriesSent)
 	w.unum("queries_recv", met.QueriesRecv)
 	w.unum("reports_sent", met.ReportsSent)
@@ -1008,7 +1146,26 @@ func writeKernelStackStatus(w *jsonWriter, m *kstackMetrics, hub *eventHubState)
 	// Steering reaches stations through hostapd control sockets, so it is
 	// available only when the hostapd listener found at least one.
 	w.flag("available", len(hub.HostapdInterfaces) > 0)
-	w.flag("enabled", hub.SteeringEnabled)
+	enabled := hub.SteeringRequested && len(hub.SteeringInterfaces) > 0
+	w.flag("enabled", enabled)
+	w.flag("opt_in_requested", hub.SteeringRequested)
+	mode := "disabled"
+	if enabled {
+		mode = "measured_neighbor_discovery"
+	} else if hub.SteeringRequested {
+		mode = "waiting_for_fronthaul_interfaces"
+	}
+	w.str("client_roaming", mode)
+	w.open("fronthaul_interfaces", '[')
+	for _, name := range hub.SteeringInterfaces {
+		w.strItem(name)
+	}
+	w.close(']')
+	w.unum("evaluations", nonNeg(m.SteeringEvaluations.Load()))
+	w.unum("evaluation_errors", nonNeg(m.SteeringEvaluationErrors.Load()))
+	// HealRelocate has no target. Backhaul moves require the independently
+	// verified parent-trial command, never a targetless BTM request.
+	w.str("backhaul_relocation", "deferred_to_verified_parent_trial")
 	w.unum("sent", nonNeg(m.SteeringSent.Load()))
 	w.unum("responses_observed", nonNeg(m.BTMResponses.Load()))
 	w.unum("accepted_observed", nonNeg(m.BTMAccepts.Load()))

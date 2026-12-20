@@ -63,6 +63,36 @@ func writeQSDKTDMAStatusAt(w *jsonWriter, root string) {
 			w.unum("tx_dropped_packets", txDrops)
 			w.unum("rx_dropped_packets", rxDrops)
 			w.flag("drop_counters_complete", dropsComplete)
+			// Existing groups and peers can retain an earlier limit after
+			// the radio configuration changes. Expose each driver readback.
+			w.open("groups", '[')
+			for _, g := range s.Stats.Groups {
+				w.open("", '{')
+				w.num("group_id", int64(g.ID))
+				if g.HaveLimitMbps {
+					w.unum("limit_mbps", uint64(g.LimitMbps))
+				}
+				w.close('}')
+			}
+			w.close(']')
+			w.open("stations", '[')
+			for _, sta := range s.Stats.Stations {
+				w.open("", '{')
+				w.str("mac", sta.MAC)
+				w.str("bssid", sta.BSSID)
+				if sta.GroupID >= 0 {
+					w.num("group_id", int64(sta.GroupID))
+				}
+				w.flag("active", sta.Active)
+				if sta.HaveLimitMbps {
+					w.unum("limit_mbps", uint64(sta.LimitMbps))
+				}
+				if sta.HaveQuotaBytes {
+					w.unum("quota_bytes", sta.QuotaBytes)
+				}
+				w.close('}')
+			}
+			w.close(']')
 			w.close('}')
 		}
 	}

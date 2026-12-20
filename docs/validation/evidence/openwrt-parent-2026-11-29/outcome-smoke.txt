@@ -1,0 +1,21 @@
+parent-switch
+1.05
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+14.58
+0.01
+sent=241 received=236 max_reply_gap_ms=359.2
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+parent-rollback
+1.07
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+16.55
+		ip saddr 10.77.0.3 icmp type echo-request meta mark != 0x00000309 counter packets 37 bytes 3108 drop
+0.00
+sent=271 received=223 max_reply_gap_ms=3059.8
+reconciled_parent=42:00:00:00:03:00 authorized_on=A station=42:00:00:00:05:00
+parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=3 bssid=420000000300

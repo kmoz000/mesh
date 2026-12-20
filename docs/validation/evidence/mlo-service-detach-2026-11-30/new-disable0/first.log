@@ -1,0 +1,7 @@
+wmeshd agent started ether=0x88b5 observer-joins=1 boot=4e452749750cca4e rx_timestamp=true wmm_vo=true busy_poll=0µs
+2026-11-30T07:40:18.135774918Z baseline_verified
+2026-11-30T07:40:21.118555416Z primary_service_failed_three_times
+2026-11-30T07:40:21.52732107Z address_and_route_moved
+2026-11-30T07:40:21.584265142Z service_verified_on_disjoint_fallback
+2026-11-30T07:40:21.585617373Z verified_fallback_held
+2026-11-30T07:40:28.034827155Z service_route_observation_error: independent MLO return service not verified: probe failed

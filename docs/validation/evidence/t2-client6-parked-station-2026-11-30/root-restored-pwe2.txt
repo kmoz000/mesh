@@ -1,0 +1,48 @@
+Mon Nov 30 09:31:43 UTC 2026
+344689.16 1350021.64
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+wireless 53593a5d33a830071814cf89d15f11295a070859ed1a4b5f39738a77554289bf  /etc/config/wireless
+Interface wmbh0
+	ifindex 61
+	wdev 0x30000000e
+	addr 02:03:7f:12:dd:df
+	mld_addr 00:00:00:00:00:00
+	ssid wmesh-bh
+	type AP
+	wiphy 3
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+	txpower 22.00 dBm
+06:03:7f:12:1b:1b
+FAIL
+00:03:7f:12:1b:1b
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+rx_bytes=3232
+tx_bytes=3346
+connected_time=34
+ADDR               AID CHAN TXRATE RXRATE RSSI MINRSSI MAXRSSI IDLE  TXSEQ  RXSEQ  CAPS XCAPS ACAPS     ERP    STATE MAXRATE(DOT11) HTCAPS   VHTCAPS ASSOCTIME    IEs   MODE RXNSS TXNSS                   PSMODE
+00:03:7f:12:1b:1b    4  129 3843M   4804M  -44     -44     -43    0      0   65535   EPs  cETW NULL    0          3        5764800               Q              00 00:00:34     RSN WME IEEE80211_MODE_11BEA_EHT160  4 4   0  
+      
+ RSSI is combined over chains in dBm
+61: wmbh0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br-lan state UP mode DEFAULT group default 
+    link/ether 02:03:7f:12:dd:df brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    176747329788 148660660 5295    949     0       0       
+    TX: bytes  packets  errors  dropped carrier collsns 
+    135589226031 142764271 0       0       0       0       
+3: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
+    link/ether e0:5d:54:4b:e6:d1 brd ff:ff:ff:ff:ff:ff
+    RX: bytes  packets  errors  dropped overrun mcast   
+    3112344502 3739843  0       51      0       371834  
+    TX: bytes  packets  errors  dropped carrier collsns 
+    1534469154 2995004  0       0       0       0       
+49: br-lan: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default qlen 1000
+    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan
+       valid_lft forever preferred_lft forever
+    inet 10.98.98.1/30 scope global br-lan
+       valid_lft forever preferred_lft forever
+tdma switch[0/1]: 1
+group policy[0-1]: 0
+limit speed[1~10240]: 5000 Mbps
+time slot[1~64]: 10 ms
+guard[0~10]: 0 ms
+time slot cnt[1~1000]: 10

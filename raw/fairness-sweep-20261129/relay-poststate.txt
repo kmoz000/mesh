@@ -1,0 +1,20 @@
+Sun Nov 29 05:35:19 UTC 2026
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+qdisc noqueue 0: root refcnt 2 
+bssid=02:03:7f:12:dd:df
+freq=6595
+wpa_state=COMPLETED
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+s70
+restored_exact
+s60
+restored_exact
+s80
+restored_exact
+s70confirm
+restored_exact
+watch_abort=path_or_qdisc_drift at_second=25
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 1.568/1.617/1.668 ms

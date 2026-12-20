@@ -1,0 +1,14 @@
+=== RUN   TestPrivateProbeFDReceipt
+    probe_netlink_linux_test.go:159: write SIGKILL, 1 submitted, private route/rule absent
+    probe_netlink_linux_test.go:159: write SIGKILL, 2 submitted, private route/rule absent
+    probe_netlink_linux_test.go:159: parent SIGKILL, 0 submitted, private route/rule absent
+--- PASS: TestPrivateProbeFDReceipt (0.05s)
+PASS
+0:	from all lookup local 
+32766:	from all lookup main 
+32767:	from all lookup default 
+198.18.81.0/30 dev ca-probe-dummy proto kernel scope link src 198.18.81.2 
+broadcast 198.18.81.0 dev ca-probe-dummy table local proto kernel scope link src 198.18.81.2 
+local 198.18.81.2 dev ca-probe-dummy table local proto kernel scope host src 198.18.81.2 
+broadcast 198.18.81.3 dev ca-probe-dummy table local proto kernel scope link src 198.18.81.2 
+isolated_preflight_stage_removed

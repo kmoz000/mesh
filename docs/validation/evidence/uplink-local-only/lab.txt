@@ -1,0 +1,58 @@
+kind=isolated Linux veth and bridge forwarding lab; no Wi-Fi or T2 hardware
+binary_sha256=4e4f02fc7c471a4f255e97db3cbee7da2abdbdab2e603233aba7ba18598879a1
+source_sha256=484c8abf9679a6afb143f081684e3ab5e5434237c6a28af290ab93508cc269cf
+script_sha256=2d3feb1e0b6c98f114f49a49242ed2b06faf6215a3647e5bb963250cdc87d150
+CASE local-only negative control: client reaches relay, but not root
+PING 10.77.0.254 (10.77.0.254) 56(84) bytes of data.
+64 bytes from 10.77.0.254: icmp_seq=1 ttl=64 time=0.048 ms
+64 bytes from 10.77.0.254: icmp_seq=2 ttl=64 time=0.034 ms
+
+--- 10.77.0.254 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1063ms
+rtt min/avg/max/mdev = 0.034/0.041/0.048/0.007 ms
+local_relay_reachable=true root_forwarding=false
+CASE baseline: wired path forwards client-to-root traffic
+PING 10.77.0.1 (10.77.0.1) 56(84) bytes of data.
+64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=0.037 ms
+64 bytes from 10.77.0.1: icmp_seq=2 ttl=64 time=0.026 ms
+
+--- 10.77.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1041ms
+rtt min/avg/max/mdev = 0.026/0.031/0.037/0.005 ms
+CASE fault: root wired port down; mesh path must take over
+fault_at=2026-11-29T06:36:45.810217610Z
+PING 10.77.0.1 (10.77.0.1) 56(84) bytes of data.
+64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=0.023 ms
+64 bytes from 10.77.0.1: icmp_seq=2 ttl=64 time=0.028 ms
+
+--- 10.77.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+rtt min/avg/max/mdev = 0.023/0.025/0.028/0.002 ms
+BRIDGE PORTS AFTER FAILOVER
+3: ew0@if4: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc noqueue state DOWN mode DEFAULT group default qlen 1000\    link/ether 72:c0:86:b5:67:13 brd ff:ff:ff:ff:ff:ff link-netns root
+5: em0@if6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br-relay state UP mode DEFAULT group default qlen 1000\    link/ether 82:9d:c2:73:96:e2 brd ff:ff:ff:ff:ff:ff link-netns root
+CASE restore: wired port returns and is stable for four ticks
+restore_at=2026-11-29T06:36:48.819689132Z
+PING 10.77.0.1 (10.77.0.1) 56(84) bytes of data.
+64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=0.020 ms
+64 bytes from 10.77.0.1: icmp_seq=2 ttl=64 time=0.021 ms
+
+--- 10.77.0.1 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1002ms
+rtt min/avg/max/mdev = 0.020/0.020/0.021/0.000 ms
+CONTINUOUS TRAFFIC SUMMARY (100 ms probes across both transitions)
+
+--- 10.77.0.1 ping statistics ---
+120 packets transmitted, 115 received, 4.16667% packet loss, time 12379ms
+rtt min/avg/max/mdev = 0.015/0.029/0.044/0.003 ms
+replies=115 max_reply_gap_s=0.624
+MANAGER TRANSITIONS
+2026-11-29T06:36:46.311496424Z selected=em0
+2026-11-29T06:36:50.811390355Z selected=ew0
+BRIDGE PORTS AFTER RESTORE
+3: ew0@if4: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue master br-relay state UP mode DEFAULT group default qlen 1000\    link/ether 72:c0:86:b5:67:13 brd ff:ff:ff:ff:ff:ff link-netns root
+5: em0@if6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000\    link/ether 82:9d:c2:73:96:e2 brd ff:ff:ff:ff:ff:ff link-netns root
+CASE duplicate relay LAN address: preflight must refuse mesh bridge handoff
+DUPLICATE PREFLIGHT
+reconcile: uplink: mesh address preflight found duplicate bridge IPv4 address
+reconcile: uplink: mesh address preflight found duplicate bridge IPv4 address

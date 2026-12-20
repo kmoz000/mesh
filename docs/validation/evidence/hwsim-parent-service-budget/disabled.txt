@@ -1,0 +1,14 @@
+1.06
+0.00
+0.06
+incumbent_rssi_dbm=-14 survey_noise_dbm=unreported tx_packets_delta=29 retry_permil=0
+initial_parent=42:00:00:00:00:00 target=42:00:00:00:03:00 station=42:00:00:00:05:00
+0.55
+0.00
+0.00
+local=10.77.0.3:50297 remote=10.77.0.1:8191 bytes=16 prefix="HTTP/1.0 404 Not"
+incumbent_rssi_dbm=-14 survey_noise_dbm=unreported tx_packets_delta=22 retry_permil=0
+local=10.77.0.3:52385 remote=10.77.0.1:8191 bytes=16 prefix="HTTP/1.0 404 Not"
+disabled_control_connect_ms=12.1191
+disabled_control_connect_ms=16.655
+service_budget_disabled no_proposal_or_switch=25s current_parent=42:00:00:00:00:00 cached_alternate=42:00:00:00:03:00

@@ -1,0 +1,35 @@
+Mon Nov 30 07:17:54 UTC 2026
+345580.89 1352812.80
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+    inet 192.168.24.252/24 brd 192.168.24.255 scope global eth0
+1
+192.168.24.250 dev eth0 src 192.168.24.252 uid 0 
+    cache 
+	type AP
+	channel 116 (5580 MHz), width: 80 MHz, center1: 5610 MHz
+state=ENABLED
+freq=5580
+channel=116
+edmg_channel=0
+secondary_channel=1
+0
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 6595
+	RX: 579699551 bytes (82190929 packets)
+	TX: 2631317497 bytes (80742920 packets)
+	signal: -43 dBm
+	rx bitrate: 730.0 MBit/s
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+private_sta_absent
+private_stage_absent
+old_private_stage_absent
+private_address_absent
+private_rules_absent
+private_listeners_absent
+wireless_uci_identical
+active=
+restored=yes
+quarantined=no
+channel=116

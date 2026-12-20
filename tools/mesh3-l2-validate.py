@@ -35,7 +35,7 @@ def command(*args, check=True, env=None):
 
 def source_digest():
     digest = hashlib.sha256()
-    paths = sorted((ROOT / "cmd").rglob("*.go")) + sorted((ROOT / "internal").rglob("*.go")) + [ROOT / "go.mod"]
+    paths = sorted((ROOT / "cmd").rglob("*.go")) + sorted((ROOT / "internal").rglob("*.go")) + [ROOT / "go.mod", ROOT / "internal/predict/rule_student.bundle"]
     for path in paths:
         relative = path.relative_to(ROOT).as_posix().encode()
         contents = path.read_bytes()

@@ -1,12 +1,8 @@
 # WantasticMesh technical publications
 
-[WantasticMesh: A Challenge-Bound Control Plane for Fast Self-Healing Wi-Fi Mesh on Commodity Multi-Radio Routers (PDF)](WantasticMesh-T2-Technical-Paper.pdf)
+[Authenticated Liveness and Application-Aware Rate Selection in an Open Wi-Fi Mesh Control Plane (PDF)](WantasticMesh-T2-Technical-Paper.pdf)
 
-The paper covers the protocol design, its security argument, the failure
-detector, the implementation, and an evaluation on two simulated three-node
-meshes and on two T2 routers, followed by the limits of that evidence. It is
-independent work published under the WantasticMesh name and is not a vendor
-publication.
+This report retains the protocol architecture and original three-node validation and adds measured directional throughput, application deadlines and held-out AI predictions on the reference T2 pair. Section 3.7 derives the capability and service decision model. Sections 5.10–5.12 report the measured operating points, unsuccessful settings and transfer limits.
 
 The source is [`WantasticMesh-T2-Technical-Paper.md`](WantasticMesh-T2-Technical-Paper.md)
 with figures in `fig/`. To build the PDF from the repository root:
@@ -23,3 +19,12 @@ The evaluation numbers come from `tools/mesh3-validate.py` (simulated links),
 `tools/vlab/vlab.py` (simulated 6 GHz radios) and the hardware runs recorded
 in [`../validation/`](../validation/). `tools/paper-figs.py` draws the result
 figures from those summaries.
+
+
+The November 30 field charts can be regenerated from the archived scoring JSON with the following command. The vector SVGs are already included for the standard PDF build.
+
+```sh
+uv run --python 3.13 --with matplotlib==3.10.8 tools/paper-field-figs.py
+```
+
+Each field figure uses directly labeled observations, stated units and a caption giving the result and method. [MIT EECS Communication Lab figure-design guidance](https://mitcommlab.mit.edu/eecs/commkit/figure-design/)

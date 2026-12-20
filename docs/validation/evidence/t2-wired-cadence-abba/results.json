@@ -1,0 +1,154 @@
+{
+  "A1": {
+    "binary_sha256": "fa4cd262911fa8efd1bebc0f0d921eb02a7ceec52e24c28da1d19f5dffbf53b4",
+    "baseline_to_prefault_marker_s": 5.651,
+    "wifi_verified_ms_ssh": [
+      1345.641,
+      2636.132
+    ],
+    "ethernet_verified_ms_ssh": [
+      911.645,
+      2052.474
+    ],
+    "clock_offset_us_pre": [
+      2073,
+      2234,
+      38,
+      39
+    ],
+    "clock_offset_us_post": [
+      2058,
+      2211,
+      55,
+      58
+    ],
+    "wifi_verified_ms_paired": [
+      1973.506,
+      1985.907
+    ],
+    "ethernet_verified_ms_paired": [
+      1481.206,
+      1493.422
+    ],
+    "first_wifi_ingress_ms": 3370.09,
+    "first_reverse_hole_fill_ms": 6791.314,
+    "upload_gap_ms": 3426.286,
+    "download_gap_ms": 6850.291,
+    "upload_retrans": 5,
+    "download_retrans": 6
+  },
+  "B1": {
+    "binary_sha256": "c1a13127169481d4eb52d0cbb413ddbd638b59708b8447765e96752287d5cd8c",
+    "baseline_to_prefault_marker_s": 5.76,
+    "wifi_verified_ms_ssh": [
+      517.845,
+      1851.852
+    ],
+    "ethernet_verified_ms_ssh": [
+      407.128,
+      1544.134
+    ],
+    "clock_offset_us_pre": [
+      1737,
+      1884,
+      36,
+      39
+    ],
+    "clock_offset_us_post": [
+      1722,
+      1882,
+      58,
+      59
+    ],
+    "wifi_verified_ms_paired": [
+      1187.326,
+      1199.871
+    ],
+    "ethernet_verified_ms_paired": [
+      960.747,
+      973.067
+    ],
+    "first_wifi_ingress_ms": 1641.443,
+    "first_reverse_hole_fill_ms": 3381.096,
+    "upload_gap_ms": 1702.955,
+    "download_gap_ms": 3445.413,
+    "upload_retrans": 4,
+    "download_retrans": 5
+  },
+  "B2": {
+    "binary_sha256": "c1a13127169481d4eb52d0cbb413ddbd638b59708b8447765e96752287d5cd8c",
+    "baseline_to_prefault_marker_s": 5.49,
+    "wifi_verified_ms_ssh": [
+      753.55,
+      1905.898
+    ],
+    "ethernet_verified_ms_ssh": [
+      591.58,
+      1877.751
+    ],
+    "clock_offset_us_pre": [
+      1613,
+      1777,
+      34,
+      37
+    ],
+    "clock_offset_us_post": [
+      1602,
+      1762,
+      57,
+      56
+    ],
+    "wifi_verified_ms_paired": [
+      1318.47,
+      1330.691
+    ],
+    "ethernet_verified_ms_paired": [
+      1269.433,
+      1281.797
+    ],
+    "first_wifi_ingress_ms": 1567.425,
+    "first_reverse_hole_fill_ms": 1626.758,
+    "upload_gap_ms": 1612.759,
+    "download_gap_ms": 1675.53,
+    "upload_retrans": 4,
+    "download_retrans": 4
+  },
+  "A2": {
+    "binary_sha256": "fa4cd262911fa8efd1bebc0f0d921eb02a7ceec52e24c28da1d19f5dffbf53b4",
+    "baseline_to_prefault_marker_s": 5.267,
+    "wifi_verified_ms_ssh": [
+      1361.478,
+      2508.873
+    ],
+    "ethernet_verified_ms_ssh": [
+      1102.831,
+      2278.622
+    ],
+    "clock_offset_us_pre": [
+      1508,
+      1661,
+      38,
+      37
+    ],
+    "clock_offset_us_post": [
+      1492,
+      1656,
+      54,
+      57
+    ],
+    "wifi_verified_ms_paired": [
+      1923.287,
+      1936.055
+    ],
+    "ethernet_verified_ms_paired": [
+      1701.229,
+      1712.739
+    ],
+    "first_wifi_ingress_ms": 3374.153,
+    "first_reverse_hole_fill_ms": 6796.239,
+    "upload_gap_ms": 3430.889,
+    "download_gap_ms": 6853.946,
+    "upload_retrans": 5,
+    "download_retrans": 6
+  }
+}

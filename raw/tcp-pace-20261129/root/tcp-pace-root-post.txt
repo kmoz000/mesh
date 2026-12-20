@@ -1,0 +1,30 @@
+Sun Nov 29 04:59:11 UTC 2026
+f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35
+921f57e9296ec7c7c3b5be18102afeef8b991e73661952a5df3714be0e648647  /usr/sbin/wmeshd
+63: wantastic0: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 1420 qdisc fq_codel state UNKNOWN group default qlen 500
+    inet 10.255.255.38/32 scope global wantastic0
+       valid_lft forever preferred_lft forever
+10.98.98.2 from 10.98.98.1 dev br-lan uid 0 
+    cache 
+00:03:7f:12:1b:1b
+flags=[AUTH][ASSOC][AUTHORIZED][WMM][MFP][HE][6GHZ]
+aid=1
+capability=0x511
+listen_interval=1
+ 1632 root     1237m S    /usr/sbin/wmeshd controller -net 0011223344556677 -s
+ 5901 root      1436 S    /bin/sh /usr/libexec/wmeshd-root-ap
+ 5902 root      1436 S    /bin/sh /usr/libexec/wmeshd-root-ap
+ 5941 root      6672 S    hostapd /tmp/run/wmeshd-root-ap-wmbh1/hostapd.conf
+ 5942 root      1436 S    /bin/sh /usr/libexec/wmeshd-root-ap
+ 5944 root      6692 S    hostapd /tmp/run/wmeshd-root-ap/hostapd.conf
+ 5945 root      1436 S    /bin/sh /usr/libexec/wmeshd-root-ap
+ 9344 root     1477m S    /usr/bin/wantasticd connect --config /etc/wantastic/
+ 9641 root      1096 S    iperf3 -s -B 0.0.0.0 -D
+PING 10.98.98.2 (10.98.98.2) from 10.98.98.1: 56 data bytes
+64 bytes from 10.98.98.2: seq=0 ttl=64 time=2.439 ms
+64 bytes from 10.98.98.2: seq=1 ttl=64 time=3.154 ms
+64 bytes from 10.98.98.2: seq=2 ttl=64 time=2.370 ms
+
+--- 10.98.98.2 ping statistics ---
+3 packets transmitted, 3 packets received, 0% packet loss
+round-trip min/avg/max = 2.370/2.654/3.154 ms

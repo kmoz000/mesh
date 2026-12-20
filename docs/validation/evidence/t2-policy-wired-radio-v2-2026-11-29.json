@@ -1,0 +1,198 @@
+{
+  "after": {
+    "relay": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70\n0:\tfrom all lookup local \n32766:\tfrom all lookup main \n32767:\tfrom all lookup default \ndefault via 192.168.24.1 dev eth0 proto static src 192.168.24.252 \n10.98.98.0/30 dev wmbhsta0 proto kernel scope link src 10.98.98.2 \n10.255.255.32/27 dev wantastic0 scope link \n10.255.255.38 dev wantastic0 scope link \n10.255.255.44 dev wantastic0 scope link \n192.168.1.0/24 dev wantastic0 scope link \n192.168.24.0/24 dev eth0 proto kernel scope link src 192.168.24.252 \n192.168.100.0/24 dev br-service proto kernel scope link src 192.168.100.1 \n192.168.110.0/24 dev br-wired proto kernel scope link src 192.168.110.1 linkdown \n192.168.200.0/24 dev br-lan proto kernel scope link src 192.168.200.2 \n1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever\n1\n3: eth0    inet 192.168.24.252/24 brd 192.168.24.255 scope global eth0\\       valid_lft forever preferred_lft forever\n121: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\\       valid_lft forever preferred_lft forever\n123: br-lan    inet 192.168.200.2/24 brd 192.168.200.255 scope global br-lan\\       valid_lft forever preferred_lft forever",
+    "root": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35\n0:\tfrom all lookup local \n32766:\tfrom all lookup main \n32767:\tfrom all lookup default \ndefault via 192.168.24.1 dev eth0 proto static src 192.168.24.250 \n10.98.98.0/30 dev br-lan proto kernel scope link src 10.98.98.1 \n10.255.255.32/27 dev wantastic0 scope link \n10.255.255.39 dev wantastic0 scope link \n10.255.255.44 dev wantastic0 scope link \n192.168.1.0/24 dev wantastic0 scope link \n192.168.24.0/24 dev eth0 proto kernel scope link src 192.168.24.250 \n192.168.100.0/24 dev br-service proto kernel scope link src 192.168.100.1 \n192.168.200.0/24 dev br-lan proto kernel scope link src 192.168.200.1 \n1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever\n1\n3: eth0    inet 192.168.24.250/24 brd 192.168.24.255 scope global eth0\\       valid_lft forever preferred_lft forever\n49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\\       valid_lft forever preferred_lft forever\n49: br-lan    inet 10.98.98.1/30 scope global br-lan\\       valid_lft forever preferred_lft forever"
+  },
+  "before": {
+    "relay": "ca6c9a17-1b59-4e82-9844-dee69d2c5a70\n0:\tfrom all lookup local \n32766:\tfrom all lookup main \n32767:\tfrom all lookup default \ndefault via 192.168.24.1 dev eth0 proto static src 192.168.24.252 \n10.98.98.0/30 dev wmbhsta0 proto kernel scope link src 10.98.98.2 \n10.255.255.32/27 dev wantastic0 scope link \n10.255.255.38 dev wantastic0 scope link \n10.255.255.44 dev wantastic0 scope link \n192.168.1.0/24 dev wantastic0 scope link \n192.168.24.0/24 dev eth0 proto kernel scope link src 192.168.24.252 \n192.168.100.0/24 dev br-service proto kernel scope link src 192.168.100.1 \n192.168.110.0/24 dev br-wired proto kernel scope link src 192.168.110.1 linkdown \n192.168.200.0/24 dev br-lan proto kernel scope link src 192.168.200.2 \n1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever\n1\n3: eth0    inet 192.168.24.252/24 brd 192.168.24.255 scope global eth0\\       valid_lft forever preferred_lft forever\n121: wmbhsta0    inet 10.98.98.2/30 scope global wmbhsta0\\       valid_lft forever preferred_lft forever\n123: br-lan    inet 192.168.200.2/24 brd 192.168.200.255 scope global br-lan\\       valid_lft forever preferred_lft forever",
+    "root": "f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35\n0:\tfrom all lookup local \n32766:\tfrom all lookup main \n32767:\tfrom all lookup default \ndefault via 192.168.24.1 dev eth0 proto static src 192.168.24.250 \n10.98.98.0/30 dev br-lan proto kernel scope link src 10.98.98.1 \n10.255.255.32/27 dev wantastic0 scope link \n10.255.255.39 dev wantastic0 scope link \n10.255.255.44 dev wantastic0 scope link \n192.168.1.0/24 dev wantastic0 scope link \n192.168.24.0/24 dev eth0 proto kernel scope link src 192.168.24.250 \n192.168.100.0/24 dev br-service proto kernel scope link src 192.168.100.1 \n192.168.200.0/24 dev br-lan proto kernel scope link src 192.168.200.1 \n1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever\n1\n3: eth0    inet 192.168.24.250/24 brd 192.168.24.255 scope global eth0\\       valid_lft forever preferred_lft forever\n49: br-lan    inet 192.168.200.1/24 brd 192.168.200.255 scope global br-lan\\       valid_lft forever preferred_lft forever\n49: br-lan    inet 10.98.98.1/30 scope global br-lan\\       valid_lft forever preferred_lft forever"
+  },
+  "end_utc": "2026-11-29T21:19:32.005690+00:00",
+  "events": [
+    {
+      "phase": "root_armed",
+      "utc": "2026-11-29T21:18:26.780778+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.1 to 198.18.254.2 lookup 2026 \nroute=198.18.254.2 via 192.168.24.252 dev eth0 \naddress=1: lo    inet 198.18.254.1/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.2 from 198.18.254.1 via 192.168.24.252 dev eth0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "relay_armed",
+      "utc": "2026-11-29T21:18:38.823838+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.2 to 198.18.254.1 lookup 2026 \nroute=198.18.254.1 via 192.168.24.250 dev eth0 \naddress=1: lo    inet 198.18.254.2/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.1 from 198.18.254.2 via 192.168.24.250 dev eth0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "wired_root_switch",
+      "utc": "2026-11-29T21:18:40.942318+00:00",
+      "value": "198.18.254.2 from 198.18.254.1 via 192.168.24.252 dev eth0 table 2026 uid 0"
+    },
+    {
+      "phase": "wired_relay_switch",
+      "utc": "2026-11-29T21:18:43.014033+00:00",
+      "value": "198.18.254.1 from 198.18.254.2 via 192.168.24.250 dev eth0 table 2026 uid 0"
+    },
+    {
+      "phase": "wired_root_status",
+      "utc": "2026-11-29T21:18:45.253364+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.1 to 198.18.254.2 lookup 2026 \nroute=198.18.254.2 via 192.168.24.252 dev eth0 \naddress=1: lo    inet 198.18.254.1/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.2 from 198.18.254.1 via 192.168.24.252 dev eth0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "wired_relay_status",
+      "utc": "2026-11-29T21:18:47.478177+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.2 to 198.18.254.1 lookup 2026 \nroute=198.18.254.1 via 192.168.24.250 dev eth0 \naddress=1: lo    inet 198.18.254.2/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.1 from 198.18.254.2 via 192.168.24.250 dev eth0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "wired_root_tcp",
+      "utc": "2026-11-29T21:18:49.922633+00:00",
+      "value": {
+        "attempts": 5,
+        "connect_seconds": [
+          0.001638,
+          0.0018,
+          0.001793,
+          0.001756,
+          0.001747
+        ],
+        "raw": "curl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001638\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001800\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001793\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001756\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001747",
+        "successes": 5
+      }
+    },
+    {
+      "phase": "wired_relay_tcp",
+      "utc": "2026-11-29T21:18:52.353162+00:00",
+      "value": {
+        "attempts": 5,
+        "connect_seconds": [
+          0.001588,
+          0.001512,
+          0.001537,
+          0.001565,
+          0.001555
+        ],
+        "raw": "curl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001588\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001512\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001537\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001565\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001555",
+        "successes": 5
+      }
+    },
+    {
+      "phase": "radio_root_switch",
+      "utc": "2026-11-29T21:18:54.456196+00:00",
+      "value": "198.18.254.2 from 198.18.254.1 via 10.98.98.2 dev br-lan table 2026 uid 0"
+    },
+    {
+      "phase": "radio_relay_switch",
+      "utc": "2026-11-29T21:18:56.514126+00:00",
+      "value": "198.18.254.1 from 198.18.254.2 via 10.98.98.1 dev wmbhsta0 table 2026 uid 0"
+    },
+    {
+      "phase": "radio_root_status",
+      "utc": "2026-11-29T21:18:58.737649+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.1 to 198.18.254.2 lookup 2026 \nroute=198.18.254.2 via 10.98.98.2 dev br-lan \naddress=1: lo    inet 198.18.254.1/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.2 from 198.18.254.1 via 10.98.98.2 dev br-lan table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "radio_relay_status",
+      "utc": "2026-11-29T21:19:00.925243+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.2 to 198.18.254.1 lookup 2026 \nroute=198.18.254.1 via 10.98.98.1 dev wmbhsta0 \naddress=1: lo    inet 198.18.254.2/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.1 from 198.18.254.2 via 10.98.98.1 dev wmbhsta0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "radio_root_tcp",
+      "utc": "2026-11-29T21:19:03.463211+00:00",
+      "value": {
+        "attempts": 5,
+        "connect_seconds": [
+          0.004221,
+          0.003273,
+          0.003622,
+          0.003283,
+          0.006729
+        ],
+        "raw": "curl: (1) Received HTTP/0.9 when not allowed\nconnect=0.004221\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.003273\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.003622\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.003283\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.006729",
+        "successes": 5
+      }
+    },
+    {
+      "phase": "radio_relay_tcp",
+      "utc": "2026-11-29T21:19:05.828825+00:00",
+      "value": {
+        "attempts": 5,
+        "connect_seconds": [
+          0.002887,
+          0.002699,
+          0.002672,
+          0.002801,
+          0.002789
+        ],
+        "raw": "curl: (1) Received HTTP/0.9 when not allowed\nconnect=0.002887\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.002699\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.002672\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.002801\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.002789",
+        "successes": 5
+      }
+    },
+    {
+      "phase": "wired_root_switch",
+      "utc": "2026-11-29T21:19:07.944240+00:00",
+      "value": "198.18.254.2 from 198.18.254.1 via 192.168.24.252 dev eth0 table 2026 uid 0"
+    },
+    {
+      "phase": "wired_relay_switch",
+      "utc": "2026-11-29T21:19:09.994264+00:00",
+      "value": "198.18.254.1 from 198.18.254.2 via 192.168.24.250 dev eth0 table 2026 uid 0"
+    },
+    {
+      "phase": "wired_root_status",
+      "utc": "2026-11-29T21:19:12.248879+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.1 to 198.18.254.2 lookup 2026 \nroute=198.18.254.2 via 192.168.24.252 dev eth0 \naddress=1: lo    inet 198.18.254.1/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.2 from 198.18.254.1 via 192.168.24.252 dev eth0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "wired_relay_status",
+      "utc": "2026-11-29T21:19:14.463362+00:00",
+      "value": "rule=12026:\tfrom 198.18.254.2 to 198.18.254.1 lookup 2026 \nroute=198.18.254.1 via 192.168.24.250 dev eth0 \naddress=1: lo    inet 198.18.254.2/32 scope global lo\\       valid_lft forever preferred_lft forever\nselection=198.18.254.1 from 198.18.254.2 via 192.168.24.250 dev eth0 table 2026 uid 0 \n    cache"
+    },
+    {
+      "phase": "wired_root_tcp",
+      "utc": "2026-11-29T21:19:16.838000+00:00",
+      "value": {
+        "attempts": 5,
+        "connect_seconds": [
+          0.001648,
+          0.00195,
+          0.001595,
+          0.001623,
+          0.001629
+        ],
+        "raw": "curl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001648\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001950\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001595\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001623\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001629",
+        "successes": 5
+      }
+    },
+    {
+      "phase": "wired_relay_tcp",
+      "utc": "2026-11-29T21:19:19.273483+00:00",
+      "value": {
+        "attempts": 5,
+        "connect_seconds": [
+          0.001575,
+          0.001579,
+          0.001522,
+          0.001579,
+          0.001614
+        ],
+        "raw": "curl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001575\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001579\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001522\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001579\ncurl: (1) Received HTTP/0.9 when not allowed\nconnect=0.001614",
+        "successes": 5
+      }
+    },
+    {
+      "phase": "relay_cleanup",
+      "utc": "2026-11-29T21:19:21.332612+00:00",
+      "value": "cleaned"
+    },
+    {
+      "phase": "root_cleanup",
+      "utc": "2026-11-29T21:19:23.441053+00:00",
+      "value": "cleaned"
+    }
+  ],
+  "policy_priority": 12026,
+  "policy_table": 2026,
+  "result": "wired_radio_wired_source_policy_pass",
+  "start_utc": "2026-11-29T21:17:50.931033+00:00",
+  "test_addresses": {
+    "relay": "198.18.254.2",
+    "root": "198.18.254.1"
+  },
+  "token": "c42cefacd3a69ecd"
+}

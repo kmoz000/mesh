@@ -1,0 +1,58 @@
+{
+  "a1": {
+    "receiver_bps": 1346250680,
+    "receiver_bytes": 3059354672,
+    "transfer_seconds": 18.18,
+    "retransmits": 0,
+    "attempts": 160,
+    "echoes": 28,
+    "complete_replies": 29,
+    "within_10ms": 3,
+    "all_attempt_p95_ms": null,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 7.010858,
+    "qualified": false
+  },
+  "b1": {
+    "receiver_bps": 2096451443,
+    "receiver_bytes": 4724877440,
+    "transfer_seconds": 18.03,
+    "retransmits": 844,
+    "attempts": 160,
+    "echoes": 160,
+    "complete_replies": 160,
+    "within_10ms": 50,
+    "all_attempt_p95_ms": 17.810566,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 1.9436779999999998,
+    "qualified": false
+  },
+  "b2": {
+    "receiver_bps": 2096459486,
+    "receiver_bytes": 4724895568,
+    "transfer_seconds": 18.03,
+    "retransmits": 362,
+    "attempts": 160,
+    "echoes": 160,
+    "complete_replies": 160,
+    "within_10ms": 38,
+    "all_attempt_p95_ms": 20.224486,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 4.522898,
+    "qualified": false
+  },
+  "a2": {
+    "receiver_bps": 1378029962,
+    "receiver_bytes": 3129850552,
+    "transfer_seconds": 18.17,
+    "retransmits": 15,
+    "attempts": 160,
+    "echoes": 27,
+    "complete_replies": 27,
+    "within_10ms": 0,
+    "all_attempt_p95_ms": null,
+    "timing_valid": true,
+    "maximum_schedule_lateness_ms": 1.086183,
+    "qualified": false
+  }
+}

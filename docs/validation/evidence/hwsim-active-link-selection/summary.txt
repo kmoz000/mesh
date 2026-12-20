@@ -1,0 +1,10 @@
+ca-rx-link-remove-control-active0ctl total=295/460
+  baseline: 59/59 replies, p95=6.394 ms
+  suppressed: 35/197 replies, p95=680.197 ms
+  common_late: 24/157 replies, p95=680.197 ms
+  restored: 196/196 replies, p95=5.191 ms
+ca-rx-link-remove-select-active0sel3 total=339/460
+  baseline: 59/59 replies, p95=6.158 ms
+  suppressed: 88/196 replies, p95=2.769 ms
+  common_late: 78/156 replies, p95=3.000 ms
+  restored: 188/197 replies, p95=5.703 ms

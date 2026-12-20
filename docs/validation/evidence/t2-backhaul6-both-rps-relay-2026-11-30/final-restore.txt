@@ -1,0 +1,16 @@
+ca6c9a17-1b59-4e82-9844-dee69d2c5a70
+332055.88 1300766.77
+1796009549
+/sys/class/net/wmbhsta0/queues/rx-0/rps_cpus=0
+/sys/class/net/wmbhsta0/queues/rx-1/rps_cpus=0
+/sys/class/net/wmbhsta0/queues/rx-2/rps_cpus=0
+/sys/class/net/wmbhsta0/queues/rx-3/rps_cpus=0
+	channel 129 (6595 MHz), width: 160 MHz, center1: 6665 MHz
+Connected to 02:03:7f:12:dd:df (on wmbhsta0)
+	signal: -42 dBm
+	rx bitrate: 6376.0 MBit/s
+	tx bitrate: 1987.2 MBit/s
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+1 packets transmitted, 1 packets received, 0% packet loss
+round-trip min/avg/max = 2.038/2.038/2.038 ms

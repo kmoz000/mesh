@@ -1,0 +1,162 @@
+uptime=384021.61
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 0 drop_overlimit 0 new_flow_count 0 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384022.12
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 16107698 bytes 10685 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 16107698 bytes 10685 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 60560 drop_overlimit 0 new_flow_count 773 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384022.63
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 150008984 bytes 99128 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 150008984 bytes 99128 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 3041 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384023.15
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 281356642 bytes 185889 pkt (dropped 0, overlimits 3 requeues 0) 
+ backlog 0b 3p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 281356642 bytes 185889 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 4704 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384023.67
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 401203760 bytes 265052 pkt (dropped 0, overlimits 3 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 401203760 bytes 265052 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 6171 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384024.17
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 533567776 bytes 352484 pkt (dropped 0, overlimits 17 requeues 0) 
+ backlog 545040b 8p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 533567776 bytes 352484 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 545040b 8p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 7821 ecn_mark 0 memory_used 531520
+  new_flows_len 2 old_flows_len 5
+uptime=384024.68
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 676244598 bytes 446727 pkt (dropped 0, overlimits 223 requeues 0) 
+ backlog 0b 5p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 676244598 bytes 446727 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 9596 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384025.19
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 817275702 bytes 539883 pkt (dropped 0, overlimits 378 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 817275702 bytes 539883 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 11326 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384025.70
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 960980530 bytes 634805 pkt (dropped 0, overlimits 627 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 960980530 bytes 634805 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 13095 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384026.21
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1104306858 bytes 729477 pkt (dropped 0, overlimits 828 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1104306858 bytes 729477 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 14861 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384026.72
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1246839850 bytes 823625 pkt (dropped 0, overlimits 958 requeues 0) 
+ backlog 68130b 1p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1246839850 bytes 823625 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 16680 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384027.23
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1387313802 bytes 916413 pkt (dropped 0, overlimits 1106 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1387313802 bytes 916413 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 18379 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384027.74
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1530254060 bytes 1010830 pkt (dropped 0, overlimits 1223 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1530254060 bytes 1010830 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 20126 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384028.25
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1671763588 bytes 1104302 pkt (dropped 0, overlimits 1345 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1671763588 bytes 1104302 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 21842 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384028.76
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1814502386 bytes 1198585 pkt (dropped 0, overlimits 1624 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1814502386 bytes 1198585 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 23529 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384029.27
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 1959277188 bytes 1294210 pkt (dropped 0, overlimits 2065 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 1959277188 bytes 1294210 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 25183 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384029.79
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 2102138228 bytes 1388570 pkt (dropped 0, overlimits 2278 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 2102138228 bytes 1388570 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 26868 ecn_mark 0
+  new_flows_len 0 old_flows_len 0
+uptime=384030.29
+qdisc tbf 97: root refcnt 2 rate 2300Mbit burst 524112b lat 5.0ms 
+ Sent 2175176280 bytes 1436849 pkt (dropped 0, overlimits 2394 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc fq_codel 98: parent 97:1 limit 512p flows 1024 quantum 1514 target 2.0ms interval 40.0ms memory_limit 4Mb ecn 
+ Sent 2175176280 bytes 1436849 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+  maxpacket 68130 drop_overlimit 0 new_flow_count 27745 ecn_mark 0
+  new_flows_len 0 old_flows_len 0

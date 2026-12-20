@@ -1,0 +1,21 @@
+cameshd: OK
+installer: OK
+guard: OK
+runner: OK
+hook: OK
+lab: OK
+spec.template: OK
+expected.install: OK
+empty_private_bridge=verified index=195
+/usr/sbin/t2-mlo-parent-bridge-guard: OK
+/usr/sbin/t2-mlo-bridge-runner: OK
+/etc/init.d/mlo-parent-bridge-restore: OK
+/etc/aiwifimesh/mlo-parent-bridge-trial/receipt.json
+guarded_master=capmld87 ports=wmmld0
+{"boot_id":"f0761e75-1ffc-4f99-a8c3-dd2bc9c26e35","mld_interface":"wmmld0","mld_ifindex":37,"mld_address":"02:03:7f:12:dd:d0","bridge":"capmld87","private_bridge_ifindex":195,"watchdog_pid":27078,"watchdog_start_ticks":31497642,"backup_watchdog_pid":27079,"backup_watchdog_start_ticks":31497642,"deadline_uptime":315051}
+mlo_fallback=verified interface=wmbh0 source=10.98.98.1 peer=10.98.98.2
+mlo_preflight=local_ready independent_host_management=unverified links=2 fallback=wmbh0 source=10.98.98.1 peer=10.98.98.2
+preflight_verified=1
+wmml1 flags=0x1b02
+wmml3 flags=0x1b02
+restored=private_bridge,manifest,boot_hook,guard,runner,links

@@ -1,0 +1,10 @@
+394213.01
+1
+445: wr3v    inet 198.18.211.2/30 scope global wr3v\       valid_lft forever preferred_lft forever
+2417:	from 198.18.211.2 lookup 2417
+198.18.213.1 from 198.18.211.2 via 198.18.210.1 dev wmbhsta0 uid 0
+    cache
+198.18.213.1 from 198.18.210.2 via 198.18.210.1 dev wmbhsta0 uid 0
+    cache
+rx,420,1796071700540796945,1796071700543395009
+socket,end,1796071700543446259,32471806,198.18.210.2:53118,198.18.213.1:54210,4

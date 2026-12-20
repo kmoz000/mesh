@@ -1,0 +1,75 @@
+{
+  "case": "parent-switch",
+  "controller_trial_id": 1,
+  "controller_outcome": 2,
+  "final_authorized_parent": "42:00:00:00:00:00",
+  "authorized_on": "C",
+  "sent": 212,
+  "received": 207,
+  "maximum_reply_gap_ms": 355.4,
+  "journal": {
+    "clock_resolution_ms": 10,
+    "first_sequence": 1,
+    "origin": "cameshd_agent_action_journal",
+    "version": 1,
+    "boot_id": "f06e42c6-bf3c-4e71-815d-39361489dfea",
+    "process_epoch": "LYOD5PAYDEL66476HDNNX7SICZ",
+    "scope": "in_process_parent_trial_calls",
+    "complete": false,
+    "external_owners": "unobserved",
+    "coverage_start_uptime_ms": 13160,
+    "coverage_end_uptime_ms": 23180,
+    "coverage_clock_valid": true,
+    "clock_gaps": 0,
+    "discarded_through_sequence": 0,
+    "last_sequence": 4,
+    "calls_in_progress": 0,
+    "events": [
+      {
+        "sequence": 1,
+        "call_sequence": 1,
+        "at_uptime_ms": 21760,
+        "trial_id": 1,
+        "radio": 7,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "join",
+        "phase": "begin"
+      },
+      {
+        "sequence": 2,
+        "call_sequence": 1,
+        "at_uptime_ms": 22170,
+        "trial_id": 1,
+        "radio": 7,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "join",
+        "phase": "returned"
+      },
+      {
+        "sequence": 3,
+        "call_sequence": 3,
+        "at_uptime_ms": 23180,
+        "trial_id": 1,
+        "radio": 7,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "commit",
+        "phase": "begin"
+      },
+      {
+        "sequence": 4,
+        "call_sequence": 3,
+        "at_uptime_ms": 23180,
+        "trial_id": 1,
+        "radio": 7,
+        "interface": "wmbhsta0",
+        "bssid": "42:00:00:00:00:00",
+        "action": "commit",
+        "phase": "returned"
+      }
+    ]
+  },
+  "binary_sha256": "6fe5736a1cc1230843a3e44bf93b9da7c12110b3fb02455ad273682c60b9db43"
+}

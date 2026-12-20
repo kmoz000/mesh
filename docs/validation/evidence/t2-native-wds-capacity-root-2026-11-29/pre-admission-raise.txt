@@ -1,0 +1,22 @@
+setter_reported_error
+readback=1 0 5000 64 0 1000
+applied watchdog=8164 deadline=308624
+root_cap_applied_before_vif
+Sun Nov 29 23:29:00 UTC 2026
+vap count: 2
+round ms: 0
+group id map: 0x0
+stock_frequency=5745 op_class=128 beacon=100 center=155 fallback=reachable
+SUPERVISOR_READY ifindex=140 bssid=0e:03:7f:12:41:41 bridge=cint88 mac=02:af:32:87:cb:88
+139: cint88    inet 198.18.88.1/29 scope global cint88\       valid_lft forever preferred_lft forever
+ath4	get_map:1
+ath4	get_MapBSSType:64
+ath4	get_wds:1
+state=ENABLED
+freq=5745
+beacon_int=100
+bssid[0]=0e:03:7f:12:41:41
+Sun Nov 29 23:29:03 UTC 2026
+vap count: 3
+round ms: 0
+group id map: 0x0

@@ -421,7 +421,19 @@ func scanReportBody(body []byte, wireVersion uint8) error {
 // wireVersion is passed through to scanReportBody for version-aware sizing.
 func validateBody(h Header, body []byte, wireVersion uint8) error {
 	switch h.Type {
-	case Announce, Query:
+	case Announce:
+		return nil
+	case Query:
+		if wireVersion >= 3 {
+			var q QueryBodyV3
+			if err := ParseQueryV3(body, &q); err != nil {
+				return err
+			}
+			if h.Flags&Probe != 0 && q.HasParentProof {
+				return ErrBody
+			}
+			return nil
+		}
 		return nil
 	case Ack:
 		if wireVersion >= 3 {

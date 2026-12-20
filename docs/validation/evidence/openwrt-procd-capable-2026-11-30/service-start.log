@@ -1,0 +1,4 @@
+test=boot-bound-profile expected=auto actual=auto pid=27875 argv=/usr/sbin/cameshd controller -net 574d534801020304 -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json -id c0000000000000000000000000000001 -agents /etc/wmeshd/agents.txt -protocol-v3-experimental -auto-parent-experimental -remote-parent-proof-experimental -parent-stations-file /tmp/ca-procd.meeCmo/bindings
+cameshd: capable root preflight failed: wmeshd parent-capable: controller: invalid root station binding; continuing without parent switching
+test=invalid-profile expected=off actual=off pid=27991 argv=/usr/sbin/cameshd controller -net 574d534801020304 -state /tmp/wmesh-state.txt -status /tmp/wmesh-status.json -id c0000000000000000000000000000001 -agents /etc/wmeshd/agents.txt
+fixture-cleaned

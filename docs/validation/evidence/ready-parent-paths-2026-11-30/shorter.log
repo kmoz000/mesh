@@ -1,0 +1,25 @@
+1.06
+0.00
+initial_parent=42:00:00:00:03:00 target=42:00:00:00:00:00 station=42:00:00:00:05:00
+4.56
+0.00
+sent=81 received=76 max_reply_gap_ms=378.0
+reconciled_parent=42:00:00:00:00:00 authorized_on=C station=42:00:00:00:05:00
+root parent-trial: queued id=1 node=b0000000000000000000000000000003 target=c0000000000000000000000000000001
+parent-trial: reconciled id=1 node=b0000000000000000000000000000003 outcome=2 bssid=420000000000
+leaf 
+nft 
+assoc Connected to 42:00:00:00:00:00 (on wmbhsta0)
+	SSID: wmesh-bh
+	freq: 2412.0
+	RX: 15632 bytes (148 packets)
+	TX: 10124 bytes (83 packets)
+	signal: -14 dBm
+	rx bitrate: 54.0 MBit/s
+	tx bitrate: 54.0 MBit/s
+	bss flags: short-slot-time
+	dtim period: 2
+	beacon int: 100
+ping --- 10.77.0.1 ping statistics ---
+81 packets transmitted, 76 received, 6.17284% packet loss, time 4939ms
+rtt min/avg/max/mdev = 0.016/0.037/0.077/0.014 ms

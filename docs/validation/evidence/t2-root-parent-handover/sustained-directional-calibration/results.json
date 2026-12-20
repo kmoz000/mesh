@@ -1,0 +1,175 @@
+[
+  {
+    "run": "relay1",
+    "offered_bps": 2100000000,
+    "sender": "relay",
+    "elapsed_s": 30.03,
+    "receiver_bytes": 7874988848,
+    "receiver_gbps": 2.0978991270084415,
+    "tcp_retransmits": 0,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 8.838258,
+    "paired_reads": 14,
+    "matching_phy": 11,
+    "sender_phy_mbps": {
+      "2467.5": 10,
+      "4211.2": 2,
+      "6376.0": 2
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "relay2",
+    "offered_bps": 2100000000,
+    "sender": "relay",
+    "elapsed_s": 30.03,
+    "receiver_bytes": 7874998984,
+    "receiver_gbps": 2.0979018272374756,
+    "tcp_retransmits": 0,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 6.621256,
+    "paired_reads": 14,
+    "matching_phy": 13,
+    "sender_phy_mbps": {
+      "2467.5": 12,
+      "4211.2": 2
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "root1",
+    "offered_bps": 2080000000,
+    "sender": "root",
+    "elapsed_s": 30.05,
+    "receiver_bytes": 7800348592,
+    "receiver_gbps": 2.0766319046929844,
+    "tcp_retransmits": 0,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 7.552132,
+    "paired_reads": 14,
+    "matching_phy": 14,
+    "sender_phy_mbps": {
+      "4211.2": 14
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "root2",
+    "offered_bps": 2080000000,
+    "sender": "root",
+    "elapsed_s": 30.03,
+    "receiver_bytes": 7800211144,
+    "receiver_gbps": 2.0779783267420213,
+    "tcp_retransmits": 0,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 7.895715,
+    "paired_reads": 14,
+    "matching_phy": 14,
+    "sender_phy_mbps": {
+      "4211.2": 14
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "relay3",
+    "offered_bps": 2120000000,
+    "sender": "relay",
+    "elapsed_s": 30.03,
+    "receiver_bytes": 7949979296,
+    "receiver_gbps": 2.117876602333137,
+    "tcp_retransmits": 1903,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 7.422091,
+    "paired_reads": 14,
+    "matching_phy": 14,
+    "sender_phy_mbps": {
+      "2467.5": 13,
+      "4211.2": 1
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "relay4",
+    "offered_bps": 2120000000,
+    "sender": "relay",
+    "elapsed_s": 30.05,
+    "receiver_bytes": 7695252456,
+    "receiver_gbps": 2.0486529001006275,
+    "tcp_retransmits": 2006,
+    "probes_sent": 140,
+    "probes_received": 139,
+    "p95_ms": 10.552093,
+    "paired_reads": 14,
+    "matching_phy": 13,
+    "sender_phy_mbps": {
+      "2467.5": 11,
+      "4211.2": 3
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "root3",
+    "offered_bps": 2120000000,
+    "sender": "root",
+    "elapsed_s": 30.06,
+    "receiver_bytes": 7950298720,
+    "receiver_gbps": 2.115847962741348,
+    "tcp_retransmits": 0,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 8.828383,
+    "paired_reads": 14,
+    "matching_phy": 14,
+    "sender_phy_mbps": {
+      "4211.2": 14
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  },
+  {
+    "run": "root4",
+    "offered_bps": 2120000000,
+    "sender": "root",
+    "elapsed_s": 30.03,
+    "receiver_bytes": 7950296464,
+    "receiver_gbps": 2.1179610959687256,
+    "tcp_retransmits": 0,
+    "probes_sent": 140,
+    "probes_received": 140,
+    "p95_ms": 10.137635,
+    "paired_reads": 14,
+    "matching_phy": 14,
+    "sender_phy_mbps": {
+      "4211.2": 14
+    },
+    "rssi_range": [
+      -45.0,
+      -42.0
+    ]
+  }
+]

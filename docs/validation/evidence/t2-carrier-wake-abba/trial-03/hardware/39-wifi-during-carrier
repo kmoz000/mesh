@@ -1,0 +1,7 @@
+2026-11-30T22:37:14.820+00:00 rc=0
+wifi_ssh_during_carrier_0
+400741.16
+0
+10.98.98.1 from 10.98.98.2 dev wmbhsta0 uid 0 
+    cache 
+cat: read error: Invalid argument

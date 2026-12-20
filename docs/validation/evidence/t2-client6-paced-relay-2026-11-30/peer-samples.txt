@@ -1,0 +1,401 @@
+sample=0 uptime=355857.15 1392653.09
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3534546
+	tx bytes:	239122052
+	tx retries:	1673
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=1 uptime=355859.19 1392657.18
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	18070564
+	tx bytes:	905261434
+	tx retries:	8953
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=2 uptime=355861.21 1392661.38
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	33364604
+	tx bytes:	1599957822
+	tx retries:	16167
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=3 uptime=355863.22 1392665.52
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	48587786
+	tx bytes:	2286644239
+	tx retries:	23335
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=4 uptime=355865.23 1392671.45
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	56492757
+	tx bytes:	2636123677
+	tx retries:	27370
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=5 uptime=355867.23 1392679.31
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	56492757
+	tx bytes:	2636123677
+	tx retries:	27370
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=6 uptime=355869.25 1392684.66
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	337123105
+	tx bytes:	2638133418
+	tx retries:	28417
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=7 uptime=355871.28 1392687.68
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	962543489
+	tx bytes:	2650862934
+	tx retries:	37734
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=8 uptime=355873.29 1392690.74
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	1610629477
+	tx bytes:	2664515524
+	tx retries:	47541
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 105, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=9 uptime=355875.31 1392693.81
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2258689331
+	tx bytes:	2678280312
+	tx retries:	59363
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 105, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=10 uptime=355877.32 1392699.35
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2573538662
+	tx bytes:	2685010882
+	tx retries:	65253
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=11 uptime=355879.33 1392707.34
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2573538662
+	tx bytes:	2685010882
+	tx retries:	65253
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=12 uptime=355881.33 1392715.15
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2573538894
+	tx bytes:	2685010882
+	tx retries:	65253
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-41 [105, 106, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	6376.0 MBit/s
+sample=13 uptime=355883.34 1392719.33
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2579257622
+	tx bytes:	3214437820
+	tx retries:	69425
+	tx failed:	0
+	signal:  	-43 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	6376.0 MBit/s
+sample=14 uptime=355885.35 1392724.29
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2585346960
+	tx bytes:	3767215870
+	tx retries:	73930
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=15 uptime=355887.36 1392729.31
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2591833000
+	tx bytes:	24559067
+	tx retries:	77456
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=16 uptime=355889.38 1392733.97
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2603690616
+	tx bytes:	576998281
+	tx retries:	80045
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=17 uptime=355891.38 1392741.82
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2603888626
+	tx bytes:	583688092
+	tx retries:	80066
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 115, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=18 uptime=355893.39 1392749.76
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2603888626
+	tx bytes:	583688092
+	tx retries:	80066
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 115, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=19 uptime=355895.40 1392752.96
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3141168784
+	tx bytes:	588492443
+	tx retries:	82676
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=20 uptime=355897.41 1392757.23
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3699641402
+	tx bytes:	594568851
+	tx retries:	85941
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 115, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=21 uptime=355899.42 1392761.58
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	4256948204
+	tx bytes:	600382395
+	tx retries:	88540
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=22 uptime=355901.43 1392765.87
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	519421798
+	tx bytes:	606215129
+	tx retries:	91821
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=23 uptime=355903.44 1392773.74
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	527041430
+	tx bytes:	606292555
+	tx retries:	91862
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 114, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=24 uptime=355905.45 1392781.58
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	527041430
+	tx bytes:	606292555
+	tx retries:	91862
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 114, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=25 uptime=355907.46 1392787.21
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	530308136
+	tx bytes:	895445459
+	tx retries:	93786
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=26 uptime=355909.47 1392791.84
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	543110230
+	tx bytes:	1533509782
+	tx retries:	100976
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=27 uptime=355911.48 1392796.61
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	556764356
+	tx bytes:	2156058208
+	tx retries:	104465
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=28 uptime=355913.49 1392801.26
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	570772902
+	tx bytes:	2794985052
+	tx retries:	110784
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 114, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=29 uptime=355915.50 1392807.64
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	577252582
+	tx bytes:	3082954433
+	tx retries:	112333
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=30 uptime=355917.51 1392815.62
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	577252582
+	tx bytes:	3082954433
+	tx retries:	112333
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	2467.5 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=31 uptime=355919.51 1392821.53
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	899399804
+	tx bytes:	3085374943
+	tx retries:	113808
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=32 uptime=355921.53 1392825.67
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	1533751208
+	tx bytes:	3090448013
+	tx retries:	118058
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 114, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=33 uptime=355923.54 1392829.25
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2191975398
+	tx bytes:	3099081351
+	tx retries:	127561
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [104, 106, 115, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=34 uptime=355925.56 1392832.26
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	2838449434
+	tx bytes:	3112486825
+	tx retries:	140099
+	tx failed:	0
+	signal:  	-42 dBm
+	signal avg:	-42 [105, 106, 115, 103] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=35 uptime=355927.56 1392838.02
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3128580213
+	tx bytes:	3118717875
+	tx retries:	147088
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 115, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=36 uptime=355929.57 1392845.98
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3128580213
+	tx bytes:	3118717875
+	tx retries:	147088
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 115, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=37 uptime=355931.57 1392853.95
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3128580213
+	tx bytes:	3118717875
+	tx retries:	147088
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 115, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=38 uptime=355933.58 1392861.94
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3128580213
+	tx bytes:	3118717875
+	tx retries:	147088
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 115, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+sample=39 uptime=355935.58 1392869.80
+Station 02:03:7f:12:dd:df (on csta6)
+	rx bytes:	3128580213
+	tx bytes:	3118717875
+	tx retries:	147088
+	tx failed:	0
+	signal:  	-41 dBm
+	signal avg:	-42 [105, 106, 115, 104] dBm
+	tx bitrate:	6376.0 MBit/s
+	rx bitrate:	4211.2 MBit/s
+samples=40 stop_uptime=355937

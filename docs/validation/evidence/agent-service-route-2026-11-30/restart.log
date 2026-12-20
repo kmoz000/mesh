@@ -1,0 +1,3 @@
+wmeshd agent started ether=0x88b5 observer-joins=1 boot=c3b36cc4614330d4 rx_timestamp=true wmm_vo=true busy_poll=0µs
+2026-11-30T06:55:16.72149418Z primary_service_verified_after_return
+2026-11-30T06:55:16.724416975Z baseline_verified
